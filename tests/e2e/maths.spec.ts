@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { readZip, writeZip } from '../../packages/server/src/archive';
 import { audit, person, run, showSource, showVisual, signIn, sourceText } from './helpers';
+import { importZip } from './start';
 
 const FIXTURE = join(import.meta.dirname, '../../fixtures/ieee-multifile');
 const VISUAL = '.editor .visual .ProseMirror';
@@ -33,8 +34,7 @@ test('a formula is edited in place, with a preview, and without overwriting anyo
   writeFileSync(zip, await writeZip(files));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   const paper = page.url();
   await page.getByRole('link', { name: 'sections/method.tex' }).click();
   await saved(page);
@@ -182,8 +182,7 @@ test("a formula is drawn with the paper's own package, in TeX's order", async ({
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).click();
   await saved(page);
   await showVisual(page);

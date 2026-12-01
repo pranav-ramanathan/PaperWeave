@@ -6,7 +6,18 @@ import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
-import { emailedLink, person, run, selectWord, showSource, signIn, typingSaved } from './helpers';
+import {
+  emailedLink,
+  person,
+  run,
+  selectWord,
+  showSource,
+  signIn,
+  typingSaved,
+  importPaper,
+  toOverview,
+  joinPaper,
+} from './helpers';
 
 const FILES = {
   'main.tex': [
@@ -75,8 +86,9 @@ test('an entry is checked against the registry, and a claim against its source, 
   const { page } = owner;
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   await expect(page.getByText('6 entries. Every citation has one.')).toBeVisible();
   // The table is of what the paper cites. An entry it never names is counted, not listed: a
   // .bib file kept for many papers can hold thousands of those. They can be asked for.
@@ -126,7 +138,7 @@ test('an entry is checked against the registry, and a claim against its source, 
   // Does the source support the claim? A reviewer says so about one quoted claim.
   await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
   await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(reviewer.page);
   const theirs = row(reviewer.page, 'lamport1994');
   await expect(theirs).toContainText('No claim checked.');
   await theirs.getByText('Record a check').click();

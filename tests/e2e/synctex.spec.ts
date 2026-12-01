@@ -16,6 +16,7 @@ import {
   signIn,
   typingSaved,
 } from './helpers';
+import { compileAutomatically, importZip } from './start';
 
 // Two pages: the second section starts the second page, and is in a file of its own.
 const MAIN = [
@@ -54,8 +55,7 @@ test('a line is shown in the PDF, and a place in the PDF leads back to its line'
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'second.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for second.tex' })).toBeVisible();
   await expect(build(page).getByRole('status')).toHaveText('The PDF is up to date.', {
@@ -141,9 +141,7 @@ test('a line is shown in the PDF, and a place in the PDF leads back to its line'
   await pages.focus();
   await page.keyboard.press('ControlOrMeta+Home');
   await expect.poll(() => pages.evaluate((el) => el.scrollTop)).toBe(0);
-  const go = build(page).getByRole('button', {
-    name: 'Go to the text for the middle of the pages shown',
-  });
+  const go = build(page).getByRole('button', { name: 'Jump to source' });
   await go.focus();
   await page.keyboard.press('Enter');
   await expect.poll(() => caretLine(page)).toBe(6);
@@ -177,8 +175,7 @@ test('a long PDF read to its end keeps pictures only of the pages near the windo
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(LONG) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
   await expect(build(page).getByRole('status')).toHaveText('The PDF is up to date.', {
@@ -228,8 +225,7 @@ test('a PDF of very many pages opens at once, and a jump to a far page still lan
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MANY) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
   await showSource(page);
@@ -288,8 +284,7 @@ async function openWrapped(browser: Parameters<typeof person>[0], who: string) {
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(WRAPPED) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
   await showSource(page);
@@ -367,7 +362,7 @@ test('with the PDF not rebuilt after typing above, a click goes to the line the 
 }) => {
   test.setTimeout(240_000);
   const page = await openWrapped(browser, 'synctex-behind');
-  await build(page).getByLabel('Compile automatically').uncheck();
+  await compileAutomatically(page, false);
   // Ten lines on the blank line above the second paragraph: its marker is ten lines further down.
   const marker = await page.evaluate(() =>
     [...document.querySelectorAll('.editor .cm-line')].findIndex((l) =>
@@ -428,12 +423,12 @@ test('the pages of the PDF can be made larger, and stay right when the window ch
   const page = await openWrapped(browser, 'synctex-zoom');
   const sizes = build(page).getByRole('group', { name: 'Size of the pages' });
   const state = sizes.locator('[aria-live="polite"]');
-  const smaller = sizes.getByRole('button', { name: 'Smaller' });
-  const larger = sizes.getByRole('button', { name: 'Larger' });
-  const fit = sizes.getByRole('button', { name: 'Fit the width' });
+  const smaller = sizes.getByRole('button', { name: 'Zoom out' });
+  const larger = sizes.getByRole('button', { name: 'Zoom in' });
+  const fit = sizes.getByRole('button', { name: 'Fit width' });
   const base = (await shape(page)).wordShare;
   expect(base).toBeGreaterThan(0);
-  await expect(state).toHaveText('Fits the width');
+  await expect(state).toHaveText('100%');
   await expect(smaller).toHaveAttribute('aria-disabled', 'true');
   await expect(fit).toHaveAttribute('aria-disabled', 'true');
 
@@ -477,7 +472,7 @@ test('the pages of the PDF can be made larger, and stay right when the window ch
   await expect(state).toHaveText('125%');
 
   await fit.click();
-  await expect(state).toHaveText('Fits the width');
+  await expect(state).toHaveText('100%');
   await expect
     .poll(async () => {
       const s = await shape(page);
@@ -528,8 +523,7 @@ async function openPaper(
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
   await expect(build(page).getByRole('status')).toHaveText('The PDF is up to date.', {
@@ -649,7 +643,7 @@ test('a double-click on a word of the PDF selects that word, and a place in a li
   await audit(page, 'the PDF pane with a place shown in its column');
 
   // Enlarged to 200%, the band is still in view across the pane.
-  const larger = build(page).getByRole('button', { name: 'Larger' });
+  const larger = build(page).getByRole('button', { name: 'Zoom in' });
   for (let i = 0; i < 3; i++) await larger.click();
   await expect(build(page).getByRole('group', { name: 'Size of the pages' })).toContainText('200%');
   // The band of the first press stays until the answer to this one replaces it: wait for the
@@ -660,7 +654,7 @@ test('a double-click on a word of the PDF selects that word, and a place in a li
   await expect(shown).toHaveAttribute('data-page', String(end.n));
   await expect(shown).toBeInViewport();
   await expect.poll(async () => (await placed()).inPane).toBe(true);
-  await build(page).getByRole('button', { name: 'Fit the width' }).click();
+  await build(page).getByRole('button', { name: 'Fit width' }).click();
 
   // A word of the other file opens it, and the address carries only the line.
   await clickWord(page, 'SECONDWORD');
@@ -729,8 +723,7 @@ test('in a narrow window, where the PDF is under the editor, "Show in PDF" bring
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'second.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for second.tex' })).toBeVisible();
   await expect(build(page).getByRole('status')).toHaveText('The PDF is up to date.', {
@@ -749,12 +742,19 @@ test('in a narrow window, where the PDF is under the editor, "Show in PDF" bring
   await expect(mark).toBeInViewport({ ratio: 1 });
   await expect(build(page).locator('.pdf-said')).toHaveText('Shown on page 2 of the PDF.');
   // The way back is the pane's own: the caret returns to the text, on the screen.
-  await build(page)
-    .getByRole('button', { name: 'Go to the text for the middle of the pages shown' })
-    .click();
+  await build(page).getByRole('button', { name: 'Jump to source' }).click();
   await expect(build(page).locator('.pdf-said')).toHaveText(/^That is line \d+ of second\.tex\./);
   await expect(page.locator('.editor .visual .ProseMirror')).toBeFocused();
-  await expect(mark).not.toBeInViewport();
+  // (The editor and the PDF now share the screen at this width, so the band may stay in view;
+  // what matters is that the caret is on the screen.)
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const r = getSelection()!.getRangeAt(0).getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight;
+      }),
+    )
+    .toBe(true);
 
   // From the source view, and at the width of a window zoomed to 400%.
   await page.setViewportSize({ width: 320, height: 568 });
@@ -763,4 +763,56 @@ test('in a narrow window, where the PDF is under the editor, "Show in PDF" bring
   await show.click();
   await expect(mark).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('the arrows on the divider go to the PDF and back, as does Jump to source', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { page, email } = await person(browser, 'synctex-arrows');
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Arrows ${run}.zip`);
+  writeFileSync(
+    zip,
+    await writeZip([
+      { path: 'main.tex', bytes: Buffer.from(MAIN) },
+      { path: 'second.tex', bytes: Buffer.from(SECOND) },
+    ]),
+  );
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'second.tex' }).first().click();
+  await expect(build(page).getByRole('status')).toHaveText('The PDF is up to date.', {
+    timeout: 90_000,
+  });
+  await expect(build(page).getByRole('group', { name: 'Page 2 of 2' })).toBeAttached();
+  const arrows = page.getByRole('group', { name: 'SyncTeX navigation' });
+  const mark = build(page).locator('.pdf-mark');
+  const pages = build(page).getByRole('region', { name: 'Pages of the PDF' });
+
+  // → shows the caret's line in the PDF.
+  await clickAfter(page, '.editor .visual .ProseMirror', 'last paragraph');
+  await arrows.getByRole('button', { name: 'Jump to PDF' }).click();
+  await expect(build(page).locator('.pdf-said')).toHaveText('Shown on page 2 of the PDF.');
+  await expect(mark).toHaveAttribute('data-page', '2');
+  await expect(mark).toBeInViewport();
+
+  // ← goes to the text of the middle of the pages shown: with the first page at the top, that is
+  // in main.tex, which opens.
+  await pages.evaluate((el) => el.scrollTo(0, 0));
+  await expect.poll(() => pages.evaluate((el) => el.scrollTop)).toBe(0);
+  await arrows.getByRole('button', { name: 'Jump to source' }).click();
+  await expect(build(page).locator('.pdf-said')).toHaveText(/^That is line \d+ of main\.tex\./);
+  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
+  await showSource(page);
+  await expect.poll(() => caretLine(page)).toBeGreaterThan(2);
+
+  // The toolbar's Jump to source does the same, from the second page: back to second.tex.
+  await pages.evaluate((el) => {
+    const second = el.querySelector<HTMLElement>('[data-page="2"]')!;
+    el.scrollTop = second.offsetTop + second.offsetHeight * 0.16 - el.clientHeight / 2;
+  });
+  await build(page).getByRole('button', { name: 'Jump to source' }).click();
+  await expect(build(page).locator('.pdf-said')).toHaveText(/^That is line \d+ of second\.tex\./);
+  await expect(page.getByRole('region', { name: 'Editor for second.tex' })).toBeVisible();
 });

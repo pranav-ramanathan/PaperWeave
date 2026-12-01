@@ -4,14 +4,13 @@ import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { person, run, signIn } from './helpers';
+import { newPaper as startPaper, person, run, signIn } from './helpers';
 
 async function newPaper(browser: Parameters<typeof person>[0], name: string) {
   const owner = await person(browser, 'waiter');
   await owner.page.goto('/projects');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Name of a new paper').fill(name);
-  await owner.page.getByRole('button', { name: 'Create paper' }).click();
+  await startPaper(owner.page, name);
   await expect(owner.page.getByRole('heading', { name })).toBeVisible();
   return owner.page;
 }
@@ -48,11 +47,12 @@ test('a page slow to come says so', async ({ browser }) => {
   const page = await newPaper(browser, name);
   await page.goto('/projects');
   const waiting = page.locator('#waiting');
-  await page.route(/\/projects\/[0-9a-f-]+(\?|$)/, async (route) => {
+  // The paper's link on the papers page goes to its overview.
+  await page.route(/\/projects\/[0-9a-f-]+(\/overview)?(\?|$)/, async (route) => {
     if (route.request().headers()['rsc']) await new Promise((r) => setTimeout(r, 2_500));
     await route.fallback();
   });
-  await page.getByRole('link', { name }).click();
+  await page.getByRole('link', { name, exact: true }).click();
   await expect(waiting).toHaveText('Working…');
   await expect(page.getByRole('heading', { name })).toBeVisible();
   await expect(waiting).toHaveText('');

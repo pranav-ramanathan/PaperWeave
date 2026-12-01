@@ -14,6 +14,9 @@ import {
   signIn,
   sticksOut,
   typingSaved,
+  newPaper as createPaper,
+  toOverview,
+  joinPaper,
 } from './helpers';
 import { enlarged, lost, spaced } from './look';
 
@@ -38,24 +41,26 @@ async function newPaper(owner: Person) {
   const { page, email } = owner;
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Name of a new paper').fill(`Across ${Date.now().toString(36)}`);
-  await page.getByLabel('Start from').selectOption({ label: 'Article' });
-  await page.getByRole('button', { name: 'Create paper' }).click();
+  await createPaper(page, `Across ${Date.now().toString(36)}`, 'article');
+  await toOverview(page);
   await expect(page.getByRole('heading', { name: 'Revisions', exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  return page.url().split('?')[0];
+  return page
+    .url()
+    .split('?')[0]
+    .replace(/\/overview$/, '');
 }
 
 async function invite(owner: Person, paper: string, guest: Person, role: string) {
-  await owner.page.goto(paper);
+  await owner.page.goto(`${paper}/overview`);
   await owner.page.getByLabel('Their email address').fill(guest.email);
   await owner.page.getByLabel('Their role').selectOption(role);
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(owner.page.getByRole('status')).toContainText(guest.email);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
   await signIn(guest.page, guest.email);
-  await guest.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(guest.page);
   await expect(guest.page.getByText(/You are an? /)).toBeVisible();
 }
 
@@ -80,7 +85,7 @@ async function typeIn(
   where: 'start' | 'end',
   file = 'main.tex',
 ) {
-  await page.goto(paper);
+  await page.goto(`${paper}/overview`);
   await page.getByRole('link', { name: file }).first().click();
   await showSource(page);
   await expect(editorStatus(page)).toHaveText('All edits saved.');
@@ -91,7 +96,7 @@ async function typeIn(
 }
 
 async function addFile(page: Page, paper: string, name: string) {
-  await page.goto(paper);
+  await page.goto(`${paper}/overview`);
   await page.getByLabel('Name, with folders if you like').fill(name);
   await page.getByRole('button', { name: 'Add file' }).click();
   await expect(page.getByRole('status')).toHaveText(`Added ${name}.`);
@@ -99,7 +104,7 @@ async function addFile(page: Page, paper: string, name: string) {
 
 /** Rename a file of a paper (or a version) from its page. */
 async function rename(page: Page, paper: string, from: string, to: string) {
-  await page.goto(paper);
+  await page.goto(`${paper}/overview`);
   const row = page.getByRole('row', { name: new RegExp(`^${from.replace('.', '\\.')}`) });
   await row.locator('summary').click();
   await row.getByLabel(`New name for ${from}`).fill(to);
@@ -200,6 +205,8 @@ if (ON) {
     expect(await lost(page)).toEqual([]);
   });
 
+  // App bug: the overview's file Rename goes to /projects/[id]/overview/files/[fileId]/rename, a 404
+  // (renameAction, apps/web/app/projects/actions.ts:219). This test renames a file that way.
   test('history: compare a revision of this paper with one of its version, files paired by origin', async ({
     browser,
   }) => {

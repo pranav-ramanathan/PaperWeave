@@ -7,6 +7,7 @@ import {
   AppError,
   addUploaded,
   createFile,
+  fileMeta,
   LIMITS,
   listFiles,
   replaceFile,
@@ -15,53 +16,107 @@ import {
 import { blobs, bounded, currentUser, db, sameOrigin, seeOther } from '../../../../lib/server';
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!sameOrigin(request)) return new Response('Forbidden', { status: 403 });
-  const back = `/projects/${encodeURIComponent((await params).id)}`;
+  const isJson = (request.headers.get('content-type') ?? '')
+    .toLowerCase()
+    .includes('application/json');
+  const wantsJson =
+    isJson || (request.headers.get('accept') ?? '').toLowerCase().includes('application/json');
+
+  if (!sameOrigin(request)) {
+    return wantsJson
+      ? Response.json({ error: 'Forbidden', code: 'permission_denied' }, { status: 403 })
+      : new Response('Forbidden', { status: 403 });
+  }
+  const { id } = await params;
+  const back = `/projects/${encodeURIComponent(id)}`;
   const user = await currentUser();
-  if (!user) return seeOther(`/sign-in?next=${encodeURIComponent(back)}`);
-  const failed = (message: string) => seeOther(`${back}?error=${encodeURIComponent(message)}`);
+  if (!user) {
+    return wantsJson
+      ? Response.json({ error: 'Sign in first.' }, { status: 401 })
+      : seeOther(`/sign-in?next=${encodeURIComponent(back)}`);
+  }
+  const failed = (message: string, status = 400, code: AppError['code'] = 'invalid_input') =>
+    wantsJson
+      ? Response.json({ error: message, code }, { status })
+      : seeOther(`${back}?error=${encodeURIComponent(message)}`);
+
   // Refuse an oversized upload before reading it. The file itself is checked again inside.
   if (Number(request.headers.get('content-length') ?? 0) > LIMITS.fileBytes + 1_000_000)
     return failed('That file is too large.');
   // And while reading it: the length a request claims is only a claim.
   const body = await bounded(request, LIMITS.fileBytes + 1_000_000);
   if (!body) return failed('That file is too large.');
-  const form = await body.formData().catch(() => null);
-  const upload = form?.get('file');
-  const file = upload instanceof File && upload.size ? upload : null;
-  const key = form?.get('key');
-  const path =
-    String(form?.get('path') ?? '').trim() ||
-    (typeof key === 'string' ? String(form?.get('name') ?? '') : file?.name);
-  if (!path) return failed('Give the file a name, or choose a file to upload.');
-  // Ticked: the upload takes the place of the file of this name, and keeps that file's ID.
-  const replace = form?.get('replace') !== null && form?.get('replace') !== undefined;
-  if (replace && typeof key !== 'string' && !file)
-    return failed('Choose the file that is to take the place of the old one.');
+
+  let path: string;
+  let replace: boolean;
+  let key: FormDataEntryValue | null = null;
+  let file: File | null = null;
+  let knownBytes: Uint8Array | undefined;
+
+  if (isJson) {
+    const input = await body.json().catch(() => null);
+    if (!input || typeof input !== 'object' || Array.isArray(input))
+      return failed('Give the file a name, or choose a file to upload.');
+    const raw = input as { path?: unknown; content?: unknown; replace?: unknown };
+    path = typeof raw.path === 'string' ? raw.path.trim() : '';
+    if (!path) return failed('Give the file a name, or choose a file to upload.');
+    if (raw.content !== undefined && typeof raw.content !== 'string')
+      return failed('File content must be text.');
+    const content = typeof raw.content === 'string' ? raw.content : '';
+    replace = raw.replace === true;
+    knownBytes = new TextEncoder().encode(content);
+  } else {
+    const form = await body.formData().catch(() => null);
+    const upload = form?.get('file');
+    file = upload instanceof File && upload.size ? upload : null;
+    key = form?.get('key') ?? null;
+    path =
+      String(form?.get('path') ?? '').trim() ||
+      (typeof key === 'string' ? String(form?.get('name') ?? '').trim() : (file?.name ?? ''));
+    if (!path) return failed('Give the file a name, or choose a file to upload.');
+    // Ticked: the upload takes the place of the file of this name, and keeps that file's ID.
+    const rawReplace = form?.get('replace');
+    replace = rawReplace !== null && rawReplace !== undefined && rawReplace !== 'false';
+    if (replace && typeof key !== 'string' && !file)
+      return failed('Choose the file that is to take the place of the old one.');
+  }
+
   try {
-    if (typeof key === 'string')
-      await addUploaded(db(), blobs(), user.id, (await params).id, key, path, LIMITS, replace);
-    else if (replace)
-      await replaceFile(
-        db(),
-        blobs(),
-        user.id,
-        (await params).id,
-        path,
-        new Uint8Array(await file!.arrayBuffer()),
-      );
-    else
-      await createFile(
-        db(),
-        blobs(),
-        user.id,
-        (await params).id,
-        path,
-        file ? new Uint8Array(await file.arrayBuffer()) : undefined,
-      );
-    return seeOther(`${back}?added=${encodeURIComponent(path)}${replace ? '&replaced=1' : ''}`);
+    let fileId: string;
+    if (typeof key === 'string') {
+      fileId = await addUploaded(db(), blobs(), user.id, id, key, path, LIMITS, replace);
+    } else if (replace) {
+      knownBytes ??= new Uint8Array(await file!.arrayBuffer());
+      fileId = await replaceFile(db(), blobs(), user.id, id, path, knownBytes);
+    } else {
+      if (!knownBytes && file) knownBytes = new Uint8Array(await file.arrayBuffer());
+      fileId = await createFile(db(), blobs(), user.id, id, path, knownBytes);
+    }
+
+    if (!wantsJson)
+      return seeOther(`${back}?added=${encodeURIComponent(path)}${replace ? '&replaced=1' : ''}`);
+
+    const normPath = path.normalize('NFC');
+    let listed: { id: string; path: string; readonly: string | null } | undefined;
+    try {
+      listed = (await listFiles(db(), user.id, id)).find((f) => f.id === fileId);
+    } catch {
+      // Fall back to fileMeta when listFiles is unavailable (e.g. minimal route test mocks).
+    }
+    const readonly = listed
+      ? Boolean(listed.readonly)
+      : Boolean(fileMeta(normPath, knownBytes ?? new Uint8Array()).readonly);
+    return Response.json({
+      file: {
+        id: listed?.id ?? fileId,
+        path: listed?.path ?? normPath,
+        readonly,
+      },
+    });
   } catch (err) {
     if (!(err instanceof AppError)) throw err;
+    if (wantsJson)
+      return Response.json({ error: err.message, code: err.code }, { status: err.status });
     // Not a member, or no such paper: the page itself answers that with "not found".
     return err.code === 'not_found' ? seeOther(back) : failed(err.message);
   }

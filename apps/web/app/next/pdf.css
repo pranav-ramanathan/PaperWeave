@@ -89,8 +89,11 @@
   accent-color: var(--primary);
 }
 
-/* Buttons: quiet, with the first of the bar ("Compile now") the one that is asked for. */
-.build button {
+/* Buttons outside the PDF toolbar (the places and "Fix with AI" in the diagnostics): quiet. The
+   toolbar (components/pdf-toolbar.tsx) styles its own controls with utilities, which sit in a
+   cascade layer: an unlayered `.build button` here would win over every one of them, so the
+   toolbar is left out of these rules. */
+.build button:not(.pdf-toolbar *) {
   min-height: 1.75rem;
   padding: 0.125rem 0.625rem;
   border: 1px solid var(--input);
@@ -101,24 +104,12 @@
   font-size: 0.8125rem;
   cursor: pointer;
 }
-.build button:hover {
+.build button:not(.pdf-toolbar *):hover {
   background: var(--secondary);
 }
 /* Busy: still in the tab order (aria-disabled), and said to be so by its look. */
-.build button[aria-disabled='true']:hover {
+.build button:not(.pdf-toolbar *)[aria-disabled='true']:hover {
   background: var(--card);
-}
-.build .editor-bar > button[aria-disabled='true']:hover {
-  background: var(--primary);
-}
-.build .editor-bar > button {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-weight: 550;
-}
-.build .editor-bar > button:hover {
-  background: color-mix(in srgb, var(--primary) 90%, black);
 }
 .build button:focus-visible,
 .build input:focus-visible,
@@ -128,19 +119,30 @@
   outline-offset: 2px;
 }
 
+/* The PDF toolbar sits on the desk as a bar of its own, with square-cornered edges to the pane. */
+.build .pdf-toolbar {
+  flex: none;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
 /* Notes and links under the bar, in quiet text. */
 .build > p:not([role]),
 .build .build-links {
   color: var(--muted-foreground);
   font-size: 0.8125rem;
 }
-.build a {
+.build a:not(.pdf-toolbar *) {
   color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 .build .pdf-said {
   color: var(--foreground);
+}
+/* "Showing the PDF built at …, before your latest edits.": quiet, beside the status. */
+.build .pdf-older {
+  font-size: 0.8125rem;
 }
 
 /* A message the pane has to give: the build failed, or the PDF could not be shown. */
@@ -151,6 +153,52 @@
   border-radius: 6px;
   background: var(--finding-wash);
   color: var(--foreground);
+}
+
+/* What the build said: a drawer under the toolbar, opened by the badge in it. Never more than
+   half the pane, so that the pages stay in view; it scrolls by itself. */
+.build .build-diagnostics {
+  display: grid;
+  flex: none;
+  gap: 0.5rem;
+  max-height: 50%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--foreground);
+  font-size: 0.8125rem;
+}
+.build .build-diagnostics[hidden] {
+  display: none;
+}
+.build .build-diagnostics > p {
+  margin: 0;
+}
+.build .build-diagnostics > p:not([role]) {
+  color: var(--muted-foreground);
+}
+/* "Fix with AI" on an error: the Assistant's colour, so that what a model does is told apart. */
+.build button.fix-with-ai {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+  margin-inline-start: 0.25rem;
+  padding: 0 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--model-line) 55%, transparent);
+  border-radius: 999px;
+  background: var(--model-wash);
+  color: var(--model);
+  font-size: 0.75rem;
+  font-weight: 550;
+  vertical-align: baseline;
+}
+.build button.fix-with-ai:hover {
+  background: color-mix(in srgb, var(--model-wash) 70%, var(--model-line));
+}
+@media (pointer: coarse) {
+  .build button.fix-with-ai {
+    min-height: 2.5rem;
+  }
 }
 
 /* What the build said, each list in the colour and edge of its kind. */
@@ -187,20 +235,6 @@
   text-underline-offset: 2px;
 }
 
-/* The size of the pages. */
-.build .pdf-zoom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem;
-  margin: 0;
-}
-.build .pdf-zoom span {
-  margin-inline-start: 0.25rem;
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
-}
-
 /* The pages, on the desk. A definite height where the page flows (a phone, 200 % zoom, a short
    window); the wide and tall block of editor.css lets the pane fill what is left instead. */
 .build .pdf {
@@ -211,6 +245,29 @@
   border-radius: 8px;
   background: var(--desk);
 }
+/* A page: white in both themes. In dark the desk is nearly black, where a white sheet glares and
+   the light theme's shadow does not show: the picture is dimmed a little (the words over it are
+   not touched, the text layer is transparent) and the edge is a faint ring. Variables, so that
+   the dark lists below (one list written twice, as in next.css) only change values. */
+:root {
+  --pdf-page-edge: var(--shadow-rest);
+  --pdf-page-dim: none;
+}
+:root:is([data-theme='dark'], [data-theme='dark'] *) {
+  --pdf-page-edge: 0 0 0 1px rgb(255 255 255 / 0.08), 0 2px 10px rgb(0 0 0 / 0.55);
+  --pdf-page-dim: brightness(0.9) contrast(1.05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(
+    :is([data-theme='light'], [data-theme='light'] *, [data-theme='dark'], [data-theme='dark'] *)
+  ) {
+    --pdf-page-edge: 0 0 0 1px rgb(255 255 255 / 0.08), 0 2px 10px rgb(0 0 0 / 0.55);
+    --pdf-page-dim: brightness(0.9) contrast(1.05);
+  }
+}
 .build .pdf .pdf-page {
-  box-shadow: var(--shadow-rest);
+  box-shadow: var(--pdf-page-edge);
+}
+.build .pdf .pdf-page canvas {
+  filter: var(--pdf-page-dim);
 }

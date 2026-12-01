@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { intoWindow } from '../../../../../lib/pdfsync';
 import { wordIn, wordSpan } from '../../../../../lib/pdfword';
 
@@ -18,10 +18,51 @@ export type Mark = {
 };
 
 /** The sizes the pages can be shown at, as a share of the pane's width. */
-const ZOOMS = [1, 1.25, 1.5, 2, 3];
-const ZOOM_KEY = 'paperweave.pdfzoom';
+export const ZOOMS = [1, 1.25, 1.5, 2, 3];
+export const ZOOM_KEY = 'paperweave.pdfzoom';
+/** Sent on the window by the divider's `←` button: go to the text for the middle of the pages. */
+export const SYNC_BACKWARD_EVENT = 'paperweave:sync-backward';
 /** A page's picture is never more than this many pixels: a canvas beyond it fails or crawls. */
 const MAX_PIXELS = 12_000_000;
+
+/**
+ * The size of the pages, kept by the pane that holds the toolbar (BuildPane.tsx) and given to
+ * PdfView. What was chosen before is read after mount, so that the first draw matches the
+ * server's; it is remembered in this browser.
+ */
+export function usePdfZoom() {
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem(ZOOM_KEY));
+      if (ZOOMS.includes(saved)) setZoom(saved);
+    } catch {
+      // Without storage the size is not remembered; nothing else is lost.
+    }
+  }, []);
+  const choose = useCallback((z: number) => {
+    setZoom(z);
+    try {
+      localStorage.setItem(ZOOM_KEY, String(z));
+    } catch {
+      // Without storage the size is not remembered; nothing else is lost.
+    }
+  }, []);
+  const step = ZOOMS.indexOf(zoom);
+  const canZoomOut = step > 0;
+  const canZoomIn = step < ZOOMS.length - 1;
+  return {
+    zoom,
+    // Sizes are of the width that fits (1 is that width): 100% there, beside the Fit button.
+    zoomLabel: `${Math.round(zoom * 100)}%`,
+    isFitWidth: zoom === 1,
+    canZoomOut,
+    canZoomIn,
+    onZoomOut: () => canZoomOut && choose(ZOOMS[step - 1]!),
+    onZoomIn: () => canZoomIn && choose(ZOOMS[step + 1]!),
+    onFitWidth: () => zoom !== 1 && choose(1),
+  };
+}
 
 /** The word under a double-click in a page's text layer, if the click was on a word itself. */
 function wordClicked(e: MouseEvent, holder: HTMLElement): string | undefined {
@@ -70,41 +111,22 @@ export default function PdfView(props: {
   onPick(page: number, x: number, y: number, nearest?: boolean, word?: string): void;
   /** Set to a way of picking the place in the middle of what the pane is showing. */
   middle: { current: () => void };
+  /** The size of the pages, as a share of the pane's width: one of `ZOOMS` (see `usePdfZoom`). */
+  zoom: number;
 }) {
-  const { src, mark } = props;
+  const { src, mark, zoom } = props;
   const host = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState(false);
   const [drawn, setDrawn] = useState('');
   const pick = useRef(props.onPick);
   pick.current = props.onPick;
-  const [zoom, setZoom] = useState(1);
-  const zoomRef = useRef(1);
+  const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   // Set by the effect that draws the pages: puts the words and the pictures right for the
   // width the pages now have.
   const refit = useRef<() => void>(() => {});
   // Set by the same effect: has a page say what size it is, so that a place on it can be found.
   const measure = useRef<(n: number) => Promise<void>>(async () => {});
-
-  // What was chosen before, read after mount so that the first draw matches the server's.
-  useEffect(() => {
-    try {
-      const saved = Number(localStorage.getItem(ZOOM_KEY));
-      if (ZOOMS.includes(saved)) setZoom(saved);
-    } catch {
-      // Without storage the size is not remembered; nothing else is lost.
-    }
-  }, []);
-  const choose = (z: number) => {
-    if (z === zoom) return;
-    setZoom(z);
-    try {
-      localStorage.setItem(ZOOM_KEY, String(z));
-    } catch {
-      // Without storage the size is not remembered; nothing else is lost.
-    }
-  };
-  const step = ZOOMS.indexOf(zoom);
 
   useEffect(() => {
     let stop = false;
@@ -316,7 +338,7 @@ export default function PdfView(props: {
 
   // For going from the PDF to the text without a pointer: the pane is scrolled with the
   // keyboard until the passage is in the middle of it, and this picks what is there.
-  props.middle.current = () => {
+  const middle = () => {
     const el = host.current;
     const pages = [...(el?.querySelectorAll<HTMLElement>('.pdf-page') ?? [])];
     if (!el || !pages.length) return;
@@ -329,6 +351,15 @@ export default function PdfView(props: {
     const down = Math.min(1, Math.max(0, (at - holder.offsetTop) / holder.offsetHeight));
     pick.current(Number(holder.dataset.page), width / 2, down * height, true);
   };
+  props.middle.current = middle;
+  // The divider's `←` button (files/layout.tsx) asks for the same, by an event on the window.
+  const middleRef = useRef(middle);
+  middleRef.current = middle;
+  useEffect(() => {
+    const go = () => middleRef.current();
+    window.addEventListener(SYNC_BACKWARD_EVENT, go);
+    return () => window.removeEventListener(SYNC_BACKWARD_EVENT, go);
+  }, []);
 
   // Point at the place: bring its page into view and lay a band over the line.
   useEffect(() => {
@@ -382,27 +413,11 @@ export default function PdfView(props: {
 
   return (
     <>
-      {problem && <p role="alert">The PDF could not be shown here. Open it with the link above.</p>}
-      <div className="pdf-zoom" role="group" aria-label="Size of the pages">
-        <button
-          type="button"
-          aria-disabled={step <= 0}
-          onClick={() => step > 0 && choose(ZOOMS[step - 1]!)}
-        >
-          Smaller
-        </button>
-        <button
-          type="button"
-          aria-disabled={step >= ZOOMS.length - 1}
-          onClick={() => step < ZOOMS.length - 1 && choose(ZOOMS[step + 1]!)}
-        >
-          Larger
-        </button>
-        <button type="button" aria-disabled={zoom === 1} onClick={() => choose(1)}>
-          Fit the width
-        </button>
-        <span aria-live="polite">{zoom === 1 ? 'Fits the width' : `${zoom * 100}%`}</span>
-      </div>
+      {problem && (
+        <p role="alert">
+          The PDF could not be shown here. Open it in a new tab from the toolbar above.
+        </p>
+      )}
       {/* Reachable from the keyboard, so that it can be scrolled and read without a pointer. */}
       <div className="pdf" ref={host} tabIndex={0} role="region" aria-label="Pages of the PDF" />
     </>

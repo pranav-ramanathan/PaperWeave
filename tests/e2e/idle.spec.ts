@@ -5,7 +5,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
-import { emailedLink, person, run, selectWord, signIn } from './helpers';
+import { emailedLink, joinPaper, openReview, person, run, selectWord, signIn } from './helpers';
+import { importZip } from './start';
 
 const MAIN = [
   '\\documentclass{article}',
@@ -24,8 +25,7 @@ async function paperWith(browser: Parameters<typeof person>[0], who: string, rol
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(owner.page, zip);
   let reviewer: Awaited<ReturnType<typeof person>> | undefined;
   if (role) {
     reviewer = await person(browser, `${who}-reviewer`);
@@ -35,7 +35,7 @@ async function paperWith(browser: Parameters<typeof person>[0], who: string, rol
     await expect(owner.page.getByRole('status')).toContainText(reviewer.email);
     await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
     await signIn(reviewer.page, reviewer.email);
-    await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
+    await joinPaper(reviewer.page);
     await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
   }
   return { owner, reviewer };
@@ -46,6 +46,7 @@ test('an editor left open and shown asks the server for little', async ({ browse
   const { owner } = await paperWith(browser, 'idle');
   const page = owner.page;
   await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openReview(page);
   await expect(page.getByRole('region', { name: 'Comments' })).toBeVisible();
   // Let the first build finish, and the polls settle down after it.
   await expect(page.locator('.build').getByRole('status')).toHaveText('The PDF is up to date.', {
@@ -70,9 +71,11 @@ test('what another person comments reaches an open editor within the poll', asyn
   test.setTimeout(180_000);
   const { owner, reviewer } = await paperWith(browser, 'noticed', 'reviewer');
   await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openReview(owner.page);
   const mine = owner.page.getByRole('region', { name: 'Comments' });
   await expect(mine.getByText('No open threads on this file.')).toBeVisible();
   await reviewer!.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openReview(reviewer!.page);
   const theirs = reviewer!.page.getByRole('region', { name: 'Comments' });
   await selectWord(reviewer!.page, VISUAL, 'forty');
   await theirs.getByRole('button', { name: 'Comment on the selected text' }).click();
@@ -98,6 +101,7 @@ test('a tab behind others catches up on comments when it is shown again', async 
   test.setTimeout(180_000);
   const { owner, reviewer } = await paperWith(browser, 'behind', 'reviewer');
   await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openReview(owner.page);
   const mine = owner.page.getByRole('region', { name: 'Comments' });
   await expect(mine.getByText('No open threads on this file.')).toBeVisible();
   const show = (hidden: boolean) =>
@@ -107,6 +111,7 @@ test('a tab behind others catches up on comments when it is shown again', async 
     }, hidden);
   await show(true);
   await reviewer!.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openReview(reviewer!.page);
   const theirs = reviewer!.page.getByRole('region', { name: 'Comments' });
   await selectWord(reviewer!.page, VISUAL, 'forty');
   await theirs.getByRole('button', { name: 'Comment on the selected text' }).click();

@@ -10,14 +10,16 @@ import {
   clickAfter,
   dropOn,
   emailedLink,
+  joinPaper,
   ORIGIN,
   person,
   run,
   showSource,
-  sourceText,
   showVisual,
   signIn,
+  sourceText,
 } from './helpers';
+import { importZip, openOverview } from './start';
 
 const FIXTURE = join(import.meta.dirname, '../../fixtures/ieee-multifile');
 const VISUAL = '.editor .visual .ProseMirror';
@@ -94,8 +96,7 @@ test('visual edits reach the source through the server, byte for byte', async ({
 
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(owner.page, zip);
   await expect(owner.page.getByRole('heading', { name: `Visual ${run}` })).toBeVisible();
   for (const [who, role] of [
     [editor, 'editor'],
@@ -107,7 +108,7 @@ test('visual edits reach the source through the server, byte for byte', async ({
     await expect(owner.page.getByRole('status')).toContainText(who.email);
     await who.page.goto(await emailedLink(who.email, '/invitations/'));
     await signIn(who.page, who.email);
-    await who.page.getByRole('button', { name: 'Join this paper' }).click();
+    await joinPaper(who.page);
     await expect(
       who.page.getByText(`You are ${role === 'editor' ? 'an' : 'a'} ${role}`),
     ).toBeVisible();
@@ -228,7 +229,7 @@ test('visual edits reach the source through the server, byte for byte', async ({
   await expect(reviewer.page.getByRole('button', { name: 'Bold' })).toHaveCount(0);
 
   // The download: the edited file differs by exactly what was typed, every other file by nothing.
-  await owner.page.getByRole('link', { name: 'Paper overview' }).click();
+  await openOverview(owner.page);
   const [download] = await Promise.all([
     owner.page.waitForEvent('download'),
     owner.page.getByRole('link', { name: 'Download ZIP' }).click(),
@@ -261,8 +262,7 @@ test('something pasted into the visual view goes in as its words', async ({ brow
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
 
@@ -313,10 +313,15 @@ test('something pasted into the visual view goes in as its words', async ({ brow
   });
   await expect.poll(source).toContain('Second para.a b1 2 3 4');
 
-  // A picture cannot go into the text: that is said, and nothing changes.
+  // A picture is uploaded beside the file, and the figure window opens with it chosen; put
+  // away, nothing goes into the text.
   const before = await source();
   await paste({ text: '', png: true });
-  await expect(note).toContainText('A picture or file cannot be pasted into the text.');
+  const figure = page.getByRole('dialog', { name: 'Insert a figure' });
+  await expect(figure).toBeVisible({ timeout: 30_000 });
+  await expect(note).not.toContainText('cannot');
+  await page.keyboard.press('Escape');
+  await expect(figure).toBeHidden();
   expect(await source()).toBe(before);
 
   // Characters LaTeX reads are escaped, as when typing, in one paragraph or several.
@@ -362,8 +367,7 @@ test('something dropped on the visual view goes in as its words, and the source 
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
 
@@ -385,12 +389,16 @@ test('something dropped on the visual view goes in as its words, and the source 
     return text;
   };
 
-  // A picture is not opened in the tab, and cannot go into the text: that is said.
+  // A picture is not opened in the tab: it is uploaded, and the figure window opens with it
+  // chosen. Put away, nothing goes into the text.
   const before = await source();
   const dropped = await dropOn(paragraph, { file: png, at: 'end' });
   expect(dropped.over, 'the dragover of a picture was cancelled').toBe(true);
   expect(dropped.drop, 'the drop of a picture was cancelled').toBe(true);
-  await expect(note).toContainText('A picture or file cannot be dropped into the text.');
+  const figure = page.getByRole('dialog', { name: 'Insert a figure' });
+  await expect(figure).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press('Escape');
+  await expect(figure).toBeHidden();
   expect(await source()).toBe(before);
 
   // Several paragraphs go in as paragraphs, where they were dropped.
@@ -407,12 +415,13 @@ test('something dropped on the visual view goes in as its words, and the source 
   await dropOn(paragraph, { text: '50% of R&D', at: 'end' });
   await expect.poll(source).toContain('50\\% of R\\&D');
 
-  // The source view takes no file either: it is not opened in the tab, and nothing goes in.
+  // The source view takes no file that is not a picture: it is not opened in the tab, and
+  // nothing goes in.
   const text = await source();
   await showSource(page);
   const inSource = await dropOn(page.locator(SOURCE), { file: bib });
   expect(inSource.drop, 'the drop of a file on the source was cancelled').toBe(true);
-  await expect(note).toContainText('A picture or file cannot be dropped into the text.');
+  await expect(note).toContainText('Only pictures (PNG, JPEG, PDF or EPS) can be dropped');
   await expect(page.locator(`${SOURCE} .cm-line`).first()).toBeVisible();
   await view(page, 'Visual').click();
   expect(await source()).toBe(text);
@@ -431,8 +440,7 @@ test('a caret at the end of the source is kept in the visual view', async ({ bro
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
 
@@ -474,8 +482,7 @@ test('undo leaves a caret that can be typed at', async ({ browser }) => {
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
   const note = page.locator('.editor .toolbar .note');
@@ -547,8 +554,7 @@ test('the ordinary keys', async ({ browser }) => {
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
   await expect(page.locator(VISUAL)).toContainText('deltaend');
@@ -641,15 +647,14 @@ test('Enter in a list item opens a new item; undo takes it back; another person 
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByLabel('Their email address').fill(other.email);
   await page.getByLabel('Their role').selectOption('editor');
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toContainText(other.email);
   await other.page.goto(await emailedLink(other.email, '/invitations/'));
   await signIn(other.page, other.email);
-  await other.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(other.page);
   await expect(other.page.getByText('You are an editor')).toBeVisible();
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
@@ -708,15 +713,14 @@ test("Enter at the start of a list's first item opens an item above it, twice ov
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByLabel('Their email address').fill(other.email);
   await page.getByLabel('Their role').selectOption('editor');
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toContainText(other.email);
   await other.page.goto(await emailedLink(other.email, '/invitations/'));
   await signIn(other.page, other.email);
-  await other.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(other.page);
   await expect(other.page.getByText('You are an editor')).toBeVisible();
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
@@ -794,8 +798,7 @@ test('a list with an option is an editable list in the visual view', async ({ br
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
   await expect(page.locator(`${VISUAL} li`)).toHaveCount(2);
@@ -830,8 +833,7 @@ test('words in {\\em } and {\\bf } are typed into like any others', async ({ bro
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
   await expect(page.locator(`${VISUAL} em`)).toHaveText('emphatic');
@@ -868,8 +870,7 @@ test('commented-out lines in a paragraph are one quiet note', async ({ browser }
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
   await expect(page.locator(`${VISUAL} .pw-comment`)).toHaveCount(2);
@@ -907,8 +908,7 @@ test('commands that print nothing are quiet marks', async ({ browser }) => {
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
   const quiet = page.locator(`${VISUAL} .pw-quiet`);
@@ -955,15 +955,14 @@ test('a selection across list items is deleted or typed over; undo restores it; 
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByLabel('Their email address').fill(other.email);
   await page.getByLabel('Their role').selectOption('editor');
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toContainText(other.email);
   await other.page.goto(await emailedLink(other.email, '/invitations/'));
   await signIn(other.page, other.email);
-  await other.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(other.page);
   await expect(other.page.getByText('You are an editor')).toBeVisible();
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
@@ -1043,15 +1042,14 @@ test('a selection across a formula and a heading is deleted, typed over and cut;
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByLabel('Their email address').fill(other.email);
   await page.getByLabel('Their role').selectOption('editor');
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toContainText(other.email);
   await other.page.goto(await emailedLink(other.email, '/invitations/'));
   await signIn(other.page, other.email);
-  await other.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(other.page);
   await expect(other.page.getByText('You are an editor')).toBeVisible();
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
@@ -1106,6 +1104,7 @@ test('a selection across a formula and a heading is deleted, typed over and cut;
 
   // A section is cut whole and pasted after another paragraph, as LaTeX.
   await clickAfter(page, VISUAL, 'Charlie');
+  // To the start of the heading.
   await page.keyboard.press('Home');
   await shiftTo('deltaend.');
   await page.keyboard.press('ControlOrMeta+x');
@@ -1147,6 +1146,27 @@ const textBeforeCaret = (page: Page, name: string) =>
 const caretOf = (page: Page, name: string) =>
   page.locator(`.visual .remote-caret[data-name="${name}"]`);
 
+// Home and End in a one-line heading go to the start and the end of its title (apps/web/lib/visual.ts
+// lineEdge); with Shift they select to there.
+test('Home in a heading goes to its start', async ({ browser }) => {
+  const { page, email } = await person(browser, 'vis-home');
+  const main =
+    '\\documentclass{article}\n\\begin{document}\n\\section{Charlie}\nDelta five.\n\\end{document}\n';
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Home ${run}.zip`);
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await clickAfter(page, VISUAL, 'Charlie');
+  await page.keyboard.press('Home');
+  await expect.poll(() => page.evaluate(() => getSelection()!.anchorOffset)).toBe(0);
+  await page.keyboard.press('End');
+  await expect.poll(() => page.evaluate(() => getSelection()!.focusOffset)).toBe(7);
+  await page.keyboard.press('Shift+Home');
+  await expect.poll(() => selected(page)).toBe('Charlie');
+});
+
 test('each person sees where the other is, in either view', async ({ browser }) => {
   const owner = await person(browser, 'car-owner');
   const editor = await person(browser, 'car-editor');
@@ -1162,8 +1182,7 @@ test('each person sees where the other is, in either view', async ({ browser }) 
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(owner.page, zip);
   await expect(owner.page.getByRole('heading', { name: `Carets ${run}` })).toBeVisible();
   for (const [who, role] of [
     [editor, 'editor'],
@@ -1175,7 +1194,7 @@ test('each person sees where the other is, in either view', async ({ browser }) 
     await expect(owner.page.getByRole('status')).toContainText(who.email);
     await who.page.goto(await emailedLink(who.email, '/invitations/'));
     await signIn(who.page, who.email);
-    await who.page.getByRole('button', { name: 'Join this paper' }).click();
+    await joinPaper(who.page);
     await expect(
       who.page.getByText(`You are ${role === 'editor' ? 'an' : 'a'} ${role}`),
     ).toBeVisible();
@@ -1264,8 +1283,7 @@ test('the body of an environment the paper declares itself is typed into, and it
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(owner.page, zip);
   await owner.page.getByRole('link', { name: 'main.tex' }).click();
   await expect(owner.page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
   const file = owner.page.url();
@@ -1319,15 +1337,14 @@ test('cut and paste keep formulas, citations, references, footnotes and emphasis
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(owner.page, zip);
   await owner.page.getByLabel('Their email address').fill(reviewer.email);
   await owner.page.getByLabel('Their role').selectOption('reviewer');
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(owner.page.getByRole('status')).toContainText(reviewer.email);
   await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
   await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(reviewer.page);
   await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
   await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(owner.page)).toHaveText('All edits saved.');
@@ -1426,8 +1443,7 @@ test('a [ pasted at the start of a list item does not become its label', async (
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
   await expect(page.locator(VISUAL)).toContainText('Stop.');
@@ -1468,8 +1484,7 @@ test('a copy across list items is not pasted as a lonely \\item, and paragraphs 
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
   await expect(page.locator(VISUAL)).toContainText('beta two');
@@ -1487,6 +1502,9 @@ test('a copy across list items is not pasted as a lonely \\item, and paragraphs 
     getSelection()!.addRange(range);
   }, VISUAL);
   await page.keyboard.press('ControlOrMeta+c');
+  // The selection's own bar stands over the line above it: the selection is let go first.
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('toolbar', { name: 'Selection actions' })).toBeHidden();
   await clickAfter(page, VISUAL, 'Before text.');
   await page.keyboard.press('ControlOrMeta+v');
   await expect(status(page)).toHaveText('All edits saved.');
@@ -1527,8 +1545,7 @@ test('TeX accents show as one character each, and typing and deleting treat each
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
   await expect(page.locator(VISUAL)).toContainText('Paul Erdős at the Café Große in Zürich');
@@ -1562,8 +1579,7 @@ test('text commands read as what they print, and typing around them keeps the so
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
   await expect(page.locator(VISUAL)).toContainText(
@@ -1624,8 +1640,7 @@ test('labels and theorem lines are one line, and the source is untouched', async
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
   await expect(page.locator(VISUAL)).toContainText('Every sequence converges.');
@@ -1712,8 +1727,7 @@ test("a paper's own text macros read as words, and the source keeps what was wri
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
 

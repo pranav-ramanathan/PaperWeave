@@ -6,7 +6,17 @@
 // versions do; with it off, that nothing of them shows. Each group runs when its setting is the
 // one the server has; none is skipped for a reason that is not the setting.
 import { expect, type Page, test } from '@playwright/test';
-import { audit, emailedLink, person, signIn, sticksOut } from './helpers';
+import {
+  audit,
+  emailedLink,
+  person,
+  signIn,
+  sticksOut,
+  newPaper as createPaper,
+  toOverview,
+  joinPaper,
+  paperId,
+} from './helpers';
 import { enlarged, lost, spaced } from './look';
 
 type Person = Awaited<ReturnType<typeof person>>;
@@ -21,17 +31,19 @@ async function newPaper(owner: Person) {
   const { page, email } = owner;
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Name of a new paper').fill(`Versions ${Date.now().toString(36)}`);
-  await page.getByLabel('Start from').selectOption({ label: 'Article' });
-  await page.getByRole('button', { name: 'Create paper' }).click();
+  await createPaper(page, `Versions ${Date.now().toString(36)}`, 'article');
+  await toOverview(page);
   await expect(page.getByRole('heading', { name: 'Revisions', exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  return page.url().split('?')[0];
+  return page
+    .url()
+    .split('?')[0]
+    .replace(/\/overview$/, '');
 }
 
 async function addFile(page: Page, paper: string, name: string) {
-  await page.goto(paper);
+  await page.goto(`${paper}/overview`);
   await page.getByLabel('Name, with folders if you like').fill(name);
   await page.getByRole('button', { name: 'Add file' }).click();
   await expect(page.getByRole('status')).toHaveText(`Added ${name}.`);
@@ -46,14 +58,14 @@ async function saveNamed(page: Page, paper: string, name: string) {
 }
 
 async function join(owner: Person, paper: string, guest: Person, role: string) {
-  await owner.page.goto(paper);
+  await owner.page.goto(`${paper}/overview`);
   await owner.page.getByLabel('Their email address').fill(guest.email);
   await owner.page.getByLabel('Their role').selectOption(role);
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(owner.page.getByRole('status')).toContainText(guest.email);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
   await signIn(guest.page, guest.email);
-  await guest.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(guest.page);
   await expect(guest.page.getByText(/You are an? /)).toBeVisible();
 }
 
@@ -106,13 +118,14 @@ if (ON) {
     // Open it: a paper of its own, with the files of the revision, and the switcher says where.
     await page.getByRole('link', { name: 'Open the version' }).click();
     await expect(page.getByRole('button', { name: 'Version: camera-ready' })).toBeVisible();
-    const version = page.url().split('?')[0];
+    // The version opens in its editor; its own address is /projects/[its id].
+    const version = `${new URL(page.url()).origin}/projects/${paperId(page)}`;
     expect(version).not.toBe(paper);
     await expect(page.getByText('notes.tex').first()).toBeVisible();
 
     // Edit apart: a file added here is not on main.
     await addFile(page, version, 'only-here.tex');
-    await page.goto(paper);
+    await page.goto(`${paper}/overview`);
     await expect(page.getByRole('button', { name: 'Version: main' })).toBeVisible();
     await expect(page.getByText('notes.tex').first()).toBeVisible();
     await expect(page.getByText('only-here.tex')).toHaveCount(0);
@@ -124,7 +137,8 @@ if (ON) {
       'true',
     );
     await page.getByRole('menuitem', { name: 'camera-ready' }).click();
-    await expect(page).toHaveURL(version);
+    // The version's address, which opens its editor.
+    await expect(page).toHaveURL(new RegExp(`^${version}/files/[0-9a-f-]{36}$`));
     await expect(page.getByText('only-here.tex').first()).toBeVisible();
     await page.goto(`${paper}/history`);
     await page.getByRole('button', { name: 'Version: main' }).click();
@@ -292,7 +306,7 @@ if (ON) {
 
     // The stranger: nothing is there, and the same requests find nothing.
     expect((await stranger.page.goto(history))!.status()).toBe(404);
-    expect((await stranger.page.goto(paper))!.status()).toBe(404);
+    expect((await stranger.page.goto(`${paper}/overview`))!.status()).toBe(404);
     expect((await stranger.page.goto(kept))!.status()).toBe(404);
     for (const sent of [start, rename, remove])
       expect((await send(stranger, sent)).status()).toBe(404);
@@ -324,6 +338,8 @@ if (ON) {
     await expect(owner.page.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
   });
 
+  // App bug: the editor's VersionMenu is given page="" (apps/web/app/projects/[id]/files/layout.tsx:118),
+  // so it opens the other version at its root file, not at the same file (T2.5 open issue 3).
   test('the switcher in the editor lands on the same file, or on the paper page', async ({
     browser,
   }) => {
@@ -335,14 +351,15 @@ if (ON) {
     await startNow(page, paper, 'camera-ready');
     await page.getByRole('link', { name: 'Open the version' }).click();
     await expect(page.getByRole('button', { name: 'Version: camera-ready' })).toBeVisible();
-    const version = page.url().split('?')[0];
+    // The version opens in its editor; its own address is /projects/[its id].
+    const version = `${new URL(page.url()).origin}/projects/${paperId(page)}`;
     await addFile(page, version, 'only-here.tex');
 
     const files = page.getByRole('navigation', { name: 'Files' });
     const editorOf = (name: string) => page.getByRole('region', { name: `Editor for ${name}` });
 
     // From main's notes.tex: the same file in the version, a file of its own there.
-    await page.goto(paper);
+    await page.goto(`${paper}/overview`);
     await page.getByRole('link', { name: 'notes.tex' }).first().click();
     await expect(editorOf('notes.tex')).toBeVisible();
     await expect(page.locator('main')).toHaveAttribute('data-ui', 'next');
@@ -366,7 +383,8 @@ if (ON) {
     await expect(files.getByRole('link', { name: 'only-here.tex' })).toBeVisible();
     await page.getByRole('button', { name: 'Version: camera-ready' }).click();
     await page.getByRole('menuitem', { name: /^main/ }).click();
-    await expect(page).toHaveURL(paper);
+    // Main's address, which opens main's editor on its root file.
+    await expect(page).toHaveURL(new RegExp(`^${paper}/files/[0-9a-f-]{36}$`));
     await expect(page.getByRole('button', { name: 'Version: main' })).toBeVisible();
   });
 
@@ -384,12 +402,12 @@ if (ON) {
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     await audit(page, 'the dialog that deletes a version');
     await page.keyboard.press('Escape');
-    await page.goto(paper);
+    await page.goto(`${paper}/overview`);
     await page.getByRole('button', { name: /^Version: main/ }).click();
     await audit(page, 'the version switcher, open');
     await page.keyboard.press('Escape');
 
-    for (const where of [paper, `${paper}/history`]) {
+    for (const where of [`${paper}/overview`, `${paper}/history`]) {
       await page.goto(where);
       await page.setViewportSize({ width: 320, height: 640 });
       expect(await sticksOut(page), where).toEqual([]);
@@ -414,7 +432,7 @@ if (ON) {
     const { page } = owner;
     const paper = await newPaper(owner);
     await startNow(page, paper, 'camera-ready');
-    await page.goto(paper);
+    await page.goto(`${paper}/overview`);
     const file = (await page.getByRole('link', { name: 'main.tex' }).first().getAttribute('href'))!;
     // --popover and --popover-foreground in app/next.css.
     const colours = {
@@ -428,7 +446,7 @@ if (ON) {
           { name: 'pw_theme', value: theme, domain: new URL(paper).hostname, path: '/' },
         ]);
       for (const [where, url] of [
-        ['the paper page', paper],
+        ['the paper page', `${paper}/overview`],
         ['the editor', file],
       ]) {
         await page.goto(url);
@@ -474,7 +492,7 @@ if (ON) {
     await page.keyboard.press('Escape');
     await expect(page.getByText(/began here/)).toHaveCount(0);
     // The paper page has no switcher either.
-    await page.goto(paper);
+    await page.goto(`${paper}/overview`);
     await expect(page.getByRole('button', { name: /^Version: / })).toHaveCount(0);
     await expect(page.getByText('All versions')).toHaveCount(0);
     await audit(page, 'the paper page with versions off');

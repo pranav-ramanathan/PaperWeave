@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readZip, writeZip } from '../../packages/server/src/archive';
 import { audit, clickAfter, person, run, showSource, signIn, sourceText } from './helpers';
+import { importZip } from './start';
 
 const VISUAL = '.editor .visual .ProseMirror';
 const MAIN = [
@@ -26,9 +27,8 @@ test('a citation, a reference and a footnote are opened and edited as LaTeX', as
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
-  await page.waitForURL(/\/projects\/[^/]+$/);
+  await importZip(page, zip);
+  await page.waitForURL(/\/projects\/[^/]+\/overview$/);
   const project = page.url();
   await expect(page.locator('.report:not(.first-steps) li').first()).toHaveText(
     'Imported 1 file: root main.tex, compiler pdflatex, 51% of body prose editable visually, 0 source-only files.',
@@ -125,9 +125,8 @@ test('the import report names files LaTeX cannot use', async ({ browser }) => {
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
-  await page.waitForURL(/\/projects\/[^/]+$/);
+  await importZip(page, zip);
+  await page.waitForURL(/\/projects\/[^/]+\/overview$/);
   await expect(
     page.locator('.report:not(.first-steps) li', { hasText: 'LaTeX cannot use' }),
   ).toHaveText(

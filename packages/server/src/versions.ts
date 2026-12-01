@@ -292,6 +292,35 @@ export async function sameFileIn(
   return new Map(rows.map((r) => [r.paper as string, r.file as string]));
 }
 
+/**
+ * `sameFileIn` for every file of a paper at once: for each of its files, the same file (by origin)
+ * in each paper of the family. For the editor's frame, which stays while files are switched, so it
+ * cannot ask about one file.
+ */
+export async function sameFilesIn(
+  db: Db,
+  userId: string,
+  projectId: string,
+): Promise<Map<string, Map<string, string>>> {
+  await authorize(db, userId, id(projectId), 'project.read');
+  const { rows } = await db.query(
+    `select me.id as here, o.project_id as paper, o.id as file
+     from files me
+     join projects p on p.id = me.project_id
+     join projects fam on coalesce(fam.parent_id, fam.id) = coalesce(p.parent_id, p.id)
+     join files o on o.project_id = fam.id and coalesce(o.origin_id, o.id) = coalesce(me.origin_id, me.id)
+     where me.project_id = $1`,
+    [projectId],
+  );
+  const out = new Map<string, Map<string, string>>();
+  for (const r of rows) {
+    const here = r.here as string;
+    if (!out.has(here)) out.set(here, new Map());
+    out.get(here)!.set(r.paper as string, r.file as string);
+  }
+  return out;
+}
+
 /** Give a version another name. Owner and editors, as starting one. */
 export async function renameVersion(
   db: Db,

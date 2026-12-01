@@ -5,7 +5,17 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
-import { audit, clickAfter, person, run, showSource, signIn, typingSaved } from './helpers';
+import {
+  audit,
+  clickAfter,
+  person,
+  run,
+  showSource,
+  signIn,
+  typingSaved,
+  importPaper,
+  toOverview,
+} from './helpers';
 
 const VISUAL = '.editor .visual .ProseMirror';
 
@@ -27,8 +37,9 @@ test('a chart is drawn from approved data and is out of date once the data chang
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   await expect(page.getByRole('heading', { name: 'Data' })).toBeVisible();
   const paper = page.url();
   const data = page.getByRole('listitem').filter({ hasText: 'data/latency.csv:' });
@@ -173,7 +184,9 @@ test('a chart is drawn from approved data and is out of date once the data chang
     '\\includegraphics[width=\\linewidth,alt={Line chart of latency (ms) against day.}]{charts/latency.pdf}',
   );
 
-  // The data is edited: the chart is of an older version, and the paper says so.
+  // The data is edited: the chart is of an older version, and the paper says so. (The editor's
+  // tree previews a CSV; its editor is opened from the paper's overview.)
+  await page.goto(paper);
   await page.getByRole('link', { name: 'data/latency.csv' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for data/latency.csv' })).toBeVisible();
   // Not before the file is there. This test once typed into the editor while it was still
@@ -228,8 +241,9 @@ test('a data file uploaded again with the box ticked keeps its chart, which is o
   writeFileSync(newer, CSV + '2024-03-05,44,Field\n');
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   await expect(page.getByRole('heading', { name: 'Data' })).toBeVisible();
   const paper = page.url();
   const data = page.getByRole('listitem').filter({ hasText: 'data/latency.csv:' });

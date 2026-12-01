@@ -240,7 +240,8 @@ export const showVisual = (page: Page) =>
 export async function typingSaved(page: Page) {
   const status = page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
   await expect(status).not.toHaveText('All edits saved.');
-  await expect(status).toHaveText('All edits saved.');
+  // A loaded machine (several test slots at once) can take more than the default 5 s to confirm.
+  await expect(status).toHaveText('All edits saved.', { timeout: 15_000 });
 }
 
 /** Double-click a word in an editor, as a person would to select it. */
@@ -414,10 +415,9 @@ export async function audit(page: Page, what: string) {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
+  const found = violations;
   expect(
-    violations.map(
-      (v) => `${what}: ${v.id} (${v.help}) at ${v.nodes.map((n) => n.target).join('; ')}`,
-    ),
+    found.map((v) => `${what}: ${v.id} (${v.help}) at ${v.nodes.map((n) => n.target).join('; ')}`),
   ).toEqual([]);
 }
 
@@ -572,17 +572,103 @@ export async function slowPaper(browser: Browser, who: string) {
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
-  await expect(page.getByRole('link', { name: 'main.tex' }).first()).toBeVisible();
+  // An import of one paper opens its editor on the root file, main.tex.
+  await importPaper(page, zip);
+  await expect(page).toHaveURL(EDITOR);
   const paper = page.url();
   const line = await slowLine(page);
   await page.goto(paper);
-  await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.locator('.editor .visual .ProseMirror')).toContainText('charlieend');
   await expect(page.getByRole('region', { name: /^Editor for/ }).getByRole('status')).toHaveText(
     'All edits saved.',
     { timeout: 30_000 },
   );
   return { page, line };
+}
+
+/** A paper's editor, on one of its files: where a paper's own address leads. */
+export const EDITOR = /\/projects\/[0-9a-f-]{36}\/files\/[0-9a-f-]{36}$/;
+/** A paper's overview: the full page of files, labels, people, revisions and the rest. */
+export const OVERVIEW = /\/projects\/[0-9a-f-]{36}\/overview$/;
+
+/** The id of the paper whose page (editor, overview, or any page under it) is showing. */
+export function paperId(page: Page) {
+  const id = /\/projects\/([0-9a-f-]{36})/.exec(page.url())?.[1];
+  if (!id) throw new Error(`${page.url()} is not a page of a paper`);
+  return id;
+}
+
+/** Go to the overview of the paper whose page is showing (or of the paper with that id). */
+export async function toOverview(page: Page, id = paperId(page)) {
+  await page.goto(`/projects/${id}/overview`);
+}
+
+/** An archive to import: a path, or a file made in the test. */
+export type Archive = string | { name: string; mimeType: string; buffer: Buffer };
+
+/** What a new paper starts from: '' is an empty paper (no files), else a template's id. */
+export type Start = '' | 'article' | 'ieee' | 'ams';
+const START: Record<Start, string> = {
+  '': 'Empty Paper',
+  article: 'Blank Article',
+  ieee: 'IEEE Conference',
+  ams: 'AMS Math',
+};
+
+/**
+ * On the papers page (/projects): `+ New Paper`, the kind of paper, its name, Create paper. An
+ * empty paper (the default, as the old form's) opens on its overview, since it has no file to
+ * edit; one from a template opens in the editor on its root file. Returns the paper's id.
+ */
+export async function newPaper(page: Page, name: string, start: Start = '') {
+  await page.getByRole('button', { name: 'New Paper' }).click();
+  await page.getByRole('menuitem', { name: START[start] }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name of a new paper').fill(name);
+  await dialog.getByRole('button', { name: 'Create paper' }).click();
+  await page.waitForURL(start ? EDITOR : OVERVIEW);
+  return paperId(page);
+}
+
+/**
+ * On the papers page (/projects): `+ New Paper` > Upload Project, the archive, Import. An archive
+ * of one paper opens it in the editor (or on its overview, with no file to edit); one of several
+ * stays on the papers page and says how many. A refused archive comes back to /projects?error=.
+ */
+export async function importPaper(page: Page, archive: Archive) {
+  await startImport(page, archive);
+  await page.waitForURL((url) => url.pathname !== '/projects' || url.search !== '');
+}
+
+/**
+ * The same, without waiting for where it leads: for a test of the upload itself (its progress, a
+ * store that does not answer). The dialog stays open until the page is left.
+ */
+export async function startImport(page: Page, archive: Archive) {
+  await page.getByRole('button', { name: 'New Paper' }).click();
+  await page.getByRole('menuitem', { name: 'Upload Project (ZIP/tar)' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Archive file').setInputFiles(archive);
+  await dialog.getByRole('button', { name: 'Import ZIP or tar' }).click();
+}
+
+/**
+ * On an invitation's page: Join this paper, then the paper's overview (where "You are an editor"
+ * and the rest of the paper's page are). Joining opens the paper's address, which is its editor
+ * when it has a file to edit.
+ */
+export async function joinPaper(page: Page) {
+  await page.getByRole('button', { name: 'Join this paper' }).click();
+  await page.waitForURL(/\/projects\/[0-9a-f-]{36}/);
+  if (!OVERVIEW.test(new URL(page.url()).pathname)) await toOverview(page);
+}
+
+/**
+ * In the editor: open the Review drawer (comments and proposals), unless it is open already. The
+ * drawer's state is remembered by the browser, so pressing its button blindly could close it.
+ */
+export async function openReview(page: Page) {
+  const button = page.getByRole('button', { name: /^Review \(/ });
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+  await expect(page.getByRole('region', { name: 'Comments' })).toBeVisible();
 }

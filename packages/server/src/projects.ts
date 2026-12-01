@@ -19,8 +19,15 @@ const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 const INVITE_DAYS = 14;
 
 export type Project = { id: string; name: string; role: Role };
-/** A paper as the list of papers shows it: with how much review is waiting in it. */
-export type ListedProject = Project & { threads: number; proposals: number };
+/** A paper as the list of papers shows it: with review counts, owner, activity time, root file, and file count. */
+export type ListedProject = Project & {
+  threads: number;
+  proposals: number;
+  ownerEmail: string;
+  updatedAt: string;
+  rootFileId: string | null;
+  fileCount: number;
+};
 export type ProjectDetail = Project & { compiler: string; root: string | null };
 export type Member = { userId: string; email: string; name: string; role: Role };
 
@@ -122,12 +129,39 @@ export async function listProjects(db: Db, userId: string): Promise<ListedProjec
   // Versions are listed with their paper (`listVersions`), not as papers.
   const { rows } = await db.query(
     `select p.id, p.name, m.role, ${openThreadsSql('p.id')} as threads,
-            ${openProposalsSql('p.id')} as proposals
-     from projects p join project_members m on m.project_id = p.id
-     where m.user_id = $1 and p.parent_id is null order by p.created_at desc`,
+            ${openProposalsSql('p.id')} as proposals,
+            coalesce(ou.email, '') as "ownerEmail",
+            greatest(
+              p.created_at,
+              coalesce((select max(af.created_at) from all_files af where af.project_id = p.id), p.created_at),
+              coalesce(
+                (select max(fu.created_at) from file_updates fu join all_files af on af.id = fu.file_id
+                 where af.project_id = p.id),
+                p.created_at
+              ),
+              coalesce((select max(r.created_at) from revisions r where r.project_id = p.id), p.created_at)
+            ) as "updatedAt",
+            coalesce(
+              p.root_file_id,
+              (select f.id from files f
+               where f.project_id = p.id and f.eol is not null
+               order by (f.path ~* '\\.(tex|ltx)$') desc, f.path
+               limit 1)
+            ) as "rootFileId",
+            (select count(*)::int from files f where f.project_id = p.id) as "fileCount"
+     from projects p
+     join project_members m on m.project_id = p.id
+     left join project_members om on om.project_id = p.id and om.role = 'owner'
+     left join "user" ou on ou.id = om.user_id
+     where m.user_id = $1 and p.parent_id is null
+     order by "updatedAt" desc, p.created_at desc`,
     [userId],
   );
-  return rows;
+  return rows.map((row) => ({
+    ...row,
+    updatedAt: new Date(row.updatedAt).toISOString(),
+    rootFileId: row.rootFileId ?? null,
+  }));
 }
 
 export async function getProject(

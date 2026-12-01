@@ -8,7 +8,7 @@ import {
   openSearchPanel,
   search,
 } from '@codemirror/search';
-import { Compartment, EditorState, StateEffect, StateField } from '@codemirror/state';
+import { Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state';
 import {
   Decoration,
   type DecorationSet,
@@ -28,12 +28,21 @@ import {
   pasteable,
   watchSaved,
 } from '@paperweave/bridge';
+import { extractOutline } from '@paperweave/latex';
+import { TextSelection } from '@tiptap/pm/state';
 import { useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
 import * as Y from 'yjs';
 import { setBibliography } from '../../../../../lib/bibliography';
+import { createLatexCompileKeymap, createLatexExtensions } from '../../../../../lib/cm-latex';
+import {
+  publishOutline,
+  publishWordCount,
+  registerActiveEditor,
+} from '../../../../../lib/workspace-bus';
+import { SelectionMenu, type SelectionMenuRect } from '../../../../../components/selection-menu';
 import { pageNonce } from '../../../../../lib/nonce';
 import {
   atRisk,
@@ -60,7 +69,7 @@ import {
   whyGone,
 } from '../../../../../lib/restored';
 import { setTyping } from '../../../../../lib/typing';
-import { createVisual, type Visual } from '../../../../../lib/visual';
+import { createVisual, type Visual, VISUAL_SHORTCUTS } from '../../../../../lib/visual';
 import type { LanguageFinding, Proposal, RestoreNote, Thread } from '@paperweave/server';
 import { ReviewPanel } from '../../../../../components/review-card';
 import Language from './Language';
@@ -82,7 +91,7 @@ import {
   Table2,
   Undo2,
 } from 'lucide-react';
-import Toolbar, { Tool } from './Toolbar';
+import Toolbar, { shortcutLabel, Tool, ToolbarMore, useApple } from './Toolbar';
 import Threads, { type Member, type Stretch } from './Threads';
 import {
   CitationPicker,
@@ -95,11 +104,12 @@ import {
   type FloatRequest,
   FormulaBox,
   type FormulaRequest,
+  type Level,
   ReferencePicker,
 } from './Tools';
 
 // The stretches of text with a thread of comments or a proposed change, marked in the source view.
-type Range = { from: number; to: number; kind: 'thread' | 'proposal' | 'finding' };
+type Range = { from: number; to: number; kind: 'thread' | 'proposal' | 'finding'; id?: string };
 const setMarks = StateEffect.define<Range[]>();
 const MARK = {
   thread: Decoration.mark({ class: 'thread-mark' }),
@@ -255,6 +265,128 @@ const nextTheme = [
 const sourceNamed = (path: string) =>
   EditorView.contentAttributes.of({ 'aria-label': `LaTeX source of ${path}`, tabindex: '0' });
 
+/** A shortcut as lib/visual.ts writes it (`Mod-Shift-e`), as the toolbar writes it (`Mod+Shift+E`). */
+const plus = (key: string) =>
+  key
+    .split('-')
+    .map((k) => (k.length === 1 ? k.toUpperCase() : k))
+    .join('+');
+
+/**
+ * The editor's shortcuts, written once: the visual view's keymap (`VISUAL_SHORTCUTS`, in
+ * lib/visual.ts) binds them, the source view's below binds the same, and the toolbar's tooltips
+ * say them. Mod is Command on a Mac and Ctrl elsewhere; none is an Option+letter, which a Mac
+ * types as a character.
+ */
+const KEYS = {
+  emph: plus(VISUAL_SHORTCUTS.italic),
+  bold: plus(VISUAL_SHORTCUTS.bold),
+  undo: plus(VISUAL_SHORTCUTS.undo),
+  redo: plus(VISUAL_SHORTCUTS.redo),
+  reference: plus(VISUAL_SHORTCUTS.reference),
+  citation: plus(VISUAL_SHORTCUTS.citation),
+  equation: plus(VISUAL_SHORTCUTS.equation),
+  footnote: plus(VISUAL_SHORTCUTS.footnote),
+  figure: plus(VISUAL_SHORTCUTS.figure),
+  table: plus(VISUAL_SHORTCUTS.table),
+  heading: plus(VISUAL_SHORTCUTS.heading),
+  bulleted: plus(VISUAL_SHORTCUTS.bulleted),
+  numbered: plus(VISUAL_SHORTCUTS.numbered),
+  find: 'Mod+F',
+  showInPdf: 'Mod+Shift+Enter',
+} as const;
+/** The same, as CodeMirror writes a key. */
+const cmKey = (shortcut: string) =>
+  shortcut.replaceAll('+', '-').replace(/-([A-Z])$/, (_, k: string) => `-${k.toLowerCase()}`);
+
+/** Told to the workspace's Review pill: how many threads and proposals are open in this file. */
+const REVIEW_COUNT_EVENT = 'paperweave:review-count';
+
+/** Words a reader would count: comments, the preamble and command names are not words. */
+function countWords(src: string): number {
+  let body = src.replace(/(^|[^\\])%.*$/gm, '$1');
+  const begin = body.indexOf('\\begin{document}');
+  if (begin >= 0) body = body.slice(begin + '\\begin{document}'.length);
+  const end = body.indexOf('\\end{document}');
+  if (end >= 0) body = body.slice(0, end);
+  body = body.replace(
+    /\\(?:begin|end|label|ref|eqref|cite|includegraphics)\s*(?:\[[^\]]*\])?\{[^}]*\}/g,
+    ' ',
+  );
+  body = body.replace(/\\[a-zA-Z@]+\*?/g, ' ');
+  return body.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
+}
+
+/** Pictures LaTeX can draw, which a drop into the text uploads and puts in. */
+const PICTURE = /\.(png|jpe?g|pdf|eps)$/i;
+/** Larger files go through the list of files, which uploads them straight to storage. */
+const DROP_MAX = 4_000_000;
+
+/**
+ * Upload a picture dropped into the text, beside the file it was dropped into, and find the name
+ * `\includegraphics` knows it by.
+ */
+async function uploadPicture(
+  projectId: string,
+  beside: string,
+  file: File,
+): Promise<{ path: string; target: string } | { problem: string }> {
+  if (file.size > DROP_MAX)
+    return { problem: `${file.name} is too large to drop here. Upload it from the list of files.` };
+  const name = file.name.replace(/\s+/g, '-').replace(/[%#"{}\\]/g, '');
+  const folder = beside.includes('/') ? beside.slice(0, beside.lastIndexOf('/') + 1) : '';
+  const path = `${folder}${name}`;
+  const form = new FormData();
+  form.set('path', path);
+  form.set('file', file);
+  const res = await fetch(`/projects/${projectId}/files`, {
+    method: 'POST',
+    headers: { accept: 'application/json' },
+    body: form,
+  }).catch(() => null);
+  const body = (await res?.json().catch(() => null)) as {
+    file?: { path: string };
+    error?: string;
+  } | null;
+  if (!res?.ok || !body?.file)
+    return {
+      problem:
+        res?.status === 409
+          ? `${path} is already in the paper. Rename the picture, or insert it as a figure.`
+          : (body?.error ??
+            `${file.name} could not be uploaded. Check the connection and try again.`),
+    };
+  const added = body.file.path;
+  const pictures = (await fetch(`/projects/${projectId}/pictures`)
+    .then((r) => (r.ok ? r.json() : []))
+    .catch(() => [])) as { path: string; target: string }[];
+  const target = pictures.find((p) => p.path === added)?.target ?? added;
+  return { path: added, target };
+}
+
+/** A match in the visual view, as positions in its document. */
+type Match = { from: number; to: number };
+/** What the visual view's find bar asks of the editor. */
+type VisualFind = {
+  search(query: string, matchCase: boolean): Match[];
+  /** Select a match without taking the keyboard from the find bar, and scroll to it. */
+  select(m: Match): void;
+  /** Where a match is on the screen, a box per line. */
+  rects(m: Match): DOMRect[];
+  /** Replace matches that are plain words, through the server; says how many were. */
+  replace(ms: Match[], replacement: string): Promise<{ done: number; skipped: number }>;
+  caret(): number;
+  selected(): string;
+  focus(): void;
+  onChange(fn: () => void): () => void;
+};
+
+/** The drawer the workspace keeps for the review lists, when the page has one (files/layout.tsx). */
+const REVIEW_HOST = 'pw-review-drawer-host';
+const reviewHost = () => document.getElementById(REVIEW_HOST);
+const noHost = () => null;
+const noWatch = () => () => {};
+
 /** A moment as the reader's clock shows it. */
 const clock = (at: string) =>
   new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -294,6 +426,26 @@ export default function FileEditor(props: {
   const live = useRef<{ view: EditorView; visual: Visual | null; undo: Y.UndoManager }>(null);
   const [mode, setMode] = useState<Mode>(props.visual && !sourceOnly ? 'visual' : 'source');
   const [note, setNote] = useState('');
+  /**
+   * The source view's edits, set once the editors exist. `fix` holds on to the selection (or a
+   * place) as it is now, and returns how to put LaTeX there later, wherever the text has moved it
+   * meanwhile; `caret` is where in that LaTeX the caret goes. False if it cannot be put.
+   */
+  const source = useRef<{
+    fix(from?: number, to?: number): (latex: string, caret?: number) => boolean;
+    selected(): string;
+    focus(): void;
+  } | null>(null);
+  /** Searching the visual view's text, set once the editors exist. */
+  const visualFind = useRef<VisualFind | null>(null);
+  const [findOpen, setFindOpen] = useState<{ seed: string } | null>(null);
+  /** Where the selection is on the screen, for the menu of things to do with it. */
+  const [selRect, setSelRect] = useState<SelectionMenuRect | null>(null);
+  const [wordCount, setWordCount] = useState<number | null>(null);
+  /** Files dropped into either view: uploaded, and put in. Set on every draw. */
+  const dropped = useRef<(files: File[], where: 'visual' | number) => void>(() => {});
+  /** Put LaTeX where the caret is, in whichever view is showing. */
+  const insertAt = useRef<(latex: string) => void>(() => {});
   // The editors are made once; they read which view is showing from here.
   const modeNow = useRef(mode);
   modeNow.current = mode;
@@ -364,20 +516,44 @@ export default function FileEditor(props: {
     edit?: { name: string; run(): void };
   } | null>(null);
   /** Start inserting something where the caret is. The place is fixed now, not when it is done. */
+  const inSource = () => modeNow.current === 'source' || !live.current?.visual;
+  /** In the source view, the LaTeX goes in as it is, where the selection was when asked. */
+  const sourceApply = (): FormulaRequest['apply'] | null => {
+    const put = source.current?.fix();
+    return put ? async (latex) => (put(latex) ? 'applied' : 'conflict') : null;
+  };
   const insertHere = (
     then: (apply: FormulaRequest['apply']) => void,
     block = false,
     formula = false,
   ) => {
-    const apply = live.current?.visual?.insertion({ block, formula });
+    const apply = inSource() ? sourceApply() : live.current?.visual?.insertion({ block, formula });
     if (apply) then(apply);
     else setNote('Put the caret in the text where it should go, then try again.');
+  };
+  /** Bold or emphasis: in the source view, the command round what is selected. */
+  const wrap = (command: string) => {
+    if (!inSource())
+      return command === 'textbf' ? live.current?.visual?.bold() : live.current?.visual?.emph();
+    const words = source.current?.selected() ?? '';
+    const put = source.current?.fix();
+    const latex = `\\${command}{${words}}`;
+    // With nothing selected the caret goes between the braces, ready for the words.
+    if (put?.(latex, words ? latex.length : latex.length - 1)) source.current?.focus();
   };
   const askEquation = () =>
     insertHere((apply) => setFormula({ src: '', place: 'inline', apply }), false, true);
   const askReference = () => insertHere((apply) => setPicker({ apply }));
   const askCitation = () => insertHere((apply) => setCiting({ apply }));
   const askFootnote = () => {
+    if (inSource()) {
+      const put = source.current?.fix();
+      if (put)
+        setFootnote({
+          apply: async (text) => (put(`\\footnote{${text}}`) ? 'applied' : 'conflict'),
+        });
+      return;
+    }
     const apply = live.current?.visual?.footnote();
     if (apply === 'heading')
       setNote('A footnote in a heading stops the build. Put the caret in the text below it.');
@@ -387,11 +563,27 @@ export default function FileEditor(props: {
   const askFigure = () => insertHere((apply) => setFloat({ kind: 'figure', apply }), true);
   const askTable = () => insertHere((apply) => setFloat({ kind: 'table', apply }), true);
   const askHeading = () => {
+    if (inSource()) {
+      const put = source.current?.fix();
+      if (put)
+        setHeading({
+          apply: async (level: Level, title: string) =>
+            put(`\n\\${level}{${title}}\n`) ? 'applied' : 'conflict',
+        });
+      return;
+    }
     const apply = live.current?.visual?.heading();
     if (apply) setHeading({ apply });
     else setNote('Put the caret in a paragraph to add a heading.');
   };
   const askList = (ordered: boolean) => {
+    if (inSource()) {
+      const kind = ordered ? 'enumerate' : 'itemize';
+      const latex = `\\begin{${kind}}\n  \\item \n\\end{${kind}}`;
+      if (source.current?.fix()(latex, latex.indexOf('\\item ') + '\\item '.length))
+        source.current.focus();
+      return;
+    }
     const apply = live.current?.visual?.list(ordered);
     if (!apply) return setNote('Put the caret in a paragraph to add a list.');
     // Applied at once, with no window: the keyboard goes back to the text, in the new item.
@@ -405,6 +597,8 @@ export default function FileEditor(props: {
   };
   // The editors are made once; what they call must be what this render means.
   const all = {
+    emph: () => wrap('emph'),
+    bold: () => wrap('textbf'),
     equation: askEquation,
     reference: askReference,
     citation: askCitation,
@@ -422,7 +616,9 @@ export default function FileEditor(props: {
   const windowOpen = !!formula || !!picker || !!citing || !!float || !!heading || !!footnote;
   const hadWindow = useRef(false);
   useEffect(() => {
-    if (hadWindow.current && !windowOpen && mode === 'visual') live.current?.visual?.focus();
+    if (hadWindow.current && !windowOpen)
+      if (mode === 'visual') live.current?.visual?.focus();
+      else live.current?.view.focus();
     hadWindow.current = windowOpen;
   }, [windowOpen, mode]);
   // What the bibliography holds, so that citations can say what they cite. Read when the page
@@ -756,6 +952,55 @@ export default function FileEditor(props: {
       live.current?.visual?.redrawCarets();
     });
 
+    /** Tell the menu of things to do with a selection where the selection is now, once a frame. */
+    let selFrame = 0;
+    const box = (
+      a: { top: number; bottom: number; left: number },
+      b: { top: number; bottom: number; left: number },
+    ): SelectionMenuRect => {
+      const oneLine = Math.abs(a.top - b.top) < 2;
+      return {
+        top: Math.min(a.top, b.top),
+        bottom: Math.max(a.bottom, b.bottom),
+        left: oneLine ? Math.min(a.left, b.left) : a.left,
+        width: oneLine ? Math.abs(b.left - a.left) : 0,
+      };
+    };
+    const selectionRect = (): SelectionMenuRect | null => {
+      const now = live.current;
+      if (!now) return null;
+      if (now.visual && modeNow.current === 'visual') {
+        const v = now.visual.editor.view;
+        const { from, to, empty } = v.state.selection;
+        if (empty || !v.hasFocus()) return null;
+        return box(v.coordsAtPos(from), v.coordsAtPos(to));
+      }
+      const v = now.view;
+      const { from, to, empty } = v.state.selection.main;
+      if (empty || !v.hasFocus) return null;
+      const [a, b] = [v.coordsAtPos(from), v.coordsAtPos(to)];
+      return a && b ? box(a, b) : null;
+    };
+    const reportSelection = () => {
+      if (selFrame) return;
+      selFrame = requestAnimationFrame(() => {
+        selFrame = 0;
+        const r = selectionRect();
+        setSelRect((was) =>
+          was === r ||
+          (was &&
+            r &&
+            was.top === r.top &&
+            was.left === r.left &&
+            was.bottom === r.bottom &&
+            was.width === r.width)
+            ? was
+            : r,
+        );
+      });
+    };
+    window.addEventListener('scroll', reportSelection, true);
+
     // One undo history per person, for both views: undo never takes back someone else's edit.
     const undo = new Y.UndoManager(text);
     const writable = new Compartment();
@@ -781,12 +1026,13 @@ export default function FileEditor(props: {
               });
               return true;
             },
-            drop: (e) => {
+            // A picture dropped into the text is uploaded and put in where it was dropped.
+            drop: (e, v) => {
               if (!e.dataTransfer?.files.length) return false; // dragged text goes in as before
               e.preventDefault();
-              setNote(
-                'A picture or file cannot be dropped into the text. Add it to the paper on its page.',
-              );
+              const at =
+                v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head;
+              dropped.current([...e.dataTransfer.files], at);
               return true;
             },
           }),
@@ -850,9 +1096,47 @@ export default function FileEditor(props: {
             },
             { key: 'Escape', run: closeSearchPanel, scope: 'editor search-panel' },
           ]),
+          // The same shortcuts as the visual view, for the same tools (see KEYS). Before the
+          // default keymap, which has Mod-i for something else.
+          Prec.high(
+            keymap.of([
+              ...(
+                [
+                  'emph',
+                  'bold',
+                  'reference',
+                  'citation',
+                  'equation',
+                  'footnote',
+                  'figure',
+                  'table',
+                  'heading',
+                  'bulleted',
+                  'numbered',
+                ] as const
+              ).map((k) => ({
+                key: cmKey(KEYS[k]),
+                preventDefault: true,
+                run: (v: EditorView) => {
+                  if (v.state.readOnly) return false;
+                  asks.current[k]();
+                  return true;
+                },
+              })),
+            ]),
+          ),
           keymap.of([...yUndoManagerKeymap, ...defaultKeymap]),
           yCollab(text, awareness, { undoManager: undo }),
           marks,
+          // A LaTeX file gets the IDE: completion of commands, citations, labels and pictures,
+          // matched brackets, folding, the build's errors in the gutter, and Mod-s to build.
+          ...(props.visual || /\.(tex|sty|cls|ltx)$/i.test(pathNow.current)
+            ? createLatexExtensions({ projectId, filePath: pathNow.current })
+            : [Prec.high(keymap.of([...createLatexCompileKeymap()]))]),
+          // Where the selection is, for the menu of things to do with it.
+          EditorView.updateListener.of((u) => {
+            if (u.selectionSet || u.focusChanged || u.geometryChanged) reportSelection();
+          }),
         ],
       }),
     });
@@ -931,6 +1215,8 @@ export default function FileEditor(props: {
           editAtom: (what, src, apply) => setFormula({ src, place: null, what, apply }),
           ask: (what) => asks.current[what](),
           menu: setMenu,
+          // A picture dropped or pasted into the text: uploaded, then put in a figure there.
+          onDropFiles: (files) => dropped.current(files, 'visual'),
           // The source editor publishes the caret only while it has focus; this is the same
           // field, from the visual view.
           moved: (a, h) => {
@@ -978,6 +1264,137 @@ export default function FileEditor(props: {
     // Like the source view, shut until the file has arrived.
     visual?.editor.setEditable(false);
     live.current = { view, visual, undo };
+    visual?.editor.on('selectionUpdate', reportSelection);
+    visual?.editor.on('focus', reportSelection);
+    visual?.editor.on('blur', reportSelection);
+
+    // The source view's edits (see `source`). A place is held as a position in the shared text,
+    // so that it moves as others type.
+    const at = (r: Y.RelativePosition) =>
+      Y.createAbsolutePositionFromRelativePosition(r, doc)?.index;
+    source.current = {
+      fix(from, to) {
+        const sel = view.state.selection.main;
+        const [f, t] = [from ?? sel.from, to ?? from ?? sel.to];
+        const a = Y.createRelativePositionFromTypeIndex(text, f, 0);
+        const b = f === t ? a : Y.createRelativePositionFromTypeIndex(text, t, -1);
+        return (latex, caret = latex.length) => {
+          const [x, y] = [at(a), at(b)];
+          if (view.state.readOnly || x == null || y == null || y < x) return false;
+          view.dispatch({
+            changes: { from: x, to: y, insert: latex },
+            selection: { anchor: x + caret },
+            scrollIntoView: true,
+            userEvent: 'input',
+          });
+          return true;
+        };
+      },
+      selected: () => {
+        const { from, to } = view.state.selection.main;
+        return view.state.sliceDoc(from, to);
+      },
+      focus: () => view.focus(),
+    };
+
+    // Finding in the visual view: its text, a block at a time, so that a match can run across
+    // bold or a citation but not from one paragraph into the next. Atoms count as one character.
+    visualFind.current = visual && {
+      search(query, matchCase) {
+        if (!query) return [];
+        const found: { from: number; to: number }[] = [];
+        const want = matchCase ? query : query.toLowerCase();
+        visual.editor.state.doc.descendants((node, pos) => {
+          if (!node.isTextblock) return true;
+          let words = node.textBetween(0, node.content.size, undefined, () => '\ufffc');
+          if (!matchCase) words = words.toLowerCase();
+          // Leaves are one position each, so an index in `words` is a position in the block.
+          for (let i = words.indexOf(want); i >= 0; i = words.indexOf(want, i + want.length))
+            found.push({ from: pos + 1 + i, to: pos + 1 + i + want.length });
+          return false;
+        });
+        return found;
+      },
+      select(m) {
+        const { state, view: pm } = visual.editor;
+        pm.dispatch(state.tr.setSelection(TextSelection.create(state.doc, m.from, m.to)));
+        // Not focused, the editor does not scroll to its selection itself.
+        const { node } = pm.domAtPos(m.from);
+        (node instanceof Element ? node : node.parentElement)?.scrollIntoView({
+          block: 'nearest',
+        });
+      },
+      rects(m) {
+        try {
+          const pm = visual.editor.view;
+          const [a, b] = [pm.domAtPos(m.from), pm.domAtPos(m.to)];
+          const range = document.createRange();
+          range.setStart(a.node, a.offset);
+          range.setEnd(b.node, b.offset);
+          return [...range.getClientRects()];
+        } catch {
+          return [];
+        }
+      },
+      async replace(ms, replacement) {
+        const all = text.toString();
+        const vdoc = visual.editor.state.doc;
+        // Each match as a place in the shared text, taken before any of them is changed.
+        const plan = ms.flatMap((m) => {
+          const [f, t] = [visual.toSource(m.from, 1), visual.toSource(m.to, -1)];
+          const said = all.slice(f, t);
+          // Only plain words are replaced from here: a match over LaTeX (an atom, an escaped
+          // character) is left for the source view.
+          if (t <= f || said !== vdoc.textBetween(m.from, m.to)) return [];
+          const place = (index: number, side: number) =>
+            toBase64(
+              Y.encodeRelativePosition(Y.createRelativePositionFromTypeIndex(text, index, side)),
+            );
+          return [{ from: place(f, 0), to: place(t, -1), said }];
+        });
+        let done = 0;
+        for (const p of plan)
+          if (await changeText.current(p.from, p.to, p.said, replacement)) done++;
+        return { done, skipped: ms.length - done };
+      },
+      caret: () => visual.editor.state.selection.from,
+      selected: () => {
+        const { from, to } = visual.editor.state.selection;
+        return visual.editor.state.doc.textBetween(from, to, ' ');
+      },
+      focus: () => visual.editor.view.focus(),
+      onChange(fn) {
+        visual.editor.on('update', fn);
+        return () => void visual.editor.off('update', fn);
+      },
+    };
+    insertAt.current = (latex) => {
+      if (visual && modeNow.current === 'visual') {
+        const apply = visual.insertion();
+        if (apply)
+          void apply(latex).catch(() =>
+            setNote('That edit could not be made. Check the connection and try again.'),
+          );
+        else setNote('Put the caret in the text where it should go, then try again.');
+      } else if (!source.current?.fix()(latex)) setNote('This file cannot be edited just now.');
+    };
+
+    // The outline of headings and the count of words, for the panels round the editor: a moment
+    // after the typing stops.
+    let counting: ReturnType<typeof setTimeout> | null = null;
+    const publish = () => {
+      counting = null;
+      const src = text.toString();
+      publishOutline(props.visual ? extractOutline(src).map((h) => ({ ...h, fileId })) : []);
+      const n = props.visual ? countWords(src) : null;
+      publishWordCount(n);
+      setWordCount(n);
+    };
+    const schedule = () => {
+      if (counting) clearTimeout(counting);
+      counting = setTimeout(publish, 400);
+    };
+    text.observe(schedule);
 
     /** Switch views, carrying the selection across. */
     const show = (next: Mode, from?: number, to?: number) => {
@@ -1059,16 +1476,36 @@ export default function FileEditor(props: {
         Y.decodeRelativePosition(fromBase64(encoded)),
         doc,
       )?.index ?? -1;
+    let reviewCount = -1;
     markThreads.current = () => {
+      // Each with the id the review drawer knows it by: a click on its mark opens it there.
       const open = [
-        ...threadsNow.current.map((t) => ({ ...t, kind: 'thread' as const })),
-        ...proposalsNow.current.map((p) => ({ ...p, kind: 'proposal' as const })),
-        ...findingsNow.current.map((f) => ({ ...f, kind: 'finding' as const, status: 'open' })),
+        ...threadsNow.current.map((t) => ({ ...t, kind: 'thread' as const, mark: String(t.id) })),
+        ...proposalsNow.current.map((p) => ({
+          ...p,
+          kind: 'proposal' as const,
+          mark: String(p.id),
+        })),
+        ...findingsNow.current.map((f) => ({
+          ...f,
+          kind: 'finding' as const,
+          status: 'open',
+          mark: String(f.from),
+        })),
       ];
       const ranges = open.flatMap((x) => {
         const [from, to] = [whereIs(x.from), whereIs(x.to)];
-        return x.status === 'open' && from >= 0 && to > from ? [{ from, to, kind: x.kind }] : [];
+        return x.status === 'open' && from >= 0 && to > from
+          ? [{ from, to, kind: x.kind, id: x.mark }]
+          : [];
       });
+      const count = [...threadsNow.current, ...proposalsNow.current].filter(
+        (x) => x.status === 'open',
+      ).length;
+      if (count !== reviewCount) {
+        reviewCount = count;
+        window.dispatchEvent(new CustomEvent(REVIEW_COUNT_EVENT, { detail: count }));
+      }
       view.dispatch({ effects: setMarks.of(ranges) });
       visual?.setMarks(ranges);
     };
@@ -1247,6 +1684,15 @@ export default function FileEditor(props: {
     window.addEventListener('offline', offline);
     window.addEventListener('online', online);
     return () => {
+      text.unobserve(schedule);
+      if (counting) clearTimeout(counting);
+      publishOutline([]);
+      publishWordCount(null);
+      window.removeEventListener('scroll', reportSelection, true);
+      if (selFrame) cancelAnimationFrame(selFrame);
+      source.current = null;
+      visualFind.current = null;
+      insertAt.current = () => {};
       window.removeEventListener('offline', offline);
       window.removeEventListener('online', online);
       window.removeEventListener('beforeunload', warn);
@@ -1273,6 +1719,93 @@ export default function FileEditor(props: {
     // The editor is rebuilt only when a different file is opened.
   }, [projectId, fileId, canWrite, user, syncUrl, props.visual, sourceOnly]);
 
+  /** Go to the place of the caret in the PDF. */
+  const showHereInPdf = () =>
+    setNote(
+      showInPdf({ fileId, ...placeNow.current() }) ? '' : 'There is no PDF to show it in yet.',
+    );
+  /** Open the visual view's find bar, with what is selected to look for. */
+  const openFind = () => {
+    if (modeNow.current === 'source' || !visualFind.current) {
+      if (live.current) openSearchPanel(live.current.view);
+      return;
+    }
+    setFindOpen({ seed: visualFind.current.selected().slice(0, 200) });
+  };
+  dropped.current = (files, where) => {
+    if (!canWrite || sync.refused) return setNote('This file cannot be edited just now.');
+    const pictures = files.filter((f) => PICTURE.test(f.name));
+    if (!pictures.length)
+      return setNote(
+        'Only pictures (PNG, JPEG, PDF or EPS) can be dropped into the text. Add other files from the list of files.',
+      );
+    // Where it goes is fixed now: the text may move while the picture uploads.
+    const put = where === 'visual' ? null : (source.current?.fix(where) ?? null);
+    const apply = where === 'visual' ? live.current?.visual?.insertion({ block: true }) : null;
+    if (!put && !apply)
+      return setNote('Put the caret in the text where it should go, then try again.');
+    setNote(
+      `Uploading ${pictures.length === 1 ? pictures[0].name : `${pictures.length} pictures`}…`,
+    );
+    void (async () => {
+      const added: { path: string; target: string }[] = [];
+      const problems: string[] = [];
+      for (const f of pictures) {
+        const r = await uploadPicture(projectId, path, f);
+        if ('problem' in r) problems.push(r.problem);
+        else added.push(r);
+      }
+      if (added.length) void refreshFiles(projectId, user);
+      if (put && added.length)
+        put(added.map((a) => `\\includegraphics[width=\\linewidth]{${a.target}}`).join('\n'));
+      // In the visual view it goes in as a figure, its picture chosen: a caption is asked for.
+      else if (apply && added.length) setFloat({ kind: 'figure', apply, target: added[0].target });
+      const also =
+        apply && added.length > 1
+          ? ` Also added: ${added
+              .slice(1)
+              .map((a) => a.path)
+              .join(', ')}.`
+          : '';
+      setNote(`${problems.join(' ')}${also}`.trim());
+    })();
+  };
+  // The panels round the editor reach it through the workspace bus: the drawer's review and
+  // assistant, the outline and the build pane.
+  useEffect(
+    () =>
+      registerActiveEditor({
+        fileId,
+        path,
+        selection: (require = false) => {
+          const s = stretch.current(!require);
+          return s ? { fileId, path, ...s } : null;
+        },
+        show: (from, to) => {
+          const go = () => showStretch.current(from, to);
+          if (synced.current.yes) go();
+          else synced.current.waiting.push(go);
+        },
+        standing: (from, to) => !!standing.current(from, to),
+        changeText: (from, to, expected, replacement) =>
+          changeText.current(from, to, expected, replacement),
+        jumpToLine: (line) => void jump.current(line),
+        insertAtCursor: (latex) => insertAt.current(latex),
+        refreshMarks: () => markThreads.current(),
+      }),
+    [fileId, path],
+  );
+  // The arrow on the divider between the text and the PDF: the same as Show in PDF.
+  const forward = useRef(showHereInPdf);
+  forward.current = showHereInPdf;
+  useEffect(() => {
+    const go = () => forward.current();
+    window.addEventListener('paperweave:sync-forward', go);
+    return () => window.removeEventListener('paperweave:sync-forward', go);
+  }, []);
+  // The review lists go in the workspace's drawer when the page has one, and beside the text
+  // when it does not. Read after hydration: the server draws them beside the text.
+  const reviewDrawer = useSyncExternalStore(noWatch, reviewHost, noHost);
   const status = sync.refused
     ? `You no longer have access to this file, or it has been deleted.${sync.unsaved ? ' What you typed here was not saved. Copy what you need from it.' : ''}`
     : sync.tooLarge
@@ -1299,10 +1832,83 @@ export default function FileEditor(props: {
   // The restore a note is about: the one that took this file out, or the one made under it.
   const about = left ? (left.why === 'restore' ? left.restore : null) : restore;
   const changes = about && restoreChanges(projectId, about);
+  // The review lists: in the workspace's drawer, or beside the text on a page without one.
+  const review = (
+    <ReviewPanel>
+      <Proposals
+        projectId={projectId}
+        fileId={fileId}
+        canPropose={props.canComment}
+        canDecide={canWrite}
+        canReview={props.canReview}
+        isOwner={props.role === 'owner'}
+        selection={() => stretch.current(true)}
+        show={show}
+        standing={(from, to) => standing.current(from, to)}
+        onProposals={(list) => {
+          proposalsNow.current = list;
+          markThreads.current();
+        }}
+      />
+      <Threads
+        projectId={projectId}
+        fileId={fileId}
+        canComment={props.canComment}
+        members={props.members}
+        selection={() => stretch.current()}
+        standing={(from, to) => standing.current(from, to)}
+        onThreads={(list) => {
+          threadsNow.current = list;
+          markThreads.current();
+        }}
+        show={show}
+      />
+      {/* Last, and on purpose: the findings of a real file run to several screens, and what people
+          say to each other must not lie under them. */}
+      {props.visual && (
+        <Language
+          projectId={projectId}
+          fileId={fileId}
+          canWrite={canWrite && !sync.refused}
+          canPropose={props.canComment}
+          unsaved={!sync.loaded || sync.unsaved}
+          change={(from, to, expected, replacement) =>
+            changeText.current(from, to, expected, replacement)
+          }
+          show={show}
+          onFindings={(list) => {
+            findingsNow.current = list;
+            markThreads.current();
+          }}
+        />
+      )}
+    </ReviewPanel>
+  );
   return (
-    <section aria-label={`Editor for ${path}`}>
+    <section
+      aria-label={`Editor for ${path}`}
+      onKeyDownCapture={(e) => {
+        const mod = e.metaKey || e.ctrlKey;
+        if (!mod || e.altKey) return;
+        // Show in PDF, from either view.
+        if (e.shiftKey && e.key === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          showHereInPdf();
+          // Find in the visual view (the source view's own panel takes it there).
+        } else if (
+          !e.shiftKey &&
+          e.key.toLowerCase() === 'f' &&
+          mode === 'visual' &&
+          visualHost.current?.contains(e.target as Node)
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          openFind();
+        }
+      }}
+    >
       <div className="editor-bar">
-        <code>{path}</code>
         <span role="status" aria-live="polite" data-state={sync.connected ? 'online' : 'offline'}>
           {status}
         </span>
@@ -1328,9 +1934,15 @@ export default function FileEditor(props: {
             </button>
           </span>
         )}
-        <span>
-          {others.length ? `Also here: ${[...new Set(others)].join(', ')}` : 'Nobody else is here.'}
-        </span>
+        {wordCount !== null && (
+          <span className="editor-words">
+            {wordCount.toLocaleString()} {wordCount === 1 ? 'word' : 'words'}
+          </span>
+        )}
+        {/* Others with the file open, by name: said only when there are some. */}
+        {others.length > 0 && (
+          <span className="editor-people">{`Also here: ${[...new Set(others)].join(', ')}`}</span>
+        )}
       </div>
       {props.visual && (
         <Toolbar label="Editor tools">
@@ -1342,6 +1954,8 @@ export default function FileEditor(props: {
                 aria-pressed={mode === m}
                 onClick={() => {
                   rememberView(m);
+                  setSelRect(null);
+                  if (m === 'source') setFindOpen(null);
                   if (mode !== m) switchTo.current(m);
                 }}
               >
@@ -1349,103 +1963,90 @@ export default function FileEditor(props: {
               </button>
             ))}
           </span>
-          {mode === 'visual' && canWrite && !sync.refused && (
+          {/* The same tools in both views: in the source view they put in the LaTeX itself. */}
+          {canWrite && !sync.refused && (
             <span role="group" aria-label="Edit">
-              <Tool name="Emphasise" icon={Italic} onClick={() => live.current?.visual?.emph()} />
               <Tool
-                name="Bold"
-                icon={Bold}
-                onClick={() => live.current?.visual?.bold()}
-                keys="Control+B Meta+B"
-                shortcut="Ctrl+B"
+                name="Emphasise"
+                icon={Italic}
+                onClick={() => wrap('emph')}
+                shortcut={KEYS.emph}
               />
-              <Tool name="Undo" icon={Undo2} onClick={() => live.current?.undo.undo()} />
-              <Tool name="Redo" icon={Redo2} onClick={() => live.current?.undo.redo()} />
+              <Tool name="Bold" icon={Bold} onClick={() => wrap('textbf')} shortcut={KEYS.bold} />
+              <Tool
+                name="Undo"
+                icon={Undo2}
+                onClick={() => live.current?.undo.undo()}
+                shortcut={KEYS.undo}
+              />
+              <Tool
+                name="Redo"
+                icon={Redo2}
+                onClick={() => live.current?.undo.redo()}
+                shortcut={KEYS.redo}
+              />
               <Tool
                 name="Reference"
                 icon={Link2}
                 onClick={askReference}
-                keys="Alt+R"
-                shortcut="Alt+R"
+                shortcut={KEYS.reference}
               />
-              <Tool
-                name="Citation"
-                icon={Quote}
-                onClick={askCitation}
-                keys="Alt+C"
-                shortcut="Alt+C"
-              />
-              <Tool
-                name="Equation"
-                icon={Sigma}
-                onClick={askEquation}
-                keys="Alt+="
-                shortcut="Alt+="
-              />
+              <Tool name="Citation" icon={Quote} onClick={askCitation} shortcut={KEYS.citation} />
+              <Tool name="Equation" icon={Sigma} onClick={askEquation} shortcut={KEYS.equation} />
               <Tool
                 name="Footnote"
                 icon={MessageSquareText}
                 onClick={askFootnote}
-                keys="Alt+O"
-                shortcut="Alt+O"
+                shortcut={KEYS.footnote}
               />
-              <Tool
-                name="Figure"
-                icon={ImageIcon}
-                onClick={askFigure}
-                keys="Alt+G"
-                shortcut="Alt+G"
-              />
-              <Tool name="Table" icon={Table2} onClick={askTable} keys="Alt+T" shortcut="Alt+T" />
-              <Tool
-                name="Heading"
-                icon={Heading}
-                onClick={askHeading}
-                keys="Alt+H"
-                shortcut="Alt+H"
-              />
+              <Tool name="Figure" icon={ImageIcon} onClick={askFigure} shortcut={KEYS.figure} />
+              <Tool name="Table" icon={Table2} onClick={askTable} shortcut={KEYS.table} />
+              <Tool name="Heading" icon={Heading} onClick={askHeading} shortcut={KEYS.heading} />
               <Tool
                 name="Bulleted list"
                 icon={List}
                 onClick={() => askList(false)}
-                keys="Alt+L"
-                shortcut="Alt+L"
+                shortcut={KEYS.bulleted}
               />
               <Tool
                 name="Numbered list"
                 icon={ListOrdered}
                 onClick={() => askList(true)}
-                keys="Alt+N"
-                shortcut="Alt+N"
+                shortcut={KEYS.numbered}
               />
+              {/* The tools with no room on the row, here: End still reaches Show in PDF. */}
+              <ToolbarMore />
             </span>
           )}
           <span role="group" aria-label="Go to">
-            {mode === 'source' && (
-              <Tool
-                name="Find and replace"
-                icon={Search}
-                onClick={() => live.current && openSearchPanel(live.current.view)}
-                keys="Control+F Meta+F"
-                shortcut="Ctrl+F"
-              />
-            )}
             <Tool
+              name="Find and replace"
+              icon={Search}
+              onClick={openFind}
+              shortcut={KEYS.find}
+              keep
+            />
+            <Tool
+              keep
               name="Show in PDF"
               icon={FileSearch}
-              onClick={() =>
-                setNote(
-                  showInPdf({ fileId, ...placeNow.current() })
-                    ? ''
-                    : 'There is no PDF to show it in yet.',
-                )
-              }
+              onClick={showHereInPdf}
+              shortcut={KEYS.showInPdf}
             />
           </span>
           <span className="note" aria-live="polite">
             {note}
           </span>
         </Toolbar>
+      )}
+      {findOpen && mode === 'visual' && visualFind.current && (
+        <FindBar
+          find={visualFind.current}
+          seed={findOpen.seed}
+          canReplace={canWrite && !sync.refused}
+          frame={() => document.getElementById('text')}
+          onClose={() => setFindOpen(null)}
+        />
       )}
       {/* Directly above the text, where the person is looking: the bar above may be scrolled away.
           Always there, so that a screen reader hears the words when they arrive. Not a second
@@ -1518,54 +2119,248 @@ export default function FileEditor(props: {
         />
         <div className="source" ref={host} hidden={mode !== 'source'} />
       </div>
-      <ReviewPanel>
-        <Proposals
-          projectId={projectId}
-          fileId={fileId}
-          canPropose={props.canComment}
-          canDecide={canWrite}
-          canReview={props.canReview}
-          selection={() => stretch.current(true)}
-          show={show}
-          standing={(from, to) => standing.current(from, to)}
-          onProposals={(list) => {
-            proposalsNow.current = list;
-            markThreads.current();
+      {/* What can be done with the selection: comment on it, propose a change, ask the assistant.
+          Through the workspace bus: the review drawer and the assistant take it from there. */}
+      {!windowOpen && (
+        <SelectionMenu
+          rect={selRect}
+          getSelection={() => {
+            const s = stretch.current();
+            return s ? { fileId, path, ...s } : null;
           }}
-        />
-        <Threads
-          projectId={projectId}
-          fileId={fileId}
           canComment={props.canComment}
-          members={props.members}
-          selection={() => stretch.current()}
-          standing={(from, to) => standing.current(from, to)}
-          onThreads={(list) => {
-            threadsNow.current = list;
-            markThreads.current();
-          }}
-          show={show}
+          canPropose={props.canComment}
+          canAskAi={props.canReview}
         />
-        {/* Last, and on purpose: the findings of a real file run to several screens, and what people
-          say to each other must not lie under them. */}
-        {props.visual && (
-          <Language
-            projectId={projectId}
-            fileId={fileId}
-            canWrite={canWrite && !sync.refused}
-            canPropose={props.canComment}
-            unsaved={!sync.loaded || sync.unsaved}
-            change={(from, to, expected, replacement) =>
-              changeText.current(from, to, expected, replacement)
-            }
-            show={show}
-            onFindings={(list) => {
-              findingsNow.current = list;
-              markThreads.current();
-            }}
-          />
-        )}
-      </ReviewPanel>
+      )}
+      {reviewDrawer ? createPortal(review, reviewDrawer) : review}
     </section>
+  );
+}
+
+/**
+ * Find and replace in the visual view: a bar above the text. The keyboard stays in it; the match
+ * found is selected in the text (and drawn over, since a selection is not drawn without focus).
+ * Escape puts the bar away and gives the keyboard back to the text, on the match.
+ */
+function FindBar(props: {
+  find: VisualFind;
+  seed: string;
+  canReplace: boolean;
+  /** Where the text is drawn: the match is drawn over only inside it. */
+  frame: () => HTMLElement | null;
+  onClose(): void;
+}) {
+  const { find, seed, onClose } = props;
+  const apple = useApple();
+  const field = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState(seed);
+  const [replacement, setReplacement] = useState('');
+  const [matchCase, setMatchCase] = useState(false);
+  const [version, setVersion] = useState(0);
+  const [at, setAt] = useState(-1);
+  const [said, setSaid] = useState('');
+  const [boxes, setBoxes] = useState<DOMRect[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => find.onChange(() => setVersion((n) => n + 1)), [find]);
+  // `version` changes with the text: the matches are found again.
+  const matches = useMemo(() => find.search(query, matchCase), [find, query, matchCase, version]);
+  const current = at >= 0 && at < matches.length ? matches[at] : null;
+  useEffect(() => {
+    field.current?.focus();
+    field.current?.select();
+  }, []);
+  // Draw the current match where it is, and again when the page scrolls or its size changes.
+  useEffect(() => {
+    if (!current) return setBoxes([]);
+    let frame = 0;
+    const draw = () => {
+      frame = 0;
+      const bounds = props.frame()?.getBoundingClientRect();
+      setBoxes(
+        find
+          .rects(current)
+          .filter(
+            (r) =>
+              !bounds ||
+              (r.bottom > bounds.top &&
+                r.top < bounds.bottom &&
+                r.right > bounds.left &&
+                r.left < bounds.right),
+          ),
+      );
+    };
+    const later = () => void (frame ||= requestAnimationFrame(draw));
+    draw();
+    window.addEventListener('scroll', later, true);
+    window.addEventListener('resize', later);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', later, true);
+      window.removeEventListener('resize', later);
+    };
+  }, [current, find, props]);
+  /** Go to the next match (or the one before), from the one shown or else from the caret. */
+  const go = (step: 1 | -1, list = matches) => {
+    if (!list.length) return setAt(-1);
+    let next: number;
+    if (current && list === matches) next = (at + step + list.length) % list.length;
+    else {
+      const caret = find.caret();
+      const after = list.findIndex((m) => m.from >= caret);
+      next =
+        step === 1
+          ? Math.max(0, after)
+          : (after < 0 ? list.length : after) - 1 < 0
+            ? list.length - 1
+            : (after < 0 ? list.length : after) - 1;
+    }
+    setAt(next);
+    find.select(list[next]);
+  };
+  const onQuery = (q: string) => {
+    setQuery(q);
+    setSaid('');
+    const list = find.search(q, matchCase);
+    setAt(-1);
+    if (list.length) {
+      const caret = find.caret();
+      const first = Math.max(
+        0,
+        list.findIndex((m) => m.from >= caret),
+      );
+      setAt(first);
+      find.select(list[first]);
+    }
+  };
+  const replace = async (every: boolean) => {
+    if (busy || !matches.length) return;
+    if (/[\\{}$%&#_^~]/.test(replacement))
+      return setSaid(
+        'Replace with plain words here. To put in LaTeX, use the source view (Source, then Find).',
+      );
+    const chosen = every ? matches : current ? [current] : [];
+    if (!chosen.length) return go(1);
+    setBusy(true);
+    try {
+      const { done, skipped } = await find.replace(chosen, replacement);
+      setSaid(
+        `Replaced ${done}.${skipped ? ` ${skipped} could not be: they hold LaTeX or changed meanwhile. Use the source view for those.` : ''}`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  const close = () => {
+    onClose();
+    find.focus();
+  };
+  return (
+    <div
+      role="search"
+      aria-label="Find and replace in the text"
+      className="editor-find"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          close();
+        } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          field.current?.focus();
+          field.current?.select();
+        }
+      }}
+    >
+      <label>
+        Find{' '}
+        <input
+          ref={field}
+          type="search"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            go(e.shiftKey ? -1 : 1);
+          }}
+        />
+      </label>
+      <span aria-live="polite">
+        {query
+          ? matches.length
+            ? `${at >= 0 ? at + 1 : 0} of ${matches.length}`
+            : 'No matches'
+          : ''}
+      </span>
+      <button type="button" onClick={() => go(-1)} disabled={!matches.length}>
+        Previous
+      </button>
+      <button type="button" onClick={() => go(1)} disabled={!matches.length}>
+        Next
+      </button>
+      <label>
+        <input
+          type="checkbox"
+          checked={matchCase}
+          onChange={(e) => {
+            setMatchCase(e.target.checked);
+            setAt(-1);
+          }}
+        />{' '}
+        Match case
+      </label>
+      {props.canReplace && (
+        <>
+          <label>
+            Replace{' '}
+            <input
+              value={replacement}
+              onChange={(e) => setReplacement(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                void replace(false);
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => void replace(false)}
+            disabled={busy || !matches.length}
+          >
+            Replace
+          </button>
+          <button
+            type="button"
+            onClick={() => void replace(true)}
+            disabled={busy || !matches.length}
+          >
+            Replace all
+          </button>
+        </>
+      )}
+      <button type="button" onClick={close} aria-keyshortcuts="Escape">
+        Close
+      </button>
+      <span className="note" aria-live="polite">
+        {said}
+      </span>
+      <span className="sr-only">{`${shortcutLabel(KEYS.find, apple)} finds again.`}</span>
+      {boxes.map((r, i) => (
+        <div
+          key={i}
+          aria-hidden="true"
+          className="editor-find-match"
+          style={{
+            position: 'fixed',
+            left: r.left,
+            top: r.top,
+            width: r.width,
+            height: r.height,
+            zIndex: 5,
+          }}
+        />
+      ))}
+    </div>
   );
 }

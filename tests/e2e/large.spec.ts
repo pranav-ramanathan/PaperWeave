@@ -11,6 +11,7 @@ import { readZip, writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
 import { clickAfter, ORIGIN, person, run, showVisual, signIn } from './helpers';
+import { importZip } from './start';
 
 const FUNCTION_LIMIT = 4_500_000;
 const STORE = process.env.S3_ENDPOINT ?? 'http://localhost:8333';
@@ -72,11 +73,10 @@ test('large uploads go to the store, and large downloads come from it or are str
   // Import: the ZIP is put in the store, and the app is told only where.
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await expect(page.getByRole('heading', { name })).toBeVisible();
   const paper = page.url();
-  const projectId = paper.split('/').at(-1)!;
+  const projectId = /\/projects\/([0-9a-f-]{36})/.exec(paper)![1];
   expect(sent.toStore).toHaveLength(1);
   expect(Math.max(...sent.toApp.map((r) => r.bytes))).toBeLessThan(FUNCTION_LIMIT);
   await expect(page.getByRole('row', { name: /figs\/noise\.png/ })).toBeVisible();
@@ -326,8 +326,7 @@ test('typing in the visual view of a long file keeps its marks and its wide bloc
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main.join('\n')) }]));
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await expect(page.getByRole('heading', { name: `Long ${run}` })).toBeVisible();
   await page.getByRole('link', { name: 'main.tex', exact: true }).first().click();
   await showVisual(page);
@@ -337,11 +336,23 @@ test('typing in the visual view of a long file keeps its marks and its wide bloc
 
   // Blocks of the document are drawn only when they come near.
   await expect(page.locator(`${visual} > p`).nth(250)).toHaveCSS('content-visibility', 'auto');
-  // A formula wider than the pane scrolls in its own block; the pane itself does not.
+  // A formula wider than the pane scrolls in its own block; the pane itself does not. What scrolls
+  // is the formula's KaTeX box, .katex-display (apps/web/app/next/text.css), inside the block.
   const formula = page.locator(`${visual} > div.pw-math`).first();
   await expect(formula.locator('.katex').first()).toBeVisible({ timeout: 30_000 });
-  await expect(formula).toHaveCSS('overflow-x', 'auto');
-  expect(await formula.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  const scroller = formula.locator('.katex-display').first();
+  await expect(scroller).toHaveCSS('overflow-x', 'auto');
+  expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  // And nothing of it is cut off: scrolled to its end, its last term is inside its box.
+  const ends = await scroller.evaluate((el) => {
+    el.scrollLeft = el.scrollWidth;
+    const terms = el.querySelectorAll('.katex-html > .katex-base');
+    return {
+      box: el.getBoundingClientRect().right,
+      last: terms[terms.length - 1].getBoundingClientRect().right,
+    };
+  });
+  expect(ends.last).toBeLessThanOrEqual(ends.box + 1);
   const pane = page.locator('.editor .visual');
   expect(await pane.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 

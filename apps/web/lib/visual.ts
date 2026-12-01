@@ -42,6 +42,7 @@ import { pageNonce } from './nonce';
 import { labelKey, markerOf } from './marker';
 import { mathPlan, TOO_LONG_TITLE, tooLongText, TooLong } from './mathlimit';
 import { numbers, onNumbers } from './numbers';
+import { openDrawer, requestCompile, type ReviewTab } from './workspace-bus';
 
 const CAPTION_PROBLEM =
   'A caption cannot hold an unescaped & or %, its braces must match, and it cannot end in a backslash. Write \\% for a percent sign. Edit it in the source for anything else.';
@@ -147,6 +148,101 @@ function spoken(latex: string, words: Record<string, string>): string {
     .join('');
 }
 
+/** What the person can ask, from the keyboard or the `/` menu, to insert. */
+export type AskWhat =
+  | 'reference'
+  | 'citation'
+  | 'footnote'
+  | 'equation'
+  | 'figure'
+  | 'table'
+  | 'heading'
+  | 'bulleted'
+  | 'numbered';
+
+/**
+ * The visual editor's keyboard shortcuts, in Tiptap's notation (`Mod` is ⌘ on macOS and Ctrl
+ * elsewhere; `Alt` is ⌥). None is Option with a bare letter: on a Mac that types a character
+ * (`@` on a German keyboard) or starts an accent. The toolbar shows these.
+ */
+export const VISUAL_SHORTCUTS = {
+  bold: 'Mod-b',
+  italic: 'Mod-i',
+  undo: 'Mod-z',
+  redo: 'Mod-Shift-z',
+  compile: 'Mod-s',
+  compileAlso: 'Mod-Enter',
+  equation: 'Mod-Shift-e',
+  reference: 'Mod-Alt-r',
+  citation: 'Mod-Alt-k',
+  footnote: 'Mod-Alt-f',
+  figure: 'Mod-Alt-g',
+  table: 'Mod-Alt-t',
+  heading: 'Mod-Alt-1',
+  bulleted: 'Mod-Shift-8',
+  numbered: 'Mod-Shift-7',
+} as const;
+
+/**
+ * The older Alt+letter shortcuts, still taken where Alt leaves the letter as it is (Windows,
+ * Linux). On a Mac, Option turns the letter into another character, and that character is typed.
+ */
+const ALT_KEYS: Record<string, AskWhat> = {
+  '=': 'equation',
+  r: 'reference',
+  c: 'citation',
+  o: 'footnote',
+  g: 'figure',
+  t: 'table',
+  h: 'heading',
+  l: 'bulleted',
+  n: 'numbered',
+};
+
+/** What a paragraph that says only this becomes when a space is typed after it, as in Markdown. */
+const MARKDOWN: Record<
+  string,
+  { level: 'section' | 'subsection' | 'subsubsection' } | { ordered: boolean }
+> = {
+  '#': { level: 'section' },
+  '##': { level: 'subsection' },
+  '###': { level: 'subsubsection' },
+  '-': { ordered: false },
+  '*': { ordered: false },
+  '1.': { ordered: true },
+};
+
+/** The `/` menu: what can be inserted, and the words it is found by. */
+const SLASH_ITEMS: { what: AskWhat; label: string; words: string }[] = [
+  { what: 'heading', label: 'Heading', words: 'heading section title h1' },
+  { what: 'bulleted', label: 'Bulleted list', words: 'bulleted list itemize ul' },
+  { what: 'numbered', label: 'Numbered list', words: 'numbered list enumerate ol' },
+  { what: 'equation', label: 'Equation', words: 'equation math formula' },
+  { what: 'figure', label: 'Figure', words: 'figure picture image graphics' },
+  { what: 'table', label: 'Table', words: 'table tabular grid' },
+  { what: 'citation', label: 'Citation', words: 'citation cite bibliography' },
+  { what: 'reference', label: 'Reference', words: 'reference ref label cross' },
+  { what: 'footnote', label: 'Footnote', words: 'footnote note' },
+];
+
+/** The `/` menu's items that `query` (what was typed after the slash) finds. */
+export function slashMatches(query: string) {
+  const q = query.toLowerCase();
+  return SLASH_ITEMS.filter(
+    (item) =>
+      !q ||
+      item.words.split(' ').some((w) => w.startsWith(q)) ||
+      item.label.toLowerCase().startsWith(q),
+  );
+}
+
+/** Which tab of the review drawer shows a kind of mark. */
+const REVIEW_TAB: Record<string, ReviewTab> = {
+  thread: 'comments',
+  proposal: 'changes',
+  finding: 'language',
+};
+
 export function createVisual(opts: {
   element: HTMLElement;
   ytext: Y.Text;
@@ -186,18 +282,7 @@ export function createVisual(opts: {
     apply: (replacement: string) => Promise<CommandResult | 'spills' | { problem: string }>,
   ): void;
   /** The person asked, from the keyboard, to insert a reference, a citation or an equation. */
-  ask?(
-    what:
-      | 'reference'
-      | 'citation'
-      | 'footnote'
-      | 'equation'
-      | 'figure'
-      | 'table'
-      | 'heading'
-      | 'bulleted'
-      | 'numbered',
-  ): void;
+  ask?(what: AskWhat): void;
   /**
    * The person asked for the menu of things to do here: a right click, or the menu key. `x`
    * and `y` are where on the page; `edit` is set when it was asked for on a formula or an
@@ -208,6 +293,12 @@ export function createVisual(opts: {
   moved?(anchor: number, head: number): void;
   /** Other people's carets, as source offsets, computed fresh on each call. */
   carets?(): { from: number; to: number; head: number; name: string; color: string }[];
+  /**
+   * Files (pictures, say) were dropped or pasted into the text. `pos` is where in the visual
+   * document they landed (the caret is put there first); the owner uploads them and inserts
+   * them. Without this, a file dropped or pasted is turned away with a note.
+   */
+  onDropFiles?: (files: File[], pos: number) => void;
 }) {
   const { undo, say } = opts;
   // eslint-disable-next-line prefer-const -- the editor's plugins need the bridge, which needs the editor's schema
@@ -319,6 +410,12 @@ export function createVisual(opts: {
     return result;
   };
   const run = (c: Command) => inOrder(() => opts.run(c));
+  /** Open the window that inserts `what`, if there is one and the paper can be changed. */
+  const asked = (what: AskWhat) => {
+    if (!opts.ask || !opts.editable) return false;
+    opts.ask(what);
+    return true;
+  };
   /** Marks asked for and not yet made: a person typing shortcuts faster than the server answers. */
   let marking = 0;
   const mark = (kind: 'emph' | 'textbf') => {
@@ -897,8 +994,17 @@ export function createVisual(opts: {
     raw_block: block,
     frozen: block,
   };
-  /** Stretches of the source to mark in the text: those with a thread of comments. */
-  let marked: { from: number; to: number; kind: 'thread' | 'proposal' | 'finding' }[] = [];
+  /**
+   * Stretches of the source to mark in the text: those with a thread of comments, a proposed
+   * change or a language finding. With `id`, a click on the mark opens that item in the review
+   * drawer.
+   */
+  let marked: {
+    from: number;
+    to: number;
+    kind: 'thread' | 'proposal' | 'finding';
+    id?: string;
+  }[] = [];
   /** The marked stretches as they stand in the document now. */
   const drawMarks = (doc: PMNode) => {
     if (!bridge || !marked.length) return DecorationSet.empty;
@@ -908,7 +1014,12 @@ export function createVisual(opts: {
       doc,
       marked.flatMap((m) => {
         const [from, to] = [at(m.from), at(m.to)];
-        return to > from ? [Decoration.inline(from, to, { class: `${m.kind}-mark` })] : [];
+        const attrs: Record<string, string> = {
+          class: `${m.kind}-mark`,
+          'data-review-kind': m.kind,
+        };
+        if (m.id) attrs['data-review-id'] = m.id;
+        return to > from ? [Decoration.inline(from, to, attrs)] : [];
       }),
     );
   };
@@ -1110,6 +1221,278 @@ export function createVisual(opts: {
     return () => put(probe.replacement);
   };
   /**
+   * Home and End (with Shift, extending the selection) in a heading that fits on one line: to the
+   * start or the end of its title. Left to the browser, they sometimes left the caret where it
+   * was in a heading (a block that may be skipped by `content-visibility` for a frame has no line
+   * to go to the edge of). A heading over several lines, and every other block, is the browser's.
+   */
+  const lineEdge = (view: EditorView, e: KeyboardEvent): boolean => {
+    if ((e.key !== 'Home' && e.key !== 'End') || e.ctrlKey || e.metaKey || e.altKey) return false;
+    catchUp();
+    const { selection, doc } = view.state;
+    if (!(selection instanceof TextSelection)) return false;
+    const $head = selection.$head;
+    if ($head.depth !== 1 || $head.parent.type.name !== 'heading') return false;
+    const start = $head.start();
+    const end = $head.end();
+    try {
+      const a = view.coordsAtPos(start, 1);
+      const b = view.coordsAtPos(end, -1);
+      // More than one line: the browser knows where this line starts.
+      if (Math.abs(a.top - b.top) > (a.bottom - a.top) / 2) return false;
+    } catch {
+      // Not drawn: one line is as good a guess as any.
+    }
+    const to = e.key === 'Home' ? start : end;
+    const anchor = e.shiftKey ? selection.anchor : to;
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.create(doc, anchor, to)).scrollIntoView(),
+    );
+    return true;
+  };
+  /**
+   * A Markdown marker's command on its way, and what has been typed meanwhile (held back while
+   * the caret has not moved).
+   */
+  let ahead: { moves: number; text: string } | null = null;
+  /**
+   * A space typed after `#`, `##`, `###`, `-`, `*` or `1.` in a paragraph that holds nothing else
+   * turns it into a heading or a list, as in Markdown. The paragraph's source (the marker, as
+   * typed, `\\#` included) is replaced by the server in one command, and only if it still says
+   * that; the caret goes into the new heading's title or the list's first item. False (and the
+   * space is typed as usual) anywhere else.
+   *
+   * What is typed while the command is on its way (a person typing `# Results` at full speed) is
+   * held back, not typed after the marker, where it would change the text the command was built
+   * against and have it refused: once the block is there it is typed into it, as ordinary typing.
+   */
+  const markdown = (view: EditorView): boolean => {
+    const { selection, doc } = view.state;
+    if (!opts.editable || !bridge || view.composing || !selection.empty || ahead) return false;
+    const $h = selection.$head;
+    const para = $h.parent;
+    if ($h.depth !== 1 || para.type.name !== 'paragraph') return false;
+    const marker = para.textContent;
+    const rule = Object.hasOwn(MARKDOWN, marker) ? MARKDOWN[marker] : undefined;
+    if (!rule || para.content.size !== marker.length || $h.parentOffset !== marker.length)
+      return false;
+    if (bridge.blockPlace(view.state) !== 'para') return false;
+    const src = opts.ytext.toString();
+    const start = toSrc(bridge.model, doc, $h.start(), 1);
+    const end = toSrc(bridge.model, doc, $h.pos, -1);
+    const expected = src.slice(start, end);
+    if (start <= 0 || end <= start || expected.replace(/\\/g, '') !== marker) return false;
+    // Blank lines on both sides, counting the ones already there (as headingCommand does).
+    let before = 0;
+    while (before < 2 && src[start - 1 - before] === '\n') before++;
+    let after = 0;
+    while (after < 2 && src[end + after] === '\n') after++;
+    const core =
+      'level' in rule
+        ? `\\${rule.level}{}`
+        : `\\begin{${rule.ordered ? 'enumerate' : 'itemize'}}\n\\item \n\\end{${rule.ordered ? 'enumerate' : 'itemize'}}`;
+    const lead = '\n'.repeat(2 - before);
+    const replacement = lead + core + '\n'.repeat(2 - after);
+    const caretIn = lead.length + ('level' in rule ? core.length - 1 : core.indexOf('\\item ') + 6);
+    const c: Command = {
+      key: crypto.randomUUID(),
+      from: Y.createRelativePositionFromTypeIndex(opts.ytext, start, -1),
+      to: Y.createRelativePositionFromTypeIndex(opts.ytext, end),
+      expected,
+      replacement,
+    };
+    const was = moves;
+    const held = { moves: was, text: '' };
+    ahead = held;
+    /** Type what was held back where the caret is now, as the person would have. */
+    const typeHeld = (text: string) => {
+      if (!text || editor.isDestroyed) return;
+      const { state } = editor.view;
+      if (!state.selection.$head.parent.inlineContent) return;
+      editor.view.dispatch(state.tr.insertText(text).scrollIntoView());
+    };
+    void run(c)
+      .then(
+        (result) => {
+          if (ahead === held) ahead = null;
+          if (result === 'conflict') {
+            say('That text changed before the edit arrived. Try again.');
+            // Nothing typed is lost: the space, and what followed it, go in as plain text.
+            if (moves === was && held.text) typeHeld(' ' + held.text);
+            return;
+          }
+          // The person has gone elsewhere meanwhile: the caret is theirs.
+          if (moves !== was) return;
+          // `to` stands on the character after the marker, which is now after the replacement.
+          const at = Y.createAbsolutePositionFromRelativePosition(c.to, opts.ytext.doc!)?.index;
+          if (at == null) return;
+          selectAt(fromSrc(bridge.model, editor.state.doc, at - replacement.length + caretIn));
+          typeHeld(held.text);
+        },
+        () => {
+          if (ahead === held) ahead = null;
+          say('That edit could not be made. Check the connection and try again.');
+          if (moves === was && held.text) typeHeld(' ' + held.text);
+        },
+      )
+      .catch(() => {});
+    return true;
+  };
+
+  /**
+   * The `/` menu. A slash typed at the start of a block or after a space opens it, without
+   * taking the keyboard: what is typed after the slash narrows it, the arrow keys move in it,
+   * Enter or Tab chooses, Escape closes it (the text stays). Choosing takes the slash and what
+   * followed it out of the text, as Backspace would, and opens the window that inserts the
+   * thing chosen, as its toolbar button does: every change to the paper goes the usual way.
+   */
+  let slash: { at: number; index: number; items: typeof SLASH_ITEMS } | null = null;
+  let slashList: HTMLUListElement | null = null;
+  const SLASH_ID = `pw-slash-${Math.random().toString(36).slice(2, 8)}`;
+  const closeSlash = () => {
+    slash = null;
+    slashList?.remove();
+    slashList = null;
+    editor.view.dom.removeAttribute('aria-activedescendant');
+    editor.view.dom.removeAttribute('aria-controls');
+  };
+  const drawSlash = () => {
+    if (!slash) return closeSlash();
+    const { items, index } = slash;
+    if (!slashList) {
+      slashList = el('ul', 'menu pw-slash-menu');
+      slashList.id = SLASH_ID;
+      slashList.setAttribute('role', 'listbox');
+      slashList.setAttribute('aria-label', 'Insert');
+      // Pressing an item must not take the keyboard from the text.
+      slashList.addEventListener('mousedown', (e) => e.preventDefault());
+      // Inside the page's styled root, so its theme tokens and the menu's styles reach it.
+      (editor.view.dom.closest('[data-ui]') ?? editor.view.dom.ownerDocument.body).append(
+        slashList,
+      );
+    }
+    slashList.replaceChildren(
+      ...items.map((item, i) => {
+        const li = el('li', '');
+        li.setAttribute('role', 'presentation');
+        const b = el('button', '', item.label);
+        b.type = 'button';
+        b.tabIndex = -1;
+        b.id = `${SLASH_ID}-${i}`;
+        b.setAttribute('role', 'option');
+        b.setAttribute('aria-selected', String(i === index));
+        b.onclick = () => chooseSlash(i);
+        li.append(b);
+        return li;
+      }),
+    );
+    editor.view.dom.setAttribute('aria-controls', SLASH_ID);
+    editor.view.dom.setAttribute('aria-activedescendant', `${SLASH_ID}-${index}`);
+    // Under the slash, or above it where there is no room below.
+    const at = editor.view.coordsAtPos(Math.min(slash.at, editor.state.doc.content.size));
+    const height = slashList.offsetHeight;
+    const win = editor.view.dom.ownerDocument.defaultView;
+    const room = win ? win.innerHeight : Infinity;
+    const top =
+      at.bottom + 4 + height > room && at.top - 4 - height > 0
+        ? at.top - 4 - height
+        : at.bottom + 4;
+    slashList.style.left = `${Math.max(8, at.left)}px`;
+    slashList.style.top = `${top}px`;
+  };
+  /** After each change: the menu follows what is typed after the slash, or closes. */
+  const followSlash = (tr: {
+    docChanged: boolean;
+    mapping: { map(pos: number, assoc?: number): number };
+  }) => {
+    if (!slash) return;
+    const { doc, selection } = editor.state;
+    const at = tr.docChanged ? tr.mapping.map(slash.at, 1) : slash.at;
+    const { $head } = selection;
+    if (
+      !selection.empty ||
+      at >= $head.pos ||
+      at < $head.start() ||
+      $head.pos - at > 24 ||
+      doc.textBetween(at, at + 1) !== '/'
+    )
+      return closeSlash();
+    const query = doc.textBetween(at + 1, $head.pos, '\n', '￼');
+    if (/\s|￼/.test(query)) return closeSlash();
+    const items = slashMatches(query);
+    if (!items.length) return closeSlash();
+    const same =
+      items.length === slash.items.length && items.every((it, i) => it === slash!.items[i]);
+    slash = { at, index: same ? slash.index : 0, items };
+    drawSlash();
+  };
+  /** A slash typed where the menu opens: at the start of a block, or after a space. */
+  const slashTyped = (view: EditorView, from: number, to: number) => {
+    if (!opts.ask || !opts.editable || from !== to) return;
+    const $f = view.state.doc.resolve(from);
+    if (!$f.parent.inlineContent || $f.parent.type.name === 'heading') return;
+    const prev = $f.parentOffset ? view.state.doc.textBetween(from - 1, from, '\n', '￼') : '';
+    if (prev && !/\s/.test(prev)) return;
+    // The slash is typed by the editor after this returns; the menu opens once it is in.
+    queueMicrotask(() => {
+      if (editor.isDestroyed) return;
+      const { selection, doc } = editor.state;
+      if (!selection.empty || doc.textBetween(from, Math.min(from + 1, doc.content.size)) !== '/')
+        return;
+      if (selection.head !== from + 1) return;
+      slash = { at: from, index: 0, items: SLASH_ITEMS };
+      drawSlash();
+    });
+  };
+  const chooseSlash = (index: number) => {
+    if (!slash || !opts.ask) return closeSlash();
+    const item = slash.items[index];
+    const { at } = slash;
+    closeSlash();
+    if (!item) return;
+    const { state } = editor.view;
+    const head = state.selection.head;
+    const $at = state.doc.resolve(at);
+    // The slash was all the block held: taking it out takes the block, and the caret would go to
+    // the start of the next one. What is inserted belongs after the block before.
+    const whole = $at.depth === 1 && $at.parent.content.size === head - at;
+    const blockStart = $at.before(1);
+    const $prev = blockStart > 0 ? state.doc.resolve(blockStart - 1) : null;
+    const afterPara = !!$prev && $prev.depth === 1 && $prev.parent.type.name === 'paragraph';
+    // After a paragraph, the block goes with its blank lines, as Backspace at its start would
+    // take it: what is inserted then stands in the usual one blank line, not in the empty
+    // paragraph's as well. The caret is at the end of the paragraph before.
+    if (whole && afterPara) {
+      editor.view.dispatch(state.tr.delete(blockStart - 1, head).scrollIntoView());
+      if (editor.state.doc === state.doc) {
+        // Refused: take the slash alone out, as anywhere else.
+        editor.view.dispatch(state.tr.delete(at, head).scrollIntoView());
+        selectAt(blockStart - 1);
+      }
+    } else editor.view.dispatch(state.tr.delete(at, head).scrollIntoView());
+    opts.ask(item.what);
+  };
+  /** The menu's keys, while it is open. True if the key was the menu's. */
+  const slashKey = (e: KeyboardEvent): boolean => {
+    if (!slash || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const n = slash.items.length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      slash.index = (slash.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+      drawSlash();
+      return true;
+    }
+    if (e.key === 'Enter' || e.key === 'Tab') {
+      if (e.shiftKey) return false;
+      chooseSlash(slash.index);
+      return true;
+    }
+    if (e.key === 'Escape') {
+      closeSlash();
+      return true;
+    }
+    return false;
+  };
+  /**
    * Put text that was pasted or dropped where the caret is, as its words, as if typed: a
    * clipboard's formatting is not LaTeX. False if there was nothing to take.
    */
@@ -1240,6 +1623,9 @@ export function createVisual(opts: {
         addKeyboardShortcuts: () => ({
           Backspace: () => dropEmpty('Backspace'),
           Delete: () => dropEmpty('Delete'),
+          // Build the PDF, as in the source editor. Not the browser's own Save.
+          [VISUAL_SHORTCUTS.compile]: () => (requestCompile(), true),
+          [VISUAL_SHORTCUTS.compileAlso]: () => (requestCompile(), true),
         }),
       }),
       Extension.create({
@@ -1343,6 +1729,7 @@ export function createVisual(opts: {
           // An edit going through is the answer to any note about the last refused one.
           if (transaction.docChanged && !transaction.getMeta('projection')) say('');
           bridge?.applied(transaction);
+          followSlash(transaction);
           if (
             bridge &&
             (transaction.selectionSet || transaction.docChanged) &&
@@ -1387,17 +1774,18 @@ export function createVisual(opts: {
             say('A line break inside a paragraph is made in the source, with \\\\.');
             return true;
           },
-          // Alt+= is the equation key in word processors; Alt+R for a reference.
-          'Alt-=': () => (opts.ask && opts.editable ? (opts.ask('equation'), true) : false),
-          'Alt-r': () => (opts.ask && opts.editable ? (opts.ask('reference'), true) : false),
-          'Alt-c': () => (opts.ask && opts.editable ? (opts.ask('citation'), true) : false),
-          // Alt+F is the browser's own menu in Chrome and Firefox; O as in note.
-          'Alt-o': () => (opts.ask && opts.editable ? (opts.ask('footnote'), true) : false),
-          'Alt-g': () => (opts.ask && opts.editable ? (opts.ask('figure'), true) : false),
-          'Alt-t': () => (opts.ask && opts.editable ? (opts.ask('table'), true) : false),
-          'Alt-h': () => (opts.ask && opts.editable ? (opts.ask('heading'), true) : false),
-          'Alt-l': () => (opts.ask && opts.editable ? (opts.ask('bulleted'), true) : false),
-          'Alt-n': () => (opts.ask && opts.editable ? (opts.ask('numbered'), true) : false),
+          // Alt+= (Windows, Linux) and Alt+letter are taken in handleKeyDown; these work on a Mac too.
+          [VISUAL_SHORTCUTS.equation]: () => asked('equation'),
+          [VISUAL_SHORTCUTS.reference]: () => asked('reference'),
+          [VISUAL_SHORTCUTS.citation]: () => asked('citation'),
+          [VISUAL_SHORTCUTS.footnote]: () => asked('footnote'),
+          [VISUAL_SHORTCUTS.figure]: () => asked('figure'),
+          [VISUAL_SHORTCUTS.table]: () => asked('table'),
+          [VISUAL_SHORTCUTS.heading]: () => asked('heading'),
+          'Mod-Alt-2': () => asked('heading'),
+          'Mod-Alt-3': () => asked('heading'),
+          [VISUAL_SHORTCUTS.bulleted]: () => asked('bulleted'),
+          [VISUAL_SHORTCUTS.numbered]: () => asked('numbered'),
           // Enter on a selected formula, or inline atom, opens it for editing.
           Enter: ({ editor: e }) => {
             const { selection } = e.state;
@@ -1420,6 +1808,44 @@ export function createVisual(opts: {
       attributes: attributes(opts.label),
       // These keys act where the caret is on the screen, even straight after a caret key.
       handleKeyDown: (view, e) => {
+        if (!view.composing && slashKey(e)) return true;
+        if (!view.composing && lineEdge(view, e)) return true;
+        // Shift+F10 opens the menu at the caret, as the menu key does. Not every browser makes it
+        // a contextmenu event (Chrome on a Mac does not), so it is not left to the browser.
+        if (
+          e.key === 'F10' &&
+          e.shiftKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          opts.menu &&
+          opts.editable
+        ) {
+          catchUp();
+          openMenu(null);
+          return true;
+        }
+        // Backspace takes back what was held back while a Markdown marker's command is on its way.
+        if (
+          ahead?.text &&
+          ahead.moves === moves &&
+          e.key === 'Backspace' &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey
+        ) {
+          ahead.text = [...ahead.text].slice(0, -1).join('');
+          return true;
+        }
+        // The older Alt+letter shortcuts, only where Alt left the key as it is (not on a Mac,
+        // where Option types another character, or starts an accent).
+        if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !view.composing) {
+          const what = Object.hasOwn(ALT_KEYS, e.key) ? ALT_KEYS[e.key] : undefined;
+          if (what && opts.ask && opts.editable) {
+            opts.ask(what);
+            return true;
+          }
+        }
         if (!opts.editable && !view.composing) {
           const mod = e.ctrlKey || e.metaKey;
           if (
@@ -1440,8 +1866,41 @@ export function createVisual(opts: {
           catchUp();
         return false;
       },
+      // A space after `#`, `-` or `1.` alone in a paragraph makes a heading or a list; a slash
+      // at the start of a block or after a space opens the `/` menu.
+      handleTextInput: (view, from, to, text) => {
+        // Typed while a Markdown marker's command is on its way: held back for the new block.
+        if (ahead && ahead.moves === moves && !view.composing) {
+          ahead.text += text;
+          return true;
+        }
+        if (text === ' ' && from === to && from === view.state.selection.head)
+          return markdown(view);
+        if (text === '/') slashTyped(view, from, to);
+        return false;
+      },
+      // A click on a marked stretch (a comment thread, a proposed change, a language finding)
+      // shows it in the review drawer. The caret still goes where the click was.
+      handleClick: (view, _pos, event) => {
+        if (event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey)
+          return false;
+        const target =
+          event.target instanceof Element
+            ? event.target.closest<HTMLElement>('[data-review-kind]')
+            : null;
+        if (!target || !view.dom.contains(target)) return false;
+        const tab = REVIEW_TAB[target.dataset.reviewKind ?? ''];
+        if (!tab) return false;
+        const focusId = target.dataset.reviewId;
+        openDrawer({ mode: 'review', tab, ...(focusId ? { focusId } : {}) });
+        return false;
+      },
       // A press of the mouse or a key in the text: the caret is the person's from then on.
       handleDOMEvents: {
+        blur: () => {
+          closeSlash();
+          return false;
+        },
         mousedown: () => {
           acted++;
           return false;
@@ -1459,7 +1918,21 @@ export function createVisual(opts: {
         // LaTeX copied from a paper (this view or the source) goes in as LaTeX, if it stands alone.
         const latex = data?.getData(LATEX_TYPE) ?? '';
         if (opts.editable && latex && pasteable(latex) && takeSource(latex)) return true;
-        return take(data?.getData('text/plain') ?? '', data?.files.length ?? 0);
+        const text = data?.getData('text/plain') ?? '';
+        const files = [...(data?.files ?? [])];
+        // A picture pasted (a screenshot, a copied file, whose name may come as its text) goes to
+        // whoever uploads it, if anyone does.
+        if (
+          opts.editable &&
+          opts.onDropFiles &&
+          files.length &&
+          (!text.trim() || files.some((f) => f.name === text.trim()))
+        ) {
+          catchUp();
+          opts.onDropFiles(files, editor.state.selection.from);
+          return true;
+        }
+        return take(text, files.length);
       },
       // What is dropped goes in as its words, where it is dropped, as pasted text does.
       handleDrop: (view, event, _slice, moved) => {
@@ -1470,6 +1943,11 @@ export function createVisual(opts: {
         event.preventDefault();
         const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
         if (hit) selectAt(hit.pos); // empty selection, so several paragraphs go in
+        // Files (a picture from the desktop) go to whoever uploads them and inserts them.
+        if (opts.editable && opts.onDropFiles && data?.files.length) {
+          opts.onDropFiles([...data.files], editor.state.selection.from);
+          return true;
+        }
         return take(text, data?.files.length ?? 0, 'dropped');
       },
     },
@@ -1483,18 +1961,23 @@ export function createVisual(opts: {
   bridge.attach({ getState: () => editor.state, dispatch: (tr) => editor.view.dispatch(tr) });
   bridge.sync();
 
-  // Our own menu in place of the browser's, unless Shift is held: that one has copy, paste and
-  // spelling, and stays one key away.
+  // Our own menu in place of the browser's, unless Shift is held with a right-click: that one has
+  // copy, paste and spelling, and stays one key away. Shift+F10 also arrives with Shift held but
+  // from the keyboard (not button 2), and it is the keyboard's way to this menu, so it opens ours.
   const onMenu = (event: MouseEvent) => {
-    if (!opts.menu || !opts.editable || event.shiftKey) return;
+    if (!opts.menu || !opts.editable || (event.shiftKey && event.button === 2)) return;
     event.preventDefault();
     // From the keyboard there is no pointer: the menu opens at the caret.
-    const keyboard = event.button !== 2;
+    openMenu(event.button === 2 ? event : null);
+  };
+  /** The menu "At this place": at a right click, or (`null`) at the caret, for the keyboard. */
+  const openMenu = (event: MouseEvent | null) => {
+    if (!opts.menu) return;
     const caret = editor.view.coordsAtPos(editor.state.selection.from);
-    const at = keyboard
-      ? { x: caret.left, y: caret.bottom, top: caret.top }
-      : { x: event.clientX, y: event.clientY, top: event.clientY };
-    const hit = keyboard ? null : editor.view.posAtCoords({ left: at.x, top: at.y });
+    const at = event
+      ? { x: event.clientX, y: event.clientY, top: event.clientY }
+      : { x: caret.left, y: caret.bottom, top: caret.top };
+    const hit = event ? editor.view.posAtCoords({ left: at.x, top: at.y }) : null;
     // A click on a formula lands inside it (`inside`) or just beside it.
     const pos = hit ? (hit.inside >= 0 ? hit.inside : hit.pos) : editor.state.selection.from;
     const node = editor.state.doc.nodeAt(pos);
@@ -1587,6 +2070,7 @@ export function createVisual(opts: {
       editor.view.dispatch(editor.state.tr.scrollIntoView());
     },
     destroy() {
+      closeSlash();
       editor.view.dom.removeEventListener('contextmenu', onMenu);
       editor.view.dom.removeEventListener('focus', onFocus);
       editor.view.dom.removeEventListener('pointerdown', onPointer, true);

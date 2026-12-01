@@ -97,7 +97,9 @@ export const lost = (page: Page) =>
     // hides or scrolls what is outside it. A link that wraps onto a second line is two boxes, one
     // per line (getClientRects).
     const scope =
-      document.querySelector('dialog[open]') ?? document.querySelector('.menu') ?? document;
+      document.querySelector('dialog[open], [role="dialog"][data-state="open"]') ??
+      document.querySelector('.menu, [role="menu"][data-state="open"]') ??
+      document;
     const seen = [
       ...scope.querySelectorAll(
         'a[href], button, input:not([type=hidden]), select, textarea, summary',

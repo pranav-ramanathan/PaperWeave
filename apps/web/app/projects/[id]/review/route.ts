@@ -1,5 +1,5 @@
-// Ask for a model review of a stretch of a file: {file, from, to}. What comes back is stored as
-// proposed changes and questions; this answers with how many of each.
+// Ask for a model review of a stretch of a file: {file, from, to, instruction?}. What comes back
+// is stored as proposed changes and questions; this answers with how many of each.
 import { AppError, reviewPassage } from '@paperweave/server';
 import { blobs, currentUser, db, readJson, sameOrigin } from '../../../../lib/server';
 
@@ -17,7 +17,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       user.id,
       (await params).id,
       String(input?.file ?? ''),
-      { from: bytes(input?.from), to: bytes(input?.to) },
+      { from: bytes(input?.from), to: bytes(input?.to), instruction: input?.instruction },
     );
     return Response.json(done);
   } catch (err) {

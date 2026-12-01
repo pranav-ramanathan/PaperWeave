@@ -1,7 +1,7 @@
 'use client';
 
-// The small windows the visual editor opens: a formula's LaTeX with its preview, the list of
-// labels to refer to, and the menu of things to do at a place in the text.
+// The small windows the editor opens (from either view): a formula's LaTeX with its preview, the
+// list of labels to refer to, and the menu of things to do at a place in the text.
 import type { CommandResult } from '@paperweave/bridge';
 import { captionText, cellText, footnoteBody, stray, strayAdvice } from '@paperweave/latex';
 import {
@@ -244,8 +244,11 @@ export function FormulaBox(props: {
   );
 }
 
-/** A figure or a table to insert where the caret is. */
-export type FloatRequest = { kind: 'figure' | 'table'; apply: Apply };
+/**
+ * A figure or a table to insert where the caret is. `target` chooses a picture at once: one
+ * just dropped into the text and uploaded, say.
+ */
+export type FloatRequest = { kind: 'figure' | 'table'; apply: Apply; target?: string };
 
 /** A label made from a caption: "Merge latency by writers" gives fig:merge-latency-by-writers. */
 function labelFor(prefix: string, caption: string, taken: Set<string>) {
@@ -312,8 +315,13 @@ export function FloatBox(props: {
       `/projects/${projectId}/pictures`,
       (found) => {
         setPictures(found);
+        // The picture this was asked for with, if the paper has it.
+        const asked = request.target
+          ? found.find((p) => p.target === request.target || p.path === request.target)
+          : undefined;
+        if (asked) choose(asked);
         // No guess among several: one picture, or none, leaves nothing to choose.
-        if (found.length <= 1) choose(found[0]);
+        else if (found.length <= 1) choose(found[0]);
         setLoad('ready');
       },
       () => setLoad('failed'),
@@ -448,7 +456,8 @@ export function FloatBox(props: {
           )}
           {load === 'ready' && pictures.length === 0 && (
             <p className="note">
-              This paper has no pictures yet. Add them on the paper&apos;s page, under Files.
+              This paper has no pictures yet. Drop one into the text, or upload it from the list of
+              files.
             </p>
           )}
           <label>

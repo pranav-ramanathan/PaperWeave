@@ -37,7 +37,7 @@ export default async function Describe({
     return err.message;
   });
   const back = (
-    <Link prefetch={false} href={`/projects/${id}#data`}>
+    <Link prefetch={false} href={`/projects/${id}/overview#data`}>
       Back to the paper
     </Link>
   );

@@ -242,6 +242,13 @@ dialog.tool h2 {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
+/* The "/" menu of the visual view (lib/visual.ts): a listbox whose keyboard stays in the text, so
+   the option it would take is marked by aria-selected, not by focus. */
+.pw-slash-menu [role='option'][aria-selected='true'] {
+  color: var(--accent-foreground);
+  background: var(--accent);
+  box-shadow: inset 2px 0 0 var(--primary);
+}
 @media (pointer: coarse) {
   .menu button {
     min-height: 2.5rem;

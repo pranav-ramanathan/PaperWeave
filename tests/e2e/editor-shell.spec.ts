@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
-import { audit, person, run, signIn, sticksOut } from './helpers';
+import { audit, person, run, signIn, sticksOut, importPaper } from './helpers';
 import { enlarged, lost, spaced } from './look';
 
 const MAIN = [
@@ -33,10 +33,8 @@ async function open(browser: Parameters<typeof person>[0], who: string) {
       { path: 'refs.bib', bytes: Buffer.from('@book{k, title = {T}, year = 1984}\n') },
     ]),
   );
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
-  await expect(page.getByRole('heading', { name: 'Language' })).toBeVisible();
-  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  // A paper of one archive opens straight in its editor, on the root file.
+  await importPaper(page, zip);
   await expect(page.locator('main')).toHaveAttribute('data-ui', 'next');
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
   return { page, name: `Shell ${run}` };
@@ -50,14 +48,17 @@ test('the shell passes the accessibility audit, with the app bar, the tree and t
 
   // The files' names, roles and order.
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
-  await expect(page.getByRole('link', { name: 'Paper overview' })).toBeVisible();
+  // The paper's full page is in the Menu.
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Full Paper Overview' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Each link is named by the file's path; it shows the file's own name, under its folder.
   const links = files(page).getByRole('link');
-  await expect(links).toHaveText(['main.tex', 'refs.bib', 'sections/intro.tex']);
+  await expect(links).toHaveText(['main.tex', 'refs.bib', 'intro.tex']);
+  await expect(files(page).getByRole('link', { name: 'sections/intro.tex' })).toBeVisible();
 
-  // The app bar names where the person is: the paper, then the file.
-  const bar = page.locator('main > header');
-  await expect(bar.getByRole('navigation', { name: 'Where you are' })).toContainText(name);
-  await expect(bar.getByRole('navigation', { name: 'Where you are' })).toContainText('main.tex');
+  // The app bar names the paper (the editor's own region names the file).
+  await expect(page.getByRole('navigation', { name: 'Where you are' })).toContainText(name);
 
   // The tree: the open file is marked for everyone (aria-current) and to the eye, the folder is
   // a row of its own, and the root file says so beside its name, not inside the link's name.
@@ -66,7 +67,7 @@ test('the shell passes the accessibility audit, with the app bar, the tree and t
     'page',
   );
   await expect(files(page).locator('[aria-current="page"]')).toHaveCount(1);
-  await expect(files(page).getByText('root', { exact: true })).toBeVisible();
+  await expect(files(page).getByText('Root', { exact: true })).toBeVisible();
   await expect(files(page).getByText('sections', { exact: true })).toBeVisible();
   const marked = async (path: string) =>
     files(page)
@@ -111,6 +112,54 @@ test('the three panes sit side by side in one screen, and flow when the window i
   ).toBeGreaterThan(1);
 });
 
+test('the editor toolbar stays one row with a drawer open: the tools that do not fit are under More tools', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { page } = await open(browser, 'shell-toolbar-more');
+  const bar = page.getByRole('toolbar', { name: 'Editor tools' });
+  const more = bar.getByRole('button', { name: 'More tools' });
+  const rows = () =>
+    bar.evaluate((el) => {
+      const tops = [...el.querySelectorAll('button')]
+        .map((b) => b.getBoundingClientRect())
+        .filter((r) => r.width > 0)
+        .map((r) => r.top);
+      return Math.max(...tops) - Math.min(...tops);
+    });
+
+  // Room for every tool: no menu.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(bar.getByRole('button', { name: 'Numbered list' })).toBeVisible();
+  await expect(more).toBeHidden();
+
+  // A drawer open, at 1280 and at 1440: one row, the last tools in the menu.
+  await page.getByRole('button', { name: /^Review/ }).click();
+  await expect(page.getByRole('complementary', { name: 'Review' })).toBeVisible();
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(more).toBeVisible();
+    await expect.poll(rows).toBeLessThan(4);
+    await expect(bar.getByRole('button', { name: 'Visual' })).toBeVisible();
+    // The Edit group's last tools go first; Find and Show in PDF stay longest.
+    await expect(bar.getByRole('button', { name: 'Find and replace' })).toBeVisible();
+    await expect(bar.getByRole('button', { name: 'Numbered list' })).toBeHidden();
+  }
+
+  // A tool from the menu does what its button does: a numbered list where the caret is.
+  await page.locator('.editor .visual .ProseMirror p', { hasText: 'Latency' }).click();
+  await page.keyboard.press('End');
+  await more.click();
+  await page.getByRole('menuitem', { name: /Numbered list/ }).click();
+  await expect(page.locator('.editor .visual .ProseMirror ol')).toHaveCount(1);
+
+  // Closed again: every tool comes back to the row.
+  await page.getByRole('button', { name: /^Review/ }).click();
+  await expect(bar.getByRole('button', { name: 'Numbered list' })).toBeVisible();
+  await expect(more).toBeHidden();
+  await audit(page, 'the editor toolbar with its More tools menu');
+});
+
 test('there is no sideways scroll at 320 px, and nothing is lost when the text is spaced or doubled', async ({
   browser,
 }) => {
@@ -140,4 +189,82 @@ test('Tab goes from the skip link to the text, with the bar between and the tree
   await expect(page.getByRole('link', { name: 'Skip to the text' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#text')).toBeFocused();
+});
+
+test('the file sidebar folds away from its button and with Mod+\\, and stays as it was left', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { page } = await open(browser, 'shell-fold');
+  // Named "Files", as it reads.
+  const toggle = page.getByRole('button', { name: 'Files', exact: true });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(files(page)).toBeVisible();
+  const textWidth = async () =>
+    (await page.getByRole('region', { name: 'Editor for main.tex' }).boundingBox())!.width;
+  const before = await textWidth();
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(files(page)).toBeHidden();
+  // The room it took goes to the panes.
+  await expect.poll(textWidth).toBeGreaterThan(before);
+  // Out of the way of the keyboard too: nothing in it can be reached with Tab.
+  await expect(page.locator('.workspace-sidebar')).toHaveAttribute('hidden', '');
+
+  // Remembered by the browser, across a reload and onto another file.
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
+  await expect(files(page)).toBeHidden();
+
+  // Mod+\ (Ctrl on Linux and Windows, Cmd on a Mac) brings it back, even from the text.
+  await page.locator('#text').focus();
+  await page.keyboard.press('ControlOrMeta+Backslash');
+  await expect(files(page)).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('ControlOrMeta+Backslash');
+  await expect(files(page)).toBeHidden();
+  await toggle.click();
+  await expect(files(page)).toBeVisible();
+});
+
+test('the PDF pane and the sidebar stay as they are while another file is opened', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { page } = await open(browser, 'shell-persist');
+  const pdf = page.getByRole('region', { name: 'Compiled PDF' });
+  await expect(pdf).toBeVisible();
+  // Marked in the page itself: a pane drawn anew would not have the mark.
+  const mark = () =>
+    page.evaluate(() => {
+      (document.querySelector('.build') as HTMLElement & { kept?: number }).kept = 1;
+      (document.querySelector('nav[aria-label="Files"]') as HTMLElement & { kept?: number }).kept =
+        1;
+    });
+  const kept = () =>
+    page.evaluate(() => ({
+      pdf: (document.querySelector('.build') as (HTMLElement & { kept?: number }) | null)?.kept,
+      files: (
+        document.querySelector('nav[aria-label="Files"]') as
+          (HTMLElement & { kept?: number }) | null
+      )?.kept,
+    }));
+  await mark();
+
+  await files(page).getByRole('link', { name: 'refs.bib' }).click();
+  await expect(page.getByRole('region', { name: 'Editor for refs.bib' })).toBeVisible();
+  await expect(files(page).getByRole('link', { name: 'refs.bib' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  expect(await kept()).toEqual({ pdf: 1, files: 1 });
+
+  await files(page).getByRole('link', { name: 'sections/intro.tex' }).click();
+  await expect(page.getByRole('region', { name: 'Editor for sections/intro.tex' })).toBeVisible();
+  expect(await kept()).toEqual({ pdf: 1, files: 1 });
+  // And back with the browser's own Back.
+  await page.goBack();
+  await expect(page.getByRole('region', { name: 'Editor for refs.bib' })).toBeVisible();
+  expect(await kept()).toEqual({ pdf: 1, files: 1 });
 });

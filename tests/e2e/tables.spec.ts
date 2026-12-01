@@ -16,6 +16,7 @@ import {
   slowPaper,
   typingSaved,
 } from './helpers';
+import { importZip } from './start';
 
 const FIXTURE = join(import.meta.dirname, '../../fixtures/ieee-multifile');
 const VISUAL = '.editor .visual .ProseMirror';
@@ -37,8 +38,7 @@ test('a table cell and a caption are edited in place, byte for byte', async ({ b
   writeFileSync(zip, await writeZip(files));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   const paper = page.url();
   await page.getByRole('link', { name: 'tables/ablation.tex' }).click();
   await expect(page.getByRole('region', { name: 'Editor for tables/ablation.tex' })).toBeVisible();
@@ -217,8 +217,7 @@ test('commented rows and wrapped captions are left as they are', async ({ browse
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(tex) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
   const other = await page.context().newPage();
@@ -281,8 +280,7 @@ test('a row added to a one-column table shows, and its cell is edited alone', as
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(tex) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
   const other = await page.context().newPage();

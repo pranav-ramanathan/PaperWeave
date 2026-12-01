@@ -28,7 +28,7 @@ export default async function RenameLabel({
     return err.message;
   });
   const back = (
-    <Link prefetch={false} href={`/projects/${id}#labels`}>
+    <Link prefetch={false} href={`/projects/${id}/overview#labels`}>
       Back to the paper
     </Link>
   );

@@ -9,17 +9,20 @@ import { writeZip } from '../../packages/server/src/archive';
 import {
   address,
   audit,
+  dropOn,
   emailedLink,
+  joinPaper,
+  openReview,
   person,
   run,
   selectWord,
   showSource,
   showVisual,
-  dropOn,
   signIn,
   sourceText,
   typingSaved,
 } from './helpers';
+import { compileAutomatically, importZip } from './start';
 
 const MAIN = [
   '\\documentclass{article}',
@@ -89,7 +92,24 @@ async function selectLine(page: Page, line: number, words: string) {
     await page.keyboard.press('Home');
   }
   await expect.poll(atStart).toBe(true);
-  for (let i = 0; i < line; i++) await page.keyboard.press('ArrowDown');
+  // Down a paragraph at a time: a paragraph may wrap onto several lines in a narrow editor (the
+  // Review drawer open beside it), so ArrowDown goes on until the caret starts a block again.
+  const atBlockStart = () =>
+    editor.evaluate(() => {
+      const sel = document.getSelection()!;
+      if (!sel.isCollapsed || sel.anchorOffset !== 0 || !sel.anchorNode) return false;
+      const block = sel.anchorNode.parentElement?.closest('p, h1, h2, h3, h4, h5, h6, li');
+      if (!block) return false;
+      const first = document.createTreeWalker(block, NodeFilter.SHOW_TEXT).nextNode();
+      return first === sel.anchorNode;
+    });
+  for (let i = 0; i < line; i++) {
+    for (let j = 0; j < 10; j++) {
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Home');
+      if (await atBlockStart()) break;
+    }
+  }
   for (let i = 0; i < 7; i++) await page.keyboard.press('Shift+ArrowRight');
   await expect.poll(selected).toBe(words);
 }
@@ -141,10 +161,10 @@ test('a comment and a proposed change are started, sent and decided without losi
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.locator('.editor .visual .ProseMirror')).toContainText('Latency');
+  await openReview(page);
 
   const select = (line: number, words: string) => selectLine(page, line, words);
 
@@ -208,9 +228,10 @@ test('a reviewer selects words in the visual view with keys alone, comments on t
   await expect(owner.getByRole('status')).toContainText(reviewer.email);
   await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
   await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(reviewer.page);
   await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
   const page = reviewer.page;
+  await openReview(page);
 
   const editor = page.locator('.editor .visual .ProseMirror');
   await expect(page.getByText('Read only. You can read along but not edit.')).toBeVisible();
@@ -287,8 +308,7 @@ test('the window for an equation takes what is typed straight after it opens', a
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.locator('.editor .visual .ProseMirror')).toContainText('Latency');
 
@@ -316,9 +336,8 @@ async function paper(
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }, ...extra]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
-  await page.waitForURL(/\/projects\/[^/]+$/);
+  await importZip(page, zip);
+  await page.waitForURL(/\/projects\/[^/]+\/overview$/);
   if (open) {
     await page.getByRole('link', { name: 'main.tex' }).first().click();
     await expect(page.locator('.editor .visual .ProseMirror[contenteditable=true]')).toBeVisible();
@@ -403,6 +422,7 @@ test('a comment is changed, replied to and deleted, and a proposal changed, with
 }) => {
   test.setTimeout(240_000);
   const page = await paper(browser, 'keys-edit', true);
+  await openReview(page);
   const comments = page.getByRole('region', { name: 'Comments' });
   const select = (line: number, words: string) => selectLine(page, line, words);
   await select(1, 'Latency');
@@ -413,22 +433,24 @@ test('a comment is changed, replied to and deleted, and a proposal changed, with
   await page.keyboard.press('Enter');
   await expect(page.getByRole('article', { name: /^Thread on/ })).toContainText('Said with keys.');
 
-  // Change, then Save; Change, then Cancel.
-  await tabTo(page, 'Change');
+  // Edit, then Save; Edit, then Cancel.
+  await tabTo(page, 'Edit');
   await page.keyboard.press('Enter');
   expect((await focused(page)).name).toBe('Your comment');
   await page.keyboard.type(' More.');
   await tabTo(page, 'Save');
   await page.keyboard.press('Enter');
   await expect(comments.getByText('Comment changed.')).toBeVisible();
-  await expect.poll(() => focused(page)).toMatchObject({ name: 'Change', region: 'Comments' });
+  await expect.poll(() => focused(page)).toMatchObject({ name: 'Edit', region: 'Comments' });
   await page.keyboard.press('Enter');
   await tabTo(page, 'Cancel');
   await page.keyboard.press('Enter');
-  await expect.poll(() => focused(page)).toMatchObject({ name: 'Change', region: 'Comments' });
+  await expect.poll(() => focused(page)).toMatchObject({ name: 'Edit', region: 'Comments' });
 
-  // Reply.
-  await tabTo(page, /^Reply about/);
+  // Reply: the button opens the form, which takes the keyboard.
+  await tabTo(page, 'Reply');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await focused(page)).name).toMatch(/^Reply about/);
   await page.keyboard.type('A reply.');
   await tabTo(page, 'Reply');
   await page.keyboard.press('Enter');
@@ -458,7 +480,7 @@ test('a comment is changed, replied to and deleted, and a proposal changed, with
   await tabTo(page, 'Propose');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('article', { name: /Proposal to change/ })).toBeVisible();
-  await tabTo(page, 'Change the proposal');
+  await tabTo(page, 'Edit');
   await page.keyboard.press('Enter');
   expect(await focused(page)).toMatchObject({
     name: 'Replace it with',
@@ -471,14 +493,14 @@ test('a comment is changed, replied to and deleted, and a proposal changed, with
   ).toBeVisible();
   await expect
     .poll(() => focused(page))
-    .toMatchObject({ name: 'Change the proposal', region: 'Proposed changes' });
+    .toMatchObject({ name: 'Edit', region: 'Proposed changes' });
 });
 
 test('the toolbar is one Tab stop, and the arrow keys move along it', async ({ browser }) => {
   test.setTimeout(180_000);
   const page = await paper(browser, 'keys-toolbar', true);
   const bar = page.getByRole('toolbar', { name: 'Editor tools' });
-  await expect(bar.getByRole('button')).toHaveCount(16);
+  await expect(bar.getByRole('button')).toHaveCount(17);
   await expect(bar.locator('button[tabindex="0"]')).toHaveCount(1);
 
   await tabTo(page, 'Visual');
@@ -496,6 +518,7 @@ test('the toolbar is one Tab stop, and the arrow keys move along it', async ({ b
   expect(await press('End')).toBe('Show in PDF');
   expect(await press('ArrowRight')).toBe('Visual');
   expect(await press('ArrowLeft')).toBe('Show in PDF');
+  expect(await press('ArrowLeft')).toBe('Find and replace');
   expect(await press('ArrowLeft')).toBe('Numbered list');
   expect(await press('Home')).toBe('Visual');
 
@@ -513,7 +536,7 @@ test('the toolbar is one Tab stop, and the arrow keys move along it', async ({ b
   await page.keyboard.press('Escape');
   await expect.poll(name).toBe('main.tex, visual editor');
 
-  // The source view has four buttons (Find and replace is the new one), and the stop survives the Edit group going.
+  // The source view has the same buttons (its Edit group writes LaTeX), and the stop is kept.
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Home');
   await page.keyboard.press('ArrowRight');
@@ -522,7 +545,7 @@ test('the toolbar is one Tab stop, and the arrow keys move along it', async ({ b
   expect(await press('Shift+Tab')).toBe('Source');
   expect(await press('End')).toBe('Show in PDF');
   expect(await press('ArrowRight')).toBe('Visual');
-  await expect(bar.getByRole('button')).toHaveCount(4);
+  await expect(bar.getByRole('button')).toHaveCount(17);
   await audit(page, 'the file page with its toolbar');
 
   await showVisual(page);
@@ -682,7 +705,9 @@ test('Ctrl+Home and Ctrl+End go to the start and the end of the text, with Shift
   expect((await selected()).trimEnd()).toMatch(/proposal is here\.$/);
 });
 
-test('Compile now keeps the keyboard while the PDF is built', async ({ browser }) => {
+// While it builds, Recompile is aria-disabled (not disabled) and keeps its name, so the keyboard
+// stays on it (apps/web/components/pdf-toolbar.tsx).
+test('Recompile keeps the keyboard while the PDF is built', async ({ browser }) => {
   test.setTimeout(180_000);
   const page = await paper(browser, 'keys-compile', true);
   const build = page.locator('.build');
@@ -694,22 +719,22 @@ test('Compile now keeps the keyboard while the PDF is built', async ({ browser }
   });
 
   // Behind the text, and not built by itself: the button is the way to the PDF.
-  await build.getByRole('checkbox', { name: 'Compile automatically' }).uncheck();
+  await compileAutomatically(page, false);
   await showSource(page);
   await page.locator('.editor .cm-content').click();
   await page.keyboard.type('x');
   await expect(status).toHaveText('The PDF is behind the text.', { timeout: 30_000 });
 
-  await tabTo(page, 'Compile now');
+  await tabTo(page, 'Recompile');
   await page.keyboard.press('Enter');
   await expect(status).toHaveText('Compiling…');
-  expect((await focused(page)).name).toBe('Compile now');
+  expect((await focused(page)).name).toBe('Recompile');
   // Pressed again while it builds, by Enter and by Space: nothing is sent.
   await page.keyboard.press('Enter');
   await page.keyboard.press('Space');
-  expect((await focused(page)).name).toBe('Compile now');
+  expect((await focused(page)).name).toBe('Recompile');
   await expect(status).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-  expect((await focused(page)).name).toBe('Compile now');
+  expect((await focused(page)).name).toBe('Recompile');
   expect(builds).toHaveLength(1);
 });
 
@@ -718,6 +743,7 @@ test('Attach to the same words again keeps the keyboard and says what happened',
 }) => {
   test.setTimeout(180_000);
   const page = await paper(browser, 'keys-attach', true);
+  await openReview(page);
   const comments = page.getByRole('region', { name: 'Comments' });
 
   await selectLine(page, 1, 'Latency');
@@ -760,7 +786,7 @@ test('removing someone says so and keeps the keyboard', async ({ browser }) => {
   await expect(page.getByRole('status')).toHaveText(`Invitation sent to ${guest.email}.`);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
   await signIn(guest.page, guest.email);
-  await guest.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(guest.page);
   await expect(guest.page.getByText('You are a')).toBeVisible();
 
   // A role is changed first, so the address holds ?saved=1 when the guest is removed.
@@ -790,7 +816,7 @@ test('leaving a paper says so on the list of papers and keeps the keyboard', asy
   await expect(page.getByRole('status')).toHaveText(`Invitation sent to ${guest.email}.`);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
   await signIn(guest.page, guest.email);
-  await guest.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(guest.page);
   await expect(guest.page.getByText('You are a')).toBeVisible();
   const name = (await guest.page.getByRole('heading', { level: 1 }).first().innerText()).trim();
 
@@ -874,6 +900,7 @@ test('taking a spelling finding keeps the keyboard in the panel and says what wa
   ].join('\n');
   const page = await paper(browser, 'keys-grammar', false, main);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openReview(page);
   const panel = page.getByRole('region', { name: 'Spelling and grammar' });
   const article = (name: string) => panel.getByRole('article', { name });
   await expect(article('Spelling: “sentense”')).toBeVisible({ timeout: 30_000 });
@@ -895,9 +922,7 @@ test('taking a spelling finding keeps the keyboard in the panel and says what wa
   expect((await focused(page)).region).toBe('Spelling and grammar');
 
   // A word of the paper's own.
-  await article('Spelling: “Weavely”')
-    .getByRole('button', { name: 'It is a word of this paper' })
-    .focus();
+  await article('Spelling: “Weavely”').getByRole('button', { name: 'Add to dictionary' }).focus();
   await page.keyboard.press('Enter');
   await expect(article('Spelling: “Weavely”')).toHaveCount(0);
   expect((await focused(page)).region).toBe('Spelling and grammar');
@@ -932,9 +957,10 @@ test('a reviewer proposing a spelling change keeps the keyboard in the panel', a
   await expect(owner.getByRole('status')).toContainText(reviewer.email);
   await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
   await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(reviewer.page);
   await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
   const page = reviewer.page;
+  await openReview(page);
   const panel = page.getByRole('region', { name: 'Spelling and grammar' });
   await expect(panel.getByRole('article', { name: 'Spelling: “sentense”' })).toBeVisible({
     timeout: 30_000,
@@ -953,6 +979,9 @@ test('a reviewer proposing a spelling change keeps the keyboard in the panel', a
   expect((await focused(page)).region).toBe('Spelling and grammar');
 });
 
+// Sent with Enter on a Mention checkbox, the reply goes and the list of people closes with the
+// checkbox: the keyboard goes back to the thread's Reply button ("[fileId]/Threads.tsx" closeReply,
+// which is told whether the form held the keyboard when it was sent).
 test('a reply sent with Enter on a Mention checkbox keeps the keyboard in the comments', async ({
   browser,
 }) => {
@@ -960,7 +989,7 @@ test('a reply sent with Enter on a Mention checkbox keeps the keyboard in the co
   const page = await paper(browser, 'keys-mention', true);
   const second = await person(browser, 'keys-mention-second');
   // A second member, so that the reply form lists someone to mention.
-  const paperUrl = page.url().replace(/\/files\/.*$/, '');
+  const paperUrl = page.url().replace(/\/files\/.*$/, '/overview');
   await page.goto(paperUrl);
   await page.getByLabel('Their email address').fill(second.email);
   await page.getByLabel('Their role').selectOption('editor');
@@ -968,13 +997,14 @@ test('a reply sent with Enter on a Mention checkbox keeps the keyboard in the co
   await expect(page.getByRole('status')).toContainText(second.email);
   await second.page.goto(await emailedLink(second.email, '/invitations/'));
   await signIn(second.page, second.email);
-  await second.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(second.page);
   // Wait for the join to land. The file page lists the people to mention as they are when it is
   // drawn: opened before the second member is on the paper, it has no one to mention, and Tab
   // from the reply goes to its button.
   await expect(second.page.getByText('You are an editor')).toBeVisible();
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.locator('.editor .visual .ProseMirror[contenteditable=true]')).toBeVisible();
+  await openReview(page);
 
   const comments = page.getByRole('region', { name: 'Comments' });
   await selectLine(page, 1, 'Latency');
@@ -984,7 +1014,9 @@ test('a reply sent with Enter on a Mention checkbox keeps the keyboard in the co
   await tabTo(page, 'Start thread');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('article', { name: /^Thread on/ })).toContainText('Said with keys.');
-  await tabTo(page, /^Reply about/);
+  await tabTo(page, 'Reply');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await focused(page)).name).toMatch(/^Reply about/);
   await page.keyboard.type('A reply with a mention.');
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => (document.activeElement as HTMLInputElement).type)).toBe(

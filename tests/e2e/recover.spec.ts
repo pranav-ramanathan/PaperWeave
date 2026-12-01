@@ -18,6 +18,9 @@ import {
   slowPaper,
   sticksOut,
   SYNC_SOCKET,
+  importPaper,
+  toOverview,
+  joinPaper,
 } from './helpers';
 
 const MAIN = '\\documentclass{article}\n\\begin{document}\nHello.\n\\end{document}\n';
@@ -40,8 +43,9 @@ test('edits made offline across a restore are held until their author decides', 
 
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(owner.page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(owner.page);
   await owner.page.getByLabel('Their email address').fill(editor.email);
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(owner.page.getByRole('status')).toContainText(editor.email);
@@ -57,7 +61,7 @@ test('edits made offline across a restore are held until their author decides', 
 
   await editor.page.goto(await emailedLink(editor.email, '/invitations/'));
   await signIn(editor.page, editor.email);
-  await editor.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(editor.page);
   await editor.page.getByRole('link', { name: 'main.tex' }).click();
   await showSource(editor.page);
   await typeAtStart(editor.page, '% regretted\n');
@@ -140,8 +144,9 @@ test('a sync ticket that never comes is said to be offline, and the editor carri
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   await page.getByRole('link', { name: 'main.tex' }).click();
   await showSource(page);
   await expect(status(page)).toHaveText('All edits saved.');
@@ -178,8 +183,9 @@ test('an edit too large to save stops the editor, which says so and lets it be d
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   await page.getByRole('link', { name: 'notes.txt' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
   // The same file in a second tab, to see what the server holds.
@@ -245,8 +251,9 @@ test('a file takes no typing until it has arrived', async ({ browser }) => {
   });
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
 
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await showSource(page);
@@ -273,8 +280,9 @@ test('a file is opened over one connection, which is kept', async ({ browser }) 
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
 
   // Every connection the page makes from here on, and whether it has closed.
   const connections: { closed: boolean }[] = [];
@@ -316,8 +324,9 @@ test('a structural edit whose answer is lost is made once, and not said to have 
   });
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
 
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
@@ -346,8 +355,9 @@ test('an editor whose sign-in has ended says so, keeps what is typed, and carrie
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await showSource(page);
   await expect(status(page)).toHaveText('All edits saved.');
@@ -394,8 +404,9 @@ test('a page left open by one person does not carry on as the next person to sig
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await page.goto('/sign-in');
   await signIn(page, first.email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   // The second person may edit the paper too: nothing but the page being someone else's
   // stands between them and it.
   await page.getByLabel('Their email address').fill(second.email);
@@ -404,7 +415,7 @@ test('a page left open by one person does not carry on as the next person to sig
   await expect(page.getByRole('status')).toContainText(second.email);
   await second.page.goto(await emailedLink(second.email, '/invitations/'));
   await signIn(second.page, second.email);
-  await second.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(second.page);
 
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await showSource(page);
@@ -444,8 +455,9 @@ test('what the browser kept of a paper is not handed to whoever uses it after a 
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.locator('.build').getByRole('status')).toHaveText('The PDF is up to date.', {
     timeout: 60_000,
@@ -531,8 +543,9 @@ test('someone taken off the paper while a file is open is told, and the page sto
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(owner.page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(owner.page);
   await owner.page.getByLabel('Their email address').fill(editor.email);
   await owner.page.getByLabel('Their role').selectOption('editor');
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
@@ -540,7 +553,7 @@ test('someone taken off the paper while a file is open is told, and the page sto
   const { page } = editor;
   await page.goto(await emailedLink(editor.email, '/invitations/'));
   await signIn(page, editor.email);
-  await page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(page);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await showSource(page);
   await expect(status(page)).toHaveText('All edits saved.');
@@ -597,8 +610,9 @@ test('someone whose role changes while a file is open is told, and does not type
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(long) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(owner.page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(owner.page);
   await owner.page.getByLabel('Their email address').fill(editor.email);
   await owner.page.getByLabel('Their role').selectOption('editor');
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
@@ -606,7 +620,7 @@ test('someone whose role changes while a file is open is told, and does not type
   const { page } = editor;
   await page.goto(await emailedLink(editor.email, '/invitations/'));
   await signIn(page, editor.email);
-  await page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(page);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await showSource(page);
   await expect(status(page)).toHaveText('All edits saved.');
@@ -745,8 +759,9 @@ async function sharedPaper(
   );
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(owner.page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(owner.page);
   await owner.page.getByLabel('Their email address').fill(editor.email);
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(owner.page.getByRole('status')).toContainText(editor.email);
@@ -756,7 +771,7 @@ async function sharedPaper(
   const paper = owner.page.url().split('?')[0];
   await editor.page.goto(await emailedLink(editor.email, '/invitations/'));
   await signIn(editor.page, editor.email);
-  await editor.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(editor.page);
   // Wait for the join to land: a test that goes to the paper next would otherwise cut the
   // request off, and the editor would arrive as someone not on the paper.
   await expect(editor.page.getByText('You are an editor')).toBeVisible();
@@ -1059,8 +1074,10 @@ test('agreeing to leave with edits the sync service has not confirmed leaves onc
     asked++;
     void d.accept();
   });
-  await page.getByRole('link', { name: 'Paper overview' }).click();
-  await expect(page).toHaveURL(/\/projects\/[^/]+\/?(\?.*)?$/);
+  // The paper's full page is in the editor's Menu.
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('menuitem', { name: 'Full Paper Overview' }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+\/overview\/?(\?.*)?$/);
   expect(asked).toBe(1);
 });
 
@@ -1121,7 +1138,9 @@ test('Forward asks too, and staying leaves the page that was ahead where it was'
 }) => {
   // The paper's page is ahead of the file in the tab's history: opened from the file, then Back.
   const { page, back } = await typedWhileSyncIsAway(browser, 'rec-forward', async (page) => {
-    await page.getByRole('link', { name: 'Paper overview' }).click();
+    // The paper's full page is in the editor's Menu.
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('menuitem', { name: 'Full Paper Overview' }).click();
     await expect(page.getByRole('heading', { name: 'People', exact: true })).toBeVisible();
     await page.goBack();
     await showSource(page);
@@ -1299,6 +1318,7 @@ test('coming back online to a paper that was restored meanwhile, the editor says
 
 const BODY = 'The body.\n';
 const READS = '\\documentclass{article}\n\\begin{document}\n\\input{body}\n\\end{document}\n';
+// The tree's links, as they read: root first, then the rest; a file in a folder shows its own name.
 const fileLinks = (page: Page) => page.getByRole('navigation', { name: 'Files' }).getByRole('link');
 
 test('a file a co-author adds, renames or deletes shows in an open editor at once, and the editor goes on', async ({
@@ -1313,13 +1333,13 @@ test('a file a co-author adds, renames or deletes shows in an open editor at onc
   await showSource(page);
   await typeAtStart(page, '% before the rename\n');
   await expect(status(page)).toHaveText('All edits saved.');
-  await expect(fileLinks(page)).toHaveText(['body.tex', 'main.tex']);
+  await expect(fileLinks(page)).toHaveText(['main.tex', 'body.tex']);
 
   // Added by the owner: it is in the editor's list, to open, with no reload.
   await owner.page.getByLabel('Name, with folders if you like').fill('notes.tex');
   await owner.page.getByRole('button', { name: 'Add file' }).click();
   await expect(owner.page.getByRole('status')).toHaveText('Added notes.tex.');
-  await expect(fileLinks(page)).toHaveText(['body.tex', 'main.tex', 'notes.tex']);
+  await expect(fileLinks(page)).toHaveText(['main.tex', 'body.tex', 'notes.tex']);
 
   // Renamed by the owner while the editor has it open: the name follows everywhere it is said.
   const row = owner.page.getByRole('row', { name: /body\.tex/ });
@@ -1328,13 +1348,18 @@ test('a file a co-author adds, renames or deletes shows in an open editor at onc
   await row.getByRole('button', { name: 'Rename' }).click();
   await owner.page.getByRole('button', { name: 'Rename and update that line' }).click();
   await expect(owner.page.getByRole('status')).toContainText('Renamed to sections/body.tex');
-  await expect(fileLinks(page)).toHaveText(['main.tex', 'notes.tex', 'sections/body.tex']);
+  await expect(fileLinks(page)).toHaveText(['main.tex', 'notes.tex', 'body.tex']);
   await expect(page.getByRole('link', { name: 'sections/body.tex' })).toHaveAttribute(
     'aria-current',
     'page',
   );
   await expect(page.getByRole('region', { name: 'Editor for sections/body.tex' })).toBeVisible();
-  await expect(page.locator('.editor-bar code')).toHaveText('sections/body.tex');
+  // The open file is the current row of the file sidebar (the editor bar no longer repeats its
+  // path): only the new name is current, and nothing still says the old one.
+  await expect(
+    page.getByRole('navigation', { name: 'Files' }).locator('a[aria-current="page"]'),
+  ).toHaveAccessibleName('sections/body.tex');
+  await expect(page.getByRole('region', { name: 'Editor for body.tex' })).toHaveCount(0);
   await expect(source(page)).toHaveAttribute('aria-label', 'LaTeX source of sections/body.tex');
   await expect(page).toHaveTitle(/^sections\/body\.tex · /);
   // It is the same editor: the words are there, Undo still takes back what this person typed,
@@ -1355,7 +1380,7 @@ test('a file a co-author adds, renames or deletes shows in an open editor at onc
   // Deleted by the owner: a file that is not open goes from the list...
   await owner.page.getByRole('button', { name: 'Delete notes.tex' }).click();
   await expect(owner.page.getByRole('status')).toContainText('Deleted notes.tex.');
-  await expect(fileLinks(page)).toHaveText(['main.tex', 'sections/body.tex']);
+  await expect(fileLinks(page)).toHaveText(['main.tex', 'body.tex']);
   // ...and the one that is open says that it was deleted, not that access may have been lost.
   await owner.page.getByRole('button', { name: 'Delete sections/body.tex' }).click();
   await owner.page.getByRole('button', { name: 'Delete sections/body.tex anyway' }).click();

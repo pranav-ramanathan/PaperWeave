@@ -5,8 +5,18 @@ import { randomBytes } from 'node:crypto';
 import { mkdtempSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { writeZip } from '../../packages/server/src/archive';
-import { person, run, signIn } from './helpers';
+import { readZip, writeZip } from '../../packages/server/src/archive';
+import {
+  dropOn,
+  EDITOR,
+  importPaper,
+  person,
+  run,
+  showSource,
+  signIn,
+  sourceText,
+  startImport,
+} from './helpers';
 
 const STORE = process.env.S3_ENDPOINT ?? 'http://localhost:8333';
 const MAIN = '\\documentclass{article}\n\\begin{document}\nBig.\n\\end{document}\n';
@@ -31,10 +41,8 @@ async function signedIn(browser: Parameters<typeof person>[0], who: string) {
   return owner.page;
 }
 
-const importZip = async (page: Page, zip: string) => {
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
-};
+/** The upload is what is tested: the dialog's form is sent, and the test watches what follows. */
+const importZip = (page: Page, zip: string) => startImport(page, zip);
 
 test('a large upload says it is uploading', async ({ browser }) => {
   test.setTimeout(120_000);
@@ -99,7 +107,8 @@ test("an upload that does not reach the store, or is not started, says so in the
 
   // The button is free again.
   await page.getByRole('button', { name: 'Import ZIP' }).click();
-  await expect(page.getByRole('heading', { name })).toBeVisible();
+  await expect(page).toHaveURL(EDITOR);
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible({ timeout: 15_000 });
 });
 
 test('an upload that stops is given up', async ({ browser }) => {
@@ -127,7 +136,7 @@ test('a page restored after a large upload was posted is a form that can be used
   await expect(
     page.getByText(`Back ${run}.zip is uploaded. Waiting for the server to take it.`),
   ).toBeVisible({ timeout: 60_000 });
-  const form = page.locator('form', { has: page.getByLabel('Or import a ZIP of a LaTeX project') });
+  const form = page.locator('form', { has: page.getByLabel('Archive file') });
   await expect(form.locator('input[type=hidden][name=key]')).toHaveCount(1);
 
   // What a browser does when it brings the page back from its cache.
@@ -137,8 +146,72 @@ test('a page restored after a large upload was posted is a form that can be used
   await expect(page.getByText('is uploaded. Waiting for the server')).toHaveCount(0);
   await expect(page.getByRole('progressbar', { name: 'Uploaded so far' })).toHaveCount(0);
   await expect(page.locator('#waiting')).toHaveText('');
-  await expect(page.getByLabel('Or import a ZIP of a LaTeX project')).toBeEnabled();
+  await expect(page.getByLabel('Archive file')).toBeEnabled();
   await expect(
     form.locator('input[type=hidden][name=key], input[type=hidden][name=name]'),
   ).toHaveCount(0);
+});
+
+test('files dropped on the editor’s sidebar are uploaded into the paper; one of a name taken asks first', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const page = await signedIn(browser, 'uploaddrop');
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Dropped ${run}.zip`);
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
+  await importPaper(page, zip);
+  await expect(page).toHaveURL(EDITOR);
+  const tree = page.getByRole('navigation', { name: 'Files' });
+  const text = (words: string) => ({
+    name: 'extra.tex',
+    type: 'text/x-tex',
+    base64: Buffer.from(words).toString('base64'),
+  });
+
+  // A picture and a text file, each dropped on the tree: taken by the page (the browser does not
+  // open them in the tab), uploaded, and listed.
+  const picture = {
+    name: 'p.png',
+    type: 'image/png',
+    base64:
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  };
+  expect(await dropOn(tree, { file: picture })).toEqual({ over: true, drop: true });
+  await expect(tree.getByRole('button', { name: 'p.png', exact: true })).toBeVisible();
+  expect(await dropOn(tree, { file: text('First words.\n') })).toEqual({
+    over: true,
+    drop: true,
+  });
+  await expect(tree.getByRole('link', { name: 'extra.tex', exact: true })).toBeVisible();
+  // The editor stayed where it was.
+  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
+
+  // The same name again: nothing is replaced until the person says so.
+  const id = /\/projects\/([0-9a-f-]{36})/.exec(page.url())![1];
+  const inPaper = async () => {
+    const res = await page.request.get(`/projects/${id}/export`);
+    expect(res.ok()).toBe(true);
+    return Object.fromEntries(
+      (await readZip(await res.body())).entries.map((e) => [
+        e.path,
+        Buffer.from(e.bytes).toString(),
+      ]),
+    );
+  };
+  await dropOn(tree, { file: text('Second words.\n') });
+  const replace = tree.getByRole('button', { name: 'Replace', exact: true });
+  await expect(replace).toBeVisible();
+  expect((await inPaper())['extra.tex']).toBe('First words.\n');
+  await replace.click();
+  await expect(replace).toHaveCount(0);
+  await expect.poll(async () => (await inPaper())['extra.tex']).toBe('Second words.\n');
+  // Everything dropped is in the paper.
+  expect(Object.keys(await inPaper())).toEqual(
+    expect.arrayContaining(['main.tex', 'p.png', 'extra.tex']),
+  );
+  // And opens from the tree.
+  await tree.getByRole('link', { name: 'extra.tex', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Editor for extra.tex' })).toBeVisible();
+  await showSource(page);
+  await expect.poll(() => sourceText(page)).toContain('Second words.');
 });

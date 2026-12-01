@@ -1,11 +1,7 @@
 // Comments about a stretch of text: started by a reviewer who cannot edit, answered by the
 // owner, shown in the text, and kept when the text is deleted. Needs the services and the sync
 // server.
-import { expect, test } from '@playwright/test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { writeZip } from '../../packages/server/src/archive';
+import { type Browser, expect, type Page, test } from '@playwright/test';
 import { connect } from '../../packages/server/src/db';
 import {
   audit,
@@ -18,6 +14,15 @@ import {
   signIn,
   typingSaved,
 } from './helpers';
+import {
+  drawer,
+  importZip,
+  zipOf,
+  inviteAndJoin,
+  paperId,
+  showReview,
+  signInWithPaper,
+} from './review-kit';
 
 const MAIN = [
   '\\documentclass{article}',
@@ -29,6 +34,13 @@ const MAIN = [
   '',
 ].join('\n');
 const VISUAL = '.editor .visual .ProseMirror';
+/** How the Review drawer names a person: the part of their address before the @. */
+const short = (email: string) => email.split('@')[0];
+/** Open the reply form under a thread: it waits behind a compact `Reply` button. */
+async function startReply(page: Page, thread: ReturnType<Page['getByRole']>, words: string) {
+  await thread.getByRole('button', { name: 'Reply', exact: true }).click();
+  await thread.getByLabel('Reply about “forty”').fill(words);
+}
 
 test('a reviewer starts a thread, the owner answers, and it outlives the text it was about', async ({
   browser,
@@ -36,23 +48,15 @@ test('a reviewer starts a thread, the owner answers, and it outlives the text it
   test.setTimeout(120_000);
   const owner = await person(browser, 'thread-owner');
   const reviewer = await person(browser, 'thread-reviewer');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Threads ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByLabel('Their email address').fill(reviewer.email);
-  await owner.page.getByLabel('Their role').selectOption('reviewer');
-  await owner.page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(owner.page.getByRole('status')).toContainText(reviewer.email);
-  await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
-  await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
-  await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
+  await signInWithPaper(owner.page, owner.email, `Threads ${run}`, [
+    { path: 'main.tex', text: MAIN },
+  ]);
+  // Joined, the reviewer lands in the editor of the paper's root file.
+  await inviteAndJoin(owner.page, reviewer.page, reviewer.email);
 
-  // The reviewer cannot type into the paper, but can select words in it and comment on them.
-  await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
+  // The reviewer cannot type into the paper, but can select words in it and comment on them,
+  // in the Review drawer.
+  await showReview(reviewer.page);
   const theirs = reviewer.page.getByRole('region', { name: 'Comments' });
   await expect(theirs.getByText('No open threads on this file.')).toBeVisible();
   await theirs.getByRole('button', { name: 'Comment on the selected text' }).click();
@@ -61,7 +65,8 @@ test('a reviewer starts a thread, the owner answers, and it outlives the text it
   await theirs.getByRole('button', { name: 'Comment on the selected text' }).click();
   await expect(theirs.locator('blockquote')).toHaveText('forty');
   await theirs.getByLabel('Comment', { exact: true }).fill('Is that the median or the tail?');
-  await theirs.getByRole('checkbox', { name: owner.email }).check();
+  // People are offered by the short form of their address, with the whole of it as a title.
+  await theirs.getByRole('checkbox', { name: short(owner.email) }).check();
   // Pressed twice at once, it starts one thread.
   await theirs.getByRole('button', { name: 'Start thread' }).evaluate((b: HTMLButtonElement) => {
     b.click();
@@ -71,7 +76,7 @@ test('a reviewer starts a thread, the owner answers, and it outlives the text it
     page.getByRole('article', { name: 'Thread on “forty”' });
   await expect(thread(reviewer.page)).toHaveCount(1);
   await expect(thread(reviewer.page)).toContainText('Is that the median or the tail?');
-  await expect(thread(reviewer.page)).toContainText(`to ${owner.email}`);
+  await expect(thread(reviewer.page)).toContainText(`to ${short(owner.email)}`);
 
   // The words are marked in the text, where the reviewer reads it.
   await expect(reviewer.page.locator(`${VISUAL} .thread-mark`)).toHaveText('forty');
@@ -79,6 +84,8 @@ test('a reviewer starts a thread, the owner answers, and it outlives the text it
   // The owner is told by email where to look, and not what was said.
   const link = await emailedLink(owner.email, '#comments');
   await owner.page.goto(link);
+  // The link opens the Review drawer on its own (its own test below); make sure it is shown.
+  await showReview(owner.page);
   await expect(thread(owner.page)).toContainText('Is that the median or the tail?');
   // "Show in the text" selects the words the thread is about.
   await thread(owner.page).getByRole('button', { name: 'Show in the text' }).click();
@@ -86,9 +93,18 @@ test('a reviewer starts a thread, the owner answers, and it outlives the text it
   // Who can be mentioned is listed once a reply is begun, and not under every thread before:
   // with many threads and many people that was a box for each person under each thread.
   await expect(thread(owner.page).getByRole('checkbox')).toHaveCount(0);
-  await thread(owner.page).getByLabel('Reply about “forty”').fill('The 95th percentile.');
-  await expect(thread(owner.page).getByRole('checkbox', { name: reviewer.email })).toBeVisible();
-  await thread(owner.page).getByRole('button', { name: 'Reply' }).click();
+  // The reply box itself waits behind a compact Reply button.
+  await expect(thread(owner.page).getByLabel('Reply about “forty”')).toHaveCount(0);
+  await startReply(owner.page, thread(owner.page), 'The 95th percentile.');
+  await expect(
+    thread(owner.page).getByRole('checkbox', { name: short(reviewer.email) }),
+  ).toBeVisible();
+  await thread(owner.page).getByRole('button', { name: 'Reply', exact: true }).click();
+  // Sent, the form folds away again behind its button.
+  await expect(thread(owner.page).getByLabel('Reply about “forty”')).toHaveCount(0);
+  await expect(
+    thread(owner.page).getByRole('button', { name: 'Reply', exact: true }),
+  ).toBeVisible();
   // The reviewer sees the answer without asking.
   await expect(thread(reviewer.page)).toContainText('The 95th percentile.', { timeout: 15_000 });
 
@@ -137,9 +153,9 @@ test('a reviewer starts a thread, the owner answers, and it outlives the text it
   await thread(owner.page).getByRole('button', { name: 'Attach to the same words again' }).click();
   await expect(thread(owner.page)).not.toContainText('This text has been deleted.');
   await expect(owner.page.locator('.editor .cm-content .thread-mark')).toHaveText('forty');
-  // The paper's page lists what is still open.
+  // The paper's overview lists what is still open.
   const paperPage = await owner.page.context().newPage();
-  await paperPage.goto(owner.page.url().replace(/\/files\/.*$/, ''));
+  await paperPage.goto(`/projects/${paperId(owner.page)}/overview`);
   await expect(paperPage.getByRole('listitem').filter({ hasText: 'the latest by' })).toContainText(
     `main.tex: forty. 2 comments, the latest by ${owner.email}.`,
   );
@@ -150,20 +166,18 @@ test('a reviewer starts a thread, the owner answers, and it outlives the text it
     paperPage.waitForEvent('download'),
     paperPage.getByRole('link', { name: 'ZIP with review data' }).click(),
   ]);
-  await paperPage.goto('/projects');
-  await paperPage
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await download.path());
-  await paperPage.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(paperPage, (await download.path())!);
+  const editorOfCopy = paperPage.url();
+  await paperPage.goto(`/projects/${paperId(paperPage)}/overview`);
   await expect(
     paperPage.getByText(/Review data came with the archive: 1 thread and 0 proposed changes/),
   ).toBeVisible();
   await expect(paperPage.getByRole('listitem').filter({ hasText: 'the latest by' })).toContainText(
     `main.tex: forty. 2 comments, the latest by ${owner.email}.`,
   );
-  await paperPage.getByRole('link', { name: 'main.tex' }).first().click();
+  await paperPage.goto(editorOfCopy);
   await expect(paperPage.getByRole('article', { name: 'Thread on “forty”' })).toContainText(
-    reviewer.email,
+    short(reviewer.email),
   );
   await paperPage.close();
 
@@ -181,7 +195,7 @@ test('a reviewer starts a thread, the owner answers, and it outlives the text it
   await expect(thread(reviewer.page).getByRole('button', { name: 'Resolve' })).toBeVisible({
     timeout: 15_000,
   });
-  await thread(reviewer.page).getByLabel('Reply about “forty”').fill('Thank you, that settles it.');
+  await startReply(reviewer.page, thread(reviewer.page), 'Thank you, that settles it.');
   await thread(owner.page).getByRole('button', { name: 'Resolve' }).click();
   await expect(thread(reviewer.page)).toContainText(
     'This thread was resolved while you were writing. Your reply can still be sent.',
@@ -191,7 +205,7 @@ test('a reviewer starts a thread, the owner answers, and it outlives the text it
     'Thank you, that settles it.',
   );
   await audit(reviewer.page, 'a thread resolved under a reply being written');
-  await thread(reviewer.page).getByRole('button', { name: 'Reply' }).click();
+  await thread(reviewer.page).getByRole('button', { name: 'Reply', exact: true }).click();
   // Sent, the thread goes where resolved threads go, with the reply in it.
   await expect(theirs.getByText('No open threads on this file.')).toBeVisible();
   await theirs.getByText('Resolved (1)').click();
@@ -222,21 +236,10 @@ test('a thread survives a deletion that is undone, for everyone and after a relo
   test.setTimeout(150_000);
   const owner = await person(browser, 'undo-owner');
   const reviewer = await person(browser, 'undo-reviewer');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Undo ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByLabel('Their email address').fill(reviewer.email);
-  await owner.page.getByLabel('Their role').selectOption('reviewer');
-  await owner.page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(owner.page.getByRole('status')).toContainText(reviewer.email);
-  await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
-  await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
-  await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
-  await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await signInWithPaper(owner.page, owner.email, `Undo ${run}`, [{ path: 'main.tex', text: MAIN }]);
+  // Joined, the reviewer lands in the editor of the paper's root file.
+  await inviteAndJoin(owner.page, reviewer.page, reviewer.email);
+  await showReview(reviewer.page);
   const theirs = reviewer.page.getByRole('region', { name: 'Comments' });
   await selectWord(reviewer.page, VISUAL, 'forty');
   await theirs.getByRole('button', { name: 'Comment on the selected text' }).click();
@@ -247,6 +250,7 @@ test('a thread survives a deletion that is undone, for everyone and after a relo
   await expect(thread(reviewer.page)).toContainText('Median or tail?');
 
   await owner.page.goto(reviewer.page.url());
+  await showReview(owner.page);
   await expect(thread(owner.page)).toContainText('Median or tail?');
   await showSource(owner.page);
   const mark = '.editor .cm-content .thread-mark';
@@ -282,26 +286,18 @@ test('a thread survives a deletion that is undone, for everyone and after a relo
   await expect(thread(owner.page).getByRole('button', { name: 'Show in the text' })).toBeVisible();
 });
 
-test('the link in a mention email opens the comment it is about, signed out or in, resolved or not', async ({
-  browser,
-}) => {
-  test.setTimeout(180_000);
-  const owner = await person(browser, 'link-owner');
+/**
+ * Two threads mentioning the owner, the second resolved, on a paper whose name has line breaks:
+ * the links of the two mention emails, and a check that a page shows the thread a link names.
+ */
+async function mentionLinks(browser: Browser, ownerTag = 'link-owner') {
+  const owner = await person(browser, ownerTag);
   const reviewer = await person(browser, 'link-reviewer');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Links ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByLabel('Their email address').fill(reviewer.email);
-  await owner.page.getByLabel('Their role').selectOption('reviewer');
-  await owner.page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(owner.page.getByRole('status')).toContainText(reviewer.email);
-  await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
-  await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
-  await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
+  await signInWithPaper(owner.page, owner.email, `Links ${run}`, [
+    { path: 'main.tex', text: MAIN },
+  ]);
+  // Joined, the reviewer lands in the editor of the paper's root file.
+  await inviteAndJoin(owner.page, reviewer.page, reviewer.email);
 
   // A paper made before names were checked can have a line break in its name. What is in the
   // name must not become lines of the email.
@@ -319,13 +315,13 @@ test('the link in a mention email opens the comment it is about, signed out or i
   }
 
   // The reviewer comments on two places, mentioning the owner each time, and resolves the second.
-  await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await showReview(reviewer.page);
   const panel = reviewer.page.getByRole('region', { name: 'Comments' });
   for (const word of ['forty', 'edits']) {
     await selectWord(reviewer.page, VISUAL, word);
     await panel.getByRole('button', { name: 'Comment on the selected text' }).click();
     await panel.getByLabel('Comment', { exact: true }).fill(`About ${word}.`);
-    await panel.getByRole('checkbox', { name: owner.email }).check();
+    await panel.getByRole('checkbox', { name: short(owner.email) }).check();
     await panel.getByRole('button', { name: 'Start thread' }).click();
     await expect(reviewer.page.getByRole('article', { name: `Thread on “${word}”` })).toBeVisible();
   }
@@ -360,10 +356,13 @@ test('the link in a mention email opens the comment it is about, signed out or i
   expect(linkTo(resolvedId)).toBeTruthy();
   expect(linkTo(openId)).toBeTruthy();
 
-  const marked = (page: typeof owner.page, word: string) =>
+  const marked = (page: Page, word: string) =>
     page.getByRole('article', { name: `Thread on “${word}”` });
-  const seen = async (page: typeof owner.page, word: string, id: string) => {
+  const seen = async (page: Page, word: string, id: string) => {
     await expect(page).toHaveURL(new RegExp(`thread=${id}`));
+    // The drawer is shown (the link opens it on its own: its own test below), and the thread it
+    // names is the one marked and scrolled to.
+    await showReview(page);
     await expect(marked(page, word)).toHaveAttribute('aria-current', 'true', { timeout: 30_000 });
     await expect(marked(page, word)).toBeInViewport();
     await expect(marked(page, word)).toHaveCSS('outline-style', 'solid');
@@ -371,19 +370,14 @@ test('the link in a mention email opens the comment it is about, signed out or i
     await expect(page.locator('article[aria-current=true]')).toHaveCount(1);
   };
 
-  // Signed out: the link goes through sign-in and arrives at the marked thread.
-  const guest = await person(browser, 'link-owner');
-  await guest.page.goto(linkTo(openId));
-  await expect(guest.page).toHaveURL(/\/sign-in\?next=.*thread%3D/);
-  await signIn(guest.page, owner.email);
-  await seen(guest.page, 'forty', openId);
+  return { owner, linkTo, openId, resolvedId, seen };
+}
 
-  // The resolved one: the list of resolved threads is opened for it.
-  const resolved = await person(browser, 'link-owner');
-  await resolved.page.goto(linkTo(resolvedId));
-  await signIn(resolved.page, owner.email);
-  await seen(resolved.page, 'edits', resolvedId);
-  await expect(resolved.page.locator('details[open]')).toContainText('Resolved (1)');
+test('the link in a mention email opens the comment it is about, resolved or not', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { owner, linkTo, openId, resolvedId, seen } = await mentionLinks(browser);
 
   // Signed in already: the same, with no sign-in in between.
   await owner.page.goto(linkTo(openId));
@@ -400,29 +394,69 @@ test('the link in a mention email opens the comment it is about, signed out or i
   await expect(owner.page.locator('article[aria-current=true]')).toHaveCount(0);
 });
 
+test('the link in a mention email survives signing in first', async ({ browser }) => {
+  test.setTimeout(180_000);
+  // An owner of its own: sign-in links to one address come three in a burst (SIGN_IN_BURST,
+  // packages/server/src/auth.ts), and this test asks for three. Shared with the test above, the
+  // address had already had one, and the third here was refused.
+  const tag = 'link-signed-out-owner';
+  const { owner, linkTo, openId, resolvedId, seen } = await mentionLinks(browser, tag);
+
+  // Signed out: the link goes through sign-in and arrives at the marked thread.
+  const guest = await person(browser, tag);
+  await guest.page.goto(linkTo(openId));
+  await expect(guest.page).toHaveURL(/\/sign-in\?next=.*thread%3D/);
+  await signIn(guest.page, owner.email);
+  await seen(guest.page, 'forty', openId);
+
+  // The resolved one: the list of resolved threads is opened for it.
+  const resolved = await person(browser, tag);
+  await resolved.page.goto(linkTo(resolvedId));
+  await signIn(resolved.page, owner.email);
+  await seen(resolved.page, 'edits', resolvedId);
+  await expect(resolved.page.locator('details[open]')).toContainText('Resolved (1)');
+});
+
+test('the link in a mention email opens the Review drawer on its thread', async ({ browser }) => {
+  const owner = await person(browser, 'drawer-link-owner');
+  await signInWithPaper(owner.page, owner.email, `Drawer link ${run}`, [
+    { path: 'main.tex', text: MAIN },
+  ]);
+  await showReview(owner.page);
+  await selectWord(owner.page, VISUAL, 'forty');
+  const panel = owner.page.getByRole('region', { name: 'Comments' });
+  await panel.getByRole('button', { name: 'Comment on the selected text' }).click();
+  await panel.getByLabel('Comment', { exact: true }).fill('Median or tail?');
+  await panel.getByRole('button', { name: 'Start thread' }).click();
+  const thread = owner.page.getByRole('article', { name: 'Thread on “forty”' });
+  const id = (await thread.getAttribute('id'))!.replace('thread-', '');
+  // A fresh window, as an email's reader has: the drawer was never opened there.
+  const reader = await owner.page.context().browser()!.newContext();
+  await reader.addCookies(await owner.page.context().cookies());
+  const page = await reader.newPage();
+  await page.goto(`${owner.page.url()}?thread=${id}#comments`);
+  await expect(drawer(page)).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Thread on “forty”' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await reader.close();
+});
+
 test('a comment is changed by its author and deleted by its author or the owner, on both pages', async ({
   browser,
 }) => {
   test.setTimeout(180_000);
   const owner = await person(browser, 'change-owner');
   const reviewer = await person(browser, 'change-reviewer');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Changes ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByLabel('Their email address').fill(reviewer.email);
-  await owner.page.getByLabel('Their role').selectOption('reviewer');
-  await owner.page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(owner.page.getByRole('status')).toContainText(reviewer.email);
-  await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
-  await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
-  await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
+  await signInWithPaper(owner.page, owner.email, `Changes ${run}`, [
+    { path: 'main.tex', text: MAIN },
+  ]);
+  // Joined, the reviewer lands in the editor of the paper's root file.
+  await inviteAndJoin(owner.page, reviewer.page, reviewer.email);
 
   // The reviewer comments on a word; the owner answers.
-  await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await showReview(reviewer.page);
   const theirs = reviewer.page.getByRole('region', { name: 'Comments' });
   await selectWord(reviewer.page, VISUAL, 'forty');
   await theirs.getByRole('button', { name: 'Comment on the selected text' }).click();
@@ -433,29 +467,29 @@ test('a comment is changed by its author and deleted by its author or the owner,
   const comment = (page: typeof owner.page, words: string) =>
     thread(page).locator('ol > li').filter({ hasText: words });
   await expect(reviewer.page.locator(`${VISUAL} .thread-mark`)).toHaveText('forty');
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await showReview(owner.page);
   await expect(comment(owner.page, 'Is that the mean?')).toBeVisible({ timeout: 15_000 });
-  await thread(owner.page).getByLabel('Reply about “forty”').fill('The tail.');
-  await thread(owner.page).getByRole('button', { name: 'Reply' }).click();
+  await startReply(owner.page, thread(owner.page), 'The tail.');
+  await thread(owner.page).getByRole('button', { name: 'Reply', exact: true }).click();
   await expect(comment(reviewer.page, 'The tail.')).toBeVisible({ timeout: 15_000 });
 
-  // Who is offered what: each person may change their own words; the owner may delete both.
+  // Who is offered what: each person may edit their own words; the owner may delete both.
   await expect(
-    comment(reviewer.page, 'Is that the mean?').getByRole('button', { name: 'Change' }),
+    comment(reviewer.page, 'Is that the mean?').getByRole('button', { name: 'Edit' }),
   ).toBeVisible();
   await expect(comment(reviewer.page, 'The tail.').getByRole('button')).toHaveCount(0);
   await expect(
-    comment(owner.page, 'Is that the mean?').getByRole('button', { name: 'Change' }),
+    comment(owner.page, 'Is that the mean?').getByRole('button', { name: 'Edit' }),
   ).toHaveCount(0);
   await expect(
     comment(owner.page, 'Is that the mean?').getByRole('button', { name: 'Delete' }),
   ).toBeVisible();
   await expect(
-    comment(owner.page, 'The tail.').getByRole('button', { name: 'Change' }),
+    comment(owner.page, 'The tail.').getByRole('button', { name: 'Edit' }),
   ).toBeVisible();
 
   // The reviewer changes their comment with the keyboard alone; the owner sees it, marked.
-  await comment(reviewer.page, 'Is that the mean?').getByRole('button', { name: 'Change' }).focus();
+  await comment(reviewer.page, 'Is that the mean?').getByRole('button', { name: 'Edit' }).focus();
   await reviewer.page.keyboard.press('Enter');
   await expect(theirs.getByLabel('Your comment')).toBeFocused();
   await expect(theirs.getByLabel('Your comment')).toHaveValue('Is that the mean?');
@@ -473,9 +507,7 @@ test('a comment is changed by its author and deleted by its author or the owner,
 
   // The owner resolves the thread while the reviewer has the form open: the form stays, with
   // the words in it, and they can still be saved.
-  await comment(reviewer.page, 'Is that the median?')
-    .getByRole('button', { name: 'Change' })
-    .click();
+  await comment(reviewer.page, 'Is that the median?').getByRole('button', { name: 'Edit' }).click();
   await theirs.getByLabel('Your comment').fill('Is that the median, then?');
   await thread(owner.page).getByRole('button', { name: 'Resolve' }).click();
   await expect(thread(reviewer.page)).toContainText(
@@ -493,8 +525,8 @@ test('a comment is changed by its author and deleted by its author or the owner,
   });
 
   // The reviewer adds a reply and takes it back: asked once, kept if declined, gone on both pages.
-  await thread(reviewer.page).getByLabel('Reply about “forty”').fill('Sorry, wrong thread.');
-  await thread(reviewer.page).getByRole('button', { name: 'Reply' }).click();
+  await startReply(reviewer.page, thread(reviewer.page), 'Sorry, wrong thread.');
+  await thread(reviewer.page).getByRole('button', { name: 'Reply', exact: true }).click();
   await expect(comment(owner.page, 'Sorry, wrong thread.')).toBeVisible({ timeout: 15_000 });
   const wrong = comment(reviewer.page, 'Sorry, wrong thread.');
   await wrong.getByRole('button', { name: 'Delete' }).click();
@@ -509,7 +541,7 @@ test('a comment is changed by its author and deleted by its author or the owner,
 
   // A comment deleted while its author is changing it: the form goes, and they are told.
   await comment(reviewer.page, 'Is that the median, then?')
-    .getByRole('button', { name: 'Change' })
+    .getByRole('button', { name: 'Edit' })
     .click();
   await comment(owner.page, 'Is that the median, then?')
     .getByRole('button', { name: 'Delete' })
@@ -536,23 +568,12 @@ test('Resolve refuses a thread someone wrote in after it was drawn', async ({ br
   test.setTimeout(150_000);
   const owner = await person(browser, 'seen-owner');
   const reviewer = await person(browser, 'seen-reviewer');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Seen ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByLabel('Their email address').fill(reviewer.email);
-  await owner.page.getByLabel('Their role').selectOption('reviewer');
-  await owner.page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(owner.page.getByRole('status')).toContainText(reviewer.email);
-  await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
-  await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
-  await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
+  await signInWithPaper(owner.page, owner.email, `Seen ${run}`, [{ path: 'main.tex', text: MAIN }]);
+  // Joined, the reviewer lands in the editor of the paper's root file.
+  await inviteAndJoin(owner.page, reviewer.page, reviewer.email);
 
-  await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await showReview(reviewer.page);
+  await showReview(owner.page);
   const theirs = reviewer.page.getByRole('region', { name: 'Comments' });
   const mine = owner.page.getByRole('region', { name: 'Comments' });
   const thread = (page: typeof owner.page) =>
@@ -565,13 +586,13 @@ test('Resolve refuses a thread someone wrote in after it was drawn', async ({ br
 
   // The owner's page can no longer read the threads, so what it shows stays as it was drawn.
   await owner.page.route(/\/projects\/[^/]+\/threads\?file=/, (r) => r.abort());
-  await thread(reviewer.page).getByLabel('Reply about “forty”').fill('Wait: the number is wrong.');
+  await startReply(reviewer.page, thread(reviewer.page), 'Wait: the number is wrong.');
   // The unsent draft in the reply box is part of the thread's text, so the words alone do not
   // show that the server has the reply: wait for the POST that saves it to be answered.
   const saved = reviewer.page.waitForResponse(
     (r) => r.request().method() === 'POST' && /\/threads\/[0-9a-f-]+$/.test(r.url()) && r.ok(),
   );
-  await thread(reviewer.page).getByRole('button', { name: 'Reply' }).click();
+  await thread(reviewer.page).getByRole('button', { name: 'Reply', exact: true }).click();
   await saved;
   await expect(thread(reviewer.page)).toContainText('Wait: the number is wrong.');
   await expect(thread(owner.page)).not.toContainText('Wait: the number is wrong.');
@@ -602,13 +623,11 @@ test('"Show in the text" pressed before the file has arrived waits for it, and n
 }) => {
   test.setTimeout(120_000);
   const owner = await person(browser, 'early-owner');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Early ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
+  const zip = await zipOf(`Early ${run}`, [{ path: 'main.tex', text: MAIN }]);
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await importZip(owner.page, zip);
+  await showReview(owner.page);
   const panel = owner.page.getByRole('region', { name: 'Comments' });
   await selectWord(owner.page, VISUAL, 'forty');
   await panel.getByRole('button', { name: 'Comment on the selected text' }).click();

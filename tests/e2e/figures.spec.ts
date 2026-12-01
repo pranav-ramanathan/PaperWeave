@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readZip, writeZip } from '../../packages/server/src/archive';
 import { audit, clickAfter, person, run, showSource, signIn, sourceText } from './helpers';
+import { importZip } from './start';
 
 // A small valid PNG: a black square on white.
 const PNG = Buffer.from(
@@ -46,8 +47,7 @@ test('a figure shows its picture, and is given a description in place', async ({
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   const paper = page.url();
   await page.getByRole('link', { name: 'main.tex' }).click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
@@ -219,8 +219,7 @@ test('a picture whose name LaTeX cannot spell is not put in a figure', async ({ 
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
   const other = await page.context().newPage();
@@ -253,8 +252,7 @@ async function paperWith(browser: Browser, who: string, pictures: string[]) {
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
   const other = await page.context().newPage();

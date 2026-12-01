@@ -55,6 +55,10 @@ export function proxy(request: NextRequest) {
   headers.set('Content-Security-Policy', policy);
   // The same number, where a page can read it to hand to its editors.
   headers.set('x-nonce', nonce);
+  // The address asked for, for a layout to send someone back to after signing in (a layout is
+  // not told which of its pages is open). Always set here, so a value sent by the browser is
+  // replaced.
+  headers.set('x-pathname', request.nextUrl.pathname + request.nextUrl.search);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('Content-Security-Policy', policy);
   return response;

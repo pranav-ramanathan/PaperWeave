@@ -1,4 +1,4 @@
-// The paper page (apps/web/app/projects/[id]): the checks that matter to how it reads, not what
+// The paper page (apps/web/app/projects/[id]/overview): the checks that matter to how it reads, not what
 // it does (the other specs do that).
 import { expect, type Page, test } from '@playwright/test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
 import { audit, person, run, signIn, sticksOut } from './helpers';
 import { enlarged, lost, spaced } from './look';
+import { importZip, paperId } from './review-kit';
 
 const MAIN = [
   '\\documentclass{article}',
@@ -35,8 +36,9 @@ async function paperWithEverything(page: Page, email: string) {
       { path: 'data/latency.csv', bytes: Buffer.from(CSV) },
     ]),
   );
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  // One paper imported opens in its editor; the paper page is now its overview.
+  await importZip(page, zip);
+  await page.goto(`/projects/${paperId(page)}/overview`);
   await expect(page.getByRole('heading', { name: 'Language' })).toBeVisible();
   await page.getByLabel('Name for the paper as it is now').fill('First draft');
   await page.getByRole('button', { name: 'Save revision' }).click();

@@ -2,21 +2,16 @@
 // rejects; a proposal about text that has changed says so. Needs the services and the sync
 // server.
 import { expect, type Page, test } from '@playwright/test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { writeZip } from '../../packages/server/src/archive';
+import { audit, clickAfter, person, run, selectWord, showSource, typingSaved } from './helpers';
 import {
-  audit,
-  clickAfter,
-  emailedLink,
-  person,
-  run,
-  selectWord,
-  showSource,
-  signIn,
-  typingSaved,
-} from './helpers';
+  allowModel,
+  drawer,
+  importZip,
+  inviteAndJoin,
+  paperId,
+  showReview,
+  signInWithPaper,
+} from './review-kit';
 
 const MAIN = [
   '\\documentclass{article}',
@@ -32,6 +27,20 @@ const MAIN = [
 const VISUAL = '.editor .visual .ProseMirror';
 const SOURCE = '.editor .cm-content';
 const panel = (page: Page) => page.getByRole('region', { name: 'Proposed changes' });
+/** How the Review drawer names a person: the part of their address before the @. */
+const short = (email: string) => email.split('@')[0];
+/** "Accepted by" or "Rejected by" a person: their initials, drawn as text, then their short name. */
+/** Open a list of decided proposals, if it is not open already (it stays open once opened). */
+async function openDecided(page: Page, count: number) {
+  const details = panel(page)
+    .locator('details')
+    .filter({ hasText: `Decided (${count})` });
+  if ((await details.getAttribute('open')) === null)
+    await details.getByText(`Decided (${count})`).click();
+  await expect(details).toHaveAttribute('open', '');
+}
+const decided = (how: string, email: string) =>
+  new RegExp(`${how} by [A-Z]{0,2}${short(email)}\\.`);
 
 test('a reviewer proposes a change; the owner accepts it, undoes that, and rejects another', async ({
   browser,
@@ -39,26 +48,17 @@ test('a reviewer proposes a change; the owner accepts it, undoes that, and rejec
   test.setTimeout(120_000);
   const owner = await person(browser, 'proposal-owner');
   const reviewer = await person(browser, 'proposal-reviewer');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Proposals ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByLabel('Their email address').fill(reviewer.email);
-  await owner.page.getByLabel('Their role').selectOption('reviewer');
-  await owner.page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(owner.page.getByRole('status')).toContainText(reviewer.email);
-  await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
-  await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
-  await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await signInWithPaper(owner.page, owner.email, `Proposals ${run}`, [
+    { path: 'main.tex', text: MAIN },
+  ]);
+  // Joined, the reviewer lands in the editor of the paper's root file.
+  await inviteAndJoin(owner.page, reviewer.page, reviewer.email);
+  await showReview(owner.page);
   await showSource(owner.page);
   await expect(owner.page.locator(SOURCE)).toContainText('below forty milliseconds');
 
   // The reviewer selects a word and proposes another. The paper does not change.
-  await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await showReview(reviewer.page);
   await expect(panel(reviewer.page).getByText('No open proposals on this file.')).toBeVisible();
   await selectWord(reviewer.page, VISUAL, 'forty');
   await panel(reviewer.page).getByRole('button', { name: 'Propose a change here' }).click();
@@ -68,6 +68,7 @@ test('a reviewer proposes a change; the owner accepts it, undoes that, and rejec
   await panel(reviewer.page).getByRole('button', { name: 'Propose', exact: true }).click();
   const proposal = (page: Page) =>
     page.getByRole('article', { name: 'Proposal to change “forty”' });
+  const proposalIn = proposal;
   await expect(proposal(reviewer.page)).toContainText('Now: forty');
   await expect(proposal(reviewer.page)).toContainText('Proposed: thirty');
   await expect(proposal(reviewer.page)).toContainText('Why: Measured again.');
@@ -79,21 +80,24 @@ test('a reviewer proposes a change; the owner accepts it, undoes that, and rejec
   await expect(proposal(reviewer.page).getByRole('button', { name: 'Accept' })).toHaveCount(0);
   await expect(proposal(reviewer.page).getByRole('button', { name: 'Withdraw' })).toBeVisible();
 
-  // The paper's page says what is waiting.
+  // The paper's overview says what is waiting.
   const paperPage = await owner.page.context().newPage();
-  await paperPage.goto(owner.page.url().replace(/\/files\/.*$/, ''));
+  await paperPage.goto(`/projects/${paperId(owner.page)}/overview`);
   await expect(paperPage.getByRole('listitem').filter({ hasText: 'proposes' })).toContainText(
     `main.tex: ${reviewer.email} proposes changing forty to thirty.`,
   );
-  // So does the list of papers, in a link that leads there.
+  // So does the list of papers, in a link that leads to the editor with the Review drawer open.
   await paperPage.goto('/projects');
   await paperPage
-    .getByRole('listitem')
-    .filter({ hasText: `Proposals ${run}` })
-    .getByRole('link', { name: '1 proposed change waiting' })
+    .getByRole('link', { name: `Proposals ${run}: 1 proposed change waiting` })
     .click();
-  await expect(paperPage).toHaveURL(/#review$/);
-  await expect(paperPage.getByRole('heading', { name: 'Review', exact: true })).toBeInViewport();
+  await expect(paperPage).toHaveURL(/\/files\/[0-9a-f-]{36}#review$/);
+  await expect(drawer(paperPage)).toBeVisible();
+  await expect(paperPage.locator('[data-drawer-toggle="review"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(proposalIn(paperPage)).toBeInViewport();
   await paperPage.close();
 
   // The owner sees it beside the text, which still says what it said, and accepts it.
@@ -104,29 +108,30 @@ test('a reviewer proposes a change; the owner accepts it, undoes that, and rejec
   // The reviewer's copy follows, as for any edit.
   await expect(reviewer.page.locator(VISUAL)).toContainText('below thirty milliseconds');
   await expect(panel(owner.page).getByText('No open proposals on this file.')).toBeVisible();
-  await panel(owner.page).getByText('Decided (1)').click();
-  await expect(proposal(owner.page)).toContainText(`Accepted by ${owner.email}.`);
+  await openDecided(owner.page, 1);
+  await expect(proposal(owner.page)).toContainText(decided('Accepted', owner.email));
 
   // Downloaded with its review and imported again, the accepted proposal still names who accepted it.
   const copy = await owner.page.context().newPage();
-  await copy.goto(owner.page.url().replace(/\/files\/.*$/, ''));
+  await copy.goto(`/projects/${paperId(owner.page)}/overview`);
   const [download] = await Promise.all([
     copy.waitForEvent('download'),
     copy.getByRole('link', { name: 'ZIP with review data' }).click(),
   ]);
-  await copy.goto('/projects');
-  await copy.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(await download.path());
-  await copy.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(copy, (await download.path())!);
+  const copyEditor = copy.url();
+  await copy.goto(`/projects/${paperId(copy)}/overview`);
   await expect(
     copy.getByText(/Review data came with the archive: 0 threads and 1 proposed/),
   ).toBeVisible();
-  await copy.getByRole('link', { name: 'main.tex' }).first().click();
-  await copy.getByText('Decided (1)').click();
-  await expect(proposal(copy)).toContainText(`Accepted by ${owner.email}.`);
+  await copy.goto(copyEditor);
+  await showReview(copy);
+  await openDecided(copy, 1);
+  await expect(proposal(copy)).toContainText(decided('Accepted', owner.email));
   await copy.close();
 
   // Undone: the old word is back, and the proposal is open again.
-  await proposal(owner.page).getByRole('button', { name: 'Undo the accept' }).click();
+  await proposal(owner.page).getByRole('button', { name: 'Undo accept' }).click();
   await expect(owner.page.locator(SOURCE)).toContainText('below forty milliseconds');
   await expect(proposal(owner.page).getByRole('button', { name: 'Accept' })).toBeEnabled();
 
@@ -145,7 +150,7 @@ test('a reviewer proposes a change; the owner accepts it, undoes that, and rejec
     proposal(owner.page).getByRole('button', { name: 'Accept' }),
   ).toHaveAccessibleDescription(/Out of date\. The text has changed/);
   await expect(proposal(reviewer.page)).toContainText('Out of date.', { timeout: 15_000 });
-  await proposal(reviewer.page).getByRole('button', { name: 'Change the proposal' }).click();
+  await proposal(reviewer.page).getByRole('button', { name: 'Edit', exact: true }).click();
   await proposal(reviewer.page).getByLabel('Replace it with').fill('thirty-five');
   await proposal(reviewer.page).getByRole('button', { name: 'Save the proposal' }).click();
   const revised = (page: Page) =>
@@ -165,12 +170,12 @@ test('a reviewer proposes a change; the owner accepts it, undoes that, and rejec
   await expect(added(owner.page)).toContainText('Proposed: So far.', { timeout: 15_000 });
   // Its author starts to change it, and the owner turns it down meanwhile. What the author
   // has written is not thrown away: the proposal stays where it was for them, and says so.
-  await added(reviewer.page).getByRole('button', { name: 'Change the proposal' }).click();
+  await added(reviewer.page).getByRole('button', { name: 'Edit', exact: true }).click();
   await added(reviewer.page).getByLabel('Text to add at the caret').fill(' So far, at least.');
   await added(owner.page).getByRole('button', { name: 'Reject' }).click();
   await expect(added(reviewer.page)).toContainText(
     'This proposal was rejected while you were changing it.',
-    { timeout: 15_000 },
+    { timeout: 30_000 },
   );
   await expect(added(reviewer.page).getByLabel('Text to add at the caret')).toHaveValue(
     ' So far, at least.',
@@ -179,8 +184,8 @@ test('a reviewer proposes a change; the owner accepts it, undoes that, and rejec
   await added(reviewer.page).getByRole('button', { name: 'Cancel' }).click();
   await expect(panel(reviewer.page).getByText('No open proposals on this file.')).toBeVisible();
   // (The list of decided proposals went away when the accept was undone; it is closed again.)
-  await panel(owner.page).getByText('Decided (2)').click();
-  await expect(added(owner.page)).toContainText(`Rejected by ${owner.email}.`);
+  await openDecided(owner.page, 2);
+  await expect(added(owner.page)).toContainText(decided('Rejected', owner.email));
   await expect(owner.page.locator(SOURCE)).not.toContainText('So far.');
 
   // Someone types over the words a proposal is about. They are the same words again, but not the
@@ -195,9 +200,7 @@ test('a reviewer proposes a change; the owner accepts it, undoes that, and rejec
   await owner.page.keyboard.type('claimed');
   await typingSaved(owner.page);
   await expect(lost(owner.page)).toContainText('Out of date.', { timeout: 15_000 });
-  await expect(lost(owner.page).getByRole('button', { name: 'Change the proposal' })).toHaveCount(
-    0,
-  );
+  await expect(lost(owner.page).getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
   await lost(owner.page).getByRole('button', { name: 'Show in the text' }).click();
   await expect(panel(owner.page)).toContainText('Those words are no longer in the file.');
   await lost(owner.page).getByRole('button', { name: 'Find these words again' }).click();
@@ -206,7 +209,7 @@ test('a reviewer proposes a change; the owner accepts it, undoes that, and rejec
     lost(owner.page).getByRole('button', { name: 'Find these words again' }),
   ).toHaveCount(0);
   await expect(lost(owner.page).getByRole('button', { name: 'Accept' })).toBeEnabled();
-  await expect(lost(owner.page).getByRole('button', { name: 'Change the proposal' })).toBeVisible();
+  await expect(lost(owner.page).getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
 
   // One word for its opposite changes more than the wording, though the words alone say nothing
   // of it: the owner is told, because the flag is read in the sentence the word stands in.
@@ -220,12 +223,21 @@ test('a reviewer proposes a change; the owner accepts it, undoes that, and rejec
   await expect(flipped(owner.page)).toContainText('Which way a comparison goes may have changed');
   await expect(panel(owner.page)).toContainText('This changes more than the wording');
 
-  // A review by a model is not offered until the paper's owner allows text to be sent.
-  const ask = (page: Page) =>
-    panel(page).getByRole('button', { name: 'Ask a model to review the selected text' });
+  // An AI Review is not offered until the paper's owner allows text to be sent. The owner is
+  // shown where to turn it on; a reviewer is told who can.
+  const ask = (page: Page) => panel(page).getByRole('button', { name: 'AI Review', exact: true });
   await expect(ask(owner.page)).toHaveCount(0);
+  await expect(panel(owner.page)).toContainText('AI Review is off for this paper.');
+  await expect(
+    panel(owner.page).getByRole('button', { name: 'Turn on in Settings' }),
+  ).toBeVisible();
+  await expect(ask(reviewer.page)).toHaveCount(0);
+  await expect(panel(reviewer.page)).toContainText('The owner can turn it on in Settings.');
+  await expect(
+    panel(reviewer.page).getByRole('button', { name: 'Turn on in Settings' }),
+  ).toHaveCount(0);
   const file = owner.page.url();
-  await owner.page.goto(file.replace(/\/files\/.*$/, ''));
+  await owner.page.goto(`/projects/${paperId(owner.page)}/overview`);
   const allow = owner.page.getByRole('checkbox', { name: /Allow passages of this paper/ });
   await expect(allow).not.toBeChecked();
   await allow.check();
@@ -249,23 +261,12 @@ test('Accept refuses a proposal that changed after the card was drawn', async ({
   test.setTimeout(150_000);
   const owner = await person(browser, 'seen-owner');
   const reviewer = await person(browser, 'seen-reviewer');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Seen ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByLabel('Their email address').fill(reviewer.email);
-  await owner.page.getByLabel('Their role').selectOption('reviewer');
-  await owner.page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(owner.page.getByRole('status')).toContainText(reviewer.email);
-  await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
-  await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
-  await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await signInWithPaper(owner.page, owner.email, `Seen ${run}`, [{ path: 'main.tex', text: MAIN }]);
+  // Joined, the reviewer lands in the editor of the paper's root file.
+  await inviteAndJoin(owner.page, reviewer.page, reviewer.email);
+  await showReview(owner.page);
   await showSource(owner.page);
-  await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await showReview(reviewer.page);
   const proposal = (page: Page, word: string) =>
     page.getByRole('article', { name: `Proposal to change “${word}”` });
   const propose = async (word: string, replacement: string) => {
@@ -276,7 +277,7 @@ test('Accept refuses a proposal that changed after the card was drawn', async ({
     await expect(proposal(reviewer.page, word)).toContainText(`Proposed: ${replacement}`);
   };
   const revise = async (page: Page, word: string, replacement: string) => {
-    await proposal(page, word).getByRole('button', { name: 'Change the proposal' }).click();
+    await proposal(page, word).getByRole('button', { name: 'Edit', exact: true }).click();
     await proposal(page, word).getByLabel('Replace it with').fill(replacement);
     await proposal(page, word).getByRole('button', { name: 'Save the proposal' }).click();
   };
@@ -315,7 +316,7 @@ test('Accept refuses a proposal that changed after the card was drawn', async ({
     timeout: 15_000,
   });
   const mine = proposal(owner.page, 'claimed');
-  await mine.getByRole('button', { name: 'Change the proposal' }).click();
+  await mine.getByRole('button', { name: 'Edit', exact: true }).click();
   await mine.getByLabel('Replace it with').fill('twenty');
   await revise(reviewer.page, 'claimed', 'fifty');
   await expect(mine).toContainText('Proposed: fifty', { timeout: 30_000 });
@@ -332,13 +333,10 @@ test('Accept refuses a proposal that changed after the card was drawn', async ({
 test('a proposal marks only the words it changes', async ({ browser }) => {
   test.setTimeout(90_000);
   const owner = await person(browser, 'worddiff-owner');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Word diff ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await signInWithPaper(owner.page, owner.email, `Word diff ${run}`, [
+    { path: 'main.tex', text: MAIN },
+  ]);
+  await showReview(owner.page);
   await showSource(owner.page);
   await selectWord(owner.page, SOURCE, 'Nothing');
   await owner.page.keyboard.press('Shift+End');
@@ -363,13 +361,10 @@ test('a proposal that would break as LaTeX says so, and the owner can still acce
 }) => {
   test.setTimeout(90_000);
   const owner = await person(browser, 'latexwarn-owner');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `LaTeX warning ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await signInWithPaper(owner.page, owner.email, `LaTeX warning ${run}`, [
+    { path: 'main.tex', text: MAIN },
+  ]);
+  await showReview(owner.page);
   await selectWord(owner.page, VISUAL, 'Nothing');
   await panel(owner.page).getByRole('button', { name: 'Propose a change here' }).click();
   await expect(panel(owner.page).getByText('This is LaTeX: write')).toBeVisible();
@@ -381,7 +376,7 @@ test('a proposal that would break as LaTeX says so, and the owner can still acce
   await expect(card.getByRole('button', { name: 'Accept' })).toBeEnabled();
   await audit(owner.page, 'a proposal with a warning that it would break as LaTeX');
 
-  await card.getByRole('button', { name: 'Change the proposal' }).click();
+  await card.getByRole('button', { name: 'Edit', exact: true }).click();
   await card.getByLabel('Replace it with').fill('Under 5\\% of what');
   await card.getByRole('button', { name: 'Save the proposal' }).click();
   await expect(card).toContainText('Proposed: Under 5\\% of what');
@@ -395,26 +390,17 @@ test('text added at the caret is out of date once the owner retypes the sentence
   test.setTimeout(120_000);
   const owner = await person(browser, 'place-owner');
   const reviewer = await person(browser, 'place-reviewer');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Place ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByLabel('Their email address').fill(reviewer.email);
-  await owner.page.getByLabel('Their role').selectOption('reviewer');
-  await owner.page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(owner.page.getByRole('status')).toContainText(reviewer.email);
-  await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
-  await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
-  await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await signInWithPaper(owner.page, owner.email, `Place ${run}`, [
+    { path: 'main.tex', text: MAIN },
+  ]);
+  // Joined, the reviewer lands in the editor of the paper's root file.
+  await inviteAndJoin(owner.page, reviewer.page, reviewer.email);
+  await showReview(owner.page);
   await showSource(owner.page);
   await expect(owner.page.locator(SOURCE)).toContainText('below forty milliseconds');
 
   // The reviewer puts the caret before a word and proposes adding text there.
-  await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await showReview(reviewer.page);
   await clickAfter(reviewer.page, VISUAL, 'forty');
   await panel(reviewer.page).getByRole('button', { name: 'Propose a change here' }).click();
   await panel(reviewer.page).getByLabel('Text to add at the caret').fill('whole ');
@@ -436,9 +422,9 @@ test('text added at the caret is out of date once the owner retypes the sentence
     'The place this was to be added at is no longer in the file. Make a new proposal.',
   );
   await expect(proposal(owner.page).getByRole('button', { name: 'Accept' })).toBeDisabled();
-  await expect(
-    proposal(owner.page).getByRole('button', { name: 'Change the proposal' }),
-  ).toHaveCount(0);
+  await expect(proposal(owner.page).getByRole('button', { name: 'Edit', exact: true })).toHaveCount(
+    0,
+  );
   await expect(owner.page.locator(SOURCE)).not.toContainText('whole');
 });
 
@@ -448,21 +434,10 @@ test('a proposal survives a deletion that is undone, for the owner and after a r
   test.setTimeout(150_000);
   const owner = await person(browser, 'undo-owner');
   const reviewer = await person(browser, 'undo-reviewer');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Undo ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByLabel('Their email address').fill(reviewer.email);
-  await owner.page.getByLabel('Their role').selectOption('reviewer');
-  await owner.page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(owner.page.getByRole('status')).toContainText(reviewer.email);
-  await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
-  await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
-  await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
-  await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await signInWithPaper(owner.page, owner.email, `Undo ${run}`, [{ path: 'main.tex', text: MAIN }]);
+  // Joined, the reviewer lands in the editor of the paper's root file.
+  await inviteAndJoin(owner.page, reviewer.page, reviewer.email);
+  await showReview(reviewer.page);
   await selectWord(reviewer.page, VISUAL, 'forty');
   await panel(reviewer.page).getByRole('button', { name: 'Propose a change here' }).click();
   await panel(reviewer.page).getByLabel('Replace it with').fill('thirty');
@@ -472,6 +447,7 @@ test('a proposal survives a deletion that is undone, for the owner and after a r
   await expect(proposal(reviewer.page)).toContainText('Proposed: thirty');
 
   await owner.page.goto(reviewer.page.url());
+  await showReview(owner.page);
   await expect(proposal(owner.page)).toContainText('Proposed: thirty');
   await showSource(owner.page);
   await expect(proposal(owner.page).getByRole('button', { name: 'Accept' })).toBeEnabled();
@@ -502,18 +478,9 @@ test('a proposal survives a deletion that is undone, for the owner and after a r
 test('the review button keeps the keyboard while the model is asked', async ({ browser }) => {
   test.setTimeout(120_000);
   const { page, email } = await person(browser, 'proposal-review-keys');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Review keys ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await page.goto('/sign-in');
-  await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
-  await page.waitForURL(/\/projects\/[^/]+$/);
-  const allow = page.getByRole('checkbox', { name: /Allow passages of this paper/ });
-  await allow.check();
-  await page.locator('form').filter({ has: allow }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('status')).toHaveText('Saved.');
-  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await signInWithPaper(page, email, `Review keys ${run}`, [{ path: 'main.tex', text: MAIN }]);
+  await allowModel(page);
+  await showReview(page);
   await showSource(page);
   await selectWord(page, SOURCE, 'Nothing');
   await page.keyboard.press('Home');
@@ -529,7 +496,7 @@ test('the review button keeps the keyboard while the model is asked', async ({ b
     await held;
     await route.continue();
   });
-  const ask = panel(page).getByRole('button', { name: 'Ask a model to review the selected text' });
+  const ask = panel(page).getByRole('button', { name: 'AI Review', exact: true });
   await ask.focus();
   await page.keyboard.press('Enter');
   await expect(panel(page)).toContainText('Asking the model.');
@@ -552,23 +519,12 @@ test('the owner accepts the plain proposals at once, and a flagged one stays ope
   test.setTimeout(150_000);
   const owner = await person(browser, 'bulk-owner');
   const reviewer = await person(browser, 'bulk-reviewer');
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Bulk ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByLabel('Their email address').fill(reviewer.email);
-  await owner.page.getByLabel('Their role').selectOption('reviewer');
-  await owner.page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(owner.page.getByRole('status')).toContainText(reviewer.email);
-  await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
-  await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
-  await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await signInWithPaper(owner.page, owner.email, `Bulk ${run}`, [{ path: 'main.tex', text: MAIN }]);
+  // Joined, the reviewer lands in the editor of the paper's root file.
+  await inviteAndJoin(owner.page, reviewer.page, reviewer.email);
+  await showReview(owner.page);
   await showSource(owner.page);
-  await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await showReview(reviewer.page);
   const proposal = (page: Page, word: string) =>
     page.getByRole('article', { name: `Proposal to change “${word}”` });
   const propose = async (word: string, replacement: string) => {

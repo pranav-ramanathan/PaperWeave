@@ -18,6 +18,10 @@ import {
   signIn,
   sticksOut,
   typingSaved,
+  newPaper as createPaper,
+  toOverview,
+  joinPaper,
+  openReview,
 } from './helpers';
 import { enlarged, lost, spaced } from './look';
 
@@ -41,24 +45,26 @@ async function newPaper(owner: Person) {
   const { page, email } = owner;
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Name of a new paper').fill(`Merge ${Date.now().toString(36)}`);
-  await page.getByLabel('Start from').selectOption({ label: 'Article' });
-  await page.getByRole('button', { name: 'Create paper' }).click();
+  await createPaper(page, `Merge ${Date.now().toString(36)}`, 'article');
+  await toOverview(page);
   await expect(page.getByRole('heading', { name: 'Revisions', exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  return page.url().split('?')[0];
+  return page
+    .url()
+    .split('?')[0]
+    .replace(/\/overview$/, '');
 }
 
 async function invite(owner: Person, paper: string, guest: Person, role: string) {
-  await owner.page.goto(paper);
+  await owner.page.goto(`${paper}/overview`);
   await owner.page.getByLabel('Their email address').fill(guest.email);
   await owner.page.getByLabel('Their role').selectOption(role);
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(owner.page.getByRole('status')).toContainText(guest.email);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
   await signIn(guest.page, guest.email);
-  await guest.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(guest.page);
   await expect(guest.page.getByText(/You are an? /)).toBeVisible();
 }
 
@@ -86,7 +92,7 @@ async function typeIn(
   where: 'start' | 'end',
   file = 'main.tex',
 ) {
-  await page.goto(paper);
+  await page.goto(`${paper}/overview`);
   await page.getByRole('link', { name: file }).first().click();
   await showSource(page);
   await expect(editorStatus(page)).toHaveText('All edits saved.');
@@ -97,7 +103,7 @@ async function typeIn(
 }
 
 async function textOf(page: Page, paper: string, file = 'main.tex') {
-  await page.goto(paper);
+  await page.goto(`${paper}/overview`);
   await page.getByRole('link', { name: file }).first().click();
   await showSource(page);
   await expect(editorStatus(page)).toHaveText('All edits saved.');
@@ -114,7 +120,7 @@ const png = (tag: string) =>
 async function putPicture(page: Page, paper: string, tag: string, replace: boolean) {
   const file = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), 'pic.png');
   writeFileSync(file, png(tag));
-  await page.goto(paper);
+  await page.goto(`${paper}/overview`);
   await page.getByLabel('Name, with folders if you like').fill('pic.png');
   await page.getByLabel(/^A file to upload/).setInputFiles(file);
   if (replace) await page.getByRole('checkbox', { name: /Replace the file of this name/ }).check();
@@ -256,6 +262,7 @@ if (ON) {
     await page.goto(version);
     await page.getByRole('link', { name: 'main.tex' }).first().click();
     await showSource(page);
+    await openReview(page);
     const panel = page.getByRole('region', { name: 'Comments' });
     await selectWord(page, '.editor .cm-content', 'bringable');
     await panel.getByRole('button', { name: 'Comment on the selected text' }).click();
@@ -273,16 +280,19 @@ if (ON) {
     await expect(said(page)).toContainText('Brought across: 1 comment thread and 0 proposals.');
 
     // Main has the comment, on the same words, and the version keeps its own.
-    await page.goto(paper);
+    await page.goto(`${paper}/overview`);
     await page.getByRole('link', { name: 'main.tex' }).first().click();
     await showSource(page);
+    await openReview(page);
     const main = page.getByRole('region', { name: 'Comments' });
     const thread = main.getByRole('article', { name: 'Thread on “bringable”' });
     await expect(thread).toHaveCount(1);
     await expect(thread).toContainText('Are these the right words?');
-    await expect(thread).toContainText(owner.email);
+    // Cards name people by the part of the address before the @.
+    await expect(thread).toContainText(owner.email.split('@')[0]);
     await page.goto(version);
     await page.getByRole('link', { name: 'main.tex' }).first().click();
+    await openReview(page);
     await expect(page.getByRole('article', { name: 'Thread on “bringable”' })).toHaveCount(1);
 
     // Another merge does not bring it again: nothing is left to offer.
@@ -294,8 +304,9 @@ if (ON) {
     await into(page).click();
     await expect(said(page)).toContainText('Merged: main is now revision');
     await expect(said(page)).not.toContainText('Brought across');
-    await page.goto(paper);
+    await page.goto(`${paper}/overview`);
     await page.getByRole('link', { name: 'main.tex' }).first().click();
+    await openReview(page);
     await expect(
       page.getByRole('region', { name: 'Comments' }).getByRole('article', {
         name: 'Thread on “bringable”',
@@ -346,7 +357,7 @@ if (ON) {
     release();
     await expect(await textOf(page, paper)).toContainText('% written with no scripts');
     // Main kept its picture: the file on this side was chosen.
-    await page.goto(paper);
+    await page.goto(`${paper}/overview`);
     await expect(page.getByRole('row', { name: /^pic\.png/ })).toBeVisible();
   });
 
@@ -357,7 +368,7 @@ if (ON) {
     const owner = await person(browser, 'merge-renamed');
     const { page } = owner;
     const paper = await newPaper(owner);
-    await page.goto(paper);
+    await page.goto(`${paper}/overview`);
     await page.getByLabel('Name, with folders if you like').fill('notes.tex');
     await page.getByRole('button', { name: 'Add file' }).click();
     await expect(page.getByRole('status')).toHaveText('Added notes.tex.');
@@ -368,13 +379,16 @@ if (ON) {
       [version, 'on-version.tex', 'version edit\n'],
     ] as const) {
       await typeIn(page, where, line, 'end', 'notes.tex');
-      await page.goto(where);
-      const row = page.getByRole('row', { name: /^notes\.tex/ });
-      await row.locator('summary').click();
-      await row.getByLabel('New name for notes.tex').fill(name);
-      await row.getByRole('button', { name: 'Rename' }).click();
-      await page.getByRole('button', { name: 'Rename', exact: true }).click();
-      await expect(page.getByRole('link', { name })).toBeVisible();
+      // Renamed from the editor's file sidebar, where typeIn leaves the page.
+      const tree = page.getByRole('navigation', { name: 'Files' });
+      await tree.getByRole('button', { name: 'Actions for notes.tex' }).click();
+      await page.getByRole('menuitem', { name: 'Rename' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Rename file' });
+      await dialog.getByLabel('New file path').fill(name);
+      await dialog.getByRole('button', { name: 'Preview rename' }).click();
+      await dialog.getByRole('button', { name: /^Confirm rename/ }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(tree.getByRole('link', { name, exact: true })).toBeVisible();
     }
     await page.goto(mergeAt(paper, version));
     const card = page.getByRole('group', { name: /^Conflict 1 of 1: on-main\.tex$/ });
@@ -390,7 +404,7 @@ if (ON) {
     await radio(page, 'Keep the name on-main.tex').check();
     await into(page).click();
     await expect(said(page)).toContainText('Merged: main is now revision');
-    await page.goto(paper);
+    await page.goto(`${paper}/overview`);
     await expect(page.getByRole('link', { name: 'on-main.tex' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'on-version.tex' })).toHaveCount(0);
   });

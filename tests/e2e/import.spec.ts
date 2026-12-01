@@ -17,6 +17,9 @@ import {
   showSource,
   signIn,
   typingSaved,
+  importPaper,
+  toOverview,
+  joinPaper,
 } from './helpers';
 
 const FIXTURE = join(import.meta.dirname, '../../fixtures/ieee-multifile');
@@ -48,8 +51,9 @@ test('import a ZIP, read the report, and download the same bytes', async ({ brow
 
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(owner.page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(owner.page);
 
   // The paper is named after the ZIP, and the report says what was found.
   await expect(owner.page.getByRole('heading', { name })).toBeVisible();
@@ -82,10 +86,12 @@ test('import a ZIP, read the report, and download the same bytes', async ({ brow
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
   await viewer.page.goto(await emailedLink(viewer.email, '/invitations/'));
   await signIn(viewer.page, viewer.email);
-  await viewer.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(viewer.page);
   await expect(viewer.page.getByRole('row', { name: 'main.tex' })).toBeVisible();
   await expect(viewer.page.getByRole('link', { name: 'Download ZIP' })).toHaveCount(0);
-  expect((await viewer.page.request.get(`${paper}/export`)).status()).toBe(403);
+  expect(
+    (await viewer.page.request.get(`${paper.replace(/\/overview$/, '')}/export`)).status(),
+  ).toBe(403);
 });
 
 test('a long list of left-out files is cut to 200 rows, the picture first, with a count of the rest', async ({
@@ -109,8 +115,9 @@ test('a long list of left-out files is cut to 200 rows, the picture first, with 
   );
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(owner.page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(owner.page);
   await expect(owner.page.getByRole('heading', { name })).toBeVisible();
   const left = owner.page.locator('.report:not(.first-steps) li', { hasText: /^Left out:/ });
   await expect(left).toHaveCount(200);
@@ -134,10 +141,7 @@ test('a ZIP that is not a LaTeX project is refused and creates nothing', async (
     ['empty.zip', 'No file here has \\begin{document}'],
     ['fake.zip', 'not a readable ZIP file'],
   ]) {
-    await visitor.page
-      .getByLabel('Or import a ZIP of a LaTeX project')
-      .setInputFiles(join(dir, file));
-    await visitor.page.getByRole('button', { name: 'Import ZIP' }).click();
+    await importPaper(visitor.page, join(dir, file));
     await expect(visitor.page.locator('main [role=alert]')).toContainText(why);
   }
   await expect(visitor.page.getByRole('heading', { name: 'Start your first paper' })).toBeVisible();
@@ -177,8 +181,9 @@ test('a root in a folder with its figures and bibliography beside it imports who
   );
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(owner.page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(owner.page);
 
   // Named after the ZIP, not after the folder; nothing of the archive was left out.
   await expect(owner.page.getByRole('heading', { name })).toBeVisible();
@@ -222,8 +227,9 @@ test('a picture named in the wrong letter case is pointed out in the report and 
   );
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   await expect(page.getByRole('heading', { name })).toBeVisible();
 
   const report = page.locator('.report:not(.first-steps)');
@@ -235,7 +241,11 @@ test('a picture named in the wrong letter case is pointed out in the report and 
 
   await page.getByRole('link', { name: 'main.tex', exact: true }).click();
   const errors = page.locator('.build').getByRole('list', { name: 'Build errors' });
-  await expect(errors).toContainText("File `Figures/Plot' not found", { timeout: 90_000 });
+  // The list is behind the diagnostics badge, which counts the errors once the build is done.
+  const badge = page.locator('.build').getByRole('button', { name: /^Build diagnostics: [1-9]/ });
+  await expect(badge).toBeVisible({ timeout: 90_000 });
+  await badge.click();
+  await expect(errors).toContainText("File `Figures/Plot' not found");
   await expect(errors).toContainText('The paper has figures/plot.png');
   await audit(page, 'build pane with a near name');
 
@@ -276,8 +286,9 @@ test('a paper with a percent-encoded address imports whole, takes typing after i
   writeFileSync(zip, await writeZip(files));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(owner.page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(owner.page);
   await expect(owner.page.getByText('Root file: main.tex. Compiler: pdflatex.')).toBeVisible();
   await expect(owner.page.getByRole('row', { name: 'sections/method.tex' })).toContainText(
     '% editable visually',
@@ -304,7 +315,9 @@ test('a paper with a percent-encoded address imports whole, takes typing after i
   );
 
   // Downloaded, the paper differs from what came in by that word and nothing else.
-  await owner.page.getByRole('link', { name: 'Paper overview' }).click();
+  // The paper's full page is in the editor's Menu.
+  await owner.page.getByRole('button', { name: 'Menu' }).click();
+  await owner.page.getByRole('menuitem', { name: 'Full Paper Overview' }).click();
   const [download] = await Promise.all([
     owner.page.waitForEvent('download'),
     owner.page.getByRole('link', { name: 'Download ZIP' }).click(),
@@ -340,8 +353,9 @@ test('an Elsevier paper imports with its abstract editable, shows the edit to a 
   writeFileSync(zip, await writeZip(files));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(owner.page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(owner.page);
   await expect(owner.page.getByText('Root file: main.tex. Compiler: pdflatex.')).toBeVisible();
   await expect(owner.page.getByRole('row', { name: 'main.tex' })).toContainText(
     '% editable visually',
@@ -357,13 +371,15 @@ test('an Elsevier paper imports with its abstract editable, shows the edit to a 
   await typingSaved(owner.page);
 
   // A second person, let in to the paper, sees the word in the same place.
-  await owner.page.getByRole('link', { name: 'Paper overview' }).click();
+  // The paper's full page is in the editor's Menu.
+  await owner.page.getByRole('button', { name: 'Menu' }).click();
+  await owner.page.getByRole('menuitem', { name: 'Full Paper Overview' }).click();
   await owner.page.getByLabel('Their email address').fill(viewer.email);
   await owner.page.getByLabel('Their role').selectOption('viewer');
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
   await viewer.page.goto(await emailedLink(viewer.email, '/invitations/'));
   await signIn(viewer.page, viewer.email);
-  await viewer.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(viewer.page);
   await viewer.page.getByRole('link', { name: 'main.tex', exact: true }).click();
   await expect(viewer.page.locator(`${visual} p`, { hasText: 'recover zqword' })).toBeVisible();
 
@@ -375,7 +391,9 @@ test('an Elsevier paper imports with its abstract editable, shows the edit to a 
   );
 
   // Downloaded, the paper differs from what came in by that word and nothing else.
-  await owner.page.getByRole('link', { name: 'Paper overview' }).click();
+  // The paper's full page is in the editor's Menu.
+  await owner.page.getByRole('button', { name: 'Menu' }).click();
+  await owner.page.getByRole('menuitem', { name: 'Full Paper Overview' }).click();
   const [download] = await Promise.all([
     owner.page.waitForEvent('download'),
     owner.page.getByRole('link', { name: 'Download ZIP' }).click(),
@@ -409,8 +427,9 @@ test('a paper whose \\documentclass is in an \\input-ed file imports and builds'
   );
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(owner.page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(owner.page);
   await expect(owner.page.getByRole('heading', { name })).toBeVisible();
   await expect(owner.page.getByText('Root file: main.tex. Compiler: pdflatex.')).toBeVisible();
   await owner.page.getByRole('link', { name: 'main.tex' }).click();
@@ -432,8 +451,9 @@ test('a .tar.gz of a paper imports through the page and comes back byte for byte
 
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(archive);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(owner.page, archive);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(owner.page);
 
   // The paper is named after the archive, without ".tar.gz".
   await expect(owner.page.getByRole('heading', { name, exact: true })).toBeVisible();
@@ -458,7 +478,9 @@ test('a .tar.gz of a paper imports through the page and comes back byte for byte
   await signIn(other.page, other.email);
   expect((await other.page.goto(paper))?.status()).toBe(404);
   await expect(other.page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
-  expect((await other.page.request.get(`${paper}/export`)).status()).toBe(404);
+  expect(
+    (await other.page.request.get(`${paper.replace(/\/overview$/, '')}/export`)).status(),
+  ).toBe(404);
 });
 
 test('a damaged .tar.gz is refused on the projects page and makes no paper', async ({
@@ -480,10 +502,7 @@ test('a damaged .tar.gz is refused on the projects page and makes no paper', asy
     ['flipped.tar.gz', 'This archive cannot be imported: a header in it has a bad checksum.'],
     ['cut.tar.gz', 'This archive cannot be imported: '],
   ]) {
-    await visitor.page
-      .getByLabel('Or import a ZIP of a LaTeX project')
-      .setInputFiles(join(dir, file));
-    await visitor.page.getByRole('button', { name: 'Import ZIP' }).click();
+    await importPaper(visitor.page, join(dir, file));
     await expect(visitor.page).toHaveURL(/\/projects\?error=/);
     await expect(visitor.page.locator('main [role=alert]')).toContainText(why);
   }

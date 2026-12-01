@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
-import { audit, ORIGIN, person, run, signIn } from './helpers';
+import { audit, ORIGIN, person, run, signIn, importPaper } from './helpers';
 
 const MAIN = [
   '\\documentclass{article}',
@@ -33,9 +33,8 @@ async function open(browser: Parameters<typeof person>[0], who: string) {
   await signIn(page, email);
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Resize ${run}.zip`);
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
-  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  // A paper of one archive opens in its editor, on its root file.
+  await importPaper(page, zip);
   await expect(text(page)).toBeVisible();
   await expect(page.locator('main')).toHaveAttribute('data-ui', 'next');
   await expect(handle(page)).toBeVisible();

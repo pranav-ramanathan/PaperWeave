@@ -41,10 +41,33 @@ import { act, baseUrl, blobs, db, requireUser, sendEmail } from '../../lib/serve
 // A browser sends a line break in a form as two characters and counts it as one in the field.
 const text = (form: FormData, name: string) => String(form.get(name) ?? '').replace(/\r\n/g, '\n');
 
+/**
+ * The paper's full page. /projects/[id] opens the editor now, so the flows that report back with
+ * `?…` and `#…` (an error, "saved", #revisions, #bibliography) land here instead.
+ */
+const overview = (projectId: string) => `/projects/${projectId}/overview`;
+
+/**
+ * Where an action that may be used from the editor goes back to: the page of this same paper
+ * that the form names in `returnTo` (the editor, when the Share dialog sent it), else the
+ * paper's full page. Anything else, another paper or another site, is ignored.
+ */
+function backTo(projectId: string, returnTo: unknown): string {
+  const paper = `/projects/${projectId}`;
+  if (typeof returnTo !== 'string') return overview(projectId);
+  const rest = returnTo.slice(paper.length);
+  const same = returnTo === paper || (returnTo.startsWith(`${paper}/`) && returnTo.length <= 512);
+  // A path only: nothing that would make it another address, or add a query of its own.
+  if (!same || /[?#\\\s]|\/\/|\/\.\.?(\/|$)/.test(rest)) return overview(projectId);
+  return returnTo;
+}
+
 export async function createAction(form: FormData) {
   const user = await requireUser('/projects');
   await act('/projects', async () => {
-    const template = text(form, 'template');
+    // A paper starts from the ready-to-compile article unless the form says otherwise: an
+    // empty `template` ("Empty paper") is a paper with no files.
+    const template = form.get('template') === null ? 'article' : text(form, 'template');
     const made = template
       ? await createFromTemplate(db(), blobs(), user.id, text(form, 'name'), template)
       : await createProject(db(), user.id, text(form, 'name'));
@@ -53,7 +76,7 @@ export async function createAction(form: FormData) {
 }
 
 export async function inviteAction(projectId: string, form: FormData) {
-  const back = `/projects/${projectId}`;
+  const back = backTo(projectId, form.get('returnTo'));
   const user = await requireUser(back);
   await act(back, async () => {
     const { token, email, role } = await invite(
@@ -82,8 +105,16 @@ export async function cancelInvitationAction(
   projectId: string,
   invitationId: string,
   email: string,
+  /**
+   * The page of this paper to come back to (the editor, from the Share dialog): as a path, or as
+   * the `returnTo` field of the form when the action is a form's (it is then given the form).
+   */
+  returnTo?: string | FormData,
 ) {
-  const back = `/projects/${projectId}`;
+  const back = backTo(
+    projectId,
+    returnTo instanceof FormData ? returnTo.get('returnTo') : returnTo,
+  );
   const user = await requireUser(back);
   await act(back, async () => {
     await cancelInvitation(db(), user.id, projectId, invitationId);
@@ -92,7 +123,7 @@ export async function cancelInvitationAction(
 }
 
 export async function roleAction(projectId: string, memberId: string, form: FormData) {
-  const back = `/projects/${projectId}`;
+  const back = backTo(projectId, form.get('returnTo'));
   const user = await requireUser(back);
   await act(back, async () => {
     await setRole(db(), user.id, projectId, memberId, text(form, 'role'));
@@ -100,8 +131,19 @@ export async function roleAction(projectId: string, memberId: string, form: Form
   });
 }
 
-export async function removeAction(projectId: string, memberId: string) {
-  const back = `/projects/${projectId}`;
+export async function removeAction(
+  projectId: string,
+  memberId: string,
+  /**
+   * The page of this paper to come back to (the editor, from the Share dialog): as a path, or as
+   * the `returnTo` field of the form when the action is a form's (it is then given the form).
+   */
+  returnTo?: string | FormData,
+) {
+  const back = backTo(
+    projectId,
+    returnTo instanceof FormData ? returnTo.get('returnTo') : returnTo,
+  );
   const user = await requireUser(back);
   await act(back, async () => {
     const { email, name } = await removeMember(db(), user.id, projectId, memberId);
@@ -119,7 +161,7 @@ export async function joinAction(token: string) {
 }
 
 export async function saveRevisionAction(projectId: string, form: FormData) {
-  const back = `/projects/${projectId}`;
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     const { number } = await saveRevision(db(), blobs(), user.id, projectId, text(form, 'name'));
@@ -132,7 +174,7 @@ export async function saveRevisionAction(projectId: string, form: FormData) {
  * made of that first, unless the latest one is it already.
  */
 export async function compareAction(projectId: string, form: FormData) {
-  const back = `/projects/${projectId}`;
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     const [from, to] = [text(form, 'from'), text(form, 'to')];
@@ -142,7 +184,7 @@ export async function compareAction(projectId: string, form: FormData) {
 }
 
 export async function buildRevisionAction(projectId: string, revisionId: string) {
-  const back = `/projects/${projectId}`;
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     await requestBuild(db(), user.id, projectId, { revisionId });
@@ -159,7 +201,7 @@ export async function buildNowAction(projectId: string) {
 }
 
 export async function restoreAction(projectId: string, revisionId: string) {
-  const back = `/projects/${projectId}`;
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     const { number } = await restoreRevision(db(), blobs(), user.id, projectId, revisionId);
@@ -168,13 +210,13 @@ export async function restoreAction(projectId: string, revisionId: string) {
 }
 
 export async function renameAction(projectId: string, fileId: string, form: FormData) {
-  const back = `/projects/${projectId}`;
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     const path = text(form, 'path');
     // Always look first: a file can be named in ways this app does not read.
     await proposeFileRename(db(), blobs(), user.id, projectId, fileId, path);
-    return `${back}/files/${fileId}/rename?to=${encodeURIComponent(path)}`;
+    return `/projects/${projectId}/files/${fileId}/rename?to=${encodeURIComponent(path)}`;
   });
 }
 
@@ -195,7 +237,7 @@ export async function renameFileAction(projectId: string, fileId: string, form: 
       to,
       digest,
     );
-    return `/projects/${projectId}?moved=${encodeURIComponent(to)}&places=${places}`;
+    return `${overview(projectId)}?moved=${encodeURIComponent(to)}&places=${places}`;
   });
 }
 
@@ -203,7 +245,7 @@ export async function deleteFileAction(projectId: string, fileId: string, form: 
   const paper = `/projects/${projectId}`;
   const sure = form.get('sure') === '1';
   // A refusal on the confirming page comes back to it, not to the paper.
-  const back = sure ? `${paper}/files/${fileId}/delete` : paper;
+  const back = sure ? `${paper}/files/${fileId}/delete` : overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     // Look first: a file the paper reads is deleted only from the page that shows the lines.
@@ -212,12 +254,12 @@ export async function deleteFileAction(projectId: string, fileId: string, form: 
       if (lines.length > 0) return `${paper}/files/${fileId}/delete`;
     }
     const gone = await deleteFile(db(), blobs(), user.id, projectId, fileId);
-    return `${paper}?deleted=${encodeURIComponent(gone.path)}&in=${gone.revision}`;
+    return `${overview(projectId)}?deleted=${encodeURIComponent(gone.path)}&in=${gone.revision}`;
   });
 }
 
 export async function rootAction(projectId: string, fileId: string) {
-  const back = `/projects/${projectId}`;
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     await setRootFile(db(), user.id, projectId, fileId);
@@ -226,7 +268,7 @@ export async function rootAction(projectId: string, fileId: string) {
 }
 
 export async function compilerAction(projectId: string, form: FormData) {
-  const back = `/projects/${projectId}`;
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     await setCompiler(db(), user.id, projectId, text(form, 'compiler'));
@@ -235,7 +277,7 @@ export async function compilerAction(projectId: string, form: FormData) {
 }
 
 export async function renamePaperAction(projectId: string, form: FormData) {
-  const back = `/projects/${projectId}`;
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     await renameProject(db(), user.id, projectId, text(form, 'name'));
@@ -259,7 +301,7 @@ export async function transferOwnerAction(projectId: string, form: FormData) {
   const user = await requireUser(back);
   await act(back, async () => {
     const { email } = await transferOwnership(db(), user.id, projectId, text(form, 'member'));
-    return `/projects/${projectId}?owner=${encodeURIComponent(email)}`;
+    return `${overview(projectId)}?owner=${encodeURIComponent(email)}`;
   });
 }
 
@@ -271,12 +313,12 @@ export async function renameLabelAction(projectId: string, form: FormData) {
   await act(back, async () => {
     const digest = text(form, 'digest');
     const { places } = await renameLabel(db(), blobs(), user.id, projectId, from, to, digest);
-    return `/projects/${projectId}?relabelled=${encodeURIComponent(to)}&places=${places}#labels`;
+    return `${overview(projectId)}?relabelled=${encodeURIComponent(to)}&places=${places}#labels`;
   });
 }
 
 export async function lookUpDoiAction(projectId: string, key: string) {
-  const back = `/projects/${projectId}`;
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     await lookUpDoi(db(), blobs(), user.id, projectId, key);
@@ -285,7 +327,7 @@ export async function lookUpDoiAction(projectId: string, key: string) {
 }
 
 export async function recordEvidenceAction(projectId: string, key: string, form: FormData) {
-  const back = `/projects/${projectId}`;
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     await recordEvidence(db(), blobs(), user.id, projectId, key, {
@@ -298,7 +340,7 @@ export async function recordEvidenceAction(projectId: string, key: string, form:
 }
 
 export async function removeEvidenceAction(projectId: string, checkId: string) {
-  const back = `/projects/${projectId}`;
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     const { key } = await removeEvidence(db(), user.id, projectId, checkId);
@@ -324,7 +366,7 @@ export async function approveDatasetAction(projectId: string, fileId: string, fo
       attribution: text(form, 'attribution'),
       exported: form.get('exported') === 'on',
     });
-    return `/projects/${projectId}?described=${encodeURIComponent(fileId)}#data`;
+    return `${overview(projectId)}?described=${encodeURIComponent(fileId)}#data`;
   });
 }
 
@@ -358,12 +400,12 @@ export async function removeChartAction(projectId: string, chartId: string) {
   const user = await requireUser(back);
   await act(back, async () => {
     const { name } = await removeChart(db(), user.id, projectId, chartId);
-    return `/projects/${projectId}?chartRemoved=${encodeURIComponent(name)}#data`;
+    return `${overview(projectId)}?chartRemoved=${encodeURIComponent(name)}#data`;
   });
 }
 
 export async function languageAction(projectId: string, form: FormData) {
-  const back = `/projects/${projectId}`;
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     // One word to a line, or several with spaces between.
@@ -392,7 +434,7 @@ export async function languageAction(projectId: string, form: FormData) {
 }
 
 export async function modelProcessingAction(projectId: string, form: FormData) {
-  const back = `/projects/${projectId}`;
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     await setModelProcessing(db(), user.id, projectId, form.get('allow') === 'on');

@@ -1,15 +1,22 @@
 'use client';
 
 import { nearFile } from '@paperweave/latex';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { PdfToolbar } from '../../../../../components/pdf-toolbar';
 import { autobuild, type Builds } from '../../../../../lib/autobuild';
 import { setMarks } from '../../../../../lib/builds';
 import { type Numbers, setNumbers } from '../../../../../lib/numbers';
 import { onShow, showInEditor } from '../../../../../lib/pdfsync';
 import { onTyping } from '../../../../../lib/typing';
 import type { PaperFile } from '../../../../../lib/paperfiles';
+import {
+  onCompileRequested,
+  openDrawer,
+  publishDiagnostics,
+  type WorkspaceDiagnostic,
+} from '../../../../../lib/workspace-bus';
 import { useFiles } from './Files';
-import PdfView, { type Mark } from './PdfView';
+import PdfView, { type Mark, usePdfZoom } from './PdfView';
 
 /** A build takes a minute at most once it starts. Waiting twice that, it has not started. */
 const STUCK_AFTER_MS = 120_000;
@@ -30,23 +37,33 @@ const NOT_FOUND = [
   /^Bibliography not made: (.+?) is not among/,
 ];
 
+/** No files given: the pane follows the paper's list as it is heard. Kept the same between draws. */
+const NO_FILES: PaperFile[] = [];
+
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 export default function BuildPane({
   projectId,
   canBuild,
-  rootDir,
-  ...made
+  canReview,
+  rootDir = '',
+  files: madeFiles = NO_FILES,
 }: {
   projectId: string;
   canBuild: boolean;
+  /**
+   * Whether `Fix with AI` is offered on a build error (it opens the Assistant). Defaults to
+   * `canBuild`. The pane is the same for every file of the paper, so it needs no file of its own:
+   * the editor says which line to show (lib/pdfsync.ts).
+   */
+  canReview?: boolean;
   /** Every file of the paper when the page was made. The pane follows the list from there. */
-  files: PaperFile[];
+  files?: PaperFile[];
   /** The root file's folder with its trailing slash, or ''. */
-  rootDir: string;
+  rootDir?: string;
 }) {
-  const all = useFiles(projectId, made.files);
+  const all = useFiles(projectId, madeFiles);
   // The files that can be opened in the editor, and every path in the paper, binary files too.
   const files = all.filter((f) => !f.readonly);
   const paths = all.map((f) => f.path);
@@ -80,6 +97,7 @@ export default function BuildPane({
   // After the one above, so also for a pane just made.
   useEffect(() => pane.current?.setAuto(auto), [auto, url, canBuild]);
   const compile = () => void pane.current?.compile();
+  const zoom = usePdfZoom();
 
   const { latest, lastGood } = builds ?? { latest: null, lastGood: null };
   // The visual editor shows, beside each reference, the number its label has in this PDF.
@@ -138,6 +156,15 @@ export default function BuildPane({
     setSaid(`That is line ${used ?? place.line} of ${place.path}.${place.moved ? NEAREST : ''}`);
   };
   const building = latest?.status === 'queued';
+  // Mod-s / Mod-Enter in the editor (cm-latex.ts, visual.ts) ask for a build through the bus.
+  const busy = useRef(building);
+  busy.current = building;
+  useEffect(() => {
+    if (!canBuild) return;
+    return onCompileRequested(() => {
+      if (!busy.current) void pane.current?.compile();
+    });
+  }, [canBuild]);
   // A build that has waited this long is not being built: the worker that builds is busy with
   // a long queue, or is not running. "Compiling" for ever would say nothing was wrong.
   const stuck = building && Date.now() - Date.parse(latest.createdAt) > STUCK_AFTER_MS;
@@ -168,6 +195,12 @@ export default function BuildPane({
       : stuck
         ? 'failed'
         : 'busy';
+  // The PDF shown is an older one when the latest build failed: said in words beside the status
+  // (and read out), because the pages themselves look the same either way.
+  const older =
+    !!lastGood && !building && latest?.status === 'failed'
+      ? `Showing the PDF built at ${time(lastGood.createdAt)}, before your latest edits.`
+      : '';
   // In the status itself, so it is read out, and in words, not only a colour.
   const state =
     paused && !building && auto ? `${status} Automatic compiling is paused: ${paused}` : status;
@@ -237,124 +270,181 @@ export default function BuildPane({
       text
     );
   };
+  // What the build said, for the editor's markers and the Assistant: the errors of a failed
+  // build, and the warnings the lists below show. Published again only when it changes.
+  const published: WorkspaceDiagnostic[] = [
+    ...(latest?.status === 'failed'
+      ? errors.length > 0
+        ? errors
+        : [
+            {
+              message: latest.timedOut
+                ? 'The latest build ran out of time.'
+                : 'The build failed without saying where. The build log has the details.',
+            },
+          ]
+      : []
+    ).map((d) => ({ ...d, severity: 'error' as const, source: 'build' })),
+    ...[...loose, ...notShown, ...open].map((d) => ({
+      ...d,
+      severity: 'warning' as const,
+      source: 'build',
+    })),
+  ];
+  // While a build is under way the last build's diagnostics stay; a poll that changes nothing
+  // publishes nothing.
+  const publishedKey = JSON.stringify(published);
+  const settled = !!builds && !building;
+  useEffect(() => {
+    if (settled) publishDiagnostics(JSON.parse(publishedKey) as WorkspaceDiagnostic[]);
+  }, [settled, publishedKey]);
+  useEffect(() => () => publishDiagnostics([]), []);
+  const errorCount = published.filter((d) => d.severity === 'error').length;
+  const warningCount = published.length - errorCount;
+
+  // The drawer under the toolbar with what the build said. It opens by itself when a new build
+  // fails, and otherwise by the badge in the toolbar.
+  const diagnosticsId = useId();
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const failedId = latest?.status === 'failed' ? latest.id : null;
+  useEffect(() => {
+    if (failedId) setDiagnosticsOpen(true);
+  }, [failedId]);
+  const fixable = canReview ?? canBuild;
+  const fix = (d: WorkspaceDiagnostic) =>
+    fixable && (
+      <button
+        type="button"
+        className="fix-with-ai"
+        onClick={() =>
+          openDrawer({
+            mode: 'assistant',
+            action: 'fix',
+            diagnostic: { ...d, severity: 'error', source: 'build' },
+          })
+        }
+      >
+        Fix with AI
+      </button>
+    );
   return (
     <section className="build" aria-label="Compiled PDF">
+      <PdfToolbar
+        canBuild={canBuild}
+        compiling={building}
+        onCompile={compile}
+        autoBuild={auto}
+        onToggleAutoBuild={setAuto}
+        latestBuildId={latest && latest.status !== 'queued' ? latest.id : null}
+        logUrl={latest && latest.status !== 'queued' ? `${url}/${latest.id}/log` : null}
+        pdfUrl={lastGood ? `${url}/${lastGood.id}/pdf` : null}
+        errorCount={errorCount}
+        warningCount={warningCount}
+        diagnosticsOpen={diagnosticsOpen}
+        onToggleDiagnostics={() => setDiagnosticsOpen((o) => !o)}
+        diagnosticsId={diagnosticsId}
+        lastBuiltAt={lastGood?.createdAt ?? null}
+        stale={behind}
+        zoomLabel={zoom.zoomLabel}
+        onZoomOut={zoom.onZoomOut}
+        onZoomIn={zoom.onZoomIn}
+        onFitWidth={zoom.onFitWidth}
+        canZoomOut={zoom.canZoomOut}
+        canZoomIn={zoom.canZoomIn}
+        isFitWidth={zoom.isFitWidth}
+        onSyncToSource={() => middle.current()}
+        canSyncToSource={!!lastGood}
+      />
       <div className="editor-bar">
         <span role="status" aria-live="polite" data-kind={kind}>
           {state}
+        </span>{' '}
+        <span aria-live="polite" className="pdf-older">
+          {older}
+        </span>{' '}
+        <span aria-live="polite" className="pdf-said">
+          {said}
         </span>
-        {canBuild && (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                // aria-disabled, not disabled: a disabled button drops the keyboard to the
-                // page. While a build is under way a press does nothing (builds are
-                // rate-limited).
-                if (!building) compile();
-              }}
-              aria-disabled={building || undefined}
-            >
-              Compile now
-            </button>
-            <label>
-              <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />{' '}
-              Compile automatically
-            </label>
-          </>
-        )}
       </div>
       {problem && <p role="alert">{problem}</p>}
-      {errors.length > 0 && (
-        <ul className="diagnostics" aria-label="Build errors">
-          {errors.map((d, i) => (
-            <li key={i}>
-              {place(d)} {d.message}
-              {hint(d.message)}
-            </li>
-          ))}
-        </ul>
-      )}
-      {latest?.status === 'failed' && !latest.timedOut && errors.length === 0 && (
-        <p role="alert">The build failed without saying where. The build log has the details.</p>
-      )}
-      {loose.length > 0 && (
-        <>
-          <p>Built, but the PDF shows ?? for:</p>
-          <ul className="diagnostics" aria-label="Build warnings">
-            {loose.slice(0, 10).map((d, i) => (
+      <div
+        id={diagnosticsId}
+        className="build-diagnostics"
+        role="region"
+        aria-label="Build diagnostics"
+        hidden={!diagnosticsOpen}
+      >
+        {errors.length > 0 && (
+          <ul className="diagnostics" aria-label="Build errors">
+            {errors.map((d, i) => (
               <li key={i}>
                 {place(d)} {d.message}
+                {hint(d.message)} {fix(d)}
               </li>
             ))}
           </ul>
-          {loose.length > 10 && <p>and {loose.length - 10} more: see the paper&apos;s page.</p>}
-        </>
-      )}
-      {notShown.length > 0 && (
-        <>
-          <p>Built, but some things are not in the PDF:</p>
-          <ul className="diagnostics" aria-label="Not in the PDF">
-            {notShown.slice(0, 10).map((d, i) => (
-              <li key={i}>
-                {/^(?:Characters|Abbreviation)/.test(d.message) && d.file && <>{place(d)} </>}
-                {d.message.replace(/^Picture not shown: /, '')}
-                {d.message.startsWith('Bibliography not made: ') && hint(d.message)}
-              </li>
-            ))}
-          </ul>
-          {notShown.length > 10 && (
-            <p>and {notShown.length - 10} more: see the paper&apos;s page.</p>
-          )}
-        </>
-      )}
-      {open.length > 0 && (
-        <>
-          <p>Built, but something is left open:</p>
-          <ul className="diagnostics" aria-label="Left open">
-            {open.slice(0, 10).map((d, i) => (
-              <li key={i}>
-                {d.file && <>{place(d)} </>}
-                {d.message.replace(/^Never closed: /, '')}
-              </li>
-            ))}
-          </ul>
-          {open.length > 10 && <p>and {open.length - 10} more: see the paper&apos;s page.</p>}
-        </>
-      )}
-      {latest && latest.status !== 'queued' && (
-        <p className="build-links">
-          <a href={`${url}/${latest.id}/log`} target="_blank" rel="noreferrer">
-            Build log
-          </a>
-        </p>
-      )}
+        )}
+        {latest?.status === 'failed' && errors.length === 0 && (
+          <p role="alert">
+            {latest.timedOut
+              ? 'The latest build ran out of time.'
+              : 'The build failed without saying where. The build log has the details.'}
+          </p>
+        )}
+        {loose.length > 0 && (
+          <>
+            <p>Built, but the PDF shows ?? for:</p>
+            <ul className="diagnostics" aria-label="Build warnings">
+              {loose.slice(0, 10).map((d, i) => (
+                <li key={i}>
+                  {place(d)} {d.message}
+                </li>
+              ))}
+            </ul>
+            {loose.length > 10 && <p>and {loose.length - 10} more: see the paper&apos;s page.</p>}
+          </>
+        )}
+        {notShown.length > 0 && (
+          <>
+            <p>Built, but some things are not in the PDF:</p>
+            <ul className="diagnostics" aria-label="Not in the PDF">
+              {notShown.slice(0, 10).map((d, i) => (
+                <li key={i}>
+                  {/^(?:Characters|Abbreviation)/.test(d.message) && d.file && <>{place(d)} </>}
+                  {d.message.replace(/^Picture not shown: /, '')}
+                  {d.message.startsWith('Bibliography not made: ') && hint(d.message)}
+                </li>
+              ))}
+            </ul>
+            {notShown.length > 10 && (
+              <p>and {notShown.length - 10} more: see the paper&apos;s page.</p>
+            )}
+          </>
+        )}
+        {open.length > 0 && (
+          <>
+            <p>Built, but something is left open:</p>
+            <ul className="diagnostics" aria-label="Left open">
+              {open.slice(0, 10).map((d, i) => (
+                <li key={i}>
+                  {d.file && <>{place(d)} </>}
+                  {d.message.replace(/^Never closed: /, '')}
+                </li>
+              ))}
+            </ul>
+            {open.length > 10 && <p>and {open.length - 10} more: see the paper&apos;s page.</p>}
+          </>
+        )}
+        {published.length === 0 && <p>The latest build said nothing to fix.</p>}
+      </div>
       {lastGood ? (
-        <>
-          <p className="build-links">
-            Showing the PDF built at {time(lastGood.createdAt)}
-            {behind ? ', before the latest edits.' : '.'}
-          </p>
-          <p className="build-links">
-            <a href={`${url}/${lastGood.id}/pdf`} target="_blank" rel="noreferrer">
-              Open the PDF by itself
-            </a>
-            . Double-click a place on a page to go to its line in the text, or scroll the pages
-            until it is in the middle and use the button.{' '}
-            <button type="button" onClick={() => middle.current()}>
-              Go to the text for the middle of the pages shown
-            </button>{' '}
-            <span aria-live="polite" className="pdf-said">
-              {said}
-            </span>
-          </p>
-          <PdfView
-            src={`${url}/${lastGood.id}/pdf`}
-            mark={mark && mark.pdf === lastGood.id ? mark : null}
-            onPick={pick}
-            middle={middle}
-          />
-        </>
+        <PdfView
+          src={`${url}/${lastGood.id}/pdf`}
+          mark={mark && mark.pdf === lastGood.id ? mark : null}
+          onPick={pick}
+          middle={middle}
+          zoom={zoom.zoom}
+        />
       ) : (
         builds && !building && <p className="build-links">There is no PDF to show yet.</p>
       )}

@@ -16,6 +16,8 @@ import {
   cardButton,
   cardClass,
   useReviewCount,
+  useReviewFocus,
+  useReviewShown,
 } from '../../../../../components/review-card';
 
 const KIND = { spelling: 'Spelling', grammar: 'Grammar', style: 'Style' } as const;
@@ -49,6 +51,8 @@ export default function Language(props: {
   const heading = useRef<HTMLHeadingElement>(null);
   const section = useRef<HTMLElement>(null);
   const [moved, setMoved] = useState(0);
+  const visible = useReviewShown('language');
+  const focused = useReviewFocus();
   // Where the line of a word that stands in several places is at, by the line's key.
   const [standing, setStanding] = useState<Record<string, Standing>>({});
   // A finding that was dealt with is gone, and the button the keyboard was on with it. The
@@ -153,7 +157,13 @@ export default function Language(props: {
 
   useReviewCount('language', findings ? findings.length : null);
   return (
-    <section ref={section} className="threads" id="language" aria-label="Spelling and grammar">
+    <section
+      ref={section}
+      className="threads"
+      id="language"
+      aria-label="Spelling and grammar"
+      hidden={!visible}
+    >
       <h2 ref={heading} tabIndex={-1}>
         Spelling and grammar
       </h2>
@@ -171,6 +181,9 @@ export default function Language(props: {
           return (
             <li key={line.key}>
               <article
+                data-review-id={line.key}
+                data-review-places={line.places.map((x) => x.from).join(' ')}
+                aria-current={line.key === focused ? 'true' : undefined}
                 aria-label={`${KIND[f.kind]}: “${f.words}”`}
                 className={cardClass('finding')}
               >
@@ -222,10 +235,10 @@ export default function Language(props: {
                           drop((x) => x.kind === 'spelling' && x.reads === f.reads);
                           setMoved((n) => n + 1);
                         }
-                        setNote(wrong ?? `“${f.reads}” is now one of the paper's own words.`);
+                        setNote(wrong ?? `Added “${f.reads}” to this paper’s dictionary.`);
                       }}
                     >
-                      It is a word of this paper
+                      Add to dictionary
                     </button>
                   )}
                   {canWrite && f.kind !== 'spelling' && (
@@ -240,11 +253,11 @@ export default function Language(props: {
                         }
                         setNote(
                           wrong ??
-                            'That rule is off for this paper. It can be switched on again on the paper’s page.',
+                            'Rule ignored for this paper. Turn it back on from the paper’s overview.',
                         );
                       }}
                     >
-                      Do not check this in this paper
+                      Ignore rule
                     </button>
                   )}
                 </p>
