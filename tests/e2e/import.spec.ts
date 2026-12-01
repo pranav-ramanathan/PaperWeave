@@ -241,10 +241,11 @@ test('a picture named in the wrong letter case is pointed out in the report and 
 
   await page.getByRole('link', { name: 'main.tex', exact: true }).click();
   const errors = page.locator('.build').getByRole('list', { name: 'Build errors' });
-  // The list is behind the diagnostics badge, which counts the errors once the build is done.
+  // The diagnostics badge counts the errors once the build is done; a failed build opens the
+  // list under it by itself (a click on the badge would close it again).
   const badge = page.locator('.build').getByRole('button', { name: /^Build diagnostics: [1-9]/ });
   await expect(badge).toBeVisible({ timeout: 90_000 });
-  await badge.click();
+  await expect(badge).toHaveAttribute('aria-expanded', 'true');
   await expect(errors).toContainText("File `Figures/Plot' not found");
   await expect(errors).toContainText('The paper has figures/plot.png');
   await audit(page, 'build pane with a near name');
