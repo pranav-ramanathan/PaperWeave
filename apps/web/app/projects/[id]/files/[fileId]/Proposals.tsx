@@ -10,9 +10,14 @@ import {
   cardActions,
   cardButton,
   cardClass,
+  cardField,
   cardForm,
+  Person,
   quoteClass,
   useReviewCount,
+  useReviewFocus,
+  useReviewRequest,
+  useReviewShown,
 } from '../../../../../components/review-card';
 import type { Stretch } from './Threads';
 
@@ -115,6 +120,8 @@ export default function Proposals(props: {
   canDecide: boolean;
   /** The paper's owner allows passages to be sent to a model for a review. */
   canReview: boolean;
+  /** This person owns the paper, and can turn AI Review on in Settings. */
+  isOwner?: boolean;
   /** The stretch selected in the editor now; with nothing selected, the place of the caret. */
   selection(): Stretch | null;
   show(from: string, to: string): Promise<boolean>;
@@ -134,6 +141,12 @@ export default function Proposals(props: {
   // has changed it since.
   const [opened, setOpened] = useState<{ expected: string; replacement: string } | null>(null);
   const [note, setNote] = useState('');
+  /** What the person asks the model to look for in an AI Review (optional, at most 500 characters). */
+  const [instruction, setInstruction] = useState('');
+  const instructionBox = useRef<HTMLInputElement>(null);
+  const [decidedOpen, setDecidedOpen] = useState(false);
+  const visible = useReviewShown('changes');
+  const focused = useReviewFocus();
   const url = `/projects/${projectId}/proposals`;
   const told = useRef(props.onProposals);
   told.current = props.onProposals;
@@ -281,6 +294,62 @@ export default function Proposals(props: {
   // A proposal someone else decides while this person is part-way through changing it stays
   // where it is, with what they have written, until they put the form away. Moved among the
   // decided ones, the form would start again from the old words, out of sight.
+  /** Send the selected passage, and what to look for if anything was asked, to an AI Review. */
+  const aiReview = async () => {
+    // aria-disabled, not disabled, so the button keeps the keyboard while it is busy.
+    if (asking.current) return;
+    const picked = props.selection();
+    if (!picked?.words) return setNote('Select the passage to review first.');
+    asking.current = true;
+    setReviewing(true);
+    setNote('Asking the model. This can take a minute…');
+    const asked = instruction.trim();
+    const res = await fetch(`/projects/${projectId}/review`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        file: fileId,
+        from: picked.from,
+        to: picked.to,
+        ...(asked ? { instruction: asked } : {}),
+      }),
+    }).catch(() => null);
+    const answer = (await res?.json().catch(() => null)) as {
+      error?: string;
+      proposed?: number;
+      asked?: number;
+    } | null;
+    asking.current = false;
+    setReviewing(false);
+    await read();
+    setNote(
+      res?.ok && answer
+        ? `The review proposed ${answer.proposed} ${answer.proposed === 1 ? 'change' : 'changes'} and asked ${answer.asked} ${answer.asked === 1 ? 'question' : 'questions'}. Nothing has been changed.`
+        : (answer?.error ?? 'The review could not be asked for. Try again.'),
+    );
+  };
+  // A decided proposal the workspace points at is shown among the decided ones.
+  useEffect(() => {
+    if (focused && proposals?.some((p) => p.id === focused && p.status !== 'open'))
+      setDecidedOpen(true);
+  }, [focused, proposals]);
+  // Suggest on a selection opens the form on those words; a review request fills in what to
+  // look for and leaves the sending to the person.
+  useReviewRequest((req) => {
+    if (req.action === 'propose' && canPropose) {
+      const given = req.selection;
+      const picked =
+        given && given.fileId === fileId
+          ? { from: given.from, to: given.to, words: given.words }
+          : props.selection();
+      setStarting(picked);
+      setNote(picked ? '' : 'Put the caret in the text, or select some of it, first.');
+    } else if (req.action === 'review' && canPropose && canReview) {
+      setStarting(null);
+      if (req.prompt) setInstruction(req.prompt.slice(0, 500));
+      requestAnimationFrame(() => instructionBox.current?.focus());
+    }
+  });
   const held = (p: Proposal) => p.status !== 'open' && revising === p.id;
   // Its words have gone from the file, so there is nowhere left to show, and nothing to change.
   const gone = (p: Proposal) =>
@@ -288,6 +357,9 @@ export default function Proposals(props: {
   const one = (p: Proposal) => (
     <li key={p.id}>
       <article
+        id={`proposal-${p.id}`}
+        data-review-id={p.id}
+        aria-current={p.id === focused ? 'true' : undefined}
         aria-label={`Proposal to change ${named(p.expected)}`}
         className={cardClass(p.origin === 'critique' ? 'model' : 'proposal')}
       >
@@ -296,7 +368,8 @@ export default function Proposals(props: {
         {p.reason && <p>Why: {p.reason}</p>}
         {p.origin === 'critique' && (
           <p className="note">
-            From a model review ({p.madeBy}), asked for by {p.author ?? 'someone who has left'}.
+            From an AI Review ({p.madeBy}), asked for by{' '}
+            <Person email={p.author} gone="someone who has left" />.
             {p.evidence.length > 0 && ` It rests on: ${p.evidence.join('; ')}.`}
           </p>
         )}
@@ -324,9 +397,23 @@ export default function Proposals(props: {
           </div>
         )}
         <p className="note">
-          {p.author ?? 'Someone who has left'}, {day(p.createdAt)}.{' '}
-          {p.status === 'accepted' && (p.decidedBy ? `Accepted by ${p.decidedBy}.` : 'Accepted.')}
-          {p.status === 'rejected' && (p.decidedBy ? `Rejected by ${p.decidedBy}.` : 'Rejected.')}
+          <Person email={p.author} />, {day(p.createdAt)}.{' '}
+          {p.status === 'accepted' &&
+            (p.decidedBy ? (
+              <>
+                Accepted by <Person email={p.decidedBy} />.
+              </>
+            ) : (
+              'Accepted.'
+            ))}
+          {p.status === 'rejected' &&
+            (p.decidedBy ? (
+              <>
+                Rejected by <Person email={p.decidedBy} />.
+              </>
+            ) : (
+              'Rejected.'
+            ))}
           {p.status === 'dismissed' && 'Withdrawn by its author.'}
         </p>
         {p.status === 'open' && p.placeLost && (
@@ -446,7 +533,7 @@ export default function Proposals(props: {
                   setRevising(p.id);
                 }}
               >
-                Change the proposal
+                Edit
               </button>
             )}
             {p.status === 'open' && p.mine && (
@@ -461,7 +548,7 @@ export default function Proposals(props: {
                 disabled={p.stale}
                 onClick={() => act(p, 'undo')}
               >
-                Undo the accept
+                Undo accept
               </button>
             )}
           </p>
@@ -474,7 +561,13 @@ export default function Proposals(props: {
   useReviewCount('changes', proposals ? open.length : null);
   const plainCount = proposals?.filter((p) => plain(p, revising)).length ?? 0;
   return (
-    <section className="threads" id="proposals" aria-label="Proposed changes" ref={section}>
+    <section
+      className="threads"
+      id="proposals"
+      aria-label="Proposed changes"
+      ref={section}
+      hidden={!visible}
+    >
       <h2 ref={heading} tabIndex={-1}>
         Proposed changes
       </h2>
@@ -493,40 +586,46 @@ export default function Proposals(props: {
         </button>
       )}
       {canPropose && canReview && !starting && (
-        <button
-          type="button"
-          className={cardButton('secondary')}
-          aria-disabled={reviewing || undefined}
-          onClick={async () => {
-            // aria-disabled, not disabled, so the button keeps the keyboard while it is busy.
-            if (asking.current) return;
-            const picked = props.selection();
-            if (!picked?.words) return setNote('Select the passage to review first.');
-            asking.current = true;
-            setReviewing(true);
-            setNote('Asking the model. This can take a minute…');
-            const res = await fetch(`/projects/${projectId}/review`, {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ file: fileId, from: picked.from, to: picked.to }),
-            }).catch(() => null);
-            const answer = (await res?.json().catch(() => null)) as {
-              error?: string;
-              proposed?: number;
-              asked?: number;
-            } | null;
-            asking.current = false;
-            setReviewing(false);
-            await read();
-            setNote(
-              res?.ok && answer
-                ? `The review proposed ${answer.proposed} ${answer.proposed === 1 ? 'change' : 'changes'} and asked ${answer.asked} ${answer.asked === 1 ? 'question' : 'questions'}. Nothing has been changed.`
-                : (answer?.error ?? 'The review could not be asked for. Try again.'),
-            );
+        <form
+          className={cardActions}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void aiReview();
           }}
         >
-          Ask a model to review the selected text
-        </button>
+          <input
+            ref={instructionBox}
+            className={`${cardField} min-w-0 flex-1 basis-40`}
+            value={instruction}
+            onChange={(e) => setInstruction(e.target.value)}
+            maxLength={500}
+            aria-label="What should the AI Review look for? (optional)"
+            placeholder="Optional: what to look for"
+          />
+          <button
+            type="submit"
+            className={cardButton('secondary')}
+            aria-disabled={reviewing || undefined}
+          >
+            AI Review
+          </button>
+        </form>
+      )}
+      {canPropose && !canReview && (
+        <p className="note">
+          AI Review is off for this paper.{' '}
+          {props.isOwner ? (
+            <button
+              type="button"
+              className={cardButton()}
+              onClick={() => window.dispatchEvent(new CustomEvent('paperweave:open-settings'))}
+            >
+              Turn on in Settings
+            </button>
+          ) : (
+            'The owner can turn it on in Settings.'
+          )}
+        </p>
       )}
       {starting && (
         <>
@@ -570,7 +669,7 @@ export default function Proposals(props: {
       )}
       <ul>{open.map(one)}</ul>
       {decided.length > 0 && (
-        <details>
+        <details open={decidedOpen} onToggle={(e) => setDecidedOpen(e.currentTarget.open)}>
           <summary>Decided ({decided.length})</summary>
           <ul>{decided.map(one)}</ul>
         </details>

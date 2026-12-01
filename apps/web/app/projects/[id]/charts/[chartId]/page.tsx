@@ -53,7 +53,7 @@ export default async function ChartPage({
   const dataset = datasets.find((d) => d.fileId === (chart?.dataFileId ?? data));
   const writer = can(project.role, 'file.write');
   const back = (
-    <Link prefetch={false} href={`/projects/${id}#data`}>
+    <Link prefetch={false} href={`/projects/${id}/overview#data`}>
       Back to the paper
     </Link>
   );

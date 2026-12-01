@@ -5,7 +5,16 @@ import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
-import { audit, person, run, showSource, signIn, sourceText } from './helpers';
+import {
+  audit,
+  person,
+  run,
+  showSource,
+  signIn,
+  sourceText,
+  importPaper,
+  toOverview,
+} from './helpers';
 
 const FIXTURE = join(import.meta.dirname, '../../fixtures/ieee-multifile');
 const source = (page: Page) => page.locator('.editor .cm-content');
@@ -29,8 +38,9 @@ test('a label is renamed with every reference, after the changes have been shown
   writeFileSync(zip, await writeZip(files));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   const paper = page.url();
   // Someone has the file with the reference open while all this happens.
   const other = await page.context().newPage();
@@ -127,8 +137,9 @@ test('a label named after a comment in a list is renamed, and the bibliography l
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   const paper = page.url();
   // The citation the paper makes with \shortcite counts: its entry is listed in the table.
   await expect(page.getByText('1 entry. Every citation has one.')).toBeVisible();
@@ -177,8 +188,9 @@ test("a code listing's label is a label: not reported, offered, renamed", async 
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   const paper = page.url();
   await expect(page.getByText('2 labels. Every reference points to one of them.')).toBeVisible();
   await expect(page.getByText('no label has that name')).toHaveCount(0);

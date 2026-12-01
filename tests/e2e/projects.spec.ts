@@ -16,6 +16,13 @@ import {
   run,
   scriptsHeld,
   signIn,
+  importPaper,
+  newPaper,
+  EDITOR,
+  OVERVIEW,
+  paperId,
+  toOverview,
+  joinPaper,
 } from './helpers';
 
 test('sign in, create a paper, invite people, and keep outsiders out', async ({ browser }) => {
@@ -29,8 +36,7 @@ test('sign in, create a paper, invite people, and keep outsiders out', async ({ 
   await signIn(owner.page, owner.email);
   await expect(owner.page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
 
-  await owner.page.getByLabel('Name of a new paper').fill(`Merge latency ${run}`);
-  await owner.page.getByRole('button', { name: 'Create paper' }).click();
+  await newPaper(owner.page, `Merge latency ${run}`);
   await expect(owner.page.getByRole('heading', { name: `Merge latency ${run}` })).toBeVisible();
   await expect(owner.page.getByText('You are the owner')).toBeVisible();
   const paper = owner.page.url();
@@ -51,7 +57,7 @@ test('sign in, create a paper, invite people, and keep outsiders out', async ({ 
     reviewer.page.getByRole('heading', { name: `Join “Merge latency ${run}”` }),
   ).toBeVisible();
   await audit(reviewer.page, 'an invitation');
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(reviewer.page);
   await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
   // A reviewer sees who is on the paper but cannot manage them.
   await expect(reviewer.page.getByRole('rowheader', { name: owner.email })).toBeVisible();
@@ -115,18 +121,26 @@ test('a button pressed twice does its work once', async ({ browser }) => {
 
   // Create paper, pressed twice in one task: one paper.
   const name = `Twice ${run}`;
-  await page.getByLabel('Name of a new paper').fill(name);
-  await page.getByRole('button', { name: 'Create paper' }).evaluate(twice);
-  await page.waitForURL(/\/projects\/[0-9a-f-]{36}$/);
+  const create = async () => {
+    await page.getByRole('button', { name: 'New Paper' }).click();
+    await page.getByRole('menuitem', { name: 'Empty Paper' }).click();
+    return page.getByRole('dialog');
+  };
+  let dialog = await create();
+  await dialog.getByLabel('Name of a new paper').fill(name);
+  await dialog.getByRole('button', { name: 'Create paper' }).evaluate(twice);
+  await page.waitForURL(OVERVIEW);
   await page.goto('/projects');
   await expect(page.getByRole('link', { name, exact: true })).toHaveCount(1);
 
   // The browser's own required check stops an empty name; the button works after it is filled.
-  await page.getByRole('button', { name: 'Create paper' }).click();
+  dialog = await create();
+  await dialog.getByRole('button', { name: 'Create paper' }).click();
   await expect(page).toHaveURL(/\/projects$/);
-  await page.getByLabel('Name of a new paper').fill(`Twice again ${run}`);
-  await page.getByRole('button', { name: 'Create paper' }).click();
-  await page.waitForURL(/\/projects\/[0-9a-f-]{36}$/);
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Name of a new paper').fill(`Twice again ${run}`);
+  await dialog.getByRole('button', { name: 'Create paper' }).click();
+  await page.waitForURL(OVERVIEW);
   await page.goto('/projects');
 
   // Import ZIP, pressed twice 300 ms apart: one paper.
@@ -141,9 +155,11 @@ test('a button pressed twice does its work once', async ({ browser }) => {
   const zipName = `Zipped ${run}`;
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `${zipName}.zip`);
   writeFileSync(zip, await writeZip(files));
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
+  await page.getByRole('button', { name: 'New Paper' }).click();
+  await page.getByRole('menuitem', { name: 'Upload Project (ZIP/tar)' }).click();
+  await page.getByRole('dialog').getByLabel('Archive file').setInputFiles(zip);
   await page
-    .getByRole('button', { name: 'Import ZIP' })
+    .getByRole('button', { name: 'Import ZIP or tar' })
     .evaluate(
       (b: HTMLButtonElement) =>
         new Promise<void>((r) => {
@@ -167,7 +183,7 @@ test('a button pressed twice does its work once', async ({ browser }) => {
   await expect(page.getByRole('status')).toContainText(`Invitation sent to ${guest.email}`);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
   await signIn(guest.page, guest.email);
-  await guest.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(guest.page);
   await expect(guest.page.getByText('You are a reviewer')).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: `Remove ${guest.email}` }).evaluate(twice);
@@ -185,23 +201,27 @@ test('a button pressed twice does its work once', async ({ browser }) => {
 test("a button pressed twice before the page's script has started does its work once", async ({
   browser,
 }) => {
+  // The papers page makes papers in a dialog, which needs the page's script; the paper's overview
+  // still has plain forms that work before it (and without it). Adding a file is one.
   const owner = await person(browser, 'twice-early');
   const { page } = owner;
   await page.goto('/sign-in');
   await signIn(page, owner.email);
   await expect(page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
+  await newPaper(page, `Twice early ${run}`);
+  const overview = new URL(page.url()).pathname;
   const release = await scriptsHeld(page);
-  await page.goto('/projects', { waitUntil: 'domcontentloaded' });
-  const name = `Twice early ${run}`;
-  await page.getByLabel('Name of a new paper').fill(name);
+  await page.goto(overview, { waitUntil: 'domcontentloaded' });
+  const name = `early-${run}.tex`;
+  await page.getByLabel('Name, with folders if you like').fill(name);
   let posts = 0;
   page.on('request', (r) => {
-    if (r.method() === 'POST' && new URL(r.url()).pathname === '/projects') posts++;
+    if (r.method() === 'POST') posts++;
   });
   // The answer comes 300 ms late, so that the first post is still on its way at the second press
   // however fast the server is.
   await page.route(
-    (u) => u.pathname === '/projects',
+    (u) => u.pathname.startsWith(overview.replace(/\/overview$/, '')),
     async (route) => {
       if (route.request().method() === 'POST') await new Promise((r) => setTimeout(r, 300));
       await route.continue();
@@ -209,7 +229,7 @@ test("a button pressed twice before the page's script has started does its work 
   );
   // Two presses 50 ms apart: in one task the browser itself drops the first post.
   await page
-    .getByRole('button', { name: 'Create paper' })
+    .getByRole('button', { name: 'Add file' })
     .evaluate(
       (b: HTMLButtonElement) =>
         new Promise<void>((r) => {
@@ -222,10 +242,11 @@ test("a button pressed twice before the page's script has started does its work 
     )
     .catch(() => {}); // the page may have left before the second press
   // Not 'load': the new page's scripts are held too.
-  await page.waitForURL(/\/projects\/[0-9a-f-]{36}$/, { waitUntil: 'domcontentloaded' });
+  await page.waitForURL(/[?&]added=/, { waitUntil: 'domcontentloaded' });
   release();
   expect(posts).toBe(1);
-  await page.goto('/projects');
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.goto(overview);
   await expect(page.getByRole('link', { name, exact: true })).toHaveCount(1);
 });
 
@@ -464,8 +485,7 @@ test('the owner sees pending invitations and cancels one', async ({ browser }) =
   const guest = await person(browser, 'cancel-guest');
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Name of a new paper').fill(`Pending ${run}`);
-  await owner.page.getByRole('button', { name: 'Create paper' }).click();
+  await newPaper(owner.page, `Pending ${run}`);
   await expect(owner.page.getByRole('heading', { name: `Pending ${run}` })).toBeVisible();
   await expect(owner.page.getByRole('heading', { name: 'Invited, not yet joined' })).toHaveCount(0);
 
@@ -496,8 +516,7 @@ test('inviting someone already on the paper is refused and points to their role'
   const guest = await person(browser, 'member-guest');
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Name of a new paper').fill(`Already ${run}`);
-  await owner.page.getByRole('button', { name: 'Create paper' }).click();
+  await newPaper(owner.page, `Already ${run}`);
   await expect(owner.page.getByRole('heading', { name: `Already ${run}` })).toBeVisible();
 
   await owner.page.getByLabel('Their email address').fill(guest.email);
@@ -508,7 +527,7 @@ test('inviting someone already on the paper is refused and points to their role'
   await signIn(guest.page, guest.email);
   const firstLink = await emailedLink(guest.email, '/invitations/');
   await guest.page.goto(firstLink);
-  await guest.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(guest.page);
   await expect(guest.page.getByText('You are a viewer')).toBeVisible();
 
   await owner.page.getByLabel('Their email address').fill(guest.email);
@@ -551,8 +570,7 @@ test('the owner renames a paper; a viewer cannot', async ({ browser }) => {
   const newName = `Merge latency: \u201Cfinal\u201D ${run}`;
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page.getByLabel('Name of a new paper').fill(oldName);
-  await page.getByRole('button', { name: 'Create paper' }).click();
+  await newPaper(page, oldName);
   await expect(page.getByRole('heading', { name: oldName })).toBeVisible();
   const paper = page.url();
 
@@ -563,7 +581,7 @@ test('the owner renames a paper; a viewer cannot', async ({ browser }) => {
   await guest.page.goto('/sign-in');
   await signIn(guest.page, guest.email);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
-  await guest.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(guest.page);
   await expect(guest.page.getByText('You are a viewer')).toBeVisible();
 
   await page.getByText('Rename this paper').click();
@@ -578,8 +596,8 @@ test('the owner renames a paper; a viewer cannot', async ({ browser }) => {
   await audit(page, 'a renamed paper');
 
   await page.goto('/projects');
-  await expect(page.getByRole('link', { name: newName })).toBeVisible();
-  await expect(page.getByRole('link', { name: oldName })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: newName, exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: oldName, exact: true })).toHaveCount(0);
 
   await page.goto(paper);
   await page.getByText('Rename this paper').click();
@@ -621,8 +639,7 @@ test('an invitation opened before signing in says so and for which address; one 
   const name = `Asked in ${run}`;
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Name of a new paper').fill(name);
-  await owner.page.getByRole('button', { name: 'Create paper' }).click();
+  await newPaper(owner.page, name);
   await expect(owner.page.getByRole('heading', { name })).toBeVisible();
   await owner.page.getByLabel('Their email address').fill(guest.email);
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
@@ -644,7 +661,7 @@ test('an invitation opened before signing in says so and for which address; one 
   // It is still there while the link is on its way, and the link leads back to the invitation.
   await signIn(guest.page, guest.email);
   await expect(guest.page.getByRole('heading', { name: `Join “${name}”` })).toBeVisible();
-  await guest.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(guest.page);
   await expect(guest.page.getByText('You are an editor')).toBeVisible();
 
   // The same link again, used by now, opened by someone not signed in: said before they sign in.
@@ -677,10 +694,12 @@ test('the owner deletes a paper after being shown what goes; an editor with a fi
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // An imported paper opens in its editor; its overview has the invitation form and the rest.
+  await expect(page).toHaveURL(EDITOR);
+  const paper = `/projects/${paperId(page)}`;
+  await toOverview(page);
   await expect(page.getByRole('heading', { name })).toBeVisible();
-  const paper = new URL(page.url()).pathname;
 
   await page.getByLabel('Their email address').fill(guest.email);
   await page.getByRole('button', { name: 'Send invitation' }).click();
@@ -688,7 +707,7 @@ test('the owner deletes a paper after being shown what goes; an editor with a fi
   await guest.page.goto('/sign-in');
   await signIn(guest.page, guest.email);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
-  await guest.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(guest.page);
   await expect(guest.page.getByText('You are an editor')).toBeVisible();
 
   // An editor is not offered it, and the page that asks is the owner's alone.
@@ -698,9 +717,9 @@ test('the owner deletes a paper after being shown what goes; an editor with a fi
     'Only the owner of a paper can delete it.',
   );
   await expect(guest.page.getByRole('button')).toHaveCount(0);
-  // The editor has the file open when the paper goes.
+  // The editor has the file open when the paper goes: the paper's address opens it.
   await guest.page.goto(paper);
-  await guest.page.getByRole('link', { name: 'main.tex', exact: true }).first().click();
+  await expect(guest.page).toHaveURL(EDITOR);
   const status = guest.page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
   await expect(status).toHaveText('All edits saved.');
 
@@ -713,16 +732,19 @@ test('the owner deletes a paper after being shown what goes; an editor with a fi
   );
   await expect(page.getByRole('main')).toContainText('Nothing has been deleted yet.');
   await audit(page, 'the page that asks before a paper is deleted');
+  // Back to the paper is back to its editor.
   await page.getByRole('link', { name: 'Back to the paper' }).click();
+  await expect(page).toHaveURL(EDITOR);
   await expect(page.getByRole('heading', { name })).toBeVisible();
 
+  await page.goto(`${paper}/overview`);
   await page.getByRole('link', { name: 'Delete this paper…' }).click();
   await expect(page.getByRole('main')).toContainText('It cannot be undone');
   // Without the paper's exact name nothing is deleted, and the page says why.
   await page.getByLabel(/To confirm, type the paper/).fill(`${name} `.toLowerCase());
   await page.getByRole('button', { name: 'Delete this paper for everyone' }).click();
   await expect(page.getByRole('main').getByRole('alert')).toContainText('Nothing was deleted');
-  await page.goto(paper);
+  await page.goto(`${paper}/overview`);
   await expect(page.getByRole('heading', { name })).toBeVisible();
   await page.getByRole('link', { name: 'Delete this paper…' }).click();
   await page.getByLabel(/To confirm, type the paper/).fill(name);
@@ -761,17 +783,16 @@ test('the owner hands the paper to an editor', async ({ browser }) => {
   const guest = await person(browser, 'handover-guest');
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Name of a new paper').fill(`Handover ${run}`);
-  await owner.page.getByRole('button', { name: 'Create paper' }).click();
+  await newPaper(owner.page, `Handover ${run}`);
   await expect(owner.page.getByRole('heading', { name: `Handover ${run}` })).toBeVisible();
-  const paper = new URL(owner.page.url()).pathname;
+  const paper = `/projects/${paperId(owner.page)}`;
   await owner.page.getByLabel('Their email address').fill(guest.email);
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(owner.page.getByRole('status')).toContainText('Invitation sent');
   await guest.page.goto('/sign-in');
   await signIn(guest.page, guest.email);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
-  await guest.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(guest.page);
   await expect(guest.page.getByText('You are an editor')).toBeVisible();
 
   // Only the owner is offered the page, and it has no button for anyone else.
@@ -793,8 +814,205 @@ test('the owner hands the paper to an editor', async ({ browser }) => {
   await expect(owner.page.getByLabel('Their email address')).toHaveCount(0);
   await expect(owner.page.getByRole('link', { name: 'Delete this paper…' })).toHaveCount(0);
 
-  await guest.page.goto(paper);
+  await guest.page.goto(`${paper}/overview`);
   await expect(guest.page.getByText('You are the owner')).toBeVisible();
   await expect(guest.page.getByLabel('Their email address')).toBeVisible();
   await expect(guest.page.getByRole('link', { name: 'Delete this paper…' })).toBeVisible();
+});
+
+test('the papers page: a new paper from its dialog, views, search, sort, and each row’s actions', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const owner = await person(browser, 'home-owner');
+  const other = await person(browser, 'home-other');
+  const { page } = owner;
+  await page.goto('/sign-in');
+  await signIn(page, owner.email);
+
+  // No papers yet: starter cards, each opening the New paper dialog on its template.
+  await expect(page.getByRole('heading', { name: 'Start your first paper' })).toBeVisible();
+  await audit(page, 'the papers page with no papers');
+  await page.getByRole('button', { name: /Blank Article/ }).click();
+  let dialog = page.getByRole('dialog', { name: 'New paper — Blank Article' });
+  await expect(dialog.getByLabel('Name of a new paper')).toBeFocused();
+  await expect(dialog.getByLabel('Template')).toHaveValue('article');
+  await audit(page, 'the New paper dialog');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Start your first paper' })).toBeVisible();
+
+  // + New Paper: a menu of what to start from; the dialog's template can still be changed.
+  await page.getByRole('button', { name: 'New Paper' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Blank Article',
+    'IEEE Conference',
+    'AMS Math',
+    'Upload Project (ZIP/tar)',
+    'Empty Paper',
+  ]);
+  await page.getByRole('menuitem', { name: 'AMS Math' }).click();
+  dialog = page.getByRole('dialog', { name: 'New paper — AMS Math' });
+  await dialog.getByLabel('Template').selectOption('article');
+  await expect(page.getByRole('dialog', { name: 'New paper — Blank Article' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // A template opens the editor on its root file; an empty paper opens its overview.
+  const alpha = `Alpha ${run}`;
+  const beta = `Beta ${run}`;
+  const gamma = `Gamma ${run}`;
+  const alphaId = await newPaper(page, alpha, 'article');
+  await expect(page).toHaveURL(EDITOR);
+  await page.goto('/projects');
+  await newPaper(page, beta);
+  await expect(page).toHaveURL(OVERVIEW);
+
+  // Someone else's paper, shared with the owner as a reviewer.
+  await other.page.goto('/sign-in');
+  await signIn(other.page, other.email);
+  await newPaper(other.page, gamma);
+  await other.page.getByLabel('Their email address').fill(owner.email);
+  await other.page.getByLabel('Their role').selectOption('reviewer');
+  await other.page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(other.page.getByRole('status')).toContainText('Invitation sent');
+  await page.goto(await emailedLink(owner.email, '/invitations/'));
+  await joinPaper(page);
+  await expect(page.getByText('You are a reviewer')).toBeVisible();
+
+  await page.goto('/projects');
+  const table = page.getByRole('table', { name: 'Papers' });
+  const titles = table.locator('.papers-title-link');
+  const views = page.getByRole('navigation', { name: 'Paper views' });
+  // Newest first, by default.
+  await expect(titles).toHaveText([gamma, beta, alpha]);
+  await expect(page.getByText('3 papers', { exact: true })).toBeVisible();
+  await expect(table.getByRole('columnheader', { name: 'Last Modified' })).toHaveAttribute(
+    'aria-sort',
+    'descending',
+  );
+  // Who owns each, and in what role the person is on it.
+  const gammaRow = table.getByRole('row', { name: new RegExp(gamma) });
+  await expect(gammaRow.getByRole('cell').first()).toContainText('reviewer');
+  await expect(gammaRow.getByRole('cell').first()).toContainText(
+    other.email.slice(0, other.email.indexOf('@')),
+  );
+  await expect(
+    table
+      .getByRole('row', { name: new RegExp(alpha) })
+      .getByRole('cell')
+      .first(),
+  ).toContainText('You');
+  await audit(page, 'the papers page with papers');
+
+  // Sorted by title: from the menu, then the other way from the column's header.
+  await page.getByLabel('Sort by').selectOption('title');
+  await expect(titles).toHaveText([alpha, beta, gamma]);
+  await table.getByRole('button', { name: 'Title' }).click();
+  await expect(titles).toHaveText([gamma, beta, alpha]);
+  await expect(table.getByRole('columnheader', { name: 'Title' })).toHaveAttribute(
+    'aria-sort',
+    'descending',
+  );
+  await table.getByRole('button', { name: 'Last Modified' }).click();
+  await expect(titles).toHaveText([gamma, beta, alpha]);
+
+  // Views: the person's own, those shared with them, those waiting for review.
+  await views.getByRole('button', { name: /^Your Papers/ }).click();
+  await expect(views.getByRole('button', { name: /^Your Papers/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(titles).toHaveText([beta, alpha]);
+  await expect(page.getByText('2 of 3 papers')).toBeVisible();
+  await views.getByRole('button', { name: /^Shared with You/ }).click();
+  await expect(page.getByRole('heading', { name: 'Shared with you', level: 1 })).toBeVisible();
+  await expect(titles).toHaveText([gamma]);
+  await views.getByRole('button', { name: /^Needs Review/ }).click();
+  await expect(page.getByText('No papers match your current view or search.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(titles).toHaveText([gamma, beta, alpha]);
+
+  // Search: by name, case aside; cleared from its own button.
+  await page.getByRole('searchbox', { name: 'Search papers' }).fill(`beta ${run}`.toUpperCase());
+  await expect(titles).toHaveText([beta]);
+  await expect(page.getByText('1 of 3 papers')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(titles).toHaveText([gamma, beta, alpha]);
+
+  // A row's actions: rename (the owner's paper only), then delete after typing its name.
+  await page.getByRole('button', { name: `More actions for ${gamma}` }).click();
+  await expect(page.getByRole('menuitem', { name: 'Rename' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Leave paper' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: `More actions for ${alpha}` }).click();
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  dialog = page.getByRole('dialog', { name: 'Rename paper' });
+  await expect(dialog.getByLabel('New name')).toHaveValue(alpha);
+  await dialog.getByLabel('New name').fill(`Aleph ${run}`);
+  await dialog.getByRole('button', { name: 'Save name' }).click();
+  await expect(page.getByText(`Renamed paper to “Aleph ${run}”.`)).toBeVisible();
+  await expect(titles).toContainText([`Aleph ${run}`]);
+  await page.reload();
+  await expect(titles).toContainText([`Aleph ${run}`]);
+
+  await page.getByRole('button', { name: `More actions for ${beta}` }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  dialog = page.getByRole('dialog', { name: `Delete “${beta}”` });
+  const confirm = dialog.getByRole('button', { name: 'Delete this paper for everyone' });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(/to confirm/).fill(beta);
+  await confirm.click();
+  await expect(
+    page.getByText(`Deleted “${beta}”. It is gone for everyone who was on it.`),
+  ).toBeVisible();
+  await expect(titles).toHaveText([gamma, `Aleph ${run}`]);
+
+  // A title opens the paper's editor.
+  await table.getByRole('link', { name: `Aleph ${run}`, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${alphaId}/files/[0-9a-f-]{36}$`));
+});
+
+test('a paper’s address opens its editor on the root file; with nothing to edit, or a query, its overview', async ({
+  browser,
+}) => {
+  const { page, email } = await person(browser, 'address');
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Address ${run}.zip`);
+  writeFileSync(
+    zip,
+    await writeZip([
+      { path: 'appendix.tex', bytes: Buffer.from('An appendix.\n') },
+      {
+        path: 'paper.tex',
+        bytes: Buffer.from(
+          '\\documentclass{article}\n\\begin{document}\nThe root.\n\\input{appendix}\n\\end{document}\n',
+        ),
+      },
+    ]),
+  );
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await importPaper(page, zip);
+  await expect(page).toHaveURL(EDITOR);
+  const id = paperId(page);
+  // The root file, not the first in the list.
+  await expect(page.getByRole('region', { name: 'Editor for paper.tex' })).toBeVisible();
+  await page.goto(`/projects/${id}`);
+  await expect(page).toHaveURL(EDITOR);
+  await expect(page.getByRole('region', { name: 'Editor for paper.tex' })).toBeVisible();
+  // Asked with a query (as the flows that report back are): the overview, query and all.
+  await page.goto(`/projects/${id}?error=Something%20went%20wrong`);
+  await expect(page).toHaveURL(
+    new RegExp(`/projects/${id}/overview\\?error=Something(\\+|%20)went(\\+|%20)wrong$`),
+  );
+  await expect(page.getByRole('main').getByRole('alert').first()).toContainText(
+    'Something went wrong',
+  );
+
+  // An empty paper has nothing to edit: its address is its overview.
+  await page.goto('/projects');
+  const empty = await newPaper(page, `Nothing to edit ${run}`);
+  await page.goto(`/projects/${empty}`);
+  await expect(page).toHaveURL(`${ORIGIN}/projects/${empty}/overview`);
+  await expect(page.getByRole('heading', { name: `Nothing to edit ${run}` })).toBeVisible();
 });

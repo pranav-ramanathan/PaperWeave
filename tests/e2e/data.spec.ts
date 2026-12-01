@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readZip, writeZip } from '../../packages/server/src/archive';
-import { person, run, signIn, typingSaved } from './helpers';
+import { person, run, signIn, typingSaved, importPaper, toOverview } from './helpers';
 
 const CSV =
   'site,writers,"latency, p95 (ms)",note\n"Lab, north",1,9,\n"Lab, north",3,NA,"said ""slow"""\nField,5,38,\nField,8,n/a,retry\n';
@@ -32,8 +32,9 @@ test('a data file is described by its author, and leaves with the paper only if 
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   const paper = page.url();
   const listed = page.getByRole('listitem').filter({ hasText: 'data/latency.csv' });
   await expect(listed).toContainText('not described yet.');
@@ -132,8 +133,9 @@ test('data held from downloads that the paper reads is named beside the download
   );
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   const paper = page.url();
   const listed = page.getByRole('listitem').filter({ hasText: 'data.csv' });
   await listed.getByRole('link', { name: 'Describe it' }).click();

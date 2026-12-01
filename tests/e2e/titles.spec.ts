@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
-import { emailedLink, person, run, signIn } from './helpers';
+import { emailedLink, person, run, signIn, importPaper, toOverview } from './helpers';
 
 const MAIN = '\\documentclass{article}\n\\begin{document}\nHello.\n\\end{document}\n';
 const CSV = 'day,latency (ms)\n2024-03-01,9\n2024-03-02,38\n';
@@ -34,10 +34,13 @@ test('each page is titled for where it is, and an outsider is not told a paperâ€
       { path: 'data/latency.csv', bytes: Buffer.from(CSV) },
     ]),
   );
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   await expect(page.getByRole('heading', { name })).toBeVisible();
+  // The overview; the paper's own address (`base`) opens its editor.
   const paper = page.url();
+  const base = paper.replace(/\/overview$/, '');
   await expect(page).toHaveTitle(`${name} â€” PaperWeave`);
 
   // The file: its path, then the paper.
@@ -48,9 +51,9 @@ test('each page is titled for where it is, and an outsider is not told a paperâ€
 
   await page.goto(`${fileUrl}/rename?to=other.tex`);
   await expect(page).toHaveTitle('Rename a file â€” PaperWeave');
-  await page.goto(`${paper}/labels/rename?from=a&to=b`);
+  await page.goto(`${base}/labels/rename?from=a&to=b`);
   await expect(page).toHaveTitle('Rename a label â€” PaperWeave');
-  await page.goto(`${paper}/submit`);
+  await page.goto(`${base}/submit`);
   await expect(page).toHaveTitle(`Check before submitting Â· ${name} â€” PaperWeave`);
 
   await page.goto(paper);
@@ -68,7 +71,7 @@ test('each page is titled for where it is, and an outsider is not told a paperâ€
   await page.getByLabel('Name for the paper as it is now').fill('First');
   await page.getByRole('button', { name: 'Save revision' }).click();
   await expect(page.getByRole('status')).toHaveText('Saved as revision 1.');
-  await page.goto(`${paper}/revisions/1/diff/1`);
+  await page.goto(`${base}/revisions/1/diff/1`);
   await expect(page).toHaveTitle('Revision 1 to revision 1 â€” PaperWeave');
 
   await page.goto('/no-such-page');
@@ -91,7 +94,7 @@ test('each page is titled for where it is, and an outsider is not told a paperâ€
 
   // Someone who is not on the paper gets the page for what is not there, with its title, from
   // every address that would name the paper, a file, a chart or a data file.
-  for (const url of [paper, fileUrl, `${paper}/submit`, dataUrl, chartUrl]) {
+  for (const url of [paper, base, fileUrl, `${base}/submit`, dataUrl, chartUrl]) {
     await outsider.page.goto(url);
     await expect(outsider.page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
     await expect(outsider.page).toHaveTitle(NOTHING);

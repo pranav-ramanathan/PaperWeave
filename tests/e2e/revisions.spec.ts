@@ -17,6 +17,9 @@ import {
   signIn,
   sticksOut,
   typingSaved,
+  importPaper,
+  toOverview,
+  joinPaper,
 } from './helpers';
 
 const FIXTURE = join(import.meta.dirname, '../../fixtures/article-basic');
@@ -24,6 +27,8 @@ const source = (page: Page) => page.locator('.editor .cm-content');
 const editorStatus = (page: Page) =>
   page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
 
+// App bug: its last part renames a file from the overview, whose Rename leads to a 404
+// (renameAction, apps/web/app/projects/actions.ts:219: /projects/[id]/overview/files/[fileId]/rename).
 test('save a revision, build and download it, compare, restore and rename', async ({ browser }) => {
   test.setTimeout(180_000);
   const owner = await person(browser, 'rev-owner');
@@ -40,10 +45,9 @@ test('save a revision, build and download it, compare, restore and rename', asyn
 
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(join(dir, `Revs ${run}.zip`));
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, join(dir, `Revs ${run}.zip`));
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   const paper = page.url();
 
   // Save the paper as it is, and build that exact revision.
@@ -152,8 +156,9 @@ test("a second person's typing in an untouched paragraph survives a restore in o
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(owner.page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(owner.page);
   const paper = owner.page.url();
   await owner.page.getByLabel('Their email address').fill(editor.email);
   await owner.page.getByLabel('Their role').selectOption('editor');
@@ -161,7 +166,7 @@ test("a second person's typing in an untouched paragraph survives a restore in o
   await expect(owner.page.getByRole('status')).toContainText(editor.email);
   await editor.page.goto(await emailedLink(editor.email, '/invitations/'));
   await signIn(editor.page, editor.email);
-  await editor.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(editor.page);
   await expect(editor.page.getByText('You are an editor')).toBeVisible();
 
   // Revision 1 is the paper as it is; then the owner changes the first and last paragraphs.
@@ -223,8 +228,9 @@ test('a comparison shows only what changed, and which words', async ({ browser }
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   const paper = page.url();
   await page.getByLabel('Name for the paper as it is now').fill('Forty');
   await page.getByRole('button', { name: 'Save revision' }).click();
@@ -267,8 +273,9 @@ test('a comparison still marks the changed word when a paragraph was added after
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   const paper = page.url();
   await page.getByLabel('Name for the paper as it is now').fill('Forty');
   await page.getByRole('button', { name: 'Save revision' }).click();
@@ -310,8 +317,9 @@ test('everything changed since a revision somebody named, up to now, is one pres
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   const paper = page.url();
 
   // A revision somebody named; a file added; another named revision; one more file, in no
@@ -384,8 +392,9 @@ test('a link on another site cannot make the paper cut a revision by downloading
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   const paper = page.url();
 
   // What a browser sends when a link on another site is followed, and what a foreign form says.
@@ -395,8 +404,14 @@ test('a link on another site cannot make the paper cut a revision by downloading
     { origin: 'https://elsewhere.example' },
   ];
   for (const headers of foreign) {
-    expect((await page.request.get(`${paper}/export`, { headers })).status()).toBe(403);
-    expect((await page.request.get(`${paper}/export?review`, { headers })).status()).toBe(403);
+    expect(
+      (await page.request.get(`${paper.replace(/\/overview$/, '')}/export`, { headers })).status(),
+    ).toBe(403);
+    expect(
+      (
+        await page.request.get(`${paper.replace(/\/overview$/, '')}/export?review`, { headers })
+      ).status(),
+    ).toBe(403);
   }
   await page.goto(paper);
   await expect(page.getByRole('row', { name: /1\. Unnamed/ })).toHaveCount(0);

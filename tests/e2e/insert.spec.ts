@@ -9,6 +9,7 @@ import {
   audit,
   clickAfter,
   emailedLink,
+  joinPaper,
   person,
   pointAfter,
   run,
@@ -18,6 +19,7 @@ import {
   slowPaper,
   sourceText,
 } from './helpers';
+import { importZip } from './start';
 
 const FIXTURE = join(import.meta.dirname, '../../fixtures/ieee-multifile');
 const VISUAL = '.editor .visual .ProseMirror';
@@ -50,8 +52,7 @@ test('references and equations are inserted from the toolbar, the keyboard and t
   writeFileSync(zip, await writeZip(files));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   const paper = page.url();
   await page.getByRole('link', { name: 'sections/intro.tex' }).click();
   await expect(page.locator('.build').getByRole('status')).toHaveText('The PDF is up to date.', {
@@ -138,7 +139,7 @@ test('references and equations are inserted from the toolbar, the keyboard and t
   await expect(page.getByText(`Also here: ${email}`)).toBeVisible();
   await expect(menu.getByRole('menuitem').nth(1)).toBeFocused();
   await second.close();
-  await expect(page.getByText('Nobody else is here.')).toBeVisible();
+  await expect(page.getByText(/^Also here:/)).toHaveCount(0);
   await expect(menu.getByRole('menuitem').nth(1)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
@@ -192,8 +193,7 @@ test('an equation that would break the build is refused in the Insert window', a
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   const status = page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
   await expect(status).toHaveText('All edits saved.');
@@ -250,8 +250,7 @@ test('after an equation is put on a line of its own, typing carries on after it'
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   const status = page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
   await expect(status).toHaveText('All edits saved.');
@@ -380,8 +379,7 @@ test('a heading is inserted from the toolbar, the keyboard and the menu, and tak
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   // A second person, an editor, who has the file open from the start.
   await page.getByLabel('Their email address').fill(other.email);
   await page.getByLabel('Their role').selectOption('editor');
@@ -389,7 +387,7 @@ test('a heading is inserted from the toolbar, the keyboard and the menu, and tak
   await expect(page.getByRole('status')).toContainText(other.email);
   await other.page.goto(await emailedLink(other.email, '/invitations/'));
   await signIn(other.page, other.email);
-  await other.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(other.page);
   await expect(other.page.getByText('You are an editor')).toBeVisible();
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   const status = page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
@@ -530,15 +528,14 @@ test('a footnote is inserted from the toolbar, the keyboard and the menu, refuse
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByLabel('Their email address').fill(other.email);
   await page.getByLabel('Their role').selectOption('editor');
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toContainText(other.email);
   await other.page.goto(await emailedLink(other.email, '/invitations/'));
   await signIn(other.page, other.email);
-  await other.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(other.page);
   await expect(other.page.getByText('You are an editor')).toBeVisible();
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   const status = page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
@@ -668,15 +665,14 @@ test('a list is started from the toolbar, the keyboard and the menu, and left wi
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByLabel('Their email address').fill(other.email);
   await page.getByLabel('Their role').selectOption('editor');
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toContainText(other.email);
   await other.page.goto(await emailedLink(other.email, '/invitations/'));
   await signIn(other.page, other.email);
-  await other.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(other.page);
   await expect(other.page.getByText('You are an editor')).toBeVisible();
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   const status = page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
@@ -803,8 +799,7 @@ test('an equation, a heading, a list and a figure are removed from the visual vi
   const { page } = owner;
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   for (const [who, role] of [
     [other, 'editor'],
     [reviewer, 'reviewer'],
@@ -815,7 +810,7 @@ test('an equation, a heading, a list and a figure are removed from the visual vi
     await expect(page.getByRole('status')).toContainText(who.email);
     await who.page.goto(await emailedLink(who.email, '/invitations/'));
     await signIn(who.page, who.email);
-    await who.page.getByRole('button', { name: 'Join this paper' }).click();
+    await joinPaper(who.page);
     await expect(
       who.page.getByText(`You are ${role === 'editor' ? 'an' : 'a'} ${role}`),
     ).toBeVisible();
@@ -948,8 +943,7 @@ test('the menu at a place stays inside the window, near its bottom edge and in a
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.getByRole('region', { name: /^Editor for/ }).getByRole('status')).toHaveText(
     'All edits saved.',
@@ -988,7 +982,8 @@ test('the menu at a place stays inside the window, near its bottom edge and in a
     await caretAfter(page, word);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     // From the keyboard: at the caret, and with the keyboard on an item that can be seen.
-    await page.keyboard.press('Shift+F10');
+    // (The menu key. Shift+F10 has a test of its own below.)
+    await page.keyboard.press('ContextMenu');
     await expect(menu).toBeVisible();
     await expect(menu.getByRole('menuitem').first()).toBeFocused();
     await inside();
@@ -1006,4 +1001,159 @@ test('the menu at a place stays inside the window, near its bottom edge and in a
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
   }
+});
+
+// Shift+F10 sets shiftKey on its contextmenu event: only a Shift right-click is left to the
+// browser's own menu (apps/web/lib/visual.ts onMenu).
+test('Shift+F10 opens the menu at a place', async ({ browser }) => {
+  const { page, email } = await person(browser, 'insert-shiftf10');
+  const main = '\\documentclass{article}\n\\begin{document}\nHello world here.\n\\end{document}\n';
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `ShiftF10 ${run}.zip`);
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await caretAfter(page, 'world');
+  await page.keyboard.press('Shift+F10');
+  await expect(page.getByRole('menu', { name: 'At this place' })).toBeVisible();
+});
+
+test('Markdown quick-inserts and the / menu write exactly the LaTeX they stand for', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { page, email } = await person(browser, 'insert-quick');
+  const main =
+    '\\documentclass{article}\n\\begin{document}\nHello world here.\n\nSecond paragraph.\n\nThird paragraph.\n\nFourth paragraph.\n\nFifth paragraph.\n\\end{document}\n';
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Quick ${run}.zip`);
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  const status = page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
+  await expect(status).toHaveText('All edits saved.');
+  await expect(page.locator(VISUAL)).toContainText('Fifth paragraph.');
+  /** The whole source, every line, read in the source view; then back to the visual view. */
+  const text = async () => {
+    await expect(status).toHaveText('All edits saved.');
+    await showSource(page);
+    await expect(page.locator('.editor .cm-content')).toContainText('Fifth paragraph.');
+    const all = (await page.locator('.editor .cm-line').allTextContents()).join('\n');
+    await showVisual(page);
+    await expect(page.locator(VISUAL)).toContainText('Fifth paragraph.');
+    return all;
+  };
+  /** A new, empty paragraph after a paragraph's last word. */
+  const newParagraphAfter = async (word: string) => {
+    await clickAfter(page, VISUAL, word);
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+  };
+
+  // `# ` at the start of an empty paragraph is a section; what is typed next is its title.
+  await newParagraphAfter('here.');
+  await page.keyboard.type('# ');
+  await expect(page.locator(`${VISUAL} h2`)).toHaveCount(1);
+  await page.keyboard.type('Results');
+  await expect(page.locator(`${VISUAL} h2`)).toHaveText('Results');
+  // `- ` is a bulleted list with one item.
+  await newParagraphAfter('Second paragraph.');
+  await page.keyboard.type('- ');
+  await expect(page.locator(`${VISUAL} ul li`)).toHaveCount(1);
+  await page.keyboard.type('Alpha');
+  await expect(page.locator(`${VISUAL} ul li`)).toHaveText('Alpha');
+  // `1. ` is a numbered list with one item.
+  await newParagraphAfter('Third paragraph.');
+  await page.keyboard.type('1. ');
+  await expect(page.locator(`${VISUAL} ol li`)).toHaveCount(1);
+  await page.keyboard.type('Beta');
+  await expect(page.locator(`${VISUAL} ol li`)).toHaveText('Beta');
+  const lists = [
+    '\\documentclass{article}',
+    '\\begin{document}',
+    'Hello world here.',
+    '',
+    '\\section{Results}',
+    '',
+    'Second paragraph.',
+    '',
+    '\\begin{itemize}',
+    '\\item Alpha',
+    '\\end{itemize}',
+    '',
+    'Third paragraph.',
+    '',
+    '\\begin{enumerate}',
+    '\\item Beta',
+    '\\end{enumerate}',
+    '',
+    'Fourth paragraph.',
+    '',
+    'Fifth paragraph.',
+    '\\end{document}',
+    '',
+  ];
+  expect(await text()).toBe(lists.join('\n'));
+
+  // `/` opens the insert menu at the caret; what follows filters it; Enter opens the window.
+  await newParagraphAfter('Fourth paragraph.');
+  await page.keyboard.type('/head');
+  const menu = page.locator('ul.pw-slash-menu');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('option').first()).toContainText(/heading/i);
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeHidden();
+  const box = page.getByRole('dialog', { name: 'Insert a heading' });
+  await expect(box).toBeVisible();
+  await box.getByLabel('Title').fill('Setup');
+  await box.getByRole('button', { name: 'Insert' }).click();
+  await expect(box).toBeHidden();
+  // Escape puts the menu away and keeps what was typed.
+  await clickAfter(page, VISUAL, 'Fifth paragraph.');
+  await page.keyboard.type(' /tab');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(page.locator(VISUAL)).toContainText('Fifth paragraph. /tab');
+  // The `/head` typed is gone, and the heading stands where the empty paragraph was, in one blank
+  // line on each side: the empty paragraph's own blank lines went with it.
+  expect(await text()).toBe(
+    [
+      ...lists.slice(0, 20),
+      '\\section{Setup}',
+      '',
+      'Fifth paragraph. /tab',
+      ...lists.slice(21),
+    ].join('\n'),
+  );
+});
+
+// Typed at full speed, what follows `# ` arrives before the server has made the heading: it is
+// held back and typed into the heading once it is there (apps/web/lib/visual.ts markdown), not
+// typed after the marker, where it made the rule's command stale.
+test('a Markdown marker typed at full speed still makes its heading', async ({ browser }) => {
+  const { page, email } = await person(browser, 'insert-quick-fast');
+  const main =
+    '\\documentclass{article}\n\\begin{document}\nHello world here.\n\nMore text.\n\\end{document}\n';
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Fast ${run}.zip`);
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await clickAfter(page, VISUAL, 'here.');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('# Results');
+  await expect(page.locator(`${VISUAL} h2`)).toHaveText('Results');
+  // Exactly the LaTeX it stands for, with nothing of the marker left.
+  const status = page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
+  await expect(status).toHaveText('All edits saved.');
+  await showSource(page);
+  await expect(page.locator('.editor .cm-content')).toContainText('Results');
+  expect((await page.locator('.editor .cm-line').allTextContents()).join('\n')).toBe(
+    '\\documentclass{article}\n\\begin{document}\nHello world here.\n\n\\section{Results}\n\nMore text.\n\\end{document}\n',
+  );
 });

@@ -1,0 +1,273 @@
+/*
+ * Collapsible 3-zone workspace shell (`components/workspace-shell.tsx`), header toggle pills,
+ * right drawer frame, and center-divider SyncTeX controls.
+ *
+ * Scoped by postcss-prefix-selector with `:where([data-ui='next'])`. Never declare `:root`
+ * rules or `height: 100dvh` outside `:has(.workspace)` here (see `lib/nextcss.test.ts`).
+ */
+
+.workspace-shell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.workspace-shell[data-sidebar='closed'] > .workspace-sidebar,
+.workspace-shell[data-drawer='closed'] > .workspace-drawer {
+  display: none;
+}
+
+.workspace-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem 0.5rem;
+  min-width: 0;
+  padding: 0.375rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+.workspace-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.workspace-controls button {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.workspace-toggle-btn[data-active='true'],
+.workspace-pill[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 600;
+}
+
+.workspace-toggle-btn[data-active='true']:hover,
+.workspace-pill[aria-pressed='true']:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.workspace-pill-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+}
+
+.workspace-sidebar {
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--sidebar, var(--background));
+  color: var(--sidebar-foreground, var(--foreground));
+}
+
+.workspace-sidebar > nav[aria-label='Files'] {
+  border-inline-end: 0;
+}
+
+.workspace-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Narrow / stacked (< 60rem): SyncTeX controls sit inline in flow with zero overlap. */
+.workspace-divider-controls {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 0.25rem;
+  margin-block: 0.25rem;
+  padding: 0.125rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow-rest);
+}
+
+.workspace-divider-controls[data-variant='inline'] {
+  position: static;
+  margin-block: 0;
+}
+
+.workspace-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0.125rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  transition: background-color var(--pw-fast) var(--ease-pw);
+}
+
+.workspace-sync-btn:hover:not(:disabled) {
+  background: var(--muted);
+}
+
+.workspace-sync-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .workspace-sync-btn {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+}
+
+.workspace-drawer {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+
+.workspace-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0.375rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+.workspace-drawer-title {
+  font-family: var(--font-heading);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.workspace-drawer-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Wide (>= 60rem): 3-zone grid (collapsible sidebar | resizable center | collapsible right drawer). */
+@media (min-width: 60rem) {
+  .workspace.workspace-shell {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    grid-template-areas: 'sidebar center';
+    align-items: start;
+  }
+
+  .workspace.workspace-shell[data-sidebar='closed'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'center';
+  }
+
+  .workspace.workspace-shell[data-drawer='review'],
+  .workspace.workspace-shell[data-drawer='assistant'] {
+    grid-template-columns: 14rem minmax(0, 1fr) clamp(16rem, 28vw, 22rem);
+    grid-template-areas: 'sidebar center drawer';
+  }
+
+  .workspace.workspace-shell[data-sidebar='closed'][data-drawer='review'],
+  .workspace.workspace-shell[data-sidebar='closed'][data-drawer='assistant'] {
+    grid-template-columns: minmax(0, 1fr) clamp(16rem, 28vw, 22rem);
+    grid-template-areas: 'center drawer';
+  }
+
+  .workspace.workspace-shell[data-has-bar='true'] {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'bar bar'
+      'sidebar center';
+  }
+
+  .workspace.workspace-shell[data-has-bar='true'][data-sidebar='closed'] {
+    grid-template-areas:
+      'bar'
+      'center';
+  }
+
+  .workspace.workspace-shell[data-has-bar='true'][data-drawer='review'],
+  .workspace.workspace-shell[data-has-bar='true'][data-drawer='assistant'] {
+    grid-template-areas:
+      'bar bar bar'
+      'sidebar center drawer';
+  }
+
+  .workspace.workspace-shell[data-has-bar='true'][data-sidebar='closed'][data-drawer='review'],
+  .workspace.workspace-shell[data-has-bar='true'][data-sidebar='closed'][data-drawer='assistant'] {
+    grid-template-areas:
+      'bar bar'
+      'center drawer';
+  }
+
+  .workspace-bar {
+    grid-area: bar;
+  }
+
+  .workspace-sidebar {
+    grid-area: sidebar;
+    border-bottom: 0;
+    border-inline-end: 1px solid var(--border);
+  }
+
+  .workspace-center {
+    grid-area: center;
+  }
+
+  .workspace-drawer {
+    grid-area: drawer;
+    border-top: 0;
+    border-inline-start: 1px solid var(--border);
+  }
+
+  /* Float divider SyncTeX arrows along the resize divider above the midpoint so drag-at-center never hits them. */
+  .workspace-center > .workspace-divider-controls[data-variant='divider'] {
+    position: absolute;
+    left: var(--pw-divider-x, 55%);
+    top: calc(50% - 5.5rem);
+    z-index: 5;
+    flex-direction: column;
+    margin-block: 0;
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Wide and tall (>= 60rem by >= 37.5rem): each column fills and scrolls independently. */
+@media (min-width: 60rem) and (min-height: 37.5rem) {
+  .workspace.workspace-shell {
+    align-items: stretch;
+  }
+
+  .workspace-sidebar,
+  .workspace-drawer {
+    min-height: 0;
+    height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .workspace-center {
+    min-height: 0;
+    height: 100%;
+  }
+
+  .workspace-center > .panes {
+    flex: 1;
+    min-height: 0;
+  }
+}

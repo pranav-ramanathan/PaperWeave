@@ -7,7 +7,17 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
-import { emailedLink, person, run, selectWord, signIn } from './helpers';
+import {
+  emailedLink,
+  person,
+  run,
+  selectWord,
+  signIn,
+  importPaper,
+  toOverview,
+  joinPaper,
+  openReview,
+} from './helpers';
 
 const MAIL_CONTAINER = process.env.MAIL_CONTAINER ?? 'infra-mail-1';
 const VISUAL = '.editor .visual .ProseMirror';
@@ -39,8 +49,9 @@ test('with the mail server not answering, a comment mentioning two people is sav
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(owner.page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(owner.page);
   for (const [who, role] of [
     [editor, 'editor'],
     [reviewer, 'reviewer'],
@@ -51,19 +62,20 @@ test('with the mail server not answering, a comment mentioning two people is sav
     await expect(owner.page.getByRole('status')).toContainText(who.email);
     await who.page.goto(await emailedLink(who.email, '/invitations/'));
     await signIn(who.page, who.email);
-    await who.page.getByRole('button', { name: 'Join this paper' }).click();
+    await joinPaper(who.page);
     await expect(
       who.page.getByText(`You are ${role === 'editor' ? 'an' : 'a'} ${role}`),
     ).toBeVisible();
   }
 
   await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openReview(reviewer.page);
   const panel = reviewer.page.getByRole('region', { name: 'Comments' });
   await selectWord(reviewer.page, VISUAL, 'forty');
   await panel.getByRole('button', { name: 'Comment on the selected text' }).click();
   await panel.getByLabel('Comment', { exact: true }).fill('Is that the median or the tail?');
-  await panel.getByRole('checkbox', { name: owner.email }).check();
-  await panel.getByRole('checkbox', { name: editor.email }).check();
+  await panel.getByRole('checkbox', { name: owner.email.split('@')[0], exact: true }).check();
+  await panel.getByRole('checkbox', { name: editor.email.split('@')[0], exact: true }).check();
 
   await withMailPaused(async () => {
     const started = Date.now();

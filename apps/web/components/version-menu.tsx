@@ -1,5 +1,6 @@
 'use client';
 
+import { useParams } from 'next/navigation';
 import { Button } from './ui/button';
 import {
   DropdownMenu,
@@ -33,6 +34,7 @@ export function VersionMenu({
   page,
   paper,
   merge = false,
+  sameFile,
 }: {
   choices: VersionChoice[];
   page: '' | '/history';
@@ -40,7 +42,17 @@ export function VersionMenu({
   paper: string;
   /** Whether this person may merge (owner and editors): the entries that lead to the merge page. */
   merge?: boolean;
+  /**
+   * In the editor: for each file of this paper, the same file in each version (by paper). The
+   * entries then lead to the open file there, when that version has it.
+   */
+  sameFile?: Record<string, Record<string, string>>;
 }) {
+  const { fileId } = useParams<{ fileId?: string }>();
+  const there = sameFile && fileId ? sameFile[fileId] : undefined;
+  const hrefOf = (c: VersionChoice) =>
+    c.href ??
+    (there?.[c.id] ? `/projects/${c.id}/files/${there[c.id]}` : `/projects/${c.id}${page}`);
   const here = choices.find((c) => c.current)?.label ?? 'main';
   // On a version: the way to merge it into main, and to bring it up to date from main.
   const version = merge ? choices.find((c) => c.current && c.id !== paper) : undefined;
@@ -58,7 +70,7 @@ export function VersionMenu({
         {choices.map((c) => (
           <DropdownMenuItem key={c.id} asChild>
             <a
-              href={c.href ?? `/projects/${c.id}${page}`}
+              href={hrefOf(c)}
               aria-current={c.current ? 'true' : undefined}
               className="flex w-full items-center gap-2"
             >

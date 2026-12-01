@@ -25,6 +25,7 @@ import {
   MAX_VERSIONS,
   renameVersion,
   sameFileIn,
+  sameFilesIn,
   startVersion,
   versionsEnabled,
 } from './versions.ts';
@@ -594,4 +595,26 @@ test('sameFileIn finds a file in the other papers of the family by origin, and b
   expect(await code(sameFileIn(t.pool, users.outsider.id, p.id, p.files['main.tex']))).toBe(
     'not_found',
   );
+});
+
+test('sameFilesIn maps every file of a paper as sameFileIn does, in one query', async () => {
+  const p = await paper();
+  const v = await startVersion(t.pool, store, users.owner.id, p.id, p.revision, 'same-files', {
+    env: ON,
+  });
+  const mine = await createFile(t.pool, store, users.owner.id, v.id, 'only-here.tex');
+  for (const [paperId, fileIds] of [
+    [p.id, Object.values(p.files)],
+    [v.id, [...(await filesOf(v.id)).map((f) => f.id)]],
+  ] as const) {
+    const all = await sameFilesIn(t.pool, users.owner.id, paperId);
+    for (const fileId of fileIds)
+      expect(Object.fromEntries(all.get(fileId) ?? new Map()), fileId).toEqual(
+        Object.fromEntries(await sameFileIn(t.pool, users.owner.id, paperId, fileId)),
+      );
+  }
+  expect([...((await sameFilesIn(t.pool, users.owner.id, v.id)).get(mine)?.keys() ?? [])]).toEqual([
+    v.id,
+  ]);
+  expect(await code(sameFilesIn(t.pool, users.outsider.id, p.id))).toBe('not_found');
 });

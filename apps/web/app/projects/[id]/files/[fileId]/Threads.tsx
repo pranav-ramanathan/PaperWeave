@@ -9,8 +9,13 @@ import {
   cardButton,
   cardClass,
   cardForm,
+  Person,
   quoteClass,
+  shortName,
   useReviewCount,
+  useReviewFocus,
+  useReviewRequest,
+  useReviewShown,
 } from '../../../../../components/review-card';
 
 export type Member = { userId: string; email: string };
@@ -33,6 +38,12 @@ function Say(props: {
   onDraft?(written: boolean): void;
   /** Take the keyboard when the form appears (a form the person has just asked for). */
   autoFocus?: boolean;
+  /**
+   * Told when what was written has been sent, and whether the keyboard was in the form when it
+   * was sent (asked before sending: by the time it is sent, the list of people may have gone with
+   * the checkbox the keyboard was on).
+   */
+  onSent?(held: boolean): void;
 }) {
   const [body, setBody] = useState(props.initial ?? '');
   const [to, setTo] = useState<string[]>([]);
@@ -51,6 +62,8 @@ function Say(props: {
       onSubmit={async (e) => {
         e.preventDefault();
         if (sending.current) return;
+        const form = e.currentTarget;
+        const held = form.contains(document.activeElement);
         sending.current = true;
         setBusy(true);
         const wrong = await props.send(body, to).finally(() => {
@@ -66,6 +79,10 @@ function Say(props: {
         if (document.activeElement?.closest('fieldset')) box.current?.focus();
         setBegun(false);
         props.onDraft?.(false);
+        props.onSent?.(
+          held &&
+            (form.contains(document.activeElement) || document.activeElement === document.body),
+        );
       }}
     >
       <label>
@@ -87,7 +104,7 @@ function Say(props: {
         <fieldset>
           <legend>Mention</legend>
           {props.members.map((m) => (
-            <label key={m.userId}>
+            <label key={m.userId} title={m.email}>
               <input
                 type="checkbox"
                 checked={to.includes(m.userId)}
@@ -95,7 +112,7 @@ function Say(props: {
                   setTo(e.target.checked ? [...to, m.userId] : to.filter((x) => x !== m.userId))
                 }
               />{' '}
-              {m.email}
+              {shortName(m.email)}
             </label>
           ))}
         </fieldset>
@@ -140,6 +157,10 @@ export default function Threads(props: {
   const [note, setNote] = useState('');
   /** The threads this person has a reply written to and not yet sent. */
   const [drafts, setDrafts] = useState<string[]>([]);
+  /** The threads whose reply form is open: closed behind a Reply button until asked for. */
+  const [replying, setReplying] = useState<string[]>([]);
+  const visible = useReviewShown('comments');
+  const focused = useReviewFocus();
   /** The thread the address names (?thread=), as an email's link does. */
   const [named, setNamed] = useState<string | null>(null);
   const [resolvedOpen, setResolvedOpen] = useState(false);
@@ -273,6 +294,41 @@ export default function Threads(props: {
   // A thread someone else resolves while this person is part-way through a reply to it stays
   // where it is until the reply is sent or rubbed out. Moved among the resolved ones, its
   // form would go, and what was written in it would go too, without a word.
+  /** A thread whose Reply button gets the keyboard back once its form has gone. */
+  const giveBack = useRef<string | null>(null);
+  /** Put a reply form away, and give the keyboard back to its Reply button when it held it. */
+  const closeReply = (id: string, held?: boolean) => {
+    const inForm = held ?? !!document.activeElement?.closest(`#thread-${CSS.escape(id)} form`);
+    setReplying((now) => now.filter((x) => x !== id));
+    setDrafts((now) => now.filter((x) => x !== id));
+    // Given back once the form has gone and the Reply button is drawn again (an effect below).
+    if (inForm) giveBack.current = id;
+  };
+  useEffect(() => {
+    const id = giveBack.current;
+    if (id === null || replying.includes(id) || drafts.includes(id)) return;
+    giveBack.current = null;
+    (
+      section.current?.querySelector<HTMLElement>(`[data-reply="${CSS.escape(id)}"]`) ??
+      heading.current
+    )?.focus();
+  }, [replying, drafts]);
+  // A resolved thread the workspace points at is shown among the resolved ones.
+  useEffect(() => {
+    if (focused && threads?.some((t) => t.id === focused && t.status === 'resolved'))
+      setResolvedOpen(true);
+  }, [focused, threads]);
+  // Comment on a selection (the floating menu, or the editor): the form opens on those words.
+  useReviewRequest((req) => {
+    if (req.action !== 'comment' || !canComment) return;
+    const given = req.selection;
+    const picked =
+      given && given.fileId === fileId && given.words
+        ? { from: given.from, to: given.to, words: given.words }
+        : props.selection();
+    setStarting(picked);
+    setNote(picked ? '' : 'Select the text the comment is about first.');
+  });
   const held = (t: Thread) =>
     t.status === 'resolved' && (drafts.includes(t.id) || editing?.thread === t.id);
   const one = (t: Thread) => (
@@ -280,7 +336,8 @@ export default function Threads(props: {
       <article
         id={`thread-${t.id}`}
         aria-label={`Thread on “${short(t.excerpt, 40)}”`}
-        aria-current={t.id === named ? 'true' : undefined}
+        data-review-id={t.id}
+        aria-current={t.id === named || t.id === focused ? 'true' : undefined}
         className={cardClass('comment')}
       >
         <CardKindMark kind="comment" />
@@ -300,10 +357,14 @@ export default function Threads(props: {
         <ol>
           {t.comments.map((c) => (
             <li key={c.id}>
-              <strong>{c.author ?? 'Someone who has left'}</strong>{' '}
-              <time dateTime={c.createdAt}>{day(c.createdAt)}</time>
+              <Person email={c.author} /> <time dateTime={c.createdAt}>{day(c.createdAt)}</time>
               {c.editedAt && <span className="note"> (changed)</span>}
-              {c.mentions.length > 0 && <span className="note"> to {c.mentions.join(', ')}</span>}
+              {c.mentions.length > 0 && (
+                <span className="note" title={c.mentions.join(', ')}>
+                  {' '}
+                  to {c.mentions.map(shortName).join(', ')}
+                </span>
+              )}
               {editing?.comment === c.id ? (
                 <Say
                   label="Your comment"
@@ -331,7 +392,7 @@ export default function Threads(props: {
                   data-change={c.id}
                   onClick={() => setEditing({ thread: t.id, comment: c.id })}
                 >
-                  Change
+                  Edit
                 </button>
               )}
               {c.removable && removing !== c.id && (
@@ -437,23 +498,43 @@ export default function Threads(props: {
             )}
           </p>
         )}
-        {canComment && (t.status === 'open' || held(t)) && (
-          <Say
-            label={`Reply about “${short(t.excerpt, 40)}”`}
-            button="Reply"
-            members={members}
-            send={(body, mentions) => post(`${url}/${t.id}`, { body, mentions }, 'Reply sent.')}
-            onDraft={(written) =>
-              setDrafts((now) =>
-                written === now.includes(t.id)
-                  ? now
-                  : written
-                    ? [...now, t.id]
-                    : now.filter((id) => id !== t.id),
-              )
-            }
-          />
-        )}
+        {canComment &&
+          (t.status === 'open' || held(t)) &&
+          !replying.includes(t.id) &&
+          !drafts.includes(t.id) && (
+            <p className={cardActions}>
+              <button
+                type="button"
+                className={cardButton()}
+                data-reply={t.id}
+                onClick={() => setReplying((now) => [...now, t.id])}
+              >
+                Reply
+              </button>
+            </p>
+          )}
+        {canComment &&
+          (t.status === 'open' || held(t)) &&
+          (replying.includes(t.id) || drafts.includes(t.id)) && (
+            <Say
+              label={`Reply about “${short(t.excerpt, 40)}”`}
+              button="Reply"
+              members={members}
+              autoFocus={replying.includes(t.id)}
+              onCancel={() => closeReply(t.id)}
+              onSent={(held) => closeReply(t.id, held)}
+              send={(body, mentions) => post(`${url}/${t.id}`, { body, mentions }, 'Reply sent.')}
+              onDraft={(written) =>
+                setDrafts((now) =>
+                  written === now.includes(t.id)
+                    ? now
+                    : written
+                      ? [...now, t.id]
+                      : now.filter((id) => id !== t.id),
+                )
+              }
+            />
+          )}
       </article>
     </li>
   );
@@ -461,7 +542,13 @@ export default function Threads(props: {
   const resolved = threads?.filter((t) => t.status === 'resolved' && !held(t)) ?? [];
   useReviewCount('comments', threads ? open.length : null);
   return (
-    <section className="threads" id="comments" aria-label="Comments" ref={section}>
+    <section
+      className="threads"
+      id="comments"
+      aria-label="Comments"
+      ref={section}
+      hidden={!visible}
+    >
       <h2 ref={heading} tabIndex={-1}>
         Comments
       </h2>

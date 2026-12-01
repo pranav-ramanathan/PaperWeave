@@ -4,32 +4,23 @@ import {
   can,
   importReport,
   listMembers,
-  listVersions,
   modelProcessing,
   openFile,
   paperMacros,
   paperProse,
   paperTextMacros,
-  sameFileIn,
 } from '@paperweave/server';
-import Link from '../../../../Go';
 import { notFound } from 'next/navigation';
 import { blobs, db, filesOf, forTitle, paperOf, requireUser } from '../../../../../lib/server';
-import { rootDir } from '@paperweave/latex';
-import BuildPane from './BuildPane';
 import FileEditor from './FileEditor';
-import Files, { FileName } from './Files';
-import Panes from './Panes';
-import { ThemeSwitch } from '../../../../../components/theme-switch';
-import { AppBar } from '../../../../../components/app-bar';
-import { KitProvider } from '../../../../../components/kit';
-import { buttonVariants } from '../../../../../components/ui/button';
-import { OverlayRoot } from '../../../../../components/ui/overlay-root';
-import { VersionMenu } from '../../../../../components/version-menu';
-import { switcherOf, versionsOn } from '../../../../../lib/versions';
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * One file of the paper, in the editor. The frame around it (the app bar, the file sidebar, the
+ * PDF and the drawer) is ../layout.tsx, which stays as the person goes from file to file; this
+ * page reads only what the editor of this file needs.
+ */
 async function FilePage({
   params,
   searchParams,
@@ -46,7 +37,6 @@ async function FilePage({
   );
   const loaded = await Promise.all([
     paperOf(user.id, id),
-    filesOf(user.id, id),
     openFile(db(), user.id, fileId),
     importReport(db(), user.id, id),
     paperMacros(db(), blobs(), user.id, id),
@@ -58,30 +48,10 @@ async function FilePage({
     if (err instanceof AppError && err.code !== 'permission_denied') notFound();
     throw err;
   });
-  const [project, files, file, report, macros, prose, words, members, canReview] = loaded;
+  const [project, file, report, macros, prose, words, members, canReview] = loaded;
   // A file ID from another paper must not open under this paper's address.
   if (file.projectId !== project.id) notFound();
-  // The version switcher, only with versions on: each entry leads to this file
-  // in that version when it has it (the same file by origin), else to that version's paper page.
-  let switcher: { choices: ReturnType<typeof switcherOf>; paper: string } | null = null;
-  if (versionsOn()) {
-    const [family, there] = await Promise.all([
-      listVersions(db(), user.id, id),
-      sameFileIn(db(), user.id, id, fileId),
-    ]);
-    const mainId = family[0]?.paper ?? id;
-    switcher = {
-      choices: switcherOf(mainId, family, id).map((c) => {
-        const file = there.get(c.id);
-        return { ...c, href: file ? `/projects/${c.id}/files/${file}` : `/projects/${c.id}` };
-      }),
-      paper: mainId,
-    };
-  }
-  const tree = files.map((f) => ({ id: f.id, path: f.path, readonly: f.readonly }));
-  // The menus (the version switcher) mount in the overlay root, inside <main>, where
-  // its rules and colours are; without it they would go to <body>, outside both.
-  const editor = (
+  return (
     <FileEditor
       key={fileId}
       projectId={id}
@@ -102,58 +72,6 @@ async function FilePage({
       user={user.email}
       syncUrl={process.env.SYNC_URL ?? 'ws://localhost:4100'}
     />
-  );
-  const pdf = (
-    <BuildPane
-      projectId={id}
-      canBuild={can(project.role, 'build.run')}
-      files={files.map((f) => ({ id: f.id, path: f.path, readonly: f.readonly }))}
-      rootDir={rootDir(report?.root ?? '')}
-    />
-  );
-  return (
-    <main className="editor" data-ui="next">
-      <KitProvider>
-        <OverlayRoot>
-          <a className="skip" href="#text">
-            Skip to the text
-          </a>
-          {/* The app bar holds the paper's name (the h1), the link to its page and the link to its
-              history, after the mark, the paper and the file being the way there. */}
-          <AppBar
-            home="/projects"
-            crumbs={[
-              { label: project.name, heading: true },
-              {
-                id: 'file',
-                label: <FileName projectId={id} fileId={fileId} files={tree} path={file.path} />,
-              },
-            ]}
-          >
-            <Link
-              prefetch={false}
-              href={`/projects/${id}`}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              Paper overview
-            </Link>
-            <Link
-              prefetch={false}
-              href={`/projects/${id}/history`}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              History
-            </Link>
-            {switcher && <VersionMenu choices={switcher.choices} page="" paper={switcher.paper} />}
-            <ThemeSwitch />
-          </AppBar>
-          <div className="workspace">
-            <Files projectId={id} fileId={fileId} files={tree} root={report?.root} />
-            <Panes text={editor} pdf={pdf} />
-          </div>
-        </OverlayRoot>
-      </KitProvider>
-    </main>
   );
 }
 

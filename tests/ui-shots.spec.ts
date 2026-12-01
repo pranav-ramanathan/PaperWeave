@@ -6,6 +6,9 @@
 //
 //   UI_SHOTS_DIR=/some/folder ./node_modules/.bin/playwright test -c playwright.ui-shots.config.ts
 //
+// UI_SHOTS_THEME=light|dark takes the pictures in that theme (the site's own choice, its cookie);
+// UI_SHOTS_UNMASKED=1 leaves the varying parts uncovered, for the pictures in docs/images.
+//
 // The same variables as for the end-to-end tests apply (services, TeX image). Each size is one
 // person with a paper of their own; pictures are named d-* (1440x900) and m-* (390x844).
 // What differs between two runs (the person's address, the time of day, the date) is covered by a
@@ -16,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../packages/server/src/archive';
 import { person, selectWord, showSource, signIn } from './e2e/helpers';
+import { importZip, openDrawer, paperId, showReview } from './e2e/review-kit';
 
 const OUT = process.env.UI_SHOTS_DIR;
 const VISUAL = '.editor .visual .ProseMirror';
@@ -134,12 +138,15 @@ function computedStyles(page: Page) {
 test.describe('screenshots', () => {
   test.skip(!OUT, 'UI_SHOTS_DIR names the folder the pictures go to');
   for (const size of SIZES) {
-    test(`the main pages at ${size.width}x${size.height}`, async ({ browser }) => {
+    test(`the main pages at ${size.width}x${size.height}`, async ({ browser, baseURL }) => {
       test.setTimeout(420_000);
       mkdirSync(OUT!, { recursive: true });
       // An address of digits only, and of the same length in every run (see `steady`): what
       // covers it is the same size. One person per size, with a number of its own.
       const { page } = await person(browser, `shots-${size.prefix}`);
+      const chosen = process.env.UI_SHOTS_THEME;
+      if (chosen === 'light' || chosen === 'dark')
+        await page.context().addCookies([{ name: 'pw_theme', value: chosen, url: baseURL! }]);
       const email = `shots-${size.prefix}-${Date.now()}@example.org`;
       await page.setViewportSize({ width: size.width, height: size.height });
 
@@ -163,7 +170,7 @@ test.describe('screenshots', () => {
           fullPage: full,
           animations: 'disabled',
           caret: 'hide',
-          mask: varying(page, email),
+          mask: process.env.UI_SHOTS_UNMASKED ? [] : varying(page, email),
           maskColor: '#ff00ff',
         });
         if (process.env.UI_SHOTS_TWICE && !full) {
@@ -173,7 +180,7 @@ test.describe('screenshots', () => {
             path: join(OUT!, `${file}.again.png`),
             animations: 'disabled',
             caret: 'hide',
-            mask: varying(page, email),
+            mask: process.env.UI_SHOTS_UNMASKED ? [] : varying(page, email),
             maskColor: '#ff00ff',
           });
         }
@@ -191,9 +198,16 @@ test.describe('screenshots', () => {
       await shot('sign-in');
       await signIn(page, email);
 
-      // The papers list, first visit.
+      // The papers list, first visit, and its `+ New Paper` menu.
       await expect(page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
       await shot('papers-empty');
+      await page
+        .getByRole('complementary', { name: 'Paper navigation' })
+        .getByRole('button', { name: /New Paper/ })
+        .click();
+      await expect(page.getByRole('menuitem', { name: 'Blank Article' })).toBeVisible();
+      await shot('papers-new-menu');
+      await page.keyboard.press('Escape');
 
       // One paper: two .tex files, a .bib and a CSV.
       const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-shots-')), 'Latency study.zip');
@@ -206,12 +220,15 @@ test.describe('screenshots', () => {
           { path: 'data/latency.csv', bytes: Buffer.from(CSV) },
         ]),
       );
-      await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-      await page.getByRole('button', { name: 'Import ZIP' }).click();
+      // `+ New Paper` > Upload Project: one paper opens in its editor. Its full page (files,
+      // data, revisions, checks) is its overview.
+      await importZip(page, zip);
+      const base = `/projects/${paperId(page)}`;
+      const paper = `${base}/overview`;
+      await page.goto(paper);
       await expect(page.getByRole('heading', { name: 'Data' })).toBeVisible();
-      const paper = page.url();
       await page.goto('/projects');
-      await expect(page.getByRole('link', { name: 'Latency study' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Latency study', exact: true })).toBeVisible();
       await both('papers-list');
 
       // The checks before submitting, with nothing built yet.
@@ -271,7 +288,8 @@ test.describe('screenshots', () => {
         )
         .toBe(true);
 
-      // A thread on one word and a proposal about another.
+      // A thread on one word and a proposal about another, in the Review drawer.
+      await showReview(page);
       const comments = page.getByRole('region', { name: 'Comments' });
       await selectWord(page, VISUAL, 'forty');
       await comments.getByRole('button', { name: 'Comment on the selected text' }).click();
@@ -295,6 +313,19 @@ test.describe('screenshots', () => {
       await shot('editor-visual-viewport');
       await page.getByRole('region', { name: 'Comments' }).scrollIntoViewIfNeeded();
       await shot('editor-review');
+      // Review's Comments list alone, then the Assistant's side of the drawer.
+      await showReview(page, 'Comments');
+      await shot('editor-review-comments');
+      await showReview(page, 'All');
+      await openDrawer(page, 'assistant');
+      await expect(page.getByRole('region', { name: 'Manuscript assistant' })).toBeVisible();
+      await shot('editor-assistant');
+      await openDrawer(page, 'review');
+      // The menu over a selection.
+      await selectWord(page, VISUAL, 'daily');
+      await expect(page.getByRole('toolbar', { name: 'Selection actions' })).toBeVisible();
+      await shot('selection-menu');
+      await page.keyboard.press('Escape');
 
       // The insert dialogs and the menu at the caret.
       const word = await page.evaluate((sel) => {
@@ -386,19 +417,19 @@ test.describe('screenshots', () => {
         .first()
         .getAttribute('href');
       const fileId = intro!.split('/files/')[1]!.split(/[/?#]/)[0];
-      await page.goto(`${paper}/files/${fileId}/rename?to=sections/background.tex`);
+      await page.goto(`${base}/files/${fileId}/rename?to=sections/background.tex`);
       await expect(page.getByRole('heading', { name: /^Rename / })).toBeVisible();
       await both('file-rename');
-      await page.goto(`${paper}/files/${fileId}/delete`);
+      await page.goto(`${base}/files/${fileId}/delete`);
       await expect(page.getByRole('heading', { name: /^Delete / })).toBeVisible();
       await both('file-delete');
-      await page.goto(`${paper}/labels/rename?from=sec:results&to=sec:findings`);
+      await page.goto(`${base}/labels/rename?from=sec:results&to=sec:findings`);
       await expect(page.getByRole('heading', { name: /^Rename / })).toBeVisible();
       await both('label-rename');
-      await page.goto(`${paper}/owner`);
+      await page.goto(`${base}/owner`);
       await expect(page.getByRole('heading', { name: /^Hand / })).toBeVisible();
       await shot('owner');
-      await page.goto(`${paper}/delete`);
+      await page.goto(`${base}/delete`);
       await expect(page.getByRole('heading', { name: /^Delete “/ })).toBeVisible();
       await shot('paper-delete');
 
@@ -409,7 +440,7 @@ test.describe('screenshots', () => {
 
       // The papers list with the paper in it, last: after the pages that changed it.
       await page.goto('/projects');
-      await expect(page.getByRole('link', { name: 'Latency study' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Latency study', exact: true })).toBeVisible();
       await shot('papers-list-after');
     });
   }

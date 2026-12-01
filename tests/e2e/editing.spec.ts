@@ -5,7 +5,17 @@ import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { readZip, writeZip } from '../../packages/server/src/archive';
-import { audit, emailedLink, person, run, showSource, showVisual, signIn } from './helpers';
+import {
+  audit,
+  emailedLink,
+  joinPaper,
+  person,
+  run,
+  showSource,
+  showVisual,
+  signIn,
+} from './helpers';
+import { importZip, openOverview } from './start';
 
 const FIXTURE = join(import.meta.dirname, '../../fixtures/ieee-multifile');
 
@@ -44,8 +54,7 @@ test('two people edit a file together, a reviewer reads along, and offline edits
 
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(owner.page, zip);
   await expect(owner.page.getByRole('heading', { name: `Live ${run}` })).toBeVisible();
   for (const [who, role] of [
     [editor, 'editor'],
@@ -57,7 +66,7 @@ test('two people edit a file together, a reviewer reads along, and offline edits
     await expect(owner.page.getByRole('status')).toContainText(who.email);
     await who.page.goto(await emailedLink(who.email, '/invitations/'));
     await signIn(who.page, who.email);
-    await who.page.getByRole('button', { name: 'Join this paper' }).click();
+    await joinPaper(who.page);
     await expect(
       who.page.getByText(`You are ${role === 'editor' ? 'an' : 'a'} ${role}`),
     ).toBeVisible();
@@ -101,7 +110,7 @@ test('two people edit a file together, a reviewer reads along, and offline edits
   await expect(source(editor.page)).toContainText('% written offline');
 
   // The download holds the edited file, and every other file exactly as uploaded.
-  await owner.page.getByRole('link', { name: 'Paper overview' }).click();
+  await openOverview(owner.page);
   const [download] = await Promise.all([
     owner.page.waitForEvent('download'),
     owner.page.getByRole('link', { name: 'Download ZIP' }).click(),
@@ -126,8 +135,7 @@ test('the source view shows invisible characters and Backspace removes one', asy
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(status(page)).toHaveText('All edits saved.');
   await showSource(page);
@@ -180,8 +188,7 @@ test('a file opens in the view its person last chose', async ({ browser }) => {
   );
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.waitForURL(/\/projects\/[0-9a-f-]{36}/);
   const paper = page.url();
   const open = async (name: string) => {
@@ -235,11 +242,87 @@ test('a file opens in the view its person last chose', async ({ browser }) => {
   const other = await person(browser, 'view-other');
   await other.page.goto('/sign-in');
   await signIn(other.page, other.email);
-  await other.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await other.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(other.page, zip);
   await other.page.waitForURL(/\/projects\/[0-9a-f-]{36}/);
   await other.page.getByRole('link', { name: 'main.tex', exact: true }).first().click();
   await expect(
     other.page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Visual' }),
   ).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the source view completes citation keys, labels and environments', async ({ browser }) => {
+  const owner = await person(browser, 'complete-owner');
+  const page = owner.page;
+  const main = [
+    '\\documentclass{article}',
+    '\\begin{document}',
+    '\\section{Intro}\\label{sec:intro}',
+    'Words.',
+    '',
+    '\\bibliographystyle{plain}',
+    '\\bibliography{refs}',
+    '\\end{document}',
+    '',
+  ].join('\n');
+  const bib =
+    '@book{knuth1984,\n  author = {Donald E. Knuth},\n  title = {The TeXbook},\n  year = {1984}\n}\n';
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Complete ${run}.zip`);
+  writeFileSync(
+    zip,
+    await writeZip([
+      { path: 'main.tex', bytes: Buffer.from(main) },
+      { path: 'refs.bib', bytes: Buffer.from(bib) },
+    ]),
+  );
+  await page.goto('/sign-in');
+  await signIn(page, owner.email);
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await expect(status(page)).toHaveText('All edits saved.');
+  await showSource(page);
+  await expect(source(page)).toContainText('Words.');
+  /** The file as the editor holds it, line by line (it is short: every line is drawn). */
+  const lines = () =>
+    page
+      .locator('.editor .cm-line')
+      .evaluateAll((ls) => ls.map((l) => l.textContent ?? '').join('\n'));
+  const list = page.locator('.cm-tooltip-autocomplete');
+  /**
+   * Take the option chosen in the list with Enter. CodeMirror ignores Enter for its first 75 ms
+   * on screen (its interactionDelay, so that a key already on its way is not taken as a choice):
+   * no person is that quick, and the test waits as long.
+   */
+  const choose = async (option: RegExp) => {
+    await expect(list.getByRole('option', { name: option, selected: true })).toBeVisible();
+    await page.waitForTimeout(150);
+    await page.keyboard.press('Enter');
+  };
+
+  // After `\cite{`, the keys of the bibliography; Enter takes the one chosen.
+  await source(page).click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' See \\cite{');
+  await choose(/knuth1984/);
+  await expect.poll(lines).toContain('Words. See \\cite{knuth1984}');
+  await page.keyboard.press('End');
+
+  // After `\ref{`, the labels of the paper.
+  await page.keyboard.type(' and \\ref{');
+  await choose(/sec:intro/);
+  await expect.poll(lines).toContain('Words. See \\cite{knuth1984} and \\ref{sec:intro}');
+  await page.keyboard.press('End');
+
+  // After `\begin{`, the environments; the one chosen is closed with its `\end`, and the caret
+  // waits inside it.
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('\\begin{itemiz');
+  await choose(/^itemize/);
+  await page.keyboard.type('First');
+  await expect
+    .poll(lines)
+    .toContain('and \\ref{sec:intro}\n\\begin{itemize}\n\tFirst\n\\end{itemize}\n');
+  await expect(list).toHaveCount(0);
+  await expect(status(page)).toHaveText('All edits saved.');
 });

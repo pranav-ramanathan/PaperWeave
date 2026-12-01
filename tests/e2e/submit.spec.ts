@@ -15,6 +15,9 @@ import {
   showSource,
   signIn,
   typingSaved,
+  importPaper,
+  toOverview,
+  EDITOR,
 } from './helpers';
 
 const MAIN = [
@@ -35,8 +38,9 @@ test('a paper is checked before submitting, put right, and downloaded as one rev
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   await page.getByRole('link', { name: 'Check before submitting' }).click();
   await expect(
     page.getByRole('heading', { name: /^Check Submit .* before submitting$/ }),
@@ -123,8 +127,9 @@ test('a paper with a hand-written bibliography is ready once built, and offers i
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   await page.getByRole('link', { name: 'Check before submitting' }).click();
   const ready = page.getByText('Nothing stands in the way.');
   const again = page.getByRole('button', { name: 'Build the paper and check again' });
@@ -152,8 +157,9 @@ test('warnings with one cause are one line, with every place', async ({ browser 
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   await page.getByRole('link', { name: 'Check before submitting' }).click();
   const ready = page.getByText('Nothing stands in the way.');
   const again = page.getByRole('button', { name: 'Build the paper and check again' });
@@ -185,12 +191,11 @@ test('downloads are named after the paper, with its letters, and the PDF too', a
   const importAs = async (name: string) => {
     const bytes = Buffer.from(await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
     await page.goto('/projects');
-    await page
-      .getByLabel('Or import a ZIP of a LaTeX project')
-      .setInputFiles({ name: `${name}.zip`, mimeType: 'application/zip', buffer: bytes });
-    await page.getByRole('button', { name: 'Import ZIP' }).click();
-    await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+    await importPaper(page, { name: `${name}.zip`, mimeType: 'application/zip', buffer: bytes });
+    await expect(page).toHaveURL(EDITOR);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+    // Its downloads and checks are on its overview.
+    await toOverview(page);
   };
   /**
    * What the link saves as: the name in the header (filename* read back, and the plain one for
@@ -273,8 +278,9 @@ test('a ready paper with a cover letter offers a ZIP of only the files it uses, 
   writeFileSync(zip, await writeZip(files));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importPaper(page, zip);
+  // A paper of one archive opens in its editor; this test starts on its overview.
+  await toOverview(page);
   await page.getByRole('link', { name: 'Check before submitting' }).click();
   const ready = page.getByText('Nothing stands in the way.');
   const again = page.getByRole('button', { name: 'Build the paper and check again' });

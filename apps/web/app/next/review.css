@@ -11,8 +11,10 @@
 
 /* ===== T22: the frame ===== */
 @media (max-width: 59.99rem) {
-  /* Under the text, across the column: the section's gutter is not the panel's. */
-  .review {
+  /* Under the text, across the column: the section's gutter is not the panel's. Only there: in
+     the workspace's drawer (components/workspace-shell.tsx) there is no gutter to undo, and the
+     negative margin made the page 12 px wider than the window at 320 px and 200 % zoom. */
+  section[aria-label^='Editor for'] > .review {
     margin-inline: -0.75rem;
   }
 }
@@ -102,6 +104,14 @@
   padding-top: 0.75rem;
   border-top: 1px solid var(--border);
 }
+/* The filter shows one list (data-shown on the panel, the others are [hidden]): no rule above it. */
+.review > section[hidden] {
+  display: none;
+}
+.review:not([data-shown='all']) > section {
+  padding-top: 0;
+  border-top: 0;
+}
 .review > section > h2 {
   margin: 0;
   font-family: var(--font-heading);
@@ -147,19 +157,21 @@
   margin-top: 0.5rem;
 }
 
-/* Beside the text. The section of the text is a grid of the text and the panel, and its own
-   children keep to the first of the two. */
+/* Beside the text, on a page without the workspace's drawer (the panel is put in the drawer
+   where there is one, FileEditor.tsx). The section of the text is a grid of the text and the
+   panel, and its own children keep to the first of the two. Only while the panel is in it: a
+   second, empty column would take 14 to 20rem from the text and its toolbar. */
 @media (min-width: 85rem) {
-  .workspace section[aria-label^='Editor for'] {
+  .workspace section[aria-label^='Editor for']:has(> .review) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(14rem, 20rem);
     align-content: start;
   }
-  .workspace section[aria-label^='Editor for'] > :not(.review) {
+  .workspace section[aria-label^='Editor for']:has(> .review) > :not(.review) {
     grid-column: 1;
     min-width: 0;
   }
-  .workspace section[aria-label^='Editor for'] > .review {
+  .workspace section[aria-label^='Editor for']:has(> .review) > .review {
     grid-column: 2;
     grid-row: 1 / span 8;
     align-self: start;
@@ -169,7 +181,7 @@
 }
 /* And when the window is tall enough for each pane to scroll by itself, the panel does too. */
 @media (min-width: 85rem) and (min-height: 37.5rem) {
-  .workspace section[aria-label^='Editor for'] > .review {
+  .workspace section[aria-label^='Editor for']:has(> .review) > .review {
     position: sticky;
     top: 0;
     height: calc(100dvh - 4.5rem);
@@ -177,15 +189,25 @@
     overscroll-behavior: contain;
   }
   /* The text's own row takes what the bar, the toolbar and the notice leave. */
-  .workspace section[aria-label^='Editor for'] {
+  .workspace section[aria-label^='Editor for']:has(> .review) {
     grid-template-rows: auto auto auto 1fr;
   }
-  .workspace section[aria-label^='Editor for'] > #text {
+  .workspace section[aria-label^='Editor for']:has(> .review) > #text {
     grid-row: 4;
   }
 }
 
 /* ===== T23: the cards ===== */
+/* A person: the initials in a round mark and the short name (review-card.tsx); the whole address
+   is in the tooltip. Never wider than the card. */
+.review-person {
+  max-width: 100%;
+  color: var(--foreground);
+  font-weight: 600;
+}
+.review-person > strong {
+  min-width: 0;
+}
 .review-card {
   position: relative;
   list-style: none;

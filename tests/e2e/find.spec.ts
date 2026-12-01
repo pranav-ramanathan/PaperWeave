@@ -8,7 +8,9 @@ import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
 import {
   audit,
+  clickAfter,
   emailedLink,
+  joinPaper,
   person,
   run,
   showSource,
@@ -16,6 +18,7 @@ import {
   signIn,
   typingSaved,
 } from './helpers';
+import { importZip, openOverview } from './start';
 
 const LINES = 400;
 const COLOUR = [100, 200, 300];
@@ -44,22 +47,21 @@ async function importLong(page: Page, who: string) {
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(longFile()) }]));
   await page.goto('/sign-in');
   await signIn(page, `${who}-${run}@example.org`);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await showSource(page);
   await expect(source(page)).toContainText('needle-near');
 }
 
 async function invite(owner: Page, who: { page: Page; email: string }, role: string) {
-  await owner.getByRole('link', { name: 'Paper overview' }).click();
+  await openOverview(owner);
   await owner.getByLabel('Their email address').fill(who.email);
   await owner.getByLabel('Their role').selectOption(role);
   await owner.getByRole('button', { name: 'Send invitation' }).click();
   await expect(owner.getByRole('status')).toContainText(who.email);
   await who.page.goto(await emailedLink(who.email, '/invitations/'));
   await signIn(who.page, who.email);
-  await who.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(who.page);
   await who.page.getByRole('link', { name: 'main.tex' }).first().click();
   await showSource(who.page);
   await expect(source(who.page)).toContainText('needle-near');
@@ -195,9 +197,84 @@ test('the button, Escape and the audit', async ({ browser }) => {
     .poll(() => page.evaluate(() => !!document.activeElement?.closest('.cm-content')))
     .toBe(true);
 
+  // The visual view has its own find bar now, from the same button and key, and no source panel.
   await showVisual(page);
-  await expect(page.getByRole('button', { name: 'Find and replace' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Find and replace' })).toHaveCount(1);
   await page.locator('.editor .visual .ProseMirror').click();
   await page.keyboard.press('ControlOrMeta+f');
+  await expect(page.getByRole('search', { name: 'Find and replace in the text' })).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
+});
+
+test('find and replace in the visual view', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const { page, email } = await person(browser, 'find-visual');
+  const main = [
+    '\\documentclass{article}',
+    '\\begin{document}',
+    'The colour of the sky.',
+    '',
+    'The Colour of the sea, and the colour of sand.',
+    '\\end{document}',
+    '',
+  ].join('\n');
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Find visual ${run}.zip`);
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  const visual = page.locator('.editor .visual .ProseMirror');
+  await expect(visual).toContainText('colour of sand.');
+  await clickAfter(page, '.editor .visual .ProseMirror', 'sky.');
+
+  // Mod-f opens the bar, on its Find field.
+  await page.keyboard.press('ControlOrMeta+f');
+  const bar = page.getByRole('search', { name: 'Find and replace in the text' });
+  await expect(bar).toBeVisible();
+  const field = bar.getByRole('searchbox', { name: 'Find' });
+  await expect(field).toBeFocused();
+  await page.keyboard.type('colour');
+  await expect(bar).toContainText('of 3');
+  // Enter goes on to the next, and round; Shift+Enter back.
+  await page.keyboard.press('Enter');
+  const at = async () => Number(/(\d+) of 3/.exec((await bar.textContent()) ?? '')?.[1]);
+  const first = await at();
+  await page.keyboard.press('Enter');
+  await expect.poll(at).toBe((first % 3) + 1);
+  await page.keyboard.press('Shift+Enter');
+  await expect.poll(at).toBe(first);
+  // Match case leaves out "Colour".
+  await bar.getByRole('checkbox', { name: 'Match case' }).check();
+  await expect(bar).toContainText('of 2');
+  await bar.getByRole('checkbox', { name: 'Match case' }).uncheck();
+  await expect(bar).toContainText('of 3');
+  await audit(page, 'the find bar of the visual view');
+
+  // LaTeX is not put in from here: said so, and nothing changes.
+  const replacement = bar.getByRole('textbox', { name: 'Replace' });
+  await replacement.fill('\\emph{hue}');
+  await bar.getByRole('button', { name: 'Replace all' }).click();
+  await expect(bar).toContainText('Replace with plain words here.');
+  await expect(visual).toContainText('The colour of the sky.');
+
+  // Plain words: every match is replaced, for the file.
+  await replacement.fill('color');
+  await bar.getByRole('button', { name: 'Replace all' }).click();
+  await expect(bar).toContainText('Replaced 3.');
+  await expect(bar).toContainText('No matches');
+  await expect(visual).not.toContainText(/colour/i);
+
+  // Escape puts the bar away and gives the keyboard back to the text. (Replace all is disabled
+  // once nothing matches, which drops the keyboard: the field is focused again first.)
+  await field.focus();
+  await page.keyboard.press('Escape');
+  await expect(bar).toBeHidden();
+  await expect(visual).toBeFocused();
+  await expect(page.getByRole('region', { name: /^Editor for/ }).getByRole('status')).toHaveText(
+    'All edits saved.',
+  );
+  await showSource(page);
+  await expect(source(page)).toContainText('The color of the sky.');
+  await expect(source(page)).toContainText('The color of the sea, and the color of sand.');
 });

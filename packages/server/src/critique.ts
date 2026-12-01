@@ -24,6 +24,8 @@ const MODEL = 'claude-opus-5-5';
 export const REVIEWS_PER_HOUR = 30;
 /** The most that is sent in one request: a few paragraphs. */
 export const MAX_PASSAGE = 6000;
+/** The longest optional author instruction sent with a review request. */
+export const MAX_INSTRUCTION = 500;
 
 const Review = z.object({
   suggestions: z.array(
@@ -50,6 +52,7 @@ export type Review = z.infer<typeof Review>;
 export type Ask = (request: {
   passage: string;
   glossary: string[];
+  instruction?: string;
 }) => Promise<{ review: Review; model: string }>;
 
 const SYSTEM = `You review a passage of a scientific paper, written in LaTeX, for its authors.
@@ -65,7 +68,7 @@ A question is for when the passage does not give you enough to judge: a claim wi
 Write reasons and questions plainly, for a researcher who knows the field. If the passage is fine, return empty lists. The paper's own terms are listed with the passage; treat them as correct.`;
 
 /** Ask Claude. Used unless a test supplies its own `ask`. */
-const askClaude: Ask = async ({ passage, glossary }) => {
+const askClaude: Ask = async ({ passage, glossary, instruction }) => {
   const client = new Anthropic();
   const response = await client.beta.messages
     .parse({
@@ -79,7 +82,7 @@ const askClaude: Ask = async ({ passage, glossary }) => {
       messages: [
         {
           role: 'user',
-          content: `${glossary.length ? `The paper's own terms: ${glossary.join(', ')}\n\n` : ''}The passage:\n\n${passage}`,
+          content: `${instruction ? `Author instruction: ${instruction}\n\n` : ''}${glossary.length ? `The paper's own terms: ${glossary.join(', ')}\n\n` : ''}The passage:\n\n${passage}`,
         },
       ],
     })
@@ -113,7 +116,7 @@ export async function reviewPassage(
   userId: string,
   projectId: string,
   fileId: string,
-  input: { from: unknown; to: unknown },
+  input: { from: unknown; to: unknown; instruction?: unknown },
   opts: { ask?: Ask; provider?: string; perHour?: number } = {},
 ): Promise<{ proposed: number; asked: number; left: number }> {
   await authorize(pool, userId, id(projectId), 'proposal.create');
@@ -133,6 +136,14 @@ export async function reviewPassage(
     );
   if (!opts.ask && (opts.provider ?? process.env.MODEL_PROVIDER) !== 'anthropic')
     throw new AppError('unavailable', 'Reviews by a model are not set up.');
+
+  let instruction: string | undefined;
+  if (input.instruction !== undefined && input.instruction !== null) {
+    if (typeof input.instruction !== 'string')
+      throw new AppError('invalid_input', 'Review instruction must be text.');
+    const trimmed = input.instruction.trim().slice(0, MAX_INSTRUCTION);
+    if (trimmed) instruction = trimmed;
+  }
 
   const place = (v: unknown) => {
     if (!(v instanceof Uint8Array) || !v.length || v.length > 100)
@@ -181,7 +192,11 @@ export async function reviewPassage(
     projectId,
     userId,
   ]);
-  const { review, model } = await (opts.ask ?? askClaude)({ passage, glossary: paper.glossary });
+  const { review, model } = await (opts.ask ?? askClaude)({
+    passage,
+    glossary: paper.glossary,
+    ...(instruction ? { instruction } : {}),
+  });
   const answer = Review.parse(review);
   /** Where a quote stands in the file, if it is in the passage exactly once. */
   const quoted = (quote: string) => {

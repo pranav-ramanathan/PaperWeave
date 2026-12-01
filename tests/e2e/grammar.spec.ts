@@ -9,6 +9,7 @@ import { writeZip } from '../../packages/server/src/archive';
 import { connect } from '../../packages/server/src/db';
 import { pdfText } from '../../packages/server/src/pdftext';
 import { emailedLink, person, run, showSource, showVisual, signIn } from './helpers';
+import { importZip, paperId, showReview } from './review-kit';
 
 const MAIN = [
   '\\documentclass{article}',
@@ -41,6 +42,17 @@ const counts = (page: Page) =>
 const VISUAL = '.editor .visual .ProseMirror';
 const panel = (page: Page) => page.getByRole('region', { name: 'Spelling and grammar' });
 const finding = (page: Page, name: string | RegExp) => panel(page).getByRole('article', { name });
+/** Import a ZIP from the papers page and go to the paper's overview, as the old import did. */
+async function importToOverview(page: Page, zip: string) {
+  await importZip(page, zip);
+  await page.goto(`/projects/${paperId(page)}/overview`);
+}
+/** Open main.tex in the editor with the Review drawer showing (findings are listed there). */
+async function openMain(page: Page) {
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await page.waitForURL(/\/files\/[0-9a-f-]{36}/);
+  await showReview(page);
+}
 
 test('findings are shown in the prose, taken up, silenced, and proposed by a reviewer', async ({
   browser,
@@ -52,8 +64,7 @@ test('findings are shown in the prose, taken up, silenced, and proposed by a rev
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importToOverview(owner.page, zip);
   await expect(owner.page.getByRole('heading', { name: 'Language' })).toBeVisible();
   const paper = owner.page.url();
   await owner.page.getByLabel('Their email address').fill(reviewer.email);
@@ -63,10 +74,10 @@ test('findings are shown in the prose, taken up, silenced, and proposed by a rev
   await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
   await signIn(reviewer.page, reviewer.email);
   await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
-  await expect(reviewer.page.getByText('You are a reviewer')).toBeVisible();
+  await reviewer.page.waitForURL(/\/files\/[0-9a-f-]{36}/);
 
   // The reviewer reads the findings and can only propose: the paper does not change.
-  await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openMain(reviewer.page);
   await expect(finding(reviewer.page, 'Spelling: “sentense”')).toBeVisible({ timeout: 30_000 });
   const proposedCount = counts(reviewer.page);
   await finding(reviewer.page, 'Spelling: “sentense”')
@@ -82,7 +93,7 @@ test('findings are shown in the prose, taken up, silenced, and proposed by a rev
   await expect(reviewer.page.locator(VISUAL)).toContainText('The sentense is short.');
 
   // The owner sees the findings marked in the text. Nothing is found in the code.
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openMain(owner.page);
   await expect(finding(owner.page, 'Spelling: “sentense”')).toBeVisible({ timeout: 30_000 });
   await expect(owner.page.locator(`${VISUAL} .finding-mark`)).toHaveText([
     'sentense',
@@ -104,13 +115,13 @@ test('findings are shown in the prose, taken up, silenced, and proposed by a rev
   // A name is made one of the paper's own words; a rule is switched off for the paper.
   const wordCount = counts(owner.page);
   await finding(owner.page, 'Spelling: “Weavely”')
-    .getByRole('button', { name: 'It is a word of this paper' })
+    .getByRole('button', { name: 'Add to dictionary' })
     .click();
   expect((await wordCount).ok()).toBe(true);
   await expect(finding(owner.page, 'Spelling: “Weavely”')).toHaveCount(0);
   const ruleCount = counts(owner.page);
   await finding(owner.page, /“We we”/)
-    .getByRole('button', { name: 'Do not check this in this paper' })
+    .getByRole('button', { name: 'Ignore rule' })
     .click();
   expect((await ruleCount).ok()).toBe(true);
   await expect(panel(owner.page).getByText('Nothing found in this file.')).toBeVisible({
@@ -137,7 +148,7 @@ test('findings are shown in the prose, taken up, silenced, and proposed by a rev
   await owner.page.getByRole('checkbox', { name: 'ENGLISH_WORD_REPEAT_RULE' }).uncheck();
   await owner.page.getByRole('button', { name: 'Save language settings' }).click();
   await expect(owner.page.getByRole('status')).toHaveText('Language settings saved.');
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openMain(owner.page);
   await expect(finding(owner.page, 'Spelling: “colour”')).toBeVisible({ timeout: 30_000 });
   await expect(finding(owner.page, /“We we”/)).toBeVisible();
 });
@@ -151,8 +162,7 @@ test('a paper page left open does not undo words and rules chosen in the editor'
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importToOverview(owner.page, zip);
   await expect(owner.page.getByRole('heading', { name: 'Language' })).toBeVisible();
   const paper = owner.page.url();
   const words = owner.page.getByLabel(/The paper.s own words/);
@@ -162,17 +172,17 @@ test('a paper page left open does not undo words and rules chosen in the editor'
   // The paper's page (A) stays open. In another tab (B) a name and a rule are dismissed.
   const b = await owner.page.context().newPage();
   await b.goto(paper);
-  await b.getByRole('link', { name: 'main.tex' }).first().click();
+  await openMain(b);
   await expect(finding(b, 'Spelling: “Weavely”')).toBeVisible({ timeout: 30_000 });
   const wordCount = counts(b);
   await finding(b, 'Spelling: “Weavely”')
-    .getByRole('button', { name: 'It is a word of this paper' })
+    .getByRole('button', { name: 'Add to dictionary' })
     .click();
   expect((await wordCount).ok()).toBe(true);
   await expect(finding(b, 'Spelling: “Weavely”')).toHaveCount(0);
   const ruleCount = counts(b);
   await finding(b, /“We we”/)
-    .getByRole('button', { name: 'Do not check this in this paper' })
+    .getByRole('button', { name: 'Ignore rule' })
     .click();
   expect((await ruleCount).ok()).toBe(true);
   await expect(finding(b, /“We we”/)).toHaveCount(0);
@@ -219,8 +229,7 @@ test('a suggestion is taken as LaTeX source, so the build keeps the rest of the 
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importToOverview(owner.page, zip);
   await expect(owner.page.getByRole('heading', { name: 'Language' })).toBeVisible();
 
   // Made to look like a misspelling, a finding over R\&D is not offered for the paper's words.
@@ -229,10 +238,10 @@ test('a suggestion is taken as LaTeX source, so the build keeps the rest of the 
     for (const f of found) f.kind = 'spelling';
     await r.fulfill({ json: found });
   });
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openMain(owner.page);
   const f = finding(owner.page, /“R\\&D R\\&D”/);
   await expect(f).toBeVisible({ timeout: 30_000 });
-  await expect(f.getByRole('button', { name: 'It is a word of this paper' })).toHaveCount(0);
+  await expect(f.getByRole('button', { name: 'Add to dictionary' })).toHaveCount(0);
   await expect(f.getByRole('button', { name: 'Change to “R\\&D”' })).toBeVisible();
   await owner.page.unroute(/\/projects\/[^/]+\/grammar\?file=/);
 
@@ -249,7 +258,7 @@ test('a suggestion is taken as LaTeX source, so the build keeps the rest of the 
   await expect(status).toHaveText('The PDF is up to date.', { timeout: 90_000 });
   const href = await owner.page
     .locator('.build')
-    .getByRole('link', { name: 'Open the PDF by itself' })
+    .getByRole('link', { name: 'Open PDF in new tab' })
     .getAttribute('href');
   // Read here, not with a tool the machine running the tests may not have.
   const text = pdfText(await (await owner.page.request.get(href!)).body());
@@ -265,10 +274,9 @@ test('a check that gets no answer says so and keeps the findings and their marks
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importToOverview(owner.page, zip);
   await expect(owner.page.getByRole('heading', { name: 'Language' })).toBeVisible();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openMain(owner.page);
   await expect(finding(owner.page, 'Spelling: “sentense”')).toBeVisible({ timeout: 30_000 });
   await expect(owner.page.locator(`${VISUAL} .finding-mark`)).toHaveCount(3);
 
@@ -308,18 +316,17 @@ test("a name with a TeX accent is made one of the paper's own words", async ({ b
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importToOverview(owner.page, zip);
   await expect(owner.page.getByRole('heading', { name: 'Language' })).toBeVisible();
   const paper = owner.page.url();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openMain(owner.page);
   const f = finding(owner.page, /“H\\"older”/);
   await expect(f).toBeVisible({ timeout: 30_000 });
   const added = counts(owner.page);
-  await f.getByRole('button', { name: 'It is a word of this paper' }).click();
+  await f.getByRole('button', { name: 'Add to dictionary' }).click();
   expect((await added).ok()).toBe(true);
   await expect(panel(owner.page)).toContainText(
-    "\u201cH\u00f6lder\u201d is now one of the paper's own words.",
+    'Added \u201cH\u00f6lder\u201d to this paper\u2019s dictionary.',
   );
   await expect(finding(owner.page, /H/)).toHaveCount(0);
   // A fresh check of the file, on opening it again, finds nothing either.
@@ -356,10 +363,9 @@ test("a paper's own word macro is read as the word it prints, so the panel finds
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importToOverview(owner.page, zip);
   await expect(owner.page.getByRole('heading', { name: 'Language' })).toBeVisible();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openMain(owner.page);
   await expect(finding(owner.page, /“is”/)).toBeVisible({ timeout: 30_000 });
   await expect(owner.page.locator(`${VISUAL} .finding-mark`)).toHaveText(['is']);
   // The macro itself is never marked, and nothing is made of the sentence after "\etc.".
@@ -385,10 +391,9 @@ test('a mistake in a caption and in a footnote is found and put right', async ({
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importToOverview(owner.page, zip);
   await expect(owner.page.getByRole('heading', { name: 'Language' })).toBeVisible();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openMain(owner.page);
 
   // The caption and the footnote are listed like the text; clicks only, no key is pressed.
   await expect(finding(owner.page, 'Spelling: “concurent”')).toBeVisible({ timeout: 30_000 });
@@ -438,8 +443,7 @@ test('a paper written in American English is checked as American from the start'
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importToOverview(owner.page, zip);
   await expect(owner.page.getByRole('heading', { name: 'Language' })).toBeVisible();
 
   // The report says what was chosen, and the Spelling setting shows it.
@@ -449,7 +453,7 @@ test('a paper written in American English is checked as American from the start'
   await expect(owner.page.getByRole('combobox', { name: 'Spelling', exact: true })).toHaveValue(
     'en-US',
   );
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openMain(owner.page);
   await expect(finding(owner.page, 'Spelling: “recieved”')).toBeVisible({ timeout: 30_000 });
   await expect(finding(owner.page, 'Spelling: “color”')).toHaveCount(0);
 });
@@ -480,10 +484,9 @@ test('comments and proposed changes come before a long list of findings', async 
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importToOverview(owner.page, zip);
   await expect(owner.page.getByRole('heading', { name: 'Language' })).toBeVisible();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openMain(owner.page);
   await expect(finding(owner.page, 'Spelling: “sentense”')).toBeVisible({ timeout: 30_000 });
   await expect(panel(owner.page).getByRole('article')).toHaveCount(12);
 
@@ -530,10 +533,9 @@ test('a word misspelt in three places is one line, and one press changes one pla
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importToOverview(owner.page, zip);
   await expect(owner.page.getByRole('heading', { name: 'Language' })).toBeVisible();
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await openMain(owner.page);
 
   // Two lines for four findings; every place is still underlined in the text.
   const word = finding(owner.page, 'Spelling: “measurment”');

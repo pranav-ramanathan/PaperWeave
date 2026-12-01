@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
 import { audit, person, run, showSource, signIn } from './helpers';
+import { compileAutomatically, importZip } from './start';
 
 const FIXTURE = join(import.meta.dirname, '../../fixtures/ieee-multifile');
 const VISUAL = '.editor .visual .ProseMirror';
@@ -29,8 +30,7 @@ test('numbers come from the compiled PDF and follow it when it changes', async (
   writeFileSync(zip, await writeZip(files));
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   // The paper's page counts its labels and finds nothing wrong with them.
   await expect(page.getByText('7 labels. Every reference points to one of them.')).toBeVisible();
   const paper = page.url();
@@ -55,7 +55,7 @@ test('numbers come from the compiled PDF and follow it when it changes', async (
   // Until then the old numbers are shown as old.
   await page.getByRole('link', { name: 'sections/intro.tex' }).click();
   await expect(reference(page, 'sec:method')).toHaveText('II');
-  await page.getByLabel('Compile automatically').uncheck();
+  await compileAutomatically(page, false);
   await showSource(page);
   await page.locator('.editor .cm-content').click();
   await page.keyboard.press('ControlOrMeta+Home');
@@ -67,7 +67,7 @@ test('numbers come from the compiled PDF and follow it when it changes', async (
   await expect(reference(page, 'sec:method')).toHaveText('II');
   await expect(reference(page, 'sec:method')).toHaveClass(/pw-stale/);
   await audit(page, 'a reference behind the text');
-  await page.getByRole('button', { name: 'Compile now' }).click();
+  await page.getByRole('button', { name: 'Recompile' }).click();
   await expect(reference(page, 'sec:method')).toHaveText('III', { timeout: 60_000 });
   await expect(reference(page, 'sec:method')).not.toHaveClass(/pw-stale/);
   await expect(reference(page, 'sec:results')).toHaveText('IV');

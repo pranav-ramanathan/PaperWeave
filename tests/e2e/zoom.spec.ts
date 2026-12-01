@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
 import { clickAfter, person, run, showSource, signIn, sticksOut } from './helpers';
+import { importZip, openDrawer, paperId } from './review-kit';
 
 const MAIN = [
   '\\documentclass{article}',
@@ -134,6 +135,17 @@ const lost = (page: Page) =>
       const box = el.getBoundingClientRect();
       if (box.width <= 3 || box.height <= 3 || s.visibility === 'hidden') continue;
       if (!(el.textContent ?? '').trim()) continue;
+      // PDF.js's text layer over a PDF page is not what is read: its glyphs are transparent
+      // (`.build .textLayer :is(span, br)` in functional.css), laid one by one over the canvas,
+      // which is what shows the page. Spaced or enlarged, they run past the page and are clipped,
+      // and nothing visible is lost. Skipped only while every glyph in it stays transparent.
+      if (
+        el.classList.contains('textLayer') &&
+        [...el.querySelectorAll('span')].every(
+          (g) => getComputedStyle(g).color === 'rgba(0, 0, 0, 0)',
+        )
+      )
+        continue;
       const wide = hides(s.overflowX) && el.scrollWidth > el.clientWidth + 1;
       const tall = hides(s.overflowY) && el.scrollHeight > el.clientHeight + 1;
       if (wide || tall)
@@ -209,10 +221,12 @@ async function tour(page: Page, email: string, look: (what: string) => Promise<v
       { path: 'img/pic.png', bytes: PICTURE },
     ]),
   );
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  // One paper imported opens in its editor; the paper page is now its overview.
+  await importZip(page, zip);
+  const base = `/projects/${paperId(page)}`;
+  const paper = `${base}/overview`;
+  await page.goto(paper);
   await expect(page.getByRole('heading', { name: 'Language' })).toBeVisible();
-  const paper = page.url();
   await look('paper');
   // Every part of the page that opens, opened.
   await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
@@ -231,10 +245,13 @@ async function tour(page: Page, email: string, look: (what: string) => Promise<v
     await row.getByRole('button', { name: 'Rename' }).click();
     await expect(page.getByRole('heading', { name: /^Rename .* to / })).toBeVisible();
     await look(`renaming ${file}, the page that shows what it would change`);
+    // The way back leads to the paper (its editor, now); the tour goes on from the overview.
     await page.getByRole('link', { name: 'Back to the paper' }).click();
+    await page.waitForURL(/\/files\/[0-9a-f-]{36}$/);
+    await page.goto(paper);
     await expect(page.getByRole('heading', { name: 'Language' })).toBeVisible();
   }
-  await page.goto(`${paper}/labels/rename?from=eq:mean&to=eq:average`);
+  await page.goto(`${base}/labels/rename?from=eq:mean&to=eq:average`);
   await expect(page.getByRole('heading', { name: /Rename/ })).toBeVisible();
   await look('renaming a label, the lines it would change');
   await page.goto(paper);
@@ -279,7 +296,7 @@ async function tour(page: Page, email: string, look: (what: string) => Promise<v
   await page.getByRole('link', { name: 'Changes since 1' }).click();
   await expect(page.getByRole('heading', { name: 'Revision 1 to revision 2' })).toBeVisible();
   await look('differences between revisions');
-  await page.goto(`${paper}/submit`);
+  await page.goto(`${base}/submit`);
   await expect(page.getByRole('heading', { name: /before submitting/ })).toBeVisible();
   await look('checks before submitting');
 
@@ -301,7 +318,13 @@ async function tour(page: Page, email: string, look: (what: string) => Promise<v
     ['Heading', 'Insert a heading'],
   ] as const) {
     await clickAfter(page, VISUAL, 'forty');
-    await edit.getByRole('button', { name: button, exact: true }).click();
+    // In a narrow window the tool may be under "More tools" at the end of the group.
+    const tool = edit.getByRole('button', { name: button, exact: true });
+    if (await tool.isVisible()) await tool.click();
+    else {
+      await edit.getByRole('button', { name: 'More tools' }).click();
+      await page.getByRole('menuitem', { name: new RegExp(`^${button}`) }).click();
+    }
     const box = page.getByRole('dialog', { name: window });
     await expect(box).toBeVisible();
     if (window === 'Insert an equation') {
@@ -338,6 +361,12 @@ async function tour(page: Page, email: string, look: (what: string) => Promise<v
   await expect(page.getByRole('dialog', { name: 'Edit formula' })).toBeVisible();
   await look('Edit formula');
   await page.keyboard.press('Escape');
+  // The drawer beside the text: Review, then the Assistant (AI is off: its privacy note).
+  await openDrawer(page, 'review');
+  await look('editor, Review drawer');
+  await openDrawer(page, 'assistant');
+  await look('editor, Assistant drawer');
+  await page.locator('[data-drawer-toggle="assistant"]').click();
   await showSource(page);
   await look('editor, source view');
 }

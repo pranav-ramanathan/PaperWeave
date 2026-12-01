@@ -185,7 +185,7 @@ export function RevisionsSection({
             </Link>
           )}{' '}
           {olderThan && (
-            <Link prefetch={false} href={`/projects/${id}#revisions`}>
+            <Link prefetch={false} href={`/projects/${id}/overview#revisions`}>
               Back to the newest
             </Link>
           )}

@@ -8,19 +8,36 @@ import { writeZip } from '../../packages/server/src/archive';
 import {
   audit,
   caretLine,
+  clickAfter,
   emailedLink,
+  joinPaper,
   ORIGIN,
   person,
   run,
   showSource,
+  showVisual,
   signIn,
   typingSaved,
 } from './helpers';
+import { compileAutomatically, importZip, openOverview } from './start';
 
 const FIXTURE = join(import.meta.dirname, '../../fixtures/ieee-multifile');
 const build = (page: Page) => page.locator('.build');
 const buildStatus = (page: Page) => build(page).getByRole('status');
 const source = (page: Page) => page.locator('.editor .cm-content');
+/**
+ * The diagnostics drawer of the PDF toolbar, opened from its badge once the badge counts what is
+ * wanted (`said`). Errors open the drawer by themselves; warnings and what is left open wait for
+ * the badge to be pressed.
+ */
+async function diagnostics(page: Page, said: RegExp = /./, timeout = 60_000) {
+  const badge = build(page).getByRole('button', { name: /^Build diagnostics:/ });
+  await expect(badge).toHaveAccessibleName(said, { timeout });
+  if ((await badge.getAttribute('aria-expanded')) !== 'true') await badge.click();
+  const drawer = build(page).getByRole('region', { name: 'Build diagnostics' });
+  await expect(drawer).toBeVisible();
+  return drawer;
+}
 
 /** A ZIP of the fixture, named for this run. */
 async function fixtureZip(name: string, under = '') {
@@ -54,8 +71,7 @@ test('the PDF builds by itself, a broken edit says where, and the last good PDF 
 
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(owner.page, zip);
   await owner.page.getByLabel('Their email address').fill(viewer.email);
   await owner.page.getByLabel('Their role').selectOption('viewer');
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
@@ -65,7 +81,7 @@ test('the PDF builds by itself, a broken edit says where, and the last good PDF 
   await owner.page.getByRole('link', { name: 'sections/intro.tex' }).click();
   await showSource(owner.page);
   await expect(buildStatus(owner.page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-  const frame = build(owner.page).getByRole('link', { name: 'Open the PDF by itself' });
+  const frame = build(owner.page).getByRole('link', { name: 'Open PDF in new tab' });
   const first = (await frame.getAttribute('href'))!;
   // The pages themselves are drawn in the pane.
   await expect(build(owner.page).getByRole('group', { name: /^Page 1 of/ })).toBeVisible();
@@ -81,10 +97,14 @@ test('the PDF builds by itself, a broken edit says where, and the last good PDF 
   await expect(build(owner.page).getByRole('list', { name: 'Build errors' })).toContainText(
     /sections\/intro\.tex:\d+ Undefined control sequence\./,
   );
-  await expect(build(owner.page)).toContainText('before the latest edits');
+  // The pane says in words that the PDF shown is from before the latest edits, and the PDF's own
+  // address, unchanged, shows the last good one stayed.
+  await expect(build(owner.page).locator('.pdf-older')).toHaveText(
+    /^Showing the PDF built at .+, before your latest edits\.$/,
+  );
   expect(await frame.getAttribute('href')).toBe(first);
   const log = await owner.page.request.get(
-    (await build(owner.page).getByRole('link', { name: 'Build log' }).getAttribute('href'))!,
+    (await build(owner.page).getByRole('link', { name: 'Logs' }).getAttribute('href'))!,
   );
   expect(await log.text()).toContain('Undefined control sequence');
 
@@ -97,11 +117,11 @@ test('the PDF builds by itself, a broken edit says where, and the last good PDF 
   // A viewer sees the PDF but cannot start a build, by button or by request.
   await viewer.page.goto(await emailedLink(viewer.email, '/invitations/'));
   await signIn(viewer.page, viewer.email);
-  await viewer.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(viewer.page);
   await viewer.page.getByRole('link', { name: 'sections/intro.tex' }).click();
   await expect(buildStatus(viewer.page)).toHaveText('The PDF is up to date.');
   await expect(build(viewer.page).getByRole('group', { name: /^Page 1 of/ })).toBeVisible();
-  await expect(build(viewer.page).getByRole('button', { name: 'Compile now' })).toHaveCount(0);
+  await expect(build(viewer.page).getByRole('button', { name: 'Recompile' })).not.toBeEnabled();
   const paper = viewer.page.url().split('/files/')[0];
   expect(
     (
@@ -126,10 +146,7 @@ test('an error in the build pane is a way to its file and line', async ({ browse
   const { page } = owner;
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await fixtureZip('Jump'));
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, await fixtureZip('Jump'));
   await page.getByRole('link', { name: 'sections/intro.tex' }).click();
   await showSource(page);
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
@@ -182,10 +199,7 @@ test('an environment left open in an input file is a way to its own line, not th
   const { page } = owner;
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await fixtureZip('Unclosed'));
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, await fixtureZip('Unclosed'));
   await page.getByRole('link', { name: 'sections/intro.tex' }).click();
   await showSource(page);
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
@@ -228,20 +242,21 @@ test('a citation to nothing is listed on a build that worked, and a broken .bib 
   const owner = await person(browser, 'build-warn');
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await fixtureZip('Warn'));
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(owner.page, await fixtureZip('Warn'));
   await owner.page.getByRole('link', { name: 'sections/intro.tex' }).click();
   await showSource(owner.page);
   await expect(buildStatus(owner.page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
   const warnings = build(owner.page).getByRole('list', { name: 'Build warnings' });
   await expect(warnings).toHaveCount(0);
+  await expect(
+    build(owner.page).getByRole('button', { name: 'Build diagnostics: 0 errors, 0 warnings' }),
+  ).toBeVisible();
 
   // A citation to nothing builds, and the pane says what will show as ?? in the PDF.
   await source(owner.page).click();
   await owner.page.keyboard.press('ControlOrMeta+End');
   await owner.page.keyboard.type('\\cite{nokey}');
+  await diagnostics(owner.page, /warning/);
   await expect(warnings).toContainText(
     /sections\/intro\.tex:\d+ Citation `nokey' on page \d+ undefined/,
     {
@@ -290,10 +305,7 @@ test('a bare & in a .bib names the reference and field, and the error opens the 
   const owner = await person(browser, 'build-bare');
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await fixtureZip('Bare'));
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(owner.page, await fixtureZip('Bare'));
   await owner.page.getByRole('link', { name: 'sections/intro.tex' }).click();
   await showSource(owner.page);
   await expect(buildStatus(owner.page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
@@ -375,8 +387,7 @@ test('a comma before and in a .bib is shown at that reference, and the error ope
       },
     ]),
   );
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex', exact: true }).click();
   await showSource(page);
   await expect(buildStatus(page)).toHaveText('The latest build failed.', { timeout: 60_000 });
@@ -400,10 +411,7 @@ test('the PDF is behind only when the paper has changed, and is built once for e
   const { page, email } = await person(browser, 'build-second');
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await fixtureZip('Second'));
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, await fixtureZip('Second'));
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
 
@@ -436,9 +444,9 @@ test('the PDF is behind only when the paper has changed, and is built once for e
   // Someone builds the PDF of an older revision, one saved between two builds. That is now the
   // newest build, and it is not of the paper as it stands: the pane builds the paper again.
   const other = await page.context().newPage();
-  const paper = page.url().split('/files/')[0];
-  const auto = build(page).getByRole('checkbox', { name: 'Compile automatically' });
-  await auto.uncheck();
+  // The paper's overview, where revisions are saved and files deleted.
+  const paper = `${page.url().split('/files/')[0]}/overview`;
+  await compileAutomatically(page, false);
   await source(page).click();
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('% one');
@@ -449,14 +457,16 @@ test('the PDF is behind only when the paper has changed, and is built once for e
   await expect(other.getByRole('status')).toContainText('Saved as revision');
   await page.keyboard.type(' two');
   await typingSaved(page);
-  await auto.check();
+  await compileAutomatically(page, true);
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 30_000 });
   const before = asked.length;
   await other.reload();
   await other.getByRole('button', { name: /^Build PDF for revision/ }).click();
   await expect.poll(() => asked.length, { timeout: 30_000 }).toBeGreaterThan(before);
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 30_000 });
-  await expect(build(page)).not.toContainText('before the latest edits');
+  await expect(
+    build(page).getByRole('button', { name: 'Build diagnostics: 0 errors, 0 warnings' }),
+  ).toBeVisible();
 
   // The paper changes with nothing typed: in another window, a file it reads is deleted. The
   // PDF is no longer of this paper, and the pane finds that out and builds by itself.
@@ -465,7 +475,9 @@ test('the PDF is behind only when the paper has changed, and is built once for e
   await other.getByRole('button', { name: 'Delete tables/ablation.tex anyway' }).click();
   await expect(other.getByRole('status')).toContainText('Deleted tables/ablation.tex.');
   await expect(buildStatus(page)).toHaveText('The latest build failed.', { timeout: 30_000 });
-  await expect(build(page)).toContainText('before the latest edits');
+  await expect(
+    build(page).getByRole('button', { name: /^Build diagnostics: \d+ errors?/ }),
+  ).toBeVisible();
 });
 
 // The pane is told by its own editor when the server holds what was typed, and asks for the build
@@ -479,10 +491,7 @@ test('an edit by this editor is asked for about two seconds after the last key, 
   const { page, email } = await person(browser, 'build-keyed');
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await fixtureZip('Keyed'));
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, await fixtureZip('Keyed'));
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
 
@@ -513,10 +522,7 @@ test('an editor nobody is looking at asks the server for nothing', async ({ brow
   const { page, email } = await person(browser, 'build-hidden');
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await fixtureZip('Hidden'));
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, await fixtureZip('Hidden'));
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
 
@@ -556,10 +562,7 @@ test('a paused automatic build says why, and is asked for again without an edit'
   const { page, email } = await person(browser, 'build-paused');
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await fixtureZip('Paused'));
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, await fixtureZip('Paused'));
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
 
@@ -593,10 +596,7 @@ test('a build that is not being built says so, and does not say "compiling" for 
   const { page, email } = await person(browser, 'build-stuck');
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await fixtureZip('Stuck'));
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, await fixtureZip('Stuck'));
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
 
@@ -635,10 +635,7 @@ test('a server that stops answering is said so, and the pane carries on when it 
   const { page, email } = await person(browser, 'build-quiet');
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await fixtureZip('Quiet'));
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, await fixtureZip('Quiet'));
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
 
@@ -661,10 +658,7 @@ test('a server that answers with errors is said so as well', async ({ browser })
   const { page, email } = await person(browser, 'build-erring');
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await fixtureZip('Erring'));
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, await fixtureZip('Erring'));
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
 
@@ -688,10 +682,7 @@ test('a paper whose root file is in a folder builds', async ({ browser }) => {
   const { page, email } = await person(browser, 'folder-root');
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await fixtureZip('Folder', 'paper/'));
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, await fixtureZip('Folder', 'paper/'));
   // The paper's own \input{sections/intro} and \bibliography{refs} are read from paper/.
   await page.getByRole('button', { name: 'Make root file paper/main.tex' }).click();
   await expect(page.getByRole('row', { name: /paper\/main\.tex/ })).toContainText('Root file');
@@ -717,11 +708,11 @@ test('a \\hyperref to nothing is listed on a build that worked', async ({ browse
       },
     ]),
   );
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(owner.page, zip);
   await owner.page.getByRole('link', { name: 'main.tex', exact: true }).click();
   await showSource(owner.page);
   await expect(buildStatus(owner.page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
+  await diagnostics(owner.page, /warning/);
   await expect(build(owner.page).getByRole('list', { name: 'Build warnings' })).toContainText(
     /main\.tex:\d+ Hyper reference `nolabel' on page \d+ undefined/,
   );
@@ -747,11 +738,11 @@ test('a group left open is listed on a build that worked, with a way to its line
       },
     ]),
   );
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex', exact: true }).click();
   await showSource(page);
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
+  await diagnostics(page);
   const open = build(page).getByRole('list', { name: 'Left open' });
   await expect(open).toContainText(/main\.tex:3 the \{ opened on line 3 has no \}/);
 
@@ -791,8 +782,7 @@ test('a style file that leaves a conditional open is not held against the paper'
       },
     ]),
   );
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex', exact: true }).click();
   await showSource(page);
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
@@ -823,11 +813,11 @@ test('a brace left open in a section is shown at that file and line', async ({ b
       },
     ]),
   );
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex', exact: true }).click();
   await showSource(page);
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
+  await diagnostics(page);
   const open = build(page).getByRole('list', { name: 'Left open' });
   await expect(open).toContainText(/sections\/body\.tex:3 the \{ opened on line 3 has no \}/);
   await expect(open).not.toContainText('in the main file');
@@ -852,8 +842,7 @@ test('a paper built with the wrong engine is given another on its page, and then
 
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(owner.page, zip);
   await expect(owner.page.getByText('Compiler:')).toContainText('pdflatex');
 
   await owner.page.getByLabel('Change compiler').selectOption('xelatex');
@@ -866,9 +855,7 @@ test('a paper built with the wrong engine is given another on its page, and then
   await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
   await showSource(owner.page);
   await expect(buildStatus(owner.page)).toHaveText('The PDF is up to date.', { timeout: 90_000 });
-  await expect(
-    build(owner.page).getByRole('link', { name: 'Open the PDF by itself' }),
-  ).toBeVisible();
+  await expect(build(owner.page).getByRole('link', { name: 'Open PDF in new tab' })).toBeVisible();
 });
 
 test('a paper that loads minted fails with one error that says what to do, on its line', async ({
@@ -879,10 +866,7 @@ test('a paper that loads minted fails with one error that says what to do, on it
   const { page } = owner;
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await page
-    .getByLabel('Or import a ZIP of a LaTeX project')
-    .setInputFiles(await fixtureZip('Minted'));
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, await fixtureZip('Minted'));
   await page.getByRole('link', { name: 'sections/intro.tex' }).click();
   await showSource(page);
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
@@ -946,26 +930,153 @@ test('a paper that names a .bib it does not have still builds, and says what is 
       },
     ]),
   );
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex', exact: true }).click();
   await showSource(page);
   // A PDF, not a failure, and the pane says what is not in it.
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
+  await diagnostics(page);
   const missing = build(page).getByRole('list', { name: 'Not in the PDF' });
   await expect(missing).toContainText("refs.bib is not among the paper's files");
   await expect(build(page).getByRole('list', { name: 'Build warnings' })).toContainText('Citation');
   await audit(page, 'a bibliography that was not made');
 
   // The same file under other capitals is the likely cause, and the pane says so.
-  await page.getByRole('link', { name: 'Paper overview' }).click();
+  await openOverview(page);
   await page.getByLabel('Name, with folders if you like').fill('Refs.bib');
   await page.getByRole('button', { name: 'Add file' }).click();
   await expect(page.getByRole('status')).toHaveText('Added Refs.bib.');
   await page.getByRole('link', { name: 'main.tex', exact: true }).click();
   await showSource(page);
+  await diagnostics(page);
   await expect(missing).toContainText('only the capital letters differ', { timeout: 60_000 });
   // The note is worked out from the paper's files and the last build's log, so it shows as soon as
   // Refs.bib is added; the build that adding it started may still be running.
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
+});
+
+test('the PDF toolbar: one row with Recompile, its options, the diagnostics badge, the links and the size', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const { page, email } = await person(browser, 'build-toolbar');
+  const main =
+    '\\documentclass{article}\n\\begin{document}\nHello from the toolbar.\n\\end{document}\n';
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Toolbar ${run}.zip`);
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
+  const toolbar = build(page).getByRole('region', { name: 'PDF toolbar' });
+  const builds: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/builds')) builds.push(r.url());
+  });
+
+  // Everything is on one row, in a PDF pane of an ordinary width. (In the default 1280px window
+  // the pane is 450px wide and the size buttons wrap to a second row: see the handoff.)
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const centres = await toolbar.evaluate((el) =>
+    [...el.querySelectorAll('button, a')]
+      .map((e) => e.getBoundingClientRect())
+      .filter((r) => r.width > 0)
+      .map((r) => r.top + r.height / 2),
+  );
+  expect(centres.length).toBeGreaterThan(6);
+  expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(8);
+
+  // The links: the log, the PDF to download and the PDF in a tab of its own.
+  const logs = toolbar.getByRole('link', { name: 'Logs' });
+  await expect(logs).toHaveAttribute('target', '_blank');
+  expect((await page.request.get((await logs.getAttribute('href'))!)).ok()).toBe(true);
+  await expect(toolbar.getByRole('link', { name: 'Download PDF' })).toHaveAttribute(
+    'download',
+    /\.pdf$/,
+  );
+  const tab = toolbar.getByRole('link', { name: 'Open PDF in new tab' });
+  await expect(tab).toHaveAttribute('target', '_blank');
+  const pdf = await page.request.get((await tab.getAttribute('href'))!);
+  expect(pdf.headers()['content-type']).toBe('application/pdf');
+
+  // The size of the pages.
+  const sizes = toolbar.getByRole('group', { name: 'Size of the pages' });
+  await expect(sizes).toContainText('100%');
+  await sizes.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(sizes).toContainText('125%');
+  await sizes.getByRole('button', { name: 'Fit width' }).click();
+  await expect(sizes).toContainText('100%');
+
+  // A clean build: the badge says so, and its drawer is closed.
+  const badge = toolbar.getByRole('button', { name: 'Build diagnostics: 0 errors, 0 warnings' });
+  await expect(badge).toHaveAttribute('aria-expanded', 'false');
+  const drawer = build(page).getByRole('region', { name: 'Build diagnostics' });
+  await expect(drawer).toBeHidden();
+
+  // The options menu: compiling on every edit is on, and can be turned off.
+  await toolbar.getByRole('button', { name: 'Compile options' }).click();
+  await expect(
+    page.getByRole('menuitemcheckbox', { name: 'Compile automatically' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('menu')).toContainText('Last built:');
+  await page.keyboard.press('Escape');
+  await compileAutomatically(page, false);
+
+  // Behind the text, then Recompile.
+  await showSource(page);
+  // The editor takes no typing until the file has arrived.
+  await expect(source(page)).toContainText('Hello from the toolbar.');
+  await source(page).click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type('% one');
+  await typingSaved(page);
+  await expect(buildStatus(page)).toHaveText('The PDF is behind the text.', { timeout: 30_000 });
+  const before = builds.length;
+  await toolbar.getByRole('button', { name: 'Recompile' }).click();
+  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
+  expect(builds.length).toBe(before + 1);
+
+  // Ctrl/Cmd+S compiles from the source view...
+  await source(page).click();
+  await page.keyboard.type(' two');
+  await typingSaved(page);
+  await expect(buildStatus(page)).toHaveText('The PDF is behind the text.', { timeout: 30_000 });
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
+  expect(builds.length).toBe(before + 2);
+  // ...and from the visual view.
+  await showVisual(page);
+  await clickAfter(page, '.editor .visual .ProseMirror', 'toolbar.');
+  await page.keyboard.type(' More.');
+  await typingSaved(page);
+  await expect(buildStatus(page)).toHaveText('The PDF is behind the text.', { timeout: 30_000 });
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
+  expect(builds.length).toBe(before + 3);
+
+  // A failed build: the badge counts the error, and the drawer opens by itself with it.
+  await showSource(page);
+  await source(page).click();
+  // In the body: what follows \end{document} is not read.
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Home');
+  await page.keyboard.type('\\nosuchmacro ');
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(buildStatus(page)).toHaveText('The latest build failed.', { timeout: 60_000 });
+  const failed = toolbar.getByRole('button', { name: /^Build diagnostics: 1 error/ });
+  await expect(failed).toHaveAttribute('aria-expanded', 'true');
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole('list', { name: 'Build errors' })).toContainText(
+    'Undefined control sequence.',
+  );
+  await audit(page, 'the PDF toolbar with the diagnostics open');
+  // The badge closes and opens it.
+  await failed.click();
+  await expect(drawer).toBeHidden();
+  await expect(failed).toHaveAttribute('aria-expanded', 'false');
+  await failed.click();
+  await expect(drawer).toBeVisible();
 });

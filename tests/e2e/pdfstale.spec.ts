@@ -1,6 +1,6 @@
 // The build pane goes on asking how the builds stand after one answer of "not found".
 import { expect, test } from '@playwright/test';
-import { clickAfter, person, run, signIn } from './helpers';
+import { clickAfter, newPaper, person, run, signIn } from './helpers';
 
 test('one "not found" while a build waits does not leave the pane at "Compilingâ€¦"', async ({
   browser,
@@ -8,9 +8,7 @@ test('one "not found" while a build waits does not leave the pane at "Compilingâ
   const { page, email } = await person(browser, 'stale404');
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Name of a new paper').fill(`Stale ${run}`);
-  await page.getByLabel('Start from').selectOption({ label: 'Article' });
-  await page.getByRole('button', { name: 'Create paper' }).click();
+  await newPaper(page, `Stale ${run}`, 'article');
   await page.getByRole('link', { name: 'main.tex', exact: true }).first().click();
   const status = page.locator('.build').getByRole('status');
   await expect(status).toHaveText('The PDF is up to date.', { timeout: 60_000 });

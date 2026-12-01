@@ -21,6 +21,7 @@ import {
   sticksOut,
 } from './helpers';
 import { enlarged, lost, spaced } from './look';
+import { importZip, inviteAndJoin, openDrawer, paperId, showReview } from './review-kit';
 
 const MAIN = [
   '\\documentclass{article}',
@@ -167,11 +168,12 @@ test('every page of the new look outside the editor, in dark: axe, 320 px, space
       { path: 'data/latency.csv', bytes: Buffer.from(CSV) },
     ]),
   );
-  await page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP' }).click();
+  // One paper imported opens in its editor; the full page of the paper is its overview.
+  await importZip(page, zip);
+  const id = paperId(page);
+  const paper = `/projects/${id}/overview`;
+  await page.goto(paper);
   await expect(page.getByRole('heading', { name: 'Language' })).toBeVisible();
-  const paper = page.url().split('?')[0];
-  const id = /\/projects\/([^/]+)/.exec(paper)![1];
   await page.goto('/projects');
   await checks(page, 'papers');
 
@@ -240,10 +242,10 @@ test('every page of the new look outside the editor, in dark: axe, 320 px, space
   const diff = await page.locator('a[href*="/diff/"]').first().getAttribute('href');
   await page.goto(diff!);
   await checks(page, 'comparison of two revisions');
-  await page.goto(`${paper}/history`);
+  await page.goto(`/projects/${id}/history`);
   await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   await checks(page, 'history');
-  await page.goto(`${paper}/history`);
+  await page.goto(`/projects/${id}/history`);
   await page.getByRole('button', { name: 'Compare revision 2' }).click();
   await page.getByRole('button', { name: 'Compare revision 1' }).click();
   await page.getByRole('button', { name: 'Show the changes' }).click();
@@ -283,15 +285,8 @@ test('the editor in dark: axe over both views with a thread and a proposal in th
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Dark editor ${run}.zip`);
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await signIn(owner.page, owner.email);
-  await owner.page.getByLabel('Or import a ZIP of a LaTeX project').setInputFiles(zip);
-  await owner.page.getByRole('button', { name: 'Import ZIP' }).click();
-  await owner.page.getByLabel('Their email address').fill(reviewer.email);
-  await owner.page.getByLabel('Their role').selectOption('reviewer');
-  await owner.page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(owner.page.getByRole('status')).toContainText(reviewer.email);
-  await reviewer.page.goto(await emailedLink(reviewer.email, '/invitations/'));
-  await signIn(reviewer.page, reviewer.email);
-  await reviewer.page.getByRole('button', { name: 'Join this paper' }).click();
+  await importZip(owner.page, zip);
+  await inviteAndJoin(owner.page, reviewer.page, reviewer.email);
 
   const VISUAL = '.editor .visual .ProseMirror';
   const shots = process.env.THEME_SHOTS;
@@ -309,7 +304,7 @@ test('the editor in dark: axe over both views with a thread and a proposal in th
   };
 
   // The reviewer marks two stretches: a comment and a proposal.
-  await reviewer.page.getByRole('link', { name: 'main.tex' }).first().click();
+  await showReview(reviewer.page);
   await expect(reviewer.page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await selectWord(reviewer.page, VISUAL, 'Latency');
   const threads = reviewer.page.getByRole('region', { name: 'Comments' });
@@ -325,7 +320,8 @@ test('the editor in dark: axe over both views with a thread and a proposal in th
 
   // The owner's editor: the marks in the text, the PDF pane, the cards.
   const page = owner.page;
-  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await page.reload();
+  await showReview(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator(`${VISUAL} .thread-mark`)).toHaveText('Latency', { timeout: 20_000 });
   await expect(page.locator(`${VISUAL} .proposal-mark`)).toHaveText('forty');
@@ -346,6 +342,13 @@ test('the editor in dark: axe over both views with a thread and a proposal in th
     .click();
   await audit(page, 'editor, a thread selected, in dark');
   await shot(page, 'editor-thread');
+
+  // The Assistant's side of the drawer, in dark (AI is off: its privacy note shows).
+  await openDrawer(page, 'assistant');
+  await expect(page.getByRole('region', { name: 'AI privacy setting' })).toBeVisible();
+  await audit(page, 'editor, the Assistant drawer, in dark');
+  await shot(page, 'editor-assistant');
+  await showReview(page);
 
   // An open window, and the menu at the caret.
   await clickAfter(page, VISUAL, 'forty');

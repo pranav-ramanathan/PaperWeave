@@ -232,6 +232,45 @@
   font-size: 1em;
   text-align: center;
 }
+/* A display formula is never wider than its column: one that cannot fit scrolls by itself, and
+   the page does not scroll sideways (320 px, 200 % zoom). */
+.katex-display {
+  max-width: 100%;
+  overflow: auto hidden;
+  padding-block: 0.125em;
+}
+/* Its number. KaTeX puts "(1)" at the right edge over the formula, so in a narrow pane the two
+   overlap. Here the formula and the number share a row: the formula in the middle of what the
+   number leaves (an empty box before it as wide as the number's side), and where the two do not
+   fit side by side the number goes under the formula, at the right. */
+.katex-display > .katex > .katex-html:has(> .katex-tag) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1em;
+}
+.katex-display > .katex > .katex-html:has(> .katex-tag)::before {
+  flex: 1 1 0;
+  min-width: 0;
+  content: '';
+}
+.katex-display > .katex > .katex-html:has(> .katex-tag) > .katex-base {
+  flex: none;
+}
+.katex-display > .katex > .katex-html:has(> .katex-tag) > .katex-tag {
+  position: static;
+  flex: 1 1 0;
+  min-width: max-content;
+  text-align: right;
+}
+/* Numbers on the left (leqno): the same, mirrored. */
+.katex-display.leqno > .katex > .katex-html:has(> .katex-tag)::before {
+  order: 1;
+}
+.katex-display.leqno > .katex > .katex-html:has(> .katex-tag) > .katex-tag {
+  order: -1;
+  text-align: left;
+}
 
 /* LaTeX the view does not draw, as one quiet line: what it is and the way into the source. The
    source itself is kept for screen readers (as .sr-only keeps text) and is shown, all of it,

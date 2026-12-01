@@ -1,0 +1,583 @@
+/*
+ * Prism-style manuscript-aware Assistant tab (`components/assistant-panel.tsx`): context chips,
+ * quick actions, conversation stream, and proposed-edit cards. Populated by T1.8.
+ */
+
+.assistant-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.75rem;
+  background: var(--background);
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.assistant-panel button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+.assistant-head {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.assistant-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.assistant-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.assistant-subtitle {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+/* Privacy-first opt-in gate when `canReview` is off */
+.assistant-privacy-gate {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 0.75rem;
+  border: 1px solid var(--model-line);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: var(--model-wash);
+  color: var(--foreground);
+  box-shadow: var(--shadow-rest);
+}
+
+.assistant-privacy-head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--model);
+  font-size: 0.875rem;
+}
+
+.assistant-privacy-gate p {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.assistant-note {
+  color: var(--muted-foreground);
+}
+
+/* Attached context chips + outline/bib toggle */
+.assistant-context {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  min-width: 0;
+}
+
+.assistant-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.assistant-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+.assistant-chip svg {
+  width: 0.8125rem;
+  height: 0.8125rem;
+  flex-shrink: 0;
+}
+
+.assistant-chip-selection {
+  border-color: var(--proposal-line);
+  background: var(--proposal-wash);
+  color: var(--foreground);
+}
+
+.assistant-chip-error {
+  border-color: var(--finding-line);
+  background: var(--finding-wash);
+  color: var(--finding);
+}
+
+.assistant-chip-text {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.assistant-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  min-height: 1.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.assistant-chip-remove:hover {
+  background: color-mix(in oklch, var(--foreground) 12%, transparent);
+}
+
+.assistant-context-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.assistant-context-toggle input[type='checkbox'] {
+  accent-color: var(--primary);
+  margin: 0;
+  flex-shrink: 0;
+}
+
+/* Quick action chips */
+.assistant-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.assistant-action-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0.2rem 0.5625rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    background-color var(--pw-fast) var(--ease-pw),
+    border-color var(--pw-fast) var(--ease-pw);
+}
+
+.assistant-action-chip:hover:not(:disabled) {
+  border-color: var(--model-line);
+  background: var(--model-wash);
+  color: var(--model);
+}
+
+.assistant-action-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .assistant-action-chip {
+    min-height: 2.5rem;
+  }
+  .assistant-chip-remove {
+    min-width: 1.75rem;
+    min-height: 1.75rem;
+  }
+}
+
+/* Conversation stream */
+.assistant-stream {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  min-height: 8rem;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 0.125rem;
+}
+
+.assistant-empty {
+  padding: 0.75rem;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.assistant-empty p {
+  margin: 0;
+}
+
+.assistant-msg {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: var(--shadow-rest);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.assistant-msg-user {
+  border-color: var(--proposal-line);
+  background: var(--proposal-wash);
+}
+
+.assistant-msg-bot {
+  border-left: 3px solid var(--model-line);
+}
+
+.assistant-msg-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.assistant-msg-user .assistant-msg-meta {
+  color: var(--proposal);
+}
+
+.assistant-msg-bot .assistant-msg-meta {
+  color: var(--model);
+}
+
+.assistant-msg-ctx {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+.assistant-msg-plain {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.assistant-msg-error {
+  margin: 0;
+  padding: 0.4375rem 0.625rem;
+  border: 1px solid var(--finding-line);
+  border-left-width: 3px;
+  border-radius: 6px;
+  background: var(--finding-wash);
+  color: var(--finding);
+  font-size: 0.8125rem;
+}
+
+.assistant-thinking {
+  margin: 0;
+  padding: 0.375rem 0.625rem;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+/* Safe Markdown & KaTeX */
+.assistant-markdown {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.assistant-markdown p {
+  margin: 0;
+}
+
+.assistant-markdown code,
+.assistant-math-fallback {
+  padding: 0.05rem 0.25rem;
+  border-radius: 4px;
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+.assistant-markdown a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.assistant-md-heading {
+  margin: 0.25rem 0 0;
+  font-family: var(--font-heading);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.assistant-md-quote {
+  margin: 0;
+  padding-inline-start: 0.625rem;
+  border-inline-start: 3px solid var(--border);
+  color: var(--muted-foreground);
+}
+
+.assistant-md-list {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+ul.assistant-md-list {
+  list-style: disc;
+}
+
+ol.assistant-md-list {
+  list-style: decimal;
+}
+
+.assistant-code {
+  margin: 0;
+  padding: 0.5rem 0.625rem;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.assistant-code code {
+  padding: 0;
+  background: transparent;
+}
+
+.assistant-math-block {
+  max-width: 100%;
+  overflow-x: auto;
+  padding-block: 0.25rem;
+}
+
+.assistant-math-inline {
+  max-width: 100%;
+}
+
+/* Proposed Edit Cards */
+.assistant-edits {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.assistant-edit-card {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.625rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--proposal-line);
+  border-radius: 8px;
+  background: var(--background);
+}
+
+.assistant-edit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+}
+
+.assistant-edit-file {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--proposal);
+}
+
+.assistant-material-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.4375rem;
+  border: 1px solid var(--comment-line);
+  border-radius: 999px;
+  background: var(--comment-wash);
+  color: var(--comment);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.assistant-material-badge svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.assistant-diff {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+}
+
+.assistant-diff .change {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.assistant-diff .change > span:first-child {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.assistant-diff del {
+  padding-inline: 0.125rem;
+  border-radius: 2px;
+  background: var(--removed);
+  color: var(--foreground);
+  text-decoration: line-through;
+}
+
+.assistant-diff ins {
+  padding-inline: 0.125rem;
+  border-radius: 2px;
+  background: var(--added);
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.assistant-edit-reason {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.assistant-edit-flags {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--comment-line);
+  border-left-width: 4px;
+  border-radius: 6px;
+  background: var(--comment-wash);
+  color: var(--foreground);
+  font-size: 0.8125rem;
+}
+
+.assistant-edit-flags ul {
+  margin: 0;
+  padding-inline-start: 1.125rem;
+  list-style: disc;
+}
+
+.assistant-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/* Composer */
+.assistant-composer {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: var(--shadow-rest);
+  min-width: 0;
+}
+
+.assistant-composer-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.assistant-composer textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.assistant-composer textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.assistant-composer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+}
+
+.assistant-composer-hint {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}

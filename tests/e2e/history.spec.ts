@@ -2,7 +2,16 @@
 // dialog, naming a revision, downloads, the empty and narrow states, and who may do what. The page
 // has no old version.
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { audit, emailedLink, person, signIn, sticksOut } from './helpers';
+import {
+  audit,
+  emailedLink,
+  person,
+  signIn,
+  sticksOut,
+  newPaper as createPaper,
+  toOverview,
+  joinPaper,
+} from './helpers';
 import { enlarged, lost, spaced } from './look';
 
 type Person = Awaited<ReturnType<typeof person>>;
@@ -15,17 +24,19 @@ async function newPaper(owner: Person) {
   const { page, email } = owner;
   await page.goto('/sign-in');
   await signIn(page, email);
-  await page.getByLabel('Name of a new paper').fill(`History ${Date.now().toString(36)}`);
-  await page.getByLabel('Start from').selectOption({ label: 'Article' });
-  await page.getByRole('button', { name: 'Create paper' }).click();
+  await createPaper(page, `History ${Date.now().toString(36)}`, 'article');
+  await toOverview(page);
   await expect(page.getByRole('heading', { name: 'Revisions', exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  return page.url().split('?')[0];
+  return page
+    .url()
+    .split('?')[0]
+    .replace(/\/overview$/, '');
 }
 
 async function addFile(page: Page, paper: string, name: string) {
-  await page.goto(paper);
+  await page.goto(`${paper}/overview`);
   await page.getByLabel('Name, with folders if you like').fill(name);
   await page.getByRole('button', { name: 'Add file' }).click();
   await expect(page.getByRole('status')).toHaveText(`Added ${name}.`);
@@ -44,14 +55,14 @@ async function openMenu(page: Page, revision: number) {
 }
 
 async function join(owner: Person, guest: Person, role: string) {
-  await owner.page.goto(owner.page.url().split('/history')[0]);
+  await toOverview(owner.page);
   await owner.page.getByLabel('Their email address').fill(guest.email);
   await owner.page.getByLabel('Their role').selectOption(role);
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(owner.page.getByRole('status')).toContainText(guest.email);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
   await signIn(guest.page, guest.email);
-  await guest.page.getByRole('button', { name: 'Join this paper' }).click();
+  await joinPaper(guest.page);
   await expect(guest.page.getByText(/You are an? /)).toBeVisible();
 }
 
@@ -142,7 +153,7 @@ test('the history page: save, compare in place, restore through a dialog, name, 
     timeline.getByText(`The paper as it was is revision ${restored - 1}.`),
   ).toBeVisible();
   // The paper really went back: the file added after the first revision is gone.
-  await page.goto(paper);
+  await page.goto(`${paper}/overview`);
   await expect(page.getByRole('link', { name: 'more.tex' })).toHaveCount(0);
 
   // The paper as it was before the restore is a revision nobody named. Open its run, name it.
