@@ -22,8 +22,8 @@ test('Mod+Shift+L swaps Pages and Source with the caret in the same word', async
   // Type a distinctive word into the page, with the keyboard only, and leave the caret in it.
   const galley = pagesView.locator('.pg-galley');
   await galley.locator('p').first().click();
-  await page.keyboard.press('Control+End');
-  await page.keyboard.type(' zyzzyva');
+  await page.keyboard.type(' zyzzyva ');
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
 
