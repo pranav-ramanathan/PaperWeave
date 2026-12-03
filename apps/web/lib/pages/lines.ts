@@ -318,7 +318,7 @@ function nextFrom(items: readonly Item[], end: number, n: number): number {
  * leaves them, TeX's English hyphenation), keeping the frozen lines that still end where they did.
  * The breaker chooses the line ends with TeX's widths and glue; each line is then drawn with one
  * word spacing that makes what the browser draws fill it, as for first fit, which may be negative
- * (TeX shrinks a line's spaces as well as stretching them).
+ * (TeX shrinks a line's spaces as well as stretching them, the last line's too).
  */
 function texLines(para: Para, set: Setting, measure: Measure, frozen: readonly Kept[]): Broken {
   const { text } = para;
@@ -352,9 +352,9 @@ function texLines(para: Para, set: Setting, measure: Measure, frozen: readonly K
     const natural =
       widthOf(para, from, to - trail, measure) + (l.hyphen ? measure('-', fontAt(para, to)) : 0);
     const avail = set.width - (li === 0 ? set.indent : 0);
-    lines.push(
-      finish(text, from, to, trail, l.hyphen, natural, avail, set.justify && !last, least),
-    );
+    // TeX shrinks any line that needs it, the last one and an unjustified one too.
+    const fit = (set.justify && !last) || natural > avail - SLACK;
+    lines.push(finish(text, from, to, trail, l.hyphen, natural, avail, fit, least));
     from = to;
   });
   return { lines, frozen: result.frozen };

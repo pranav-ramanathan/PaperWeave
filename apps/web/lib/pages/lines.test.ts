@@ -24,19 +24,27 @@ const prose = (rnd: () => number, n: number) =>
   Array.from({ length: n }, () => VOCABULARY[Math.floor(rnd() * VOCABULARY.length)]).join(' ');
 
 /** Every character on exactly one line, in order; the drawn lines fill the measure. */
-function wellFormed(p: Para, lines: Line[], s: Setting) {
+function wellFormed(p: Para, lines: Line[], s: Setting, policy: 'tex' | 'first-fit') {
   expect(lines[0].from).toBe(0);
   expect(lines.at(-1)!.to).toBe(p.text.length);
   lines.forEach((l, i) => {
     if (i > 0) expect(l.from).toBe(lines[i - 1].to);
-    if (i === lines.length - 1) return expect(l.space).toBe(0);
+    const avail = s.width - (i === 0 ? s.indent : 0);
+    const gaps = [...p.text.slice(l.from, l.to - l.trail)].filter((c) => c === ' ').length;
+    // The last line is not stretched; where it is too wide, TeX shrinks it as any other.
+    if (i === lines.length - 1) {
+      // First fit never shrinks: its lines fit to 0.01 px.
+      if (policy === 'first-fit') return expect(l.space).toBe(0);
+      if (l.natural <= avail - 0.02 || !gaps) return expect(l.space).toBe(0);
+      expect(l.space).toBeLessThan(0);
+      if (l.space > LEAST) return expect(l.natural + gaps * l.space).toBeCloseTo(avail - 0.02, 6);
+      return;
+    }
     expect(l.to).toBeGreaterThan(l.from);
     // No line but the first starts with a space; a hyphen ends inside a word.
     expect(p.text[l.to]).not.toBe(' ');
     if (l.hyphen) expect(l.trail).toBe(0);
     else expect(l.trail).toBeGreaterThan(0);
-    const gaps = [...p.text.slice(l.from, l.to - l.trail)].filter((c) => c === ' ').length;
-    const avail = s.width - (i === 0 ? s.indent : 0);
     // Justified: the natural width and the spaces' share fill the line, short of 0.02 px. A line
     // TeX had to leave overfull shrinks its spaces by half a space at most, and stands out.
     // A line of one word has no space to stretch.
@@ -61,7 +69,7 @@ test('tex: every character on one line, justified lines filled, shrinking as TeX
     const p = para(prose(rnd, 40 + Math.floor(rnd() * 80)));
     const { lines, frozen } = breakText(p, set, measure, { policy: 'tex' });
     expect(frozen).toBe(0);
-    wellFormed(p, lines, set);
+    wellFormed(p, lines, set, 'tex');
     shrunk += lines.filter((l) => l.space < 0).length;
     hyphens += lines.filter((l) => l.hyphen).length;
   }
@@ -77,7 +85,7 @@ test('tex and first-fit are different policies', () => {
     const p = para(prose(rnd, 90));
     const a = breakText(p, set, measure, { policy: 'tex' }).lines;
     const b = breakText(p, set, measure, { policy: 'first-fit' }).lines;
-    wellFormed(p, b, set);
+    wellFormed(p, b, set, 'first-fit');
     if (ends(a).join() !== ends(b).join()) differ++;
   }
   expect(differ).toBeGreaterThan(10);
@@ -116,7 +124,7 @@ function typeAtEnd(text: string, typed: string, policy: 'tex' | 'first-fit', fre
     const caretLine = next.lines.findIndex((l) => l.to >= caret);
     for (let i = 0; i < caretLine && i < lines.length - 1; i++)
       if (next.lines[i].to !== lines[i].to || next.lines[i].hyphen !== lines[i].hyphen) moved++;
-    wellFormed(p, next.lines, set);
+    wellFormed(p, next.lines, set, policy);
     lines = next.lines;
   }
   return moved;
@@ -145,7 +153,7 @@ test('frozen: a kept line that can no longer end where it did is broken again', 
   const text = p.text.slice(0, l.to - l.trail) + p.text.slice(l.to);
   const again = breakText(para(text), set, measure, { policy: 'tex', frozen: lines.slice(0, -1) });
   expect(again.frozen).toBe(plain);
-  wellFormed(para(text), again.lines, set);
+  wellFormed(para(text), again.lines, set, 'tex');
   for (let i = 0; i < plain; i++) expect(again.lines[i].to).toBe(lines[i].to);
 });
 

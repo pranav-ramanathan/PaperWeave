@@ -201,6 +201,7 @@ test('the switch changes the policy without a reload, and back', async ({ browse
   // First fit until gate G1 (policy.ts says why).
   await expect(root).toHaveAttribute('data-breaker', 'first-fit');
   const firstFit = await allLines(page);
+  const text = await page.locator(GALLEY).textContent();
   const url = page.url();
 
   await page.evaluate(() => ((window as unknown as { __here: boolean }).__here = true));
@@ -220,10 +221,8 @@ test('the switch changes the policy without a reload, and back', async ({ browse
     `pages switch, first-fit against tex: ${JSON.stringify({ ...c, hyphens, switchMs })}`,
   );
   expect(c.differ).toBeGreaterThan(0);
-  // The text is the same; only where its lines end is not.
-  expect(tex.map((p) => p.join(' ').replace(/\s+/g, ' '))).toEqual(
-    firstFit.map((p) => p.join(' ').replace(/\s+/g, ' ')),
-  );
+  // The text is the same, to the byte; only where its lines end is not.
+  expect(await page.locator(GALLEY).textContent()).toBe(text);
 
   // And back: exactly the lines there were.
   await page.keyboard.press(SWITCH);
