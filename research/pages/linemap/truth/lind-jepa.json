@@ -1,0 +1,25 @@
+{
+  "paper": "lind-jepa",
+  "stats": {
+    "pages": 18,
+    "pagesSameLines": 18,
+    "pagesNothingMoved": 18,
+    "marks": 7207,
+    "marksPlaced": 7207,
+    "exactBlocks": 83,
+    "exactBlocksChecked": 83,
+    "lineEnds": 564,
+    "lineEndsChecked": 564,
+    "lineEndsTight": 539,
+    "lineEndsWrong": 0,
+    "lastLines": 83,
+    "lastLinesChecked": 83,
+    "lastLinesWrong": 0,
+    "otherBlocksLineEnds": 144,
+    "otherBlocksLineEndsChecked": 112,
+    "otherBlocksLineEndsWrong": 0,
+    "marksOffInside": 0
+  },
+  "wrong": [],
+  "pagesDiffer": []
+}

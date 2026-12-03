@@ -1,0 +1,25 @@
+{
+  "paper": "copied-perturbed",
+  "stats": {
+    "pages": 28,
+    "pagesSameLines": 28,
+    "pagesNothingMoved": 15,
+    "marks": 14746,
+    "marksPlaced": 14746,
+    "exactBlocks": 147,
+    "exactBlocksChecked": 147,
+    "lineEnds": 1156,
+    "lineEndsChecked": 1156,
+    "lineEndsTight": 1130,
+    "lineEndsWrong": 0,
+    "lastLines": 147,
+    "lastLinesChecked": 147,
+    "lastLinesWrong": 0,
+    "otherBlocksLineEnds": 121,
+    "otherBlocksLineEndsChecked": 90,
+    "otherBlocksLineEndsWrong": 0,
+    "marksOffInside": 0
+  },
+  "wrong": [],
+  "pagesDiffer": []
+}
