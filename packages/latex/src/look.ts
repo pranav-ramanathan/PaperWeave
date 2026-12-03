@@ -284,7 +284,16 @@ function linesOf(pages: LookPage[], bodyKey: string): Line[] {
       for (const it of row) {
         if (cur && it.x - cur.x1 > 9) cur = null;
         if (!cur) {
-          cur = { page: i + 1, y: it.y, x0: it.x, x1: it.x, items: [], text: '', key: '', body: false };
+          cur = {
+            page: i + 1,
+            y: it.y,
+            x0: it.x,
+            x1: it.x,
+            items: [],
+            text: '',
+            key: '',
+            body: false,
+          };
           lines.push(cur);
         }
         cur.items.push(it);
@@ -591,8 +600,7 @@ export function learnLook(input: LookInput): PaperLook {
     reasons.add('vertical-unknown');
   }
   const lead = leading.v;
-  const linesPerColumn =
-    span !== null && lead ? Math.floor(span / lead + 0.01) + 1 : null;
+  const linesPerColumn = span !== null && lead ? Math.floor(span / lead + 0.01) + 1 : null;
 
   // ---- page numbers: short numerals outside the text block that recur
   const blockTopY = top !== null ? ph - top : null;
@@ -728,8 +736,7 @@ function matchHeadings(
     const key = norm(w.title);
     if (key.length < 3) continue;
     const hit = sorted.find(
-      (l) =>
-        !l.used && norm(l.text.replace(/^[\dIVXA-Z.]+\s+/, '')).startsWith(key.slice(0, 40)),
+      (l) => !l.used && norm(l.text.replace(/^[\dIVXA-Z.]+\s+/, '')).startsWith(key.slice(0, 40)),
     );
     if (!hit) continue;
     hit.used = true;
@@ -785,14 +792,25 @@ function matchHeadings(
         .filter(Boolean)
         .slice(0, 3),
     };
-    const set = <K extends 'font' | 'size' | 'caps' | 'smallCaps' | 'align' | 'runIn' | 'above' | 'below'>(
+    const set = <
+      K extends 'font' | 'size' | 'caps' | 'smallCaps' | 'align' | 'runIn' | 'above' | 'below',
+    >(
       k: K,
     ) => {
       const { v, agree } = vote(hs.map((h) => h[k]));
       (style as Record<string, unknown>)[k] = v;
       if (agree < 1) (style as Record<string, unknown>)[`${k}Agree`] = r2(agree);
     };
-    for (const k of ['font', 'size', 'caps', 'smallCaps', 'align', 'runIn', 'above', 'below'] as const)
+    for (const k of [
+      'font',
+      'size',
+      'caps',
+      'smallCaps',
+      'align',
+      'runIn',
+      'above',
+      'below',
+    ] as const)
       set(k);
     out[cmd] = style;
   }

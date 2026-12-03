@@ -46,6 +46,9 @@ export async function lookPdf(bytes: Uint8Array): Promise<LookPdf> {
     verbosity: 0,
   });
   const doc = await task.promise;
+  // pdf.js names a font "g_d<document>_f<n>", the document counted per process: the font is
+  // named "f<n>" here, so the same PDF gives the same look in any process.
+  const id = (name: string) => name.replace(/^g_d\d+_/, '');
   try {
     const pages: LookPage[] = [];
     const fonts: Record<string, LookFont> = {};
@@ -53,10 +56,10 @@ export async function lookPdf(bytes: Uint8Array): Promise<LookPdf> {
       const page = await doc.getPage(n);
       const text = await page.getTextContent();
       const items = text.items.filter((item) => 'str' in item);
-      if (items.some((it) => !(it.fontName in fonts) && !page.commonObjs.has(it.fontName)))
+      if (items.some((it) => !(id(it.fontName) in fonts) && !page.commonObjs.has(it.fontName)))
         await page.getOperatorList();
       for (const it of items) {
-        if (it.fontName in fonts) continue;
+        if (id(it.fontName) in fonts) continue;
         let o: { name?: string; type?: string; bold?: boolean; italic?: boolean } = {};
         try {
           if (page.commonObjs.has(it.fontName)) o = page.commonObjs.get(it.fontName);
@@ -65,13 +68,14 @@ export async function lookPdf(bytes: Uint8Array): Promise<LookPdf> {
         }
         const style = text.styles[it.fontName];
         const name = (o.name ?? it.fontName).replace(/^[A-Z]{6}\+/, '');
-        fonts[it.fontName] = {
+        fonts[id(it.fontName)] = {
           name,
           type: o.type ?? '?',
           bold: !!o.bold || /Bold|Medi|BX|-B\b/i.test(name),
           italic: !!o.italic || /Ital|Obli|TI\d|SL\d|MI\d/i.test(name),
-          ascent: style?.ascent ?? null,
-          descent: style?.descent ?? null,
+          // A Type 3 font has no ascent or descent (pdf.js gives NaN).
+          ascent: Number.isFinite(style?.ascent) ? style.ascent : null,
+          descent: Number.isFinite(style?.descent) ? style.descent : null,
         };
       }
       const [x0, y0, x1, y1] = page.view;
@@ -94,7 +98,7 @@ export async function lookPdf(bytes: Uint8Array): Promise<LookPdf> {
             y: it.transform[5] - y0,
             w: it.width,
             size: it.transform[3],
-            font: it.fontName,
+            font: id(it.fontName),
           })),
       });
       page.cleanup();
@@ -129,7 +133,11 @@ export function lookKey(
 ): string {
   const head = preamble(rootText);
   const named = new Set(
-    [...head.matchAll(/\\(?:input|include|usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/g)]
+    [
+      ...head.matchAll(
+        /\\(?:input|include|usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/g,
+      ),
+    ]
       .flatMap((m) => m[1].split(','))
       .map((n) => n.trim().replace(/^\.\//, '')),
   );

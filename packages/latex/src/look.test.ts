@@ -34,7 +34,12 @@ const SOURCES: Record<string, string> = {
 };
 
 type Fixture = {
-  pages: { width: number; height: number; rotate: number; items: [string, number, number, number, number, string][] }[];
+  pages: {
+    width: number;
+    height: number;
+    rotate: number;
+    items: [string, number, number, number, number, string][];
+  }[];
   fonts: Record<string, LookFont>;
   prelude: string | null;
 };
@@ -112,7 +117,11 @@ function compare(paper: string, look: PaperLook) {
     row('page width', t.pdfpagewidth, look.page.width),
     row('left margin', 72 + t.hoffset + t.oddsidemargin, look.margins.left),
     row('text width', t.textwidth, look.textBlock.width),
-    row('column width', n > 1 ? (t.textwidth - t.columnsep) / 2 : t.textwidth, look.columns[0]?.width),
+    row(
+      'column width',
+      n > 1 ? (t.textwidth - t.columnsep) / 2 : t.textwidth,
+      look.columns[0]?.width,
+    ),
     row('column gap', n > 1 ? t.columnsep : 0, look.columnSep),
     row('paragraph indent', t.parindent, look.parIndent.value),
   ];
@@ -136,54 +145,63 @@ const FIVE = ['ieee-multifile', 'ams-multifile', 'article-basic', 'lind-jepa', '
 
 describe('the five probe papers', () => {
   const summary: Record<string, unknown>[] = [];
+  test.each(FIVE)('%s: within 0.1 pt horizontally and 0.3 pt vertically, and trusted', (paper) => {
+    const look = learnLook(input(paper));
+    const { horizontal, vertical } = compare(paper, look);
+    summary.push({
+      paper,
+      columns: look.columns.length,
+      horizontal: worst(horizontal).toFixed(3),
+      vertical: worst(vertical).toFixed(3),
+      confidence: look.confidence,
+    });
+    expect(look.columns, paper).toHaveLength(COLUMNS[paper]);
+    for (const r of horizontal)
+      expect(Math.abs(r.err ?? Infinity), `${paper}: ${r.what}`).toBeLessThanOrEqual(0.1);
+    for (const r of vertical)
+      expect(Math.abs(r.err ?? Infinity), `${paper}: ${r.what}`).toBeLessThanOrEqual(0.3);
+    expect({
+      paper,
+      confidence: look.confidence,
+      reasons: look.reasons,
+      usable: look.usable,
+    }).toEqual({
+      paper,
+      confidence: 'high',
+      reasons: [],
+      usable: true,
+    });
+    // Where TeX's numbers and the PDF agree, both are named; TeX's exact value is kept.
+    expect(look.from.columns).toBe('both');
+    expect(look.from.leading).toBe('both');
+    if (paper === FIVE.at(-1)) console.table(summary);
+  });
+
   test.each(FIVE)(
-    '%s: within 0.1 pt horizontally and 0.3 pt vertically, and trusted',
+    '%s, from the PDF alone: horizontal within 0.1 pt; vertical only if many pages show it',
     (paper) => {
-      const look = learnLook(input(paper));
+      const look = learnLook(input(paper, false));
       const { horizontal, vertical } = compare(paper, look);
-      summary.push({
-        paper,
-        columns: look.columns.length,
-        horizontal: worst(horizontal).toFixed(3),
-        vertical: worst(vertical).toFixed(3),
-        confidence: look.confidence,
-      });
       expect(look.columns, paper).toHaveLength(COLUMNS[paper]);
-      for (const r of horizontal) expect(Math.abs(r.err ?? Infinity), `${paper}: ${r.what}`).toBeLessThanOrEqual(0.1);
-      for (const r of vertical) expect(Math.abs(r.err ?? Infinity), `${paper}: ${r.what}`).toBeLessThanOrEqual(0.3);
-      expect({ paper, confidence: look.confidence, reasons: look.reasons, usable: look.usable }).toEqual({
-        paper,
-        confidence: 'high',
-        reasons: [],
-        usable: true,
-      });
-      // Where TeX's numbers and the PDF agree, both are named; TeX's exact value is kept.
-      expect(look.from.columns).toBe('both');
-      expect(look.from.leading).toBe('both');
-      if (paper === FIVE.at(-1)) console.table(summary);
+      for (const r of horizontal)
+        expect(Math.abs(r.err ?? Infinity), `${paper}: ${r.what}`).toBeLessThanOrEqual(0.1);
+      expect(look.confidence).toBe('low');
+      expect(look.reasons).toContain('no-prelude');
+      expect(look.tex).toBeNull();
+      if (look.pages >= 3) {
+        // The 18- and 28-page papers show the text block's top and bottom on many pages.
+        for (const r of vertical)
+          expect(Math.abs(r.err ?? Infinity), `${paper}: ${r.what}`).toBeLessThanOrEqual(0.3);
+        expect(look.from.vertical).toBe('pdf');
+      } else {
+        // A one- or two-page paper cannot: it says so rather than guess (the probe's guess on the
+        // two-page article was 24 pt off).
+        expect(look.margins.topToFirstBaseline).toBeNull();
+        expect(look.textBlock.firstToLastBaseline).toBeNull();
+        expect(look.reasons).toContain('vertical-unknown');
+      }
     },
   );
-
-  test.each(FIVE)('%s, from the PDF alone: horizontal within 0.1 pt; vertical only if many pages show it', (paper) => {
-    const look = learnLook(input(paper, false));
-    const { horizontal, vertical } = compare(paper, look);
-    expect(look.columns, paper).toHaveLength(COLUMNS[paper]);
-    for (const r of horizontal) expect(Math.abs(r.err ?? Infinity), `${paper}: ${r.what}`).toBeLessThanOrEqual(0.1);
-    expect(look.confidence).toBe('low');
-    expect(look.reasons).toContain('no-prelude');
-    expect(look.tex).toBeNull();
-    if (look.pages >= 3) {
-      // The 18- and 28-page papers show the text block's top and bottom on many pages.
-      for (const r of vertical) expect(Math.abs(r.err ?? Infinity), `${paper}: ${r.what}`).toBeLessThanOrEqual(0.3);
-      expect(look.from.vertical).toBe('pdf');
-    } else {
-      // A one- or two-page paper cannot: it says so rather than guess (the probe's guess on the
-      // two-page article was 24 pt off).
-      expect(look.margins.topToFirstBaseline).toBeNull();
-      expect(look.textBlock.firstToLastBaseline).toBeNull();
-      expect(look.reasons).toContain('vertical-unknown');
-    }
-  });
 });
 
 describe('papers the look cannot fully trust', () => {
@@ -208,7 +226,7 @@ describe('papers the look cannot fully trust', () => {
     expect(look.usable).toBe(false);
   });
 
-  test('nine short lines of prose: the columns are TeX\'s word, not confirmed, and it says so', () => {
+  test("nine short lines of prose: the columns are TeX's word, not confirmed, and it says so", () => {
     const look = learnLook(input('real-tikz'));
     expect(look.body.type).toBe('Type1');
     expect(look.reasons).toEqual(['few-lines']);
@@ -225,7 +243,11 @@ describe('heading styles, found by matching the source to the print', () => {
     const h = learnLook(input('ieee-multifile')).headings;
     expect(h.section).toMatchObject({ found: 4, smallCaps: true, caps: true, align: 'centre' });
     expect(h.section!.numberSample).toEqual(expect.arrayContaining(['I.', 'II.']));
-    expect(h.subsection).toMatchObject({ font: 'NimbusRomNo9L-ReguItal', size: 9.96, align: 'left' });
+    expect(h.subsection).toMatchObject({
+      font: 'NimbusRomNo9L-ReguItal',
+      size: 9.96,
+      align: 'left',
+    });
     expect(h.subsection!.numberSample).toEqual(['A.', 'B.']);
   });
 
@@ -274,11 +296,24 @@ function page(cols: [number, number][], top = 700, lines = 40, leading = 12): Lo
   for (const [left, right] of cols)
     for (let i = 0; i < lines; i++) {
       const indent = i % 6 === 0 ? 10 : 0;
-      items.push({ str: TEXT, x: left + indent, y: top - i * leading, w: right - left - indent, size: 10, font: 'f' });
+      items.push({
+        str: TEXT,
+        x: left + indent,
+        y: top - i * leading,
+        w: right - left - indent,
+        size: 10,
+        font: 'f',
+      });
     }
   return { width: 612, height: 792, rotate: 0, items };
 }
-const glue = (width: number): Glue => ({ width, stretch: 0, stretchUnit: 'pt', shrink: 0, shrinkUnit: 'pt' });
+const glue = (width: number): Glue => ({
+  width,
+  stretch: 0,
+  stretchUnit: 'pt',
+  shrink: 0,
+  shrinkUnit: 'pt',
+});
 /** TeX's numbers for a text block whose left edge is `left` PDF points, `width` wide. */
 function prelude(left: number, width: number, extra: Prelude = {}): Prelude {
   return {
