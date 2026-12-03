@@ -414,7 +414,6 @@ function pagesOf(boxes: SyncBox[]): Pages {
   const several = lines.size > 1;
   const head = several ? Math.min(...parts.map((p) => p.top)) - slack : -Infinity;
   const foot = several ? Math.max(...parts.map((p) => p.bottom)) + slack : Infinity;
-  if (process.env.P10PAGES) console.log(JSON.stringify({ head, foot, odd, even, }));
   return { lines, odd: odd.length ? odd : all, even: even.length ? even : all, head, foot };
 }
 
@@ -455,7 +454,6 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
       taken.add(at);
     }
   });
-  if (process.env.P10DBG && block.first === Number(process.env.P10DBG)) console.log([...taken].map((a) => boxes[a]).map((b) => `${b.kind}${b.page}:${b.x.toFixed(1)},${b.y.toFixed(1)} ${b.w.toFixed(1)}x${b.h.toFixed(1)}+${b.d.toFixed(1)} up${b.up}`));
   /** The lines of other blocks on a page. */
   const foreign = new Map<number, Box[]>();
   const others = (page: number) => {
@@ -466,29 +464,33 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
     }
     return list;
   };
-  // Per page: the outermost of these boxes that have an area (a picture scaled by the PDF keeps
-  // its unscaled size in the box inside), outside the head and foot, inside the columns' span,
-  // and over no other block's line (a box TeX made for the page, empty but as large as it).
+  // Per page: the boxes with an area, outside the head and foot, inside the columns' span, and
+  // over no other block's line (a box TeX made for the page, empty but as large as it). Not a box
+  // taller or wider than one around it: that is a picture the PDF draws scaled, and its own size
+  // is not where its ink is. (A smaller one may stick out of the box around it: an item's label.)
   const sizedBox = (b: Box) => b.w > 0 && b.h + b.d > 0;
-  const byPage = new Map<number, Box[]>();
+  // Each box goes with the outermost box around it: a label goes in the column its item is in.
+  const byPage = new Map<number, { b: Box; root: Box }[]>();
   for (const at of taken) {
     const b = boxes[at];
     if (!sizedBox(b)) continue;
-    let inner = false;
-    for (let up = b.up; up >= 0 && taken.has(up) && !inner; up = boxes[up].up) inner = sizedBox(boxes[up]);
-    if (inner) continue;
+    let scaled = false;
+    let root = b;
+    for (let up = b.up; up >= 0 && taken.has(up) && !scaled; up = boxes[up].up) {
+      const u = boxes[up];
+      if (!sizedBox(u)) continue;
+      scaled = b.w > u.w + 1 || b.h + b.d > u.h + u.d + 1;
+      root = u;
+    }
+    if (scaled) continue;
     if (b.y + b.d <= pages.head + 0.5 || b.y - b.h >= pages.foot - 0.5) continue;
     const cols = b.page % 2 ? pages.odd : pages.even;
     if (cols.length && (b.x + b.w <= cols[0].left || b.x >= cols.at(-1)!.right)) continue;
-    if (others(b.page).some((l) => covers(b, l))) {
-      if (process.env.P10DBG && block.first === Number(process.env.P10DBG)) console.log('covers', b, others(b.page).filter((l) => covers(b, l)));
-      continue;
-    }
+    if (others(b.page).some((l) => covers(b, l))) continue;
     const list = byPage.get(b.page);
-    if (list) list.push(b);
-    else byPage.set(b.page, [b]);
+    if (list) list.push({ b, root });
+    else byPage.set(b.page, [{ b, root }]);
   }
-  if (process.env.P10DBG && block.first === Number(process.env.P10DBG)) for (const [page] of byPage) for (const i of pages.lines.get(page) ?? []) if (!pure(i)) console.log('foreign', page, boxes[i].x.toFixed(1), boxes[i].y.toFixed(1), boxes[i].w.toFixed(1), JSON.stringify(tree.inside[i]), sync.inputs[tree.inside[i][0]?.[0]]);
   const out: Rect[] = [];
   for (const [page, list] of [...byPage].sort((a, b) => a[0] - b[0])) {
     const cols = page % 2 ? pages.odd : pages.even;
@@ -503,9 +505,9 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
       );
       return across ? -1 : c;
     };
-    const which = list.map(columnOf);
+    const which = list.map((e) => columnOf(e.root));
     const groups: [Box[], Span, Rect['fit']][] = [...new Set(which)].map((c) => [
-      list.filter((_, i) => which[i] === c),
+      list.filter((_, i) => which[i] === c).map((e) => e.b),
       c < 0 ? whole : (cols[c] ?? whole),
       c < 0 ? 'text' : 'column',
     ]);
