@@ -88,12 +88,12 @@ test('a tie is never a line end', () => {
   for (let k = 0; k < 30; k++) {
     const words = prose(rnd, 80).split(' ');
     const text = words
-      .map((w, i) => (i % 3 === 2 ? `${w} ` : `${w} `))
+      .map((w, i) => (i % 3 === 2 ? `${w}\u00a0` : `${w} `))
       .join('')
       .trimEnd();
     for (const policy of ['tex', 'first-fit'] as const) {
       const { lines } = breakText(para(text), set, measure, { policy });
-      for (const l of lines.slice(0, -1)) expect(text[l.to - 1]).not.toBe(' ');
+      for (const l of lines.slice(0, -1)) expect(text[l.to - 1]).not.toBe('\u00a0');
     }
   }
 });
@@ -159,9 +159,9 @@ test('an empty block and a block of spaces have one empty line', () => {
 });
 
 test('an inline atom is a box of its own width inside its word', () => {
-  // `x￼y` with an atom 140 px wide: no break inside the word, and the width counts.
-  const text = `${prose(seeded(29), 30)} x￼y ${prose(seeded(31), 30)}`;
-  const at = text.indexOf('￼');
+  // `x\uFFFCy` with an atom 140 px wide: no break inside the word, and the width counts.
+  const text = `${prose(seeded(29), 30)} x\uFFFCy ${prose(seeded(31), 30)}`;
+  const at = text.indexOf('\uFFFC');
   const p: Para = {
     text,
     runs: [

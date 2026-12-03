@@ -151,7 +151,7 @@ export function breakText(
   measure: Measure,
   opts: BreakOptions = {},
 ): Broken {
-  if (opts.policy === 'tex' && /[^  ]/.test(para.text))
+  if (opts.policy === 'tex' && /[^ \u00a0]/.test(para.text))
     return texLines(para, set, measure, opts.frozen ?? []);
   // First fit never breaks inside a word or at a tie: a kept line must end after spaces.
   const kept: Line[] = [];
