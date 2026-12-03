@@ -1,0 +1,305 @@
+{
+ "look": {
+  "pdf": "article-basic/main.pdf",
+  "pages": 2,
+  "page": {
+   "width": 595.28,
+   "height": 841.89,
+   "name": "A4",
+   "rotate": 0
+  },
+  "body": {
+   "font": "CMR10",
+   "type": "Type1",
+   "size": 10.91,
+   "shareOfChars": 0.76,
+   "ascent": 0.694,
+   "descent": -0.194
+  },
+  "leading": {
+   "value": 13.55,
+   "agree": 0.67,
+   "n": 12
+  },
+  "columns": [
+   {
+    "left": 125.75,
+    "right": 484.45,
+    "width": 358.7,
+    "lines": 9
+   }
+  ],
+  "columnSep": 0,
+  "margins": {
+   "left": 125.75,
+   "right": 110.83,
+   "topToFirstBaseline": 165.09,
+   "bottomFromLastBaseline": 142.84
+  },
+  "textBlock": {
+   "width": 358.7,
+   "firstToLastBaseline": 533.95,
+   "linesPerColumn": 40
+  },
+  "parIndent": {
+   "value": 17,
+   "agree": 0.63,
+   "n": 8
+  },
+  "folio": {
+   "y": 701.1,
+   "x": 130,
+   "n": 1
+  },
+  "headings": {
+   "section": {
+    "found": 3,
+    "font": "CMBX12",
+    "size": 14.35,
+    "caps": false,
+    "smallCaps": false,
+    "align": "left",
+    "runIn": false,
+    "above": 34.4,
+    "aboveAgree": 0.67,
+    "below": 24.400000000000002,
+    "numberSample": []
+   },
+   "subsection": {
+    "found": 1,
+    "font": "CMBX12",
+    "size": 11.96,
+    "caps": false,
+    "smallCaps": false,
+    "align": "left",
+    "runIn": false,
+    "above": 29.200000000000003,
+    "below": 20.6,
+    "numberSample": []
+   }
+  },
+  "fonts": [
+   {
+    "name": "CMR10",
+    "type": "Type1",
+    "chars": 1356,
+    "sizes": [
+     10.91,
+     9.96
+    ]
+   },
+   {
+    "name": "CMTI10",
+    "type": "Type1",
+    "chars": 107,
+    "sizes": [
+     10.91,
+     9.96
+    ]
+   },
+   {
+    "name": "CMBX12",
+    "type": "Type1",
+    "chars": 46,
+    "sizes": [
+     14.35,
+     11.96
+    ]
+   },
+   {
+    "name": "CMR17",
+    "type": "Type1",
+    "chars": 30,
+    "sizes": [
+     17.22
+    ]
+   },
+   {
+    "name": "CMR12",
+    "type": "Type1",
+    "chars": 25,
+    "sizes": [
+     11.96
+    ]
+   },
+   {
+    "name": "CMMI10",
+    "type": "Type1",
+    "chars": 24,
+    "sizes": [
+     10.91
+    ]
+   },
+   {
+    "name": "CMR8",
+    "type": "Type1",
+    "chars": 20,
+    "sizes": [
+     7.97
+    ]
+   },
+   {
+    "name": "CMBX10",
+    "type": "Type1",
+    "chars": 13,
+    "sizes": [
+     9.96,
+     10.91
+    ]
+   },
+   {
+    "name": "CMCSC10",
+    "type": "Type1",
+    "chars": 5,
+    "sizes": [
+     10.91
+    ]
+   },
+   {
+    "name": "Type3",
+    "type": "Type3",
+    "chars": 3,
+    "sizes": [
+     10.91
+    ]
+   },
+   {
+    "name": "CMMI8",
+    "type": "Type1",
+    "chars": 1,
+    "sizes": [
+     7.97
+    ]
+   }
+  ],
+  "ms": 214
+ },
+ "report": [
+  {
+   "what": "page width",
+   "tex": 595.28,
+   "pdf": 595.28,
+   "err": 0
+  },
+  {
+   "what": "page height",
+   "tex": 841.89,
+   "pdf": 841.89,
+   "err": 0
+  },
+  {
+   "what": "left margin (1in + \\oddsidemargin)",
+   "tex": 125.8,
+   "pdf": 125.75,
+   "err": -0.05
+  },
+  {
+   "what": "text width",
+   "tex": 358.66,
+   "pdf": 358.7,
+   "err": 0.04
+  },
+  {
+   "what": "column width",
+   "tex": 358.66,
+   "pdf": 358.7,
+   "err": 0.04
+  },
+  {
+   "what": "column gap (\\columnsep)",
+   "tex": 0,
+   "pdf": 0,
+   "err": 0
+  },
+  {
+   "what": "top of page to first baseline",
+   "tex": 140.74,
+   "pdf": 165.09,
+   "err": 24.35
+  },
+  {
+   "what": "first to last baseline (\\textheight - \\topskip)",
+   "tex": 528.42,
+   "pdf": 533.95,
+   "err": 5.53
+  },
+  {
+   "what": "line spacing (\\baselineskip)",
+   "tex": 13.55,
+   "pdf": 13.55,
+   "err": 0
+  },
+  {
+   "what": "paragraph indent (\\parindent)",
+   "tex": 16.94,
+   "pdf": 17,
+   "err": 0.06
+  },
+  {
+   "what": "body size (\\f@size, nominal)",
+   "tex": 10.950000000000001,
+   "pdf": 10.91,
+   "err": -0.04
+  },
+  {
+   "what": "columns (class flag at \\begin{document})",
+   "tex": 1,
+   "pdf": 1,
+   "err": 0
+  }
+ ],
+ "headings": [
+  {
+   "cmd": "section",
+   "text": "Introduction",
+   "font": "CMBX12",
+   "size": 14.35,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 34.4,
+   "below": 24.400000000000002
+  },
+  {
+   "cmd": "section",
+   "text": "Method",
+   "font": "CMBX12",
+   "size": 14.35,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 34.4,
+   "below": 24.400000000000002
+  },
+  {
+   "cmd": "subsection",
+   "text": "Setup",
+   "font": "CMBX12",
+   "size": 11.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 29.200000000000003,
+   "below": 20.6
+  },
+  {
+   "cmd": "section",
+   "text": "Results",
+   "font": "CMBX12",
+   "size": 14.35,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": null,
+   "below": 24.400000000000002
+  }
+ ]
+}

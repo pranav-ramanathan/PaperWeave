@@ -1,0 +1,297 @@
+{
+ "look": {
+  "pdf": "real-tikz/main.pdf",
+  "pages": 2,
+  "page": {
+   "width": 612,
+   "height": 792,
+   "name": "Letter",
+   "rotate": 0
+  },
+  "body": {
+   "font": "Type3",
+   "type": "Type3",
+   "size": 9.96,
+   "shareOfChars": 0.58,
+   "ascent": null,
+   "descent": null
+  },
+  "leading": {
+   "value": null,
+   "agree": 0,
+   "n": 0
+  },
+  "columns": [
+   {
+    "left": 133.75,
+    "right": 405.15000000000003,
+    "width": 271.4,
+    "lines": 1
+   },
+   {
+    "left": 164,
+    "right": 254.35,
+    "width": 90.35000000000001,
+    "lines": 1
+   },
+   {
+    "left": 215.5,
+    "right": 395.75,
+    "width": 180.25,
+    "lines": 2
+   }
+  ],
+  "columnSep": -241.15,
+  "margins": {
+   "left": 133.75,
+   "right": 216.25,
+   "topToFirstBaseline": null,
+   "bottomFromLastBaseline": null
+  },
+  "textBlock": {
+   "width": 262,
+   "firstToLastBaseline": null,
+   "linesPerColumn": null
+  },
+  "parIndent": {
+   "value": null,
+   "agree": 0,
+   "n": 0
+  },
+  "folio": null,
+  "headings": {
+   "section": {
+    "found": 4,
+    "font": "Type3",
+    "size": 14.35,
+    "caps": false,
+    "smallCaps": false,
+    "align": "left",
+    "runIn": false,
+    "above": 42.900000000000006,
+    "aboveAgree": 0.25,
+    "below": 21.8,
+    "numberSample": []
+   }
+  },
+  "fonts": [
+   {
+    "name": "Type3",
+    "type": "Type3",
+    "chars": 415,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "Type3",
+    "type": "Type3",
+    "chars": 92,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "Type3",
+    "type": "Type3",
+    "chars": 85,
+    "sizes": [
+     8.97
+    ]
+   },
+   {
+    "name": "Type3",
+    "type": "Type3",
+    "chars": 31,
+    "sizes": [
+     14.35
+    ]
+   },
+   {
+    "name": "Type3",
+    "type": "Type3",
+    "chars": 27,
+    "sizes": [
+     8.97
+    ]
+   },
+   {
+    "name": "Type3",
+    "type": "Type3",
+    "chars": 20,
+    "sizes": [
+     17.22
+    ]
+   },
+   {
+    "name": "CMR10",
+    "type": "Type1",
+    "chars": 14,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "Type3",
+    "type": "Type3",
+    "chars": 13,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "Type3",
+    "type": "Type3",
+    "chars": 9,
+    "sizes": [
+     11.96
+    ]
+   },
+   {
+    "name": "CMMI10",
+    "type": "Type1",
+    "chars": 8,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "CMSY10",
+    "type": "Type1",
+    "chars": 1,
+    "sizes": [
+     9.96
+    ]
+   }
+  ],
+  "ms": 255
+ },
+ "report": [
+  {
+   "what": "page width",
+   "tex": 612,
+   "pdf": 612,
+   "err": 0
+  },
+  {
+   "what": "page height",
+   "tex": 792,
+   "pdf": 792,
+   "err": 0
+  },
+  {
+   "what": "left margin (1in + \\oddsidemargin)",
+   "tex": 133.77,
+   "pdf": 133.75,
+   "err": -0.02
+  },
+  {
+   "what": "text width",
+   "tex": 343.71,
+   "pdf": 262,
+   "err": -81.71000000000001
+  },
+  {
+   "what": "column width",
+   "tex": 166.87,
+   "pdf": 271.4,
+   "err": 104.53
+  },
+  {
+   "what": "column gap (\\columnsep)",
+   "tex": 9.96,
+   "pdf": -241.15,
+   "err": -251.11
+  },
+  {
+   "what": "top of page to first baseline",
+   "tex": 134.76,
+   "pdf": null,
+   "err": null
+  },
+  {
+   "what": "first to last baseline (\\textheight - \\topskip)",
+   "tex": 537.98,
+   "pdf": null,
+   "err": null
+  },
+  {
+   "what": "line spacing (\\baselineskip)",
+   "tex": 11.96,
+   "pdf": null,
+   "err": null
+  },
+  {
+   "what": "paragraph indent (\\parindent)",
+   "tex": 14.94,
+   "pdf": null,
+   "err": null
+  },
+  {
+   "what": "body size (\\f@size, nominal)",
+   "tex": 10,
+   "pdf": 9.96,
+   "err": -0.04
+  },
+  {
+   "what": "columns (class flag at \\begin{document})",
+   "tex": 1,
+   "pdf": 3,
+   "err": 2
+  }
+ ],
+ "headings": [
+  {
+   "cmd": "section",
+   "text": "Idea",
+   "font": "Type3",
+   "size": 14.35,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 42.900000000000006,
+   "below": 21.8
+  },
+  {
+   "cmd": "section",
+   "text": "Measurements",
+   "font": "Type3",
+   "size": 14.35,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 46.800000000000004,
+   "below": 21.8
+  },
+  {
+   "cmd": "section",
+   "text": "Code",
+   "font": "Type3",
+   "size": 14.35,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": null,
+   "below": 21.8
+  },
+  {
+   "cmd": "section",
+   "text": "Summary",
+   "font": "Type3",
+   "size": 14.35,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 51.2,
+   "below": 21.8
+  }
+ ]
+}
