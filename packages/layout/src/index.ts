@@ -1,5 +1,19 @@
 export * from './types.ts';
 export * from './metrics.ts';
-export * from './paginate.ts';
+// Listed by name: paginate.ts and breaker.ts each have a `badness`. The paginator's (fractional
+// pixels, for page breaks) is exported as `pageBadness`; `badness` is the breaker's (TeX's integers).
+export {
+  type Block,
+  type Rules,
+  type PageShape,
+  type Shape,
+  type ColumnStart,
+  type Place,
+  type Pagination,
+  badness as pageBadness,
+  pageCost,
+  paginate,
+  sliceOfLine,
+} from './paginate.ts';
 export * from './breaker.ts';
 export * from './items.ts';
