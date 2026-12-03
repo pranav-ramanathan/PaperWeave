@@ -140,6 +140,35 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The Pages performance budget (docs/benchmarks.md, DESIGN 5): the generated 30-page paper, the
+  # web server started with PAGES=1, run alone so that nothing else is competing for the CPU. Each
+  # row fails above its CI ceiling; rows whose feature is not built yet are test.fixme. Not a
+  # required check.
+  pages-perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: docker build -t paperweave-tex infra/tex
+      - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts
+        env:
+          PAGES: 1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-perf-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The name branch protection requires. It runs whatever the other two did (a skipped or
   # cancelled job would otherwise leave this one skipped, which counts as passing) and fails
   # unless both succeeded.
