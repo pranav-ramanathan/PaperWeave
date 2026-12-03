@@ -11,6 +11,7 @@ import {
   cardForm,
   Person,
   quoteClass,
+  scrollIntoViewWhenDrawn,
   shortName,
   useReviewCount,
   useReviewFocus,
@@ -268,7 +269,12 @@ export default function Threads(props: {
   };
 
   // Once the threads are read: the one the address names is opened (if resolved), scrolled
-  // into view and marked, or the person is told it is gone. Done once.
+  // into view and marked, or the person is told it is gone. Done once. The scroll waits until the
+  // card is drawn: the drawer may be closed when the list arrives (a click on Review while the
+  // page comes to life closes the drawer the page had just put back), and a card scrolled to
+  // while it has no box stays where it is.
+  const stopScrolling = useRef(() => {});
+  useEffect(() => () => stopScrolling.current(), []);
   useEffect(() => {
     if (!named || !threads || found.current) return;
     const t = threads.find((x) => x.id === named);
@@ -278,7 +284,8 @@ export default function Threads(props: {
     } else if (t.status === 'resolved' && !resolvedOpen) setResolvedOpen(true);
     else {
       found.current = true;
-      document.getElementById(`thread-${named}`)?.scrollIntoView({ block: 'center' });
+      const card = document.getElementById(`thread-${named}`);
+      if (card) stopScrolling.current = scrollIntoViewWhenDrawn(card, { block: 'center' });
     }
   }, [named, threads, resolvedOpen]);
 
