@@ -1,0 +1,2013 @@
+{
+  "paper": "copied-perturbed",
+  "heldOut": false,
+  "population": {
+    "text": 966,
+    "hyphen": 110,
+    "after-atom": 35,
+    "before-atom": 45,
+    "end": 147
+  },
+  "rows": [
+    {
+      "id": "copied-perturbed:1",
+      "file": "sections/1_intro.tex",
+      "block": [
+        6259,
+        6745
+      ],
+      "line": 0,
+      "of": 8,
+      "page": 2,
+      "y": 575.84,
+      "x": 82.42,
+      "how": "hyphen",
+      "to": 6326,
+      "next": 6326,
+      "sourceBefore": "\\item \\textbf{A characterization of how LLMs leak.} We find that ev",
+      "sourceBetween": "",
+      "sourceAfter": "ery LLM we benchmark experiences substantial privacy leakage",
+      "pdfLine": "• A characterization of how LLMs leak. We find that ev-",
+      "pdfNext": "ery LLM we benchmark experiences substantial privacy",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:2",
+      "file": "sections/6_results.tex",
+      "block": [
+        2553,
+        3398
+      ],
+      "line": 3,
+      "of": 13,
+      "page": 7,
+      "y": 398.16,
+      "x": 53.8,
+      "how": "hyphen",
+      "to": 2808,
+      "next": 2808,
+      "sourceBefore": " needs very little reference data to be effective. Averaged over gener",
+      "sourceBetween": "",
+      "sourceAfter": "ators, its AUC is 0.012, 0.005 and 0.003 below its full-refe",
+      "pdfLine": "needs very little reference data to be effective. Averaged over gener-",
+      "pdfNext": "ators, its AUC is 0.012, 0.005 and 0.003 below its full-reference value",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:3",
+      "file": "sections/3_threat.tex",
+      "block": [
+        2705,
+        3593
+      ],
+      "line": 10,
+      "of": 13,
+      "page": 3,
+      "y": 575.48,
+      "x": 317.96,
+      "how": "hyphen",
+      "to": 3449,
+      "next": 3449,
+      "sourceBefore": "each target to perform auditing which can be computationally inaccessi",
+      "sourceBetween": "",
+      "sourceAfter": "ble to practioners. We therefore do not assume this threat m",
+      "pdfLine": "target to perform auditing which can be computationally inaccessi-",
+      "pdfNext": "ble to practioners. We therefore do not assume this threat model",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:4",
+      "file": "sections/appendix_trie_lr_draft.tex",
+      "block": [
+        4994,
+        5825
+      ],
+      "line": 7,
+      "of": 10,
+      "page": 16,
+      "y": 662.14,
+      "x": 53.8,
+      "how": "hyphen",
+      "to": 5689,
+      "next": 5689,
+      "sourceBefore": "_c(\\xs_c)$ for text matches, $\\mathcal N^*_{c,\\ell}$ for numeric⏎neigh",
+      "sourceBetween": "",
+      "sourceAfter": "borhoods, and $m^*_{c,\\ell}$ for their masses. Both average ",
+      "pdfLine": "let 𝐿 (𝑥 ★; 𝑆) use 𝑃 (𝑥 ★) for text matches, N ∗ for numeric neigh-",
+      "pdfNext": "borhoods, and 𝑚 ∗ for their masses. Both average over the same",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:5",
+      "file": "sections/5_setup.tex",
+      "block": [
+        2647,
+        3672
+      ],
+      "line": 7,
+      "of": 15,
+      "page": 6,
+      "y": 580.41,
+      "x": 53.8,
+      "how": "hyphen",
+      "to": 3190,
+      "next": 3190,
+      "sourceBefore": " the same reference and synthetic samples and called on the correspond",
+      "sourceBetween": "",
+      "sourceAfter": "ing test set of all in-context examples with an equal number",
+      "pdfLine": "same reference and synthetic samples and called on the correspond-",
+      "pdfNext": "ing test set of all in-context examples with an equal number of",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:6",
+      "file": "sections/2_background.tex",
+      "block": [
+        4757,
+        5453
+      ],
+      "line": 0,
+      "of": 11,
+      "page": 3,
+      "y": 318.31,
+      "x": 53.8,
+      "how": "hyphen",
+      "to": 4819,
+      "next": 4819,
+      "sourceBefore": "Feature-space representations can obscure memorization that oc",
+      "sourceBetween": "",
+      "sourceAfter": "curs in the⏎serialized output of a language model. LevAtt~\\c",
+      "pdfLine": "Feature-space representations can obscure memorization that oc-",
+      "pdfNext": "curs in the serialized output of a language model. LevAtt [39] ad-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:7",
+      "file": "sections/appendix_defenses.tex",
+      "block": [
+        6492,
+        7147
+      ],
+      "line": 6,
+      "of": 10,
+      "page": 24,
+      "y": 596.22,
+      "x": 53.8,
+      "how": "hyphen",
+      "to": 6943,
+      "next": 6943,
+      "sourceBefore": "lease differs from the original even when nothing is changed. We there",
+      "sourceBetween": "",
+      "sourceAfter": "fore run each pipeline at a setting that has no effect ($t=1",
+      "pdfLine": "differs from the original even when nothing is changed. We there-",
+      "pdfNext": "fore run each pipeline at a setting that has no effect (𝑡 = 1 for TLP",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:8",
+      "file": "sections/6_results.tex",
+      "block": [
+        6748,
+        7569
+      ],
+      "line": 0,
+      "of": 13,
+      "page": 7,
+      "y": 533.58,
+      "x": 317.96,
+      "how": "hyphen",
+      "to": 6770,
+      "next": 6770,
+      "sourceBefore": "The primary hyperparam",
+      "sourceBetween": "",
+      "sourceAfter": "eter of \\method is the copy probability prior $q$. The four ",
+      "pdfLine": "Copy probability and synthetic scoring. The primary hyperparam-",
+      "pdfNext": "eter of String-LRA is the copy probability prior 𝑞. The four values",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:9",
+      "file": "sections/4_method.tex",
+      "block": [
+        8476,
+        8816
+      ],
+      "line": 1,
+      "of": 5,
+      "page": 5,
+      "y": 451.92,
+      "x": 53.8,
+      "how": "hyphen",
+      "to": 8596,
+      "next": 8596,
+      "sourceBefore": "reference column's⏎precision $D_c\\leq 10$, and index the reference val",
+      "sourceBetween": "",
+      "sourceAfter": "ues in a digit trie over⏎the aligned strings. Writing $\\iota",
+      "pdfLine": "reference column’s precision 𝐷 ≤ 10, and index the reference val-",
+      "pdfNext": "ues in a digit trie over the aligned strings. Writing 𝜄 (𝑣) = ⌊10𝐷𝑐 𝑣⌋",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:10",
+      "file": "sections/9_discussion.tex",
+      "block": [
+        4582,
+        6280
+      ],
+      "line": 3,
+      "of": 26,
+      "page": 12,
+      "y": 696.39,
+      "x": 53.8,
+      "how": "hyphen",
+      "to": 4846,
+      "next": 4846,
+      "sourceBefore": "olumns. We assume that the reference sample is drawn from the same pop",
+      "sourceBetween": "",
+      "sourceAfter": "ulation as the private table and is disjoint from it, and we",
+      "pdfLine": "We assume that the reference sample is drawn from the same pop-",
+      "pdfNext": "ulation as the private table and is disjoint from it, and we do not",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:11",
+      "file": "sections/1_intro.tex",
+      "block": [
+        1629,
+        2546
+      ],
+      "line": 1,
+      "of": 13,
+      "page": 1,
+      "y": 394.02,
+      "x": 317.96,
+      "how": "hyphen",
+      "to": 1844,
+      "next": 1844,
+      "sourceBefore": "adler2022groundhog,houssiau2022tapas}. They encode each record as a nu",
+      "sourceBetween": "",
+      "sourceAfter": "merical⏎vector and detect membership through proximity to th",
+      "pdfLine": "feature space [7, 19, 36, 37, 42]. They encode each record as a nu-",
+      "pdfNext": "merical vector and detect membership through proximity to the",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:12",
+      "file": "sections/5_setup.tex",
+      "block": [
+        67,
+        1330
+      ],
+      "line": 6,
+      "of": 18,
+      "page": 6,
+      "y": 173.1,
+      "x": 53.8,
+      "how": "hyphen",
+      "to": 583,
+      "next": 583,
+      "sourceBefore": "ich in-context learning approaches excel, we create private tables con",
+      "sourceBetween": "",
+      "sourceAfter": "taining $n\\in\\{8,16,32,64,128\\}$ context rows drawn with thr",
+      "pdfLine": "context learning approaches excel, we create private tables con-",
+      "pdfNext": "taining 𝑛 ∈ {8, 16, 32, 64, 128} context rows drawn with three seeds.",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:13",
+      "file": "sections/3_threat.tex",
+      "block": [
+        3626,
+        4093
+      ],
+      "line": 5,
+      "of": 7,
+      "page": 3,
+      "y": 668.81,
+      "x": 317.96,
+      "how": "hyphen",
+      "to": 4008,
+      "next": 4008,
+      "sourceBefore": "herefore evaluate the narrower and standard question of whether member",
+      "sourceBetween": "",
+      "sourceAfter": "ship⏎can be inferred from the release~\\cite{stadler2022groun",
+      "pdfLine": "evaluate the narrower and standard question of whether member-",
+      "pdfNext": "ship can be inferred from the release [19, 36].",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:14",
+      "file": "sections/1_intro.tex",
+      "block": [
+        3524,
+        4851
+      ],
+      "line": 11,
+      "of": 21,
+      "page": 2,
+      "y": 192.28,
+      "x": 53.8,
+      "how": "hyphen",
+      "to": 4316,
+      "next": 4316,
+      "sourceBefore": "ability to values reproduced from the target evaluated over a neighbor",
+      "sourceBetween": "",
+      "sourceAfter": "hood of numerically close values. \\method aggregates evidenc",
+      "pdfLine": "to values reproduced from the target evaluated over a neighbor-",
+      "pdfNext": "hood of numerically close values. String-LRA aggregates evidence",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:15",
+      "file": "sections/appendix_attacks.tex",
+      "block": [
+        1405,
+        2327
+      ],
+      "line": 2,
+      "of": 14,
+      "page": 17,
+      "y": 663.51,
+      "x": 317.96,
+      "how": "hyphen",
+      "to": 1608,
+      "next": 1608,
+      "sourceBefore": "}). They share one representation of the data, which is fit on the ref",
+      "sourceBetween": "",
+      "sourceAfter": "erence sample. Numeric columns are parsed as numbers and sta",
+      "pdfLine": "They share one representation of the data, which is fit on the ref-",
+      "pdfNext": "erence sample. Numeric columns are parsed as numbers and stan-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:16",
+      "file": "sections/3_threat.tex",
+      "block": [
+        1906,
+        2668
+      ],
+      "line": 8,
+      "of": 12,
+      "page": 3,
+      "y": 416.4,
+      "x": 317.96,
+      "how": "hyphen",
+      "to": 2495,
+      "next": 2495,
+      "sourceBefore": "es to assess the⏎information exposed by $S$ without relying on the gen",
+      "sourceBetween": "",
+      "sourceAfter": "erator's⏎implementation or internals. Because the attack ope",
+      "pdfLine": "to assess the information exposed by 𝑆 without relying on the gen-",
+      "pdfNext": "erator’s implementation or internals. Because the attack operates",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:17",
+      "file": "sections/appendix_stringlra.tex",
+      "block": [
+        7068,
+        8196
+      ],
+      "line": 1,
+      "of": 13,
+      "page": 15,
+      "y": 652.55,
+      "x": 53.8,
+      "how": "after-atom",
+      "to": 7207,
+      "next": 7208,
+      "sourceBefore": "t),⏎$546$ (\\texttt{1}), $75$ (\\texttt{12}), $6$ (\\texttt{123}) and $2$",
+      "sourceBetween": "⏎",
+      "sourceAfter": "(\\texttt{1234}) reference values, and no reference value beg",
+      "pdfLine": "nodes of the digit trie hold 1000 (root), 546 (1), 75 (12), 6 (123) and 2",
+      "pdfNext": "(1234) reference values, and no reference value begins with 12345.",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:18",
+      "file": "sections/appendix_attacks.tex",
+      "block": [
+        711,
+        1029
+      ],
+      "line": 1,
+      "of": 5,
+      "page": 17,
+      "y": 529.68,
+      "x": 317.96,
+      "how": "after-atom",
+      "to": 857,
+      "next": 858,
+      "sourceBefore": "ilon$ with $\\varepsilon=2^{-6}$ in text columns, the $|\\mathcal L|=22$",
+      "sourceBetween": " ",
+      "sourceAfter": "neighborhood levels of Section~\\ref{sec:approx}, and we aver",
+      "pdfLine": "columns and 𝑞 = 1 − 𝜀 with 𝜀 = 2 −6 in text columns, the |L| = 22",
+      "pdfNext": "neighborhood levels of Section 4.3, and we average the row ratios",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:19",
+      "file": "sections/appendix_stringlra.tex",
+      "block": [
+        5187,
+        6144
+      ],
+      "line": 11,
+      "of": 13,
+      "page": 15,
+      "y": 468.83,
+      "x": 53.8,
+      "how": "after-atom",
+      "to": 6083,
+      "next": 6084,
+      "sourceBefore": "cells over the levels costs $O(d|\\mathcal L|)$ per row. With⏎$\\lambda$",
+      "sourceBetween": " ",
+      "sourceAfter": "treated as a constant these bounds give Eq.~\\eqref{eq:cost}.",
+      "pdfLine": "combining the cells over the levels costs 𝑂 (𝑑 |L|) per row. With 𝜆",
+      "pdfNext": "treated as a constant these bounds give Eq. (11).",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:20",
+      "file": "sections/appendix_trie_lr_draft.tex",
+      "block": [
+        2234,
+        2908
+      ],
+      "line": 2,
+      "of": 9,
+      "page": 16,
+      "y": 174.78,
+      "x": 53.8,
+      "how": "after-atom",
+      "to": 2464,
+      "next": 2465,
+      "sourceBefore": " law of large⏎numbers, $n(p)/|R|\\to P_c(p)$ and $n(pa)/|R|\\to P_c(pa)$",
+      "sourceBetween": " ",
+      "sourceAfter": "almost surely. The⏎number $t(p)$ of observed continuations i",
+      "pdfLine": "law of large numbers, 𝑛(𝑝)/|𝑅| → 𝑃 (𝑝) and 𝑛(𝑝𝑎)/|𝑅| → 𝑃 (𝑝𝑎)",
+      "pdfNext": "almost surely. The number 𝑡 (𝑝) of observed continuations is at most",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:21",
+      "file": "sections/appendix_trie_lr_draft.tex",
+      "block": [
+        9431,
+        10448
+      ],
+      "line": 7,
+      "of": 15,
+      "page": 16,
+      "y": 707.35,
+      "x": 317.96,
+      "how": "after-atom",
+      "to": 9976,
+      "next": 9977,
+      "sourceBefore": "action $m$ of the population. This example does not⏎imply that \\method",
+      "sourceBetween": " ",
+      "sourceAfter": "always outperforms exact matching for the full release or⏎fo",
+      "pdfLine": "of the population. This example does not imply that String-LRA",
+      "pdfNext": "always outperforms exact matching for the full release or for every",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:22",
+      "file": "sections/4_method.tex",
+      "block": [
+        6419,
+        6768
+      ],
+      "line": 2,
+      "of": 5,
+      "page": 4,
+      "y": 449.73,
+      "x": 317.96,
+      "how": "after-atom",
+      "to": 6635,
+      "next": 6636,
+      "sourceBefore": "erator's actual⏎release distributions. Appendix~\\ref{app:surrogate-lr}",
+      "sourceBetween": " ",
+      "sourceAfter": "shows that $L$⏎converges, as the reference sample grows, to ",
+      "pdfLine": "transfer to the generator’s actual release distributions. Appendix B",
+      "pdfNext": "shows that 𝐿 converges, as the reference sample grows, to the log-",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:23",
+      "file": "sections/8_defenses.tex",
+      "block": [
+        1543,
+        2366
+      ],
+      "line": 6,
+      "of": 12,
+      "page": 10,
+      "y": 455.45,
+      "x": 317.96,
+      "how": "after-atom",
+      "to": 2044,
+      "next": 2045,
+      "sourceBefore": "'s distribution over digit tokens during sampling: a tendency of $t=1$",
+      "sourceBetween": " ",
+      "sourceAfter": "leaves the distribution unchanged, and a larger $t$ makes un",
+      "pdfLine": "distribution over digit tokens during sampling: a tendency of 𝑡 = 1",
+      "pdfNext": "leaves the distribution unchanged, and a larger 𝑡 makes unlikely",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:24",
+      "file": "sections/5_setup.tex",
+      "block": [
+        1356,
+        2624
+      ],
+      "line": 0,
+      "of": 17,
+      "page": 6,
+      "y": 311,
+      "x": 53.8,
+      "how": "after-atom",
+      "to": 1424,
+      "next": 1425,
+      "sourceBefore": "All generators receive the prompt of Byun et al.~\\cite{byun2025risk}",
+      "sourceBetween": " ",
+      "sourceAfter": "(Listing~\\ref{lst:prompt}) at temperature 1, in calls of at ",
+      "pdfLine": "Generators. All generators receive the prompt of Byun et al. [2]",
+      "pdfNext": "(Listing 1) at temperature 1, in calls of at most 32 rows; a mal-",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:25",
+      "file": "sections/appendix_attacks.tex",
+      "block": [
+        4632,
+        5322
+      ],
+      "line": 2,
+      "of": 11,
+      "page": 18,
+      "y": 265.5,
+      "x": 53.8,
+      "how": "after-atom",
+      "to": 4823,
+      "next": 4824,
+      "sourceBefore": " additional rows of the test file. A shadow context is a sample of $n$",
+      "sourceBetween": " ",
+      "sourceAfter": "rows drawn from this pool without replacement, so each targe",
+      "pdfLine": "additional rows of the test file. A shadow context is a sample of 𝑛",
+      "pdfNext": "rows drawn from this pool without replacement, so each target is",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:26",
+      "file": "sections/appendix_defenses.tex",
+      "block": [
+        15347,
+        16652
+      ],
+      "line": 17,
+      "of": 19,
+      "page": 27,
+      "y": 644.93,
+      "x": 317.96,
+      "how": "after-atom",
+      "to": 16609,
+      "next": 16610,
+      "sourceBefore": "entity rerun moves numeric-only AUC by 0.027. Figure~\\ref{fig:app-tlp}",
+      "sourceBetween": " ",
+      "sourceAfter": "plots the effect of $t$ for both versions.⏎",
+      "pdfLine": "𝑡 = 1 identity rerun moves numeric-only AUC by 0.027. Figure 10",
+      "pdfNext": "plots the effect of 𝑡 for both versions.",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:27",
+      "file": "sections/4_method.tex",
+      "block": [
+        3313,
+        3658
+      ],
+      "line": 0,
+      "of": 4,
+      "page": 4,
+      "y": 469.71,
+      "x": 53.8,
+      "how": "after-atom",
+      "to": 3393,
+      "next": 3394,
+      "sourceBefore": "1,\\ldots,s_N)$ have $d$ columns, and let⏎$Q(s)=\\prod_{c=1}^d Q_c(s_c)$",
+      "sourceBetween": " ",
+      "sourceAfter": "be a population model of one row, fitted to⏎$R$. For each ta",
+      "pdfLine": "Let 𝑆 = (𝑠 , . . . , 𝑠 ) have 𝑑 columns, and let 𝑄 (𝑠) = Î𝑑 𝑄 (𝑠 )",
+      "pdfNext": "be a population model of one row, fitted to 𝑅. For each target cell",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:28",
+      "file": "sections/appendix_scale_auc.tex",
+      "block": [
+        315,
+        1282
+      ],
+      "line": 6,
+      "of": 14,
+      "page": 21,
+      "y": 624.47,
+      "x": 53.8,
+      "how": "after-atom",
+      "to": 863,
+      "next": 864,
+      "sourceBefore": "is between $+0.013$ (Llama-3.3-70B; [$+0.004$, $+0.022$]) and $+0.112$",
+      "sourceBetween": " ",
+      "sourceAfter": "(Gemma-4-31B) and is significant on all nine generators; it ",
+      "pdfLine": "is between +0.013 (Llama-3.3-70B; [+0.004, +0.022]) and +0.112",
+      "pdfNext": "(Gemma-4-31B) and is significant on all nine generators; it makes",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:29",
+      "file": "sections/appendix_trie_lr_draft.tex",
+      "block": [
+        9431,
+        10448
+      ],
+      "line": 3,
+      "of": 15,
+      "page": 16,
+      "y": 663.51,
+      "x": 317.96,
+      "how": "before-atom",
+      "to": 9709,
+      "next": 9710,
+      "sourceBefore": "red string and⏎exact equality has the same probability under $H_0$ and",
+      "sourceBetween": " ",
+      "sourceAfter": "$H_1$, an exact-match⏎score has AUC $1/2$ in this example. T",
+      "pdfLine": "string and exact equality has the same probability under 𝐻 0 and",
+      "pdfNext": "𝐻 , an exact-match score has AUC 1/2 in this example. The gain is",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:30",
+      "file": "sections/appendix_trie_lr_draft.tex",
+      "block": [
+        9431,
+        10448
+      ],
+      "line": 10,
+      "of": 15,
+      "page": 17,
+      "y": 115.57,
+      "x": 53.8,
+      "how": "before-atom",
+      "to": 10192,
+      "next": 10193,
+      "sourceBefore": "ur ablation (Table~\\ref{tab:ablation}), \\method gains $0.072$ AUC⏎over",
+      "sourceBetween": " ",
+      "sourceAfter": "\\textsc{String-LRA-exact}, while restricting numeric cells t",
+      "pdfLine": "ratio. In our ablation (Table 3), String-LRA gains 0.072 AUC over",
+      "pdfNext": "String-LRA-exact, while restricting numeric cells to the equality",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:31",
+      "file": "sections/appendix_defenses.tex",
+      "block": [
+        15347,
+        16652
+      ],
+      "line": 16,
+      "of": 19,
+      "page": 27,
+      "y": 633.97,
+      "x": 317.96,
+      "how": "before-atom",
+      "to": 16530,
+      "next": 16531,
+      "sourceBefore": "\\% FPR by 0.354, against 0.190 and 0.373 on all columns. The all-digit",
+      "sourceBetween": " ",
+      "sourceAfter": "$t=1$ identity rerun moves numeric-only AUC by 0.027. Figure",
+      "pdfLine": "FPR by 0.354, against 0.190 and 0.373 on all columns. The all-digit",
+      "pdfNext": "𝑡 = 1 identity rerun moves numeric-only AUC by 0.027. Figure 10",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:32",
+      "file": "sections/2_background.tex",
+      "block": [
+        1839,
+        2806
+      ],
+      "line": 7,
+      "of": 14,
+      "page": 2,
+      "y": 553.92,
+      "x": 317.96,
+      "how": "before-atom",
+      "to": 2413,
+      "next": 2414,
+      "sourceBefore": " synthetic record, optionally relative to its nearest reference record",
+      "sourceBetween": "⏎",
+      "sourceAfter": "\\cite{chen2020ganleaks}. Density-ratio attacks compare estim",
+      "pdfLine": "synthetic record, optionally relative to its nearest reference record",
+      "pdfNext": "[7]. Density-ratio attacks compare estimated synthetic and pop-",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:33",
+      "file": "sections/appendix_stringlra.tex",
+      "block": [
+        2227,
+        2690
+      ],
+      "line": 4,
+      "of": 7,
+      "page": 14,
+      "y": 468.22,
+      "x": 317.96,
+      "how": "before-atom",
+      "to": 2559,
+      "next": 2560,
+      "sourceBefore": "\\rfloor$, that is, the values that agree⏎through place $p$. The anchor",
+      "sourceBetween": " ",
+      "sourceAfter": "$a_c$ is the coarsest place at which no node⏎contains at lea",
+      "pdfLine": "⌊10𝑝 𝑣⌋, that is, the values that agree through place 𝑝. The anchor",
+      "pdfNext": "𝑎 is the coarsest place at which no node contains at least half the",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:34",
+      "file": "sections/5_setup.tex",
+      "block": [
+        3710,
+        4401
+      ],
+      "line": 0,
+      "of": 11,
+      "page": 6,
+      "y": 674.47,
+      "x": 53.8,
+      "how": "before-atom",
+      "to": 3752,
+      "next": 3753,
+      "sourceBefore": "For each release, we report the AUC of its",
+      "sourceBetween": " ",
+      "sourceAfter": "$2n$ scored records and the true-positive rate at a fixed 10",
+      "pdfLine": "Metrics and statistics. For each release, we report the AUC of its",
+      "pdfNext": "2𝑛 scored records and the true-positive rate at a fixed 10% false-",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:35",
+      "file": "sections/4_method.tex",
+      "block": [
+        2788,
+        3254
+      ],
+      "line": 5,
+      "of": 7,
+      "page": 4,
+      "y": 421.28,
+      "x": 53.8,
+      "how": "before-atom",
+      "to": 3233,
+      "next": 3234,
+      "sourceBefore": " alternative that⏎favors reproductions of the target. It requires only",
+      "sourceBetween": " ",
+      "sourceAfter": "$\\xs$, $S$, and $R$.⏎⏎\\subsection{The String-LRA Score}⏎\\lab",
+      "pdfLine": "alternative that favors reproductions of the target. It requires only",
+      "pdfNext": "𝑥 ★, 𝑆, and 𝑅.",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:36",
+      "file": "sections/6_results.tex",
+      "block": [
+        266,
+        1057
+      ],
+      "line": 8,
+      "of": 12,
+      "page": 6,
+      "y": 446.7,
+      "x": 317.96,
+      "how": "before-atom",
+      "to": 867,
+      "next": 868,
+      "sourceBefore": "inst the strongest baseline the TPR difference ranges from $-0.008$ to",
+      "sourceBetween": " ",
+      "sourceAfter": "$+0.047$: it is significant on six generators and not on Qwe",
+      "pdfLine": "the strongest baseline the TPR difference ranges from −0.008 to",
+      "pdfNext": "+0.047: it is significant on six generators and not on Qwen3.6-27B",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:37",
+      "file": "sections/9_discussion.tex",
+      "block": [
+        4582,
+        6280
+      ],
+      "line": 15,
+      "of": 26,
+      "page": 12,
+      "y": 203.24,
+      "x": 317.96,
+      "how": "before-atom",
+      "to": 5639,
+      "next": 5640,
+      "sourceBefore": "carefully tuned attack. We selected $q$ and the neighborhood levels of",
+      "sourceBetween": " ",
+      "sourceAfter": "\\method on the releases on which we evaluate it, not on held",
+      "pdfLine": "fully tuned attack. We selected 𝑞 and the neighborhood levels of",
+      "pdfNext": "String-LRA on the releases on which we evaluate it, not on held-",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:38",
+      "file": "sections/4_method.tex",
+      "block": [
+        10013,
+        10590
+      ],
+      "line": 0,
+      "of": 9,
+      "page": 5,
+      "y": 388.68,
+      "x": 317.96,
+      "how": "before-atom",
+      "to": 10051,
+      "next": 10052,
+      "sourceBefore": "We use $q_c=0.5$ for numeric cells and",
+      "sourceBetween": " ",
+      "sourceAfter": "$\\varepsilon=2^{-6}$ for text cells.⏎Among $\\{0.3,0.5,0.7,0.",
+      "pdfLine": "Settings and ablations. We use 𝑞 = 0.5 for numeric cells and",
+      "pdfNext": "𝜀 = 2 −6 for text cells. Among {0.3, 0.5, 0.7, 0.9}, the numeric setting",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:39",
+      "file": "sections/appendix_stringlra.tex",
+      "block": [
+        7068,
+        8196
+      ],
+      "line": 9,
+      "of": 13,
+      "page": 15,
+      "y": 242.22,
+      "x": 317.96,
+      "how": "before-atom",
+      "to": 7938,
+      "next": 7939,
+      "sourceBefore": "}). Since $|s_1-\\xs|=1$, the row $s_1$⏎lies in every neighborhood with",
+      "sourceBetween": " ",
+      "sourceAfter": "$r_\\ell\\ge 1$, where⏎$w_\\ell=\\tfrac12+\\tfrac12\\,\\widehat m_\\",
+      "pdfLine": "Since |𝑠 − 𝑥 ★ | = 1, the row 𝑠 lies in every neighborhood with",
+      "pdfNext": "𝑟 ≥ 1, where 𝑤 = 1 + 1 𝑚 b−1 , and it misses at 𝑟 = 0, where 𝑤 = 1 .",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:40",
+      "file": "sections/1_intro.tex",
+      "block": [
+        6749,
+        7028
+      ],
+      "line": 1,
+      "of": 5,
+      "page": 2,
+      "y": 674.47,
+      "x": 82.42,
+      "how": "before-atom",
+      "to": 6882,
+      "next": 6883,
+      "sourceBefore": "enses that perturb the released synthetic data are ineffective against",
+      "sourceBetween": " ",
+      "sourceAfter": "\\method. While some sample-time defenses do defend against \\",
+      "pdfLine": "that perturb the released synthetic data are ineffective against",
+      "pdfNext": "String-LRA. While some sample-time defenses do defend",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:41",
+      "file": "sections/3_threat.tex",
+      "block": [
+        1906,
+        2668
+      ],
+      "line": 11,
+      "of": 12,
+      "page": 3,
+      "y": 449.28,
+      "x": 317.96,
+      "how": "end",
+      "to": 2668,
+      "next": null,
+      "sourceBefore": "oss generators with different⏎architectures and adaptation procedures.",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎\\paragraph{Shadow-model attacker.}⏎A stronger Shadow-box t",
+      "pdfLine": "architectures and adaptation procedures.",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "copied-perturbed:42",
+      "file": "sections/7_anatomy_scale.tex",
+      "block": [
+        4456,
+        4946
+      ],
+      "line": 7,
+      "of": 8,
+      "page": 9,
+      "y": 613.49,
+      "x": 53.8,
+      "how": "end",
+      "to": 4946,
+      "next": null,
+      "sourceBefore": "0 at radius 50 where a ball that large contains many values by chance.",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎\\paragraph{The attacker need not know the radius.}⏎An atta",
+      "pdfLine": "ball that large contains many values by chance.",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "copied-perturbed:43",
+      "file": "sections/6_results.tex",
+      "block": [
+        2009,
+        2429
+      ],
+      "line": 6,
+      "of": 7,
+      "page": 7,
+      "y": 322.6,
+      "x": 53.8,
+      "how": "end",
+      "to": 2429,
+      "next": null,
+      "sourceBefore": "s the least privacy leakage whereas the Gemma models exhibit the most.",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎\\subsection{Reference Data, Generator Access, and Cost}⏎\\l",
+      "pdfLine": "models exhibit the most.",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "copied-perturbed:44",
+      "file": "sections/6_results.tex",
+      "block": [
+        266,
+        1057
+      ],
+      "line": 11,
+      "of": 12,
+      "page": 6,
+      "y": 479.58,
+      "x": 317.96,
+      "how": "end",
+      "to": 1057,
+      "next": null,
+      "sourceBefore": "B. Table~\\ref{tab:app-paired} gives the comparison with each baseline.",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎The two families of existing attacks fall short in differe",
+      "pdfLine": "the comparison with each baseline.",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "copied-perturbed:45",
+      "file": "sections/appendix_setup.tex",
+      "block": [
+        1938,
+        2340
+      ],
+      "line": 5,
+      "of": 6,
+      "page": 17,
+      "y": 321.54,
+      "x": 53.8,
+      "how": "end",
+      "to": 2340,
+      "next": null,
+      "sourceBefore": "ic rows as its context ($N=n$), requested in calls of at most 32 rows.",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎\\begin{lstlisting}[basicstyle=\\ttfamily\\footnotesize, brea",
+      "pdfLine": "requested in calls of at most 32 rows.",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "copied-perturbed:46",
+      "file": "sections/4_method.tex",
+      "block": [
+        7427,
+        7893
+      ],
+      "line": 6,
+      "of": 7,
+      "page": 4,
+      "y": 668.7,
+      "x": 317.96,
+      "how": "end",
+      "to": 7893,
+      "next": null,
+      "sourceBefore": "mated, with smoothing, from the reference counts that the⏎trie stores.",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎\\paragraph{Text cells.}⏎We fit an interpolated Witten--Bel",
+      "pdfLine": "from the reference counts that the trie stores.",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "copied-perturbed:47",
+      "file": "sections/4_method.tex",
+      "block": [
+        4346,
+        4681
+      ],
+      "line": 4,
+      "of": 5,
+      "page": 4,
+      "y": 93.65,
+      "x": 317.96,
+      "how": "end",
+      "to": 4681,
+      "next": null,
+      "sourceBefore": "o $Q_c$, a cell⏎of the signal row at level $\\ell$ has likelihood ratio",
+      "sourceBetween": "",
+      "sourceAfter": "⏎\\begin{equation}⏎w_{c,\\ell}(v;\\xs)⏎=(1-q_c)+q_c\\,⏎\\frac{\\ma",
+      "pdfLine": "likelihood ratio",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "copied-perturbed:48",
+      "file": "sections/appendix.tex",
+      "block": [
+        3605,
+        3977
+      ],
+      "line": 4,
+      "of": 5,
+      "page": 19,
+      "y": 707.35,
+      "x": 53.8,
+      "how": "end",
+      "to": 3977,
+      "next": null,
+      "sourceBefore": "95\\% of its full-reference gain over chance (Section~\\ref{sec:needs}).",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎\\inlinetable{tables/t_app-r95}⏎⏎\\input{tables/t_appm-refsi",
+      "pdfLine": "full-reference gain over chance (Section 6.3).",
+      "pdfNext": null,
+      "auto": {
+        "before": "not plain",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "copied-perturbed:49",
+      "file": "sections/appendix_attacks.tex",
+      "block": [
+        4632,
+        5322
+      ],
+      "line": 7,
+      "of": 11,
+      "page": 18,
+      "y": 320.3,
+      "x": 53.8,
+      "how": "text",
+      "to": 5155,
+      "next": 5156,
+      "sourceBefore": " We generate 32 shadow releases for each target release. The reference",
+      "sourceBetween": " ",
+      "sourceAfter": "sample of every score in this comparison is the test file wi",
+      "pdfLine": "generate 32 shadow releases for each target release. The reference",
+      "pdfNext": "sample of every score in this comparison is the test file without the",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:50",
+      "file": "sections/appendix_attacks.tex",
+      "block": [
+        326,
+        634
+      ],
+      "line": 3,
+      "of": 5,
+      "page": 17,
+      "y": 471.73,
+      "x": 317.96,
+      "how": "text",
+      "to": 601,
+      "next": 602,
+      "sourceBefore": "dicates a member. The attacks that use reference data receive the same",
+      "sourceBetween": " ",
+      "sourceAfter": "reference sample $R$ as \\method.⏎⏎\\subsection{No-Box Attacks",
+      "pdfLine": "a member. The attacks that use reference data receive the same",
+      "pdfNext": "reference sample 𝑅 as String-LRA.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:51",
+      "file": "sections/4_method.tex",
+      "block": [
+        11396,
+        11828
+      ],
+      "line": 0,
+      "of": 7,
+      "page": 5,
+      "y": 641.59,
+      "x": 317.96,
+      "how": "text",
+      "to": 11456,
+      "next": 11457,
+      "sourceBefore": "On the 25 benchmark datasets with a context of $n=128$ rows,",
+      "sourceBetween": " ",
+      "sourceAfter": "fitting the⏎tries and scoring the 256 targets of one release",
+      "pdfLine": "On the 25 benchmark datasets with a context of 𝑛 = 128 rows,",
+      "pdfNext": "fitting the tries and scoring the 256 targets of one release takes",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:52",
+      "file": "sections/appendix_stringlra.tex",
+      "block": [
+        5187,
+        6144
+      ],
+      "line": 3,
+      "of": 13,
+      "page": 15,
+      "y": 381.16,
+      "x": 53.8,
+      "how": "text",
+      "to": 5473,
+      "next": 5474,
+      "sourceBefore": "lambda\\log|R|)$, and storing their shared prefixes, $O(|R|\\lambda^2)$.",
+      "sourceBetween": "⏎",
+      "sourceAfter": "The digit trie is built by converting the values to fixed po",
+      "pdfLine": "strings, 𝑂 (|𝑅|𝜆 log |𝑅|), and storing their shared prefixes, 𝑂 (|𝑅|𝜆 2 ).",
+      "pdfNext": "The digit trie is built by converting the values to fixed point, 𝑂 (|𝑅|𝜆),",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:53",
+      "file": "sections/appendix_stringlra.tex",
+      "block": [
+        2227,
+        2690
+      ],
+      "line": 2,
+      "of": 7,
+      "page": 14,
+      "y": 446.3,
+      "x": 317.96,
+      "how": "text",
+      "to": 2397,
+      "next": 2398,
+      "sourceBefore": "er of decimal places of a reference value, capped⏎at 10. Place $p$ has",
+      "sourceBetween": " ",
+      "sourceAfter": "unit $10^{-p}$; a node at that place contains the values⏎$v$",
+      "pdfLine": "of decimal places of a reference value, capped at 10. Place 𝑝 has",
+      "pdfNext": "unit 10 −𝑝 ; a node at that place contains the values 𝑣 with the same",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:54",
+      "file": "sections/5_setup.tex",
+      "block": [
+        3710,
+        4401
+      ],
+      "line": 1,
+      "of": 11,
+      "page": 6,
+      "y": 685.43,
+      "x": 53.8,
+      "how": "text",
+      "to": 3822,
+      "next": 3822,
+      "sourceBefore": " $2n$ scored records and the true-positive rate at a fixed 10\\% false-",
+      "sourceBetween": "",
+      "sourceAfter": "positive rate (TPR@FPR=10\\%). We focus on these two metrics ",
+      "pdfLine": "2𝑛 scored records and the true-positive rate at a fixed 10% false-",
+      "pdfNext": "positive rate (TPR@FPR=10%). We focus on these two metrics as",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:55",
+      "file": "sections/5_setup.tex",
+      "block": [
+        1356,
+        2624
+      ],
+      "line": 7,
+      "of": 17,
+      "page": 6,
+      "y": 387.71,
+      "x": 53.8,
+      "how": "text",
+      "to": 1977,
+      "next": 1978,
+      "sourceBefore": "d tabular foundation model TabPFN-v2~\\cite{hollmann2025tabpfn} is also",
+      "sourceBetween": " ",
+      "sourceAfter": "included. For GPT-4o-mini, TabPFN-v2 and Llama-3.3-70B, we r",
+      "pdfLine": "transformer-based tabular foundation model TabPFN-v2 [17] is also",
+      "pdfNext": "included. For GPT-4o-mini, TabPFN-v2 and Llama-3.3-70B, we reuse",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:56",
+      "file": "sections/8_defenses.tex",
+      "block": [
+        2368,
+        3107
+      ],
+      "line": 5,
+      "of": 11,
+      "page": 10,
+      "y": 576,
+      "x": 317.96,
+      "how": "text",
+      "to": 2763,
+      "next": 2764,
+      "sourceBefore": "} the generator's token probabilities so that no synthetic row is more",
+      "sourceBetween": " ",
+      "sourceAfter": "than $2^k$ times as likely as it is under a safe model that ",
+      "pdfLine": "generator’s token probabilities so that no synthetic row is more",
+      "pdfNext": "than 2𝑘 times as likely as it is under a safe model that has not seen",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:57",
+      "file": "sections/2_background.tex",
+      "block": [
+        1839,
+        2806
+      ],
+      "line": 2,
+      "of": 14,
+      "page": 2,
+      "y": 499.13,
+      "x": 317.96,
+      "how": "text",
+      "to": 2072,
+      "next": 2073,
+      "sourceBefore": "In the no-box synthetic-data⏎setting, the attacker observes a released",
+      "sourceBetween": " ",
+      "sourceAfter": "synthetic table and may possess a⏎reference sample from the ",
+      "pdfLine": "the no-box synthetic-data setting, the attacker observes a released",
+      "pdfNext": "synthetic table and may possess a reference sample from the same",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:58",
+      "file": "sections/7_anatomy_scale.tex",
+      "block": [
+        378,
+        1303
+      ],
+      "line": 7,
+      "of": 14,
+      "page": 8,
+      "y": 696.39,
+      "x": 53.8,
+      "how": "text",
+      "to": 926,
+      "next": 926,
+      "sourceBefore": "dius: the Gemma models gain substantially as it grows, whereas GPT-4o-",
+      "sourceBetween": "",
+      "sourceAfter": "mini and Llama-3.3-70B do not. How much the attack improves ",
+      "pdfLine": "the Gemma models gain substantially as it grows, whereas GPT-4o-",
+      "pdfNext": "mini and Llama-3.3-70B do not. How much the attack improves as",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:59",
+      "file": "sections/2_background.tex",
+      "block": [
+        1839,
+        2806
+      ],
+      "line": 12,
+      "of": 14,
+      "page": 2,
+      "y": 608.72,
+      "x": 317.96,
+      "how": "text",
+      "to": 2794,
+      "next": 2795,
+      "sourceBefore": "gions in which the release is excessively concentrated relative to the",
+      "sourceBetween": "⏎",
+      "sourceAfter": "population.⏎⏎Other synthetic-data MIAs use Monte Carlo stati",
+      "pdfLine": "in which the release is excessively concentrated relative to the",
+      "pdfNext": "population.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:60",
+      "file": "sections/8_defenses.tex",
+      "block": [
+        4558,
+        5088
+      ],
+      "line": 3,
+      "of": 9,
+      "page": 11,
+      "y": 539.54,
+      "x": 53.8,
+      "how": "text",
+      "to": 4768,
+      "next": 4769,
+      "sourceBefore": "eference point for how far editing a finished table can go, and not as",
+      "sourceBetween": " ",
+      "sourceAfter": "a practical defense: it increases the correlation distance b",
+      "pdfLine": "ence point for how far editing a finished table can go, and not as",
+      "pdfNext": "a practical defense: it increases the correlation distance by 0.125",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:61",
+      "file": "sections/8_defenses.tex",
+      "block": [
+        3564,
+        4494
+      ],
+      "line": 5,
+      "of": 15,
+      "page": 11,
+      "y": 390.17,
+      "x": 53.8,
+      "how": "text",
+      "to": 3904,
+      "next": 3905,
+      "sourceBefore": "PR by 0.079. It is also the most expensive of the three in utility: W1",
+      "sourceBetween": " ",
+      "sourceAfter": "increases by 0.064 and TSTR decreases by 0.035. Gaussian noi",
+      "pdfLine": "by 0.079. It is also the most expensive of the three in utility: W1",
+      "pdfNext": "increases by 0.064 and TSTR decreases by 0.035. Gaussian noise",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:62",
+      "file": "sections/5_setup.tex",
+      "block": [
+        2647,
+        3672
+      ],
+      "line": 6,
+      "of": 15,
+      "page": 6,
+      "y": 569.45,
+      "x": 53.8,
+      "how": "text",
+      "to": 3124,
+      "next": 3125,
+      "sourceBefore": "LOGAN, DPI and a local-neighborhood attack. All attacks are fit on the",
+      "sourceBetween": " ",
+      "sourceAfter": "same reference and synthetic samples and called on the corre",
+      "pdfLine": "DPI and a local-neighborhood attack. All attacks are fit on the",
+      "pdfNext": "same reference and synthetic samples and called on the correspond-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:63",
+      "file": "sections/6_results.tex",
+      "block": [
+        2553,
+        3398
+      ],
+      "line": 7,
+      "of": 13,
+      "page": 7,
+      "y": 442,
+      "x": 53.8,
+      "how": "text",
+      "to": 3088,
+      "next": 3089,
+      "sourceBefore": " $|R|=64$ each is within 0.019 AUC and 0.025 TPR of its full-reference",
+      "sourceBetween": " ",
+      "sourceAfter": "value, and at $|R|=256$ within 0.005 and 0.007. The attack r",
+      "pdfLine": "|𝑅| = 64 each is within 0.019 AUC and 0.025 TPR of its full-reference",
+      "pdfNext": "value, and at |𝑅| = 256 within 0.005 and 0.007. The attack reaches",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:64",
+      "file": "sections/2_background.tex",
+      "block": [
+        103,
+        1780
+      ],
+      "line": 1,
+      "of": 23,
+      "page": 2,
+      "y": 211.08,
+      "x": 317.96,
+      "how": "text",
+      "to": 236,
+      "next": 237,
+      "sourceBefore": "ues and rows as⏎textual token sequences that are then decoded to their",
+      "sourceBetween": " ",
+      "sourceAfter": "numeric and categorical representations. Existing approaches",
+      "pdfLine": "and rows as textual token sequences that are then decoded to their",
+      "pdfNext": "numeric and categorical representations. Existing approaches fol-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:65",
+      "file": "sections/9_discussion.tex",
+      "block": [
+        6327,
+        7490
+      ],
+      "line": 0,
+      "of": 18,
+      "page": 12,
+      "y": 378.58,
+      "x": 317.96,
+      "how": "text",
+      "to": 6393,
+      "next": 6394,
+      "sourceBefore": "In-context learning has made LLMs attractive generators of tabular",
+      "sourceBetween": " ",
+      "sourceAfter": "synthetic data for small private datasets, as they require n",
+      "pdfLine": "In-context learning has made LLMs attractive generators of tabular",
+      "pdfNext": "synthetic data for small private datasets, as they require no training",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:66",
+      "file": "sections/6_results.tex",
+      "block": [
+        4945,
+        5605
+      ],
+      "line": 7,
+      "of": 10,
+      "page": 7,
+      "y": 707.35,
+      "x": 53.8,
+      "how": "text",
+      "to": 5481,
+      "next": 5482,
+      "sourceBefore": "d and prevents generalization, even computing 32 shadow releases costs",
+      "sourceBetween": " ",
+      "sourceAfter": "0.15--0.48 GPU-hours per target release, versus at most abou",
+      "pdfLine": "prevents generalization, even computing 32 shadow releases costs",
+      "pdfNext": "0.15–0.48 GPU-hours per target release, versus at most about one",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:67",
+      "file": "sections/appendix_trie_lr_draft.tex",
+      "block": [
+        7077,
+        8789
+      ],
+      "line": 12,
+      "of": 23,
+      "page": 16,
+      "y": 398.83,
+      "x": 317.96,
+      "how": "text",
+      "to": 8013,
+      "next": 8014,
+      "sourceBefore": "in the population and therefore in all large samples, and both anchors",
+      "sourceBetween": "⏎",
+      "sourceAfter": "equal $D_c^*$. From then on every sample neighborhood is the",
+      "pdfLine": "the population and therefore in all large samples, and both anchors",
+      "pdfNext": "equal 𝐷 ∗ . From then on every sample neighborhood is the fixed",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:68",
+      "file": "sections/7_anatomy_scale.tex",
+      "block": [
+        2801,
+        3248
+      ],
+      "line": 3,
+      "of": 7,
+      "page": 9,
+      "y": 486.76,
+      "x": 53.8,
+      "how": "text",
+      "to": 3057,
+      "next": 3058,
+      "sourceBefore": "refore evidence that a generator reproduces values of its context with",
+      "sourceBetween": " ",
+      "sourceAfter": "small numeric changes, and a flat curve that what it reprodu",
+      "pdfLine": "evidence that a generator reproduces values of its context with",
+      "pdfNext": "small numeric changes, and a flat curve that what it reproduces,",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:69",
+      "file": "sections/4_method.tex",
+      "block": [
+        2224,
+        2666
+      ],
+      "line": 0,
+      "of": 6,
+      "page": 4,
+      "y": 266.76,
+      "x": 53.8,
+      "how": "text",
+      "to": 2335,
+      "next": 2336,
+      "sourceBefore": "a,ward2025genlra,zarifzadeh2024rmia},⏎we frame membership inference as",
+      "sourceBetween": " ",
+      "sourceAfter": "hypothesis testing. Given a release $S$⏎and target $\\xs$, we",
+      "pdfLine": "Following prior work [3, 42, 45], we frame membership inference as",
+      "pdfNext": "hypothesis testing. Given a release 𝑆 and target 𝑥 ★, we distinguish",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:70",
+      "file": "sections/9_discussion.tex",
+      "block": [
+        7492,
+        8336
+      ],
+      "line": 4,
+      "of": 13,
+      "page": 12,
+      "y": 619.68,
+      "x": 317.96,
+      "how": "text",
+      "to": 7823,
+      "next": 7824,
+      "sourceBefore": "or perturb them. We also find that defenses that edit a finished table",
+      "sourceBetween": " ",
+      "sourceAfter": "offer little protection against an attack that tolerates per",
+      "pdfLine": "or perturb them. We also find that defenses that edit a finished table",
+      "pdfNext": "offer little protection against an attack that tolerates perturbations,",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:71",
+      "file": "sections/1_intro.tex",
+      "block": [
+        6259,
+        6745
+      ],
+      "line": 1,
+      "of": 8,
+      "page": 2,
+      "y": 586.8,
+      "x": 82.42,
+      "how": "text",
+      "to": 6378,
+      "next": 6379,
+      "sourceBefore": ".} We find that every LLM we benchmark experiences substantial privacy",
+      "sourceBetween": " ",
+      "sourceAfter": "leakage: at a false-positive rate of 10\\%, the attack identi",
+      "pdfLine": "ery LLM we benchmark experiences substantial privacy",
+      "pdfNext": "leakage: at a false-positive rate of 10%, the attack identifies",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:72",
+      "file": "sections/8_defenses.tex",
+      "block": [
+        3564,
+        4494
+      ],
+      "line": 7,
+      "of": 15,
+      "page": 11,
+      "y": 412.09,
+      "x": 53.8,
+      "how": "text",
+      "to": 4036,
+      "next": 4037,
+      "sourceBefore": "e with a standard deviation of a quarter of the column's interquartile",
+      "sourceBetween": " ",
+      "sourceAfter": "range lowers the AUC by 0.028, and coarsening to five quanti",
+      "pdfLine": "with a standard deviation of a quarter of the column’s interquartile",
+      "pdfNext": "range lowers the AUC by 0.028, and coarsening to five quantile bins",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:73",
+      "file": "sections/7_anatomy_scale.tex",
+      "block": [
+        5858,
+        6563
+      ],
+      "line": 0,
+      "of": 10,
+      "page": 9,
+      "y": 504.23,
+      "x": 317.96,
+      "how": "text",
+      "to": 5927,
+      "next": 5928,
+      "sourceBefore": "To further highlight the differences in generator behavior, the right",
+      "sourceBetween": " ",
+      "sourceAfter": "panel of Figure~\\ref{fig:scale} splits each generator's TPR ",
+      "pdfLine": "To further highlight the differences in generator behavior, the right",
+      "pdfNext": "panel of Figure 4 splits each generator’s TPR above chance into two",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:74",
+      "file": "sections/0_abstract.tex",
+      "block": [
+        0,
+        1718
+      ],
+      "line": 11,
+      "of": 27,
+      "page": 1,
+      "y": 363.88,
+      "x": 53.8,
+      "how": "text",
+      "to": 780,
+      "next": 781,
+      "sourceBefore": "racter and digit Witten–Bell Character Tries fit on a reference sample",
+      "sourceBetween": " ",
+      "sourceAfter": "to estimate a likelihood ratio that weighs whether the value",
+      "pdfLine": "acter and digit Witten–Bell Character Tries fit on a reference sample",
+      "pdfNext": "to estimate a likelihood ratio that weighs whether the values of",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:75",
+      "file": "sections/appendix_stringlra.tex",
+      "block": [
+        1318,
+        1921
+      ],
+      "line": 8,
+      "of": 10,
+      "page": 14,
+      "y": 321.91,
+      "x": 317.96,
+      "how": "text",
+      "to": 1914,
+      "next": 1915,
+      "sourceBefore": "digits and the characters `\\texttt{.}', `\\texttt{-}' and `\\texttt{e}'.",
+      "sourceBetween": " ",
+      "sourceAfter": "We use⏎\\begin{equation}⏎Q_c(a\\mid p)=⏎\\begin{cases}⏎\\dfrac{n",
+      "pdfLine": "end-of-string symbol, the digits and the characters ‘.’, ‘-’ and ‘e’.",
+      "pdfNext": "We use",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:76",
+      "file": "sections/appendix_defenses.tex",
+      "block": [
+        14325,
+        15075
+      ],
+      "line": 5,
+      "of": 11,
+      "page": 26,
+      "y": 512.29,
+      "x": 317.96,
+      "how": "text",
+      "to": 14754,
+      "next": 14755,
+      "sourceBefore": "tion model, and future cells with 1. The probability of each candidate",
+      "sourceBetween": " ",
+      "sourceAfter": "token is multiplied by $\\min\\{1,\\rho/\\rho'\\}^{\\beta}$, where",
+      "pdfLine": "model, and future cells with 1. The probability of each candidate",
+      "pdfNext": "token is multiplied by min{1, 𝜌/𝜌 ′ } 𝛽 , where 𝜌 and 𝜌 ′ are the values",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:77",
+      "file": "sections/6_results.tex",
+      "block": [
+        4299,
+        4943
+      ],
+      "line": 7,
+      "of": 10,
+      "page": 7,
+      "y": 597.76,
+      "x": 53.8,
+      "how": "text",
+      "to": 4806,
+      "next": 4807,
+      "sourceBefore": "en3.6-27B on 10 datasets at $n\\in\\{16,32\\}$, attacking all $n$ members",
+      "sourceBetween": " ",
+      "sourceAfter": "and $n$ non-members of each release, 20 releases and 960 tar",
+      "pdfLine": "Qwen3.6-27B on 10 datasets at 𝑛 ∈ {16, 32}, attacking all 𝑛 members",
+      "pdfNext": "and 𝑛 non-members of each release, 20 releases and 960 targets per",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "copied-perturbed:78",
+      "file": "sections/6_results.tex",
+      "block": [
+        266,
+        1057
+      ],
+      "line": 7,
+      "of": 12,
+      "page": 6,
+      "y": 435.74,
+      "x": 317.96,
+      "how": "text",
+      "to": 801,
+      "next": 802,
+      "sourceBefore": "s ahead of LevAtt on all nine generators, by 0.024--0.114 TPR. Against",
+      "sourceBetween": " ",
+      "sourceAfter": "the strongest baseline the TPR difference ranges from $-0.00",
+      "pdfLine": "ahead of LevAtt on all nine generators, by 0.024–0.114 TPR. Against",
+      "pdfNext": "the strongest baseline the TPR difference ranges from −0.008 to",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:79",
+      "file": "sections/appendix_defenses.tex",
+      "block": [
+        4923,
+        6466
+      ],
+      "line": 2,
+      "of": 23,
+      "page": 22,
+      "y": 674.47,
+      "x": 317.96,
+      "how": "text",
+      "to": 5118,
+      "next": 5119,
+      "sourceBefore": "x~\\ref{app:quality}, and the remaining rows are the population against",
+      "sourceBetween": " ",
+      "sourceAfter": "which a release is measured. We report four measures. \\emph{",
+      "pdfLine": "Appendix E.4, and the remaining rows are the population against",
+      "pdfNext": "which a release is measured. We report four measures. Marginal",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "copied-perturbed:80",
+      "file": "sections/8_defenses.tex",
+      "block": [
+        3564,
+        4494
+      ],
+      "line": 3,
+      "of": 15,
+      "page": 11,
+      "y": 368.25,
+      "x": 53.8,
+      "how": "text",
+      "to": 3773,
+      "next": 3774,
+      "sourceBefore": "t setting, where a digit is replaced with probability 0.25 to 0.5, the",
+      "sourceBetween": " ",
+      "sourceAfter": "Digit Modifier lowers the AUC by 0.045 and the TPR at 10\\% F",
+      "pdfLine": "setting, where a digit is replaced with probability 0.25 to 0.5, the",
+      "pdfNext": "Digit Modifier lowers the AUC by 0.045 and the TPR at 10% FPR",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    }
+  ]
+}

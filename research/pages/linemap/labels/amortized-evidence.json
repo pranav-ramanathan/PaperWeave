@@ -1,0 +1,498 @@
+{
+  "paper": "amortized-evidence",
+  "checked": "2026-12-03",
+  "labels": [
+    {
+      "id": "amortized-evidence:1",
+      "to": 8577,
+      "next": 8577,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "amortized-evidence:2",
+      "to": 94731,
+      "next": 94731,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:3",
+      "to": 130271,
+      "next": 130271,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:4",
+      "to": 93088,
+      "next": 93088,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:5",
+      "to": 154684,
+      "next": 154684,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:6",
+      "to": 11260,
+      "next": 11260,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "amortized-evidence:7",
+      "to": 45884,
+      "next": 45884,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:8",
+      "to": 70201,
+      "next": 70201,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:9",
+      "to": 2072,
+      "next": 2072,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:10",
+      "to": 29776,
+      "next": 29776,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:11",
+      "to": 9902,
+      "next": 9902,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:12",
+      "to": 18316,
+      "next": 18316,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:13",
+      "to": 2662,
+      "next": 2662,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:14",
+      "to": 193741,
+      "next": 193741,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:15",
+      "to": 15141,
+      "next": 15141,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:16",
+      "to": 2471,
+      "next": 2471,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:17",
+      "to": 12868,
+      "next": 12869,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:18",
+      "to": 103078,
+      "next": 103079,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:19",
+      "to": 30411,
+      "next": 30412,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:20",
+      "to": 44352,
+      "next": 44353,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "amortized-evidence:21",
+      "to": 85829,
+      "next": 85830,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:22",
+      "to": 88469,
+      "next": 88470,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:23",
+      "to": 30627,
+      "next": 30628,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "amortized-evidence:24",
+      "to": 216673,
+      "next": 216674,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:25",
+      "to": 138921,
+      "next": 138922,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "amortized-evidence:26",
+      "to": 117550,
+      "next": 117551,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:27",
+      "to": 10872,
+      "next": 10873,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:28",
+      "to": 62403,
+      "next": 62404,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:29",
+      "to": 108786,
+      "next": 108787,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "amortized-evidence:30",
+      "to": 129976,
+      "next": 129977,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:31",
+      "to": 211030,
+      "next": 211031,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:32",
+      "to": 112566,
+      "next": 112567,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:33",
+      "to": 111670,
+      "next": 111671,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:34",
+      "to": 97534,
+      "next": 97535,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:35",
+      "to": 115001,
+      "next": 115002,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "amortized-evidence:36",
+      "to": 59159,
+      "next": 59160,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:37",
+      "to": 68260,
+      "next": 68261,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:38",
+      "to": 204482,
+      "next": 204483,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "amortized-evidence:39",
+      "to": 168100,
+      "next": 168101,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:40",
+      "to": 54330,
+      "next": 54331,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "amortized-evidence:41",
+      "to": 137902,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:42",
+      "to": 139907,
+      "next": null,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "amortized-evidence:43",
+      "to": 18090,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:44",
+      "to": 143355,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:45",
+      "to": 119799,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:46",
+      "to": 212077,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:47",
+      "to": 47438,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:48",
+      "to": 188644,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:49",
+      "to": 14758,
+      "next": 14759,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:50",
+      "to": 192736,
+      "next": 192737,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:51",
+      "to": 86870,
+      "next": 86871,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:52",
+      "to": 16794,
+      "next": 16795,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:53",
+      "to": 186090,
+      "next": 186091,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:54",
+      "to": 5953,
+      "next": 5954,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:55",
+      "to": 144775,
+      "next": 144776,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:56",
+      "to": 193296,
+      "next": 193297,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:57",
+      "to": 134319,
+      "next": 134320,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:58",
+      "to": 123147,
+      "next": 123148,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:59",
+      "to": 51743,
+      "next": 51744,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:60",
+      "to": 77328,
+      "next": 77329,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:61",
+      "to": 89815,
+      "next": 89816,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:62",
+      "to": 73158,
+      "next": 73159,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:63",
+      "to": 180429,
+      "next": 180430,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "amortized-evidence:64",
+      "to": 212864,
+      "next": 212865,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:65",
+      "to": 148016,
+      "next": 148017,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:66",
+      "to": 7410,
+      "next": 7411,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:67",
+      "to": 7233,
+      "next": 7234,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:68",
+      "to": 107979,
+      "next": 107980,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:69",
+      "to": 90709,
+      "next": 90710,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:70",
+      "to": 6568,
+      "next": 6569,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:71",
+      "to": 6349,
+      "next": 6350,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:72",
+      "to": 94410,
+      "next": 94411,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:73",
+      "to": 84444,
+      "next": 84445,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:74",
+      "to": 10658,
+      "next": 10659,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:75",
+      "to": 56906,
+      "next": 56907,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "amortized-evidence:76",
+      "to": 192837,
+      "next": 192838,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:77",
+      "to": 209071,
+      "next": 209072,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:78",
+      "to": 89527,
+      "next": 89528,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:79",
+      "to": 199990,
+      "next": 199991,
+      "verdict": "right"
+    },
+    {
+      "id": "amortized-evidence:80",
+      "to": 59694,
+      "next": 59695,
+      "verdict": "right"
+    }
+  ]
+}
