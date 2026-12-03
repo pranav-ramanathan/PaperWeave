@@ -24,6 +24,8 @@
 @import './next/editor.css';
 @import './next/toolbar.css';
 @import './next/text.css';
+@import './next/pages-view.css';
+@import './next/pages-source.css';
 @import './next/source.css';
 @import './next/review.css';
 @import './next/pdf.css';

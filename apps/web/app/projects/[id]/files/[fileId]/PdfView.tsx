@@ -32,6 +32,23 @@ export const ZOOM_KEY = 'paperweave.pdfzoom';
 export const SYNC_BACKWARD_EVENT = 'paperweave:sync-backward';
 /** A page's picture is never more than this many pixels: a canvas beyond it fails or crawls. */
 const MAX_PIXELS = 12_000_000;
+/** The pages' holders are made this many milliseconds' worth at a time (see PdfView). */
+const SLICE_MS = 8;
+
+/**
+ * Wait for the browser's next task: what is waiting goes first (a page to draw, a message from
+ * the PDF worker, a key pressed). A message, not a timer: a hidden tab holds timers back to one a
+ * second or less, and the pages would take minutes to be made there.
+ */
+const nextTask = () =>
+  new Promise<void>((go) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      go();
+    };
+    port2.postMessage(null);
+  });
 
 /**
  * The size of the pages, kept by the pane that holds the toolbar (BuildPane.tsx) and given to
@@ -176,6 +193,11 @@ export default function PdfView(props: {
         },
         { root: host.current, rootMargin: '100% 0px' },
       );
+      const destroy = close;
+      close = () => {
+        watch.disconnect();
+        destroy();
+      };
       const release = (holder: HTMLElement) => {
         const canvas = holder.querySelector('canvas')!;
         canvas.width = canvas.height = 0;
@@ -258,18 +280,12 @@ export default function PdfView(props: {
       // A paper can have tens of thousands of pages, so only the first is asked for its size:
       // the rest are made like it, and each says what it really is when it is first needed.
       const first = (await doc.getPage(1)).getViewport({ scale: 1 });
-      const [w0, h0] = [first.width, first.height];
-      for (let n = 1; n <= doc.numPages; n++) {
-        const holder = document.createElement('div');
-        holder.className = 'pdf-page';
-        holder.dataset.page = String(n);
-        holder.dataset.width = String(w0);
-        holder.dataset.height = String(h0);
-        holder.style.aspectRatio = `${w0} / ${h0}`;
-        holder.setAttribute('role', 'group');
-        holder.setAttribute('aria-label', `Page ${n} of ${doc.numPages}`);
-        pages.append(holder);
-      }
+      const like = document.createElement('div');
+      like.className = 'pdf-page';
+      like.dataset.width = String(first.width);
+      like.dataset.height = String(first.height);
+      like.style.aspectRatio = `${first.width} / ${first.height}`;
+      like.setAttribute('role', 'group');
       pages.addEventListener('dblclick', (e) => {
         const holder = (e.target as Element).closest<HTMLElement>('.pdf-page');
         // A page that has not said what size it is has not been looked at.
@@ -283,13 +299,11 @@ export default function PdfView(props: {
           wordClicked(e, holder),
         );
       });
+      if (stop) return;
       measure.current = async (n) => {
         const holder = pages.children[n - 1] as HTMLElement | undefined;
         if (holder) await measured(holder);
       };
-      if (stop) return;
-      host.current.replaceChildren(pages);
-      for (const holder of pages.children) watch.observe(holder);
       // The words follow the page's width at once, also on a page whose picture was let go;
       // the pictures of the pages that are near are drawn again at the new width.
       const fit = () => {
@@ -315,16 +329,42 @@ export default function PdfView(props: {
         timer = setTimeout(fit, 150);
       });
       resized.observe(host.current);
-      setDrawn(src);
-      const destroy = close;
+      const before = close;
       close = () => {
-        watch.disconnect();
         resized.disconnect();
         clearTimeout(timer);
         refit.current = () => {};
         measure.current = async () => {};
-        destroy();
+        before();
       };
+      // Making a holder for every page takes time in proportion to the pages (a second for tens
+      // of thousands on a fast machine), and the first page must not wait for it. They are made
+      // a few milliseconds' worth at a time, with the browser free in between to draw. On a
+      // first open the pages are shown at once, and the first is drawn while the rest are made.
+      // A rebuilt PDF keeps the old pages on show until the new ones are all made, and then
+      // swaps them in whole, so that it appears where the old one was scrolled to.
+      const swapWhole = host.current.childElementCount > 0;
+      if (!swapWhole) host.current.replaceChildren(pages);
+      let made = 0;
+      for (;;) {
+        const until = performance.now() + SLICE_MS;
+        do {
+          const holder = like.cloneNode() as HTMLElement;
+          holder.dataset.page = String(++made);
+          holder.setAttribute('aria-label', `Page ${made} of ${doc.numPages}`);
+          pages.append(holder);
+          if (!swapWhole) watch.observe(holder);
+        } while (made < doc.numPages && performance.now() < until);
+        if (made >= doc.numPages) break;
+        await nextTask();
+        if (stop) return;
+      }
+      if (swapWhole) {
+        host.current.replaceChildren(pages);
+        for (const holder of pages.children) watch.observe(holder);
+      }
+      // Now a place on any page can be pointed at.
+      setDrawn(src);
     })().catch(() => !stop && setProblem(true));
     return () => {
       stop = true;
