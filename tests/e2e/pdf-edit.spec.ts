@@ -71,11 +71,15 @@ async function ready(page: Page) {
 
 // Query real glyph centres, in PDF points. A successful lookup must identify the requested
 // source exactly; the subsequent mouse click still exercises the viewer's coordinate conversion.
+//
+// The pane can move while the glyphs are looked up one by one: a status line above the pages
+// (such as "Changed in main.tex. Compiling…", which goes after a few seconds) takes its height
+// with it. So each glyph is measured together with its page, in the same moment, and the place
+// found is kept relative to the page, not to the window.
 async function point(page: Page, endpoint: string, text: string) {
   const found = await page.evaluate(
     async ({ endpoint, text }) => {
       for (const holder of document.querySelectorAll<HTMLElement>('.pdf-page')) {
-        const bounds = holder.getBoundingClientRect();
         for (const span of holder.querySelectorAll('.textLayer span')) {
           const node = span.firstChild;
           if (!(node instanceof Text)) continue;
@@ -84,15 +88,17 @@ async function point(page: Page, endpoint: string, text: string) {
             range.setStart(node, i);
             range.setEnd(node, i + 1);
             const r = range.getBoundingClientRect();
-            if (!r.width || !r.height) continue;
-            const x = r.x + r.width / 2;
-            const y = r.y + r.height / 2;
-            const px = ((x - bounds.x) / bounds.width) * Number(holder.dataset.width);
-            const py = ((y - bounds.y) / bounds.height) * Number(holder.dataset.height);
+            const bounds = holder.getBoundingClientRect();
+            if (!r.width || !r.height || !bounds.width || !bounds.height) continue;
+            // From the page's top-left corner, in CSS pixels.
+            const x = r.x + r.width / 2 - bounds.x;
+            const y = r.y + r.height / 2 - bounds.y;
+            const px = (x / bounds.width) * Number(holder.dataset.width);
+            const py = (y / bounds.height) * Number(holder.dataset.height);
             const response = await fetch(`${endpoint}?page=${holder.dataset.page}&x=${px}&y=${py}`);
             if (!response.ok) throw new Error(`piece lookup: ${response.status}`);
             const piece = await response.json();
-            if (piece.text === text) return { x, y };
+            if (piece.text === text) return { page: holder.dataset.page!, x, y };
           }
         }
       }
@@ -107,7 +113,8 @@ async function point(page: Page, endpoint: string, text: string) {
 async function clickPiece(page: Page, text: string) {
   const at = await point(page, await ready(page), text);
   await page.evaluate(() => getSelection()?.removeAllRanges());
-  await page.mouse.click(at.x, at.y);
+  // Where the page is now: the click lands on the glyph found even if the pane moved since.
+  await page.locator(`.pdf-page[data-page="${at.page}"]`).click({ position: { x: at.x, y: at.y } });
   return at;
 }
 
