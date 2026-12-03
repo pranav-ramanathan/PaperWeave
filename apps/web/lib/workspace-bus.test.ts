@@ -5,16 +5,19 @@ import {
   getDiagnostics,
   getLastDrawerRequest,
   getOutline,
+  getView,
   getWordCount,
   onActiveEditor,
   onCompileRequested,
   onDiagnostics,
   onOpenDrawer,
   onOutline,
+  onView,
   onWordCount,
   openDrawer,
   publishDiagnostics,
   publishOutline,
+  publishView,
   publishWordCount,
   readPanelState,
   registerActiveEditor,
@@ -378,5 +381,21 @@ describe('resetWorkspaceBusForTest', () => {
 
     requestCompile();
     expect(compileFn).not.toHaveBeenCalled();
+  });
+
+  test('says which view is showing, once for each change', () => {
+    const seen = vi.fn();
+    const off = onView(seen);
+    expect(getView()).toBe('visual');
+    publishView('pages');
+    publishView('pages');
+    publishView('source');
+    expect(seen.mock.calls).toEqual([['pages'], ['source']]);
+    expect(getView()).toBe('source');
+    off();
+    publishView('visual');
+    expect(seen).toHaveBeenCalledTimes(2);
+    resetWorkspaceBusForTest();
+    expect(getView()).toBe('visual');
   });
 });
