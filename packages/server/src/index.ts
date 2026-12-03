@@ -22,6 +22,7 @@ export * from './sync.ts';
 export * from './templates.ts';
 export * from './threads.ts';
 export * from './builds.ts';
+export * from './pieces.ts';
 export * from './reviewdata.ts';
 export * from './revisions.ts';
 export * from './textdiff.ts';

@@ -2,6 +2,7 @@
 import { blobStore, connect, forgetUploads, listen, UPLOAD_KEEP_MS } from '@paperweave/server';
 import { buildNext, imageId } from './builder.ts';
 import { drawNext } from './charts.ts';
+import { mapNext } from './editmap.ts';
 import { takeTurns } from './turns.ts';
 
 const pool = connect();
@@ -29,6 +30,8 @@ for (;;) {
       await forgetUploads(pool);
     }
     while (await next());
+    // Edit maps only when nothing else waits; after each one, whatever was queued meanwhile.
+    while (await mapNext(pool, store, image)) while (await next());
   } catch (err) {
     console.error('worker error:', (err as Error).message);
   }

@@ -651,6 +651,21 @@ Read this first. Update it in every pull request.
   - Staleness: the set is read when the page loads, like the macros. A `\newtheorem` added since
     shows as a boxed block in the visual view (not a one-line marker) until a reload. The grammar check reads it on each check.
   - Proposals never set `contained`, so they run on the default set and are unchanged.
+- **Edit in the PDF, behind a switch.** Off unless `PAPERWEAVE_PDF_EDIT=1` (worker and web) and
+  `NEXT_PUBLIC_PDF_EDIT=1` (web, at build time) are set; with them unset nothing changes. A single
+  click on a `\cite`, an inline formula or a display formula in the PDF opens the formula window
+  on exactly that LaTeX; Apply edits the file (a reviewer's is proposed) and compiles again.
+  What ships, how it works, its limits and the review's findings: `docs/pdf-edit-mvp.md`.
+  - When idle, the worker builds the latest good revision a second time with position markers
+    (`apps/workers/src/editmap.ts`, the marker map of `docs/pdf-edit-spike3.md`, now in
+    `packages/latex`) and stores a map with the build (`0042_edit_map.sql`). pdfLaTeX only.
+  - `packages/server/src/pieces.ts` answers a click from the map, carries the piece from the
+    built revision to the text as it is now, and refuses whenever that is not certain. The edit
+    is a contained command; bytes outside the piece, the BOM and CRLF line ends are kept.
+  - Open from the review: an edit made while the window is open can put the same text at the
+    same place, and Apply then changes that copy (F1). To be fixed before the switch goes on.
+  - Not every click is answered: about 90% on a citation, 68% on an inline formula, 60% on a
+    display. A double-click still goes to the source, as before.
 
 ## DOI lookups are limited, polite and bounded
 
