@@ -1,0 +1,26 @@
+\begin{table*}[t]
+\caption{Membership inference on nine in-context generators (34 datasets, $n\in\{8,\dots,128\}$, three seeds; 4{,}088 releases). Mean $\pm$ standard deviation over each generator's releases of the AUC and the TPR at 10\% FPR. ``Best baseline'' is, per generator, the best of the ten \texttt{synth\_mia} attacks by mean. Stars on LevAtt and on the best baseline mark a two-sided paired $t$-test of \textsc{String-LRA} against that attack over the generator's releases: $^{*}p<0.05$, $^{**}p<0.01$, $^{***}p<0.001$. Best value of each attack metric in bold. Utility: Spearman correlation distance to the population (lower is better) and TSTR balanced accuracy (higher is better), mean $\pm$ standard deviation over each generator's releases (Appendix~\ref{app:quality}).}
+\label{tab:main}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{l rrl rrl rr}
+\toprule
+ & \multicolumn{3}{c}{AUC} & \multicolumn{3}{c}{TPR at 10\% FPR} & \multicolumn{2}{c}{Utility} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-9}
+Generator & \textsc{String-LRA} & LevAtt & Best baseline & \textsc{String-LRA} & LevAtt & Best baseline & Corr.\ dist.\ $\downarrow$ & TSTR $\uparrow$ \\
+\midrule
+Llama-3.3-70B\textsuperscript{\dag} & \textbf{0.705}{\,\scriptsize$\pm$0.152} & 0.670$^{***}${\,\scriptsize$\pm$0.149} & 0.666$^{***}${\,\scriptsize$\pm$0.146} (DCR) & \textbf{0.389}{\,\scriptsize$\pm$0.267} & 0.328$^{***}${\,\scriptsize$\pm$0.259} & 0.343$^{***}${\,\scriptsize$\pm$0.247} (Classifier) & 0.249{\,\scriptsize$\pm$0.150} & 0.381{\,\scriptsize$\pm$0.158} \\
+GPT-4o-mini\textsuperscript{\dag} & \textbf{0.582}{\,\scriptsize$\pm$0.100} & 0.560$^{***}${\,\scriptsize$\pm$0.097} & 0.559$^{**}${\,\scriptsize$\pm$0.084} (DOMIAS) & \textbf{0.190}{\,\scriptsize$\pm$0.143} & 0.166$^{**}${\,\scriptsize$\pm$0.129} & 0.174$^{*}${\,\scriptsize$\pm$0.128} (DCR) & 0.253{\,\scriptsize$\pm$0.116} & 0.320{\,\scriptsize$\pm$0.160} \\
+TabPFN-v2\textsuperscript{\dag} & \textbf{0.640}{\,\scriptsize$\pm$0.111} & 0.574$^{***}${\,\scriptsize$\pm$0.103} & 0.617$^{***}${\,\scriptsize$\pm$0.105} (DCR-diff) & \textbf{0.253}{\,\scriptsize$\pm$0.174} & 0.173$^{***}${\,\scriptsize$\pm$0.139} & 0.233$^{*}${\,\scriptsize$\pm$0.151} (DCR-diff) & 0.191{\,\scriptsize$\pm$0.107} & 0.378{\,\scriptsize$\pm$0.153} \\
+Gemma-4-E4B & \textbf{0.763}{\,\scriptsize$\pm$0.122} & 0.717$^{***}${\,\scriptsize$\pm$0.129} & 0.736$^{***}${\,\scriptsize$\pm$0.132} (DCR) & \textbf{0.499}{\,\scriptsize$\pm$0.240} & 0.416$^{***}${\,\scriptsize$\pm$0.231} & 0.470$^{***}${\,\scriptsize$\pm$0.242} (DCR) & 0.230{\,\scriptsize$\pm$0.133} & 0.410{\,\scriptsize$\pm$0.169} \\
+Qwen3.6-27B & \textbf{0.694}{\,\scriptsize$\pm$0.149} & 0.650$^{***}${\,\scriptsize$\pm$0.138} & 0.671$^{***}${\,\scriptsize$\pm$0.153} (DCR-diff) & \textbf{0.355}{\,\scriptsize$\pm$0.264} & 0.272$^{***}${\,\scriptsize$\pm$0.222} & 0.345{\,\scriptsize$\pm$0.255} (Gen-LRA) & 0.250{\,\scriptsize$\pm$0.150} & 0.407{\,\scriptsize$\pm$0.153} \\
+Gemma-4-31B & \textbf{0.776}{\,\scriptsize$\pm$0.147} & 0.715$^{***}${\,\scriptsize$\pm$0.145} & 0.757$^{***}${\,\scriptsize$\pm$0.157} (DCR-diff) & 0.488{\,\scriptsize$\pm$0.298} & 0.373$^{***}${\,\scriptsize$\pm$0.256} & \textbf{0.496}{\,\scriptsize$\pm$0.293} (DCR-diff) & 0.213{\,\scriptsize$\pm$0.128} & 0.432{\,\scriptsize$\pm$0.152} \\
+OLMo-3.1-32B & \textbf{0.634}{\,\scriptsize$\pm$0.112} & 0.585$^{***}${\,\scriptsize$\pm$0.107} & 0.603$^{***}${\,\scriptsize$\pm$0.112} (DCR) & \textbf{0.246}{\,\scriptsize$\pm$0.176} & 0.182$^{***}${\,\scriptsize$\pm$0.136} & 0.219$^{**}${\,\scriptsize$\pm$0.163} (Classifier) & 0.257{\,\scriptsize$\pm$0.144} & 0.365{\,\scriptsize$\pm$0.162} \\
+gpt-oss-120b & \textbf{0.715}{\,\scriptsize$\pm$0.153} & 0.672$^{***}${\,\scriptsize$\pm$0.145} & 0.692$^{***}${\,\scriptsize$\pm$0.163} (DCR) & \textbf{0.411}{\,\scriptsize$\pm$0.274} & 0.335$^{***}${\,\scriptsize$\pm$0.234} & 0.387$^{***}${\,\scriptsize$\pm$0.286} (DCR) & 0.322{\,\scriptsize$\pm$0.192} & 0.391{\,\scriptsize$\pm$0.155} \\
+Llama-4-Scout & \textbf{0.675}{\,\scriptsize$\pm$0.132} & 0.637$^{***}${\,\scriptsize$\pm$0.135} & 0.650$^{***}${\,\scriptsize$\pm$0.141} (DCR) & \textbf{0.318}{\,\scriptsize$\pm$0.231} & 0.268$^{***}${\,\scriptsize$\pm$0.221} & 0.304{\,\scriptsize$\pm$0.227} (DCR-diff) & 0.259{\,\scriptsize$\pm$0.161} & 0.383{\,\scriptsize$\pm$0.171} \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\parbox{\linewidth}{\scriptsize \textsuperscript{\dag}Releases produced for the benchmark of Byun et al.~\cite{byun2025risk}.}
+\end{table*}

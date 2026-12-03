@@ -1,0 +1,452 @@
+{
+ "paper": "ieee-multifile",
+ "root": "fixtures/ieee-multifile/main.tex",
+ "pdfBuild": "paperweave-tex latexmk -pdf -interaction=nonstopmode main.tex",
+ "coordinates": "PDF points, origin bottom-left, 1-based page; offsets are UTF-8 byte offsets [from,to) into expected.file (path relative to the paper dir)",
+ "counts": {
+  "prose": 12,
+  "math-inline": 5,
+  "math-display": 3,
+  "cite": 3,
+  "ref": 3,
+  "heading": 2,
+  "caption": 2,
+  "refused": 4
+ },
+ "points": [
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 89.8,
+   "y": 570.4,
+   "expected": {
+    "file": "main.tex",
+    "from": 521,
+    "to": 597,
+    "kind": "prose"
+   },
+   "clicked": "the whole file on save"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 97.3,
+   "y": 560.4,
+   "expected": {
+    "file": "main.tex",
+    "from": 598,
+    "to": 755,
+    "kind": "prose"
+   },
+   "clicked": "bytes an author touched"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 375.4,
+   "y": 296.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 968,
+    "to": 1053,
+    "kind": "prose"
+   },
+   "clicked": "We showed that a derived"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 116.9,
+   "y": 487.9,
+   "expected": {
+    "file": "sections/intro.tex",
+    "from": 42,
+    "to": 148,
+    "kind": "prose"
+   },
+   "clicked": "Authors of technical papers"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 98.5,
+   "y": 464,
+   "expected": {
+    "file": "sections/intro.tex",
+    "from": 149,
+    "to": 291,
+    "kind": "prose"
+   },
+   "clicked": "view owns the document"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 253.5,
+   "y": 440.1,
+   "expected": {
+    "file": "sections/intro.tex",
+    "from": 340,
+    "to": 393,
+    "kind": "prose"
+   },
+   "clicked": "hides the real change"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 144,
+   "y": 427.7,
+   "expected": {
+    "file": "sections/intro.tex",
+    "from": 395,
+    "to": 428,
+    "kind": "prose"
+   },
+   "clicked": "takes the opposite approach"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 107.7,
+   "y": 391.9,
+   "expected": {
+    "file": "sections/intro.tex",
+    "from": 523,
+    "to": 611,
+    "kind": "prose"
+   },
+   "clicked": "replacing one word"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 153.7,
+   "y": 298.9,
+   "expected": {
+    "file": "sections/method.tex",
+    "from": 67,
+    "to": 132,
+    "kind": "prose"
+   },
+   "clicked": "assigns every character"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 99.5,
+   "y": 275,
+   "expected": {
+    "file": "sections/method.tex",
+    "from": 133,
+    "to": 228,
+    "kind": "prose"
+   },
+   "clicked": "that are shown but never"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 383.7,
+   "y": 378.1,
+   "expected": {
+    "file": "sections/results.tex",
+    "from": 42,
+    "to": 140,
+    "kind": "prose"
+   },
+   "clicked": "generated random edits"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 382.5,
+   "y": 330.3,
+   "expected": {
+    "file": "sections/results.tex",
+    "from": 440,
+    "to": 490,
+    "kind": "prose"
+   },
+   "clicked": "No edit changed a byte"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 78.4,
+   "y": 262.6,
+   "expected": {
+    "file": "sections/method.tex",
+    "from": 234,
+    "to": 237,
+    "kind": "math-inline"
+   },
+   "clicked": "T"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 181.6,
+   "y": 262.6,
+   "expected": {
+    "file": "sections/method.tex",
+    "from": 261,
+    "to": 269,
+    "kind": "math-inline"
+   },
+   "clicked": "π"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 191.6,
+   "y": 262.6,
+   "expected": {
+    "file": "sections/method.tex",
+    "from": 261,
+    "to": 269,
+    "kind": "math-inline"
+   },
+   "clicked": "T"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 297.7,
+   "y": 262.6,
+   "expected": {
+    "file": "sections/method.tex",
+    "from": 294,
+    "to": 297,
+    "kind": "math-inline"
+   },
+   "clicked": "e"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 226.8,
+   "y": 250.7,
+   "expected": {
+    "file": "sections/method.tex",
+    "from": 343,
+    "to": 354,
+    "kind": "math-inline"
+   },
+   "clicked": "σ"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 129,
+   "y": 230.2,
+   "expected": {
+    "file": "sections/method.tex",
+    "from": 365,
+    "to": 494,
+    "kind": "math-display"
+   },
+   "clicked": "π"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 198,
+   "y": 230.2,
+   "expected": {
+    "file": "sections/method.tex",
+    "from": 365,
+    "to": 494,
+    "kind": "math-display"
+   },
+   "clicked": "π"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 180,
+   "y": 215.2,
+   "expected": {
+    "file": "sections/method.tex",
+    "from": 365,
+    "to": 494,
+    "kind": "math-display"
+   },
+   "clicked": "| ≤ |"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 211.5,
+   "y": 476,
+   "expected": {
+    "file": "sections/intro.tex",
+    "from": 131,
+    "to": 147,
+    "kind": "cite"
+   },
+   "clicked": "an hour [1]"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 214.5,
+   "y": 476,
+   "expected": {
+    "file": "sections/intro.tex",
+    "from": 131,
+    "to": 147,
+    "kind": "cite"
+   },
+   "clicked": "an hour [1]"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 217.5,
+   "y": 476,
+   "expected": {
+    "file": "sections/intro.tex",
+    "from": 131,
+    "to": 147,
+    "kind": "cite"
+   },
+   "clicked": "an hour [1]"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 296,
+   "y": 367.1,
+   "expected": {
+    "file": "sections/intro.tex",
+    "from": 702,
+    "to": 718,
+    "kind": "ref"
+   },
+   "clicked": "follows. Section II"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 174,
+   "y": 355.2,
+   "expected": {
+    "file": "sections/intro.tex",
+    "from": 749,
+    "to": 766,
+    "kind": "ref"
+   },
+   "clicked": "III reports what"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 511.1,
+   "y": 366.1,
+   "expected": {
+    "file": "sections/results.tex",
+    "from": 147,
+    "to": 165,
+    "kind": "ref"
+   },
+   "clicked": "I summarises"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 182.3,
+   "y": 504.9,
+   "expected": {
+    "file": "sections/intro.tex",
+    "from": 0,
+    "to": 22,
+    "kind": "heading"
+   },
+   "clicked": "NTRODUCTION"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 89.3,
+   "y": 315.4,
+   "expected": {
+    "file": "sections/method.tex",
+    "from": 37,
+    "to": 66,
+    "kind": "heading"
+   },
+   "clicked": "A. Lossless parsing"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 440.1,
+   "y": 570.6,
+   "expected": {
+    "file": "tables/ablation.tex",
+    "from": 19,
+    "to": 55,
+    "kind": "caption"
+   },
+   "clicked": "DITS CHECKED PER TEMPLATE"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 451,
+   "y": 424.8,
+   "expected": {
+    "file": "sections/results.tex",
+    "from": 279,
+    "to": 322,
+    "kind": "caption"
+   },
+   "clicked": "Placeholder for the latency plot."
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 294.2,
+   "y": 230.2,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "(1)",
+   "why": "generated equation number (1)"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 437.5,
+   "y": 580.1,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "TABLE I",
+   "why": "generated \"TABLE I\" label"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 382.2,
+   "y": 424.8,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "Fig. 1.",
+   "why": "generated \"Fig. 1.\" label"
+  },
+  {
+   "paper": "ieee-multifile",
+   "page": 1,
+   "x": 347.3,
+   "y": 238.5,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "D. E. Knuth,",
+   "why": "bibliography entry"
+  }
+ ]
+}

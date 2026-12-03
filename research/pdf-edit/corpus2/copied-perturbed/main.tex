@@ -1,0 +1,104 @@
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{popets}
+
+\setcopyright{none}
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+% Issue info
+\acmYear{YYYY}
+\acmVolume{YYYY}
+\acmNumber{X}
+\acmDOI{XXXXXXX.XXXXXXX}
+\acmISBN{}
+\acmConference{Proceedings on Privacy Enhancing Technologies}
+\settopmatter{printacmref=false,printccs=false,printfolios=true}
+
+% ---------------------------------------------------------------- packages and macros
+\usepackage{xspace}
+\usepackage{amsmath}
+\usepackage{multirow}
+\usepackage{placeins}
+\usepackage{adjustbox}
+\usepackage{listings}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+% The method's name in one place, so it can be renamed globally.
+\newcommand{\method}{\textsc{String-LRA}\xspace}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\xs}{x^{\star}}
+\newcommand{\D}{\mathcal{D}}
+\newcommand{\Rref}{\mathcal{R}}
+\newcommand{\Ssyn}{\mathcal{S}}
+\DeclareMathOperator*{\argmax}{arg\,max}
+% Drafting notes for the authors; \renewcommand to empty before submission.
+\newcommand{\draftnote}[1]{\textcolor{red}{[#1]}}
+
+\begin{document}
+
+\title[String-Based Membership Inference Against In-Context Table Synthesis]{Copied and Perturbed: A String-Based Likelihood-Ratio Membership Inference Attack on LLM In-Context Table Synthesis}
+
+% Authors are hidden by [anonymous,review]; fill in for the camera-ready.
+\author{Joshua Ward}
+\affiliation{%
+  \institution{University of California, Los Angeles}
+  \city{Los Angeles}
+  \state{California}
+  \country{USA}}
+
+\author{Haoyuan Cheng}
+\affiliation{%
+  \institution{New York University}
+  \city{New York}
+  \state{New York}
+  \country{USA}}
+
+\author{Yue Zhang}
+\affiliation{%
+  \institution{University of Utah}
+  \city{Salt Lake City}
+  \state{Utah}
+  \country{USA}}
+
+\author{Guang Cheng}
+\affiliation{%
+  \institution{University of California, Los Angeles}
+  \city{Los Angeles}
+  \state{California}
+  \country{USA}}
+\renewcommand{\shortauthors}{Anonymous}
+
+\begin{abstract}
+\input{sections/0_abstract}
+\end{abstract}
+
+\keywords{membership inference, synthetic data, large language models, in-context learning, tabular data, privacy auditing}
+
+\maketitle
+
+\input{sections/1_intro}
+\input{sections/2_background}
+\input{sections/3_threat}
+\input{sections/4_method}
+\input{sections/5_setup}
+\input{sections/6_results}
+\input{sections/7_anatomy_scale}
+\input{sections/8_defenses}
+\input{sections/9_discussion}
+
+% End of the main body (12-page limit). Everything below is outside the page limit.
+
+\appendix
+
+\begin{acks}
+This work was financially supported by the National AI Research Resource (NAIRR-250187) and Codas AI.
+\end{acks}
+
+\input{sections/z_mandatory}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\input{sections/appendix}
+
+\end{document}
+\endinput

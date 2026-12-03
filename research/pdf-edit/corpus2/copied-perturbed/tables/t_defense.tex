@@ -1,0 +1,25 @@
+\begin{table}[t]
+\caption{Defenses: change relative to the undefended release. Top: post-hoc, nine generators, seed 0 (1{,}369 releases; undefended \textsc{String-LRA} AUC 0.688). Bottom: generation-time, Gemma-4-E4B, seed 0, $n\in\{16,32\}$ (undefended AUC 0.835). Corr.\ and W1: distance to the population, positive is worse; TSTR: negative is worse.}
+\label{tab:defense}
+\footnotesize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{l rr rrr}
+\toprule
+ & \multicolumn{2}{c}{\textsc{String-LRA}} & \multicolumn{3}{c}{Utility} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}
+Defense & AUC & TPR@10\% & Corr. & W1 & TSTR \\
+\midrule
+Digit Modifier, $p$ 0.25--0.5 & $-$0.045$^{***}$ & $-$0.079$^{***}$ & +0.071$^{***}$ & +0.064$^{***}$ & $-$0.035$^{***}$ \\
+Value noise, sd 0.25 IQR & $-$0.028$^{***}$ & $-$0.065$^{***}$ & $-$0.004$^{*}$ & +0.005$^{***}$ & $-$0.008$^{***}$ \\
+Coarsen to 5 bins & $-$0.033$^{***}$ & $-$0.071$^{***}$ & $-$0.006$^{***}$ & +0.009$^{***}$ & $-$0.014$^{***}$ \\
+Shuffle each column & $-$0.082$^{***}$ & $-$0.148$^{***}$ & +0.125$^{***}$ & +0.000 & $-$0.113$^{***}$ \\
+\midrule
+TLP, numeric cells, $t=3$ & $-$0.133$^{***}$ & $-$0.249$^{***}$ & +0.014 & +0.015$^{***}$ & $-$0.036$^{**}$ \\
+TLP, numeric cells, $t=5$ & $-$0.190$^{***}$ & $-$0.373$^{***}$ & +0.063$^{**}$ & +0.057$^{***}$ & $-$0.052$^{***}$ \\
+TLP, numeric cells, $t=10$ & $-$0.219$^{***}$ & $-$0.403$^{***}$ & +0.107$^{***}$ & +0.150$^{***}$ & $-$0.101$^{***}$ \\
+Clip to population, $k=16$ & $-$0.239$^{***}$ & $-$0.407$^{***}$ & +0.132$^{***}$ & $-$0.009$^{**}$ & $-$0.107$^{***}$ \\
+Clip to population, $k=0$ & $-$0.314$^{***}$ & $-$0.479$^{***}$ & +0.167$^{***}$ & $-$0.015$^{***}$ & $-$0.156$^{***}$ \\
+Clip to LLM on $T'$, $k=0$ & $-$0.319$^{***}$ & $-$0.507$^{***}$ & +0.014 & +0.002 & $-$0.038$^{***}$ \\
+\bottomrule
+\end{tabular}
+\end{table}

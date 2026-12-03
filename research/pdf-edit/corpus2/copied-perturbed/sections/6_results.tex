@@ -1,0 +1,68 @@
+\section{Attack Effectiveness}
+\label{sec:results}
+
+% Table 1 is declared at the start of the section, which begins on the page before, so that it heads the next page.
+\input{tables/t_main}
+
+\subsection{No-Box Comparison Across Generators}
+\label{sec:main-results}
+
+Across the nine generators, \method's mean AUC ranges from 0.582 (GPT-4o-mini) to 0.776 (Gemma-4-31B; Table~\ref{tab:main}). Over all releases it is 0.688, against 0.643 for LevAtt and 0.661 for DCR, the strongest feature-space attack overall. It outperforms each generator's strongest Synth-MIA feature-space baseline by 0.017--0.039 AUC and LevAtt by 0.023--0.066, with $p<0.001$ in every comparison except the baseline on GPT-4o-mini ($p<0.01$). At 10\% FPR it is ahead of LevAtt on all nine generators, by 0.024--0.114 TPR. Against the strongest baseline the TPR difference ranges from $-0.008$ to $+0.047$: it is significant on six generators and not on Qwen3.6-27B ($+0.016$), Llama-4-Scout ($+0.015$) or Gemma-4-31B. Table~\ref{tab:app-paired} gives the comparison with each baseline.
+
+The two families of existing attacks fall short in different ways. The feature-space attacks pick up leakage but underestimate it: \method leads DCR by 0.022 to 0.039 AUC and the density-ratio attack Gen-LRA by 0.031 to 0.065 on every generator. We hypothesize that \method is correlated with distance and density attacks, but attribute its gain to specifically targeting string memorization and perturbation. LevAtt attacks the string space but similarly underestimates privacy leakage, as it neither follows a likelihood ratio testing framework nor calibrates against a reference set.
+
+The tolerance for perturbed numbers is essential to these results. Requiring every cell to reproduce the target's string exactly (\textsc{String-LRA-exact}) costs 0.072 AUC, more than the attack's 0.045 lead over LevAtt; Section~\ref{sec:ablation} isolates this and the other modeling choices.
+
+\subsection{Leakage by Context Size and Generator}
+\label{sec:byn}
+We analyze the effect of context size across our benchmark (Figure~\ref{fig:byn}). Overall, we find that \method usually preserves its advantage over LevAtt in both AUC and TPR@FPR=10\% across $n$ and generators. We also find that the ranking of the privacy leakage for each generator is usually preserved across $n$: GPT-4o-mini consistently exhibits the least privacy leakage whereas the Gemma models exhibit the most.
+
+\subsection{Reference Data, Generator Access, and Cost}
+\label{sec:needs}
+
+\paragraph{Sensitivity to reference set size.}
+We ablate \method on $|R|=16$ to 2{,}048 reference rows and the full reference sets (14 eligible datasets; 1{,}744 releases per $|R|$; Figure~\ref{fig:refsize}). We find that the attack needs very little reference data to be effective. Averaged over generators, its AUC is 0.012, 0.005 and 0.003 below its full-reference value at $|R|=64$, 128 and 256, respectively, and its TPR at 10\% FPR is 0.019, 0.008 and 0.004 below. All nine generators follow this trend: at $|R|=64$ each is within 0.019 AUC and 0.025 TPR of its full-reference value, and at $|R|=256$ within 0.005 and 0.007. The attack reaches 95\% of its full-reference gain over chance by $|R|=64$--128 for seven generators, by $|R|=256$ for OLMo-3.1-32B and by $|R|=512$ for GPT-4o-mini (Table~\ref{tab:app-r95}). Appendix~\ref{app:refsize} gives the same analysis for the baselines.
+
+% Figure 2 is declared here, in text that falls on the page of Table 1, so that it has the top of the next page to itself.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.57\textwidth]{figures/Fig05.pdf}
+  \caption{Mean per-release AUC (top) and TPR at 10\% FPR (bottom) against the number of context rows $n$ for \method (left) and LevAtt (right), by generator. Leakage is largest for small tables, the setting in which in-context synthesis is most attractive.}
+  \Description{A two-by-two grid of line charts with one line per generator: AUC in the top row and TPR at 10 percent FPR in the bottom row, String-LRA on the left and LevAtt on the right. Both metrics decrease from left to right in every panel; several generators are flat up to n equals 32 and drop at 64. The left panels lie above the right ones throughout.}
+  \label{fig:byn}
+\end{figure*}
+
+\paragraph{Generator access.}
+Shadow-model attacks are known to be state-of-the-art attacks for tabular synthetic data. Here, an adversary assumes knowledge of the generative model and constructs shadow models based on loading in-context examples to estimate Equation~\ref{eq:ideal-lr}. We compare \method to a limited deployment of these attacks. We benchmark LiRA, Groundhog, and TAPAS with 32 shadow releases per target release for Gemma-4-E4B, gpt-oss-120b and Qwen3.6-27B on 10 datasets at $n\in\{16,32\}$, attacking all $n$ members and $n$ non-members of each release, 20 releases and 960 targets per generator (see Appendix~\ref{app:attacks-shadow} for full details).
+
+We find that at these compute budgets none are significantly ahead of no-box \method (Table~\ref{tab:shadow}). \method leads Groundhog by 0.15--0.24 AUC ($p<0.001$) and a TAPAS-style query attack by 0.05--0.06 ($p<0.05$). Offline LiRA on our score is within 0.007 of it, a logistic classifier on shadow scores is 0.006--0.016 ahead (not significant), and boosting trails by 0.012--0.048, significantly only on Gemma-4-E4B. While the budget of this ablation is limited and prevents generalization, even computing 32 shadow releases costs 0.15--0.48 GPU-hours per target release, versus at most about one CPU second for \method (Table~\ref{tab:app-shadow-cost}).
+
+This highlights the practical effectiveness of \method. While attacks that follow less conservative threat models \textit{can} perform better with large numbers of shadow models for each test example, such attacks can take \textit{days} of GPU time to evaluate all in-context examples whereas \method can efficiently compute the privacy leakage of all test examples in seconds.
+
+\paragraph{Compute.}
+Auditing a release with \method takes a median of 0.06 to 0.10 s of CPU on one core, including the fit of the population model, and 0.52 to 0.65 s on the widest table, with 82 columns (Table~\ref{tab:app-cost}). It is not the cheapest no-box attack: DCR and the other distance attacks take milliseconds. The point is that it needs about a second of CPU at most and, at the shadow budget we test, matches attacks that utilize orders of magnitude more compute.
+
+
+\subsection{Ablating String-LRA}
+\label{sec:ablation}
+
+We ablate design choices for \method and report the results across all runs in Table~\ref{tab:ablation}; Table~\ref{tab:app-ablation-gen} reports the result by generator.
+
+\paragraph{Copy probability and synthetic scoring.}
+
+The primary hyperparameter of \method is the copy probability prior $q$. The four values we consider give mean AUCs of 0.685, 0.688, 0.686 and 0.679 for $q=0.3$, $0.5$, $0.7$ and $0.9$. With 4{,}088 paired releases the differences between them are statistically detectable but small: $q=0.7$ is 0.002 behind the value we use in AUC and 0.002 ahead of it in TPR at 10\% FPR. We therefore conclude that \method is insensitive to this choice; however, we disclose that the final value of $q$ was selected from this ablation.
+We additionally ablate the scoring rule over $S$. \method takes the mean of all rows in a synthetic release in line with hypothesis testing all of $S$. We instead use the score associated with the highest-valued row in $S$. We find that this does not substantially change the performance of \method.
+
+\paragraph{Tolerance for perturbed numbers is most of the gain.}
+
+\method employs a unique methodology for finding evidence of string memorization over inexact or perturbed synthetic examples. Instead of employing this method, we modify \method to only consider evidence from \textit{exactly reproduced} values of cells (\textsc{String-LRA-exact}). In this variant, a near-exact cell counts as a mismatch. We find that \method is 0.072 AUC and 0.113 TPR at 10\% FPR ahead of this ablated method. Without the tolerance, the attack also falls behind the existing attacks: \textsc{String-LRA-exact} is 0.026 AUC behind LevAtt and 0.045 behind DCR on average (both $p<0.001$). We attribute this to the evidence it discards: a released value that is close to the target's but not identical counts as a mismatch, whereas edit distance and feature-space distance both still give such near matches credit. The lead over \textsc{String-LRA-exact} ranges from 0.033 on Llama-3.3-70B to 0.130 on Gemma-4-31B in terms of AUC. This provides evidence that different models may exhibit different kinds of memorization behavior, where some LLMs are more likely to exactly copy categorical and numerical data whereas others slightly perturb it.
+
+% Figure 3 is declared at the end of the section, which falls on the page of Figure 2, so that it heads the next page.
+% Tables 2 and 3 are declared in sections/7_anatomy_scale.tex for the same reason (single-column floats go to the next column top).
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.7\textwidth]{figures/Fig14.pdf}
+  \caption{Mean AUC (left) and TPR at 10\% FPR (right) of \method against the number of reference rows $|R|$, by generator, on the 14 datasets whose reference holds more than 2{,}048 rows (1{,}744 releases per $|R|$). The black line is the mean over generators. From $|R|=64$ every generator is within 0.02 AUC of its full-reference value.}
+  \Description{Two line charts against the number of reference rows, from 16 to 2048 and the full reference, one line per generator and a thick line for their mean: AUC on the left and TPR at 10 percent FPR on the right. Every line rises steeply from 16 to 64 reference rows and is nearly flat from 128 or 256 onward. The order of the generators is the same at every reference size.}
+  \label{fig:refsize}
+\end{figure*}

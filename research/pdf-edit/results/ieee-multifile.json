@@ -1,0 +1,3577 @@
+{
+  "paper": "ieee-multifile",
+  "commands": [],
+  "builds": {
+    "unmarked": {
+      "ok": true,
+      "timings": {
+        "dockerStart": 107.75224999999955,
+        "latexmk": 1191.4381670000002,
+        "synctexParse": 1.0249170000006416,
+        "pdfjsTextExtraction": 10.247208000000683
+      }
+    },
+    "marked": {
+      "ok": true,
+      "timings": {
+        "dockerStart": 113.8452500000003,
+        "latexmk": 1200.7145830000009,
+        "synctexParse": 0.6440829999992275,
+        "pdfjsTextExtraction": 12.202166000000943
+      }
+    }
+  },
+  "markerPoints": [
+    {
+      "point": {
+        "page": 1,
+        "x": 98.80834748112547,
+        "y": 577.6724733421545
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 521,
+        "to": 597
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 521,
+        "to": 755,
+        "kind": "sentence",
+        "text": "\\pwmark{0}{s}Visual editors for structured source usually rewrite the whole file on save.\\pwmark{0}{e}\n\\pwmark{1}{s}We describe \\sys, which edits only the bytes an author touched, and we show that\nit preserves \\emph{every} untouched byte across \\num{10000} generated edits.\\pwmark{1}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 1.2146670000001905
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 101.80834748112547,
+        "y": 577.6724733421545
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 521,
+        "to": 597
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 521,
+        "to": 755,
+        "kind": "sentence",
+        "text": "\\pwmark{0}{s}Visual editors for structured source usually rewrite the whole file on save.\\pwmark{0}{e}\n\\pwmark{1}{s}We describe \\sys, which edits only the bytes an author touched, and we show that\nit preserves \\emph{every} untouched byte across \\num{10000} generated edits.\\pwmark{1}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 1.1137090000011085
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 137.2137808413761,
+        "y": 567.709833242528
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 598,
+        "to": 755
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 521,
+        "to": 755,
+        "kind": "sentence",
+        "text": "\\pwmark{0}{s}Visual editors for structured source usually rewrite the whole file on save.\\pwmark{0}{e}\n\\pwmark{1}{s}We describe \\sys, which edits only the bytes an author touched, and we show that\nit preserves \\emph{every} untouched byte across \\num{10000} generated edits.\\pwmark{1}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 1.0982499999990978
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 140.2137808413761,
+        "y": 567.709833242528
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 598,
+        "to": 755
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 521,
+        "to": 755,
+        "kind": "sentence",
+        "text": "\\pwmark{0}{s}Visual editors for structured source usually rewrite the whole file on save.\\pwmark{0}{e}\n\\pwmark{1}{s}We describe \\sys, which edits only the bytes an author touched, and we show that\nit preserves \\emph{every} untouched byte across \\num{10000} generated edits.\\pwmark{1}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 1.1729580000010174
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 115.25488220442871,
+        "y": 537.4102638786193
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 793,
+        "to": 853
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 793,
+        "to": 853,
+        "kind": "sentence",
+        "text": "\\pwmark{2}{s}collaborative editing, source fidelity, structured documents\\pwmark{2}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.973374999999578
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 118.25488220442871,
+        "y": 537.4102638786193
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 793,
+        "to": 853
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 793,
+        "to": 853,
+        "kind": "sentence",
+        "text": "\\pwmark{2}{s}collaborative editing, source fidelity, structured documents\\pwmark{2}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.898166000000856
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 355.79101258464357,
+        "y": 308.5319243510663
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "heading",
+        "from": 947,
+        "to": 967
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "main.tex",
+        "line": 85
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.4869589999998425
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 311.9775755467777,
+        "y": 293.50079718146793
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 968,
+        "to": 1053
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "main.tex",
+        "line": 86
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.7503340000002936
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 314.9775755467777,
+        "y": 293.50079718146793
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 968,
+        "to": 1053
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "main.tex",
+        "line": 86
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.6060419999994338
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 427.5071691605698,
+        "y": 281.54562906191626
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 1054,
+        "to": 1094
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 968,
+        "to": 1094,
+        "kind": "sentence",
+        "text": "\\pwmark{4}{s}We showed that a derived visual view can coexist with an authoritative source\nbuffer.\\pwmark{4}{e} \\pwmark{5}{s}Future work includes tables and figures.\\pwmark{5}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 1.257499999999709
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 430.5071691605698,
+        "y": 281.54562906191626
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 1054,
+        "to": 1094
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 968,
+        "to": 1094,
+        "kind": "sentence",
+        "text": "\\pwmark{4}{s}We showed that a derived visual view can coexist with an authoritative source\nbuffer.\\pwmark{4}{e} \\pwmark{5}{s}Future work includes tables and figures.\\pwmark{5}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 1.0353749999994761
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 92.16714481339508,
+        "y": 502.437028136675
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "heading",
+        "from": 0,
+        "to": 22
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/intro.tex",
+        "line": 1
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5553749999999127
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 48.96387691664072,
+        "y": 484.93600657689916
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "sentence",
+        "from": 42,
+        "to": 148
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/intro.tex",
+        "line": 4
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.6535000000003492
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 51.96387691664072,
+        "y": 484.93600657689916
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "sentence",
+        "from": 42,
+        "to": 148
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/intro.tex",
+        "line": 4
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.9327080000002752
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 214.97326158497432,
+        "y": 472.9808384573475
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "cite",
+        "from": 131,
+        "to": 147
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/intro.tex",
+        "line": 5
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.8041250000005675
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 230.55141729257474,
+        "y": 472.9808384573475
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "sentence",
+        "from": 149,
+        "to": 291
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 42,
+        "to": 393,
+        "kind": "sentence",
+        "text": "\\pwmark{7}{s}Authors of technical papers move between a visual view and the source many times\nan hour~\\pwmark{8}{s}\\cite{knuth1984}\\pwmark{8}{e}.\\pwmark{7}{e} \\pwmark{9}{s}When the visual view owns the document, the source that\ncomes back is often reformatted: comments move, macros expand, and whitespace\nchanges.\\pwmark{9}{e} % This is the problem statement; keep it short.\n\\pwmark{10}{s}Reviewers then see a diff that hides the real change.\\pwmark{10}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.8177500000001601
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 233.55141729257474,
+        "y": 472.9808384573475
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "sentence",
+        "from": 149,
+        "to": 291
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 42,
+        "to": 393,
+        "kind": "sentence",
+        "text": "\\pwmark{7}{s}Authors of technical papers move between a visual view and the source many times\nan hour~\\pwmark{8}{s}\\cite{knuth1984}\\pwmark{8}{e}.\\pwmark{7}{e} \\pwmark{9}{s}When the visual view owns the document, the source that\ncomes back is often reformatted: comments move, macros expand, and whitespace\nchanges.\\pwmark{9}{e} % This is the problem statement; keep it short.\n\\pwmark{10}{s}Reviewers then see a diff that hides the real change.\\pwmark{10}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.7953749999996944
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 193.41816029245797,
+        "y": 437.1153340986924
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "sentence",
+        "from": 340,
+        "to": 393
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 42,
+        "to": 393,
+        "kind": "sentence",
+        "text": "\\pwmark{7}{s}Authors of technical papers move between a visual view and the source many times\nan hour~\\pwmark{8}{s}\\cite{knuth1984}\\pwmark{8}{e}.\\pwmark{7}{e} \\pwmark{9}{s}When the visual view owns the document, the source that\ncomes back is often reformatted: comments move, macros expand, and whitespace\nchanges.\\pwmark{9}{e} % This is the problem statement; keep it short.\n\\pwmark{10}{s}Reviewers then see a diff that hides the real change.\\pwmark{10}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.7843749999992724
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 125.84647324729531,
+        "y": 424.7485169141112
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "sentence",
+        "from": 395,
+        "to": 428
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 395,
+        "to": 611,
+        "kind": "sentence",
+        "text": "\\pwmark{11}{s}\\sys takes the opposite approach.\\pwmark{11}{e} \\pwmark{12}{s}The source buffer is the only stored document,\nand the visual view is \\emph{derived} from it.\\pwmark{12}{e} \\pwmark{13}{s}An edit in the visual view becomes\na splice of a few characters, \\eg replacing one word.\\pwmark{13}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.7846669999998994
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 205.34705973205948,
+        "y": 424.7485169141112
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "sentence",
+        "from": 429,
+        "to": 522
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 395,
+        "to": 611,
+        "kind": "sentence",
+        "text": "\\pwmark{11}{s}\\sys takes the opposite approach.\\pwmark{11}{e} \\pwmark{12}{s}The source buffer is the only stored document,\nand the visual view is \\emph{derived} from it.\\pwmark{12}{e} \\pwmark{13}{s}An edit in the visual view becomes\na splice of a few characters, \\eg replacing one word.\\pwmark{13}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.7782920000008744
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 208.34705973205948,
+        "y": 424.7485169141112
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "sentence",
+        "from": 429,
+        "to": 522
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 395,
+        "to": 611,
+        "kind": "sentence",
+        "text": "\\pwmark{11}{s}\\sys takes the opposite approach.\\pwmark{11}{e} \\pwmark{12}{s}The source buffer is the only stored document,\nand the visual view is \\emph{derived} from it.\\pwmark{12}{e} \\pwmark{13}{s}An edit in the visual view becomes\na splice of a few characters, \\eg replacing one word.\\pwmark{13}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.8681249999990541
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 48.96387691664072,
+        "y": 400.8381806750078
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "sentence",
+        "from": 523,
+        "to": 611
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/intro.tex",
+        "line": 13
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.8865830000013375
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 51.96387691664072,
+        "y": 400.8381806750078
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "sentence",
+        "from": 523,
+        "to": 611
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 395,
+        "to": 611,
+        "kind": "sentence",
+        "text": "\\pwmark{11}{s}\\sys takes the opposite approach.\\pwmark{11}{e} \\pwmark{12}{s}The source buffer is the only stored document,\nand the visual view is \\emph{derived} from it.\\pwmark{12}{e} \\pwmark{13}{s}An edit in the visual view becomes\na splice of a few characters, \\eg replacing one word.\\pwmark{13}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.8937500000010914
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 151.58008086132085,
+        "y": 364.14939338807596
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "sentence",
+        "from": 647,
+        "to": 693
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 647,
+        "to": 792,
+        "kind": "sentence",
+        "text": "\\pwmark{14}{s}The rest of the paper is organised as follows.\\pwmark{14}{e} \\pwmark{15}{s}Section~\\pwmark{16}{s}\\ref{sec:method}\\pwmark{16}{e} gives the\ndesign, and Section~\\pwmark{17}{s}\\ref{sec:results}\\pwmark{17}{e} reports what we measured.\\pwmark{15}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.8704580000012356
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 258.84807581919364,
+        "y": 364.14939338807596
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "sentence",
+        "from": 694,
+        "to": 792
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 647,
+        "to": 792,
+        "kind": "sentence",
+        "text": "\\pwmark{14}{s}The rest of the paper is organised as follows.\\pwmark{14}{e} \\pwmark{15}{s}Section~\\pwmark{16}{s}\\ref{sec:method}\\pwmark{16}{e} gives the\ndesign, and Section~\\pwmark{17}{s}\\ref{sec:results}\\pwmark{17}{e} reports what we measured.\\pwmark{15}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.8464579999999842
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 261.84807581919364,
+        "y": 364.14939338807596
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "sentence",
+        "from": 694,
+        "to": 792
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 647,
+        "to": 792,
+        "kind": "sentence",
+        "text": "\\pwmark{14}{s}The rest of the paper is organised as follows.\\pwmark{14}{e} \\pwmark{15}{s}Section~\\pwmark{16}{s}\\ref{sec:method}\\pwmark{16}{e} gives the\ndesign, and Section~\\pwmark{17}{s}\\ref{sec:results}\\pwmark{17}{e} reports what we measured.\\pwmark{15}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.9015419999996084
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 296.7048920551837,
+        "y": 364.14939338807596
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "ref",
+        "from": 702,
+        "to": 718
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/intro.tex",
+        "line": 16
+      },
+      "kind": "ref",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.8519579999992857
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 175.98065177945983,
+        "y": 352.1942252685243
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "kind": "ref",
+        "from": 749,
+        "to": 766
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/intro.tex",
+        "line": 17
+      },
+      "kind": "ref",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.889208000000508
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 300.022407427226,
+        "y": 352.1942252685243
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "heading",
+        "from": 0,
+        "to": 16
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "main.tex",
+        "line": 81
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5805409999993572
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 303.022407427226,
+        "y": 352.1942252685243
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "heading",
+        "from": 0,
+        "to": 16
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/method.tex",
+        "line": 1
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.746791999999914
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 48.96387691664072,
+        "y": 312.45200797303085
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "heading",
+        "from": 37,
+        "to": 66
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 4
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.9915000000000873
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 51.96387691664072,
+        "y": 312.45200797303085
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "heading",
+        "from": 37,
+        "to": 66
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 4
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.8817909999997937
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 48.96387691664072,
+        "y": 295.9178805796622
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 67,
+        "to": 132
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/method.tex",
+        "line": 5
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.6422500000007858
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 51.96387691664072,
+        "y": 295.9178805796622
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 67,
+        "to": 132
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/method.tex",
+        "line": 5
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.7399160000004485
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 75.41613359083127,
+        "y": 283.96271246011054
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 133,
+        "to": 228
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 67,
+        "to": 228,
+        "kind": "sentence",
+        "text": "\\pwmark{20}{s}The parser assigns every character of a file to exactly one node.\\pwmark{20}{e} \\pwmark{21}{s}Constructs it\ndoes not understand become \\textit{raw} nodes that are shown but never rewritten.\\pwmark{21}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.886583999999857
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 78.41613359083127,
+        "y": 283.96271246011054
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 133,
+        "to": 228
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 67,
+        "to": 228,
+        "kind": "sentence",
+        "text": "\\pwmark{20}{s}The parser assigns every character of a file to exactly one node.\\pwmark{20}{e} \\pwmark{21}{s}Constructs it\ndoes not understand become \\textit{raw} nodes that are shown but never rewritten.\\pwmark{21}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.8412499999994907
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 153.76494183189993,
+        "y": 259.6407271559776
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 230,
+        "to": 285
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 230,
+        "to": 364,
+        "kind": "sentence",
+        "text": "\\pwmark{22}{s}Let \\pwmark{23}{s}$T$\\pwmark{23}{e} be the source text and \\pwmark{24}{s}$\\pi(T)$\\pwmark{24}{e} its projection.\\pwmark{22}{e} \\pwmark{25}{s}An edit \\pwmark{26}{s}$e$\\pwmark{26}{e} in the\nvisual view is translated to a splice \\pwmark{27}{s}$\\sigma(e)$\\pwmark{27}{e} such that\\pwmark{25}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.8185000000012224
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 79.04252637813278,
+        "y": 259.6407271559776
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "math",
+        "from": 234,
+        "to": 237
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 234,
+        "to": 237,
+        "kind": "math",
+        "text": "$T$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7400840000009339
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 189.30120598779968,
+        "y": 259.6407271559776
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "math",
+        "from": 261,
+        "to": 269
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 261,
+        "to": 269,
+        "kind": "math",
+        "text": "$\\pi(T)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7241659999999683
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 261.7991826305651,
+        "y": 259.6407271559776
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 286,
+        "to": 364
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 230,
+        "to": 364,
+        "kind": "sentence",
+        "text": "\\pwmark{22}{s}Let \\pwmark{23}{s}$T$\\pwmark{23}{e} be the source text and \\pwmark{24}{s}$\\pi(T)$\\pwmark{24}{e} its projection.\\pwmark{22}{e} \\pwmark{25}{s}An edit \\pwmark{26}{s}$e$\\pwmark{26}{e} in the\nvisual view is translated to a splice \\pwmark{27}{s}$\\sigma(e)$\\pwmark{27}{e} such that\\pwmark{25}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.7489170000008016
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 264.7991826305651,
+        "y": 259.6407271559776
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 286,
+        "to": 364
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 230,
+        "to": 364,
+        "kind": "sentence",
+        "text": "\\pwmark{22}{s}Let \\pwmark{23}{s}$T$\\pwmark{23}{e} be the source text and \\pwmark{24}{s}$\\pi(T)$\\pwmark{24}{e} its projection.\\pwmark{22}{e} \\pwmark{25}{s}An edit \\pwmark{26}{s}$e$\\pwmark{26}{e} in the\nvisual view is translated to a splice \\pwmark{27}{s}$\\sigma(e)$\\pwmark{27}{e} such that\\pwmark{25}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.7748329999994894
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 297.70297267814055,
+        "y": 259.6407271559776
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "math",
+        "from": 294,
+        "to": 297
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 294,
+        "to": 297,
+        "kind": "math",
+        "text": "$e$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7194159999999101
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 233.20468318269383,
+        "y": 247.68555903642593
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "math",
+        "from": 343,
+        "to": 354
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 343,
+        "to": 354,
+        "kind": "math",
+        "text": "$\\sigma(e)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.695332999999664
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 126.1898435067715,
+        "y": 227.17607434036427
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "display",
+        "from": 365,
+        "to": 494
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 13
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.6978330000001733
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 129.1898435067715,
+        "y": 227.17607434036427
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "display",
+        "from": 365,
+        "to": 494
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 13
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.6887499999993452
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 48.96387691664072,
+        "y": 191.722629494863
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 495,
+        "to": 598
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 16
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.7304999999996653
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 51.96387691664072,
+        "y": 191.722629494863
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 495,
+        "to": 598
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 495,
+        "to": 598,
+        "kind": "sentence",
+        "text": "\\pwmark{29}{s}Property~\\pwmark{30}{s}\\eqref{eq:commute}\\pwmark{30}{e} says the two views agree; \\pwmark{31}{s}\\eqref{eq:minimal}\\pwmark{31}{e} bounds\nthe size of the change.\\pwmark{29}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.8444590000017342
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 92.47057238967155,
+        "y": 191.722629494863
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "ref",
+        "from": 504,
+        "to": 522
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/method.tex",
+        "line": 14
+      },
+      "kind": "ref",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.7372080000004644
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 215.91764951257005,
+        "y": 191.722629494863
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "ref",
+        "from": 549,
+        "to": 567
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/method.tex",
+        "line": 14
+      },
+      "kind": "ref",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.7019170000003214
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 48.96387691664072,
+        "y": 157.49889483042108
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "heading",
+        "from": 600,
+        "to": 629
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 17
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.7855420000014419
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 157.91461037223695,
+        "y": 141.054374343283
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 630,
+        "to": 678
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 630,
+        "to": 678,
+        "kind": "sentence",
+        "text": "\\pwmark{33}{s}Two authors may edit the same paragraph at once:\\pwmark{33}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7162500000013097
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 140.82374050192638,
+        "y": 126.23765311235212
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 705,
+        "to": 740
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 705,
+        "to": 740,
+        "kind": "sentence",
+        "text": "\\pwmark{34}{s}the first types in the visual view;\\pwmark{34}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7438750000001164
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 148.00690951412673,
+        "y": 114.28248499280045
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 749,
+        "to": 785
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 749,
+        "to": 785,
+        "kind": "sentence",
+        "text": "\\pwmark{35}{s}the second types in the source view;\\pwmark{35}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7165829999994457
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 168.56985887881382,
+        "y": 102.32731687324876
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 794,
+        "to": 843
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 794,
+        "to": 843,
+        "kind": "sentence",
+        "text": "\\pwmark{36}{s}both edits arrive at every replica, in any order.\\pwmark{36}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.9628750000010768
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 48.96387691664072,
+        "y": 87.51058044053549
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 860,
+        "to": 932
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/results.tex",
+        "line": 1
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.6333750000012515
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 51.96387691664072,
+        "y": 87.51058044053549
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "kind": "sentence",
+        "from": 860,
+        "to": 932
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 860,
+        "to": 932,
+        "kind": "sentence",
+        "text": "\\pwmark{37}{s}The merged text is parsed again and the visual view is updated in place.\\pwmark{37}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7208750000008877
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 90.68720569349315,
+        "y": 75.55541232098382
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "kind": "heading",
+        "from": 0,
+        "to": 20
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "main.tex",
+        "line": 82
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.44720799999959127
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 93.68720569349315,
+        "y": 75.55541232098382
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "kind": "heading",
+        "from": 0,
+        "to": 20
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "main.tex",
+        "line": 82
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.4384169999993901
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 311.9775755467777,
+        "y": 375.09475270956574
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "kind": "sentence",
+        "from": 42,
+        "to": 140
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/results.tex",
+        "line": 4
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.47837499999877764
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 314.9775755467777,
+        "y": 375.09475270956574
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "kind": "sentence",
+        "from": 42,
+        "to": 140
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/results.tex",
+        "line": 4
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.42908299999908195
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 483.07451792107724,
+        "y": 363.139584590014
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "kind": "sentence",
+        "from": 141,
+        "to": 189
+      },
+      "actual": {
+        "file": "sections/results.tex",
+        "from": 42,
+        "to": 189,
+        "kind": "sentence",
+        "text": "\\pwmark{39}{s}We generated random edits against three templates and compared the file\nbefore and after each one.\\pwmark{39}{e} \\pwmark{40}{s}Table~\\pwmark{41}{s}\\ref{tab:ablation}\\pwmark{41}{e} summarises the outcome.\\pwmark{40}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.6055419999993319
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 486.07451792107724,
+        "y": 363.139584590014
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "kind": "sentence",
+        "from": 141,
+        "to": 189
+      },
+      "actual": {
+        "file": "sections/results.tex",
+        "from": 42,
+        "to": 189,
+        "kind": "sentence",
+        "text": "\\pwmark{39}{s}We generated random edits against three templates and compared the file\nbefore and after each one.\\pwmark{39}{e} \\pwmark{40}{s}Table~\\pwmark{41}{s}\\ref{tab:ablation}\\pwmark{41}{e} summarises the outcome.\\pwmark{40}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.5420000000012806
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 510.47778289908933,
+        "y": 363.139584590014
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "kind": "ref",
+        "from": 147,
+        "to": 165
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/results.tex",
+        "line": 5
+      },
+      "kind": "ref",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5472909999989497
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 450.99228874387063,
+        "y": 422.3992942724549
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "kind": "caption",
+        "from": 288,
+        "to": 321
+      },
+      "actual": {
+        "file": "sections/results.tex",
+        "from": 288,
+        "to": 321,
+        "kind": "caption",
+        "text": "\\pwmark{42}{s}Placeholder for the latency plot.\\pwmark{42}{e}"
+      },
+      "kind": "caption",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5472500000014406
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 311.9775755467777,
+        "y": 339.22924835091067
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "kind": "sentence",
+        "from": 359,
+        "to": 439
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/results.tex",
+        "line": 16
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.44504199999937555
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 314.9775755467777,
+        "y": 339.22924835091067
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "kind": "sentence",
+        "from": 359,
+        "to": 439
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/results.tex",
+        "line": 16
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.410874999999578
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 354.6873935875234,
+        "y": 339.22924835091067
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "kind": "ref",
+        "from": 366,
+        "to": 383
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/results.tex",
+        "line": 16
+      },
+      "kind": "ref",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5383340000007593
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 438.00908488918515,
+        "y": 327.274080231359
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "kind": "sentence",
+        "from": 440,
+        "to": 490
+      },
+      "actual": {
+        "file": "sections/results.tex",
+        "from": 359,
+        "to": 490,
+        "kind": "sentence",
+        "text": "\\pwmark{43}{s}Figure~\\pwmark{44}{s}\\ref{fig:latency}\\pwmark{44}{e} is a placeholder; the real plot is generated from data.\\pwmark{43}{e}\n\\pwmark{45}{s}No edit changed a byte outside its intended range.\\pwmark{45}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.5349999999998545
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 437.5068484029616,
+        "y": 568.7060972524907
+      },
+      "expected": {
+        "file": "tables/ablation.tex",
+        "kind": "caption",
+        "from": 28,
+        "to": 54
+      },
+      "actual": {
+        "file": "tables/ablation.tex",
+        "from": 28,
+        "to": 54,
+        "kind": "caption",
+        "text": "\\pwmark{46}{s}Edits checked per template\\pwmark{46}{e}"
+      },
+      "kind": "caption",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5050840000003518
+    }
+  ],
+  "labelPoints": [
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 89.8,
+        "y": 570.4,
+        "expected": {
+          "file": "main.tex",
+          "from": 521,
+          "to": 597,
+          "kind": "prose"
+        },
+        "clicked": "the whole file on save"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 521,
+        "to": 597,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 521,
+        "to": 597,
+        "kind": "sentence",
+        "text": "Visual editors for structured source usually rewrite the whole file on save."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.671875
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 97.3,
+        "y": 560.4,
+        "expected": {
+          "file": "main.tex",
+          "from": 598,
+          "to": 755,
+          "kind": "prose"
+        },
+        "clicked": "bytes an author touched"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 598,
+        "to": 755,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 598,
+        "to": 755,
+        "kind": "sentence",
+        "text": "We describe \\sys, which edits only the bytes an author touched, and we show that\nit preserves \\emph{every} untouched byte across \\num{10000} generated edits."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6872499999990396
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 375.4,
+        "y": 296.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 968,
+          "to": 1053,
+          "kind": "prose"
+        },
+        "clicked": "We showed that a derived"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 968,
+        "to": 1053,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 968,
+        "to": 1053,
+        "kind": "sentence",
+        "text": "We showed that a derived visual view can coexist with an authoritative source\nbuffer."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7335000000002765
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 116.9,
+        "y": 487.9,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 42,
+          "to": 148,
+          "kind": "prose"
+        },
+        "clicked": "Authors of technical papers"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 42,
+        "to": 148,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 42,
+        "to": 148,
+        "kind": "sentence",
+        "text": "Authors of technical papers move between a visual view and the source many times\nan hour~\\cite{knuth1984}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6174580000006245
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 98.5,
+        "y": 464,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 149,
+          "to": 291,
+          "kind": "prose"
+        },
+        "clicked": "view owns the document"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 149,
+        "to": 291,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 149,
+        "to": 393,
+        "kind": "sentence",
+        "text": "When the visual view owns the document, the source that\ncomes back is often reformatted: comments move, macros expand, and whitespace\nchanges. % This is the problem statement; keep it short.\nReviewers then see a diff that hides the real change."
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.5866660000010597
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 253.5,
+        "y": 440.1,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 340,
+          "to": 393,
+          "kind": "prose"
+        },
+        "clicked": "hides the real change"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 340,
+        "to": 393,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 149,
+        "to": 393,
+        "kind": "sentence",
+        "text": "When the visual view owns the document, the source that\ncomes back is often reformatted: comments move, macros expand, and whitespace\nchanges. % This is the problem statement; keep it short.\nReviewers then see a diff that hides the real change."
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.5671669999992446
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 144,
+        "y": 427.7,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 395,
+          "to": 428,
+          "kind": "prose"
+        },
+        "clicked": "takes the opposite approach"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 395,
+        "to": 428,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 395,
+        "to": 428,
+        "kind": "sentence",
+        "text": "\\sys takes the opposite approach."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5529160000005504
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 107.7,
+        "y": 391.9,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 523,
+          "to": 611,
+          "kind": "prose"
+        },
+        "clicked": "replacing one word"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 523,
+        "to": 611,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 523,
+        "to": 611,
+        "kind": "sentence",
+        "text": "An edit in the visual view becomes\na splice of a few characters, \\eg replacing one word."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5687080000006972
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 153.7,
+        "y": 298.9,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 67,
+          "to": 132,
+          "kind": "prose"
+        },
+        "clicked": "assigns every character"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 67,
+        "to": 132,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 67,
+        "to": 132,
+        "kind": "sentence",
+        "text": "The parser assigns every character of a file to exactly one node."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.599792000000889
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 99.5,
+        "y": 275,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 133,
+          "to": 228,
+          "kind": "prose"
+        },
+        "clicked": "that are shown but never"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 133,
+        "to": 228,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 133,
+        "to": 228,
+        "kind": "sentence",
+        "text": "Constructs it\ndoes not understand become \\textit{raw} nodes that are shown but never rewritten."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.8396250000005239
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 383.7,
+        "y": 378.1,
+        "expected": {
+          "file": "sections/results.tex",
+          "from": 42,
+          "to": 140,
+          "kind": "prose"
+        },
+        "clicked": "generated random edits"
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "from": 42,
+        "to": 140,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/results.tex",
+        "from": 42,
+        "to": 140,
+        "kind": "sentence",
+        "text": "We generated random edits against three templates and compared the file\nbefore and after each one."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5474999999987631
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 382.5,
+        "y": 330.3,
+        "expected": {
+          "file": "sections/results.tex",
+          "from": 440,
+          "to": 490,
+          "kind": "prose"
+        },
+        "clicked": "No edit changed a byte"
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "from": 440,
+        "to": 490,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/results.tex",
+        "from": 440,
+        "to": 490,
+        "kind": "sentence",
+        "text": "No edit changed a byte outside its intended range."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.49162499999874854
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 78.4,
+        "y": 262.6,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 234,
+          "to": 237,
+          "kind": "math-inline"
+        },
+        "clicked": "T"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 234,
+        "to": 237,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 234,
+        "to": 237,
+        "kind": "math",
+        "text": "$T$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5737500000013824
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 181.6,
+        "y": 262.6,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 261,
+          "to": 269,
+          "kind": "math-inline"
+        },
+        "clicked": "π"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 261,
+        "to": 269,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 8
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5698329999995622
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 191.6,
+        "y": 262.6,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 261,
+          "to": 269,
+          "kind": "math-inline"
+        },
+        "clicked": "T"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 261,
+        "to": 269,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 261,
+        "to": 269,
+        "kind": "math",
+        "text": "$\\pi(T)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5637090000000171
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 297.7,
+        "y": 262.6,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 294,
+          "to": 297,
+          "kind": "math-inline"
+        },
+        "clicked": "e"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 294,
+        "to": 297,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 294,
+        "to": 297,
+        "kind": "math",
+        "text": "$e$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5620829999988928
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 226.8,
+        "y": 250.7,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 343,
+          "to": 354,
+          "kind": "math-inline"
+        },
+        "clicked": "σ"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 343,
+        "to": 354,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 9
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5580419999987498
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 129,
+        "y": 230.2,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 365,
+          "to": 494,
+          "kind": "math-display"
+        },
+        "clicked": "π"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 365,
+        "to": 494,
+        "kind": "display"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 13
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5635830000010174
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 198,
+        "y": 230.2,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 365,
+          "to": 494,
+          "kind": "math-display"
+        },
+        "clicked": "π"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 365,
+        "to": 494,
+        "kind": "display"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 13
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5529999999998836
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 180,
+        "y": 215.2,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 365,
+          "to": 494,
+          "kind": "math-display"
+        },
+        "clicked": "| ≤ |"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 365,
+        "to": 494,
+        "kind": "display"
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/method.tex",
+        "line": 13
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5504590000000462
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 211.5,
+        "y": 476,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 131,
+          "to": 147,
+          "kind": "cite"
+        },
+        "clicked": "an hour [1]"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 131,
+        "to": 147,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 131,
+        "to": 147,
+        "kind": "cite",
+        "text": "\\cite{knuth1984}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5438329999997222
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 214.5,
+        "y": 476,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 131,
+          "to": 147,
+          "kind": "cite"
+        },
+        "clicked": "an hour [1]"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 131,
+        "to": 147,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 131,
+        "to": 147,
+        "kind": "cite",
+        "text": "\\cite{knuth1984}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5485829999997804
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 217.5,
+        "y": 476,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 131,
+          "to": 147,
+          "kind": "cite"
+        },
+        "clicked": "an hour [1]"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 131,
+        "to": 147,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 131,
+        "to": 147,
+        "kind": "cite",
+        "text": "\\cite{knuth1984}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5952919999999722
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 296,
+        "y": 367.1,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 702,
+          "to": 718,
+          "kind": "ref"
+        },
+        "clicked": "follows. Section II"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 702,
+        "to": 718,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 702,
+        "to": 718,
+        "kind": "ref",
+        "text": "\\ref{sec:method}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.538749999999709
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 174,
+        "y": 355.2,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 749,
+          "to": 766,
+          "kind": "ref"
+        },
+        "clicked": "III reports what"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 749,
+        "to": 766,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 749,
+        "to": 766,
+        "kind": "ref",
+        "text": "\\ref{sec:results}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5342499999987922
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 511.1,
+        "y": 366.1,
+        "expected": {
+          "file": "sections/results.tex",
+          "from": 147,
+          "to": 165,
+          "kind": "ref"
+        },
+        "clicked": "I summarises"
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "from": 147,
+        "to": 165,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "sections/results.tex",
+        "from": 147,
+        "to": 165,
+        "kind": "ref",
+        "text": "\\ref{tab:ablation}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.48933299999953306
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 182.3,
+        "y": 504.9,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 0,
+          "to": 22,
+          "kind": "heading"
+        },
+        "clicked": "NTRODUCTION"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 0,
+        "to": 22,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 9,
+        "to": 21,
+        "kind": "heading",
+        "text": "Introduction"
+      },
+      "kind": "heading",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.672458999999435
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 89.3,
+        "y": 315.4,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 37,
+          "to": 66,
+          "kind": "heading"
+        },
+        "clicked": "A. Lossless parsing"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 37,
+        "to": 66,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 49,
+        "to": 65,
+        "kind": "heading",
+        "text": "Lossless parsing"
+      },
+      "kind": "heading",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.6967079999994894
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 440.1,
+        "y": 570.6,
+        "expected": {
+          "file": "tables/ablation.tex",
+          "from": 19,
+          "to": 55,
+          "kind": "caption"
+        },
+        "clicked": "DITS CHECKED PER TEMPLATE"
+      },
+      "expected": {
+        "file": "tables/ablation.tex",
+        "from": 19,
+        "to": 55,
+        "kind": "caption"
+      },
+      "actual": {
+        "file": "tables/ablation.tex",
+        "from": 28,
+        "to": 54,
+        "kind": "caption",
+        "text": "Edits checked per template"
+      },
+      "kind": "caption",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.5106250000008004
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 451,
+        "y": 424.8,
+        "expected": {
+          "file": "sections/results.tex",
+          "from": 279,
+          "to": 322,
+          "kind": "caption"
+        },
+        "clicked": "Placeholder for the latency plot."
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "from": 279,
+        "to": 322,
+        "kind": "caption"
+      },
+      "actual": {
+        "file": "sections/results.tex",
+        "from": 288,
+        "to": 321,
+        "kind": "caption",
+        "text": "Placeholder for the latency plot."
+      },
+      "kind": "caption",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.5070420000010927
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 294.2,
+        "y": 230.2,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "(1)",
+        "why": "generated equation number (1)"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/method.tex",
+        "line": 13
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5767919999998412
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 437.5,
+        "y": 580.1,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "TABLE I",
+        "why": "generated \"TABLE I\" label"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "tables/ablation.tex",
+        "line": 2
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4706669999995938
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 382.2,
+        "y": 424.8,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Fig. 1.",
+        "why": "generated \"Fig. 1.\" label"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/results.tex",
+        "line": 12
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.49037499999940337
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 347.3,
+        "y": 238.5,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "D. E. Knuth,",
+        "why": "bibliography entry"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "generated: bibliography",
+        "file": "main.bbl",
+        "line": 25
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.018084000001181266
+    }
+  ],
+  "layoutDiff": {
+    "identical": true,
+    "differences": []
+  },
+  "counts": {
+    "math": {
+      "total": 9,
+      "correct": 7,
+      "wrong": 0,
+      "refused": 2,
+      "correctRate": 0.7777777777777778,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.45258896910698887,
+        "upper": 0.9367748928821533
+      },
+      "exact": {
+        "total": 9,
+        "correct": 7,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.7777777777777778,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.45258896910698887,
+          "upper": 0.9367748928821533
+        }
+      },
+      "samePiece": {
+        "total": 9,
+        "correct": 7,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.7777777777777778,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.45258896910698887,
+          "upper": 0.9367748928821533
+        }
+      }
+    },
+    "display": {
+      "total": 5,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 5,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.43448246478317476
+      },
+      "exact": {
+        "total": 5,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 5,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      },
+      "samePiece": {
+        "total": 5,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 5,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      }
+    },
+    "cite": {
+      "total": 4,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 1,
+      "correctRate": 0.75,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.30064184258240184,
+        "upper": 0.9544127391902995
+      },
+      "exact": {
+        "total": 4,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.75,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.30064184258240184,
+          "upper": 0.9544127391902995
+        }
+      },
+      "samePiece": {
+        "total": 4,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.75,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.30064184258240184,
+          "upper": 0.9544127391902995
+        }
+      }
+    },
+    "ref": {
+      "total": 9,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 6,
+      "correctRate": 0.3333333333333333,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.1205838183869109,
+        "upper": 0.6457978644196036
+      },
+      "exact": {
+        "total": 9,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 6,
+        "correctRate": 0.3333333333333333,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.1205838183869109,
+          "upper": 0.6457978644196036
+        }
+      },
+      "samePiece": {
+        "total": 9,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 6,
+        "correctRate": 0.3333333333333333,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.1205838183869109,
+          "upper": 0.6457978644196036
+        }
+      }
+    },
+    "heading": {
+      "total": 11,
+      "correct": 0,
+      "wrong": 2,
+      "refused": 9,
+      "correctRate": 0,
+      "wrongRate": 0.18181818181818182,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.2588329669680317
+      },
+      "exact": {
+        "total": 11,
+        "correct": 0,
+        "wrong": 2,
+        "refused": 9,
+        "correctRate": 0,
+        "wrongRate": 0.18181818181818182,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.2588329669680317
+        }
+      },
+      "samePiece": {
+        "total": 11,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 9,
+        "correctRate": 0.18181818181818182,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.05136768974608513,
+          "upper": 0.4769805619608442
+        }
+      }
+    },
+    "caption": {
+      "total": 4,
+      "correct": 2,
+      "wrong": 2,
+      "refused": 0,
+      "correctRate": 0.5,
+      "wrongRate": 0.5,
+      "wilson95": {
+        "lower": 0.15003898915214947,
+        "upper": 0.8499610108478506
+      },
+      "exact": {
+        "total": 4,
+        "correct": 2,
+        "wrong": 2,
+        "refused": 0,
+        "correctRate": 0.5,
+        "wrongRate": 0.5,
+        "wilson95": {
+          "lower": 0.15003898915214947,
+          "upper": 0.8499610108478506
+        }
+      },
+      "samePiece": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      }
+    },
+    "sentence": {
+      "total": 57,
+      "correct": 18,
+      "wrong": 26,
+      "refused": 13,
+      "correctRate": 0.3157894736842105,
+      "wrongRate": 0.45614035087719296,
+      "wilson95": {
+        "lower": 0.21004287638825245,
+        "upper": 0.4447977469786344
+      },
+      "exact": {
+        "total": 57,
+        "correct": 18,
+        "wrong": 26,
+        "refused": 13,
+        "correctRate": 0.3157894736842105,
+        "wrongRate": 0.45614035087719296,
+        "wilson95": {
+          "lower": 0.21004287638825245,
+          "upper": 0.4447977469786344
+        }
+      },
+      "samePiece": {
+        "total": 57,
+        "correct": 18,
+        "wrong": 26,
+        "refused": 13,
+        "correctRate": 0.3157894736842105,
+        "wrongRate": 0.45614035087719296,
+        "wilson95": {
+          "lower": 0.21004287638825245,
+          "upper": 0.4447977469786344
+        }
+      }
+    },
+    "refusal": {
+      "total": 4,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.5101091635454027,
+        "upper": 1
+      },
+      "exact": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      }
+    }
+  },
+  "markerCounts": {
+    "math": {
+      "total": 4,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.5101091635454027,
+        "upper": 1
+      },
+      "exact": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      }
+    },
+    "display": {
+      "total": 2,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 2,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.6576197724933469
+      },
+      "exact": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "samePiece": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      }
+    },
+    "cite": {
+      "total": 1,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 1,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.7934506856227626
+      },
+      "exact": {
+        "total": 1,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.7934506856227626
+        }
+      },
+      "samePiece": {
+        "total": 1,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.7934506856227626
+        }
+      }
+    },
+    "ref": {
+      "total": 6,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 6,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 2.7755575615628914e-17,
+        "upper": 0.3903342879021653
+      },
+      "exact": {
+        "total": 6,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 6,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 2.7755575615628914e-17,
+          "upper": 0.3903342879021653
+        }
+      },
+      "samePiece": {
+        "total": 6,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 6,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 2.7755575615628914e-17,
+          "upper": 0.3903342879021653
+        }
+      }
+    },
+    "heading": {
+      "total": 9,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 9,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.2991450484195441
+      },
+      "exact": {
+        "total": 9,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 9,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.2991450484195441
+        }
+      },
+      "samePiece": {
+        "total": 9,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 9,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.2991450484195441
+        }
+      }
+    },
+    "caption": {
+      "total": 2,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.34238022750665303,
+        "upper": 1
+      },
+      "exact": {
+        "total": 2,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.34238022750665303,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 2,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.34238022750665303,
+          "upper": 1
+        }
+      }
+    },
+    "sentence": {
+      "total": 45,
+      "correct": 8,
+      "wrong": 24,
+      "refused": 13,
+      "correctRate": 0.17777777777777778,
+      "wrongRate": 0.5333333333333333,
+      "wilson95": {
+        "lower": 0.09294389514104148,
+        "upper": 0.3132982462645977
+      },
+      "exact": {
+        "total": 45,
+        "correct": 8,
+        "wrong": 24,
+        "refused": 13,
+        "correctRate": 0.17777777777777778,
+        "wrongRate": 0.5333333333333333,
+        "wilson95": {
+          "lower": 0.09294389514104148,
+          "upper": 0.3132982462645977
+        }
+      },
+      "samePiece": {
+        "total": 45,
+        "correct": 8,
+        "wrong": 24,
+        "refused": 13,
+        "correctRate": 0.17777777777777778,
+        "wrongRate": 0.5333333333333333,
+        "wilson95": {
+          "lower": 0.09294389514104148,
+          "upper": 0.3132982462645977
+        }
+      }
+    },
+    "refusal": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    }
+  },
+  "labelCounts": {
+    "math": {
+      "total": 5,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 2,
+      "correctRate": 0.6,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.2307242812760128,
+        "upper": 0.882379225767352
+      },
+      "exact": {
+        "total": 5,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.6,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.2307242812760128,
+          "upper": 0.882379225767352
+        }
+      },
+      "samePiece": {
+        "total": 5,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.6,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.2307242812760128,
+          "upper": 0.882379225767352
+        }
+      }
+    },
+    "display": {
+      "total": 3,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 3,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 5.551115123125783e-17,
+        "upper": 0.5614970317550454
+      },
+      "exact": {
+        "total": 3,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 3,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "samePiece": {
+        "total": 3,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 3,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      }
+    },
+    "cite": {
+      "total": 3,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.4385029682449546,
+        "upper": 1
+      },
+      "exact": {
+        "total": 3,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 3,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        }
+      }
+    },
+    "ref": {
+      "total": 3,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.4385029682449546,
+        "upper": 1
+      },
+      "exact": {
+        "total": 3,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 3,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        }
+      }
+    },
+    "heading": {
+      "total": 2,
+      "correct": 0,
+      "wrong": 2,
+      "refused": 0,
+      "correctRate": 0,
+      "wrongRate": 1,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.6576197724933469
+      },
+      "exact": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 2,
+        "refused": 0,
+        "correctRate": 0,
+        "wrongRate": 1,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "samePiece": {
+        "total": 2,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.34238022750665303,
+          "upper": 1
+        }
+      }
+    },
+    "caption": {
+      "total": 2,
+      "correct": 0,
+      "wrong": 2,
+      "refused": 0,
+      "correctRate": 0,
+      "wrongRate": 1,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.6576197724933469
+      },
+      "exact": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 2,
+        "refused": 0,
+        "correctRate": 0,
+        "wrongRate": 1,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "samePiece": {
+        "total": 2,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.34238022750665303,
+          "upper": 1
+        }
+      }
+    },
+    "sentence": {
+      "total": 12,
+      "correct": 10,
+      "wrong": 2,
+      "refused": 0,
+      "correctRate": 0.8333333333333334,
+      "wrongRate": 0.16666666666666666,
+      "wilson95": {
+        "lower": 0.5519691377470266,
+        "upper": 0.9530348578161463
+      },
+      "exact": {
+        "total": 12,
+        "correct": 10,
+        "wrong": 2,
+        "refused": 0,
+        "correctRate": 0.8333333333333334,
+        "wrongRate": 0.16666666666666666,
+        "wilson95": {
+          "lower": 0.5519691377470266,
+          "upper": 0.9530348578161463
+        }
+      },
+      "samePiece": {
+        "total": 12,
+        "correct": 10,
+        "wrong": 2,
+        "refused": 0,
+        "correctRate": 0.8333333333333334,
+        "wrongRate": 0.16666666666666666,
+        "wilson95": {
+          "lower": 0.5519691377470266,
+          "upper": 0.9530348578161463
+        }
+      }
+    },
+    "refusal": {
+      "total": 4,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.5101091635454027,
+        "upper": 1
+      },
+      "exact": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,344 @@
+{
+ "paper": "real-xelatex",
+ "root": "fixtures/real-xelatex/main.tex",
+ "pdfBuild": "paperweave-tex latexmk -xelatex -interaction=nonstopmode main.tex",
+ "coordinates": "PDF points, origin bottom-left, 1-based page; offsets are UTF-8 byte offsets [from,to) into expected.file (path relative to the paper dir)",
+ "counts": {
+  "prose": 14,
+  "math-inline": 6,
+  "heading": 2,
+  "refused": 4
+ },
+ "points": [
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 213.9,
+   "y": 521,
+   "expected": {
+    "file": "main.tex",
+    "from": 448,
+    "to": 518,
+    "kind": "prose"
+   },
+   "clicked": "We fill gaps in a daily"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 398.9,
+   "y": 521,
+   "expected": {
+    "file": "main.tex",
+    "from": 448,
+    "to": 518,
+    "kind": "prose"
+   },
+   "clicked": "original values untouched"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 163,
+   "y": 462.5,
+   "expected": {
+    "file": "chapters/gaps.tex",
+    "from": 15,
+    "to": 46,
+    "kind": "prose"
+   },
+   "clicked": "A gap is a run"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 248.9,
+   "y": 462.5,
+   "expected": {
+    "file": "chapters/gaps.tex",
+    "from": 15,
+    "to": 46,
+    "kind": "prose"
+   },
+   "clicked": "missing days"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 346.6,
+   "y": 462.5,
+   "expected": {
+    "file": "chapters/gaps.tex",
+    "from": 47,
+    "to": 98,
+    "kind": "prose"
+   },
+   "clicked": "We call it short when"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 149.8,
+   "y": 449,
+   "expected": {
+    "file": "chapters/gaps.tex",
+    "from": 47,
+    "to": 98,
+    "kind": "prose"
+   },
+   "clicked": "otherwise."
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 226.2,
+   "y": 449,
+   "expected": {
+    "file": "chapters/gaps.tex",
+    "from": 99,
+    "to": 158,
+    "kind": "prose"
+   },
+   "clicked": "Short gaps are filled"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 338.9,
+   "y": 449,
+   "expected": {
+    "file": "chapters/gaps.tex",
+    "from": 99,
+    "to": 158,
+    "kind": "prose"
+   },
+   "clicked": "long gaps are left empty"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 219.3,
+   "y": 435.4,
+   "expected": {
+    "file": "chapters/gaps.tex",
+    "from": 160,
+    "to": 227,
+    "kind": "prose"
+   },
+   "clicked": "filling hides the gap"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 400.9,
+   "y": 435.4,
+   "expected": {
+    "file": "chapters/gaps.tex",
+    "from": 160,
+    "to": 227,
+    "kind": "prose"
+   },
+   "clicked": "carries a flag"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 262.2,
+   "y": 376.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 612,
+    "to": 680,
+    "kind": "prose"
+   },
+   "clicked": "wird linear"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 451.3,
+   "y": 376.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 612,
+    "to": 680,
+    "kind": "prose"
+   },
+   "clicked": "drei Tage ist"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 159.5,
+   "y": 363.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 682,
+    "to": 741,
+    "kind": "prose"
+   },
+   "clicked": "The fill rule is"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 279.4,
+   "y": 363.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 682,
+    "to": 741,
+    "kind": "prose"
+   },
+   "clicked": ", with"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 421.2,
+   "y": 462.5,
+   "expected": {
+    "file": "chapters/gaps.tex",
+    "from": 69,
+    "to": 78,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑛 ≤ 3"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 411.2,
+   "y": 462.5,
+   "expected": {
+    "file": "chapters/gaps.tex",
+    "from": 69,
+    "to": 78,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑛 ≤ 3"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 431.2,
+   "y": 462.5,
+   "expected": {
+    "file": "chapters/gaps.tex",
+    "from": 69,
+    "to": 78,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑛 ≤ 3"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 231,
+   "y": 363.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 699,
+    "to": 717,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑓(𝑥) = 𝛼𝑥 + 𝛽"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 206,
+   "y": 363.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 699,
+    "to": 717,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑓(𝑥) = 𝛼𝑥 + 𝛽"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 316.4,
+   "y": 363.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 724,
+    "to": 740,
+    "kind": "math-inline"
+   },
+   "clicked": "𝛼, 𝛽 ∈ ℝ"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 166.2,
+   "y": 487.9,
+   "expected": {
+    "file": "chapters/gaps.tex",
+    "from": 0,
+    "to": 14,
+    "kind": "heading"
+   },
+   "clicked": "Gaps"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 178.8,
+   "y": 402.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 558,
+    "to": 575,
+    "kind": "heading"
+   },
+   "clicked": "Example"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 305.1,
+   "y": 96.2,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "1",
+   "why": "page number"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 129.8,
+   "y": 487.9,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "1",
+   "why": "generated section number"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 129.8,
+   "y": 402.1,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "2",
+   "why": "generated section number"
+  },
+  {
+   "paper": "real-xelatex",
+   "page": 1,
+   "x": 305.1,
+   "y": 539.9,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "Abstract",
+   "why": "generated \"Abstract\" title"
+  }
+ ]
+}

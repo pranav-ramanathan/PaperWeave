@@ -1,0 +1,39 @@
+{
+  "commands": [
+    {
+      "command": "node scripts/pdf-edit/eval.ts --help",
+      "exitCode": 0,
+      "result": "Documents --papers"
+    },
+    {
+      "command": "node scripts/pdf-edit/eval.ts (restricted attempt)",
+      "exitCode": 0,
+      "result": "All Docker builds recorded permission-denied failures; superseded by full rerun with Docker access."
+    },
+    {
+      "command": "node scripts/pdf-edit/eval.ts",
+      "exitCode": 0,
+      "result": "16 successful builds; eight non-held-out paper result files; all eight layout comparisons identical",
+      "output": "research/pdf-edit/results/eval-output.txt"
+    },
+    {
+      "command": "SANDBOX=1 ./node_modules/.bin/vitest run packages/latex/src/resolve.sandbox.test.ts",
+      "exitCode": 1,
+      "result": "3 wrong sentence spans in first 20 hand-label points; expected 613:733 or 763:839, returned 613:839",
+      "output": "research/pdf-edit/results/sandbox-test.txt"
+    }
+  ],
+  "checks": {
+    "summaryExists": true,
+    "allNonHeldOutResults": true,
+    "allBuildsSucceeded": true,
+    "allLayoutsIdentical": true,
+    "sandboxWrongZero": false,
+    "exactCountsUnchanged": true
+  },
+  "outputs": [
+    "scripts/pdf-edit/eval.ts",
+    "research/pdf-edit/results/"
+  ],
+  "decision": "NO-GO: three sandbox sentence-boundary failures persist; same-piece scoring does not credit merged sentences."
+}

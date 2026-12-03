@@ -1,0 +1,25 @@
+\begin{table}[t]
+\caption{Attack cost: CPU seconds per release (one core; median over five datasets; Gemma-4-31B, seed 0).}
+\label{tab:app-cost}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrr}
+\toprule
+Attack & n = 16 & n = 64 & n = 128 \\
+\midrule
+LevAtt & 0.000 & 0.004 & 0.013 \\
+DCR & 0.000 & 0.000 & 0.000 \\
+DCR-diff & 0.001 & 0.001 & 0.002 \\
+MC & 0.000 & 0.001 & 0.003 \\
+Density & 0.000 & 0.000 & 0.000 \\
+DOMIAS & 0.000 & 0.001 & 0.013 \\
+LocalNeighborhood & 0.000 & 0.001 & 0.001 \\
+DPI & 0.003 & 0.004 & 0.008 \\
+Gen-LRA & 0.027 & 0.109 & 0.249 \\
+LOGAN & 0.066 & 0.250 & 0.489 \\
+Classifier & 0.197 & 0.223 & 0.373 \\
+\textsc{String-LRA} & 0.063 & 0.072 & 0.101 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

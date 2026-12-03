@@ -1,0 +1,23 @@
+\begin{table*}[t]
+\caption{Mean $\pm$ standard deviation over releases of the AUC, all scores (best in bold; last column: best of the ten \texttt{synth\_mia} baselines). \textsuperscript{\dag}Releases produced for the benchmark of Byun et al.~\cite{byun2025risk}.}
+\label{tab:app-auc}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Generator & \textsc{String-LRA} & LevAtt & DCR & DCR-diff & Gen-LRA & DOMIAS & Classifier & Best of all 10 baselines \\
+\midrule
+Llama-3.3-70B\textsuperscript{\dag} & \textbf{0.705}{\,\scriptsize$\pm$0.152} & 0.670{\,\scriptsize$\pm$0.149} & 0.666{\,\scriptsize$\pm$0.146} & 0.666{\,\scriptsize$\pm$0.145} & 0.638{\,\scriptsize$\pm$0.142} & 0.622{\,\scriptsize$\pm$0.134} & 0.658{\,\scriptsize$\pm$0.145} & 0.666{\,\scriptsize$\pm$0.146 (DCR)} (DCR) \\
+GPT-4o-mini\textsuperscript{\dag} & \textbf{0.582}{\,\scriptsize$\pm$0.100} & 0.560{\,\scriptsize$\pm$0.097} & 0.557{\,\scriptsize$\pm$0.102} & 0.557{\,\scriptsize$\pm$0.098} & 0.541{\,\scriptsize$\pm$0.095} & 0.559{\,\scriptsize$\pm$0.084} & 0.532{\,\scriptsize$\pm$0.076} & 0.559{\,\scriptsize$\pm$0.084 (DOMIAS)} (DOMIAS) \\
+TabPFN-v2\textsuperscript{\dag} & \textbf{0.640}{\,\scriptsize$\pm$0.111} & 0.574{\,\scriptsize$\pm$0.103} & 0.615{\,\scriptsize$\pm$0.109} & 0.617{\,\scriptsize$\pm$0.105} & 0.596{\,\scriptsize$\pm$0.091} & 0.609{\,\scriptsize$\pm$0.075} & 0.562{\,\scriptsize$\pm$0.077} & 0.617{\,\scriptsize$\pm$0.105 (DCR-diff)} (DCR-diff) \\
+Gemma-4-E4B & \textbf{0.763}{\,\scriptsize$\pm$0.122} & 0.717{\,\scriptsize$\pm$0.129} & 0.736{\,\scriptsize$\pm$0.132} & 0.733{\,\scriptsize$\pm$0.131} & 0.707{\,\scriptsize$\pm$0.141} & 0.703{\,\scriptsize$\pm$0.128} & 0.704{\,\scriptsize$\pm$0.129} & 0.736{\,\scriptsize$\pm$0.132 (DCR)} (DCR) \\
+Qwen3.6-27B & \textbf{0.694}{\,\scriptsize$\pm$0.149} & 0.650{\,\scriptsize$\pm$0.138} & 0.670{\,\scriptsize$\pm$0.157} & 0.671{\,\scriptsize$\pm$0.153} & 0.663{\,\scriptsize$\pm$0.153} & 0.642{\,\scriptsize$\pm$0.139} & 0.649{\,\scriptsize$\pm$0.140} & 0.671{\,\scriptsize$\pm$0.153 (DCR-diff)} (DCR-diff) \\
+Gemma-4-31B & \textbf{0.776}{\,\scriptsize$\pm$0.147} & 0.715{\,\scriptsize$\pm$0.145} & 0.754{\,\scriptsize$\pm$0.161} & 0.757{\,\scriptsize$\pm$0.157} & 0.743{\,\scriptsize$\pm$0.159} & 0.719{\,\scriptsize$\pm$0.154} & 0.712{\,\scriptsize$\pm$0.144} & 0.757{\,\scriptsize$\pm$0.157 (DCR-diff)} (DCR-diff) \\
+OLMo-3.1-32B & \textbf{0.634}{\,\scriptsize$\pm$0.112} & 0.585{\,\scriptsize$\pm$0.107} & 0.603{\,\scriptsize$\pm$0.112} & 0.602{\,\scriptsize$\pm$0.112} & 0.586{\,\scriptsize$\pm$0.112} & 0.574{\,\scriptsize$\pm$0.078} & 0.589{\,\scriptsize$\pm$0.101} & 0.603{\,\scriptsize$\pm$0.112 (DCR)} (DCR) \\
+gpt-oss-120b & \textbf{0.715}{\,\scriptsize$\pm$0.153} & 0.672{\,\scriptsize$\pm$0.145} & 0.692{\,\scriptsize$\pm$0.163} & 0.691{\,\scriptsize$\pm$0.159} & 0.678{\,\scriptsize$\pm$0.152} & 0.649{\,\scriptsize$\pm$0.136} & 0.673{\,\scriptsize$\pm$0.144} & 0.692{\,\scriptsize$\pm$0.163 (DCR)} (DCR) \\
+Llama-4-Scout & \textbf{0.675}{\,\scriptsize$\pm$0.132} & 0.637{\,\scriptsize$\pm$0.135} & 0.650{\,\scriptsize$\pm$0.141} & 0.649{\,\scriptsize$\pm$0.137} & 0.625{\,\scriptsize$\pm$0.139} & 0.611{\,\scriptsize$\pm$0.117} & 0.628{\,\scriptsize$\pm$0.127} & 0.650{\,\scriptsize$\pm$0.141 (DCR)} (DCR) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}

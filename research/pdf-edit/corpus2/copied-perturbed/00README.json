@@ -1,0 +1,161 @@
+{
+   "sources" : [
+      {
+         "usage" : "toplevel",
+         "filename" : "main.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "ACM-Reference-Format.bst"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "acmnumeric.bbx"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "acmnumeric.cbx"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "figures/Fig01.pdf"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "figures/Fig02.pdf"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "figures/Fig04.pdf"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "figures/Fig07.pdf"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "main.bbl"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "refs.bib"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-auc.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-byn.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-common.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-complete.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-cost-wide.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-cost.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-coverage-cells.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-coverage.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-dauc.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-dist-public.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-dist.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-dropctl.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-dtpr10.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-modes-gen.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-modes-predict.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-modes.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-r95.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-refsize-auc.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-refsize-tpr.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-seeds.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-shadow-cost.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-shortfall.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-tlp-modes.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-tlp-num.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-tpr10.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_app-tstr.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_appm-cost.tex"
+      },
+      {
+         "usage" : "ignore",
+         "filename" : "tables/t_appm-quality.tex"
+      }
+   ],
+   "spec_version" : 1,
+   "texlive_version" : "2025",
+   "process" : {
+      "compiler" : "pdflatex"
+   }
+}

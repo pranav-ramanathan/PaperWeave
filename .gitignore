@@ -15,3 +15,9 @@ test-results-bench.json
 # Throwaway probes: measured once, then deleted. Never kept.
 tests/e2e/zz-*.spec.ts
 **/probe.sandbox.test.ts
+
+# Spike build outputs (PDFs, SyncTeX): rebuilt by scripts/pdf-edit/eval*.ts.
+research/pdf-edit/results*/builds/
+.orchestra/
+.omc/
+.pnpm-store/

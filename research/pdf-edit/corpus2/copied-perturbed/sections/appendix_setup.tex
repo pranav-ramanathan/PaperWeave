@@ -1,0 +1,92 @@
+% Setup appendix for Section 5 (sections/5_setup.tex): the datasets and the generation prompt. \input from sections/appendix.tex.
+
+\section{Datasets and Generation Prompt}
+\label{app:setup}
+
+\subsection{Datasets}
+\label{app:datasets}
+
+Table~\ref{tab:ctr23_metadata} lists the 34 datasets of the OpenML-CTR23 suite~\cite{fischer2023ctr23} that we use in the experiments of Section~\ref{sec:setup}, with the number of numeric and categorical columns and the number of instances of each.
+
+\begin{table}[t]
+\caption{ICL Experiment Dataset Characteristics}
+\label{tab:ctr23_metadata}
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+Dataset Name & Num. Numeric & Num. Categorical & Instances \\
+\midrule
+Moneyball & 9 & 6 & 1232 \\
+QSAR\_fish\_toxicity & 7 & 0 & 908 \\
+abalone & 8 & 1 & 4177 \\
+airfoil\_self\_noise & 6 & 0 & 1503 \\
+auction\_verification & 6 & 2 & 2043 \\
+brazilian\_houses & 6 & 4 & 10692 \\
+california\_housing & 9 & 0 & 20640 \\
+cars & 18 & 0 & 804 \\
+concrete\_compressive\_strength & 9 & 0 & 1030 \\
+cps88wages & 3 & 4 & 28155 \\
+cpu\_activity & 22 & 0 & 8192 \\
+diamonds & 7 & 3 & 53940 \\
+energy\_efficiency & 9 & 0 & 768 \\
+fifa & 28 & 1 & 19178 \\
+forest\_fires & 11 & 0 & 517 \\
+fps\_benchmark & 31 & 13 & 24624 \\
+grid\_stability & 13 & 0 & 10000 \\
+health\_insurance & 5 & 7 & 22272 \\
+kin8nm & 9 & 0 & 8192 \\
+kings\_county & 18 & 4 & 21613 \\
+miami\_housing & 16 & 0 & 13932 \\
+naval\_propulsion\_plant & 15 & 0 & 11934 \\
+physiochemical\_protein & 10 & 0 & 45730 \\
+pumadyn32nh & 33 & 0 & 8192 \\
+red\_wine & 12 & 0 & 1599 \\
+sarcos & 22 & 0 & 48933 \\
+socmob & 2 & 4 & 1156 \\
+solar\_flare & 3 & 8 & 1066 \\
+space\_ga & 7 & 0 & 3107 \\
+student\_performance\_por & 14 & 17 & 649 \\
+superconductivity & 82 & 0 & 21263 \\
+video\_transcoding & 17 & 2 & 68784 \\
+wave\_energy & 49 & 0 & 72000 \\
+white\_wine & 12 & 0 & 4898 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Generation Prompt}
+\label{sec:prompt}
+
+Listing~\ref{lst:prompt} gives the prompt of Byun et al.~\cite{byun2025risk}, which every generator receives. The fields in braces are filled with the name of the dataset, its column names, summary statistics of the context table, the context table as CSV, and the number of rows requested in the call. A release has as many synthetic rows as its context ($N=n$), requested in calls of at most 32 rows.
+
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, breaklines=true, frame=single, caption={ICL Prompt Template}, label={lst:prompt}]
+System role: You are a tabular synthetic data generation model.
+
+Your goal is to produce data that mirrors the given examples in 
+causal structure and feature/label distributions, 
+while maximizing diversity.
+
+Context: Leverage your in-context learning to generate realistic, 
+diverse samples.
+
+Output format: JSON.
+
+Dataset name: {dataset_name}
+
+Column names (in order): {col_names}
+
+Summary statistics:
+{summary_stats}
+
+CSV of full data:
+{data}
+
+Please generate {batch_size} rows of synthetic data.
+
+Treat the rightmost column as the target. Return only a JSON object:
+{
+  "synthetic_data": "<CSV string>"
+}
+
+Do not include any additional text.
+\end{lstlisting}

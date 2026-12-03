@@ -1,0 +1,101 @@
+
+
+\section{Background and Related Work}
+\label{sec:related}
+
+\subsection{LLM-Based Tabular Synthesis}
+
+Language models generate tabular data by representing field values and rows as
+textual token sequences that are then decoded to their numeric and categorical representations. Existing approaches follow two principal paradigms.
+Fine-tuning methods such as GReaT~\cite{borisov2023great} and
+REaLTabFormer~\cite{solatorio2023realtabformer} fine-tune a pretrained model on a
+private table and subsequently sample synthetic rows. In-context methods leave
+the model parameters unchanged and instead place examples from the private
+table in the prompt~\cite{seedat2024cllm,kim2024epic,smolyak2024equity,
+ling2026mallmgan,byun2025risk}. The latter require neither training nor a large
+dataset, making them particularly relevant to small and potentially sensitive
+tables. Other tabular foundation models such as TabPFN-v2~\cite{hollmann2025tabpfn} likewise condition on observed
+tabular examples and can sample new rows following a large transformer-based architecture. While \method and its variants apply to both supervised fine-tuning and in-context generation, we focus on the latter. Recent diffusion-based approaches have demonstrated strong performance on conventional tabular synthesis benchmarks, whereas in-context generation offers a promising alternative in data-scarce settings, where fitting dataset-specific generative models may lead to overfitting. Recent work has demonstrated the effectiveness of in-context example selection for tabular synthesis~\cite{fang2025tabgenicl} and reported improvements in both fidelity and privacy under limited training data~\cite{han2026breaking}. These findings motivate our focus on the privacy risks of in-context tabular synthesis.
+
+
+
+
+\subsection{Membership Inference for Synthetic Data}
+
+Membership inference attacks seek to determine whether a target record was included in the
+data used to train a model~\cite{shokri2017mia, carlini2021extracting}. In the no-box synthetic-data
+setting, the attacker observes a released synthetic table and may possess a
+reference sample from the same population, but does not access or query the
+generator. Most attacks in this setting compare records in feature space.
+Distance-to-closest-record (DCR) attacks score a target by its distance to the
+nearest synthetic record, optionally relative to its nearest reference record
+\cite{chen2020ganleaks}. Density-ratio attacks compare estimated synthetic and
+population densities at the target; DOMIAS~\cite{vanbreugel2023domias} and
+Gen-LRA~\cite{ward2025genlra} are prominent examples. These methods estimate
+likelihood ratios over complete feature vectors and are designed to identify
+regions in which the release is excessively concentrated relative to the
+population.
+
+Other synthetic-data MIAs use Monte Carlo statistics, discriminative models,
+or measures of nearest neighbors~\cite{hilprecht2019mc,hayes2019logan,
+houssiau2022tapas,ward2024dpi}. We evaluate these attacks through their
+implementations in the Synth-MIA library~\cite{synthmia}. Byun et al.~\cite{byun2025risk} provide an initial
+privacy evaluation of in-context tabular generators using these existing feature-space-oriented MIAs.
+
+Instead of assuming only synthetic and reference set access, shadow attacks additionally assume knowledge of the model to generate releases from datasets whose membership
+is controlled by the attacker and learn to distinguish member from non-member
+behavior. Groundhog~\cite{stadler2022groundhog} and
+TAPAS~\cite{houssiau2022tapas} apply this strategy to synthetic data, while
+LiRA~\cite{carlini2022lira} and RMIA~\cite{zarifzadeh2024rmia} calibrate
+record-specific scores against reference models. Section~\ref{sec:needs}
+compares \method with attacks that have access to shadow generation and we further compare this threat model to our formalized model in Section~\ref{sec:threat}.
+
+
+Membership inference against in-context learning has also been studied
+in deployed models, where an adversary queries a model conditioned on
+private demonstrations and analyzes its predictions or generated
+text~\cite{duan2023icl,wen2024icl,hou2025neighborhood,
+kulkarni2026retrievalicl}. Related work examines membership leakage
+from tabular foundation models using prediction confidence and internal
+attention representations~\cite{carvalho2026tabularprivacy}. In contrast,
+we consider a no-box synthetic-data setting: the adversary observes a
+single released synthetic table and may have a population reference
+sample, but cannot query the generator or inspect its internal
+representations. The attack must therefore infer membership from the
+released records themselves.
+
+\subsection{String-Space Evidence and Record Linkage}
+
+Feature-space representations can obscure memorization that occurs in the
+serialized output of a language model. LevAtt~\cite{ward2026levatt} addresses
+this issue by serializing the target and synthetic records and using the
+minimum Levenshtein distance as its membership score. To our knowledge, it is
+the only prior synthetic-tabular MIA designed specifically for the numeric and categorical strings
+produced by an LLM. \method retains this focus on the emitted representation
+but replaces uniform edit costs with population-normalized likelihood ratios.
+It therefore assigns greater weight to reproduction of rare values and treats
+numeric proximity in value space rather than character space.
+
+This construction is related to Fellegi--Sunter record
+linkage~\cite{fellegi1969record}, in which agreement on a field provides
+evidence in proportion to the rarity of that agreement. The objective here is
+different: record linkage determines whether two records refer to the same
+entity, whereas membership inference determines whether the released table
+contains evidence that a candidate influenced the generator. 
+
+Language models can reproduce training sequences verbatim
+\cite{carlini2021extracting,carlini2023quantifying}. Defenses that suppress
+only exact reproduction may therefore provide incomplete protection, because
+paraphrased or otherwise transformed copies can evade verbatim filters
+\cite{ippolito2023verbatim}. We study the analogous phenomenon for tabular
+generation, where a model may perturb numeric values
+(Section~\ref{sec:anatomy}).
+
+For LLM-based table generators, Ward et al.~\cite{ward2026levatt} propose a
+post-hoc Digit Modifier and a Tendency-based Logit Processor that flattens
+digit selection during sampling. Related generation-time approaches limit the
+increase in output probability attributable to a protected example
+\cite{vyas2023cpk}. Section~\ref{sec:defenses} evaluates these
+defense families against \method while measuring both privacy and utility.
+
+

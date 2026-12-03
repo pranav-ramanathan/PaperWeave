@@ -1,0 +1,447 @@
+\begin{thebibliography}{53}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Aiello and Banerjee(2026)]{aiello2026spatial}
+Luca Aiello and Sudipto Banerjee.
+\newblock Spatial disease mapping and disparity detection using generative ai:
+  An amortized bayesian learning framework.
+\newblock \emph{arXiv preprint arXiv:2606.18146}, 2026.
+
+\bibitem[Banerjee et~al.(2025)Banerjee, Carlin, and
+  Gelfand]{banerjee2025hierarchical}
+Sudipto Banerjee, Bradley~P Carlin, and Alan~E Gelfand.
+\newblock \emph{Hierarchical Modeling and Analysis for Spatial Data}.
+\newblock Chapman and Hall/CRC, 3 edition, 2025.
+\newblock URL \url{https://doi.org/10.1201/9781003401728}.
+
+\bibitem[Birnbaum(1962)]{birnbaum1962}
+Allan Birnbaum.
+\newblock On the foundations of statistical inference.
+\newblock \emph{Journal of the American Statistical Association}, 57\penalty0
+  (298):\penalty0 269--306, 1962.
+\newblock \doi{10.1080/01621459.1962.10480660}.
+
+\bibitem[Bishop(2006)]{bishop2006pattern}
+Christopher~M. Bishop.
+\newblock \emph{Pattern Recognition and Machine Learning}.
+\newblock Information Science and Statistics. Springer, New York, NY, 2006.
+\newblock ISBN 978-0-387-31073-2.
+
+\bibitem[Bissiri et~al.(2016)Bissiri, Holmes, and Walker]{bissiri2016general}
+P.~G. Bissiri, C.~C. Holmes, and S.~G. Walker.
+\newblock A general framework for updating belief distributions.
+\newblock \emph{Journal of the Royal Statistical Society: Series B (Statistical
+  Methodology)}, 78\penalty0 (5):\penalty0 1103--1130, 2016.
+\newblock \doi{10.1111/rssb.12158}.
+
+\bibitem[Bonawitz et~al.(2017)Bonawitz, Ivanov, Kreuter, Marcedone, McMahan,
+  Patel, Ramage, Segal, and Seth]{bonawitz2017secure}
+Keith Bonawitz, Vladimir Ivanov, Ben Kreuter, Antonio Marcedone, H.~Brendan
+  McMahan, Sarvar Patel, Daniel Ramage, Aaron Segal, and Karn Seth.
+\newblock Practical secure aggregation for privacy-preserving machine learning.
+\newblock In \emph{Proceedings of the 2017 {ACM SIGSAC} Conference on Computer
+  and Communications Security}, pages 1175--1191. Association for Computing
+  Machinery, 2017.
+\newblock \doi{10.1145/3133956.3133982}.
+\newblock URL \url{https://doi.org/10.1145/3133956.3133982}.
+
+\bibitem[Brewer and Mead(1986)]{BrewerMead1986}
+A.~C. Brewer and R.~Mead.
+\newblock Continuous second order models of spatial variation with application
+  to the efficiency of field crop experiments.
+\newblock \emph{Journal of the Royal Statistical Society. Series A (General)},
+  149\penalty0 (4):\penalty0 314--336, 1986.
+\newblock \doi{10.2307/2981720}.
+\newblock URL \url{https://academic.oup.com/jrsssa/article/149/4/314/7106045}.
+
+\bibitem[Chib(1995)]{chib1995marginal}
+Siddhartha Chib.
+\newblock Marginal likelihood from the gibbs output.
+\newblock \emph{Journal of the American Statistical Association}, 90\penalty0
+  (432):\penalty0 1313--1321, 1995.
+\newblock \doi{10.1080/01621459.1995.10476635}.
+
+\bibitem[Cranmer et~al.(2020)Cranmer, Brehmer, and Louppe]{cranmer2020frontier}
+Kyle Cranmer, Johann Brehmer, and Gilles Louppe.
+\newblock The frontier of simulation-based inference.
+\newblock \emph{Proceedings of the National Academy of Sciences}, 117\penalty0
+  (48):\penalty0 30055--30062, 2020.
+\newblock \doi{10.1073/pnas.1912789117}.
+\newblock URL \url{https://www.pnas.org/doi/10.1073/pnas.1912789117}.
+
+\bibitem[de~Finetti(1937)]{definetti1937}
+Bruno de~Finetti.
+\newblock La pr\'evision : ses lois logiques, ses sources subjectives.
+\newblock \emph{Annales de l'institut Henri Poincar\'e}, 7\penalty0
+  (1):\penalty0 1--68, 1937.
+\newblock URL \url{https://www.numdam.org/item/AIHP_1937__7_1_1_0/}.
+
+\bibitem[Elsem{\"u}ller et~al.(2024)Elsem{\"u}ller, Olischl{\"a}ger, Schmitt,
+  B{\"u}rkner, K{\"o}the, and Radev]{elsemuller2024sensitivity}
+Lasse Elsem{\"u}ller, Hans Olischl{\"a}ger, Marvin Schmitt, Paul-Christian
+  B{\"u}rkner, Ullrich K{\"o}the, and Stefan~T. Radev.
+\newblock Sensitivity-aware amortized bayesian inference.
+\newblock \emph{Transactions on Machine Learning Research}, 2024.
+\newblock ISSN 2835-8856.
+\newblock URL \url{https://openreview.net/forum?id=Kxtpa9rvM0}.
+
+\bibitem[Gelman et~al.(2026)Gelman, Vehtari, McElreath, Simpson, Margossian,
+  Yao, Kennedy, Gabry, Bürkner, Modrák, and Leos~Barajas]{gelman2026bayesian}
+Andrew Gelman, Aki Vehtari, Richard McElreath, Daniel Simpson, Charles~C.
+  Margossian, Yuling Yao, Lauren Kennedy, Jonah Gabry, Paul-Christian Bürkner,
+  Martin Modrák, and Vianey Leos~Barajas.
+\newblock \emph{Bayesian Workflow}.
+\newblock CRC Press, 2026.
+\newblock ISBN 9780367490140.
+\newblock \doi{10.1201/9781003044024}.
+\newblock URL \url{https://doi.org/10.1201/9781003044024}.
+
+\bibitem[Greenberg et~al.(2019)Greenberg, Nonnenmacher, and
+  Macke]{greenberg2019apt}
+David Greenberg, Marcel Nonnenmacher, and Jakob Macke.
+\newblock Automatic posterior transformation for likelihood-free inference.
+\newblock In \emph{Proceedings of the 36th International Conference on Machine
+  Learning}, volume~97 of \emph{Proceedings of Machine Learning Research},
+  pages 2404--2414. PMLR, 2019.
+\newblock URL \url{https://proceedings.mlr.press/v97/greenberg19a.html}.
+
+\bibitem[Guhaniyogi and Banerjee(2018)]{guhaniyogi2018metakriging}
+Rajarshi Guhaniyogi and Sudipto Banerjee.
+\newblock Meta-kriging: Scalable {Bayesian} modeling and inference for massive
+  spatial datasets.
+\newblock \emph{Technometrics}, 60\penalty0 (4):\penalty0 430--444, 2018.
+\newblock \doi{10.1080/00401706.2018.1437474}.
+\newblock URL \url{https://doi.org/10.1080/00401706.2018.1437474}.
+
+\bibitem[Hastie et~al.(2009)Hastie, Tibshirani, and
+  Friedman]{hastie2009elements}
+Trevor Hastie, Robert Tibshirani, and Jerome Friedman.
+\newblock \emph{The Elements of Statistical Learning: Data Mining, Inference,
+  and Prediction}.
+\newblock Springer Series in Statistics. Springer, New York, NY, second
+  edition, 2009.
+\newblock ISBN 978-0-387-84857-0.
+\newblock \doi{10.1007/978-0-387-84858-7}.
+
+\bibitem[Heinonen(2001)]{heinonen2001}
+Juha Heinonen.
+\newblock \emph{Lectures on Analysis on Metric Spaces}.
+\newblock Universitext. Springer-Verlag, New York, NY, first edition, 2001.
+\newblock ISBN 978-0-387-95104-1.
+\newblock \doi{10.1007/978-1-4613-0131-8}.
+\newblock URL \url{https://link.springer.com/book/10.1007/978-1-4613-0131-8}.
+
+\bibitem[Hermans et~al.(2020)Hermans, Begy, and Louppe]{hermans2020ratio}
+Joeri Hermans, Volodimir Begy, and Gilles Louppe.
+\newblock Likelihood-free {MCMC} with amortized approximate ratio estimators.
+\newblock In \emph{Proceedings of the 37th International Conference on Machine
+  Learning}, volume 119 of \emph{Proceedings of Machine Learning Research},
+  pages 4239--4248. PMLR, 2020.
+\newblock URL \url{https://proceedings.mlr.press/v119/hermans20a.html}.
+
+\bibitem[Hoffman and Gelman(2014)]{hoffman2014nuts}
+Matthew~D. Hoffman and Andrew Gelman.
+\newblock The {No-U-Turn} sampler: Adaptively setting path lengths in
+  {Hamiltonian} {Monte Carlo}.
+\newblock \emph{Journal of Machine Learning Research}, 15\penalty0
+  (47):\penalty0 1593--1623, 2014.
+\newblock URL \url{https://jmlr.org/papers/v15/hoffman14a.html}.
+
+\bibitem[Jonker et~al.(2024)Jonker, Pazira, and Coolen]{jonker2024federated}
+Marianne~A. Jonker, Hassan Pazira, and Anthony C.~C. Coolen.
+\newblock {Bayesian} federated inference for estimating statistical models
+  based on non-shared multicenter data sets.
+\newblock \emph{Statistics in Medicine}, 43\penalty0 (12):\penalty0 2421--2438,
+  2024.
+\newblock \doi{10.1002/sim.10072}.
+\newblock URL \url{https://doi.org/10.1002/sim.10072}.
+
+\bibitem[Kallioinen et~al.(2024)Kallioinen, Paananen, B{\"u}rkner, and
+  Vehtari]{kallioinen2024detecting}
+Noa Kallioinen, Topi Paananen, Paul-Christian B{\"u}rkner, and Aki Vehtari.
+\newblock Detecting and diagnosing prior and likelihood sensitivity with
+  power-scaling.
+\newblock \emph{Statistics and Computing}, 34\penalty0 (1):\penalty0 57, 2024.
+\newblock \doi{10.1007/s11222-023-10366-5}.
+
+\bibitem[Koers et~al.(2026)Koers, Szab{\'o}, and van~der
+  Vaart]{koers2026misspecified}
+Geerten Koers, Botond Szab{\'o}, and Aad van~der Vaart.
+\newblock Misspecified bernstein--von mises theorem for hierarchical models.
+\newblock \emph{Bernoulli}, 32\penalty0 (3):\penalty0 1975--2000, 2026.
+\newblock \doi{10.3150/25-BEJ1940}.
+
+\bibitem[Lee(2024)]{lee2024complexManifolds}
+John~M. Lee.
+\newblock \emph{Introduction to Complex Manifolds}, volume 244 of
+  \emph{Graduate Studies in Mathematics}.
+\newblock American Mathematical Society, Providence, RI, 2024.
+\newblock ISBN 978-1-4704-7695-3.
+\newblock \doi{10.1090/gsm/244}.
+\newblock URL \url{https://bookstore.ams.org/gsm-244}.
+
+\bibitem[Lee et~al.(2019)Lee, Lee, Kim, Kosiorek, Choi, and
+  Teh]{lee2019settransformer}
+Juho Lee, Yoonho Lee, Jungtaek Kim, Adam Kosiorek, Seungjin Choi, and Yee~Whye
+  Teh.
+\newblock {Set Transformer}: A framework for attention-based
+  permutation-invariant neural networks.
+\newblock In Kamalika Chaudhuri and Ruslan Salakhutdinov, editors,
+  \emph{Proceedings of the 36th International Conference on Machine Learning},
+  volume~97 of \emph{Proceedings of Machine Learning Research}, pages
+  3744--3753. PMLR, 2019.
+\newblock URL \url{https://proceedings.mlr.press/v97/lee19d.html}.
+
+\bibitem[Lehmann and Scheff{\'e}(1950)]{lehmann1950completeness}
+E.~L. Lehmann and Henry Scheff{\'e}.
+\newblock Completeness, similar regions, and unbiased estimation: {Part I}.
+\newblock \emph{Sankhy{\=a}: The Indian Journal of Statistics}, 10\penalty0
+  (4):\penalty0 305--340, 1950.
+\newblock URL \url{https://www.jstor.org/stable/25048038}.
+
+\bibitem[Lindley and Smith(1972)]{lindley1972bayes}
+D.~V. Lindley and A.~F.~M. Smith.
+\newblock Bayes estimates for the linear model.
+\newblock \emph{Journal of the Royal Statistical Society: Series B
+  (Methodological)}, 34\penalty0 (1):\penalty0 1--18, 1972.
+\newblock \doi{10.1111/j.2517-6161.1972.tb00885.x}.
+
+\bibitem[Ma et~al.(2026)Ma, Wang, and Samworth]{ma2026optimal}
+Tianyi Ma, Tengyao Wang, and Richard~J. Samworth.
+\newblock Optimal in-context adaptivity and distributional robustness of
+  transformers.
+\newblock \emph{arXiv preprint arXiv:2510.23254}, 2026.
+\newblock Accepted at NeurIPS 2026.
+
+\bibitem[McCullagh and Clifford(2006)]{McCullaghClifford2006}
+Peter McCullagh and David Clifford.
+\newblock Evidence for conformal invariance of crop yields.
+\newblock \emph{Proceedings of the Royal Society A: Mathematical, Physical and
+  Engineering Sciences}, 462\penalty0 (2071):\penalty0 2119--2143, 02 2006.
+\newblock ISSN 1364-5021.
+\newblock \doi{10.1098/rspa.2006.1667}.
+\newblock URL \url{https://doi.org/10.1098/rspa.2006.1667}.
+
+\bibitem[Muirhead(1982)]{muirhead1982}
+Robb~J. Muirhead.
+\newblock \emph{Aspects of Multivariate Statistical Theory}.
+\newblock Wiley Series in Probability and Statistics. John Wiley \& Sons, New
+  York, 1982.
+\newblock ISBN 978-0-471-09442-5.
+\newblock \doi{10.1002/9780470316559}.
+\newblock URL
+  \url{https://onlinelibrary.wiley.com/doi/book/10.1002/9780470316559}.
+
+\bibitem[Neal(2011)]{neal2011hmc}
+Radford~M. Neal.
+\newblock {MCMC} using {Hamiltonian} dynamics.
+\newblock In Steve Brooks, Andrew Gelman, Galin Jones, and Xiao-Li Meng,
+  editors, \emph{Handbook of Markov Chain Monte Carlo}, pages 113--162. Chapman
+  and Hall/CRC, Boca Raton, FL, 2011.
+\newblock \doi{10.1201/b10905-6}.
+
+\bibitem[Neiswanger and Xing(2017)]{neiswanger2017post}
+Willie Neiswanger and Eric Xing.
+\newblock Post-inference prior swapping.
+\newblock In \emph{Proceedings of the 34th International Conference on Machine
+  Learning}, volume~70 of \emph{Proceedings of Machine Learning Research},
+  pages 2594--2602. PMLR, 06--11 Aug 2017.
+\newblock URL \url{https://proceedings.mlr.press/v70/neiswanger17a.html}.
+
+\bibitem[Pan et~al.(2025)Pan, Zhang, Bradley, and Banerjee]{pan2025stacking}
+S.~Pan, L.~Zhang, J.~R. Bradley, and S.~Banerjee.
+\newblock Bayesian inference for spatial-temporal non-gaussian data using
+  predictive stacking.
+\newblock \emph{Bayesian Analysis}, 2025.
+\newblock \doi{10.1214/25-BA1582}.
+
+\bibitem[Papamakarios and Murray(2016)]{papamakarios2016fast}
+George Papamakarios and Iain Murray.
+\newblock Fast {$\epsilon$}-free inference of simulation models with bayesian
+  conditional density estimation.
+\newblock In \emph{Advances in Neural Information Processing Systems},
+  volume~29, pages 1028--1036. Curran Associates, Inc., 2016.
+
+\bibitem[Papamakarios et~al.(2019)Papamakarios, Sterratt, and
+  Murray]{papamakarios2019snl}
+George Papamakarios, David Sterratt, and Iain Murray.
+\newblock Sequential neural likelihood: Fast likelihood-free inference with
+  autoregressive flows.
+\newblock In \emph{Proceedings of the Twenty-Second International Conference on
+  Artificial Intelligence and Statistics}, volume~89 of \emph{Proceedings of
+  Machine Learning Research}, pages 837--848. PMLR, 2019.
+\newblock URL \url{https://proceedings.mlr.press/v89/papamakarios19a.html}.
+
+\bibitem[Presicce and Banerjee(2026)]{presicce2026stacking}
+Luca Presicce and Sudipto Banerjee.
+\newblock {Bayesian} transfer learning for artificially intelligent geospatial
+  systems: A predictive stacking approach.
+\newblock \emph{Journal of Machine Learning Research}, 27\penalty0
+  (196):\penalty0 1--60, 2026.
+\newblock URL \url{https://jmlr.org/papers/v27/26-0307.html}.
+
+\bibitem[Radev et~al.(2022)Radev, Mertens, Voss, Ardizzone, and
+  K{\"o}the]{radev2020bayesflow}
+Stefan~T. Radev, Ulf~K. Mertens, Andreas Voss, Lynton Ardizzone, and Ullrich
+  K{\"o}the.
+\newblock {BayesFlow}: Learning complex stochastic models with invertible
+  neural networks.
+\newblock \emph{IEEE Transactions on Neural Networks and Learning Systems},
+  33\penalty0 (4):\penalty0 1452--1466, 2022.
+\newblock \doi{10.1109/TNNLS.2020.3042395}.
+
+\bibitem[Rue et~al.(2009)Rue, Martino, and Chopin]{rue2009approximate}
+Håvard Rue, Sara Martino, and Nicolas Chopin.
+\newblock {Approximate Bayesian inference for latent Gaussian models by using
+  integrated nested Laplace approximations}.
+\newblock \emph{Journal of the Royal Statistical Society: Series B: Statistical
+  Methodology}, 71\penalty0 (2):\penalty0 319--392, 2009.
+
+\bibitem[Savage(1954)]{savage1954}
+Leonard~J. Savage.
+\newblock \emph{The Foundations of Statistics}.
+\newblock John Wiley \& Sons, Inc., New York, 1954.
+
+\bibitem[Siegel et~al.(2026)Siegel, Hordan, Lawrence, Syed, and
+  Dym]{siegel2026quantitative}
+Jonathan~W. Siegel, Snir Hordan, Hannah Lawrence, Ali Syed, and Nadav Dym.
+\newblock Quantitative approximation rates for group equivariant learning.
+\newblock \emph{arXiv preprint arXiv:2602.20370}, 2026.
+\newblock \doi{10.48550/arXiv.2602.20370}.
+\newblock URL \url{https://arxiv.org/abs/2602.20370}.
+
+\bibitem[Skilling(2006)]{skilling2006nested}
+John Skilling.
+\newblock Nested sampling for general bayesian computation.
+\newblock \emph{Bayesian Analysis}, 1\penalty0 (4):\penalty0 833--859, 2006.
+\newblock \doi{10.1214/06-BA127}.
+
+\bibitem[Smith(1938)]{FairfieldSmith1938}
+H.~Fairfield Smith.
+\newblock An empirical law describing heterogeneity in the yields of
+  agricultural crops.
+\newblock \emph{The Journal of Agricultural Science}, 28\penalty0 (1):\penalty0
+  1--23, 1938.
+\newblock \doi{10.1017/S0021859600050516}.
+\newblock URL \url{https://doi.org/10.1017/S0021859600050516}.
+
+\bibitem[Srivastava et~al.(2018)Srivastava, Li, and
+  Dunson]{srivastava2018wasserstein}
+Sanvesh Srivastava, Cheng Li, and David~B. Dunson.
+\newblock Scalable {Bayes} via barycenter in {Wasserstein} space.
+\newblock \emph{Journal of Machine Learning Research}, 19\penalty0
+  (8):\penalty0 1--35, 2018.
+\newblock URL \url{https://jmlr.org/papers/v19/17-084.html}.
+
+\bibitem[Trefethen(2019)]{trefethen2020}
+Lloyd~N. Trefethen.
+\newblock \emph{Approximation Theory and Approximation Practice, Extended
+  Edition}, volume 164 of \emph{Other Titles in Applied Mathematics}.
+\newblock Society for Industrial and Applied Mathematics, Philadelphia, PA,
+  2019.
+\newblock ISBN 978-1-61197-593-2.
+\newblock \doi{10.1137/1.9781611975949}.
+\newblock URL \url{https://epubs.siam.org/doi/10.1137/1.9781611975949}.
+
+\bibitem[Tyler(1987)]{Tyler1987}
+David~E. Tyler.
+\newblock Statistical analysis for the angular central gaussian distribution on
+  the sphere.
+\newblock \emph{Biometrika}, 74\penalty0 (3):\penalty0 579--589, 1987.
+\newblock \doi{10.1093/biomet/74.3.579}.
+\newblock URL \url{https://doi.org/10.1093/biomet/74.3.579}.
+
+\bibitem[van~der Vaart(1998)]{vanderVaart1998}
+A.~W. van~der Vaart.
+\newblock \emph{Asymptotic Statistics}, volume~3 of \emph{Cambridge Series in
+  Statistical and Probabilistic Mathematics}.
+\newblock Cambridge University Press, 1998.
+\newblock ISBN 978-0-521-78450-4.
+\newblock \doi{10.1017/CBO9780511802256}.
+\newblock URL
+  \url{https://www.cambridge.org/core/books/asymptotic-statistics/A3C7DAD3F7E66A1FA60E9C8FE132EE1D}.
+
+\bibitem[van~der Vaart and Wellner(2023)]{vanderVaartWellner2023}
+A.~W. van~der Vaart and Jon~A. Wellner.
+\newblock \emph{Weak Convergence and Empirical Processes: With Applications to
+  Statistics}.
+\newblock Springer Series in Statistics. Springer, Cham, second edition, 2023.
+\newblock ISBN 978-3-031-29038-1.
+\newblock \doi{10.1007/978-3-031-29040-4}.
+\newblock URL \url{https://link.springer.com/book/10.1007/978-3-031-29040-4}.
+
+\bibitem[Vehtari et~al.(2017)Vehtari, Gelman, and Gabry]{vehtari2017practical}
+Aki Vehtari, Andrew Gelman, and Jonah Gabry.
+\newblock Practical bayesian model evaluation using leave-one-out
+  cross-validation and {WAIC}.
+\newblock \emph{Statistics and Computing}, 27\penalty0 (5):\penalty0
+  1413--1432, 2017.
+\newblock \doi{10.1007/s11222-016-9696-4}.
+
+\bibitem[Wainwright(2019)]{wainwright2019}
+Martin~J. Wainwright.
+\newblock \emph{High-Dimensional Statistics: A Non-Asymptotic Viewpoint},
+  volume~48 of \emph{Cambridge Series in Statistical and Probabilistic
+  Mathematics}.
+\newblock Cambridge University Press, 2019.
+\newblock ISBN 978-1-108-49802-9.
+\newblock \doi{10.1017/9781108627771}.
+\newblock URL
+  \url{https://www.cambridge.org/core/books/highdimensional-statistics/8A91ECEEC38F46DAB53E9FF8757C7A4E}.
+
+\bibitem[Wakayama and Banerjee(2024)]{wakayama2024stacking}
+Tomoya Wakayama and Sudipto Banerjee.
+\newblock Process-based inference for spatial energetics using {Bayesian}
+  predictive stacking.
+\newblock \emph{arXiv preprint arXiv:2405.09906}, 2024.
+\newblock \doi{10.48550/arXiv.2405.09906}.
+\newblock URL \url{https://arxiv.org/abs/2405.09906}.
+
+\bibitem[Wakayama and Suzuki(2026)]{wakayama2026incontext}
+Tomoya Wakayama and Taiji Suzuki.
+\newblock In-context learning is provably {B}ayesian inference: A
+  generalization theory for meta-learning.
+\newblock In \emph{Proceedings of the 43rd International Conference on Machine
+  Learning}, volume 306 of \emph{Proceedings of Machine Learning Research},
+  pages 124318--124351. PMLR, 2026.
+\newblock URL \url{https://proceedings.mlr.press/v306/wakayama26b.html}.
+
+\bibitem[Wright(2026)]{WrightAgridat}
+Kevin Wright.
+\newblock \emph{agridat: Agricultural Datasets}, 2026.
+\newblock URL \url{https://kwstat.github.io/agridat/}.
+\newblock R package version 1.27.
+
+\bibitem[Zaheer et~al.(2017)Zaheer, Kottur, Ravanbakhsh, P{\'o}czos,
+  Salakhutdinov, and Smola]{zaheer2017deepsets}
+Manzil Zaheer, Satwik Kottur, Siamak Ravanbakhsh, Barnab{\'a}s P{\'o}czos,
+  Ruslan Salakhutdinov, and Alexander~J. Smola.
+\newblock {Deep Sets}.
+\newblock In Isabelle Guyon, Ulrike von Luxburg, Samy Bengio, Hanna Wallach,
+  Rob Fergus, S.~V.~N. Vishwanathan, and Roman Garnett, editors, \emph{Advances
+  in Neural Information Processing Systems}, volume~30, pages 3391--3401.
+  Curran Associates, Inc., 2017.
+\newblock URL
+  \url{https://proceedings.neurips.cc/paper_files/paper/2017/hash/f22e4747da1aa27e363d86d40ff442fe-Abstract.html}.
+
+\bibitem[Zhang(2004)]{Zhang2004inconsistency}
+Hao Zhang.
+\newblock Inconsistent estimation and asymptotically equal interpolations in
+  model-based geostatistics.
+\newblock \emph{Journal of the American Statistical Association}, 99\penalty0
+  (465):\penalty0 250--261, 2004.
+\newblock \doi{10.1198/016214504000000241}.
+\newblock URL \url{https://doi.org/10.1198/016214504000000241}.
+
+\bibitem[Zhang et~al.(2026)Zhang, Tang, and Banerjee]{zhang2026stacking}
+Lu~Zhang, Wenpin Tang, and Sudipto Banerjee.
+\newblock Bayesian geostatistics using predictive stacking.
+\newblock \emph{Journal of the American Statistical Association}, 121\penalty0
+  (554):\penalty0 1549--1561, 2026.
+\newblock \doi{10.1080/01621459.2025.2566449}.
+
+\end{thebibliography}

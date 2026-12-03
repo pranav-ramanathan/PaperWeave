@@ -1,0 +1,38 @@
+\begin{table}[t]
+\caption{Distance to the population and downstream utility of the synthetic releases against a public sample of the same size. Top: synthetic minus public sample, distance to the population (negative: closer than the public sample). Bottom: TSTR balanced accuracy. Differences are paired over releases (mean [95\% interval]; two-sided paired $t$-test, $^{*}p<0.05$, $^{**}p<0.01$, $^{***}p<0.001$). \textsuperscript{\dag}Releases produced for the benchmark of Byun et al.~\cite{byun2025risk}.}
+\label{tab:app-quality}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrr}
+\toprule
+\multicolumn{4}{l}{\emph{distance to the population}} \\
+Generator & marginal W1 & category TV & correlation distance \\
+\midrule
+Llama-3.3-70B\textsuperscript{\dag} & +0.042$^{***}$ [+0.037, +0.046] & +0.053$^{***}$ [+0.042, +0.064] & +0.100$^{***}$ [+0.086, +0.113] \\
+GPT-4o-mini\textsuperscript{\dag} & +0.061$^{***}$ [+0.057, +0.066] & +0.137$^{***}$ [+0.121, +0.154] & +0.097$^{***}$ [+0.088, +0.106] \\
+TabPFN-v2\textsuperscript{\dag} & +0.061$^{***}$ [+0.055, +0.067] & +0.080$^{***}$ [+0.070, +0.090] & +0.039$^{***}$ [+0.032, +0.046] \\
+Gemma-4-E4B & +0.020$^{***}$ [+0.017, +0.023] & +0.057$^{***}$ [+0.042, +0.072] & +0.078$^{***}$ [+0.068, +0.088] \\
+Qwen3.6-27B & +0.012$^{***}$ [+0.009, +0.015] & +0.010$^{*}$ [+0.001, +0.020] & +0.097$^{***}$ [+0.086, +0.108] \\
+Gemma-4-31B & +0.010$^{***}$ [+0.007, +0.012] & +0.012$^{**}$ [+0.004, +0.021] & +0.060$^{***}$ [+0.051, +0.070] \\
+OLMo-3.1-32B & +0.038$^{***}$ [+0.034, +0.041] & +0.040$^{***}$ [+0.026, +0.055] & +0.104$^{***}$ [+0.093, +0.114] \\
+gpt-oss-120b & +0.018$^{***}$ [+0.015, +0.021] & +0.028$^{***}$ [+0.016, +0.040] & +0.170$^{***}$ [+0.154, +0.187] \\
+Llama-4-Scout & +0.037$^{***}$ [+0.033, +0.041] & +0.049$^{***}$ [+0.032, +0.066] & +0.103$^{***}$ [+0.091, +0.115] \\
+\midrule
+\multicolumn{4}{l}{\emph{TSTR balanced accuracy}} \\
+Generator & Trained on synthetic & Synthetic $-$ public sample & Synthetic $-$ real context \\
+\midrule
+Llama-3.3-70B\textsuperscript{\dag} & 0.381 & $-$0.103$^{***}$ [$-$0.114, $-$0.093] & $-$0.096$^{***}$ [$-$0.106, $-$0.085] \\
+GPT-4o-mini\textsuperscript{\dag} & 0.320 & $-$0.149$^{***}$ [$-$0.161, $-$0.137] & $-$0.142$^{***}$ [$-$0.154, $-$0.130] \\
+TabPFN-v2\textsuperscript{\dag} & 0.378 & $-$0.092$^{***}$ [$-$0.100, $-$0.083] & $-$0.083$^{***}$ [$-$0.091, $-$0.076] \\
+Gemma-4-E4B & 0.410 & $-$0.064$^{***}$ [$-$0.073, $-$0.055] & $-$0.057$^{***}$ [$-$0.066, $-$0.049] \\
+Qwen3.6-27B & 0.407 & $-$0.063$^{***}$ [$-$0.072, $-$0.054] & $-$0.055$^{***}$ [$-$0.063, $-$0.047] \\
+Gemma-4-31B & 0.432 & $-$0.038$^{***}$ [$-$0.045, $-$0.030] & $-$0.030$^{***}$ [$-$0.036, $-$0.023] \\
+OLMo-3.1-32B & 0.365 & $-$0.114$^{***}$ [$-$0.127, $-$0.101] & $-$0.107$^{***}$ [$-$0.120, $-$0.095] \\
+gpt-oss-120b & 0.391 & $-$0.081$^{***}$ [$-$0.091, $-$0.070] & $-$0.072$^{***}$ [$-$0.082, $-$0.062] \\
+Llama-4-Scout & 0.383 & $-$0.089$^{***}$ [$-$0.100, $-$0.078] & $-$0.081$^{***}$ [$-$0.092, $-$0.071] \\
+Real context rows & 0.462 &  &  \\
+Public sample & 0.470 &  &  \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

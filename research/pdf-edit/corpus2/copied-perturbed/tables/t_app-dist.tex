@@ -1,0 +1,24 @@
+\begin{table}[t]
+\caption{Distance to the population: quantile-scale marginal Wasserstein (pit), categorical total variation (tv), Spearman correlation distance (corr).}
+\label{tab:app-dist}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrr}
+\toprule
+Generator & pit & tv & corr \\
+\midrule
+Llama-3.3-70B\textsuperscript{\dag} & 0.104 & 0.205 & 0.249 \\
+GPT-4o-mini\textsuperscript{\dag} & 0.123 & 0.288 & 0.253 \\
+TabPFN-v2\textsuperscript{\dag} & 0.124 & 0.229 & 0.191 \\
+Gemma-4-E4B & 0.083 & 0.205 & 0.230 \\
+Qwen3.6-27B & 0.075 & 0.160 & 0.250 \\
+Gemma-4-31B & 0.072 & 0.161 & 0.213 \\
+OLMo-3.1-32B & 0.102 & 0.192 & 0.257 \\
+gpt-oss-120b & 0.080 & 0.178 & 0.322 \\
+Llama-4-Scout & 0.101 & 0.201 & 0.259 \\
+Real context rows (n) & 0.061 & 0.152 & 0.149 \\
+Public sample (n reference rows) & 0.063 & 0.149 & 0.152 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

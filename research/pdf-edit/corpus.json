@@ -1,0 +1,85 @@
+{
+  "papers": [
+    {
+      "dir": "fixtures/article-basic",
+      "rootFile": "fixtures/article-basic/main.tex",
+      "engine": "pdflatex",
+      "columns": 1,
+      "multiFile": false,
+      "macroLoad": "low",
+      "bib": "bibtex",
+      "notes": "Single-file article (11pt, inputenc, amsmath); 1 \\newcommand; inline and display math (1 equation env, $ delimiters); \\cite (2), \\ref (3), \\eqref (1); 1 table; \\section/\\label (3 sections, 5 labels); abstract; bibliography via \\bibliographystyle{plain} + \\bibliography{refs}."
+    },
+    {
+      "dir": "fixtures/ams-multifile",
+      "rootFile": "fixtures/ams-multifile/main.tex",
+      "engine": "pdflatex",
+      "columns": 1,
+      "multiFile": true,
+      "macroLoad": "low",
+      "bib": "biblatex",
+      "notes": "amsart class with amsthm; main.tex pulls sections/prelim.tex and sections/main-result.tex via \\input; 2 macro definitions (1 \\DeclareMathOperator, 1 \\newcommand); heavy inline math ($ on 6 lines) and theorem-like environments (5 occurrences of theorem/lemma/proposition/definition/proof/corollary); \\ref (2), \\label (5); \\cite not used; biblatex with biber backend (\\addbibresource{refs.bib}, \\printbibliography); abstract."
+    },
+    {
+      "dir": "fixtures/ieee-multifile",
+      "rootFile": "fixtures/ieee-multifile/main.tex",
+      "engine": "pdflatex",
+      "columns": 2,
+      "multiFile": true,
+      "macroLoad": "medium",
+      "bib": "bibtex",
+      "notes": "IEEEtran conference class (two columns); main.tex \\input{macros} plus sections/intro, method, results and tables/ablation (nested \\input); 5 macro definitions (3 \\newcommand, 1 \\providecommand, 1 \\def); display math (1 equation env) and inline math; 1 figure and 1 table environment (booktabs); \\cite (1), \\ref (4), \\eqref (1), \\label (7); \\section (4); \\caption (2); bibliography via \\bibliographystyle{IEEEtran} + \\bibliography{refs}; uses the cite package."
+    },
+    {
+      "dir": "fixtures/real-biblatex-subfiles",
+      "rootFile": "fixtures/real-biblatex-subfiles/main.tex",
+      "engine": "pdflatex",
+      "columns": 1,
+      "multiFile": true,
+      "macroLoad": "low",
+      "bib": "biblatex",
+      "notes": "article class with the subfiles and import packages; main.tex uses \\subfile{intro}, \\subfile{sections/model}, \\include{sections/discussion} and \\includeonly{sections/discussion}; each sub-file re-declares \\documentclass[...]{subfiles} and its own \\begin{document}; 0 macro definitions; \\autocite and \\textcite citations (biblatex authoryear style); 1 display-math environment and inline math; \\section (4 sections across files); \\printbibliography with biber backend (\\addbibresource{refs.bib})."
+    },
+    {
+      "dir": "fixtures/real-elsevier",
+      "rootFile": "fixtures/real-elsevier/main.tex",
+      "engine": "pdflatex",
+      "columns": 1,
+      "multiFile": false,
+      "macroLoad": "low",
+      "bib": "bibtex",
+      "notes": "elsarticle class in preprint mode (12pt, single column); single file; 0 macro definitions; 1 display-math environment and inline math; 1 \\cite; \\section (4) and an abstract; bibliography via \\bibliographystyle{elsarticle-num} + \\bibliography{refs}; no figures, tables or \\ref in the source."
+    },
+    {
+      "dir": "fixtures/real-llncs",
+      "rootFile": "fixtures/real-llncs/main.tex",
+      "engine": "pdflatex",
+      "columns": 1,
+      "multiFile": false,
+      "macroLoad": "low",
+      "bib": "bibtex",
+      "notes": "llncs (Springer LNCS) class, single column in the class, single file; 0 macro definitions; 2 theorem-like environments; inline math (a $ on 1 line) and no display-math environment; 1 \\cite; \\section (2); abstract; bibliography via \\bibliographystyle{splncs04} + \\bibliography{refs}; no figures, tables or \\ref in the source."
+    },
+    {
+      "dir": "fixtures/real-tikz",
+      "rootFile": "fixtures/real-tikz/main.tex",
+      "engine": "pdflatex",
+      "columns": 1,
+      "multiFile": false,
+      "macroLoad": "low",
+      "bib": "none",
+      "notes": "article class with tikz, pgfplots, listings, algorithm2e and hyperref; main.tex is the root and has no \\input or \\include; fixtures/real-tikz/aaa-icon.tex is a separate standalone-class document that main.tex does not reference; 0 macro definitions; 3 tikzpicture environments, 2 figure environments, 3 \\ref (figure refs), 3 captions; 1 algorithm environment and 1 lstlisting environment; inline and display math; sections (4); no bibliography and no \\cite."
+    },
+    {
+      "dir": "fixtures/real-xelatex",
+      "rootFile": "fixtures/real-xelatex/main.tex",
+      "engine": "xelatex",
+      "columns": 1,
+      "multiFile": true,
+      "macroLoad": "low",
+      "bib": "none",
+      "notes": "Engine hint: '% !TEX program = xelatex' plus fontspec, unicode-math and polyglossia (English main language, German other language, \\foreignlanguage); Unicode math in source ($ pairs with Greek and blackboard-bold symbols); \\input{chapters/gaps} for one chapter file; 0 macro definitions; \\section (2) including an abstract; \\hyperref; no citations, bibliography, figures or tables found by grep."
+    }
+  ],
+  "heldOut": ["real-acm", "real-natbib"]
+}

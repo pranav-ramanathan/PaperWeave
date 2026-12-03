@@ -1,0 +1,1411 @@
+{
+  "paper": "ams-multifile",
+  "corpus2": false,
+  "builds": {
+    "plain": {
+      "ok": true,
+      "pages": 1,
+      "timingsMs": {
+        "dockerStart": 114.9428329999937,
+        "latexmk": 4034.896000000008,
+        "synctexParse": 0.4299170000012964,
+        "pdfjsTextExtraction": 15.006708000000799
+      },
+      "passes": 4,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'pdflatex' forced or previously required\n\n------------\nRun number 1 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/numeric.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/numeric.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (./main.aux) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx)\nNo file main.bbl.\n(./sections/prelim.tex\n\nLaTeX Warning: Citation 'shapiro2011' on page 1 undefined on input line 11.\n\n\nLaTeX Warning: Citation '' on page 1 undefined on input line 11.\n\n\nLaTeX Warning: Citation 'shapiro2011' on page 1 undefined on input line 11.\n\n\nOverfull \\hbox (1.5112pt too wide) in paragraph at lines 11--14\n[]\\OT1/cmr/m/n/10 We fol-low the no-ta-tion of [][]; see also [[]]. \n) (./sections/main-result.tex\n\nLaTeX Warning: Reference `lem:commute' on page 1 undefined on input line 21.\n\n\nLaTeX Warning: Reference `def:splice' on page 1 undefined on input line 22.\n\n)\n\nLaTeX Warning: Empty bibliography on input line 34.\n\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n\nPackage biblatex Warning: Please (re)run Biber on the file:\n(biblatex)                main\n(biblatex)                and rerun LaTeX afterwards.\n\n )\n(see the transcript file for additional information)</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msam10.pfb>\nOutput written on main.pdf (1 page, 142109 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: applying rule 'biber main'...\nRule 'biber main':  Reasons for rerun\nCategory 'other':\n  Rerun of 'biber main' forced or previously required\n\n------------\nRun number 1 of rule 'biber main'\n------------\n------------\nRunning 'biber  \"main.bcf\"'\n------------\nINFO - This is Biber 2.18\nINFO - Logfile is 'main.blg'\nINFO - Reading 'main.bcf'\nINFO - Found 1 citekeys in bib section 0\nINFO - Processing section 0\nINFO - Looking for bibtex file 'refs.bib' for section 0\nINFO - LaTeX decoding ...\nINFO - Found BibTeX data source 'refs.bib'\nINFO - Overriding locale 'en-US' defaults 'variable = shifted' with 'variable = non-ignorable'\nINFO - Overriding locale 'en-US' defaults 'normalization = NFD' with 'normalization = prenormalized'\nINFO - Sorting list 'nty/global//global/global' of type 'entry' with template 'nty' and locale 'en-US'\nINFO - No sort tailoring available for locale 'en-US'\nINFO - Writing 'main.bbl' with encoding 'UTF-8'\nINFO - Output to main.bbl\nLatexmk: Found biber source file(s) [main.bcf refs.bib]\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.bbl\n\n------------\nRun number 2 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/numeric.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/numeric.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (./main.aux) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx) (./main.bbl) (./sections/prelim.tex) (./sections/main-result.tex) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n\nPackage biblatex Warning: Please rerun LaTeX.\n\n )</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msam10.pfb>\nOutput written on main.pdf (1 page, 144752 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: applying rule 'biber main'...\nRule 'biber main':  Reasons for rerun\nChanged files or newly in use/created:\n  main.bcf\n\n------------\nRun number 2 of rule 'biber main'\n------------\n------------\nRunning 'biber  \"main.bcf\"'\n------------\nINFO - This is Biber 2.18\nINFO - Logfile is 'main.blg'\nINFO - Reading 'main.bcf'\nINFO - Found 1 citekeys in bib section 0\nINFO - Processing section 0\nINFO - Looking for bibtex file 'refs.bib' for section 0\nINFO - LaTeX decoding ...\nINFO - Found BibTeX data source 'refs.bib'\nINFO - Overriding locale 'en-US' defaults 'variable = shifted' with 'variable = non-ignorable'\nINFO - Overriding locale 'en-US' defaults 'normalization = NFD' with 'normalization = prenormalized'\nINFO - Sorting list 'nty/global//global/global' of type 'entry' with template 'nty' and locale 'en-US'\nINFO - No sort tailoring available for locale 'en-US'\nINFO - Writing 'main.bbl' with encoding 'UTF-8'\nINFO - Output to main.bbl\nLatexmk: Found biber source file(s) [main.bcf refs.bib]\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.run.xml\n\n------------\nRun number 3 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/numeric.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/numeric.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (./main.aux) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx) (./main.bbl) (./sections/prelim.tex) (./sections/main-result.tex) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) )</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msam10.pfb>\nOutput written on main.pdf (1 page, 144752 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.run.xml\n\n------------\nRun number 4 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/numeric.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/numeric.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (./main.aux) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx) (./main.bbl) (./sections/prelim.tex) (./sections/main-result.tex) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) )</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msam10.pfb>\nOutput written on main.pdf (1 page, 144752 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: All targets () are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results3/builds/ams-multifile/plain:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-pdf",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    },
+    "marked": {
+      "ok": true,
+      "pages": 1,
+      "timingsMs": {
+        "dockerStart": 102.89420799999789,
+        "latexmk": 4077.2034999999887,
+        "synctexParse": 0.4520420000044396,
+        "pdfjsTextExtraction": 10.40837500001362
+      },
+      "passes": 4,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'pdflatex' forced or previously required\n\n------------\nRun number 1 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/numeric.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/numeric.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (./main.aux) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx)\nNo file main.bbl.\n(./sections/prelim.tex\n\nLaTeX Warning: Citation 'shapiro2011' on page 1 undefined on input line 11.\n\n\nLaTeX Warning: Citation '' on page 1 undefined on input line 11.\n\n\nLaTeX Warning: Citation 'shapiro2011' on page 1 undefined on input line 11.\n\n\nOverfull \\hbox (1.5112pt too wide) in paragraph at lines 11--14\n[][][]\\OT1/cmr/m/n/10 We fol-low the no-ta-tion of[][] [][][][]; see also[][] [[]][][].[][] \n) (./sections/main-result.tex\n\nLaTeX Warning: Reference `lem:commute' on page 1 undefined on input line 21.\n\n\nLaTeX Warning: Reference `def:splice' on page 1 undefined on input line 22.\n\n)\n\nLaTeX Warning: Empty bibliography on input line 95.\n\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n\nPackage biblatex Warning: Please (re)run Biber on the file:\n(biblatex)                main\n(biblatex)                and rerun LaTeX afterwards.\n\n )\n(see the transcript file for additional information)</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msam10.pfb>\nOutput written on main.pdf (1 page, 142109 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: applying rule 'biber main'...\nRule 'biber main':  Reasons for rerun\nCategory 'other':\n  Rerun of 'biber main' forced or previously required\n\n------------\nRun number 1 of rule 'biber main'\n------------\n------------\nRunning 'biber  \"main.bcf\"'\n------------\nINFO - This is Biber 2.18\nINFO - Logfile is 'main.blg'\nINFO - Reading 'main.bcf'\nINFO - Found 1 citekeys in bib section 0\nINFO - Processing section 0\nINFO - Looking for bibtex file 'refs.bib' for section 0\nINFO - LaTeX decoding ...\nINFO - Found BibTeX data source 'refs.bib'\nINFO - Overriding locale 'en-US' defaults 'normalization = NFD' with 'normalization = prenormalized'\nINFO - Overriding locale 'en-US' defaults 'variable = shifted' with 'variable = non-ignorable'\nINFO - Sorting list 'nty/global//global/global' of type 'entry' with template 'nty' and locale 'en-US'\nINFO - No sort tailoring available for locale 'en-US'\nINFO - Writing 'main.bbl' with encoding 'UTF-8'\nINFO - Output to main.bbl\nLatexmk: Found biber source file(s) [main.bcf refs.bib]\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.bbl\n\n------------\nRun number 2 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/numeric.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/numeric.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (./main.aux) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx) (./main.bbl) (./sections/prelim.tex) (./sections/main-result.tex) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n\nPackage biblatex Warning: Please rerun LaTeX.\n\n )</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msam10.pfb>\nOutput written on main.pdf (1 page, 144752 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: applying rule 'biber main'...\nRule 'biber main':  Reasons for rerun\nChanged files or newly in use/created:\n  main.bcf\n\n------------\nRun number 2 of rule 'biber main'\n------------\n------------\nRunning 'biber  \"main.bcf\"'\n------------\nINFO - This is Biber 2.18\nINFO - Logfile is 'main.blg'\nINFO - Reading 'main.bcf'\nINFO - Found 1 citekeys in bib section 0\nINFO - Processing section 0\nINFO - Looking for bibtex file 'refs.bib' for section 0\nINFO - LaTeX decoding ...\nINFO - Found BibTeX data source 'refs.bib'\nINFO - Overriding locale 'en-US' defaults 'variable = shifted' with 'variable = non-ignorable'\nINFO - Overriding locale 'en-US' defaults 'normalization = NFD' with 'normalization = prenormalized'\nINFO - Sorting list 'nty/global//global/global' of type 'entry' with template 'nty' and locale 'en-US'\nINFO - No sort tailoring available for locale 'en-US'\nINFO - Writing 'main.bbl' with encoding 'UTF-8'\nINFO - Output to main.bbl\nLatexmk: Found biber source file(s) [main.bcf refs.bib]\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.run.xml\n\n------------\nRun number 3 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/numeric.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/numeric.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (./main.aux) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx) (./main.bbl) (./sections/prelim.tex) (./sections/main-result.tex) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) )</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msam10.pfb>\nOutput written on main.pdf (1 page, 144752 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.run.xml\n\n------------\nRun number 4 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/numeric.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/numeric.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (./main.aux) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx) (./main.bbl) (./sections/prelim.tex) (./sections/main-result.tex) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) )</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msam10.pfb>\nOutput written on main.pdf (1 page, 144752 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: All targets () are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results3/builds/ams-multifile/marked:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-pdf",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    }
+  },
+  "clicks": [],
+  "resolverClicks": [
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 307.4,
+        "y": 619.3,
+        "expected": {
+          "file": "main.tex",
+          "from": 640,
+          "to": 758,
+          "kind": "prose"
+        },
+        "clicked": "regardless of delivery order"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 640,
+        "to": 758,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 640,
+        "to": 758,
+        "kind": "sentence",
+        "text": "We prove that any two replicas applying the same set of splices reach the same\nsequence, regardless of delivery order."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.0724590000027092
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 262.7,
+        "y": 556.5,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 43,
+          "to": 165,
+          "kind": "prose"
+        },
+        "clicked": "denotes the set of finite"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 43,
+        "to": 165,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 43,
+        "to": 165,
+        "kind": "sentence",
+        "text": "Throughout, $\\Seq$ denotes the set of finite sequences over a fixed alphabet,\nand $\\len(s)$ is the length of $s \\in \\Seq$."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.8723339999996824
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 186.6,
+        "y": 514.6,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 204,
+          "to": 330,
+          "kind": "prose"
+        },
+        "clicked": "0 and inserted text"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 204,
+        "to": 330,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 204,
+        "to": 330,
+        "kind": "sentence",
+        "text": "A \\emph{splice} is a triple $(i, d, t)$ with $0 \\le i \\le \\len(s)$, a deletion\ncount $d \\ge 0$ and inserted text $t \\in \\Seq$."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.9209999999875436
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 194.1,
+        "y": 496.7,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 349,
+          "to": 438,
+          "kind": "prose"
+        },
+        "clicked": "We follow the notation of"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 349,
+        "to": 438,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 349,
+        "to": 438,
+        "kind": "sentence",
+        "text": "We follow the notation of \\textcite{shapiro2011}; see also \\cite[Section~2]{shapiro2011}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.9772079999966081
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 296.9,
+        "y": 484.7,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 482,
+          "to": 566,
+          "kind": "prose"
+        },
+        "clicked": "when applying them in either"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 482,
+        "to": 566,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 482,
+        "to": 566,
+        "kind": "sentence",
+        "text": "Two splices \\emph{commute} when applying them in either order gives the same result."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6327499999897555
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 265.3,
+        "y": 446.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 72,
+          "to": 109,
+          "kind": "prose"
+        },
+        "clicked": "with disjoint ranges"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 72,
+        "to": 109,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 72,
+        "to": 109,
+        "kind": "sentence",
+        "text": "Splices with disjoint ranges commute."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6775409999972908
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 316.8,
+        "y": 428.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 137,
+          "to": 217,
+          "kind": "prose"
+        },
+        "clicked": "be splices with"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 137,
+        "to": 217,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 137,
+        "to": 217,
+        "kind": "sentence",
+        "text": "Let $(i_1, d_1, t_1)$ and $(i_2, d_2, t_2)$ be splices with $i_1 + d_1 \\le i_2$."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6664590000000317
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 239.3,
+        "y": 384.3,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 320,
+          "to": 358,
+          "kind": "prose"
+        },
+        "clicked": "results in either order"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 320,
+        "to": 358,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 320,
+        "to": 358,
+        "kind": "sentence",
+        "text": "The same text results in either order."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6644170000072336
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 311.5,
+        "y": 366.4,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 417,
+          "to": 499,
+          "kind": "prose"
+        },
+        "clicked": "Any two replicas that"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 417,
+        "to": 499,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 417,
+        "to": 499,
+        "kind": "sentence",
+        "text": "Any two replicas that have applied the same set of splices hold the same sequence."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6495839999988675
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 207.2,
+        "y": 354.4,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 417,
+          "to": 499,
+          "kind": "prose"
+        },
+        "clicked": "hold the same sequence"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 417,
+        "to": 499,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 417,
+        "to": 499,
+        "kind": "sentence",
+        "text": "Any two replicas that have applied the same set of splices hold the same sequence."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.642374999995809
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 290.2,
+        "y": 336.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 529,
+          "to": 676,
+          "kind": "prose"
+        },
+        "clicked": "and induction on the number"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 529,
+        "to": 676,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 529,
+        "to": 676,
+        "kind": "sentence",
+        "text": "By Lemma~\\ref{lem:commute} and induction on the number of splices; overlapping\nranges are resolved by the tie-break of Definition~\\ref{def:splice}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.642374999995809
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 188.9,
+        "y": 324.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 529,
+          "to": 676,
+          "kind": "prose"
+        },
+        "clicked": "are resolved by the tie-break"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 529,
+        "to": 676,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 529,
+        "to": 676,
+        "kind": "sentence",
+        "text": "By Lemma~\\ref{lem:commute} and induction on the number of splices; overlapping\nranges are resolved by the tie-break of Definition~\\ref{def:splice}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6358749999926658
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 200.6,
+        "y": 556.5,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 55,
+          "to": 61,
+          "kind": "math-inline"
+        },
+        "clicked": "S denotes"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 55,
+        "to": 61,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 125,
+        "to": 134,
+        "kind": "math",
+        "text": "$\\len(s)$"
+      },
+      "kind": "math",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.6022079999966081
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 139.2,
+        "y": 544.5,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 125,
+          "to": 134,
+          "kind": "math-inline"
+        },
+        "clicked": "len(s)"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 125,
+        "to": 134,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 4
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.589416999995592
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 303.3,
+        "y": 526.6,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 232,
+          "to": 243,
+          "kind": "math-inline"
+        },
+        "clicked": "i, d, t"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 232,
+        "to": 243,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 232,
+        "to": 243,
+        "kind": "math",
+        "text": "$(i, d, t)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4884999999922002
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 138.5,
+        "y": 514.6,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 289,
+          "to": 298,
+          "kind": "math-inline"
+        },
+        "clicked": "≥"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 289,
+        "to": 298,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/prelim.tex",
+        "line": 8
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.754666000008001
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 249.1,
+        "y": 426.2,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 163,
+          "to": 180,
+          "kind": "math-inline"
+        },
+        "clicked": "2"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 163,
+        "to": 180,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 163,
+        "to": 180,
+        "kind": "math",
+        "text": "$(i_2, d_2, t_2)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.780333000002429
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 273.3,
+        "y": 400.4,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 281,
+          "to": 319,
+          "kind": "math-display"
+        },
+        "clicked": "="
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 281,
+        "to": 319,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 281,
+        "to": 319,
+        "kind": "display",
+        "text": "\\[\n  i_2' = i_2 + \\len(t_1) - d_1 .\n\\]"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6549999999988358
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 303.2,
+        "y": 400.4,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 281,
+          "to": 319,
+          "kind": "math-display"
+        },
+        "clicked": "+ len("
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 281,
+        "to": 319,
+        "kind": "display"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/main-result.tex",
+        "line": 12
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 1.0909169999940787
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 260.5,
+        "y": 400.4,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 281,
+          "to": 319,
+          "kind": "math-display"
+        },
+        "clicked": "i"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 281,
+        "to": 319,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 281,
+        "to": 319,
+        "kind": "display",
+        "text": "\\[\n  i_2' = i_2 + \\len(t_1) - d_1 .\n\\]"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5612499999988358
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 284.6,
+        "y": 496.7,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 375,
+          "to": 397,
+          "kind": "cite"
+        },
+        "clicked": "of Shapiro et al."
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 375,
+        "to": 397,
+        "kind": "cite"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 11
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.4848340000025928
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 320.1,
+        "y": 496.7,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 375,
+          "to": 397,
+          "kind": "cite"
+        },
+        "clicked": "et al. [1]"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 375,
+        "to": 397,
+        "kind": "cite"
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/prelim.tex",
+        "line": 11
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.48158300000068266
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 395.5,
+        "y": 496.7,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 408,
+          "to": 437,
+          "kind": "cite"
+        },
+        "clicked": "[1, Section 2]"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 408,
+        "to": 437,
+        "kind": "cite"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 11
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.4539999999979045
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 213.8,
+        "y": 336.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 538,
+          "to": 555,
+          "kind": "ref"
+        },
+        "clicked": "2.1 and induction"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 538,
+        "to": 555,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 538,
+        "to": 555,
+        "kind": "ref",
+        "text": "\\ref{lem:commute}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5220420000114245
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 217.8,
+        "y": 336.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 538,
+          "to": 555,
+          "kind": "ref"
+        },
+        "clicked": "2.1 and induction"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 538,
+        "to": 555,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 538,
+        "to": 555,
+        "kind": "ref",
+        "text": "\\ref{lem:commute}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.504333000004408
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 318.7,
+        "y": 324.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 659,
+          "to": 675,
+          "kind": "ref"
+        },
+        "clicked": "tie-break of Definition 1.1"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 659,
+        "to": 675,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 529,
+        "to": 676,
+        "kind": "sentence",
+        "text": "By Lemma~\\ref{lem:commute} and induction on the number of splices; overlapping\nranges are resolved by the tie-break of Definition~\\ref{def:splice}."
+      },
+      "kind": "ref",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.5767920000071172
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 312.4,
+        "y": 574.4,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 0,
+          "to": 23,
+          "kind": "heading"
+        },
+        "clicked": "Preliminaries"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 0,
+        "to": 23,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 9,
+        "to": 22,
+        "kind": "heading",
+        "text": "Preliminaries"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.44545800000196323
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 312.4,
+        "y": 464.4,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 0,
+          "to": 21,
+          "kind": "heading"
+        },
+        "clicked": "Main result"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 0,
+        "to": 21,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 9,
+        "to": 20,
+        "kind": "heading",
+        "text": "Main result"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.678250000011758
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 269.1,
+        "y": 574.4,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "1.",
+        "why": "generated section number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/prelim.tex",
+        "line": 1
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.9674999999988358
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 162.6,
+        "y": 526.6,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Definition 1.1.",
+        "why": "generated \"Definition 1.1.\" theorem label"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 6
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4702909999905387
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 306,
+        "y": 304.2,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "References",
+        "why": "generated References heading"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 35
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7851250000094296
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 286.2,
+        "y": 286.3,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Marc Shapiro et al. “Conflict-Free Replicated Data Types”. In:",
+        "why": "bibliography entry"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 35
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4974159999983385
+    }
+  ],
+  "pageMatch": {
+    "pages": [
+      {
+        "page": 1,
+        "matches": true,
+        "items": 179,
+        "maxShift": 0,
+        "maxWidthDiff": 0
+      }
+    ],
+    "matched": 1,
+    "largestUnmatchedShift": 0
+  },
+  "labelCount": 32,
+  "perKind": {
+    "cite": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "math": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "display": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "refusal": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  },
+  "resolverPerKind": {
+    "cite": {
+      "n": 3,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 3,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 3
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        },
+        "wrong": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "correctLower95": 5.551115123125783e-17,
+      "wrongUpper95": 0.5614970317550454,
+      "pieces": 2,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "math": {
+      "n": 5,
+      "correct": 2,
+      "wrong": 1,
+      "refused": 2,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 2
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.11762077423264783,
+          "upper": 0.769275718723987
+        },
+        "wrong": {
+          "lower": 0.03622410863243014,
+          "upper": 0.6244653702374747
+        }
+      },
+      "correctLower95": 0.11762077423264783,
+      "wrongUpper95": 0.6244653702374747,
+      "pieces": 5,
+      "piecesCovered": 2,
+      "gate": false
+    },
+    "display": {
+      "n": 3,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 1,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 1
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.2076596008020477,
+          "upper": 0.9385080552796037
+        },
+        "wrong": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "correctLower95": 0.2076596008020477,
+      "wrongUpper95": 0.5614970317550454,
+      "pieces": 1,
+      "piecesCovered": 1,
+      "gate": false
+    },
+    "ref": {
+      "n": 3,
+      "correct": 2,
+      "wrong": 1,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.2076596008020477,
+          "upper": 0.9385080552796037
+        },
+        "wrong": {
+          "lower": 0.06149194472039621,
+          "upper": 0.7923403991979522
+        }
+      },
+      "correctLower95": 0.2076596008020477,
+      "wrongUpper95": 0.7923403991979522,
+      "pieces": 2,
+      "piecesCovered": 1,
+      "gate": false
+    },
+    "heading": {
+      "n": 2,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.34238022750665303,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "correctLower95": 0.34238022750665303,
+      "wrongUpper95": 0.6576197724933469,
+      "pieces": 2,
+      "piecesCovered": 2,
+      "gate": false
+    },
+    "caption": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "sentence": {
+      "n": 12,
+      "correct": 12,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.7575059933447592,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 2.7755575615628914e-17,
+          "upper": 0.24249400665524085
+        }
+      },
+      "correctLower95": 0.7575059933447592,
+      "wrongUpper95": 0.24249400665524085,
+      "pieces": 10,
+      "piecesCovered": 10,
+      "gate": false
+    },
+    "refusal": {
+      "n": 4,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.4898908364545973
+        }
+      },
+      "correctLower95": 0.5101091635454027,
+      "wrongUpper95": 0.4898908364545973,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  }
+}

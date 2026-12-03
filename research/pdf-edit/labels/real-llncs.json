@@ -1,0 +1,356 @@
+{
+ "paper": "real-llncs",
+ "root": "fixtures/real-llncs/main.tex",
+ "pdfBuild": "paperweave-tex latexmk -pdf -interaction=nonstopmode main.tex",
+ "coordinates": "PDF points, origin bottom-left, 1-based page; offsets are UTF-8 byte offsets [from,to) into expected.file (path relative to the paper dir)",
+ "counts": {
+  "prose": 12,
+  "math-inline": 4,
+  "cite": 3,
+  "heading": 3,
+  "refused": 5
+ },
+ "points": [
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 252.8,
+   "y": 611.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 304,
+    "to": 365,
+    "kind": "prose"
+   },
+   "clicked": "We count cycles that"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 412.2,
+   "y": 611.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 304,
+    "to": 365,
+    "kind": "prose"
+   },
+   "clicked": "with a longer cycle"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 400,
+   "y": 600.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 366,
+    "to": 442,
+    "kind": "prose"
+   },
+   "clicked": "a small program confirms"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 169.4,
+   "y": 510.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 526,
+    "to": 583,
+    "kind": "prose"
+   },
+   "clicked": "Cycles in sparse"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 273.3,
+   "y": 510.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 526,
+    "to": 583,
+    "kind": "prose"
+   },
+   "clicked": "are well studied"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 440,
+   "y": 510.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 584,
+    "to": 635,
+    "kind": "prose"
+   },
+   "clicked": "a new kind and we"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 274.5,
+   "y": 442.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 667,
+    "to": 720,
+    "kind": "prose"
+   },
+   "clicked": "vertices has at most"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 357.3,
+   "y": 442.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 667,
+    "to": 720,
+    "kind": "prose"
+   },
+   "clicked": "quiet cycles."
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 216.7,
+   "y": 421.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 747,
+    "to": 794,
+    "kind": "prose"
+   },
+   "clicked": "Charge each quiet cycle"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 408.9,
+   "y": 421.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 795,
+    "to": 822,
+    "kind": "prose"
+   },
+   "clicked": "No vertex is charged"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 335.6,
+   "y": 400.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 850,
+    "to": 895,
+    "kind": "prose"
+   },
+   "clicked": "vertex of degree two"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 351.2,
+   "y": 370.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 944,
+    "to": 998,
+    "kind": "prose"
+   },
+   "clicked": "reading group for many"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 224.6,
+   "y": 442.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 678,
+    "to": 681,
+    "kind": "math-inline"
+   },
+   "clicked": "n"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 226.1,
+   "y": 442.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 678,
+    "to": 681,
+    "kind": "math-inline"
+   },
+   "clicked": "n"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 324.4,
+   "y": 442.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 703,
+    "to": 706,
+    "kind": "math-inline"
+   },
+   "clicked": "n"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 322.9,
+   "y": 442.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 703,
+    "to": 706,
+    "kind": "math-inline"
+   },
+   "clicked": "n"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 311.5,
+   "y": 510.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 567,
+    "to": 582,
+    "kind": "cite"
+   },
+   "clicked": "studied [1]"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 314.5,
+   "y": 510.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 567,
+    "to": 582,
+    "kind": "cite"
+   },
+   "clicked": "studied [1]"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 317.5,
+   "y": 510.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 567,
+    "to": 582,
+    "kind": "cite"
+   },
+   "clicked": "studied [1]"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 191.9,
+   "y": 534.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 503,
+    "to": 525,
+    "kind": "heading"
+   },
+   "clicked": "Introduction"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 174.3,
+   "y": 467,
+   "expected": {
+    "file": "main.tex",
+    "from": 637,
+    "to": 652,
+    "kind": "heading"
+   },
+   "clicked": "Bound"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 183.9,
+   "y": 370.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 909,
+    "to": 943,
+    "kind": "heading"
+   },
+   "clicked": "Acknowledgements."
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 138.1,
+   "y": 534.7,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "1",
+   "why": "generated section number"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 159.5,
+   "y": 400.6,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "Lemma 1.",
+   "why": "generated \"Lemma 1.\" label"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 149.3,
+   "y": 442.5,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "Claim.",
+   "why": "generated \"Claim.\" label"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 166.2,
+   "y": 339.5,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "References",
+   "why": "generated References heading"
+  },
+  {
+   "paper": "real-llncs",
+   "page": 1,
+   "x": 302.2,
+   "y": 315.7,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "1. Brandt, K., Silva, R.: Short cycles in sparse graphs. Journal of Example Graphs",
+   "why": "bibliography entry"
+  }
+ ]
+}

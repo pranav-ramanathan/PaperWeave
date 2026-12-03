@@ -1,0 +1,433 @@
+{
+  "about": "Plain vs marked build of each paper in paperweave-tex; every pdf.js text item compared (same text, same order, x and y within 0.05 pt). lookupSelfCheck: lookup() at the middle of every one-line cite/math marker pair (a display: 2 pt right of and above its start), on the plain page items; it checks the lookup against the marks it was given, it is not a hand-label measurement.",
+  "rerun": "SANDBOX=1 PW_LAYOUT_OUT=research/pdf-edit/results2/layout-fixtures.json ./node_modules/.bin/vitest run --root scripts/pdf-edit markers.test.ts",
+  "tolerancePt": 0.05,
+  "papers": [
+    {
+      "paper": "article-basic",
+      "engine": "pdflatex",
+      "pagesMatched": 2,
+      "pagesTotal": 2,
+      "itemsCompared": 140,
+      "largestShiftPt": 0,
+      "pages": [
+        {
+          "page": 1,
+          "matches": true,
+          "items": 100,
+          "maxShift": 0
+        },
+        {
+          "page": 2,
+          "matches": true,
+          "items": 40,
+          "maxShift": 0
+        }
+      ],
+      "lookupSelfCheck": {
+        "cite": {
+          "pieces": 2,
+          "noMarks": 0,
+          "notOneLine": 0,
+          "clicked": 2,
+          "correct": 2
+        },
+        "math": {
+          "pieces": 4,
+          "noMarks": 0,
+          "notOneLine": 0,
+          "clicked": 4,
+          "correct": 4
+        },
+        "display": {
+          "pieces": 1,
+          "noMarks": 0,
+          "notOneLine": 0,
+          "clicked": 1,
+          "correct": 1
+        }
+      },
+      "buildMs": {
+        "plain": 1170,
+        "marked": 1504
+      },
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,size=64m",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        "256",
+        "--memory",
+        "1g",
+        "--cpus",
+        "1",
+        "--user",
+        "501:20",
+        "-v",
+        "<copy>:/work",
+        "-w",
+        "/work",
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "TEXMFVAR=/tmp/texmf-var",
+        "-e",
+        "max_print_line=10000",
+        "paperweave-tex",
+        "timeout",
+        "-s",
+        "KILL",
+        "180",
+        "latexmk",
+        "-norc",
+        "-cd",
+        "-pdf",
+        "-no-shell-escape",
+        "-bibtex-cond",
+        "-interaction=nonstopmode",
+        "-file-line-error",
+        "-synctex=1",
+        "./main.tex"
+      ]
+    },
+    {
+      "paper": "ams-multifile",
+      "engine": "pdflatex",
+      "pagesMatched": 1,
+      "pagesTotal": 1,
+      "itemsCompared": 179,
+      "largestShiftPt": 0,
+      "pages": [
+        {
+          "page": 1,
+          "matches": true,
+          "items": 179,
+          "maxShift": 0
+        }
+      ],
+      "lookupSelfCheck": {
+        "math": {
+          "pieces": 11,
+          "noMarks": 0,
+          "notOneLine": 0,
+          "clicked": 11,
+          "correct": 11
+        },
+        "display": {
+          "pieces": 1,
+          "noMarks": 0,
+          "notOneLine": 0,
+          "clicked": 1,
+          "correct": 1
+        },
+        "cite": {
+          "pieces": 2,
+          "noMarks": 0,
+          "notOneLine": 0,
+          "clicked": 2,
+          "correct": 2
+        }
+      },
+      "buildMs": {
+        "plain": 3492,
+        "marked": 3502
+      },
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,size=64m",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        "256",
+        "--memory",
+        "1g",
+        "--cpus",
+        "1",
+        "--user",
+        "501:20",
+        "-v",
+        "<copy>:/work",
+        "-w",
+        "/work",
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "TEXMFVAR=/tmp/texmf-var",
+        "-e",
+        "max_print_line=10000",
+        "paperweave-tex",
+        "timeout",
+        "-s",
+        "KILL",
+        "180",
+        "latexmk",
+        "-norc",
+        "-cd",
+        "-pdf",
+        "-no-shell-escape",
+        "-bibtex-cond",
+        "-interaction=nonstopmode",
+        "-file-line-error",
+        "-synctex=1",
+        "./main.tex"
+      ]
+    },
+    {
+      "paper": "ieee-multifile",
+      "engine": "pdflatex",
+      "pagesMatched": 1,
+      "pagesTotal": 1,
+      "itemsCompared": 188,
+      "largestShiftPt": 0,
+      "pages": [
+        {
+          "page": 1,
+          "matches": true,
+          "items": 188,
+          "maxShift": 0
+        }
+      ],
+      "lookupSelfCheck": {
+        "cite": {
+          "pieces": 1,
+          "noMarks": 0,
+          "notOneLine": 0,
+          "clicked": 1,
+          "correct": 1
+        },
+        "math": {
+          "pieces": 4,
+          "noMarks": 0,
+          "notOneLine": 0,
+          "clicked": 4,
+          "correct": 4
+        },
+        "display": {
+          "pieces": 1,
+          "noMarks": 0,
+          "notOneLine": 0,
+          "clicked": 1,
+          "correct": 1
+        }
+      },
+      "buildMs": {
+        "plain": 1300,
+        "marked": 1303
+      },
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,size=64m",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        "256",
+        "--memory",
+        "1g",
+        "--cpus",
+        "1",
+        "--user",
+        "501:20",
+        "-v",
+        "<copy>:/work",
+        "-w",
+        "/work",
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "TEXMFVAR=/tmp/texmf-var",
+        "-e",
+        "max_print_line=10000",
+        "paperweave-tex",
+        "timeout",
+        "-s",
+        "KILL",
+        "180",
+        "latexmk",
+        "-norc",
+        "-cd",
+        "-pdf",
+        "-no-shell-escape",
+        "-bibtex-cond",
+        "-interaction=nonstopmode",
+        "-file-line-error",
+        "-synctex=1",
+        "./main.tex"
+      ]
+    },
+    {
+      "paper": "real-tikz",
+      "engine": "pdflatex",
+      "pagesMatched": 2,
+      "pagesTotal": 2,
+      "itemsCompared": 145,
+      "largestShiftPt": 0,
+      "pages": [
+        {
+          "page": 1,
+          "matches": true,
+          "items": 49,
+          "maxShift": 0
+        },
+        {
+          "page": 2,
+          "matches": true,
+          "items": 96,
+          "maxShift": 0
+        }
+      ],
+      "lookupSelfCheck": {},
+      "buildMs": {
+        "plain": 2027,
+        "marked": 2927
+      },
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,size=64m",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        "256",
+        "--memory",
+        "1g",
+        "--cpus",
+        "1",
+        "--user",
+        "501:20",
+        "-v",
+        "<copy>:/work",
+        "-w",
+        "/work",
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "TEXMFVAR=/tmp/texmf-var",
+        "-e",
+        "max_print_line=10000",
+        "paperweave-tex",
+        "timeout",
+        "-s",
+        "KILL",
+        "180",
+        "latexmk",
+        "-norc",
+        "-cd",
+        "-pdf",
+        "-no-shell-escape",
+        "-bibtex-cond",
+        "-interaction=nonstopmode",
+        "-file-line-error",
+        "-synctex=1",
+        "./main.tex"
+      ]
+    },
+    {
+      "paper": "real-xelatex",
+      "engine": "xelatex",
+      "pagesMatched": 1,
+      "pagesTotal": 1,
+      "itemsCompared": 35,
+      "largestShiftPt": 0,
+      "pages": [
+        {
+          "page": 1,
+          "matches": true,
+          "items": 35,
+          "maxShift": 0
+        }
+      ],
+      "lookupSelfCheck": {
+        "math": {
+          "pieces": 3,
+          "noMarks": 0,
+          "notOneLine": 0,
+          "clicked": 3,
+          "correct": 3
+        }
+      },
+      "buildMs": {
+        "plain": 2582,
+        "marked": 2890
+      },
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,size=64m",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        "256",
+        "--memory",
+        "1g",
+        "--cpus",
+        "1",
+        "--user",
+        "501:20",
+        "-v",
+        "<copy>:/work",
+        "-w",
+        "/work",
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "TEXMFVAR=/tmp/texmf-var",
+        "-e",
+        "max_print_line=10000",
+        "paperweave-tex",
+        "timeout",
+        "-s",
+        "KILL",
+        "180",
+        "latexmk",
+        "-norc",
+        "-cd",
+        "-xelatex",
+        "-no-shell-escape",
+        "-bibtex-cond",
+        "-interaction=nonstopmode",
+        "-file-line-error",
+        "-synctex=1",
+        "./main.tex"
+      ]
+    }
+  ]
+}

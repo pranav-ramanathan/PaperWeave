@@ -1,0 +1,34 @@
+\begin{algorithm}[t]
+\caption{Training with \ours}
+\label{alg:training}
+\small
+\begin{algorithmic}[1]
+\item[\textbf{Given:}] {Offline trajectories} $\mathcal{D}$,
+ batch size $B$, 
+history length $H$, 
+ regularization coefficients $\lambda_{\mathrm{var}},
+         \lambda_{\mathrm{corr}},\lambda$.
+\item[\textbf{Learn:}]  Parameters  $\bm \theta=\{\texttt{params}\{g(\cdot),r(\cdot)\},K_0,\ldots,K_m\}$.
+\State Initialize  
+       $\bm \theta$
+       with $K_0=\mathbf I_{d_{\mathrm{lin}}}$ and $K_i=\mathbf 0$ for $i=1,\ldots,m$.
+\While{training budget remains}
+    \State Sample $B$ trajectory segments  with $H$ input
+           positions, actions, and corresponding next-observation targets from $\mathcal{D}$;
+    \State Encode observations with $g(\cdot)$ and
+           construct history $\mathcal{H}_t$;
+    \State Predict two subspaces with \cref{eq:linear}--\cref{eq:nonlinear}: 
+$\widehat{\boldsymbol{z}}_{t+1}
+= [\widehat{\boldsymbol{z}}_{t+1}^{\mathrm{lin}};
+   \widehat{\boldsymbol{z}}_{t+1}^{\mathrm{nlin}}]$;
+           %and concatenate their outputs;
+    \State Compute prediction loss $L_{\mathrm{pred}}$, and  regularizers $L_{\mathrm{LinReg}}$
+           using \cref{eq:linreg}
+     and
+           $L_{\mathrm{SIGReg}}$ referring to \cref{eq:lewm};
+    \State Update $\bm \theta$ by minimizing the full loss $L_{\mathrm{all}}$
+           in \cref{eq:full:loss}.
+\EndWhile
+\State \Return  \ours model with the learned parameters $\bm \theta$.
+\end{algorithmic}
+\end{algorithm}

@@ -1,0 +1,409 @@
+{
+ "paper": "real-elsevier",
+ "root": "fixtures/real-elsevier/main.tex",
+ "pdfBuild": "paperweave-tex latexmk -pdf -interaction=nonstopmode main.tex",
+ "coordinates": "PDF points, origin bottom-left, 1-based page; offsets are UTF-8 byte offsets [from,to) into expected.file (path relative to the paper dir)",
+ "counts": {
+  "prose": 12,
+  "math-inline": 4,
+  "math-display": 4,
+  "cite": 3,
+  "heading": 3,
+  "refused": 5
+ },
+ "points": [
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 176.3,
+   "y": 514.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 493,
+    "to": 553,
+    "kind": "prose"
+   },
+   "clicked": "River gauges are read far"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 365.6,
+   "y": 514.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 493,
+    "to": 553,
+    "kind": "prose"
+   },
+   "clicked": "than the water changes"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 164.5,
+   "y": 499.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 554,
+    "to": 645,
+    "kind": "prose"
+   },
+   "clicked": "readings that matter"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 362.6,
+   "y": 499.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 554,
+    "to": 645,
+    "kind": "prose"
+   },
+   "clicked": "a tenth of them recover"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 201,
+   "y": 409.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 772,
+    "to": 847,
+    "kind": "prose"
+   },
+   "clicked": "Gauges report every minute"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 368.1,
+   "y": 409.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 772,
+    "to": 847,
+    "kind": "prose"
+   },
+   "clicked": "daily flow moves slowly"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 480.2,
+   "y": 409.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 848,
+    "to": 885,
+    "kind": "prose"
+   },
+   "clicked": "We ask"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 189.2,
+   "y": 395.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 848,
+    "to": 885,
+    "kind": "prose"
+   },
+   "clicked": "which readings can be dropped"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 202.2,
+   "y": 344.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 904,
+    "to": 927,
+    "kind": "prose"
+   },
+   "clicked": "be the flow."
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 347.1,
+   "y": 272.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 1031,
+    "to": 1100,
+    "kind": "prose"
+   },
+   "clicked": "gives the same curve"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 441,
+   "y": 272.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 1031,
+    "to": 1100,
+    "kind": "prose"
+   },
+   "clicked": "to within noise"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 258.7,
+   "y": 221.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 1129,
+    "to": 1175,
+    "kind": "prose"
+   },
+   "clicked": "station crews for their"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 152,
+   "y": 344.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 908,
+    "to": 914,
+    "kind": "math-inline"
+   },
+   "clicked": "q"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 157.3,
+   "y": 344.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 908,
+    "to": 914,
+    "kind": "math-inline"
+   },
+   "clicked": "("
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 161.7,
+   "y": 344.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 908,
+    "to": 914,
+    "kind": "math-inline"
+   },
+   "clicked": "t"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 167,
+   "y": 344.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 908,
+    "to": 914,
+    "kind": "math-inline"
+   },
+   "clicked": ") be the flow"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 267.2,
+   "y": 323.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 951,
+    "to": 1011,
+    "kind": "math-display"
+   },
+   "clicked": "q"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 290.9,
+   "y": 323.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 951,
+    "to": 1011,
+    "kind": "math-display"
+   },
+   "clicked": "−"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 310.5,
+   "y": 323.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 951,
+    "to": 1011,
+    "kind": "math-display"
+   },
+   "clicked": "t"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 338.7,
+   "y": 323.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 951,
+    "to": 1011,
+    "kind": "math-display"
+   },
+   "clicked": "> ϵ."
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 437.9,
+   "y": 409.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 828,
+    "to": 846,
+    "kind": "cite"
+   },
+   "clicked": "slowly [1]"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 440.9,
+   "y": 409.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 828,
+    "to": 846,
+    "kind": "cite"
+   },
+   "clicked": "slowly [1]"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 443.9,
+   "y": 409.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 828,
+    "to": 846,
+    "kind": "cite"
+   },
+   "clicked": "slowly [1]"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 156.5,
+   "y": 430.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 749,
+    "to": 771,
+    "kind": "heading"
+   },
+   "clicked": "1. Introduction"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 141.1,
+   "y": 293.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 1013,
+    "to": 1030,
+    "kind": "heading"
+   },
+   "clicked": "3. Results"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 163.6,
+   "y": 242.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 1102,
+    "to": 1128,
+    "kind": "heading"
+   },
+   "clicked": "Acknowledgments"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 491.9,
+   "y": 323.2,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "(1)",
+   "why": "generated equation number (1)"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 305.1,
+   "y": 170.1,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "[1] S. Lindqvist, K. Brandt, Slow water, fast sensors, Journal of Example",
+   "why": "bibliography entry"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 160.7,
+   "y": 122.7,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "Email address:",
+   "why": "generated \"Email address:\" label"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 460.9,
+   "y": 92.9,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "December 2, 2026",
+   "why": "generated \\today date"
+  },
+  {
+   "paper": "real-elsevier",
+   "page": 1,
+   "x": 137.1,
+   "y": 467.1,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "Keywords:",
+   "why": "generated \"Keywords:\" label"
+  }
+ ]
+}

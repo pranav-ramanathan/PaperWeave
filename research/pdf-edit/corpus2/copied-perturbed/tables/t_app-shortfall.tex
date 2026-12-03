@@ -1,0 +1,19 @@
+\begin{table*}[t]
+\caption{All datasets: AUC shortfall against each release's own full-reference AUC, by $|R|$.}
+\label{tab:app-shortfall}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Method & 16 & 32 & 64 & 128 & 256 & 512 & 1024 & 2048 & 4096 \\
+\midrule
+\textsc{String-LRA} & $-$0.053 & $-$0.027 & $-$0.012 & $-$0.004 & $-$0.002 & $-$0.001 & $-$0.000 & +0.000 & $-$0.000 \\
+DCR & $-$0.004 & $-$0.003 & $-$0.001 & $-$0.000 & $-$0.000 & +0.000 & +0.000 & +0.000 & +0.000 \\
+DCR-diff & $-$0.024 & $-$0.013 & $-$0.004 & $-$0.000 & +0.003 & $-$0.000 & $-$0.001 & $-$0.001 & $-$0.000 \\
+Gen-LRA & $-$0.060 & $-$0.031 & $-$0.009 & $-$0.000 & +0.003 & +0.002 & +0.003 & +0.002 & +0.003 \\
+DOMIAS & $-$0.047 & $-$0.018 & $-$0.008 & $-$0.001 & $-$0.000 & $-$0.001 & $-$0.001 & +0.001 & +0.001 \\
+Classifier & $-$0.009 & +0.007 & +0.024 & +0.030 & +0.037 & +0.033 & +0.029 & +0.022 & +0.015 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}

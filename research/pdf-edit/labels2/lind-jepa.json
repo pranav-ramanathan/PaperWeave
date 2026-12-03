@@ -1,0 +1,7032 @@
+{
+ "paper": "lind-jepa",
+ "sourceDir": "research/pdf-edit/corpus2/lind-jepa",
+ "heldOut": false,
+ "counts": {
+  "cite": 121,
+  "math-inline": 300,
+  "math-display": 41,
+  "refused": 47
+ },
+ "pieceCount": {
+  "cite": 56,
+  "math-inline": 130,
+  "math-display": 18
+ },
+ "universe": {
+  "citeAnnotations": 67,
+  "inlineSourceSpans": 706,
+  "inlineMatched": 551,
+  "inlineWithGlyphs": 551,
+  "displaySourceEnvs": 34,
+  "displayWithGlyphs": 18,
+  "inlineContextChecked": 259,
+  "inlineContextMismatch": 0
+ },
+ "dropped": {
+  "cite: same key twice in the same source line window": 2,
+  "cite: no word inside the link rectangle": 1,
+  "math-inline: 4 source spans but 0 SyncTeX $ records on the line": 1,
+  "math-inline: 2 source spans but 0 SyncTeX $ records on the line": 4,
+  "math-inline: 11 source spans but 19 SyncTeX $ records on the line": 1,
+  "math-inline: 2 source spans but 3 SyncTeX $ records on the line": 5,
+  "math-inline: 1 source spans but 1 SyncTeX $ records on the line": 19,
+  "math-inline: 4 source spans but 7 SyncTeX $ records on the line": 2,
+  "math-inline: 6 source spans but 11 SyncTeX $ records on the line": 1,
+  "math-inline: 9 source spans but 17 SyncTeX $ records on the line": 1,
+  "math-inline: math is split over two typeset lines": 8,
+  "math-inline: 3 source spans but 5 SyncTeX $ records on the line": 6,
+  "math-inline: 1 source spans but 0 SyncTeX $ records on the line": 33,
+  "math-inline: 5 source spans but 8 SyncTeX $ records on the line": 1,
+  "math-inline: 5 source spans but 9 SyncTeX $ records on the line": 2,
+  "math-inline: 3 source spans but 10 SyncTeX $ records on the line": 1,
+  "math-inline: 3 source spans but 4 SyncTeX $ records on the line": 1
+ },
+ "points": [
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 159.66,
+   "y": 209.26,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 3856,
+    "to": 3898,
+    "kind": "cite"
+   },
+   "clicked": "[11,",
+   "piece": "arxiv.tex:3856-3898"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 165.97,
+   "y": 209.26,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 3856,
+    "to": 3898,
+    "kind": "cite"
+   },
+   "clicked": "[11,",
+   "piece": "arxiv.tex:3856-3898"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 178.93,
+   "y": 209.26,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 3856,
+    "to": 3898,
+    "kind": "cite"
+   },
+   "clicked": "13].",
+   "piece": "arxiv.tex:3856-3898"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 184.85,
+   "y": 209.26,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 3856,
+    "to": 3898,
+    "kind": "cite"
+   },
+   "clicked": "13].",
+   "piece": "arxiv.tex:3856-3898"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 134.77,
+   "y": 173.4,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 4053,
+    "to": 4073,
+    "kind": "cite"
+   },
+   "clicked": "[20].",
+   "piece": "arxiv.tex:4053-4073"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 142.41,
+   "y": 173.4,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 4053,
+    "to": 4073,
+    "kind": "cite"
+   },
+   "clicked": "[20].",
+   "piece": "arxiv.tex:4053-4073"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 89.96,
+   "y": 125.58,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 4293,
+    "to": 4316,
+    "kind": "cite"
+   },
+   "clicked": "[2].",
+   "piece": "arxiv.tex:4293-4316"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 94.72,
+   "y": 125.58,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 4293,
+    "to": 4316,
+    "kind": "cite"
+   },
+   "clicked": "[2].",
+   "piece": "arxiv.tex:4293-4316"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 348.92,
+   "y": 455.96,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 4879,
+    "to": 4934,
+    "kind": "cite"
+   },
+   "clicked": "[24,",
+   "piece": "arxiv.tex:4879-4934"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 355.23,
+   "y": 455.96,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 4879,
+    "to": 4934,
+    "kind": "cite"
+   },
+   "clicked": "[24,",
+   "piece": "arxiv.tex:4879-4934"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 367.5,
+   "y": 455.96,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 4879,
+    "to": 4934,
+    "kind": "cite"
+   },
+   "clicked": "28,",
+   "piece": "arxiv.tex:4879-4934"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 372.48,
+   "y": 455.96,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 4879,
+    "to": 4934,
+    "kind": "cite"
+   },
+   "clicked": "28,",
+   "piece": "arxiv.tex:4879-4934"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 384.75,
+   "y": 455.96,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 4879,
+    "to": 4934,
+    "kind": "cite"
+   },
+   "clicked": "38].",
+   "piece": "arxiv.tex:4879-4934"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 390.67,
+   "y": 455.96,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 4879,
+    "to": 4934,
+    "kind": "cite"
+   },
+   "clicked": "38].",
+   "piece": "arxiv.tex:4879-4934"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 412.85,
+   "y": 444,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 4995,
+    "to": 5017,
+    "kind": "cite"
+   },
+   "clicked": "[36],",
+   "piece": "arxiv.tex:4995-5017"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 420.48,
+   "y": 444,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 4995,
+    "to": 5017,
+    "kind": "cite"
+   },
+   "clicked": "[36],",
+   "piece": "arxiv.tex:4995-5017"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 412.68,
+   "y": 420.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 5129,
+    "to": 5150,
+    "kind": "cite"
+   },
+   "clicked": "[40].",
+   "piece": "arxiv.tex:5129-5150"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 1,
+   "x": 420.32,
+   "y": 420.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 5129,
+    "to": 5150,
+    "kind": "cite"
+   },
+   "clicked": "[40].",
+   "piece": "arxiv.tex:5129-5150"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 201.69,
+   "y": 467.79,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 15148,
+    "to": 15186,
+    "kind": "cite"
+   },
+   "clicked": "20].",
+   "piece": "arxiv.tex:15148-15186"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 207.62,
+   "y": 467.79,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 15148,
+    "to": 15186,
+    "kind": "cite"
+   },
+   "clicked": "20].",
+   "piece": "arxiv.tex:15148-15186"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 141.47,
+   "y": 443.88,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 15287,
+    "to": 15310,
+    "kind": "cite"
+   },
+   "clicked": "[12]",
+   "piece": "arxiv.tex:15287-15310"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 148.11,
+   "y": 443.88,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 15287,
+    "to": 15310,
+    "kind": "cite"
+   },
+   "clicked": "[12]",
+   "piece": "arxiv.tex:15287-15310"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 190.54,
+   "y": 431.93,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 15376,
+    "to": 15407,
+    "kind": "cite"
+   },
+   "clicked": "[31]",
+   "piece": "arxiv.tex:15376-15407"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 197.18,
+   "y": 431.93,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 15376,
+    "to": 15407,
+    "kind": "cite"
+   },
+   "clicked": "[31]",
+   "piece": "arxiv.tex:15376-15407"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 125.41,
+   "y": 372.15,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 15694,
+    "to": 15758,
+    "kind": "cite"
+   },
+   "clicked": "[13–15].",
+   "piece": "arxiv.tex:15694-15758"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 131.67,
+   "y": 372.15,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 15694,
+    "to": 15758,
+    "kind": "cite"
+   },
+   "clicked": "[13–15].",
+   "piece": "arxiv.tex:15694-15758"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 176.36,
+   "y": 360.2,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 15816,
+    "to": 15838,
+    "kind": "cite"
+   },
+   "clicked": "[17]",
+   "piece": "arxiv.tex:15816-15838"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 182.99,
+   "y": 360.2,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 15816,
+    "to": 15838,
+    "kind": "cite"
+   },
+   "clicked": "[17]",
+   "piece": "arxiv.tex:15816-15838"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 283.13,
+   "y": 348.24,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 15917,
+    "to": 15959,
+    "kind": "cite"
+   },
+   "clicked": "[16]",
+   "piece": "arxiv.tex:15917-15959"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 289.77,
+   "y": 348.24,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 15917,
+    "to": 15959,
+    "kind": "cite"
+   },
+   "clicked": "[16]",
+   "piece": "arxiv.tex:15917-15959"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 87.02,
+   "y": 238.72,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 18241,
+    "to": 18279,
+    "kind": "cite"
+   },
+   "clicked": "[1,",
+   "piece": "arxiv.tex:18241-18279"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 102.1,
+   "y": 238.72,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 18241,
+    "to": 18279,
+    "kind": "cite"
+   },
+   "clicked": "5].",
+   "piece": "arxiv.tex:18241-18279"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 230.33,
+   "y": 214.81,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 18416,
+    "to": 18437,
+    "kind": "cite"
+   },
+   "clicked": "[40]",
+   "piece": "arxiv.tex:18416-18437"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 236.97,
+   "y": 214.81,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 18416,
+    "to": 18437,
+    "kind": "cite"
+   },
+   "clicked": "[40]",
+   "piece": "arxiv.tex:18416-18437"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 223.44,
+   "y": 190.9,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 18543,
+    "to": 18563,
+    "kind": "cite"
+   },
+   "clicked": "[32]",
+   "piece": "arxiv.tex:18543-18563"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 230.08,
+   "y": 190.9,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 18543,
+    "to": 18563,
+    "kind": "cite"
+   },
+   "clicked": "[32]",
+   "piece": "arxiv.tex:18543-18563"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 241.11,
+   "y": 178.94,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 18620,
+    "to": 18639,
+    "kind": "cite"
+   },
+   "clicked": "[24]",
+   "piece": "arxiv.tex:18620-18639"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 247.75,
+   "y": 178.94,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 18620,
+    "to": 18639,
+    "kind": "cite"
+   },
+   "clicked": "[24]",
+   "piece": "arxiv.tex:18620-18639"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 147.62,
+   "y": 155.03,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 18733,
+    "to": 18761,
+    "kind": "cite"
+   },
+   "clicked": "[3]",
+   "piece": "arxiv.tex:18733-18761"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 238.15,
+   "y": 143.08,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 18915,
+    "to": 18943,
+    "kind": "cite"
+   },
+   "clicked": "[19]",
+   "piece": "arxiv.tex:18915-18943"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 244.79,
+   "y": 143.08,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 18915,
+    "to": 18943,
+    "kind": "cite"
+   },
+   "clicked": "[19]",
+   "piece": "arxiv.tex:18915-18943"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 240.7,
+   "y": 119.17,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 19056,
+    "to": 19077,
+    "kind": "cite"
+   },
+   "clicked": "[35]",
+   "piece": "arxiv.tex:19056-19077"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 247.34,
+   "y": 119.17,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 19056,
+    "to": 19077,
+    "kind": "cite"
+   },
+   "clicked": "[35]",
+   "piece": "arxiv.tex:19056-19077"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 104.37,
+   "y": 95.26,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 19156,
+    "to": 19182,
+    "kind": "cite"
+   },
+   "clicked": "[9]",
+   "piece": "arxiv.tex:19156-19182"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 340.07,
+   "y": 578.24,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 19934,
+    "to": 19956,
+    "kind": "cite"
+   },
+   "clicked": "[36]",
+   "piece": "arxiv.tex:19934-19956"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 346.71,
+   "y": 578.24,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 19934,
+    "to": 19956,
+    "kind": "cite"
+   },
+   "clicked": "[36]",
+   "piece": "arxiv.tex:19934-19956"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 438.32,
+   "y": 566.29,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 20032,
+    "to": 20053,
+    "kind": "cite"
+   },
+   "clicked": "[38]",
+   "piece": "arxiv.tex:20032-20053"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 444.96,
+   "y": 566.29,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 20032,
+    "to": 20053,
+    "kind": "cite"
+   },
+   "clicked": "[38]",
+   "piece": "arxiv.tex:20032-20053"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 487.23,
+   "y": 518.47,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 20293,
+    "to": 20349,
+    "kind": "cite"
+   },
+   "clicked": "[7,",
+   "piece": "arxiv.tex:20293-20349"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 499.77,
+   "y": 518.47,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 20293,
+    "to": 20349,
+    "kind": "cite"
+   },
+   "clicked": "23,",
+   "piece": "arxiv.tex:20293-20349"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 504.76,
+   "y": 518.47,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 20293,
+    "to": 20349,
+    "kind": "cite"
+   },
+   "clicked": "23,",
+   "piece": "arxiv.tex:20293-20349"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 516.65,
+   "y": 518.47,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 20293,
+    "to": 20349,
+    "kind": "cite"
+   },
+   "clicked": "37].",
+   "piece": "arxiv.tex:20293-20349"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 522.58,
+   "y": 518.47,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 20293,
+    "to": 20349,
+    "kind": "cite"
+   },
+   "clicked": "37].",
+   "piece": "arxiv.tex:20293-20349"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 412.95,
+   "y": 494.56,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 20433,
+    "to": 20458,
+    "kind": "cite"
+   },
+   "clicked": "[18].",
+   "piece": "arxiv.tex:20433-20458"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 420.58,
+   "y": 494.56,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 20433,
+    "to": 20458,
+    "kind": "cite"
+   },
+   "clicked": "[18].",
+   "piece": "arxiv.tex:20433-20458"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 515.35,
+   "y": 494.56,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 20476,
+    "to": 20496,
+    "kind": "cite"
+   },
+   "clicked": "[21]",
+   "piece": "arxiv.tex:20476-20496"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 521.99,
+   "y": 494.56,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 20476,
+    "to": 20496,
+    "kind": "cite"
+   },
+   "clicked": "[21]",
+   "piece": "arxiv.tex:20476-20496"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 219.12,
+   "y": 436.19,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 32445,
+    "to": 32473,
+    "kind": "cite"
+   },
+   "clicked": "[3]",
+   "piece": "arxiv.tex:32445-32473"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 274.73,
+   "y": 436.19,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 32483,
+    "to": 32502,
+    "kind": "cite"
+   },
+   "clicked": "[24]:",
+   "piece": "arxiv.tex:32483-32502"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 282.48,
+   "y": 436.19,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 32483,
+    "to": 32502,
+    "kind": "cite"
+   },
+   "clicked": "[24]:",
+   "piece": "arxiv.tex:32483-32502"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 241.48,
+   "y": 318.05,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 33414,
+    "to": 33433,
+    "kind": "cite"
+   },
+   "clicked": "[10].",
+   "piece": "arxiv.tex:33414-33433"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 249.12,
+   "y": 318.05,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 33414,
+    "to": 33433,
+    "kind": "cite"
+   },
+   "clicked": "[10].",
+   "piece": "arxiv.tex:33414-33433"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 184.81,
+   "y": 563.9,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 46649,
+    "to": 46672,
+    "kind": "cite"
+   },
+   "clicked": "[4],",
+   "piece": "arxiv.tex:46649-46672"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 189.58,
+   "y": 563.9,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 46649,
+    "to": 46672,
+    "kind": "cite"
+   },
+   "clicked": "[4],",
+   "piece": "arxiv.tex:46649-46672"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 283.13,
+   "y": 95.26,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 53595,
+    "to": 53614,
+    "kind": "cite"
+   },
+   "clicked": "[25]",
+   "piece": "arxiv.tex:53595-53614"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 289.77,
+   "y": 95.26,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 53595,
+    "to": 53614,
+    "kind": "cite"
+   },
+   "clicked": "[25]",
+   "piece": "arxiv.tex:53595-53614"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 250.68,
+   "y": 83.3,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 53658,
+    "to": 53692,
+    "kind": "cite"
+   },
+   "clicked": "[24,",
+   "piece": "arxiv.tex:53658-53692"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 256.99,
+   "y": 83.3,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 53658,
+    "to": 53692,
+    "kind": "cite"
+   },
+   "clicked": "[24,",
+   "piece": "arxiv.tex:53658-53692"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 269.37,
+   "y": 83.3,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 53658,
+    "to": 53692,
+    "kind": "cite"
+   },
+   "clicked": "40].",
+   "piece": "arxiv.tex:53658-53692"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 275.3,
+   "y": 83.3,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 53658,
+    "to": 53692,
+    "kind": "cite"
+   },
+   "clicked": "40].",
+   "piece": "arxiv.tex:53658-53692"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 528.87,
+   "y": 185.69,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 55872,
+    "to": 55905,
+    "kind": "cite"
+   },
+   "clicked": "[30].",
+   "piece": "arxiv.tex:55872-55905"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 536.51,
+   "y": 185.69,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 55872,
+    "to": 55905,
+    "kind": "cite"
+   },
+   "clicked": "[30].",
+   "piece": "arxiv.tex:55872-55905"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 284.88,
+   "y": 505.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 58437,
+    "to": 58466,
+    "kind": "cite"
+   },
+   "clicked": "[6].",
+   "piece": "arxiv.tex:58437-58466"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 289.64,
+   "y": 505.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 58437,
+    "to": 58466,
+    "kind": "cite"
+   },
+   "clicked": "[6].",
+   "piece": "arxiv.tex:58437-58466"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 268.6,
+   "y": 155.7,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 60337,
+    "to": 60366,
+    "kind": "cite"
+   },
+   "clicked": "[6].",
+   "piece": "arxiv.tex:60337-60366"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 273.58,
+   "y": 155.7,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 60337,
+    "to": 60366,
+    "kind": "cite"
+   },
+   "clicked": "[6].",
+   "piece": "arxiv.tex:60337-60366"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 448.45,
+   "y": 370.56,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 62669,
+    "to": 62697,
+    "kind": "cite"
+   },
+   "clicked": "[8],",
+   "piece": "arxiv.tex:62669-62697"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 453.21,
+   "y": 370.56,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 62669,
+    "to": 62697,
+    "kind": "cite"
+   },
+   "clicked": "[8],",
+   "piece": "arxiv.tex:62669-62697"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 515.59,
+   "y": 370.56,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 62707,
+    "to": 62727,
+    "kind": "cite"
+   },
+   "clicked": "[32],",
+   "piece": "arxiv.tex:62707-62727"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 523.23,
+   "y": 370.56,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 62707,
+    "to": 62727,
+    "kind": "cite"
+   },
+   "clicked": "[32],",
+   "piece": "arxiv.tex:62707-62727"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 395.3,
+   "y": 358.6,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 62747,
+    "to": 62766,
+    "kind": "cite"
+   },
+   "clicked": "[33],",
+   "piece": "arxiv.tex:62747-62766"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 402.94,
+   "y": 358.6,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 62747,
+    "to": 62766,
+    "kind": "cite"
+   },
+   "clicked": "[33],",
+   "piece": "arxiv.tex:62747-62766"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 506.63,
+   "y": 358.6,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 62785,
+    "to": 62807,
+    "kind": "cite"
+   },
+   "clicked": "[29]",
+   "piece": "arxiv.tex:62785-62807"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 513.27,
+   "y": 358.6,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 62785,
+    "to": 62807,
+    "kind": "cite"
+   },
+   "clicked": "[29]",
+   "piece": "arxiv.tex:62785-62807"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 353.78,
+   "y": 346.65,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 62822,
+    "to": 62841,
+    "kind": "cite"
+   },
+   "clicked": "[24]",
+   "piece": "arxiv.tex:62822-62841"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 360.42,
+   "y": 346.65,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 62822,
+    "to": 62841,
+    "kind": "cite"
+   },
+   "clicked": "[24]",
+   "piece": "arxiv.tex:62822-62841"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 431.69,
+   "y": 346.65,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 62854,
+    "to": 62875,
+    "kind": "cite"
+   },
+   "clicked": "[35].",
+   "piece": "arxiv.tex:62854-62875"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 439.32,
+   "y": 346.65,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 62854,
+    "to": 62875,
+    "kind": "cite"
+   },
+   "clicked": "[35].",
+   "piece": "arxiv.tex:62854-62875"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 519.33,
+   "y": 226.76,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65553,
+    "to": 65572,
+    "kind": "cite"
+   },
+   "clicked": "[24],",
+   "piece": "arxiv.tex:65553-65572"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 526.96,
+   "y": 226.76,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65553,
+    "to": 65572,
+    "kind": "cite"
+   },
+   "clicked": "[24],",
+   "piece": "arxiv.tex:65553-65572"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 349.02,
+   "y": 214.81,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65582,
+    "to": 65603,
+    "kind": "cite"
+   },
+   "clicked": "[35],",
+   "piece": "arxiv.tex:65582-65603"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 356.65,
+   "y": 214.81,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65582,
+    "to": 65603,
+    "kind": "cite"
+   },
+   "clicked": "[35],",
+   "piece": "arxiv.tex:65582-65603"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 442.21,
+   "y": 214.81,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65617,
+    "to": 65638,
+    "kind": "cite"
+   },
+   "clicked": "[40].",
+   "piece": "arxiv.tex:65617-65638"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 449.84,
+   "y": 214.81,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65617,
+    "to": 65638,
+    "kind": "cite"
+   },
+   "clicked": "[40].",
+   "piece": "arxiv.tex:65617-65638"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 489.24,
+   "y": 190.9,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65751,
+    "to": 65773,
+    "kind": "cite"
+   },
+   "clicked": "[27]",
+   "piece": "arxiv.tex:65751-65773"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 495.88,
+   "y": 190.9,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65751,
+    "to": 65773,
+    "kind": "cite"
+   },
+   "clicked": "[27]",
+   "piece": "arxiv.tex:65751-65773"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 353.08,
+   "y": 538.91,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 82979,
+    "to": 83008,
+    "kind": "cite"
+   },
+   "clicked": "[6]",
+   "piece": "arxiv.tex:82979-83008"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 243.02,
+   "y": 399.32,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 86290,
+    "to": 86317,
+    "kind": "cite"
+   },
+   "clicked": "[26]",
+   "piece": "arxiv.tex:86290-86317"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 249.66,
+   "y": 399.32,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 86290,
+    "to": 86317,
+    "kind": "cite"
+   },
+   "clicked": "[26]",
+   "piece": "arxiv.tex:86290-86317"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 540.14,
+   "y": 604.74,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 102077,
+    "to": 102096,
+    "kind": "cite"
+   },
+   "clicked": "[24],",
+   "piece": "arxiv.tex:102077-102096"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 547.78,
+   "y": 604.74,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 102077,
+    "to": 102096,
+    "kind": "cite"
+   },
+   "clicked": "[24],",
+   "piece": "arxiv.tex:102077-102096"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 376.25,
+   "y": 580.83,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 102167,
+    "to": 102188,
+    "kind": "cite"
+   },
+   "clicked": "[35],",
+   "piece": "arxiv.tex:102167-102188"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 383.88,
+   "y": 580.83,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 102167,
+    "to": 102188,
+    "kind": "cite"
+   },
+   "clicked": "[35],",
+   "piece": "arxiv.tex:102167-102188"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 382.18,
+   "y": 497.15,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 102592,
+    "to": 102634,
+    "kind": "cite"
+   },
+   "clicked": "[39].",
+   "piece": "arxiv.tex:102592-102634"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 389.82,
+   "y": 497.15,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 102592,
+    "to": 102634,
+    "kind": "cite"
+   },
+   "clicked": "[39].",
+   "piece": "arxiv.tex:102592-102634"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 541.88,
+   "y": 422.8,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 102922,
+    "to": 102952,
+    "kind": "cite"
+   },
+   "clicked": "[22]",
+   "piece": "arxiv.tex:102922-102952"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 548.52,
+   "y": 422.8,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 102922,
+    "to": 102952,
+    "kind": "cite"
+   },
+   "clicked": "[22]",
+   "piece": "arxiv.tex:102922-102952"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 474.16,
+   "y": 267.38,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 103717,
+    "to": 103736,
+    "kind": "cite"
+   },
+   "clicked": "[24].",
+   "piece": "arxiv.tex:103717-103736"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 481.79,
+   "y": 267.38,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 103717,
+    "to": 103736,
+    "kind": "cite"
+   },
+   "clicked": "[24].",
+   "piece": "arxiv.tex:103717-103736"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 500.67,
+   "y": 157.17,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 104703,
+    "to": 104722,
+    "kind": "cite"
+   },
+   "clicked": "[24]",
+   "piece": "arxiv.tex:104703-104722"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 507.31,
+   "y": 157.17,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 104703,
+    "to": 104722,
+    "kind": "cite"
+   },
+   "clicked": "[24]",
+   "piece": "arxiv.tex:104703-104722"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 349.8,
+   "y": 145.22,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 104735,
+    "to": 104756,
+    "kind": "cite"
+   },
+   "clicked": "[35],",
+   "piece": "arxiv.tex:104735-104756"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 357.43,
+   "y": 145.22,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 104735,
+    "to": 104756,
+    "kind": "cite"
+   },
+   "clicked": "[35],",
+   "piece": "arxiv.tex:104735-104756"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 372.32,
+   "y": 133.26,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 104809,
+    "to": 104830,
+    "kind": "cite"
+   },
+   "clicked": "[40],",
+   "piece": "arxiv.tex:104809-104830"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 379.96,
+   "y": 133.26,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 104809,
+    "to": 104830,
+    "kind": "cite"
+   },
+   "clicked": "[40],",
+   "piece": "arxiv.tex:104809-104830"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 14,
+   "x": 179.21,
+   "y": 155.03,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 111682,
+    "to": 111720,
+    "kind": "cite"
+   },
+   "clicked": "[34,",
+   "piece": "arxiv.tex:111682-111720"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 14,
+   "x": 185.51,
+   "y": 155.03,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 111682,
+    "to": 111720,
+    "kind": "cite"
+   },
+   "clicked": "[34,",
+   "piece": "arxiv.tex:111682-111720"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 14,
+   "x": 197.47,
+   "y": 155.03,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 111682,
+    "to": 111720,
+    "kind": "cite"
+   },
+   "clicked": "40].",
+   "piece": "arxiv.tex:111682-111720"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 14,
+   "x": 203.39,
+   "y": 155.03,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 111682,
+    "to": 111720,
+    "kind": "cite"
+   },
+   "clicked": "40].",
+   "piece": "arxiv.tex:111682-111720"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 281.39,
+   "y": 84.83,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 118113,
+    "to": 118132,
+    "kind": "cite"
+   },
+   "clicked": "[24],",
+   "piece": "arxiv.tex:118113-118132"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 289.03,
+   "y": 84.83,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 118113,
+    "to": 118132,
+    "kind": "cite"
+   },
+   "clicked": "[24],",
+   "piece": "arxiv.tex:118113-118132"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 359.06,
+   "y": 652.83,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 112856,
+    "to": 112867,
+    "kind": "math-inline"
+   },
+   "clicked": "r",
+   "piece": "arxiv.tex:112856-112867"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 366.26,
+   "y": 652.83,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 112856,
+    "to": 112867,
+    "kind": "math-inline"
+   },
+   "clicked": "↑",
+   "piece": "arxiv.tex:112856-112867"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 482.64,
+   "y": 348.16,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115456,
+    "to": 115465,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:115456-115465"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 486.22,
+   "y": 348.16,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115456,
+    "to": 115465,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:115456-115465"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 482.64,
+   "y": 383.24,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115135,
+    "to": 115144,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:115135-115144"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 486.22,
+   "y": 383.24,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115135,
+    "to": 115144,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:115135-115144"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 499.02,
+   "y": 383.24,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115135,
+    "to": 115144,
+    "kind": "math-inline"
+   },
+   "clicked": "99965",
+   "piece": "arxiv.tex:115135-115144"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 406.58,
+   "y": 326.02,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115623,
+    "to": 115639,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "arxiv.tex:115623-115639"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 430.9,
+   "y": 326.02,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115623,
+    "to": 115639,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:115623-115639"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 450.61,
+   "y": 326.02,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115623,
+    "to": 115639,
+    "kind": "math-inline"
+   },
+   "clicked": "015",
+   "piece": "arxiv.tex:115623-115639"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 482.64,
+   "y": 239.47,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116334,
+    "to": 116343,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:116334-116343"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 486.22,
+   "y": 239.47,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116334,
+    "to": 116343,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:116334-116343"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 499.02,
+   "y": 239.47,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116334,
+    "to": 116343,
+    "kind": "math-inline"
+   },
+   "clicked": "54850",
+   "piece": "arxiv.tex:116334-116343"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 449.83,
+   "y": 107.9,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 91184,
+    "to": 91209,
+    "kind": "math-inline"
+   },
+   "clicked": "p",
+   "piece": "arxiv.tex:91184-91209"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 489.57,
+   "y": 107.9,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 91184,
+    "to": 91209,
+    "kind": "math-inline"
+   },
+   "clicked": "+ 2)",
+   "piece": "arxiv.tex:91184-91209"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 385.56,
+   "y": 145.94,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 97862,
+    "to": 97904,
+    "kind": "math-inline"
+   },
+   "clicked": "b",
+   "piece": "arxiv.tex:97862-97904"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 405.43,
+   "y": 143.35,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 97862,
+    "to": 97904,
+    "kind": "math-inline"
+   },
+   "clicked": "(",
+   "piece": "arxiv.tex:97862-97904"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 414.41,
+   "y": 143.35,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 97862,
+    "to": 97904,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "arxiv.tex:97862-97904"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 234.99,
+   "y": 665.21,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 91682,
+    "to": 91706,
+    "kind": "math-inline"
+   },
+   "clicked": "P",
+   "piece": "arxiv.tex:91682-91706"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 240.34,
+   "y": 662.81,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 91682,
+    "to": 91706,
+    "kind": "math-inline"
+   },
+   "clicked": "ε",
+   "piece": "arxiv.tex:91682-91706"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 180.68,
+   "y": 554.91,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 98824,
+    "to": 98827,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "arxiv.tex:98824-98827"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 406.58,
+   "y": 511.05,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114042,
+    "to": 114058,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:114042-114058"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 430.9,
+   "y": 511.05,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114042,
+    "to": 114058,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:114042-114058"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 203.72,
+   "y": 578.28,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 92165,
+    "to": 92189,
+    "kind": "math-inline"
+   },
+   "clicked": "σ",
+   "piece": "arxiv.tex:92165-92189"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 223.75,
+   "y": 578.28,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 92165,
+    "to": 92189,
+    "kind": "math-inline"
+   },
+   "clicked": "P",
+   "piece": "arxiv.tex:92165-92189"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 235,
+   "y": 578.28,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 92165,
+    "to": 92189,
+    "kind": "math-inline"
+   },
+   "clicked": "σ",
+   "piece": "arxiv.tex:92165-92189"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 349.98,
+   "y": 475.75,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114315,
+    "to": 114324,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:114315-114324"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 353.56,
+   "y": 475.75,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114315,
+    "to": 114324,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:114315-114324"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 344,
+   "y": 514.94,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 95968,
+    "to": 95976,
+    "kind": "math-inline"
+   },
+   "clicked": "i",
+   "piece": "arxiv.tex:95968-95976"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 353.31,
+   "y": 514.94,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 95968,
+    "to": 95976,
+    "kind": "math-inline"
+   },
+   "clicked": "∈",
+   "piece": "arxiv.tex:95968-95976"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 363.09,
+   "y": 514.94,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 95968,
+    "to": 95976,
+    "kind": "math-inline"
+   },
+   "clicked": "I",
+   "piece": "arxiv.tex:95968-95976"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 428.35,
+   "y": 417.97,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 83566,
+    "to": 83580,
+    "kind": "math-inline"
+   },
+   "clicked": "J",
+   "piece": "arxiv.tex:83566-83580"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 433.55,
+   "y": 415.58,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 83566,
+    "to": 83580,
+    "kind": "math-inline"
+   },
+   "clicked": "q",
+   "piece": "arxiv.tex:83566-83580"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 360.34,
+   "y": 526.13,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 88804,
+    "to": 88842,
+    "kind": "math-inline"
+   },
+   "clicked": "b",
+   "piece": "arxiv.tex:88804-88842"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 368.93,
+   "y": 521.14,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 88804,
+    "to": 88842,
+    "kind": "math-inline"
+   },
+   "clicked": "lin",
+   "piece": "arxiv.tex:88804-88842"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 191.98,
+   "y": 525.22,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 85586,
+    "to": 85590,
+    "kind": "math-inline"
+   },
+   "clicked": "S",
+   "piece": "arxiv.tex:85586-85590"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 196.76,
+   "y": 527.94,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 85586,
+    "to": 85590,
+    "kind": "math-inline"
+   },
+   "clicked": "′",
+   "piece": "arxiv.tex:85586-85590"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 353.57,
+   "y": 250.01,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 39508,
+    "to": 39522,
+    "kind": "math-inline"
+   },
+   "clicked": "i",
+   "piece": "arxiv.tex:39508-39522"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 366.99,
+   "y": 250.01,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 39508,
+    "to": 39522,
+    "kind": "math-inline"
+   },
+   "clicked": "= 1",
+   "piece": "arxiv.tex:39508-39522"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 441.24,
+   "y": 652.83,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 112874,
+    "to": 112886,
+    "kind": "math-inline"
+   },
+   "clicked": "↓",
+   "piece": "arxiv.tex:112874-112886"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 482.64,
+   "y": 394.41,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115051,
+    "to": 115060,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:115051-115060"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 486.22,
+   "y": 394.41,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115051,
+    "to": 115060,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:115051-115060"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 499.02,
+   "y": 394.41,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115051,
+    "to": 115060,
+    "kind": "math-inline"
+   },
+   "clicked": "99946",
+   "piece": "arxiv.tex:115051-115060"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 461.95,
+   "y": 263.88,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 97338,
+    "to": 97341,
+    "kind": "math-inline"
+   },
+   "clicked": "I",
+   "piece": "arxiv.tex:97338-97341"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 221.83,
+   "y": 604.91,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 57778,
+    "to": 57783,
+    "kind": "math-inline"
+   },
+   "clicked": "P",
+   "piece": "arxiv.tex:57778-57783"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 228.3,
+   "y": 602.52,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 57778,
+    "to": 57783,
+    "kind": "math-inline"
+   },
+   "clicked": "X",
+   "piece": "arxiv.tex:57778-57783"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 406.58,
+   "y": 475.75,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114327,
+    "to": 114343,
+    "kind": "math-inline"
+   },
+   "clicked": "2",
+   "piece": "arxiv.tex:114327-114343"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 430.9,
+   "y": 475.75,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114327,
+    "to": 114343,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:114327-114343"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 243.28,
+   "y": 481.27,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 58514,
+    "to": 58525,
+    "kind": "math-inline"
+   },
+   "clicked": "e",
+   "piece": "arxiv.tex:58514-58525"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 247.64,
+   "y": 483.99,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 58514,
+    "to": 58525,
+    "kind": "math-inline"
+   },
+   "clicked": "⋆",
+   "piece": "arxiv.tex:58514-58525"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 169.23,
+   "y": 713.03,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 98026,
+    "to": 98029,
+    "kind": "math-inline"
+   },
+   "clicked": "k",
+   "piece": "arxiv.tex:98026-98029"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 454.48,
+   "y": 215.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 107291,
+    "to": 107298,
+    "kind": "math-inline"
+   },
+   "clicked": "29",
+   "piece": "arxiv.tex:107291-107298"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 460.84,
+   "y": 215.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 107291,
+    "to": 107298,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:107291-107298"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 467.21,
+   "y": 215.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 107291,
+    "to": 107298,
+    "kind": "math-inline"
+   },
+   "clicked": "33",
+   "piece": "arxiv.tex:107291-107298"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 238.01,
+   "y": 486.7,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 85803,
+    "to": 85831,
+    "kind": "math-inline"
+   },
+   "clicked": "E",
+   "piece": "arxiv.tex:85803-85831"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 261.27,
+   "y": 486.7,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 85803,
+    "to": 85831,
+    "kind": "math-inline"
+   },
+   "clicked": "(",
+   "piece": "arxiv.tex:85803-85831"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 261.61,
+   "y": 216.79,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 94000,
+    "to": 94023,
+    "kind": "math-inline"
+   },
+   "clicked": "b",
+   "piece": "arxiv.tex:94000-94023"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 280.27,
+   "y": 216.79,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 94000,
+    "to": 94023,
+    "kind": "math-inline"
+   },
+   "clicked": "ρ",
+   "piece": "arxiv.tex:94000-94023"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 287.31,
+   "y": 214.4,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 94000,
+    "to": 94023,
+    "kind": "math-inline"
+   },
+   "clicked": "lin",
+   "piece": "arxiv.tex:94000-94023"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 503.1,
+   "y": 696.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 94910,
+    "to": 94921,
+    "kind": "math-inline"
+   },
+   "clicked": "σ",
+   "piece": "arxiv.tex:94910-94921"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 261.74,
+   "y": 521.82,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65196,
+    "to": 65210,
+    "kind": "math-inline"
+   },
+   "clicked": "22",
+   "piece": "arxiv.tex:65196-65210"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 283.76,
+   "y": 521.82,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65196,
+    "to": 65210,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:65196-65210"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 301.17,
+   "y": 521.82,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65196,
+    "to": 65210,
+    "kind": "math-inline"
+   },
+   "clicked": "00",
+   "piece": "arxiv.tex:65196-65210"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 347.67,
+   "y": 290.73,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115917,
+    "to": 115927,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "arxiv.tex:115917-115927"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 357.14,
+   "y": 290.73,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115917,
+    "to": 115927,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:115917-115927"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 369.94,
+   "y": 290.73,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115917,
+    "to": 115927,
+    "kind": "math-inline"
+   },
+   "clicked": "03420",
+   "piece": "arxiv.tex:115917-115927"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 110.78,
+   "y": 592.96,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 57818,
+    "to": 57832,
+    "kind": "math-inline"
+   },
+   "clicked": "J",
+   "piece": "arxiv.tex:57818-57832"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 116.04,
+   "y": 590.57,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 57818,
+    "to": 57832,
+    "kind": "math-inline"
+   },
+   "clicked": "s",
+   "piece": "arxiv.tex:57818-57832"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 267.89,
+   "y": 557.31,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113583,
+    "to": 113608,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "arxiv.tex:113583-113608"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 294.65,
+   "y": 557.31,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113583,
+    "to": 113608,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:113583-113608"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 316.11,
+   "y": 557.31,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113583,
+    "to": 113608,
+    "kind": "math-inline"
+   },
+   "clicked": "006",
+   "piece": "arxiv.tex:113583-113608"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 406.58,
+   "y": 261.81,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116148,
+    "to": 116164,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:116148-116164"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 430.9,
+   "y": 261.81,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116148,
+    "to": 116164,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:116148-116164"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 480.9,
+   "y": 326.02,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115642,
+    "to": 115660,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:115642-115660"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 484.83,
+   "y": 326.02,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115642,
+    "to": 115660,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:115642-115660"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 499.37,
+   "y": 326.02,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115642,
+    "to": 115660,
+    "kind": "math-inline"
+   },
+   "clicked": "03286",
+   "piece": "arxiv.tex:115642-115660"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 480.9,
+   "y": 228.51,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116445,
+    "to": 116463,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:116445-116463"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 484.83,
+   "y": 228.51,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116445,
+    "to": 116463,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:116445-116463"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 499.37,
+   "y": 228.51,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116445,
+    "to": 116463,
+    "kind": "math-inline"
+   },
+   "clicked": "55385",
+   "piece": "arxiv.tex:116445-116463"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 349.98,
+   "y": 250.64,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116219,
+    "to": 116228,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:116219-116228"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 353.56,
+   "y": 250.64,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116219,
+    "to": 116228,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:116219-116228"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 366.36,
+   "y": 250.64,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116219,
+    "to": 116228,
+    "kind": "math-inline"
+   },
+   "clicked": "48287",
+   "piece": "arxiv.tex:116219-116228"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 212.6,
+   "y": 198.11,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 87242,
+    "to": 87271,
+    "kind": "math-inline"
+   },
+   "clicked": "b",
+   "piece": "arxiv.tex:87242-87271"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 216.19,
+   "y": 195.72,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 87242,
+    "to": 87271,
+    "kind": "math-inline"
+   },
+   "clicked": "q",
+   "piece": "arxiv.tex:87242-87271"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 240.48,
+   "y": 195.72,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 87242,
+    "to": 87271,
+    "kind": "math-inline"
+   },
+   "clicked": "q",
+   "piece": "arxiv.tex:87242-87271"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 349.23,
+   "y": 179.21,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 97619,
+    "to": 97641,
+    "kind": "math-inline"
+   },
+   "clicked": "z",
+   "piece": "arxiv.tex:97619-97641"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 356.87,
+   "y": 181.93,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 97619,
+    "to": 97641,
+    "kind": "math-inline"
+   },
+   "clicked": "lin",
+   "piece": "arxiv.tex:97619-97641"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 270.33,
+   "y": 579.44,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113415,
+    "to": 113431,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "arxiv.tex:113415-113431"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 294.65,
+   "y": 579.44,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113415,
+    "to": 113431,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:113415-113431"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 314.36,
+   "y": 579.44,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113415,
+    "to": 113431,
+    "kind": "math-inline"
+   },
+   "clicked": "011",
+   "piece": "arxiv.tex:113415-113431"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 348.24,
+   "y": 603.57,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113226,
+    "to": 113244,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:113226-113244"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 352.17,
+   "y": 603.57,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113226,
+    "to": 113244,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:113226-113244"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 417.77,
+   "y": 427.89,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 89426,
+    "to": 89436,
+    "kind": "math-inline"
+   },
+   "clicked": "M",
+   "piece": "arxiv.tex:89426-89436"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 428.93,
+   "y": 427.89,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 89426,
+    "to": 89436,
+    "kind": "math-inline"
+   },
+   "clicked": "/",
+   "piece": "arxiv.tex:89426-89436"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 367.61,
+   "y": 143.76,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65975,
+    "to": 65982,
+    "kind": "math-inline"
+   },
+   "clicked": "d",
+   "piece": "arxiv.tex:65975-65982"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 386.7,
+   "y": 143.76,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65975,
+    "to": 65982,
+    "kind": "math-inline"
+   },
+   "clicked": "= 192",
+   "piece": "arxiv.tex:65975-65982"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 270.33,
+   "y": 544.36,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113733,
+    "to": 113749,
+    "kind": "math-inline"
+   },
+   "clicked": "2",
+   "piece": "arxiv.tex:113733-113749"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 294.65,
+   "y": 544.36,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113733,
+    "to": 113749,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:113733-113749"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 314.36,
+   "y": 544.36,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113733,
+    "to": 113749,
+    "kind": "math-inline"
+   },
+   "clicked": "193",
+   "piece": "arxiv.tex:113733-113749"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 216.44,
+   "y": 279.65,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 81475,
+    "to": 81488,
+    "kind": "math-inline"
+   },
+   "clicked": "S",
+   "piece": "arxiv.tex:81475-81488"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 236.55,
+   "y": 279.65,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 81475,
+    "to": 81488,
+    "kind": "math-inline"
+   },
+   "clicked": "P",
+   "piece": "arxiv.tex:81475-81488"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 243.02,
+   "y": 276.01,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 81475,
+    "to": 81488,
+    "kind": "math-inline"
+   },
+   "clicked": "X",
+   "piece": "arxiv.tex:81475-81488"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 488.99,
+   "y": 402.2,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 108247,
+    "to": 108263,
+    "kind": "math-inline"
+   },
+   "clicked": "58",
+   "piece": "arxiv.tex:108247-108263"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 511.01,
+   "y": 402.2,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 108247,
+    "to": 108263,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:108247-108263"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 528.42,
+   "y": 402.2,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 108247,
+    "to": 108263,
+    "kind": "math-inline"
+   },
+   "clicked": "00",
+   "piece": "arxiv.tex:108247-108263"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 142.92,
+   "y": 470.38,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 47216,
+    "to": 47231,
+    "kind": "math-inline"
+   },
+   "clicked": "max(",
+   "piece": "arxiv.tex:47216-47231"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 158.27,
+   "y": 470.38,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 47216,
+    "to": 47231,
+    "kind": "math-inline"
+   },
+   "clicked": ",",
+   "piece": "arxiv.tex:47216-47231"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 165.75,
+   "y": 470.38,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 47216,
+    "to": 47231,
+    "kind": "math-inline"
+   },
+   "clicked": "0)",
+   "piece": "arxiv.tex:47216-47231"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 188.24,
+   "y": 156.32,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 60306,
+    "to": 60319,
+    "kind": "math-inline"
+   },
+   "clicked": "ε",
+   "piece": "arxiv.tex:60306-60319"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 229.79,
+   "y": 87.75,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 101513,
+    "to": 101544,
+    "kind": "math-inline"
+   },
+   "clicked": "C",
+   "piece": "arxiv.tex:101513-101544"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 244.7,
+   "y": 87.75,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 101513,
+    "to": 101544,
+    "kind": "math-inline"
+   },
+   "clicked": "(",
+   "piece": "arxiv.tex:101513-101544"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 253.22,
+   "y": 87.75,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 101513,
+    "to": 101544,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "arxiv.tex:101513-101544"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 154.05,
+   "y": 162.98,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 106595,
+    "to": 106611,
+    "kind": "math-inline"
+   },
+   "clicked": "4 cm",
+   "piece": "arxiv.tex:106595-106611"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 386.82,
+   "y": 453.84,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 83357,
+    "to": 83380,
+    "kind": "math-inline"
+   },
+   "clicked": "E",
+   "piece": "arxiv.tex:83357-83380"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 392.83,
+   "y": 451.45,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 83357,
+    "to": 83380,
+    "kind": "math-inline"
+   },
+   "clicked": "σ",
+   "piece": "arxiv.tex:83357-83380"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 267.89,
+   "y": 336.98,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115490,
+    "to": 115515,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "arxiv.tex:115490-115515"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 294.65,
+   "y": 336.98,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115490,
+    "to": 115515,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:115490-115515"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 316.11,
+   "y": 336.98,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115490,
+    "to": 115515,
+    "kind": "math-inline"
+   },
+   "clicked": "002",
+   "piece": "arxiv.tex:115490-115515"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 482.64,
+   "y": 290.73,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115949,
+    "to": 115958,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:115949-115958"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 486.22,
+   "y": 290.73,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115949,
+    "to": 115958,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:115949-115958"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 499.02,
+   "y": 290.73,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115949,
+    "to": 115958,
+    "kind": "math-inline"
+   },
+   "clicked": "02168",
+   "piece": "arxiv.tex:115949-115958"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 347.67,
+   "y": 498.1,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114147,
+    "to": 114157,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "arxiv.tex:114147-114157"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 357.14,
+   "y": 498.1,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114147,
+    "to": 114157,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:114147-114157"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 369.94,
+   "y": 498.1,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114147,
+    "to": 114157,
+    "kind": "math-inline"
+   },
+   "clicked": "02413",
+   "piece": "arxiv.tex:114147-114157"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 406.58,
+   "y": 313.07,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115752,
+    "to": 115768,
+    "kind": "math-inline"
+   },
+   "clicked": "3",
+   "piece": "arxiv.tex:115752-115768"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 430.9,
+   "y": 313.07,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115752,
+    "to": 115768,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:115752-115768"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 450.61,
+   "y": 313.07,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115752,
+    "to": 115768,
+    "kind": "math-inline"
+   },
+   "clicked": "006",
+   "piece": "arxiv.tex:115752-115768"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 218,
+   "y": 119.85,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 60490,
+    "to": 60499,
+    "kind": "math-inline"
+   },
+   "clicked": "β >",
+   "piece": "arxiv.tex:60490-60499"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 234.03,
+   "y": 119.85,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 60490,
+    "to": 60499,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:60490-60499"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 198.24,
+   "y": 497.27,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65357,
+    "to": 65371,
+    "kind": "math-inline"
+   },
+   "clicked": "11",
+   "piece": "arxiv.tex:65357-65371"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 220.26,
+   "y": 497.27,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65357,
+    "to": 65371,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:65357-65371"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 220.57,
+   "y": 316.48,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 86635,
+    "to": 86647,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "arxiv.tex:86635-86647"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 241.97,
+   "y": 316.48,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 86635,
+    "to": 86647,
+    "kind": "math-inline"
+   },
+   "clicked": "δ/",
+   "piece": "arxiv.tex:86635-86647"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 249.35,
+   "y": 316.48,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 86635,
+    "to": 86647,
+    "kind": "math-inline"
+   },
+   "clicked": "8",
+   "piece": "arxiv.tex:86635-86647"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 376.93,
+   "y": 684.13,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 88049,
+    "to": 88076,
+    "kind": "math-inline"
+   },
+   "clicked": "ℓ",
+   "piece": "arxiv.tex:88049-88076"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 394.75,
+   "y": 684.13,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 88049,
+    "to": 88076,
+    "kind": "math-inline"
+   },
+   "clicked": "(",
+   "piece": "arxiv.tex:88049-88076"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 392.32,
+   "y": 497.27,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65427,
+    "to": 65450,
+    "kind": "math-inline"
+   },
+   "clicked": "72",
+   "piece": "arxiv.tex:65427-65450"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 416.42,
+   "y": 497.27,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65427,
+    "to": 65450,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:65427-65450"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 435.23,
+   "y": 497.27,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65427,
+    "to": 65450,
+    "kind": "math-inline"
+   },
+   "clicked": "15",
+   "piece": "arxiv.tex:65427-65450"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 330.56,
+   "y": 625.85,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 64290,
+    "to": 64304,
+    "kind": "math-inline"
+   },
+   "clicked": "71",
+   "piece": "arxiv.tex:64290-64304"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 352.57,
+   "y": 625.85,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 64290,
+    "to": 64304,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:64290-64304"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 369.98,
+   "y": 625.85,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 64290,
+    "to": 64304,
+    "kind": "math-inline"
+   },
+   "clicked": "03",
+   "piece": "arxiv.tex:64290-64304"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 89.6,
+   "y": 338.81,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 100059,
+    "to": 100074,
+    "kind": "math-inline"
+   },
+   "clicked": "ε >",
+   "piece": "arxiv.tex:100059-100074"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 102.44,
+   "y": 338.81,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 100059,
+    "to": 100074,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:100059-100074"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 224.22,
+   "y": 315.52,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 81293,
+    "to": 81296,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "arxiv.tex:81293-81296"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 530.57,
+   "y": 698.52,
+   "expected": {
+    "file": "algo1.tex",
+    "from": 196,
+    "to": 199,
+    "kind": "math-inline"
+   },
+   "clicked": "H",
+   "piece": "algo1.tex:196-199"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 453.2,
+   "y": 285.88,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 39293,
+    "to": 39302,
+    "kind": "math-inline"
+   },
+   "clicked": "a",
+   "piece": "arxiv.tex:39293-39302"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 459.93,
+   "y": 283.49,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 39293,
+    "to": 39302,
+    "kind": "math-inline"
+   },
+   "clicked": "t,i",
+   "piece": "arxiv.tex:39293-39302"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 482.64,
+   "y": 336.98,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115549,
+    "to": 115558,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:115549-115558"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 486.22,
+   "y": 336.98,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115549,
+    "to": 115558,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:115549-115558"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 499.02,
+   "y": 336.98,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115549,
+    "to": 115558,
+    "kind": "math-inline"
+   },
+   "clicked": "03203",
+   "piece": "arxiv.tex:115549-115558"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 440.35,
+   "y": 588.94,
+   "expected": {
+    "file": "algo1.tex",
+    "from": 1104,
+    "to": 1123,
+    "kind": "math-inline"
+   },
+   "clicked": "L",
+   "piece": "algo1.tex:1104-1123"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 450.6,
+   "y": 586.98,
+   "expected": {
+    "file": "algo1.tex",
+    "from": 1104,
+    "to": 1123,
+    "kind": "math-inline"
+   },
+   "clicked": "pred",
+   "piece": "algo1.tex:1104-1123"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 165.08,
+   "y": 525.22,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 85578,
+    "to": 85581,
+    "kind": "math-inline"
+   },
+   "clicked": "S",
+   "piece": "arxiv.tex:85578-85581"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 478.57,
+   "y": 438.1,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 54150,
+    "to": 54178,
+    "kind": "math-inline"
+   },
+   "clicked": "a",
+   "piece": "arxiv.tex:54150-54178"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 493.06,
+   "y": 435.71,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 54150,
+    "to": 54178,
+    "kind": "math-inline"
+   },
+   "clicked": "+",
+   "piece": "arxiv.tex:54150-54178"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 406.58,
+   "y": 636.87,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 112969,
+    "to": 112985,
+    "kind": "math-inline"
+   },
+   "clicked": "4",
+   "piece": "arxiv.tex:112969-112985"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 430.9,
+   "y": 636.87,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 112969,
+    "to": 112985,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:112969-112985"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 450.61,
+   "y": 636.87,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 112969,
+    "to": 112985,
+    "kind": "math-inline"
+   },
+   "clicked": "001",
+   "piece": "arxiv.tex:112969-112985"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 393.79,
+   "y": 696.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 94882,
+    "to": 94887,
+    "kind": "math-inline"
+   },
+   "clicked": "q",
+   "piece": "arxiv.tex:94882-94887"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 412.51,
+   "y": 696.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 94882,
+    "to": 94887,
+    "kind": "math-inline"
+   },
+   "clicked": "u",
+   "piece": "arxiv.tex:94882-94887"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 347.72,
+   "y": 463.76,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 89185,
+    "to": 89247,
+    "kind": "math-inline"
+   },
+   "clicked": "ℓ",
+   "piece": "arxiv.tex:89185-89247"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 397.81,
+   "y": 460.27,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 89185,
+    "to": 89247,
+    "kind": "math-inline"
+   },
+   "clicked": "i",
+   "piece": "arxiv.tex:89185-89247"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 224.9,
+   "y": 336.99,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 93411,
+    "to": 93414,
+    "kind": "math-inline"
+   },
+   "clicked": "r",
+   "piece": "arxiv.tex:93411-93414"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 261.74,
+   "y": 509.54,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65286,
+    "to": 65300,
+    "kind": "math-inline"
+   },
+   "clicked": "64",
+   "piece": "arxiv.tex:65286-65300"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 283.76,
+   "y": 509.54,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65286,
+    "to": 65300,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:65286-65300"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 218.74,
+   "y": 429.5,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114679,
+    "to": 114687,
+    "kind": "math-inline"
+   },
+   "clicked": "z",
+   "piece": "arxiv.tex:114679-114687"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 226.32,
+   "y": 432.41,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114679,
+    "to": 114687,
+    "kind": "math-inline"
+   },
+   "clicked": "nlin",
+   "piece": "arxiv.tex:114679-114687"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 145.37,
+   "y": 653.25,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 56741,
+    "to": 56766,
+    "kind": "math-inline"
+   },
+   "clicked": "z",
+   "piece": "arxiv.tex:56741-56766"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 155.21,
+   "y": 655.97,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 56741,
+    "to": 56766,
+    "kind": "math-inline"
+   },
+   "clicked": "nlin",
+   "piece": "arxiv.tex:56741-56766"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 149.64,
+   "y": 649.89,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 56741,
+    "to": 56766,
+    "kind": "math-inline"
+   },
+   "clicked": "t",
+   "piece": "arxiv.tex:56741-56766"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 540.47,
+   "y": 341.24,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 38980,
+    "to": 38989,
+    "kind": "math-inline"
+   },
+   "clicked": "a",
+   "piece": "arxiv.tex:38980-38989"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 545.13,
+   "y": 338.85,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 38980,
+    "to": 38989,
+    "kind": "math-inline"
+   },
+   "clicked": "t",
+   "piece": "arxiv.tex:38980-38989"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 349.98,
+   "y": 590.61,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113351,
+    "to": 113360,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:113351-113360"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 353.56,
+   "y": 590.61,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113351,
+    "to": 113360,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:113351-113360"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 366.36,
+   "y": 590.61,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113351,
+    "to": 113360,
+    "kind": "math-inline"
+   },
+   "clicked": "15005",
+   "piece": "arxiv.tex:113351-113360"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 218.74,
+   "y": 475.75,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114284,
+    "to": 114292,
+    "kind": "math-inline"
+   },
+   "clicked": "z",
+   "piece": "arxiv.tex:114284-114292"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 226.32,
+   "y": 478.67,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114284,
+    "to": 114292,
+    "kind": "math-inline"
+   },
+   "clicked": "nlin",
+   "piece": "arxiv.tex:114284-114292"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 270.33,
+   "y": 250.64,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116200,
+    "to": 116216,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:116200-116216"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 294.65,
+   "y": 250.64,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116200,
+    "to": 116216,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:116200-116216"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 522.86,
+   "y": 622.53,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 95394,
+    "to": 95408,
+    "kind": "math-inline"
+   },
+   "clicked": "lin",
+   "piece": "arxiv.tex:95394-95408"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 218.74,
+   "y": 383.24,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115073,
+    "to": 115081,
+    "kind": "math-inline"
+   },
+   "clicked": "z",
+   "piece": "arxiv.tex:115073-115081"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 226.32,
+   "y": 386.15,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115073,
+    "to": 115081,
+    "kind": "math-inline"
+   },
+   "clicked": "nlin",
+   "piece": "arxiv.tex:115073-115081"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 327.9,
+   "y": 534.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65123,
+    "to": 65137,
+    "kind": "math-inline"
+   },
+   "clicked": "73",
+   "piece": "arxiv.tex:65123-65137"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 349.92,
+   "y": 534.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65123,
+    "to": 65137,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:65123-65137"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 109.35,
+   "y": 303.56,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 81324,
+    "to": 81329,
+    "kind": "math-inline"
+   },
+   "clicked": "X",
+   "piece": "arxiv.tex:81324-81329"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 114.88,
+   "y": 301.17,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 81324,
+    "to": 81329,
+    "kind": "math-inline"
+   },
+   "clicked": "i",
+   "piece": "arxiv.tex:81324-81329"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 482.64,
+   "y": 544.36,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113792,
+    "to": 113801,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:113792-113801"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 486.22,
+   "y": 544.36,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113792,
+    "to": 113801,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:113792-113801"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 499.02,
+   "y": 544.36,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113792,
+    "to": 113801,
+    "kind": "math-inline"
+   },
+   "clicked": "99905",
+   "piece": "arxiv.tex:113792-113801"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 437.18,
+   "y": 167.26,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 97734,
+    "to": 97737,
+    "kind": "math-inline"
+   },
+   "clicked": "g",
+   "piece": "arxiv.tex:97734-97737"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 218.74,
+   "y": 348.16,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115386,
+    "to": 115393,
+    "kind": "math-inline"
+   },
+   "clicked": "z",
+   "piece": "arxiv.tex:115386-115393"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 224.83,
+   "y": 351.07,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115386,
+    "to": 115393,
+    "kind": "math-inline"
+   },
+   "clicked": "lin",
+   "piece": "arxiv.tex:115386-115393"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 346.99,
+   "y": 465.79,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 83285,
+    "to": 83296,
+    "kind": "math-inline"
+   },
+   "clicked": "{−",
+   "piece": "arxiv.tex:83285-83296"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 359.72,
+   "y": 465.79,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 83285,
+    "to": 83296,
+    "kind": "math-inline"
+   },
+   "clicked": ",",
+   "piece": "arxiv.tex:83285-83296"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 202.02,
+   "y": 344.48,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 33243,
+    "to": 33246,
+    "kind": "math-inline"
+   },
+   "clicked": "j",
+   "piece": "arxiv.tex:33243-33246"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 218.74,
+   "y": 228.51,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116356,
+    "to": 116364,
+    "kind": "math-inline"
+   },
+   "clicked": "z",
+   "piece": "arxiv.tex:116356-116364"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 190.46,
+   "y": 91.25,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 107020,
+    "to": 107039,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:107020-107039"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 194.33,
+   "y": 91.25,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 107020,
+    "to": 107039,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:107020-107039"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 406.58,
+   "y": 440.67,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114638,
+    "to": 114654,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:114638-114654"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 430.9,
+   "y": 440.67,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114638,
+    "to": 114654,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:114638-114654"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 267.89,
+   "y": 511.05,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113993,
+    "to": 114018,
+    "kind": "math-inline"
+   },
+   "clicked": "2",
+   "piece": "arxiv.tex:113993-114018"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 294.65,
+   "y": 511.05,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113993,
+    "to": 114018,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:113993-114018"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 316.11,
+   "y": 511.05,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113993,
+    "to": 114018,
+    "kind": "math-inline"
+   },
+   "clicked": "249",
+   "piece": "arxiv.tex:113993-114018"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 349.98,
+   "y": 533.18,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113844,
+    "to": 113853,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:113844-113853"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 353.56,
+   "y": 533.18,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113844,
+    "to": 113853,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:113844-113853"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 366.36,
+   "y": 533.18,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113844,
+    "to": 113853,
+    "kind": "math-inline"
+   },
+   "clicked": "98780",
+   "piece": "arxiv.tex:113844-113853"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 192.3,
+   "y": 653.25,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 91755,
+    "to": 91795,
+    "kind": "math-inline"
+   },
+   "clicked": "∥",
+   "piece": "arxiv.tex:91755-91795"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 222.91,
+   "y": 653.25,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 91755,
+    "to": 91795,
+    "kind": "math-inline"
+   },
+   "clicked": "P",
+   "piece": "arxiv.tex:91755-91795"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 261.24,
+   "y": 653.25,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 91755,
+    "to": 91795,
+    "kind": "math-inline"
+   },
+   "clicked": "ε",
+   "piece": "arxiv.tex:91755-91795"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 233.28,
+   "y": 458.42,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 47315,
+    "to": 47335,
+    "kind": "math-inline"
+   },
+   "clicked": "ϵ",
+   "piece": "arxiv.tex:47315-47335"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 263.13,
+   "y": 461.14,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 47315,
+    "to": 47335,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "arxiv.tex:47315-47335"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 268.23,
+   "y": 461.14,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 47315,
+    "to": 47335,
+    "kind": "math-inline"
+   },
+   "clicked": "4",
+   "piece": "arxiv.tex:47315-47335"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 512.41,
+   "y": 646.44,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 95224,
+    "to": 95237,
+    "kind": "math-inline"
+   },
+   "clicked": "ℓ",
+   "piece": "arxiv.tex:95224-95237"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 524.38,
+   "y": 646.44,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 95224,
+    "to": 95237,
+    "kind": "math-inline"
+   },
+   "clicked": ";",
+   "piece": "arxiv.tex:95224-95237"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 540.94,
+   "y": 646.44,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 95224,
+    "to": 95237,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "arxiv.tex:95224-95237"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 456.52,
+   "y": 534.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65157,
+    "to": 65164,
+    "kind": "math-inline"
+   },
+   "clicked": "42",
+   "piece": "arxiv.tex:65157-65164"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 462.41,
+   "y": 534.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65157,
+    "to": 65164,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:65157-65164"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 468.3,
+   "y": 534.09,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65157,
+    "to": 65164,
+    "kind": "math-inline"
+   },
+   "clicked": "33",
+   "piece": "arxiv.tex:65157-65164"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 270.33,
+   "y": 625.7,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113021,
+    "to": 113037,
+    "kind": "math-inline"
+   },
+   "clicked": "4",
+   "piece": "arxiv.tex:113021-113037"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 294.65,
+   "y": 625.7,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113021,
+    "to": 113037,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:113021-113037"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 408.15,
+   "y": 365.38,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 108427,
+    "to": 108443,
+    "kind": "math-inline"
+   },
+   "clicked": "92",
+   "piece": "arxiv.tex:108427-108443"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 433.5,
+   "y": 365.38,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 108427,
+    "to": 108443,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:108427-108443"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 453.54,
+   "y": 365.38,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 108427,
+    "to": 108443,
+    "kind": "math-inline"
+   },
+   "clicked": "46",
+   "piece": "arxiv.tex:108427-108443"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 252.19,
+   "y": 640.78,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 57608,
+    "to": 57611,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "arxiv.tex:57608-57611"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 256.69,
+   "y": 231.21,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 100688,
+    "to": 100713,
+    "kind": "math-inline"
+   },
+   "clicked": "∆",
+   "piece": "arxiv.tex:100688-100713"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 276.61,
+   "y": 231.21,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 100688,
+    "to": 100713,
+    "kind": "math-inline"
+   },
+   "clicked": "/",
+   "piece": "arxiv.tex:100688-100713"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 482.64,
+   "y": 568.27,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113549,
+    "to": 113558,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:113549-113558"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 486.22,
+   "y": 568.27,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113549,
+    "to": 113558,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:113549-113558"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 499.02,
+   "y": 568.27,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113549,
+    "to": 113558,
+    "kind": "math-inline"
+   },
+   "clicked": "36037",
+   "piece": "arxiv.tex:113549-113558"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 394.06,
+   "y": 521.82,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65230,
+    "to": 65244,
+    "kind": "math-inline"
+   },
+   "clicked": "62",
+   "piece": "arxiv.tex:65230-65244"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 416.08,
+   "y": 521.82,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65230,
+    "to": 65244,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:65230-65244"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 433.48,
+   "y": 521.82,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 65230,
+    "to": 65244,
+    "kind": "math-inline"
+   },
+   "clicked": "03",
+   "piece": "arxiv.tex:65230-65244"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 495.84,
+   "y": 665.65,
+   "expected": {
+    "file": "algo1.tex",
+    "from": 516,
+    "to": 530,
+    "kind": "math-inline"
+   },
+   "clicked": "i",
+   "piece": "algo1.tex:516-530"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 507.14,
+   "y": 665.65,
+   "expected": {
+    "file": "algo1.tex",
+    "from": 516,
+    "to": 530,
+    "kind": "math-inline"
+   },
+   "clicked": "= 1",
+   "piece": "algo1.tex:516-530"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 482.64,
+   "y": 405.59,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114968,
+    "to": 114977,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:114968-114977"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 486.22,
+   "y": 405.59,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114968,
+    "to": 114977,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:114968-114977"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 125.66,
+   "y": 324,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 93444,
+    "to": 93460,
+    "kind": "math-inline"
+   },
+   "clicked": "e",
+   "piece": "arxiv.tex:93444-93460"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 133.28,
+   "y": 326.72,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 93444,
+    "to": 93460,
+    "kind": "math-inline"
+   },
+   "clicked": "αZ",
+   "piece": "arxiv.tex:93444-93460"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 177.43,
+   "y": 457.68,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 92870,
+    "to": 92919,
+    "kind": "math-inline"
+   },
+   "clicked": "r",
+   "piece": "arxiv.tex:92870-92919"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 228.17,
+   "y": 457.68,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 92870,
+    "to": 92919,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "arxiv.tex:92870-92919"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 254.65,
+   "y": 455.29,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 92870,
+    "to": 92919,
+    "kind": "math-inline"
+   },
+   "clicked": "lin",
+   "piece": "arxiv.tex:92870-92919"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 488.99,
+   "y": 299.01,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 108827,
+    "to": 108843,
+    "kind": "math-inline"
+   },
+   "clicked": "30",
+   "piece": "arxiv.tex:108827-108843"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 511.01,
+   "y": 299.01,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 108827,
+    "to": 108843,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:108827-108843"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 406.58,
+   "y": 533.18,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113856,
+    "to": 113872,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:113856-113872"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 430.9,
+   "y": 533.18,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113856,
+    "to": 113872,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:113856-113872"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 450.61,
+   "y": 533.18,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113856,
+    "to": 113872,
+    "kind": "math-inline"
+   },
+   "clicked": "108",
+   "piece": "arxiv.tex:113856-113872"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 324.01,
+   "y": 107.9,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 56161,
+    "to": 56164,
+    "kind": "math-inline"
+   },
+   "clicked": "s",
+   "piece": "arxiv.tex:56161-56164"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 526.92,
+   "y": 588.94,
+   "expected": {
+    "file": "algo1.tex",
+    "from": 1143,
+    "to": 1164,
+    "kind": "math-inline"
+   },
+   "clicked": "L",
+   "piece": "algo1.tex:1143-1164"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 541.48,
+   "y": 587.04,
+   "expected": {
+    "file": "algo1.tex",
+    "from": 1143,
+    "to": 1164,
+    "kind": "math-inline"
+   },
+   "clicked": "LinReg",
+   "piece": "algo1.tex:1143-1164"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 161.74,
+   "y": 136.19,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 82172,
+    "to": 82183,
+    "kind": "math-inline"
+   },
+   "clicked": "ℓ",
+   "piece": "arxiv.tex:82172-82183"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 173.72,
+   "y": 136.19,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 82172,
+    "to": 82183,
+    "kind": "math-inline"
+   },
+   "clicked": ";",
+   "piece": "arxiv.tex:82172-82183"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 187.73,
+   "y": 136.19,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 82172,
+    "to": 82183,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "arxiv.tex:82172-82183"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 104.99,
+   "y": 400.01,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 86254,
+    "to": 86265,
+    "kind": "math-inline"
+   },
+   "clicked": "3",
+   "piece": "arxiv.tex:86254-86265"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 118.82,
+   "y": 397.62,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 86254,
+    "to": 86265,
+    "kind": "math-inline"
+   },
+   "clicked": "ℓ",
+   "piece": "arxiv.tex:86254-86265"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 127.2,
+   "y": 400.01,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 86254,
+    "to": 86265,
+    "kind": "math-inline"
+   },
+   "clicked": "/N",
+   "piece": "arxiv.tex:86254-86265"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 369.2,
+   "y": 665.65,
+   "expected": {
+    "file": "algo1.tex",
+    "from": 432,
+    "to": 444,
+    "kind": "math-inline"
+   },
+   "clicked": "θ",
+   "piece": "algo1.tex:432-444"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 480.9,
+   "y": 557.31,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113660,
+    "to": 113678,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:113660-113678"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 484.83,
+   "y": 557.31,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113660,
+    "to": 113678,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:113660-113678"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 499.37,
+   "y": 557.31,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 113660,
+    "to": 113678,
+    "kind": "math-inline"
+   },
+   "clicked": "39502",
+   "piece": "arxiv.tex:113660-113678"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 100.09,
+   "y": 107.9,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 87692,
+    "to": 87706,
+    "kind": "math-inline"
+   },
+   "clicked": "J",
+   "piece": "arxiv.tex:87692-87706"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 105.29,
+   "y": 105.51,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 87692,
+    "to": 87706,
+    "kind": "math-inline"
+   },
+   "clicked": "q",
+   "piece": "arxiv.tex:87692-87706"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 497.67,
+   "y": 341.7,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 83833,
+    "to": 83839,
+    "kind": "math-inline"
+   },
+   "clicked": "b",
+   "piece": "arxiv.tex:83833-83839"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 521.12,
+   "y": 341.7,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 83833,
+    "to": 83839,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "arxiv.tex:83833-83839"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 527.48,
+   "y": 341.7,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 83833,
+    "to": 83839,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "arxiv.tex:83833-83839"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 208.81,
+   "y": 143.76,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 87516,
+    "to": 87545,
+    "kind": "math-inline"
+   },
+   "clicked": "b",
+   "piece": "arxiv.tex:87516-87545"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 212.4,
+   "y": 141.37,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 87516,
+    "to": 87545,
+    "kind": "math-inline"
+   },
+   "clicked": "q",
+   "piece": "arxiv.tex:87516-87545"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 406.58,
+   "y": 250.64,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116231,
+    "to": 116247,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:116231-116247"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 430.9,
+   "y": 250.64,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116231,
+    "to": 116247,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:116231-116247"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 450.61,
+   "y": 250.64,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116231,
+    "to": 116247,
+    "kind": "math-inline"
+   },
+   "clicked": "003",
+   "piece": "arxiv.tex:116231-116247"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 331.85,
+   "y": 117.86,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 31967,
+    "to": 32016,
+    "kind": "math-inline"
+   },
+   "clicked": "b",
+   "piece": "arxiv.tex:31967-32016"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 363.81,
+   "y": 117.72,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 31967,
+    "to": 32016,
+    "kind": "math-inline"
+   },
+   "clicked": "f",
+   "piece": "arxiv.tex:31967-32016"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 385.05,
+   "y": 117.72,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 31967,
+    "to": 32016,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "arxiv.tex:31967-32016"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 224.8,
+   "y": 247.8,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 48639,
+    "to": 48692,
+    "kind": "math-inline"
+   },
+   "clicked": "L",
+   "piece": "arxiv.tex:48639-48692"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 262.17,
+   "y": 247.8,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 48639,
+    "to": 48692,
+    "kind": "math-inline"
+   },
+   "clicked": "z",
+   "piece": "arxiv.tex:48639-48692"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 281.1,
+   "y": 247.8,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 48639,
+    "to": 48692,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "arxiv.tex:48639-48692"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 244.43,
+   "y": 538.86,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 85479,
+    "to": 85515,
+    "kind": "math-inline"
+   },
+   "clicked": "E",
+   "piece": "arxiv.tex:85479-85515"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 257.65,
+   "y": 541.46,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 85479,
+    "to": 85515,
+    "kind": "math-inline"
+   },
+   "clicked": "b",
+   "piece": "arxiv.tex:85479-85515"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 263.6,
+   "y": 536.47,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 85479,
+    "to": 85515,
+    "kind": "math-inline"
+   },
+   "clicked": "q",
+   "piece": "arxiv.tex:85479-85515"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 406.58,
+   "y": 486.93,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114243,
+    "to": 114259,
+    "kind": "math-inline"
+   },
+   "clicked": "2",
+   "piece": "arxiv.tex:114243-114259"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 430.9,
+   "y": 486.93,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114243,
+    "to": 114259,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:114243-114259"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 450.61,
+   "y": 486.93,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 114243,
+    "to": 114259,
+    "kind": "math-inline"
+   },
+   "clicked": "004",
+   "piece": "arxiv.tex:114243-114259"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 347.67,
+   "y": 279.77,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116002,
+    "to": 116012,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "arxiv.tex:116002-116012"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 357.14,
+   "y": 279.77,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116002,
+    "to": 116012,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:116002-116012"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 369.94,
+   "y": 279.77,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 116002,
+    "to": 116012,
+    "kind": "math-inline"
+   },
+   "clicked": "03633",
+   "piece": "arxiv.tex:116002-116012"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 406.58,
+   "y": 359.33,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115345,
+    "to": 115361,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "arxiv.tex:115345-115361"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 430.9,
+   "y": 359.33,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115345,
+    "to": 115361,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:115345-115361"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 450.61,
+   "y": 359.33,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115345,
+    "to": 115361,
+    "kind": "math-inline"
+   },
+   "clicked": "027",
+   "piece": "arxiv.tex:115345-115361"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 411.13,
+   "y": 335.83,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 108614,
+    "to": 108629,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "arxiv.tex:108614-108629"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 430.85,
+   "y": 335.83,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 108614,
+    "to": 108629,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:108614-108629"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 448.25,
+   "y": 335.83,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 108614,
+    "to": 108629,
+    "kind": "math-inline"
+   },
+   "clicked": "15",
+   "piece": "arxiv.tex:108614-108629"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 360.92,
+   "y": 153.58,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 31733,
+    "to": 31742,
+    "kind": "math-inline"
+   },
+   "clicked": "o",
+   "piece": "arxiv.tex:31733-31742"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 365.34,
+   "y": 151.19,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 31733,
+    "to": 31742,
+    "kind": "math-inline"
+   },
+   "clicked": "t",
+   "piece": "arxiv.tex:31733-31742"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 140.41,
+   "y": 457.36,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 58626,
+    "to": 58640,
+    "kind": "math-inline"
+   },
+   "clicked": "q",
+   "piece": "arxiv.tex:58626-58640"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 169.92,
+   "y": 457.36,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 58626,
+    "to": 58640,
+    "kind": "math-inline"
+   },
+   "clicked": "s, u",
+   "piece": "arxiv.tex:58626-58640"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 179.81,
+   "y": 457.36,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 58626,
+    "to": 58640,
+    "kind": "math-inline"
+   },
+   "clicked": "}",
+   "piece": "arxiv.tex:58626-58640"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 266.05,
+   "y": 240.7,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 93853,
+    "to": 93856,
+    "kind": "math-inline"
+   },
+   "clicked": "Z",
+   "piece": "arxiv.tex:93853-93856"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 270.33,
+   "y": 290.73,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115898,
+    "to": 115914,
+    "kind": "math-inline"
+   },
+   "clicked": "3",
+   "piece": "arxiv.tex:115898-115914"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 294.65,
+   "y": 290.73,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115898,
+    "to": 115914,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "arxiv.tex:115898-115914"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 15,
+   "x": 314.36,
+   "y": 290.73,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 115898,
+    "to": 115914,
+    "kind": "math-inline"
+   },
+   "clicked": "004",
+   "piece": "arxiv.tex:115898-115914"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 218.62,
+   "y": 415.42,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 32750,
+    "to": 32876,
+    "kind": "math-display"
+   },
+   "clicked": "(",
+   "piece": "arxiv.tex:32750-32876"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 231.76,
+   "y": 415.42,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 32750,
+    "to": 32876,
+    "kind": "math-display"
+   },
+   "clicked": ",",
+   "piece": "arxiv.tex:32750-32876"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 446.15,
+   "y": 314.41,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 38991,
+    "to": 39257,
+    "kind": "math-display"
+   },
+   "clicked": "X",
+   "piece": "arxiv.tex:38991-39257"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 454.76,
+   "y": 298.07,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 38991,
+    "to": 39257,
+    "kind": "math-display"
+   },
+   "clicked": "i",
+   "piece": "arxiv.tex:38991-39257"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 450.99,
+   "y": 326.74,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 38991,
+    "to": 39257,
+    "kind": "math-display"
+   },
+   "clicked": "lin",
+   "piece": "arxiv.tex:38991-39257"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 219.25,
+   "y": 501.34,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 46908,
+    "to": 47189,
+    "kind": "math-display"
+   },
+   "clicked": "lin",
+   "piece": "arxiv.tex:46908-47189"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 102.71,
+   "y": 499.36,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 46908,
+    "to": 47189,
+    "kind": "math-display"
+   },
+   "clicked": "(",
+   "piece": "arxiv.tex:46908-47189"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 246.93,
+   "y": 513.41,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 46908,
+    "to": 47189,
+    "kind": "math-display"
+   },
+   "clicked": "\u0015",
+   "piece": "arxiv.tex:46908-47189"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 71.13,
+   "y": 270.57,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 48298,
+    "to": 48602,
+    "kind": "math-display"
+   },
+   "clicked": "L",
+   "piece": "arxiv.tex:48298-48602"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 114.28,
+   "y": 273.78,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 48298,
+    "to": 48602,
+    "kind": "math-display"
+   },
+   "clicked": "lin",
+   "piece": "arxiv.tex:48298-48602"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 153.13,
+   "y": 163.76,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 48985,
+    "to": 49246,
+    "kind": "math-display"
+   },
+   "clicked": "LinReg",
+   "piece": "arxiv.tex:48985-49246"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 257.88,
+   "y": 169.37,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 48985,
+    "to": 49246,
+    "kind": "math-display"
+   },
+   "clicked": "nlin",
+   "piece": "arxiv.tex:48985-49246"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 496.67,
+   "y": 277.57,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 55220,
+    "to": 55505,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "arxiv.tex:55220-55505"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 505.53,
+   "y": 277.57,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 55220,
+    "to": 55505,
+    "kind": "math-display"
+   },
+   "clicked": "z",
+   "piece": "arxiv.tex:55220-55505"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 247.25,
+   "y": 421.12,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 58729,
+    "to": 58903,
+    "kind": "math-display"
+   },
+   "clicked": "/δ",
+   "piece": "arxiv.tex:58729-58903"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 125.52,
+   "y": 225.58,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 59614,
+    "to": 59985,
+    "kind": "math-display"
+   },
+   "clicked": "2",
+   "piece": "arxiv.tex:59614-59985"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 198.83,
+   "y": 248.18,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 59614,
+    "to": 59985,
+    "kind": "math-display"
+   },
+   "clicked": "p",
+   "piece": "arxiv.tex:59614-59985"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 258.77,
+   "y": 246.46,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 59614,
+    "to": 59985,
+    "kind": "math-display"
+   },
+   "clicked": "\u0013",
+   "piece": "arxiv.tex:59614-59985"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 542.75,
+   "y": 681.81,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 60817,
+    "to": 61094,
+    "kind": "math-display"
+   },
+   "clicked": "\u0001",
+   "piece": "arxiv.tex:60817-61094"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 390.7,
+   "y": 673.74,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 60817,
+    "to": 61094,
+    "kind": "math-display"
+   },
+   "clicked": "(",
+   "piece": "arxiv.tex:60817-61094"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 476.15,
+   "y": 663.36,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 82339,
+    "to": 82492,
+    "kind": "math-display"
+   },
+   "clicked": "i",
+   "piece": "arxiv.tex:82339-82492"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 423.52,
+   "y": 691.54,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 82339,
+    "to": 82492,
+    "kind": "math-display"
+   },
+   "clicked": "E",
+   "piece": "arxiv.tex:82339-82492"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 425.94,
+   "y": 672.49,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 82339,
+    "to": 82492,
+    "kind": "math-display"
+   },
+   "clicked": "1",
+   "piece": "arxiv.tex:82339-82492"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 496.89,
+   "y": 508.27,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 83030,
+    "to": 83207,
+    "kind": "math-display"
+   },
+   "clicked": ")",
+   "piece": "arxiv.tex:83030-83207"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 500.21,
+   "y": 508.27,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 83030,
+    "to": 83207,
+    "kind": "math-display"
+   },
+   "clicked": ",",
+   "piece": "arxiv.tex:83030-83207"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 500.28,
+   "y": 390.92,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 83640,
+    "to": 83734,
+    "kind": "math-display"
+   },
+   "clicked": "\u0001",
+   "piece": "arxiv.tex:83640-83734"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 404.73,
+   "y": 382.85,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 83640,
+    "to": 83734,
+    "kind": "math-display"
+   },
+   "clicked": ") = sup",
+   "piece": "arxiv.tex:83640-83734"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 121.87,
+   "y": 372.44,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 86324,
+    "to": 86419,
+    "kind": "math-display"
+   },
+   "clicked": ")",
+   "piece": "arxiv.tex:86324-86419"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 142.97,
+   "y": 380.51,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 86324,
+    "to": 86419,
+    "kind": "math-display"
+   },
+   "clicked": "\u0001",
+   "piece": "arxiv.tex:86324-86419"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 152.95,
+   "y": 248.3,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 86875,
+    "to": 86977,
+    "kind": "math-display"
+   },
+   "clicked": "b",
+   "piece": "arxiv.tex:86875-86977"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 164.05,
+   "y": 245.78,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 86875,
+    "to": 86977,
+    "kind": "math-display"
+   },
+   "clicked": "(",
+   "piece": "arxiv.tex:86875-86977"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 385.62,
+   "y": 390.17,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 89559,
+    "to": 89668,
+    "kind": "math-display"
+   },
+   "clicked": "\u0000",
+   "piece": "arxiv.tex:89559-89668"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 422.01,
+   "y": 382.1,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 89559,
+    "to": 89668,
+    "kind": "math-display"
+   },
+   "clicked": "ℓ",
+   "piece": "arxiv.tex:89559-89668"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 214.21,
+   "y": 161.56,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 94194,
+    "to": 94304,
+    "kind": "math-display"
+   },
+   "clicked": "C",
+   "piece": "arxiv.tex:94194-94304"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 240.96,
+   "y": 161.56,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 94194,
+    "to": 94304,
+    "kind": "math-display"
+   },
+   "clicked": ".",
+   "piece": "arxiv.tex:94194-94304"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 440.37,
+   "y": 243.49,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 97348,
+    "to": 97481,
+    "kind": "math-display"
+   },
+   "clicked": "+",
+   "piece": "arxiv.tex:97348-97481"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 513.11,
+   "y": 225.78,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 97348,
+    "to": 97481,
+    "kind": "math-display"
+   },
+   "clicked": "I.",
+   "piece": "arxiv.tex:97348-97481"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 461.66,
+   "y": 236.45,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 97348,
+    "to": 97481,
+    "kind": "math-display"
+   },
+   "clicked": "i",
+   "piece": "arxiv.tex:97348-97481"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 170.86,
+   "y": 658.04,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 98055,
+    "to": 98362,
+    "kind": "math-display"
+   },
+   "clicked": "kβ",
+   "piece": "arxiv.tex:98055-98362"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 196.01,
+   "y": 691.16,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 98055,
+    "to": 98362,
+    "kind": "math-display"
+   },
+   "clicked": "X",
+   "piece": "arxiv.tex:98055-98362"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 168.09,
+   "y": 674.86,
+   "expected": {
+    "file": "arxiv.tex",
+    "from": 98055,
+    "to": 98362,
+    "kind": "math-display"
+   },
+   "clicked": "N",
+   "piece": "arxiv.tex:98055-98362"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 288.94,
+   "y": 270.77,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(7)"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 547.69,
+   "y": 313.24,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(3)"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 286.45,
+   "y": 242.17,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(11)"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 288.94,
+   "y": 166.36,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(8)"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 288.94,
+   "y": 499.37,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(5)"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 286.45,
+   "y": 414.39,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(10)"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 4,
+   "x": 547.69,
+   "y": 277.58,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(9)"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 545.2,
+   "y": 658.28,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(12)"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 288.94,
+   "y": 415.44,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(2)"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 65.97,
+   "y": 207,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[27]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 16,
+   "x": 68.21,
+   "y": 166.11,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[2]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 65.97,
+   "y": 476.99,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[20]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 16,
+   "x": 326.96,
+   "y": 387.33,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[9]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 65.97,
+   "y": 96.42,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[28]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 65.97,
+   "y": 588.57,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[18]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 65.97,
+   "y": 633.4,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[17]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 16,
+   "x": 324.72,
+   "y": 186.08,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[13]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 16,
+   "x": 326.96,
+   "y": 443.12,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[8]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 65.97,
+   "y": 712.11,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[15]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 324.72,
+   "y": 421.2,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[34]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 65.97,
+   "y": 364.41,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[23]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 65.97,
+   "y": 543.74,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[19]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 324.72,
+   "y": 466.03,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[33]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 65.97,
+   "y": 285.71,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[25]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 16,
+   "x": 326.96,
+   "y": 532.78,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[6]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 65.97,
+   "y": 251.83,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[26]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 324.72,
+   "y": 219.95,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[38]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 65.97,
+   "y": 409.24,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[22]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 17,
+   "x": 324.72,
+   "y": 599.53,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[31]"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 14,
+   "x": 306,
+   "y": 53.41,
+   "expected": {
+    "refused": true,
+    "why": "page number"
+   },
+   "clicked": "14"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 306,
+   "y": 53.41,
+   "expected": {
+    "refused": true,
+    "why": "page number"
+   },
+   "clicked": "3"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 306,
+   "y": 53.41,
+   "expected": {
+    "refused": true,
+    "why": "page number"
+   },
+   "clicked": "6"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 2,
+   "x": 306,
+   "y": 53.41,
+   "expected": {
+    "refused": true,
+    "why": "page number"
+   },
+   "clicked": "2"
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 13,
+   "x": 67.63,
+   "y": 370.85,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "B.2."
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 12,
+   "x": 326.38,
+   "y": 633.97,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "B.1."
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 11,
+   "x": 326.69,
+   "y": 712.67,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "A.3."
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 10,
+   "x": 326.69,
+   "y": 712.67,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "A.2."
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 9,
+   "x": 64.31,
+   "y": 454.88,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "A."
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 7,
+   "x": 325.47,
+   "y": 125.04,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "6.3."
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 3,
+   "x": 87.53,
+   "y": 525.92,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Figure 1."
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 83.87,
+   "y": 714.4,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Table 1."
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 83.58,
+   "y": 587.14,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Table 2."
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 6,
+   "x": 342.26,
+   "y": 462.86,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Table 3."
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 8,
+   "x": 88.04,
+   "y": 613.3,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Figure 4."
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 8,
+   "x": 88.28,
+   "y": 466.38,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Figure 5."
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 7,
+   "x": 84.3,
+   "y": 714.4,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Table 5."
+  },
+  {
+   "paper": "lind-jepa",
+   "page": 5,
+   "x": 102.04,
+   "y": 480.68,
+   "expected": {
+    "refused": true,
+    "why": "theorem-like number"
+   },
+   "clicked": "Theorem 1"
+  }
+ ]
+}

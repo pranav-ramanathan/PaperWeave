@@ -1,0 +1,24 @@
+\begin{table*}[t]
+\caption{Downstream utility (TSTR balanced accuracy). Stars: two-sided test over releases, $^{*}p<0.05$, $^{**}p<0.01$, $^{***}p<0.001$.}
+\label{tab:app-tstr}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrr}
+\toprule
+Generator & Trained on synthetic & Synthetic $-$ public sample & Synthetic $-$ real context \\
+\midrule
+Llama-3.3-70B\textsuperscript{\dag} & 0.381 & $-$0.103$^{***}$ [$-$0.114, $-$0.093] & $-$0.096$^{***}$ [$-$0.106, $-$0.085] \\
+GPT-4o-mini\textsuperscript{\dag} & 0.320 & $-$0.149$^{***}$ [$-$0.161, $-$0.137] & $-$0.142$^{***}$ [$-$0.154, $-$0.130] \\
+TabPFN-v2\textsuperscript{\dag} & 0.378 & $-$0.092$^{***}$ [$-$0.100, $-$0.083] & $-$0.083$^{***}$ [$-$0.091, $-$0.076] \\
+Gemma-4-E4B & 0.410 & $-$0.064$^{***}$ [$-$0.073, $-$0.055] & $-$0.057$^{***}$ [$-$0.066, $-$0.049] \\
+Qwen3.6-27B & 0.407 & $-$0.063$^{***}$ [$-$0.072, $-$0.054] & $-$0.055$^{***}$ [$-$0.063, $-$0.047] \\
+Gemma-4-31B & 0.432 & $-$0.038$^{***}$ [$-$0.045, $-$0.030] & $-$0.030$^{***}$ [$-$0.036, $-$0.023] \\
+OLMo-3.1-32B & 0.365 & $-$0.114$^{***}$ [$-$0.127, $-$0.101] & $-$0.107$^{***}$ [$-$0.120, $-$0.095] \\
+gpt-oss-120b & 0.391 & $-$0.081$^{***}$ [$-$0.091, $-$0.070] & $-$0.072$^{***}$ [$-$0.082, $-$0.062] \\
+Llama-4-Scout & 0.383 & $-$0.089$^{***}$ [$-$0.100, $-$0.078] & $-$0.081$^{***}$ [$-$0.092, $-$0.071] \\
+Real context rows & 0.462 &  &  \\
+Public sample & 0.470 &  &  \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}

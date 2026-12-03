@@ -1,0 +1,7070 @@
+{
+  "command": [
+    "node",
+    "scripts/pdf-edit/eval.ts"
+  ],
+  "papers": [
+    {
+      "paper": "article-basic",
+      "builds": {
+        "unmarked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 131.706708,
+            "latexmk": 1043.774208,
+            "synctexParse": 2.1532920000001923,
+            "pdfjsTextExtraction": 207.81520799999998
+          }
+        },
+        "marked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 119.14579200000003,
+            "latexmk": 1360.2043330000001,
+            "synctexParse": 1.6159999999999854,
+            "pdfjsTextExtraction": 15.454541999999947
+          }
+        }
+      },
+      "perKind": {
+        "math": {
+          "total": 8,
+          "correct": 6,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0.75,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.40927543031016883,
+            "upper": 0.9285207872478909
+          },
+          "exact": {
+            "total": 8,
+            "correct": 6,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.40927543031016883,
+              "upper": 0.9285207872478909
+            }
+          },
+          "samePiece": {
+            "total": 8,
+            "correct": 6,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.40927543031016883,
+              "upper": 0.9285207872478909
+            }
+          }
+        },
+        "display": {
+          "total": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5101091635454027,
+            "upper": 1
+          },
+          "exact": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          }
+        },
+        "cite": {
+          "total": 5,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0.6,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.2307242812760128,
+            "upper": 0.882379225767352
+          },
+          "exact": {
+            "total": 5,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.6,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.2307242812760128,
+              "upper": 0.882379225767352
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.6,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.2307242812760128,
+              "upper": 0.882379225767352
+            }
+          }
+        },
+        "ref": {
+          "total": 8,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 5,
+          "correctRate": 0.375,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.13684428582359742,
+            "upper": 0.6942576053973727
+          },
+          "exact": {
+            "total": 8,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0.375,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.13684428582359742,
+              "upper": 0.6942576053973727
+            }
+          },
+          "samePiece": {
+            "total": 8,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0.375,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.13684428582359742,
+              "upper": 0.6942576053973727
+            }
+          }
+        },
+        "heading": {
+          "total": 7,
+          "correct": 0,
+          "wrong": 2,
+          "refused": 5,
+          "correctRate": 0,
+          "wrongRate": 0.2857142857142857,
+          "wilson95": {
+            "lower": 5.551115123125783e-17,
+            "upper": 0.35433043506668743
+          },
+          "exact": {
+            "total": 7,
+            "correct": 0,
+            "wrong": 2,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0.2857142857142857,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.35433043506668743
+            }
+          },
+          "samePiece": {
+            "total": 7,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0.2857142857142857,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.08221892400405678,
+              "upper": 0.6410655481673808
+            }
+          }
+        },
+        "caption": {
+          "total": 3,
+          "correct": 1,
+          "wrong": 2,
+          "refused": 0,
+          "correctRate": 0.3333333333333333,
+          "wrongRate": 0.6666666666666666,
+          "wilson95": {
+            "lower": 0.06149194472039621,
+            "upper": 0.7923403991979522
+          },
+          "exact": {
+            "total": 3,
+            "correct": 1,
+            "wrong": 2,
+            "refused": 0,
+            "correctRate": 0.3333333333333333,
+            "wrongRate": 0.6666666666666666,
+            "wilson95": {
+              "lower": 0.06149194472039621,
+              "upper": 0.7923403991979522
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          }
+        },
+        "sentence": {
+          "total": 35,
+          "correct": 15,
+          "wrong": 14,
+          "refused": 6,
+          "correctRate": 0.42857142857142855,
+          "wrongRate": 0.4,
+          "wilson95": {
+            "lower": 0.2798456817718068,
+            "upper": 0.5914258885602508
+          },
+          "exact": {
+            "total": 35,
+            "correct": 15,
+            "wrong": 14,
+            "refused": 6,
+            "correctRate": 0.42857142857142855,
+            "wrongRate": 0.4,
+            "wilson95": {
+              "lower": 0.2798456817718068,
+              "upper": 0.5914258885602508
+            }
+          },
+          "samePiece": {
+            "total": 35,
+            "correct": 15,
+            "wrong": 14,
+            "refused": 6,
+            "correctRate": 0.42857142857142855,
+            "wrongRate": 0.4,
+            "wilson95": {
+              "lower": 0.2798456817718068,
+              "upper": 0.5914258885602508
+            }
+          }
+        },
+        "refusal": {
+          "total": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5655175352168251,
+            "upper": 1
+          },
+          "exact": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "markerCounts": {
+        "math": {
+          "total": 4,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0.5,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.15003898915214947,
+            "upper": 0.8499610108478506
+          },
+          "exact": {
+            "total": 4,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.5,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.15003898915214947,
+              "upper": 0.8499610108478506
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.5,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.15003898915214947,
+              "upper": 0.8499610108478506
+            }
+          }
+        },
+        "display": {
+          "total": 1,
+          "correct": 1,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.20654931437723745,
+            "upper": 1
+          },
+          "exact": {
+            "total": 1,
+            "correct": 1,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.20654931437723745,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 1,
+            "correct": 1,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.20654931437723745,
+              "upper": 1
+            }
+          }
+        },
+        "cite": {
+          "total": 2,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.6576197724933469
+          },
+          "exact": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "samePiece": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          }
+        },
+        "ref": {
+          "total": 4,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 4,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.4898908364545973
+          },
+          "exact": {
+            "total": 4,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 4,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.4898908364545973
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 4,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.4898908364545973
+            }
+          }
+        },
+        "heading": {
+          "total": 5,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 5,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.43448246478317476
+          },
+          "exact": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          }
+        },
+        "caption": {
+          "total": 1,
+          "correct": 1,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.20654931437723745,
+            "upper": 1
+          },
+          "exact": {
+            "total": 1,
+            "correct": 1,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.20654931437723745,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 1,
+            "correct": 1,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.20654931437723745,
+              "upper": 1
+            }
+          }
+        },
+        "sentence": {
+          "total": 23,
+          "correct": 6,
+          "wrong": 11,
+          "refused": 6,
+          "correctRate": 0.2608695652173913,
+          "wrongRate": 0.4782608695652174,
+          "wilson95": {
+            "lower": 0.12548616044986347,
+            "upper": 0.4647000483742537
+          },
+          "exact": {
+            "total": 23,
+            "correct": 6,
+            "wrong": 11,
+            "refused": 6,
+            "correctRate": 0.2608695652173913,
+            "wrongRate": 0.4782608695652174,
+            "wilson95": {
+              "lower": 0.12548616044986347,
+              "upper": 0.4647000483742537
+            }
+          },
+          "samePiece": {
+            "total": 23,
+            "correct": 6,
+            "wrong": 11,
+            "refused": 6,
+            "correctRate": 0.2608695652173913,
+            "wrongRate": 0.4782608695652174,
+            "wilson95": {
+              "lower": 0.12548616044986347,
+              "upper": 0.4647000483742537
+            }
+          }
+        },
+        "refusal": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        }
+      },
+      "labelCounts": {
+        "math": {
+          "total": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5101091635454027,
+            "upper": 1
+          },
+          "exact": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          }
+        },
+        "display": {
+          "total": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.4385029682449546,
+            "upper": 1
+          },
+          "exact": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          }
+        },
+        "cite": {
+          "total": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.4385029682449546,
+            "upper": 1
+          },
+          "exact": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          }
+        },
+        "ref": {
+          "total": 4,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0.75,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.30064184258240184,
+            "upper": 0.9544127391902995
+          },
+          "exact": {
+            "total": 4,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            }
+          }
+        },
+        "heading": {
+          "total": 2,
+          "correct": 0,
+          "wrong": 2,
+          "refused": 0,
+          "correctRate": 0,
+          "wrongRate": 1,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.6576197724933469
+          },
+          "exact": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 2,
+            "refused": 0,
+            "correctRate": 0,
+            "wrongRate": 1,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "samePiece": {
+            "total": 2,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            }
+          }
+        },
+        "caption": {
+          "total": 2,
+          "correct": 0,
+          "wrong": 2,
+          "refused": 0,
+          "correctRate": 0,
+          "wrongRate": 1,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.6576197724933469
+          },
+          "exact": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 2,
+            "refused": 0,
+            "correctRate": 0,
+            "wrongRate": 1,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "samePiece": {
+            "total": 2,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            }
+          }
+        },
+        "sentence": {
+          "total": 12,
+          "correct": 9,
+          "wrong": 3,
+          "refused": 0,
+          "correctRate": 0.75,
+          "wrongRate": 0.25,
+          "wilson95": {
+            "lower": 0.46769466506643426,
+            "upper": 0.9110583316059453
+          },
+          "exact": {
+            "total": 12,
+            "correct": 9,
+            "wrong": 3,
+            "refused": 0,
+            "correctRate": 0.75,
+            "wrongRate": 0.25,
+            "wilson95": {
+              "lower": 0.46769466506643426,
+              "upper": 0.9110583316059453
+            }
+          },
+          "samePiece": {
+            "total": 12,
+            "correct": 9,
+            "wrong": 3,
+            "refused": 0,
+            "correctRate": 0.75,
+            "wrongRate": 0.25,
+            "wilson95": {
+              "lower": 0.46769466506643426,
+              "upper": 0.9110583316059453
+            }
+          }
+        },
+        "refusal": {
+          "total": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5655175352168251,
+            "upper": 1
+          },
+          "exact": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "layoutDiff": {
+        "identical": true,
+        "differences": []
+      }
+    },
+    {
+      "paper": "ams-multifile",
+      "builds": {
+        "unmarked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 104.50095800000008,
+            "latexmk": 3381.1860420000003,
+            "synctexParse": 0.6441660000000411,
+            "pdfjsTextExtraction": 16.37079199999971
+          }
+        },
+        "marked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 114.96570900000006,
+            "latexmk": 3336.8303749999995,
+            "synctexParse": 0.6746249999996508,
+            "pdfjsTextExtraction": 14.10950000000048
+          }
+        }
+      },
+      "perKind": {
+        "math": {
+          "total": 16,
+          "correct": 7,
+          "wrong": 2,
+          "refused": 7,
+          "correctRate": 0.4375,
+          "wrongRate": 0.125,
+          "wilson95": {
+            "lower": 0.23098652405492354,
+            "upper": 0.6682144360118811
+          },
+          "exact": {
+            "total": 16,
+            "correct": 7,
+            "wrong": 2,
+            "refused": 7,
+            "correctRate": 0.4375,
+            "wrongRate": 0.125,
+            "wilson95": {
+              "lower": 0.23098652405492354,
+              "upper": 0.6682144360118811
+            }
+          },
+          "samePiece": {
+            "total": 16,
+            "correct": 7,
+            "wrong": 2,
+            "refused": 7,
+            "correctRate": 0.4375,
+            "wrongRate": 0.125,
+            "wilson95": {
+              "lower": 0.23098652405492354,
+              "upper": 0.6682144360118811
+            }
+          }
+        },
+        "display": {
+          "total": 4,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0.5,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.15003898915214947,
+            "upper": 0.8499610108478506
+          },
+          "exact": {
+            "total": 4,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.5,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.15003898915214947,
+              "upper": 0.8499610108478506
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.5,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.15003898915214947,
+              "upper": 0.8499610108478506
+            }
+          }
+        },
+        "cite": {
+          "total": 5,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 5,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.43448246478317476
+          },
+          "exact": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          }
+        },
+        "ref": {
+          "total": 5,
+          "correct": 2,
+          "wrong": 1,
+          "refused": 2,
+          "correctRate": 0.4,
+          "wrongRate": 0.2,
+          "wilson95": {
+            "lower": 0.11762077423264783,
+            "upper": 0.769275718723987
+          },
+          "exact": {
+            "total": 5,
+            "correct": 2,
+            "wrong": 1,
+            "refused": 2,
+            "correctRate": 0.4,
+            "wrongRate": 0.2,
+            "wilson95": {
+              "lower": 0.11762077423264783,
+              "upper": 0.769275718723987
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 2,
+            "wrong": 1,
+            "refused": 2,
+            "correctRate": 0.4,
+            "wrongRate": 0.2,
+            "wilson95": {
+              "lower": 0.11762077423264783,
+              "upper": 0.769275718723987
+            }
+          }
+        },
+        "heading": {
+          "total": 5,
+          "correct": 0,
+          "wrong": 2,
+          "refused": 3,
+          "correctRate": 0,
+          "wrongRate": 0.4,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.43448246478317476
+          },
+          "exact": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 2,
+            "refused": 3,
+            "correctRate": 0,
+            "wrongRate": 0.4,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0.4,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.11762077423264783,
+              "upper": 0.769275718723987
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 29,
+          "correct": 14,
+          "wrong": 4,
+          "refused": 11,
+          "correctRate": 0.4827586206896552,
+          "wrongRate": 0.13793103448275862,
+          "wilson95": {
+            "lower": 0.3138609015268349,
+            "upper": 0.6556897811800528
+          },
+          "exact": {
+            "total": 29,
+            "correct": 14,
+            "wrong": 4,
+            "refused": 11,
+            "correctRate": 0.4827586206896552,
+            "wrongRate": 0.13793103448275862,
+            "wilson95": {
+              "lower": 0.3138609015268349,
+              "upper": 0.6556897811800528
+            }
+          },
+          "samePiece": {
+            "total": 29,
+            "correct": 14,
+            "wrong": 4,
+            "refused": 11,
+            "correctRate": 0.4827586206896552,
+            "wrongRate": 0.13793103448275862,
+            "wilson95": {
+              "lower": 0.3138609015268349,
+              "upper": 0.6556897811800528
+            }
+          }
+        },
+        "refusal": {
+          "total": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5101091635454027,
+            "upper": 1
+          },
+          "exact": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "markerCounts": {
+        "math": {
+          "total": 11,
+          "correct": 5,
+          "wrong": 1,
+          "refused": 5,
+          "correctRate": 0.45454545454545453,
+          "wrongRate": 0.09090909090909091,
+          "wilson95": {
+            "lower": 0.21271271622459764,
+            "upper": 0.719908462590678
+          },
+          "exact": {
+            "total": 11,
+            "correct": 5,
+            "wrong": 1,
+            "refused": 5,
+            "correctRate": 0.45454545454545453,
+            "wrongRate": 0.09090909090909091,
+            "wilson95": {
+              "lower": 0.21271271622459764,
+              "upper": 0.719908462590678
+            }
+          },
+          "samePiece": {
+            "total": 11,
+            "correct": 5,
+            "wrong": 1,
+            "refused": 5,
+            "correctRate": 0.45454545454545453,
+            "wrongRate": 0.09090909090909091,
+            "wilson95": {
+              "lower": 0.21271271622459764,
+              "upper": 0.719908462590678
+            }
+          }
+        },
+        "display": {
+          "total": 1,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.7934506856227626
+          },
+          "exact": {
+            "total": 1,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.7934506856227626
+            }
+          },
+          "samePiece": {
+            "total": 1,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.7934506856227626
+            }
+          }
+        },
+        "cite": {
+          "total": 2,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.6576197724933469
+          },
+          "exact": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "samePiece": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          }
+        },
+        "ref": {
+          "total": 2,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.6576197724933469
+          },
+          "exact": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "samePiece": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          }
+        },
+        "heading": {
+          "total": 3,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 3,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 5.551115123125783e-17,
+            "upper": 0.5614970317550454
+          },
+          "exact": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 17,
+          "correct": 3,
+          "wrong": 3,
+          "refused": 11,
+          "correctRate": 0.17647058823529413,
+          "wrongRate": 0.17647058823529413,
+          "wilson95": {
+            "lower": 0.06191126637620997,
+            "upper": 0.41029458568834126
+          },
+          "exact": {
+            "total": 17,
+            "correct": 3,
+            "wrong": 3,
+            "refused": 11,
+            "correctRate": 0.17647058823529413,
+            "wrongRate": 0.17647058823529413,
+            "wilson95": {
+              "lower": 0.06191126637620997,
+              "upper": 0.41029458568834126
+            }
+          },
+          "samePiece": {
+            "total": 17,
+            "correct": 3,
+            "wrong": 3,
+            "refused": 11,
+            "correctRate": 0.17647058823529413,
+            "wrongRate": 0.17647058823529413,
+            "wilson95": {
+              "lower": 0.06191126637620997,
+              "upper": 0.41029458568834126
+            }
+          }
+        },
+        "refusal": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        }
+      },
+      "labelCounts": {
+        "math": {
+          "total": 5,
+          "correct": 2,
+          "wrong": 1,
+          "refused": 2,
+          "correctRate": 0.4,
+          "wrongRate": 0.2,
+          "wilson95": {
+            "lower": 0.11762077423264783,
+            "upper": 0.769275718723987
+          },
+          "exact": {
+            "total": 5,
+            "correct": 2,
+            "wrong": 1,
+            "refused": 2,
+            "correctRate": 0.4,
+            "wrongRate": 0.2,
+            "wilson95": {
+              "lower": 0.11762077423264783,
+              "upper": 0.769275718723987
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 2,
+            "wrong": 1,
+            "refused": 2,
+            "correctRate": 0.4,
+            "wrongRate": 0.2,
+            "wilson95": {
+              "lower": 0.11762077423264783,
+              "upper": 0.769275718723987
+            }
+          }
+        },
+        "display": {
+          "total": 3,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0.6666666666666666,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.2076596008020477,
+            "upper": 0.9385080552796037
+          },
+          "exact": {
+            "total": 3,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.6666666666666666,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.2076596008020477,
+              "upper": 0.9385080552796037
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.6666666666666666,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.2076596008020477,
+              "upper": 0.9385080552796037
+            }
+          }
+        },
+        "cite": {
+          "total": 3,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 3,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 5.551115123125783e-17,
+            "upper": 0.5614970317550454
+          },
+          "exact": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          }
+        },
+        "ref": {
+          "total": 3,
+          "correct": 2,
+          "wrong": 1,
+          "refused": 0,
+          "correctRate": 0.6666666666666666,
+          "wrongRate": 0.3333333333333333,
+          "wilson95": {
+            "lower": 0.2076596008020477,
+            "upper": 0.9385080552796037
+          },
+          "exact": {
+            "total": 3,
+            "correct": 2,
+            "wrong": 1,
+            "refused": 0,
+            "correctRate": 0.6666666666666666,
+            "wrongRate": 0.3333333333333333,
+            "wilson95": {
+              "lower": 0.2076596008020477,
+              "upper": 0.9385080552796037
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 2,
+            "wrong": 1,
+            "refused": 0,
+            "correctRate": 0.6666666666666666,
+            "wrongRate": 0.3333333333333333,
+            "wilson95": {
+              "lower": 0.2076596008020477,
+              "upper": 0.9385080552796037
+            }
+          }
+        },
+        "heading": {
+          "total": 2,
+          "correct": 0,
+          "wrong": 2,
+          "refused": 0,
+          "correctRate": 0,
+          "wrongRate": 1,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.6576197724933469
+          },
+          "exact": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 2,
+            "refused": 0,
+            "correctRate": 0,
+            "wrongRate": 1,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "samePiece": {
+            "total": 2,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 12,
+          "correct": 11,
+          "wrong": 1,
+          "refused": 0,
+          "correctRate": 0.9166666666666666,
+          "wrongRate": 0.08333333333333333,
+          "wilson95": {
+            "lower": 0.646120088858883,
+            "upper": 0.9851349055950829
+          },
+          "exact": {
+            "total": 12,
+            "correct": 11,
+            "wrong": 1,
+            "refused": 0,
+            "correctRate": 0.9166666666666666,
+            "wrongRate": 0.08333333333333333,
+            "wilson95": {
+              "lower": 0.646120088858883,
+              "upper": 0.9851349055950829
+            }
+          },
+          "samePiece": {
+            "total": 12,
+            "correct": 11,
+            "wrong": 1,
+            "refused": 0,
+            "correctRate": 0.9166666666666666,
+            "wrongRate": 0.08333333333333333,
+            "wilson95": {
+              "lower": 0.646120088858883,
+              "upper": 0.9851349055950829
+            }
+          }
+        },
+        "refusal": {
+          "total": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5101091635454027,
+            "upper": 1
+          },
+          "exact": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "layoutDiff": {
+        "identical": true,
+        "differences": []
+      }
+    },
+    {
+      "paper": "ieee-multifile",
+      "builds": {
+        "unmarked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 107.75224999999955,
+            "latexmk": 1191.4381670000002,
+            "synctexParse": 1.0249170000006416,
+            "pdfjsTextExtraction": 10.247208000000683
+          }
+        },
+        "marked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 113.8452500000003,
+            "latexmk": 1200.7145830000009,
+            "synctexParse": 0.6440829999992275,
+            "pdfjsTextExtraction": 12.202166000000943
+          }
+        }
+      },
+      "perKind": {
+        "math": {
+          "total": 9,
+          "correct": 7,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0.7777777777777778,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.45258896910698887,
+            "upper": 0.9367748928821533
+          },
+          "exact": {
+            "total": 9,
+            "correct": 7,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.7777777777777778,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.45258896910698887,
+              "upper": 0.9367748928821533
+            }
+          },
+          "samePiece": {
+            "total": 9,
+            "correct": 7,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.7777777777777778,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.45258896910698887,
+              "upper": 0.9367748928821533
+            }
+          }
+        },
+        "display": {
+          "total": 5,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 5,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.43448246478317476
+          },
+          "exact": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          }
+        },
+        "cite": {
+          "total": 4,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0.75,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.30064184258240184,
+            "upper": 0.9544127391902995
+          },
+          "exact": {
+            "total": 4,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            }
+          }
+        },
+        "ref": {
+          "total": 9,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 6,
+          "correctRate": 0.3333333333333333,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.1205838183869109,
+            "upper": 0.6457978644196036
+          },
+          "exact": {
+            "total": 9,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 6,
+            "correctRate": 0.3333333333333333,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.1205838183869109,
+              "upper": 0.6457978644196036
+            }
+          },
+          "samePiece": {
+            "total": 9,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 6,
+            "correctRate": 0.3333333333333333,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.1205838183869109,
+              "upper": 0.6457978644196036
+            }
+          }
+        },
+        "heading": {
+          "total": 11,
+          "correct": 0,
+          "wrong": 2,
+          "refused": 9,
+          "correctRate": 0,
+          "wrongRate": 0.18181818181818182,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.2588329669680317
+          },
+          "exact": {
+            "total": 11,
+            "correct": 0,
+            "wrong": 2,
+            "refused": 9,
+            "correctRate": 0,
+            "wrongRate": 0.18181818181818182,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.2588329669680317
+            }
+          },
+          "samePiece": {
+            "total": 11,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 9,
+            "correctRate": 0.18181818181818182,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.05136768974608513,
+              "upper": 0.4769805619608442
+            }
+          }
+        },
+        "caption": {
+          "total": 4,
+          "correct": 2,
+          "wrong": 2,
+          "refused": 0,
+          "correctRate": 0.5,
+          "wrongRate": 0.5,
+          "wilson95": {
+            "lower": 0.15003898915214947,
+            "upper": 0.8499610108478506
+          },
+          "exact": {
+            "total": 4,
+            "correct": 2,
+            "wrong": 2,
+            "refused": 0,
+            "correctRate": 0.5,
+            "wrongRate": 0.5,
+            "wilson95": {
+              "lower": 0.15003898915214947,
+              "upper": 0.8499610108478506
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          }
+        },
+        "sentence": {
+          "total": 57,
+          "correct": 18,
+          "wrong": 26,
+          "refused": 13,
+          "correctRate": 0.3157894736842105,
+          "wrongRate": 0.45614035087719296,
+          "wilson95": {
+            "lower": 0.21004287638825245,
+            "upper": 0.4447977469786344
+          },
+          "exact": {
+            "total": 57,
+            "correct": 18,
+            "wrong": 26,
+            "refused": 13,
+            "correctRate": 0.3157894736842105,
+            "wrongRate": 0.45614035087719296,
+            "wilson95": {
+              "lower": 0.21004287638825245,
+              "upper": 0.4447977469786344
+            }
+          },
+          "samePiece": {
+            "total": 57,
+            "correct": 18,
+            "wrong": 26,
+            "refused": 13,
+            "correctRate": 0.3157894736842105,
+            "wrongRate": 0.45614035087719296,
+            "wilson95": {
+              "lower": 0.21004287638825245,
+              "upper": 0.4447977469786344
+            }
+          }
+        },
+        "refusal": {
+          "total": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5101091635454027,
+            "upper": 1
+          },
+          "exact": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "markerCounts": {
+        "math": {
+          "total": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5101091635454027,
+            "upper": 1
+          },
+          "exact": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          }
+        },
+        "display": {
+          "total": 2,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.6576197724933469
+          },
+          "exact": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "samePiece": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          }
+        },
+        "cite": {
+          "total": 1,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.7934506856227626
+          },
+          "exact": {
+            "total": 1,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.7934506856227626
+            }
+          },
+          "samePiece": {
+            "total": 1,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.7934506856227626
+            }
+          }
+        },
+        "ref": {
+          "total": 6,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 6,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 2.7755575615628914e-17,
+            "upper": 0.3903342879021653
+          },
+          "exact": {
+            "total": 6,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 6,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 2.7755575615628914e-17,
+              "upper": 0.3903342879021653
+            }
+          },
+          "samePiece": {
+            "total": 6,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 6,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 2.7755575615628914e-17,
+              "upper": 0.3903342879021653
+            }
+          }
+        },
+        "heading": {
+          "total": 9,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 9,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.2991450484195441
+          },
+          "exact": {
+            "total": 9,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 9,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.2991450484195441
+            }
+          },
+          "samePiece": {
+            "total": 9,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 9,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.2991450484195441
+            }
+          }
+        },
+        "caption": {
+          "total": 2,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.34238022750665303,
+            "upper": 1
+          },
+          "exact": {
+            "total": 2,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 2,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            }
+          }
+        },
+        "sentence": {
+          "total": 45,
+          "correct": 8,
+          "wrong": 24,
+          "refused": 13,
+          "correctRate": 0.17777777777777778,
+          "wrongRate": 0.5333333333333333,
+          "wilson95": {
+            "lower": 0.09294389514104148,
+            "upper": 0.3132982462645977
+          },
+          "exact": {
+            "total": 45,
+            "correct": 8,
+            "wrong": 24,
+            "refused": 13,
+            "correctRate": 0.17777777777777778,
+            "wrongRate": 0.5333333333333333,
+            "wilson95": {
+              "lower": 0.09294389514104148,
+              "upper": 0.3132982462645977
+            }
+          },
+          "samePiece": {
+            "total": 45,
+            "correct": 8,
+            "wrong": 24,
+            "refused": 13,
+            "correctRate": 0.17777777777777778,
+            "wrongRate": 0.5333333333333333,
+            "wilson95": {
+              "lower": 0.09294389514104148,
+              "upper": 0.3132982462645977
+            }
+          }
+        },
+        "refusal": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        }
+      },
+      "labelCounts": {
+        "math": {
+          "total": 5,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0.6,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.2307242812760128,
+            "upper": 0.882379225767352
+          },
+          "exact": {
+            "total": 5,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.6,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.2307242812760128,
+              "upper": 0.882379225767352
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.6,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.2307242812760128,
+              "upper": 0.882379225767352
+            }
+          }
+        },
+        "display": {
+          "total": 3,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 3,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 5.551115123125783e-17,
+            "upper": 0.5614970317550454
+          },
+          "exact": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          }
+        },
+        "cite": {
+          "total": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.4385029682449546,
+            "upper": 1
+          },
+          "exact": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          }
+        },
+        "ref": {
+          "total": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.4385029682449546,
+            "upper": 1
+          },
+          "exact": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          }
+        },
+        "heading": {
+          "total": 2,
+          "correct": 0,
+          "wrong": 2,
+          "refused": 0,
+          "correctRate": 0,
+          "wrongRate": 1,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.6576197724933469
+          },
+          "exact": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 2,
+            "refused": 0,
+            "correctRate": 0,
+            "wrongRate": 1,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "samePiece": {
+            "total": 2,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            }
+          }
+        },
+        "caption": {
+          "total": 2,
+          "correct": 0,
+          "wrong": 2,
+          "refused": 0,
+          "correctRate": 0,
+          "wrongRate": 1,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.6576197724933469
+          },
+          "exact": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 2,
+            "refused": 0,
+            "correctRate": 0,
+            "wrongRate": 1,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "samePiece": {
+            "total": 2,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            }
+          }
+        },
+        "sentence": {
+          "total": 12,
+          "correct": 10,
+          "wrong": 2,
+          "refused": 0,
+          "correctRate": 0.8333333333333334,
+          "wrongRate": 0.16666666666666666,
+          "wilson95": {
+            "lower": 0.5519691377470266,
+            "upper": 0.9530348578161463
+          },
+          "exact": {
+            "total": 12,
+            "correct": 10,
+            "wrong": 2,
+            "refused": 0,
+            "correctRate": 0.8333333333333334,
+            "wrongRate": 0.16666666666666666,
+            "wilson95": {
+              "lower": 0.5519691377470266,
+              "upper": 0.9530348578161463
+            }
+          },
+          "samePiece": {
+            "total": 12,
+            "correct": 10,
+            "wrong": 2,
+            "refused": 0,
+            "correctRate": 0.8333333333333334,
+            "wrongRate": 0.16666666666666666,
+            "wilson95": {
+              "lower": 0.5519691377470266,
+              "upper": 0.9530348578161463
+            }
+          }
+        },
+        "refusal": {
+          "total": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5101091635454027,
+            "upper": 1
+          },
+          "exact": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "layoutDiff": {
+        "identical": true,
+        "differences": []
+      }
+    },
+    {
+      "paper": "real-biblatex-subfiles",
+      "builds": {
+        "unmarked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 118.74766699999964,
+            "latexmk": 3198.5418339999997,
+            "synctexParse": 0.35670800000298186,
+            "pdfjsTextExtraction": 9.582167000000481
+          }
+        },
+        "marked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 114.13937499999884,
+            "latexmk": 3210.841375,
+            "synctexParse": 0.3389999999999418,
+            "pdfjsTextExtraction": 9.40820800000074
+          }
+        }
+      },
+      "perKind": {
+        "math": {
+          "total": 9,
+          "correct": 7,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0.7777777777777778,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.45258896910698887,
+            "upper": 0.9367748928821533
+          },
+          "exact": {
+            "total": 9,
+            "correct": 7,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.7777777777777778,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.45258896910698887,
+              "upper": 0.9367748928821533
+            }
+          },
+          "samePiece": {
+            "total": 9,
+            "correct": 7,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.7777777777777778,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.45258896910698887,
+              "upper": 0.9367748928821533
+            }
+          }
+        },
+        "display": {
+          "total": 4,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0.5,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.15003898915214947,
+            "upper": 0.8499610108478506
+          },
+          "exact": {
+            "total": 4,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.5,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.15003898915214947,
+              "upper": 0.8499610108478506
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.5,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.15003898915214947,
+              "upper": 0.8499610108478506
+            }
+          }
+        },
+        "cite": {
+          "total": 10,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 8,
+          "correctRate": 0.2,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.05668215145437519,
+            "upper": 0.5098375284633583
+          },
+          "exact": {
+            "total": 10,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 8,
+            "correctRate": 0.2,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.05668215145437519,
+              "upper": 0.5098375284633583
+            }
+          },
+          "samePiece": {
+            "total": 10,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 8,
+            "correctRate": 0.2,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.05668215145437519,
+              "upper": 0.5098375284633583
+            }
+          }
+        },
+        "ref": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "heading": {
+          "total": 8,
+          "correct": 0,
+          "wrong": 4,
+          "refused": 4,
+          "correctRate": 0,
+          "wrongRate": 0.5,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.32440756488388023
+          },
+          "exact": {
+            "total": 8,
+            "correct": 0,
+            "wrong": 4,
+            "refused": 4,
+            "correctRate": 0,
+            "wrongRate": 0.5,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.32440756488388023
+            }
+          },
+          "samePiece": {
+            "total": 8,
+            "correct": 3,
+            "wrong": 1,
+            "refused": 4,
+            "correctRate": 0.375,
+            "wrongRate": 0.125,
+            "wilson95": {
+              "lower": 0.13684428582359742,
+              "upper": 0.6942576053973727
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 23,
+          "correct": 13,
+          "wrong": 10,
+          "refused": 0,
+          "correctRate": 0.5652173913043478,
+          "wrongRate": 0.43478260869565216,
+          "wilson95": {
+            "lower": 0.3681137508501646,
+            "upper": 0.743653646743258
+          },
+          "exact": {
+            "total": 23,
+            "correct": 13,
+            "wrong": 10,
+            "refused": 0,
+            "correctRate": 0.5652173913043478,
+            "wrongRate": 0.43478260869565216,
+            "wilson95": {
+              "lower": 0.3681137508501646,
+              "upper": 0.743653646743258
+            }
+          },
+          "samePiece": {
+            "total": 23,
+            "correct": 13,
+            "wrong": 10,
+            "refused": 0,
+            "correctRate": 0.5652173913043478,
+            "wrongRate": 0.43478260869565216,
+            "wilson95": {
+              "lower": 0.3681137508501646,
+              "upper": 0.743653646743258
+            }
+          }
+        },
+        "refusal": {
+          "total": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5655175352168251,
+            "upper": 1
+          },
+          "exact": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "markerCounts": {
+        "math": {
+          "total": 4,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0.75,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.30064184258240184,
+            "upper": 0.9544127391902995
+          },
+          "exact": {
+            "total": 4,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            }
+          }
+        },
+        "display": {
+          "total": 1,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.7934506856227626
+          },
+          "exact": {
+            "total": 1,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.7934506856227626
+            }
+          },
+          "samePiece": {
+            "total": 1,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.7934506856227626
+            }
+          }
+        },
+        "cite": {
+          "total": 5,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 5,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.43448246478317476
+          },
+          "exact": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          }
+        },
+        "ref": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "heading": {
+          "total": 5,
+          "correct": 0,
+          "wrong": 1,
+          "refused": 4,
+          "correctRate": 0,
+          "wrongRate": 0.2,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.43448246478317476
+          },
+          "exact": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 1,
+            "refused": 4,
+            "correctRate": 0,
+            "wrongRate": 0.2,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 1,
+            "refused": 4,
+            "correctRate": 0,
+            "wrongRate": 0.2,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 11,
+          "correct": 1,
+          "wrong": 10,
+          "refused": 0,
+          "correctRate": 0.09090909090909091,
+          "wrongRate": 0.9090909090909091,
+          "wilson95": {
+            "lower": 0.016232172885884855,
+            "upper": 0.37735843645159567
+          },
+          "exact": {
+            "total": 11,
+            "correct": 1,
+            "wrong": 10,
+            "refused": 0,
+            "correctRate": 0.09090909090909091,
+            "wrongRate": 0.9090909090909091,
+            "wilson95": {
+              "lower": 0.016232172885884855,
+              "upper": 0.37735843645159567
+            }
+          },
+          "samePiece": {
+            "total": 11,
+            "correct": 1,
+            "wrong": 10,
+            "refused": 0,
+            "correctRate": 0.09090909090909091,
+            "wrongRate": 0.9090909090909091,
+            "wilson95": {
+              "lower": 0.016232172885884855,
+              "upper": 0.37735843645159567
+            }
+          }
+        },
+        "refusal": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        }
+      },
+      "labelCounts": {
+        "math": {
+          "total": 5,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0.8,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.37553462976252533,
+            "upper": 0.9637758913675698
+          },
+          "exact": {
+            "total": 5,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.8,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.37553462976252533,
+              "upper": 0.9637758913675698
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.8,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.37553462976252533,
+              "upper": 0.9637758913675698
+            }
+          }
+        },
+        "display": {
+          "total": 3,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0.6666666666666666,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.2076596008020477,
+            "upper": 0.9385080552796037
+          },
+          "exact": {
+            "total": 3,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.6666666666666666,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.2076596008020477,
+              "upper": 0.9385080552796037
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.6666666666666666,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.2076596008020477,
+              "upper": 0.9385080552796037
+            }
+          }
+        },
+        "cite": {
+          "total": 5,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 3,
+          "correctRate": 0.4,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.11762077423264783,
+            "upper": 0.769275718723987
+          },
+          "exact": {
+            "total": 5,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0.4,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.11762077423264783,
+              "upper": 0.769275718723987
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0.4,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.11762077423264783,
+              "upper": 0.769275718723987
+            }
+          }
+        },
+        "ref": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "heading": {
+          "total": 3,
+          "correct": 0,
+          "wrong": 3,
+          "refused": 0,
+          "correctRate": 0,
+          "wrongRate": 1,
+          "wilson95": {
+            "lower": 5.551115123125783e-17,
+            "upper": 0.5614970317550454
+          },
+          "exact": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 3,
+            "refused": 0,
+            "correctRate": 0,
+            "wrongRate": 1,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 12,
+          "correct": 12,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.7575059933447592,
+            "upper": 1
+          },
+          "exact": {
+            "total": 12,
+            "correct": 12,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.7575059933447592,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 12,
+            "correct": 12,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.7575059933447592,
+              "upper": 1
+            }
+          }
+        },
+        "refusal": {
+          "total": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5655175352168251,
+            "upper": 1
+          },
+          "exact": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "layoutDiff": {
+        "identical": true,
+        "differences": []
+      }
+    },
+    {
+      "paper": "real-elsevier",
+      "builds": {
+        "unmarked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 112.25524999999834,
+            "latexmk": 1248.9911670000001,
+            "synctexParse": 0.43100000000049477,
+            "pdfjsTextExtraction": 9.641208000000915
+          }
+        },
+        "marked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 109.6952089999977,
+            "latexmk": 1622.0684169999986,
+            "synctexParse": 0.3172500000000582,
+            "pdfjsTextExtraction": 9.653583000002982
+          }
+        }
+      },
+      "perKind": {
+        "math": {
+          "total": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5655175352168251,
+            "upper": 1
+          },
+          "exact": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          }
+        },
+        "display": {
+          "total": 5,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0.8,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.37553462976252533,
+            "upper": 0.9637758913675698
+          },
+          "exact": {
+            "total": 5,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.8,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.37553462976252533,
+              "upper": 0.9637758913675698
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.8,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.37553462976252533,
+              "upper": 0.9637758913675698
+            }
+          }
+        },
+        "cite": {
+          "total": 4,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0.75,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.30064184258240184,
+            "upper": 0.9544127391902995
+          },
+          "exact": {
+            "total": 4,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            }
+          }
+        },
+        "ref": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "heading": {
+          "total": 8,
+          "correct": 0,
+          "wrong": 5,
+          "refused": 3,
+          "correctRate": 0,
+          "wrongRate": 0.625,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.32440756488388023
+          },
+          "exact": {
+            "total": 8,
+            "correct": 0,
+            "wrong": 5,
+            "refused": 3,
+            "correctRate": 0,
+            "wrongRate": 0.625,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.32440756488388023
+            }
+          },
+          "samePiece": {
+            "total": 8,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0.625,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.30574239460262737,
+              "upper": 0.8631557141764026
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 23,
+          "correct": 15,
+          "wrong": 8,
+          "refused": 0,
+          "correctRate": 0.6521739130434783,
+          "wrongRate": 0.34782608695652173,
+          "wilson95": {
+            "lower": 0.44890335377263,
+            "upper": 0.8118872406120227
+          },
+          "exact": {
+            "total": 23,
+            "correct": 15,
+            "wrong": 8,
+            "refused": 0,
+            "correctRate": 0.6521739130434783,
+            "wrongRate": 0.34782608695652173,
+            "wilson95": {
+              "lower": 0.44890335377263,
+              "upper": 0.8118872406120227
+            }
+          },
+          "samePiece": {
+            "total": 23,
+            "correct": 15,
+            "wrong": 8,
+            "refused": 0,
+            "correctRate": 0.6521739130434783,
+            "wrongRate": 0.34782608695652173,
+            "wilson95": {
+              "lower": 0.44890335377263,
+              "upper": 0.8118872406120227
+            }
+          }
+        },
+        "refusal": {
+          "total": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5655175352168251,
+            "upper": 1
+          },
+          "exact": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "markerCounts": {
+        "math": {
+          "total": 1,
+          "correct": 1,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.20654931437723745,
+            "upper": 1
+          },
+          "exact": {
+            "total": 1,
+            "correct": 1,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.20654931437723745,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 1,
+            "correct": 1,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.20654931437723745,
+              "upper": 1
+            }
+          }
+        },
+        "display": {
+          "total": 1,
+          "correct": 1,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.20654931437723745,
+            "upper": 1
+          },
+          "exact": {
+            "total": 1,
+            "correct": 1,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.20654931437723745,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 1,
+            "correct": 1,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.20654931437723745,
+              "upper": 1
+            }
+          }
+        },
+        "cite": {
+          "total": 1,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.7934506856227626
+          },
+          "exact": {
+            "total": 1,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.7934506856227626
+            }
+          },
+          "samePiece": {
+            "total": 1,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.7934506856227626
+            }
+          }
+        },
+        "ref": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "heading": {
+          "total": 5,
+          "correct": 0,
+          "wrong": 2,
+          "refused": 3,
+          "correctRate": 0,
+          "wrongRate": 0.4,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.43448246478317476
+          },
+          "exact": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 2,
+            "refused": 3,
+            "correctRate": 0,
+            "wrongRate": 0.4,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0.4,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.11762077423264783,
+              "upper": 0.769275718723987
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 11,
+          "correct": 3,
+          "wrong": 8,
+          "refused": 0,
+          "correctRate": 0.2727272727272727,
+          "wrongRate": 0.7272727272727273,
+          "wilson95": {
+            "lower": 0.09746059290024889,
+            "upper": 0.5656453011761291
+          },
+          "exact": {
+            "total": 11,
+            "correct": 3,
+            "wrong": 8,
+            "refused": 0,
+            "correctRate": 0.2727272727272727,
+            "wrongRate": 0.7272727272727273,
+            "wilson95": {
+              "lower": 0.09746059290024889,
+              "upper": 0.5656453011761291
+            }
+          },
+          "samePiece": {
+            "total": 11,
+            "correct": 3,
+            "wrong": 8,
+            "refused": 0,
+            "correctRate": 0.2727272727272727,
+            "wrongRate": 0.7272727272727273,
+            "wilson95": {
+              "lower": 0.09746059290024889,
+              "upper": 0.5656453011761291
+            }
+          }
+        },
+        "refusal": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        }
+      },
+      "labelCounts": {
+        "math": {
+          "total": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5101091635454027,
+            "upper": 1
+          },
+          "exact": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          }
+        },
+        "display": {
+          "total": 4,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0.75,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.30064184258240184,
+            "upper": 0.9544127391902995
+          },
+          "exact": {
+            "total": 4,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            }
+          }
+        },
+        "cite": {
+          "total": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.4385029682449546,
+            "upper": 1
+          },
+          "exact": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          }
+        },
+        "ref": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "heading": {
+          "total": 3,
+          "correct": 0,
+          "wrong": 3,
+          "refused": 0,
+          "correctRate": 0,
+          "wrongRate": 1,
+          "wilson95": {
+            "lower": 5.551115123125783e-17,
+            "upper": 0.5614970317550454
+          },
+          "exact": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 3,
+            "refused": 0,
+            "correctRate": 0,
+            "wrongRate": 1,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 12,
+          "correct": 12,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.7575059933447592,
+            "upper": 1
+          },
+          "exact": {
+            "total": 12,
+            "correct": 12,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.7575059933447592,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 12,
+            "correct": 12,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.7575059933447592,
+              "upper": 1
+            }
+          }
+        },
+        "refusal": {
+          "total": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5655175352168251,
+            "upper": 1
+          },
+          "exact": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "layoutDiff": {
+        "identical": true,
+        "differences": []
+      }
+    },
+    {
+      "paper": "real-llncs",
+      "builds": {
+        "unmarked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 104.24079200000051,
+            "latexmk": 1064.8937499999993,
+            "synctexParse": 0.2690419999998994,
+            "pdfjsTextExtraction": 8.431584000001749
+          }
+        },
+        "marked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 110.21729200000118,
+            "latexmk": 1394.952792,
+            "synctexParse": 0.26224999999976717,
+            "pdfjsTextExtraction": 8.09533300000112
+          }
+        }
+      },
+      "perKind": {
+        "math": {
+          "total": 6,
+          "correct": 6,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.6096657120978346,
+            "upper": 1
+          },
+          "exact": {
+            "total": 6,
+            "correct": 6,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.6096657120978346,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 6,
+            "correct": 6,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.6096657120978346,
+              "upper": 1
+            }
+          }
+        },
+        "display": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "cite": {
+          "total": 4,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0.75,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.30064184258240184,
+            "upper": 0.9544127391902995
+          },
+          "exact": {
+            "total": 4,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.75,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            }
+          }
+        },
+        "ref": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "heading": {
+          "total": 6,
+          "correct": 0,
+          "wrong": 3,
+          "refused": 3,
+          "correctRate": 0,
+          "wrongRate": 0.5,
+          "wilson95": {
+            "lower": 2.7755575615628914e-17,
+            "upper": 0.3903342879021653
+          },
+          "exact": {
+            "total": 6,
+            "correct": 0,
+            "wrong": 3,
+            "refused": 3,
+            "correctRate": 0,
+            "wrongRate": 0.5,
+            "wilson95": {
+              "lower": 2.7755575615628914e-17,
+              "upper": 0.3903342879021653
+            }
+          },
+          "samePiece": {
+            "total": 6,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0.5,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.1876163064826506,
+              "upper": 0.8123836935173494
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 25,
+          "correct": 14,
+          "wrong": 8,
+          "refused": 3,
+          "correctRate": 0.56,
+          "wrongRate": 0.32,
+          "wilson95": {
+            "lower": 0.3706733186979878,
+            "upper": 0.7333436111893266
+          },
+          "exact": {
+            "total": 25,
+            "correct": 14,
+            "wrong": 8,
+            "refused": 3,
+            "correctRate": 0.56,
+            "wrongRate": 0.32,
+            "wilson95": {
+              "lower": 0.3706733186979878,
+              "upper": 0.7333436111893266
+            }
+          },
+          "samePiece": {
+            "total": 25,
+            "correct": 14,
+            "wrong": 8,
+            "refused": 3,
+            "correctRate": 0.56,
+            "wrongRate": 0.32,
+            "wilson95": {
+              "lower": 0.3706733186979878,
+              "upper": 0.7333436111893266
+            }
+          }
+        },
+        "refusal": {
+          "total": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5655175352168251,
+            "upper": 1
+          },
+          "exact": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "markerCounts": {
+        "math": {
+          "total": 2,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.34238022750665303,
+            "upper": 1
+          },
+          "exact": {
+            "total": 2,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 2,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            }
+          }
+        },
+        "display": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "cite": {
+          "total": 1,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.7934506856227626
+          },
+          "exact": {
+            "total": 1,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.7934506856227626
+            }
+          },
+          "samePiece": {
+            "total": 1,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.7934506856227626
+            }
+          }
+        },
+        "ref": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "heading": {
+          "total": 3,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 3,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 5.551115123125783e-17,
+            "upper": 0.5614970317550454
+          },
+          "exact": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 3,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 13,
+          "correct": 3,
+          "wrong": 7,
+          "refused": 3,
+          "correctRate": 0.23076923076923078,
+          "wrongRate": 0.5384615384615384,
+          "wilson95": {
+            "lower": 0.08179528718498569,
+            "upper": 0.5025637594672749
+          },
+          "exact": {
+            "total": 13,
+            "correct": 3,
+            "wrong": 7,
+            "refused": 3,
+            "correctRate": 0.23076923076923078,
+            "wrongRate": 0.5384615384615384,
+            "wilson95": {
+              "lower": 0.08179528718498569,
+              "upper": 0.5025637594672749
+            }
+          },
+          "samePiece": {
+            "total": 13,
+            "correct": 3,
+            "wrong": 7,
+            "refused": 3,
+            "correctRate": 0.23076923076923078,
+            "wrongRate": 0.5384615384615384,
+            "wilson95": {
+              "lower": 0.08179528718498569,
+              "upper": 0.5025637594672749
+            }
+          }
+        },
+        "refusal": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        }
+      },
+      "labelCounts": {
+        "math": {
+          "total": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5101091635454027,
+            "upper": 1
+          },
+          "exact": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          }
+        },
+        "display": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "cite": {
+          "total": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.4385029682449546,
+            "upper": 1
+          },
+          "exact": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          }
+        },
+        "ref": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "heading": {
+          "total": 3,
+          "correct": 0,
+          "wrong": 3,
+          "refused": 0,
+          "correctRate": 0,
+          "wrongRate": 1,
+          "wilson95": {
+            "lower": 5.551115123125783e-17,
+            "upper": 0.5614970317550454
+          },
+          "exact": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 3,
+            "refused": 0,
+            "correctRate": 0,
+            "wrongRate": 1,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 12,
+          "correct": 11,
+          "wrong": 1,
+          "refused": 0,
+          "correctRate": 0.9166666666666666,
+          "wrongRate": 0.08333333333333333,
+          "wilson95": {
+            "lower": 0.646120088858883,
+            "upper": 0.9851349055950829
+          },
+          "exact": {
+            "total": 12,
+            "correct": 11,
+            "wrong": 1,
+            "refused": 0,
+            "correctRate": 0.9166666666666666,
+            "wrongRate": 0.08333333333333333,
+            "wilson95": {
+              "lower": 0.646120088858883,
+              "upper": 0.9851349055950829
+            }
+          },
+          "samePiece": {
+            "total": 12,
+            "correct": 11,
+            "wrong": 1,
+            "refused": 0,
+            "correctRate": 0.9166666666666666,
+            "wrongRate": 0.08333333333333333,
+            "wilson95": {
+              "lower": 0.646120088858883,
+              "upper": 0.9851349055950829
+            }
+          }
+        },
+        "refusal": {
+          "total": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5655175352168251,
+            "upper": 1
+          },
+          "exact": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "layoutDiff": {
+        "identical": true,
+        "differences": []
+      }
+    },
+    {
+      "paper": "real-tikz",
+      "builds": {
+        "unmarked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 113.47720800000025,
+            "latexmk": 1865.5449169999993,
+            "synctexParse": 0.64350000000195,
+            "pdfjsTextExtraction": 14.100750000001426
+          }
+        },
+        "marked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 113.02029199999743,
+            "latexmk": 2778.8454170000005,
+            "synctexParse": 0.6015000000006694,
+            "pdfjsTextExtraction": 13.925666999999521
+          }
+        }
+      },
+      "perKind": {
+        "math": {
+          "total": 5,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 5,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.43448246478317476
+          },
+          "exact": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          }
+        },
+        "display": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "cite": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "ref": {
+          "total": 6,
+          "correct": 3,
+          "wrong": 1,
+          "refused": 2,
+          "correctRate": 0.5,
+          "wrongRate": 0.16666666666666666,
+          "wilson95": {
+            "lower": 0.1876163064826506,
+            "upper": 0.8123836935173494
+          },
+          "exact": {
+            "total": 6,
+            "correct": 3,
+            "wrong": 1,
+            "refused": 2,
+            "correctRate": 0.5,
+            "wrongRate": 0.16666666666666666,
+            "wilson95": {
+              "lower": 0.1876163064826506,
+              "upper": 0.8123836935173494
+            }
+          },
+          "samePiece": {
+            "total": 6,
+            "correct": 3,
+            "wrong": 1,
+            "refused": 2,
+            "correctRate": 0.5,
+            "wrongRate": 0.16666666666666666,
+            "wilson95": {
+              "lower": 0.1876163064826506,
+              "upper": 0.8123836935173494
+            }
+          }
+        },
+        "heading": {
+          "total": 8,
+          "correct": 0,
+          "wrong": 3,
+          "refused": 5,
+          "correctRate": 0,
+          "wrongRate": 0.375,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.32440756488388023
+          },
+          "exact": {
+            "total": 8,
+            "correct": 0,
+            "wrong": 3,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0.375,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.32440756488388023
+            }
+          },
+          "samePiece": {
+            "total": 8,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0.375,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.13684428582359742,
+              "upper": 0.6942576053973727
+            }
+          }
+        },
+        "caption": {
+          "total": 5,
+          "correct": 2,
+          "wrong": 2,
+          "refused": 1,
+          "correctRate": 0.4,
+          "wrongRate": 0.4,
+          "wilson95": {
+            "lower": 0.11762077423264783,
+            "upper": 0.769275718723987
+          },
+          "exact": {
+            "total": 5,
+            "correct": 2,
+            "wrong": 2,
+            "refused": 1,
+            "correctRate": 0.4,
+            "wrongRate": 0.4,
+            "wilson95": {
+              "lower": 0.11762077423264783,
+              "upper": 0.769275718723987
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.8,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.37553462976252533,
+              "upper": 0.9637758913675698
+            }
+          }
+        },
+        "sentence": {
+          "total": 19,
+          "correct": 15,
+          "wrong": 3,
+          "refused": 1,
+          "correctRate": 0.7894736842105263,
+          "wrongRate": 0.15789473684210525,
+          "wilson95": {
+            "lower": 0.5666572155618583,
+            "upper": 0.9149232336708375
+          },
+          "exact": {
+            "total": 19,
+            "correct": 15,
+            "wrong": 3,
+            "refused": 1,
+            "correctRate": 0.7894736842105263,
+            "wrongRate": 0.15789473684210525,
+            "wilson95": {
+              "lower": 0.5666572155618583,
+              "upper": 0.9149232336708375
+            }
+          },
+          "samePiece": {
+            "total": 19,
+            "correct": 15,
+            "wrong": 3,
+            "refused": 1,
+            "correctRate": 0.7894736842105263,
+            "wrongRate": 0.15789473684210525,
+            "wilson95": {
+              "lower": 0.5666572155618583,
+              "upper": 0.9149232336708375
+            }
+          }
+        },
+        "refusal": {
+          "total": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5655175352168251,
+            "upper": 1
+          },
+          "exact": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "markerCounts": {
+        "math": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "display": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "cite": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "ref": {
+          "total": 3,
+          "correct": 0,
+          "wrong": 1,
+          "refused": 2,
+          "correctRate": 0,
+          "wrongRate": 0.3333333333333333,
+          "wilson95": {
+            "lower": 5.551115123125783e-17,
+            "upper": 0.5614970317550454
+          },
+          "exact": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 1,
+            "refused": 2,
+            "correctRate": 0,
+            "wrongRate": 0.3333333333333333,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 1,
+            "refused": 2,
+            "correctRate": 0,
+            "wrongRate": 0.3333333333333333,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          }
+        },
+        "heading": {
+          "total": 5,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 5,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.43448246478317476
+          },
+          "exact": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          }
+        },
+        "caption": {
+          "total": 2,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.34238022750665303,
+            "upper": 1
+          },
+          "exact": {
+            "total": 2,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 2,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            }
+          }
+        },
+        "sentence": {
+          "total": 7,
+          "correct": 4,
+          "wrong": 3,
+          "refused": 0,
+          "correctRate": 0.5714285714285714,
+          "wrongRate": 0.42857142857142855,
+          "wilson95": {
+            "lower": 0.2504583645276572,
+            "upper": 0.8417801447485302
+          },
+          "exact": {
+            "total": 7,
+            "correct": 4,
+            "wrong": 3,
+            "refused": 0,
+            "correctRate": 0.5714285714285714,
+            "wrongRate": 0.42857142857142855,
+            "wilson95": {
+              "lower": 0.2504583645276572,
+              "upper": 0.8417801447485302
+            }
+          },
+          "samePiece": {
+            "total": 7,
+            "correct": 4,
+            "wrong": 3,
+            "refused": 0,
+            "correctRate": 0.5714285714285714,
+            "wrongRate": 0.42857142857142855,
+            "wilson95": {
+              "lower": 0.2504583645276572,
+              "upper": 0.8417801447485302
+            }
+          }
+        },
+        "refusal": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        }
+      },
+      "labelCounts": {
+        "math": {
+          "total": 5,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 5,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.43448246478317476
+          },
+          "exact": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 5,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          }
+        },
+        "display": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "cite": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "ref": {
+          "total": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.4385029682449546,
+            "upper": 1
+          },
+          "exact": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          }
+        },
+        "heading": {
+          "total": 3,
+          "correct": 0,
+          "wrong": 3,
+          "refused": 0,
+          "correctRate": 0,
+          "wrongRate": 1,
+          "wilson95": {
+            "lower": 5.551115123125783e-17,
+            "upper": 0.5614970317550454
+          },
+          "exact": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 3,
+            "refused": 0,
+            "correctRate": 0,
+            "wrongRate": 1,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 3,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            }
+          }
+        },
+        "caption": {
+          "total": 3,
+          "correct": 0,
+          "wrong": 2,
+          "refused": 1,
+          "correctRate": 0,
+          "wrongRate": 0.6666666666666666,
+          "wilson95": {
+            "lower": 5.551115123125783e-17,
+            "upper": 0.5614970317550454
+          },
+          "exact": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 2,
+            "refused": 1,
+            "correctRate": 0,
+            "wrongRate": 0.6666666666666666,
+            "wilson95": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.6666666666666666,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.2076596008020477,
+              "upper": 0.9385080552796037
+            }
+          }
+        },
+        "sentence": {
+          "total": 12,
+          "correct": 11,
+          "wrong": 0,
+          "refused": 1,
+          "correctRate": 0.9166666666666666,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.646120088858883,
+            "upper": 0.9851349055950829
+          },
+          "exact": {
+            "total": 12,
+            "correct": 11,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.9166666666666666,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.646120088858883,
+              "upper": 0.9851349055950829
+            }
+          },
+          "samePiece": {
+            "total": 12,
+            "correct": 11,
+            "wrong": 0,
+            "refused": 1,
+            "correctRate": 0.9166666666666666,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.646120088858883,
+              "upper": 0.9851349055950829
+            }
+          }
+        },
+        "refusal": {
+          "total": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5655175352168251,
+            "upper": 1
+          },
+          "exact": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 5,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "layoutDiff": {
+        "identical": true,
+        "differences": []
+      }
+    },
+    {
+      "paper": "real-xelatex",
+      "builds": {
+        "unmarked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 112.84295800000109,
+            "latexmk": 2774.655541999997,
+            "synctexParse": 0.20695900000282563,
+            "pdfjsTextExtraction": 7.737957999997889
+          }
+        },
+        "marked": {
+          "ok": true,
+          "timings": {
+            "dockerStart": 104.64391700000124,
+            "latexmk": 2783.7422919999954,
+            "synctexParse": 0.21808299999975134,
+            "pdfjsTextExtraction": 6.2150000000037835
+          }
+        }
+      },
+      "perKind": {
+        "math": {
+          "total": 9,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 4,
+          "correctRate": 0.5555555555555556,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.26665129349549305,
+            "upper": 0.8112214789023355
+          },
+          "exact": {
+            "total": 9,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 4,
+            "correctRate": 0.5555555555555556,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.26665129349549305,
+              "upper": 0.8112214789023355
+            }
+          },
+          "samePiece": {
+            "total": 9,
+            "correct": 5,
+            "wrong": 0,
+            "refused": 4,
+            "correctRate": 0.5555555555555556,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.26665129349549305,
+              "upper": 0.8112214789023355
+            }
+          }
+        },
+        "display": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "cite": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "ref": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "heading": {
+          "total": 6,
+          "correct": 0,
+          "wrong": 2,
+          "refused": 4,
+          "correctRate": 0,
+          "wrongRate": 0.3333333333333333,
+          "wilson95": {
+            "lower": 2.7755575615628914e-17,
+            "upper": 0.3903342879021653
+          },
+          "exact": {
+            "total": 6,
+            "correct": 0,
+            "wrong": 2,
+            "refused": 4,
+            "correctRate": 0,
+            "wrongRate": 0.3333333333333333,
+            "wilson95": {
+              "lower": 2.7755575615628914e-17,
+              "upper": 0.3903342879021653
+            }
+          },
+          "samePiece": {
+            "total": 6,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 4,
+            "correctRate": 0.3333333333333333,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.09677141110578041,
+              "upper": 0.700006684861608
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 22,
+          "correct": 14,
+          "wrong": 8,
+          "refused": 0,
+          "correctRate": 0.6363636363636364,
+          "wrongRate": 0.36363636363636365,
+          "wilson95": {
+            "lower": 0.42951708090131013,
+            "upper": 0.8026679532963387
+          },
+          "exact": {
+            "total": 22,
+            "correct": 14,
+            "wrong": 8,
+            "refused": 0,
+            "correctRate": 0.6363636363636364,
+            "wrongRate": 0.36363636363636365,
+            "wilson95": {
+              "lower": 0.42951708090131013,
+              "upper": 0.8026679532963387
+            }
+          },
+          "samePiece": {
+            "total": 22,
+            "correct": 14,
+            "wrong": 8,
+            "refused": 0,
+            "correctRate": 0.6363636363636364,
+            "wrongRate": 0.36363636363636365,
+            "wilson95": {
+              "lower": 0.42951708090131013,
+              "upper": 0.8026679532963387
+            }
+          }
+        },
+        "refusal": {
+          "total": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5101091635454027,
+            "upper": 1
+          },
+          "exact": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "markerCounts": {
+        "math": {
+          "total": 3,
+          "correct": 1,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0.3333333333333333,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.06149194472039621,
+            "upper": 0.7923403991979522
+          },
+          "exact": {
+            "total": 3,
+            "correct": 1,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.3333333333333333,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.06149194472039621,
+              "upper": 0.7923403991979522
+            }
+          },
+          "samePiece": {
+            "total": 3,
+            "correct": 1,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.3333333333333333,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.06149194472039621,
+              "upper": 0.7923403991979522
+            }
+          }
+        },
+        "display": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "cite": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "ref": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "heading": {
+          "total": 4,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 4,
+          "correctRate": 0,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.4898908364545973
+          },
+          "exact": {
+            "total": 4,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 4,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.4898908364545973
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 4,
+            "correctRate": 0,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.4898908364545973
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 8,
+          "correct": 4,
+          "wrong": 4,
+          "refused": 0,
+          "correctRate": 0.5,
+          "wrongRate": 0.5,
+          "wilson95": {
+            "lower": 0.21521606221387757,
+            "upper": 0.7847839377861224
+          },
+          "exact": {
+            "total": 8,
+            "correct": 4,
+            "wrong": 4,
+            "refused": 0,
+            "correctRate": 0.5,
+            "wrongRate": 0.5,
+            "wilson95": {
+              "lower": 0.21521606221387757,
+              "upper": 0.7847839377861224
+            }
+          },
+          "samePiece": {
+            "total": 8,
+            "correct": 4,
+            "wrong": 4,
+            "refused": 0,
+            "correctRate": 0.5,
+            "wrongRate": 0.5,
+            "wilson95": {
+              "lower": 0.21521606221387757,
+              "upper": 0.7847839377861224
+            }
+          }
+        },
+        "refusal": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        }
+      },
+      "labelCounts": {
+        "math": {
+          "total": 6,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 2,
+          "correctRate": 0.6666666666666666,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.299993315138392,
+            "upper": 0.9032285888942195
+          },
+          "exact": {
+            "total": 6,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.6666666666666666,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.299993315138392,
+              "upper": 0.9032285888942195
+            }
+          },
+          "samePiece": {
+            "total": 6,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 2,
+            "correctRate": 0.6666666666666666,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.299993315138392,
+              "upper": 0.9032285888942195
+            }
+          }
+        },
+        "display": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "cite": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "ref": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "heading": {
+          "total": 2,
+          "correct": 0,
+          "wrong": 2,
+          "refused": 0,
+          "correctRate": 0,
+          "wrongRate": 1,
+          "wilson95": {
+            "lower": 0,
+            "upper": 0.6576197724933469
+          },
+          "exact": {
+            "total": 2,
+            "correct": 0,
+            "wrong": 2,
+            "refused": 0,
+            "correctRate": 0,
+            "wrongRate": 1,
+            "wilson95": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "samePiece": {
+            "total": 2,
+            "correct": 2,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            }
+          }
+        },
+        "caption": {
+          "total": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": null,
+          "wrongRate": null,
+          "wilson95": null,
+          "exact": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          },
+          "samePiece": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": null,
+            "wrongRate": null,
+            "wilson95": null
+          }
+        },
+        "sentence": {
+          "total": 14,
+          "correct": 10,
+          "wrong": 4,
+          "refused": 0,
+          "correctRate": 0.7142857142857143,
+          "wrongRate": 0.2857142857142857,
+          "wilson95": {
+            "lower": 0.4535091567010681,
+            "upper": 0.8827862135542308
+          },
+          "exact": {
+            "total": 14,
+            "correct": 10,
+            "wrong": 4,
+            "refused": 0,
+            "correctRate": 0.7142857142857143,
+            "wrongRate": 0.2857142857142857,
+            "wilson95": {
+              "lower": 0.4535091567010681,
+              "upper": 0.8827862135542308
+            }
+          },
+          "samePiece": {
+            "total": 14,
+            "correct": 10,
+            "wrong": 4,
+            "refused": 0,
+            "correctRate": 0.7142857142857143,
+            "wrongRate": 0.2857142857142857,
+            "wilson95": {
+              "lower": 0.4535091567010681,
+              "upper": 0.8827862135542308
+            }
+          }
+        },
+        "refusal": {
+          "total": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "correctRate": 1,
+          "wrongRate": 0,
+          "wilson95": {
+            "lower": 0.5101091635454027,
+            "upper": 1
+          },
+          "exact": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          },
+          "samePiece": {
+            "total": 4,
+            "correct": 4,
+            "wrong": 0,
+            "refused": 0,
+            "correctRate": 1,
+            "wrongRate": 0,
+            "wilson95": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            }
+          }
+        }
+      },
+      "layoutDiff": {
+        "identical": true,
+        "differences": []
+      }
+    }
+  ],
+  "perKind": {
+    "math": {
+      "total": 67,
+      "correct": 43,
+      "wrong": 2,
+      "refused": 22,
+      "correctRate": 0.6417910447761194,
+      "wrongRate": 0.029850746268656716,
+      "wilson95": {
+        "lower": 0.5221850983992186,
+        "upper": 0.7460194292360839
+      },
+      "exact": {
+        "total": 67,
+        "correct": 43,
+        "wrong": 2,
+        "refused": 22,
+        "correctRate": 0.6417910447761194,
+        "wrongRate": 0.029850746268656716,
+        "wilson95": {
+          "lower": 0.5221850983992186,
+          "upper": 0.7460194292360839
+        },
+        "perPaperFloor": 0
+      },
+      "samePiece": {
+        "total": 67,
+        "correct": 43,
+        "wrong": 2,
+        "refused": 22,
+        "correctRate": 0.6417910447761194,
+        "wrongRate": 0.029850746268656716,
+        "wilson95": {
+          "lower": 0.5221850983992186,
+          "upper": 0.7460194292360839
+        },
+        "perPaperFloor": 0
+      },
+      "perPaperFloor": 0
+    },
+    "display": {
+      "total": 22,
+      "correct": 12,
+      "wrong": 0,
+      "refused": 10,
+      "correctRate": 0.5454545454545454,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.3465979532073494,
+        "upper": 0.7307970581918668
+      },
+      "exact": {
+        "total": 22,
+        "correct": 12,
+        "wrong": 0,
+        "refused": 10,
+        "correctRate": 0.5454545454545454,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.3465979532073494,
+          "upper": 0.7307970581918668
+        },
+        "perPaperFloor": 0
+      },
+      "samePiece": {
+        "total": 22,
+        "correct": 12,
+        "wrong": 0,
+        "refused": 10,
+        "correctRate": 0.5454545454545454,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.3465979532073494,
+          "upper": 0.7307970581918668
+        },
+        "perPaperFloor": 0
+      },
+      "perPaperFloor": 0
+    },
+    "cite": {
+      "total": 32,
+      "correct": 14,
+      "wrong": 0,
+      "refused": 18,
+      "correctRate": 0.4375,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.2816533111504036,
+        "upper": 0.6067440886314801
+      },
+      "exact": {
+        "total": 32,
+        "correct": 14,
+        "wrong": 0,
+        "refused": 18,
+        "correctRate": 0.4375,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.2816533111504036,
+          "upper": 0.6067440886314801
+        },
+        "perPaperFloor": 0
+      },
+      "samePiece": {
+        "total": 32,
+        "correct": 14,
+        "wrong": 0,
+        "refused": 18,
+        "correctRate": 0.4375,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.2816533111504036,
+          "upper": 0.6067440886314801
+        },
+        "perPaperFloor": 0
+      },
+      "perPaperFloor": 0
+    },
+    "ref": {
+      "total": 28,
+      "correct": 11,
+      "wrong": 2,
+      "refused": 15,
+      "correctRate": 0.39285714285714285,
+      "wrongRate": 0.07142857142857142,
+      "wilson95": {
+        "lower": 0.2356568654157959,
+        "upper": 0.5759095570340281
+      },
+      "exact": {
+        "total": 28,
+        "correct": 11,
+        "wrong": 2,
+        "refused": 15,
+        "correctRate": 0.39285714285714285,
+        "wrongRate": 0.07142857142857142,
+        "wilson95": {
+          "lower": 0.2356568654157959,
+          "upper": 0.5759095570340281
+        },
+        "perPaperFloor": 0.3333333333333333
+      },
+      "samePiece": {
+        "total": 28,
+        "correct": 11,
+        "wrong": 2,
+        "refused": 15,
+        "correctRate": 0.39285714285714285,
+        "wrongRate": 0.07142857142857142,
+        "wilson95": {
+          "lower": 0.2356568654157959,
+          "upper": 0.5759095570340281
+        },
+        "perPaperFloor": 0.3333333333333333
+      },
+      "perPaperFloor": 0.3333333333333333
+    },
+    "heading": {
+      "total": 59,
+      "correct": 0,
+      "wrong": 23,
+      "refused": 36,
+      "correctRate": 0,
+      "wrongRate": 0.3898305084745763,
+      "wilson95": {
+        "lower": -6.938893903907228e-18,
+        "upper": 0.061129370526788386
+      },
+      "exact": {
+        "total": 59,
+        "correct": 0,
+        "wrong": 23,
+        "refused": 36,
+        "correctRate": 0,
+        "wrongRate": 0.3898305084745763,
+        "wilson95": {
+          "lower": -6.938893903907228e-18,
+          "upper": 0.061129370526788386
+        },
+        "perPaperFloor": 0
+      },
+      "samePiece": {
+        "total": 59,
+        "correct": 22,
+        "wrong": 1,
+        "refused": 36,
+        "correctRate": 0.3728813559322034,
+        "wrongRate": 0.01694915254237288,
+        "wilson95": {
+          "lower": 0.2608399879232115,
+          "upper": 0.5004640893293619
+        },
+        "perPaperFloor": 0.18181818181818182
+      },
+      "perPaperFloor": 0
+    },
+    "caption": {
+      "total": 12,
+      "correct": 5,
+      "wrong": 6,
+      "refused": 1,
+      "correctRate": 0.4166666666666667,
+      "wrongRate": 0.5,
+      "wilson95": {
+        "lower": 0.19326031365875665,
+        "upper": 0.6804886874504503
+      },
+      "exact": {
+        "total": 12,
+        "correct": 5,
+        "wrong": 6,
+        "refused": 1,
+        "correctRate": 0.4166666666666667,
+        "wrongRate": 0.5,
+        "wilson95": {
+          "lower": 0.19326031365875665,
+          "upper": 0.6804886874504503
+        },
+        "perPaperFloor": 0.3333333333333333
+      },
+      "samePiece": {
+        "total": 12,
+        "correct": 11,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.9166666666666666,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.646120088858883,
+          "upper": 0.9851349055950829
+        },
+        "perPaperFloor": 0.8
+      },
+      "perPaperFloor": 0.3333333333333333
+    },
+    "sentence": {
+      "total": 233,
+      "correct": 118,
+      "wrong": 81,
+      "refused": 34,
+      "correctRate": 0.5064377682403434,
+      "wrongRate": 0.34763948497854075,
+      "wilson95": {
+        "lower": 0.44266057029943445,
+        "upper": 0.5700061309400273
+      },
+      "exact": {
+        "total": 233,
+        "correct": 118,
+        "wrong": 81,
+        "refused": 34,
+        "correctRate": 0.5064377682403434,
+        "wrongRate": 0.34763948497854075,
+        "wilson95": {
+          "lower": 0.44266057029943445,
+          "upper": 0.5700061309400273
+        },
+        "perPaperFloor": 0.3157894736842105
+      },
+      "samePiece": {
+        "total": 233,
+        "correct": 118,
+        "wrong": 81,
+        "refused": 34,
+        "correctRate": 0.5064377682403434,
+        "wrongRate": 0.34763948497854075,
+        "wilson95": {
+          "lower": 0.44266057029943445,
+          "upper": 0.5700061309400273
+        },
+        "perPaperFloor": 0.3157894736842105
+      },
+      "perPaperFloor": 0.3157894736842105
+    },
+    "refusal": {
+      "total": 37,
+      "correct": 37,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.9059421741627975,
+        "upper": 1
+      },
+      "exact": {
+        "total": 37,
+        "correct": 37,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.9059421741627975,
+          "upper": 1
+        },
+        "perPaperFloor": 1
+      },
+      "samePiece": {
+        "total": 37,
+        "correct": 37,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.9059421741627975,
+          "upper": 1
+        },
+        "perPaperFloor": 1
+      },
+      "perPaperFloor": 1
+    }
+  },
+  "timingsMs": {
+    "dockerStart": {
+      "n": 16,
+      "p50": 112.84295800000109,
+      "p95": 131.706708
+    },
+    "latexmk": {
+      "n": 16,
+      "p50": 1622.0684169999986,
+      "p95": 3381.1860420000003
+    },
+    "synctexParse": {
+      "n": 16,
+      "p50": 0.43100000000049477,
+      "p95": 2.1532920000001923
+    },
+    "pdfjsTextExtraction": {
+      "n": 16,
+      "p50": 9.653583000002982,
+      "p95": 207.81520799999998
+    }
+  },
+  "resolverLatencyMs": {
+    "n": 490,
+    "p50": 0.5084580000002461,
+    "p95": 1.0982499999990978
+  },
+  "notes": [
+    "Docker start includes container creation and startup; latexmk is measured from start acknowledgement to container exit (includes wait overhead).",
+    "Exact byte spans retained; samePiece accepts heading/caption argument spans and sentence boundary whitespace only. Missing marker positions count as refused. Pooled counts include marker and independent hand-label points; separate per-paper counts are retained."
+  ]
+}

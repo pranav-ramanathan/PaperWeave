@@ -1,0 +1,35 @@
+\begin{table*}[t]
+\caption{What the auditor's reference sample size $|R|$ costs. Top and middle: AUC and TPR at 10\% FPR by $|R|$, mean over generators, on the 14 datasets whose reference holds more than 2{,}048 rows. Bottom: shortfall of each attack's AUC against its own full-reference AUC on the same release, over all datasets.}
+\label{tab:app-refsize}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+\multicolumn{10}{l}{\emph{AUC, 14 datasets}} \\
+Method & 16 & 32 & 64 & 128 & 256 & 512 & 1024 & 2048 & full \\
+\midrule
+\textsc{String-LRA} & 0.634 & 0.658 & 0.670 & 0.676 & 0.679 & 0.680 & 0.681 & 0.682 & 0.682 \\
+DCR-diff & 0.624 & 0.633 & 0.639 & 0.645 & 0.647 & 0.645 & 0.644 & 0.645 & 0.646 \\
+Gen-LRA & 0.572 & 0.597 & 0.621 & 0.628 & 0.632 & 0.630 & 0.632 & 0.632 & 0.630 \\
+DOMIAS & 0.576 & 0.600 & 0.608 & 0.616 & 0.617 & 0.620 & 0.618 & 0.618 & 0.619 \\
+Classifier & 0.618 & 0.636 & 0.653 & 0.656 & 0.655 & 0.649 & 0.639 & 0.625 & 0.602 \\
+\midrule
+\multicolumn{10}{l}{\emph{TPR at 10\% FPR, 14 datasets}} \\
+\textsc{String-LRA} & 0.269 & 0.312 & 0.332 & 0.343 & 0.348 & 0.349 & 0.349 & 0.352 & 0.351 \\
+DCR-diff & 0.275 & 0.285 & 0.297 & 0.308 & 0.315 & 0.312 & 0.309 & 0.311 & 0.311 \\
+Gen-LRA & 0.178 & 0.220 & 0.262 & 0.276 & 0.291 & 0.295 & 0.299 & 0.299 & 0.298 \\
+DOMIAS & 0.190 & 0.229 & 0.248 & 0.266 & 0.272 & 0.280 & 0.276 & 0.276 & 0.277 \\
+Classifier & 0.240 & 0.266 & 0.296 & 0.307 & 0.318 & 0.314 & 0.310 & 0.299 & 0.270 \\
+\midrule
+\multicolumn{10}{l}{\emph{AUC shortfall against the full reference, all datasets}} \\
+Method & 16 & 32 & 64 & 128 & 256 & 512 & 1024 & 2048 & 4096 \\
+\midrule
+\textsc{String-LRA} & $-$0.053 & $-$0.027 & $-$0.012 & $-$0.004 & $-$0.002 & $-$0.001 & $-$0.000 & +0.000 & $-$0.000 \\
+DCR-diff & $-$0.024 & $-$0.013 & $-$0.004 & $-$0.000 & +0.003 & $-$0.000 & $-$0.001 & $-$0.001 & $-$0.000 \\
+Gen-LRA & $-$0.060 & $-$0.031 & $-$0.009 & $-$0.000 & +0.003 & +0.002 & +0.003 & +0.002 & +0.003 \\
+DOMIAS & $-$0.047 & $-$0.018 & $-$0.008 & $-$0.001 & $-$0.000 & $-$0.001 & $-$0.001 & +0.001 & +0.001 \\
+Classifier & $-$0.009 & +0.007 & +0.024 & +0.030 & +0.037 & +0.033 & +0.029 & +0.022 & +0.015 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}

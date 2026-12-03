@@ -1,0 +1,1156 @@
+{
+  "paper": "real-xelatex",
+  "corpus2": false,
+  "builds": {
+    "plain": {
+      "ok": true,
+      "pages": 1,
+      "timingsMs": {
+        "dockerStart": 109.6339580000058,
+        "latexmk": 2817.3717909999978,
+        "synctexParse": 0.212708000006387,
+        "pdfjsTextExtraction": 7.473791999989771
+      },
+      "passes": 2,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'xelatex'...\nRule 'xelatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'xelatex' forced or previously required\n\n------------\nRun number 1 of rule 'xelatex'\n------------\n------------\nRunning 'xelatex -no-pdf -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is XeTeX, Version 3.141592653-2.6-0.999994 (TeX Live 2022/Debian) (preloaded format=xelatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size11.clo)) (/usr/share/texlive/texmf-dist/tex/latex/fontspec/fontspec.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-xetex.def))) (/usr/share/texlive/texmf-dist/tex/latex/fontspec/fontspec-xetex.sty (/usr/share/texlive/texmf-dist/tex/latex/base/fontenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/fontspec/fontspec.cfg))) (/usr/share/texlive/texmf-dist/tex/latex/unicode-math/unicode-math.sty (/usr/share/texlive/texmf-dist/tex/latex/unicode-math/unicode-math-xetex.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/l3keys2e/l3keys2e.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/fix-cm.sty (/usr/share/texlive/texmf-dist/tex/latex/base/ts1enc.def)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/unicode-math/unicode-math-table.tex))) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/polyglossia.sty (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/makecmds/makecmds.sty) (/usr/share/texlive/texmf-dist/tex/latex/xkeyval/xkeyval.sty (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/xkeyval.tex (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/xkvutils.tex (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/keyval.tex)))) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/gloss-latex.lde)) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/gloss-english.ldf) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/gloss-german.ldf (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/babelsh.def)) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/hyperref.sty (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty) (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty)) (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty) (/usr/share/texlive/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty) (/usr/share/texlive/texmf-dist/tex/generic/pdfescape/pdfescape.sty) (/usr/share/texlive/texmf-dist/tex/latex/hycolor/hycolor.sty) (/usr/share/texlive/texmf-dist/tex/latex/letltxmacro/letltxmacro.sty) (/usr/share/texlive/texmf-dist/tex/latex/auxhook/auxhook.sty) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/nameref.sty (/usr/share/texlive/texmf-dist/tex/latex/refcount/refcount.sty) (/usr/share/texlive/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty))) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/pd1enc.def) (/usr/share/texlive/texmf-dist/tex/generic/intcalc/intcalc.sty) (/usr/share/texlive/texmf-dist/tex/generic/etexcmds/etexcmds.sty) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/puenc.def) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/generic/bitset/bitset.sty (/usr/share/texlive/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty)) (/usr/share/texlive/texmf-dist/tex/latex/base/atbegshi-ltx.sty)) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/hxetex.def (/usr/share/texlive/texmf-dist/tex/generic/stringenc/stringenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty (/usr/share/texlive/texmf-dist/tex/latex/base/atveryend-ltx.sty) (/usr/share/texlive/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty))) (./main.aux)\n\nPackage hyperref Warning: Rerun to get /PageLabels entry.\n\n(./chapters/gaps.tex) [1] (./main.aux)\n\nPackage rerunfilecheck Warning: File `main.out' has changed.\n(rerunfilecheck)                Rerun to get outlines right\n(rerunfilecheck)                or use package `bookmark'.\n\n )\nOutput written on main.xdv (1 page, 6392 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: References changed.\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.xdv'\nLatexmk: applying rule 'xelatex'...\nRule 'xelatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.out\n\n------------\nRun number 2 of rule 'xelatex'\n------------\n------------\nRunning 'xelatex -no-pdf -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is XeTeX, Version 3.141592653-2.6-0.999994 (TeX Live 2022/Debian) (preloaded format=xelatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size11.clo)) (/usr/share/texlive/texmf-dist/tex/latex/fontspec/fontspec.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-xetex.def))) (/usr/share/texlive/texmf-dist/tex/latex/fontspec/fontspec-xetex.sty (/usr/share/texlive/texmf-dist/tex/latex/base/fontenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/fontspec/fontspec.cfg))) (/usr/share/texlive/texmf-dist/tex/latex/unicode-math/unicode-math.sty (/usr/share/texlive/texmf-dist/tex/latex/unicode-math/unicode-math-xetex.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/l3keys2e/l3keys2e.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/fix-cm.sty (/usr/share/texlive/texmf-dist/tex/latex/base/ts1enc.def)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/unicode-math/unicode-math-table.tex))) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/polyglossia.sty (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/makecmds/makecmds.sty) (/usr/share/texlive/texmf-dist/tex/latex/xkeyval/xkeyval.sty (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/xkeyval.tex (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/xkvutils.tex (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/keyval.tex)))) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/gloss-latex.lde)) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/gloss-english.ldf) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/gloss-german.ldf (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/babelsh.def)) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/hyperref.sty (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty) (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty)) (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty) (/usr/share/texlive/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty) (/usr/share/texlive/texmf-dist/tex/generic/pdfescape/pdfescape.sty) (/usr/share/texlive/texmf-dist/tex/latex/hycolor/hycolor.sty) (/usr/share/texlive/texmf-dist/tex/latex/letltxmacro/letltxmacro.sty) (/usr/share/texlive/texmf-dist/tex/latex/auxhook/auxhook.sty) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/nameref.sty (/usr/share/texlive/texmf-dist/tex/latex/refcount/refcount.sty) (/usr/share/texlive/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty))) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/pd1enc.def) (/usr/share/texlive/texmf-dist/tex/generic/intcalc/intcalc.sty) (/usr/share/texlive/texmf-dist/tex/generic/etexcmds/etexcmds.sty) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/puenc.def) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/generic/bitset/bitset.sty (/usr/share/texlive/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty)) (/usr/share/texlive/texmf-dist/tex/latex/base/atbegshi-ltx.sty)) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/hxetex.def (/usr/share/texlive/texmf-dist/tex/generic/stringenc/stringenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty (/usr/share/texlive/texmf-dist/tex/latex/base/atveryend-ltx.sty) (/usr/share/texlive/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty))) (./main.aux) (./main.out) (./main.out) (./chapters/gaps.tex) [1] (./main.aux) )\nOutput written on main.xdv (1 page, 6576 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Log file says output to 'main.xdv'\nLatexmk: applying rule 'xdvipdfmx'...\nRule 'xdvipdfmx':  Reasons for rerun\nChanged files or newly in use/created:\n  main.xdv\nCategory 'changed_source_rules':\n  xelatex\nCategory 'no_dest':\n  xdvipdfmx\n\n------------\nRun number 1 of rule 'xdvipdfmx'\n------------\n------------\nRunning 'xdvipdfmx -E -o \"main.pdf\"  \"main.xdv\"'\n------------\nLatexmk: All targets (main.pdf) are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-xelatex/plain:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-xelatex",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    },
+    "marked": {
+      "ok": true,
+      "pages": 1,
+      "timingsMs": {
+        "dockerStart": 117.77387499999895,
+        "latexmk": 2507.6891250000044,
+        "synctexParse": 0.22208399999362882,
+        "pdfjsTextExtraction": 5.903209000010975
+      },
+      "passes": 2,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'xelatex'...\nRule 'xelatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'xelatex' forced or previously required\n\n------------\nRun number 1 of rule 'xelatex'\n------------\n------------\nRunning 'xelatex -no-pdf -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is XeTeX, Version 3.141592653-2.6-0.999994 (TeX Live 2022/Debian) (preloaded format=xelatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size11.clo)) (/usr/share/texlive/texmf-dist/tex/latex/fontspec/fontspec.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-xetex.def))) (/usr/share/texlive/texmf-dist/tex/latex/fontspec/fontspec-xetex.sty (/usr/share/texlive/texmf-dist/tex/latex/base/fontenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/fontspec/fontspec.cfg))) (/usr/share/texlive/texmf-dist/tex/latex/unicode-math/unicode-math.sty (/usr/share/texlive/texmf-dist/tex/latex/unicode-math/unicode-math-xetex.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/l3keys2e/l3keys2e.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/fix-cm.sty (/usr/share/texlive/texmf-dist/tex/latex/base/ts1enc.def)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/unicode-math/unicode-math-table.tex))) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/polyglossia.sty (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/makecmds/makecmds.sty) (/usr/share/texlive/texmf-dist/tex/latex/xkeyval/xkeyval.sty (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/xkeyval.tex (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/xkvutils.tex (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/keyval.tex)))) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/gloss-latex.lde)) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/gloss-english.ldf) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/gloss-german.ldf (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/babelsh.def)) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/hyperref.sty (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty) (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty)) (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty) (/usr/share/texlive/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty) (/usr/share/texlive/texmf-dist/tex/generic/pdfescape/pdfescape.sty) (/usr/share/texlive/texmf-dist/tex/latex/hycolor/hycolor.sty) (/usr/share/texlive/texmf-dist/tex/latex/letltxmacro/letltxmacro.sty) (/usr/share/texlive/texmf-dist/tex/latex/auxhook/auxhook.sty) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/nameref.sty (/usr/share/texlive/texmf-dist/tex/latex/refcount/refcount.sty) (/usr/share/texlive/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty))) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/pd1enc.def) (/usr/share/texlive/texmf-dist/tex/generic/intcalc/intcalc.sty) (/usr/share/texlive/texmf-dist/tex/generic/etexcmds/etexcmds.sty) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/puenc.def) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/generic/bitset/bitset.sty (/usr/share/texlive/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty)) (/usr/share/texlive/texmf-dist/tex/latex/base/atbegshi-ltx.sty)) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/hxetex.def (/usr/share/texlive/texmf-dist/tex/generic/stringenc/stringenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty (/usr/share/texlive/texmf-dist/tex/latex/base/atveryend-ltx.sty) (/usr/share/texlive/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty))) (./main.aux)\n\nPackage hyperref Warning: Rerun to get /PageLabels entry.\n\n(./chapters/gaps.tex) [1] (./main.aux)\n\nPackage rerunfilecheck Warning: File `main.out' has changed.\n(rerunfilecheck)                Rerun to get outlines right\n(rerunfilecheck)                or use package `bookmark'.\n\n )\nOutput written on main.xdv (1 page, 6392 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: References changed.\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.xdv'\nLatexmk: applying rule 'xelatex'...\nRule 'xelatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.out\n\n------------\nRun number 2 of rule 'xelatex'\n------------\n------------\nRunning 'xelatex -no-pdf -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is XeTeX, Version 3.141592653-2.6-0.999994 (TeX Live 2022/Debian) (preloaded format=xelatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size11.clo)) (/usr/share/texlive/texmf-dist/tex/latex/fontspec/fontspec.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-xetex.def))) (/usr/share/texlive/texmf-dist/tex/latex/fontspec/fontspec-xetex.sty (/usr/share/texlive/texmf-dist/tex/latex/base/fontenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/fontspec/fontspec.cfg))) (/usr/share/texlive/texmf-dist/tex/latex/unicode-math/unicode-math.sty (/usr/share/texlive/texmf-dist/tex/latex/unicode-math/unicode-math-xetex.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/l3keys2e/l3keys2e.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/fix-cm.sty (/usr/share/texlive/texmf-dist/tex/latex/base/ts1enc.def)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/unicode-math/unicode-math-table.tex))) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/polyglossia.sty (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/makecmds/makecmds.sty) (/usr/share/texlive/texmf-dist/tex/latex/xkeyval/xkeyval.sty (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/xkeyval.tex (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/xkvutils.tex (/usr/share/texlive/texmf-dist/tex/generic/xkeyval/keyval.tex)))) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/gloss-latex.lde)) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/gloss-english.ldf) (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/gloss-german.ldf (/usr/share/texlive/texmf-dist/tex/latex/polyglossia/babelsh.def)) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/hyperref.sty (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty) (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty)) (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty) (/usr/share/texlive/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty) (/usr/share/texlive/texmf-dist/tex/generic/pdfescape/pdfescape.sty) (/usr/share/texlive/texmf-dist/tex/latex/hycolor/hycolor.sty) (/usr/share/texlive/texmf-dist/tex/latex/letltxmacro/letltxmacro.sty) (/usr/share/texlive/texmf-dist/tex/latex/auxhook/auxhook.sty) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/nameref.sty (/usr/share/texlive/texmf-dist/tex/latex/refcount/refcount.sty) (/usr/share/texlive/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty))) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/pd1enc.def) (/usr/share/texlive/texmf-dist/tex/generic/intcalc/intcalc.sty) (/usr/share/texlive/texmf-dist/tex/generic/etexcmds/etexcmds.sty) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/puenc.def) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/generic/bitset/bitset.sty (/usr/share/texlive/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty)) (/usr/share/texlive/texmf-dist/tex/latex/base/atbegshi-ltx.sty)) (/usr/share/texlive/texmf-dist/tex/latex/hyperref/hxetex.def (/usr/share/texlive/texmf-dist/tex/generic/stringenc/stringenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty (/usr/share/texlive/texmf-dist/tex/latex/base/atveryend-ltx.sty) (/usr/share/texlive/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty))) (./main.aux) (./main.out) (./main.out) (./chapters/gaps.tex) [1] (./main.aux) )\nOutput written on main.xdv (1 page, 6576 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Log file says output to 'main.xdv'\nLatexmk: applying rule 'xdvipdfmx'...\nRule 'xdvipdfmx':  Reasons for rerun\nChanged files or newly in use/created:\n  main.xdv\nCategory 'changed_source_rules':\n  xelatex\nCategory 'no_dest':\n  xdvipdfmx\n\n------------\nRun number 1 of rule 'xdvipdfmx'\n------------\n------------\nRunning 'xdvipdfmx -E -o \"main.pdf\"  \"main.xdv\"'\n------------\nLatexmk: All targets (main.pdf) are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-xelatex/marked:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-xelatex",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    }
+  },
+  "clicks": [],
+  "resolverClicks": [
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 213.9,
+        "y": 521,
+        "expected": {
+          "file": "main.tex",
+          "from": 448,
+          "to": 518,
+          "kind": "prose"
+        },
+        "clicked": "We fill gaps in a daily"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 448,
+        "to": 518,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 448,
+        "to": 518,
+        "kind": "sentence",
+        "text": "We fill gaps in a daily series and keep the original values untouched."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6520409999939147
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 398.9,
+        "y": 521,
+        "expected": {
+          "file": "main.tex",
+          "from": 448,
+          "to": 518,
+          "kind": "prose"
+        },
+        "clicked": "original values untouched"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 448,
+        "to": 518,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 448,
+        "to": 518,
+        "kind": "sentence",
+        "text": "We fill gaps in a daily series and keep the original values untouched."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.29504199999792036
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 163,
+        "y": 462.5,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 15,
+          "to": 46,
+          "kind": "prose"
+        },
+        "clicked": "A gap is a run"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 15,
+        "to": 46,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 15,
+        "to": 46,
+        "kind": "sentence",
+        "text": "A gap is a run of missing days."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.21179200000187848
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 248.9,
+        "y": 462.5,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 15,
+          "to": 46,
+          "kind": "prose"
+        },
+        "clicked": "missing days"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 15,
+        "to": 46,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 15,
+        "to": 46,
+        "kind": "sentence",
+        "text": "A gap is a run of missing days."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.18558299999858718
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 346.6,
+        "y": 462.5,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 47,
+          "to": 98,
+          "kind": "prose"
+        },
+        "clicked": "We call it short when"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 47,
+        "to": 98,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 47,
+        "to": 98,
+        "kind": "sentence",
+        "text": "We call it short when $n \\le 3$ and long\notherwise."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.18179199998849072
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 149.8,
+        "y": 449,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 47,
+          "to": 98,
+          "kind": "prose"
+        },
+        "clicked": "otherwise."
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 47,
+        "to": 98,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 47,
+        "to": 98,
+        "kind": "sentence",
+        "text": "We call it short when $n \\le 3$ and long\notherwise."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.19337500000256114
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 226.2,
+        "y": 449,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 99,
+          "to": 158,
+          "kind": "prose"
+        },
+        "clicked": "Short gaps are filled"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 99,
+        "to": 158,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 99,
+        "to": 158,
+        "kind": "sentence",
+        "text": "Short gaps are filled; long gaps are left empty and marked."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1915830000070855
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 338.9,
+        "y": 449,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 99,
+          "to": 158,
+          "kind": "prose"
+        },
+        "clicked": "long gaps are left empty"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 99,
+        "to": 158,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 99,
+        "to": 158,
+        "kind": "sentence",
+        "text": "Short gaps are filled; long gaps are left empty and marked."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.19116699999722186
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 219.3,
+        "y": 435.4,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 160,
+          "to": 227,
+          "kind": "prose"
+        },
+        "clicked": "filling hides the gap"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 160,
+        "to": 227,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 160,
+        "to": 227,
+        "kind": "sentence",
+        "text": "Naïve filling hides the gap, so every filled value carries a flag."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.17333299999882001
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 400.9,
+        "y": 435.4,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 160,
+          "to": 227,
+          "kind": "prose"
+        },
+        "clicked": "carries a flag"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 160,
+        "to": 227,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 160,
+        "to": 227,
+        "kind": "sentence",
+        "text": "Naïve filling hides the gap, so every filled value carries a flag."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.18470800000068266
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 262.2,
+        "y": 376.7,
+        "expected": {
+          "file": "main.tex",
+          "from": 612,
+          "to": 680,
+          "kind": "prose"
+        },
+        "clicked": "wird linear"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 612,
+        "to": 680,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 576,
+        "to": 741,
+        "kind": "sentence",
+        "text": "In German: \\foreignlanguage{german}{Die Lücke wird linear gefüllt, wenn sie kürzer als drei Tage ist.}\nThe fill rule is $f(x) = α x + β$, with $α, β ∈ ℝ$."
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.27887499998905696
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 451.3,
+        "y": 376.7,
+        "expected": {
+          "file": "main.tex",
+          "from": 612,
+          "to": 680,
+          "kind": "prose"
+        },
+        "clicked": "drei Tage ist"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 612,
+        "to": 680,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 576,
+        "to": 741,
+        "kind": "sentence",
+        "text": "In German: \\foreignlanguage{german}{Die Lücke wird linear gefüllt, wenn sie kürzer als drei Tage ist.}\nThe fill rule is $f(x) = α x + β$, with $α, β ∈ ℝ$."
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.28554199999780394
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 159.5,
+        "y": 363.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 682,
+          "to": 741,
+          "kind": "prose"
+        },
+        "clicked": "The fill rule is"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 682,
+        "to": 741,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 576,
+        "to": 741,
+        "kind": "sentence",
+        "text": "In German: \\foreignlanguage{german}{Die Lücke wird linear gefüllt, wenn sie kürzer als drei Tage ist.}\nThe fill rule is $f(x) = α x + β$, with $α, β ∈ ℝ$."
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.2872079999942798
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 279.4,
+        "y": 363.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 682,
+          "to": 741,
+          "kind": "prose"
+        },
+        "clicked": ", with"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 682,
+        "to": 741,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 576,
+        "to": 741,
+        "kind": "sentence",
+        "text": "In German: \\foreignlanguage{german}{Die Lücke wird linear gefüllt, wenn sie kürzer als drei Tage ist.}\nThe fill rule is $f(x) = α x + β$, with $α, β ∈ ℝ$."
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.27895800000987947
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 421.2,
+        "y": 462.5,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 69,
+          "to": 78,
+          "kind": "math-inline"
+        },
+        "clicked": "𝑛 ≤ 3"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 69,
+        "to": 78,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "chapters/gaps.tex",
+        "line": 2
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.19512499999837019
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 411.2,
+        "y": 462.5,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 69,
+          "to": 78,
+          "kind": "math-inline"
+        },
+        "clicked": "𝑛 ≤ 3"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 69,
+        "to": 78,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 69,
+        "to": 78,
+        "kind": "math",
+        "text": "$n \\le 3$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1850420000118902
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 431.2,
+        "y": 462.5,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 69,
+          "to": 78,
+          "kind": "math-inline"
+        },
+        "clicked": "𝑛 ≤ 3"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 69,
+        "to": 78,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 69,
+        "to": 78,
+        "kind": "math",
+        "text": "$n \\le 3$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.17954199999803677
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 231,
+        "y": 363.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 699,
+          "to": 717,
+          "kind": "math-inline"
+        },
+        "clicked": "𝑓(𝑥) = 𝛼𝑥 + 𝛽"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 699,
+        "to": 717,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 28
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.2762499999953434
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 206,
+        "y": 363.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 699,
+          "to": 717,
+          "kind": "math-inline"
+        },
+        "clicked": "𝑓(𝑥) = 𝛼𝑥 + 𝛽"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 699,
+        "to": 717,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 699,
+        "to": 717,
+        "kind": "math",
+        "text": "$f(x) = α x + β$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.2747910000034608
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 316.4,
+        "y": 363.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 724,
+          "to": 740,
+          "kind": "math-inline"
+        },
+        "clicked": "𝛼, 𝛽 ∈ ℝ"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 724,
+        "to": 740,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 724,
+        "to": 740,
+        "kind": "math",
+        "text": "$α, β ∈ ℝ$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4320420000003651
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 166.2,
+        "y": 487.9,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 0,
+          "to": 14,
+          "kind": "heading"
+        },
+        "clicked": "Gaps"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 0,
+        "to": 14,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 9,
+        "to": 13,
+        "kind": "heading",
+        "text": "Gaps"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1855000000068685
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 178.8,
+        "y": 402.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 558,
+          "to": 575,
+          "kind": "heading"
+        },
+        "clicked": "Example"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 558,
+        "to": 575,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 567,
+        "to": 574,
+        "kind": "heading",
+        "text": "Example"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.2771670000074664
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 305.1,
+        "y": 96.2,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "1",
+        "why": "page number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 30
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.2716249999939464
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 129.8,
+        "y": 487.9,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "1",
+        "why": "generated section number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "chapters/gaps.tex",
+        "line": 1
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.17658299999311566
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 129.8,
+        "y": 402.1,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "2",
+        "why": "generated section number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 26
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.27395799999067094
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 305.1,
+        "y": 539.9,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Abstract",
+        "why": "generated \"Abstract\" title"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 20
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.2812090000079479
+    }
+  ],
+  "pageMatch": {
+    "pages": [
+      {
+        "page": 1,
+        "matches": true,
+        "items": 35,
+        "maxShift": 0
+      }
+    ],
+    "matched": 1,
+    "largestUnmatchedShift": 0
+  },
+  "labelCount": 26,
+  "perKind": {
+    "cite": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "math": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "display": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "refusal": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  },
+  "resolverPerKind": {
+    "cite": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "math": {
+      "n": 6,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 2,
+      "wilson95": {
+        "correct": {
+          "lower": 0.299993315138392,
+          "upper": 0.9032285888942195
+        },
+        "wrong": {
+          "lower": 2.7755575615628914e-17,
+          "upper": 0.3903342879021653
+        }
+      },
+      "correctLower95": 0.299993315138392,
+      "wrongUpper95": 0.3903342879021653,
+      "pieces": 3,
+      "piecesCovered": 3,
+      "gate": false
+    },
+    "display": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "ref": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "heading": {
+      "n": 2,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.34238022750665303,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "correctLower95": 0.34238022750665303,
+      "wrongUpper95": 0.6576197724933469,
+      "pieces": 2,
+      "piecesCovered": 2,
+      "gate": false
+    },
+    "caption": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "sentence": {
+      "n": 14,
+      "correct": 10,
+      "wrong": 4,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.4535091567010681,
+          "upper": 0.8827862135542308
+        },
+        "wrong": {
+          "lower": 0.11721378644576919,
+          "upper": 0.5464908432989318
+        }
+      },
+      "correctLower95": 0.4535091567010681,
+      "wrongUpper95": 0.5464908432989318,
+      "pieces": 7,
+      "piecesCovered": 5,
+      "gate": false
+    },
+    "refusal": {
+      "n": 4,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.4898908364545973
+        }
+      },
+      "correctLower95": 0.5101091635454027,
+      "wrongUpper95": 0.4898908364545973,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  }
+}

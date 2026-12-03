@@ -1,0 +1,22 @@
+\begin{table}[t]
+\caption{\textsc{String-LRA} AUC by the number of context rows $n$.}
+\label{tab:app-byn}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrr}
+\toprule
+Generator & n=8 & n=16 & n=32 & n=64 & n=128 \\
+\midrule
+Llama-3.3-70B\textsuperscript{\dag} & 0.818 & 0.750 & 0.698 & 0.634 & 0.594 \\
+GPT-4o-mini\textsuperscript{\dag} & 0.643 & 0.597 & 0.566 & 0.558 & 0.530 \\
+TabPFN-v2\textsuperscript{\dag} & 0.732 & 0.667 & 0.629 & 0.584 & 0.567 \\
+Gemma-4-E4B & 0.795 & 0.786 & 0.822 & 0.703 & 0.682 \\
+Qwen3.6-27B & 0.751 & 0.759 & 0.717 & 0.622 & 0.589 \\
+Gemma-4-31B & 0.842 & 0.842 & 0.853 & 0.674 & 0.624 \\
+OLMo-3.1-32B & 0.717 & 0.656 & 0.611 & 0.582 & 0.578 \\
+gpt-oss-120b & 0.780 & 0.770 & 0.769 & 0.636 & 0.580 \\
+Llama-4-Scout & 0.732 & 0.714 & 0.676 & 0.621 & 0.598 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

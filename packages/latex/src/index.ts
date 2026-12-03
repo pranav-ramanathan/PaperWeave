@@ -17,3 +17,6 @@ export * from './hazards.ts';
 export * from './quiet.ts';
 export * from './spelling.ts';
 export * from './outline.ts';
+export * from './pdfword.ts';
+export * from './resolve.ts';
+export * from './sentences.ts';

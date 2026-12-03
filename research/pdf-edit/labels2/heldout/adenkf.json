@@ -1,0 +1,8417 @@
+{
+ "paper": "adenkf",
+ "sourceDir": "research/pdf-edit/corpus2/heldout/adenkf",
+ "heldOut": true,
+ "counts": {
+  "cite": 226,
+  "math-inline": 207,
+  "math-display": 135,
+  "refused": 35
+ },
+ "pieceCount": {
+  "cite": 82,
+  "math-inline": 100,
+  "math-display": 57
+ },
+ "universe": {
+  "citeAnnotations": 154,
+  "inlineSourceSpans": 1178,
+  "inlineMatched": 603,
+  "inlineWithGlyphs": 602,
+  "displaySourceEnvs": 106,
+  "displayWithGlyphs": 57,
+  "inlineContextChecked": 372,
+  "inlineContextMismatch": 0
+ },
+ "dropped": {
+  "cite: same key twice in the same source line window": 24,
+  "cite: no source occurrence of the key at the record line": 8,
+  "cite: no word inside the link rectangle": 2,
+  "math-inline: 16 source spans but 29 SyncTeX $ records on the line": 1,
+  "math-inline: 10 source spans but 18 SyncTeX $ records on the line": 1,
+  "math-inline: 4 source spans but 7 SyncTeX $ records on the line": 8,
+  "math-inline: 7 source spans but 13 SyncTeX $ records on the line": 6,
+  "math-inline: 6 source spans but 11 SyncTeX $ records on the line": 10,
+  "math-inline: 3 source spans but 5 SyncTeX $ records on the line": 6,
+  "math-inline: 7 source spans but 21 SyncTeX $ records on the line": 1,
+  "math-inline: 8 source spans but 14 SyncTeX $ records on the line": 3,
+  "math-inline: line shares a multi-line or display math": 17,
+  "math-inline: 1 source spans but 1 SyncTeX $ records on the line": 4,
+  "math-inline: 2 source spans but 6 SyncTeX $ records on the line": 1,
+  "math-inline: 1 source spans but 4 SyncTeX $ records on the line": 6,
+  "math-inline: 4 source spans but 12 SyncTeX $ records on the line": 1,
+  "math-inline: math is split over two typeset lines": 14,
+  "math-inline: 3 source spans but 14 SyncTeX $ records on the line": 1,
+  "math-inline: 10 source spans but 21 SyncTeX $ records on the line": 1,
+  "math-inline: 2 source spans but 0 SyncTeX $ records on the line": 3,
+  "math-inline: 9 source spans but 22 SyncTeX $ records on the line": 1,
+  "math-inline: 5 source spans but 14 SyncTeX $ records on the line": 1,
+  "math-inline: 2 source spans but 3 SyncTeX $ records on the line": 4,
+  "math-inline: 3 source spans but 10 SyncTeX $ records on the line": 2,
+  "math-inline: 14 source spans but 26 SyncTeX $ records on the line": 2,
+  "math-inline: 8 source spans but 17 SyncTeX $ records on the line": 1,
+  "math-inline: 3 source spans but 8 SyncTeX $ records on the line": 2,
+  "math-inline: 3 source spans but 0 SyncTeX $ records on the line": 1,
+  "math-inline: 3 source spans but 12 SyncTeX $ records on the line": 1,
+  "math-inline: 6 source spans but 13 SyncTeX $ records on the line": 1,
+  "math-inline: 5 source spans but 0 SyncTeX $ records on the line": 1,
+  "math-inline: 10 source spans but 29 SyncTeX $ records on the line": 1,
+  "math-inline: 22 source spans but 41 SyncTeX $ records on the line": 1,
+  "math-inline: 13 source spans but 0 SyncTeX $ records on the line": 1,
+  "math-inline: 3 source spans but 9 SyncTeX $ records on the line": 1,
+  "math-inline: 1 source spans but 10 SyncTeX $ records on the line": 5,
+  "math-inline: 5 source spans but 25 SyncTeX $ records on the line": 1,
+  "math-inline: 5 source spans but 26 SyncTeX $ records on the line": 1,
+  "math-inline: 9 source spans but 20 SyncTeX $ records on the line": 1,
+  "math-inline: 5 source spans but 9 SyncTeX $ records on the line": 3,
+  "math-inline: 8 source spans but 15 SyncTeX $ records on the line": 2,
+  "math-inline: 6 source spans but 15 SyncTeX $ records on the line": 1,
+  "math-inline: 5 source spans but 8 SyncTeX $ records on the line": 1,
+  "math-inline: 11 source spans but 20 SyncTeX $ records on the line": 1,
+  "math-inline: 15 source spans but 28 SyncTeX $ records on the line": 1,
+  "math-inline: 10 source spans but 19 SyncTeX $ records on the line": 1,
+  "math-inline: 11 source spans but 21 SyncTeX $ records on the line": 1,
+  "math-inline: 19 source spans but 37 SyncTeX $ records on the line": 1,
+  "math-inline: no glyph item fully inside the math range": 1,
+  "math-display: no inner source line": 1
+ },
+ "points": [
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 434,
+   "y": 430.16,
+   "expected": {
+    "file": "main.tex",
+    "from": 3660,
+    "to": 3701,
+    "kind": "cite"
+   },
+   "clicked": "[14,",
+   "piece": "main.tex:3660-3701"
+  },
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 440.79,
+   "y": 430.16,
+   "expected": {
+    "file": "main.tex",
+    "from": 3660,
+    "to": 3701,
+    "kind": "cite"
+   },
+   "clicked": "[14,",
+   "piece": "main.tex:3660-3701"
+  },
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 230.77,
+   "y": 389.51,
+   "expected": {
+    "file": "main.tex",
+    "from": 3921,
+    "to": 3956,
+    "kind": "cite"
+   },
+   "clicked": "[17,",
+   "piece": "main.tex:3921-3956"
+  },
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 237.56,
+   "y": 389.51,
+   "expected": {
+    "file": "main.tex",
+    "from": 3921,
+    "to": 3956,
+    "kind": "cite"
+   },
+   "clicked": "[17,",
+   "piece": "main.tex:3921-3956"
+  },
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 252.79,
+   "y": 389.51,
+   "expected": {
+    "file": "main.tex",
+    "from": 3921,
+    "to": 3956,
+    "kind": "cite"
+   },
+   "clicked": "52].",
+   "piece": "main.tex:3921-3956"
+  },
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 259.31,
+   "y": 389.51,
+   "expected": {
+    "file": "main.tex",
+    "from": 3921,
+    "to": 3956,
+    "kind": "cite"
+   },
+   "clicked": "52].",
+   "piece": "main.tex:3921-3956"
+  },
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 193.09,
+   "y": 335.31,
+   "expected": {
+    "file": "main.tex",
+    "from": 4292,
+    "to": 4320,
+    "kind": "cite"
+   },
+   "clicked": "[12,",
+   "piece": "main.tex:4292-4320"
+  },
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 199.88,
+   "y": 335.31,
+   "expected": {
+    "file": "main.tex",
+    "from": 4292,
+    "to": 4320,
+    "kind": "cite"
+   },
+   "clicked": "[12,",
+   "piece": "main.tex:4292-4320"
+  },
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 200.93,
+   "y": 321.76,
+   "expected": {
+    "file": "main.tex",
+    "from": 4389,
+    "to": 4418,
+    "kind": "cite"
+   },
+   "clicked": "49]",
+   "piece": "main.tex:4389-4418"
+  },
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 206.5,
+   "y": 321.76,
+   "expected": {
+    "file": "main.tex",
+    "from": 4389,
+    "to": 4418,
+    "kind": "cite"
+   },
+   "clicked": "49]",
+   "piece": "main.tex:4389-4418"
+  },
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 172.16,
+   "y": 267.57,
+   "expected": {
+    "file": "main.tex",
+    "from": 4780,
+    "to": 4799,
+    "kind": "cite"
+   },
+   "clicked": "[5].",
+   "piece": "main.tex:4780-4799"
+  },
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 176.98,
+   "y": 267.57,
+   "expected": {
+    "file": "main.tex",
+    "from": 4780,
+    "to": 4799,
+    "kind": "cite"
+   },
+   "clicked": "[5].",
+   "piece": "main.tex:4780-4799"
+  },
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 268.52,
+   "y": 226.92,
+   "expected": {
+    "file": "main.tex",
+    "from": 5091,
+    "to": 5106,
+    "kind": "cite"
+   },
+   "clicked": "[22].",
+   "piece": "main.tex:5091-5106"
+  },
+  {
+   "paper": "adenkf",
+   "page": 1,
+   "x": 276.52,
+   "y": 226.92,
+   "expected": {
+    "file": "main.tex",
+    "from": 5091,
+    "to": 5106,
+    "kind": "cite"
+   },
+   "clicked": "[22].",
+   "piece": "main.tex:5091-5106"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 214.02,
+   "y": 441.21,
+   "expected": {
+    "file": "main.tex",
+    "from": 7349,
+    "to": 7380,
+    "kind": "cite"
+   },
+   "clicked": "[33,",
+   "piece": "main.tex:7349-7380"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 220.81,
+   "y": 441.21,
+   "expected": {
+    "file": "main.tex",
+    "from": 7349,
+    "to": 7380,
+    "kind": "cite"
+   },
+   "clicked": "[33,",
+   "piece": "main.tex:7349-7380"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 339.18,
+   "y": 414.11,
+   "expected": {
+    "file": "main.tex",
+    "from": 7621,
+    "to": 7650,
+    "kind": "cite"
+   },
+   "clicked": "[7,",
+   "piece": "main.tex:7621-7650"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 354.19,
+   "y": 414.11,
+   "expected": {
+    "file": "main.tex",
+    "from": 7621,
+    "to": 7650,
+    "kind": "cite"
+   },
+   "clicked": "20]",
+   "piece": "main.tex:7621-7650"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 359.76,
+   "y": 414.11,
+   "expected": {
+    "file": "main.tex",
+    "from": 7621,
+    "to": 7650,
+    "kind": "cite"
+   },
+   "clicked": "20]",
+   "piece": "main.tex:7621-7650"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 181.44,
+   "y": 198.93,
+   "expected": {
+    "file": "main.tex",
+    "from": 8996,
+    "to": 9011,
+    "kind": "cite"
+   },
+   "clicked": "[22],",
+   "piece": "main.tex:8996-9011"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 189.44,
+   "y": 198.93,
+   "expected": {
+    "file": "main.tex",
+    "from": 8996,
+    "to": 9011,
+    "kind": "cite"
+   },
+   "clicked": "[22],",
+   "piece": "main.tex:8996-9011"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 465.69,
+   "y": 169.23,
+   "expected": {
+    "file": "main.tex",
+    "from": 9341,
+    "to": 9356,
+    "kind": "cite"
+   },
+   "clicked": "[22]",
+   "piece": "main.tex:9341-9356"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 472.47,
+   "y": 169.23,
+   "expected": {
+    "file": "main.tex",
+    "from": 9341,
+    "to": 9356,
+    "kind": "cite"
+   },
+   "clicked": "[22]",
+   "piece": "main.tex:9341-9356"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 410.83,
+   "y": 155.68,
+   "expected": {
+    "file": "main.tex",
+    "from": 9432,
+    "to": 9450,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "main.tex:9432-9450"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 417.62,
+   "y": 155.68,
+   "expected": {
+    "file": "main.tex",
+    "from": 9432,
+    "to": 9450,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "main.tex:9432-9450"
+  },
+  {
+   "paper": "adenkf",
+   "page": 3,
+   "x": 90.43,
+   "y": 612.72,
+   "expected": {
+    "file": "main.tex",
+    "from": 10522,
+    "to": 10537,
+    "kind": "cite"
+   },
+   "clicked": "[22]",
+   "piece": "main.tex:10522-10537"
+  },
+  {
+   "paper": "adenkf",
+   "page": 3,
+   "x": 97.21,
+   "y": 612.72,
+   "expected": {
+    "file": "main.tex",
+    "from": 10522,
+    "to": 10537,
+    "kind": "cite"
+   },
+   "clicked": "[22]",
+   "piece": "main.tex:10522-10537"
+  },
+  {
+   "paper": "adenkf",
+   "page": 3,
+   "x": 355.26,
+   "y": 612.72,
+   "expected": {
+    "file": "main.tex",
+    "from": 10586,
+    "to": 10603,
+    "kind": "cite"
+   },
+   "clicked": "[42]",
+   "piece": "main.tex:10586-10603"
+  },
+  {
+   "paper": "adenkf",
+   "page": 3,
+   "x": 362.05,
+   "y": 612.72,
+   "expected": {
+    "file": "main.tex",
+    "from": 10586,
+    "to": 10603,
+    "kind": "cite"
+   },
+   "clicked": "[42]",
+   "piece": "main.tex:10586-10603"
+  },
+  {
+   "paper": "adenkf",
+   "page": 3,
+   "x": 364.25,
+   "y": 372.46,
+   "expected": {
+    "file": "main.tex",
+    "from": 12288,
+    "to": 12309,
+    "kind": "cite"
+   },
+   "clicked": "[32]",
+   "piece": "main.tex:12288-12309"
+  },
+  {
+   "paper": "adenkf",
+   "page": 3,
+   "x": 371.04,
+   "y": 372.46,
+   "expected": {
+    "file": "main.tex",
+    "from": 12288,
+    "to": 12309,
+    "kind": "cite"
+   },
+   "clicked": "[32]",
+   "piece": "main.tex:12288-12309"
+  },
+  {
+   "paper": "adenkf",
+   "page": 3,
+   "x": 188.79,
+   "y": 331.82,
+   "expected": {
+    "file": "main.tex",
+    "from": 12530,
+    "to": 12548,
+    "kind": "cite"
+   },
+   "clicked": "[13]",
+   "piece": "main.tex:12530-12548"
+  },
+  {
+   "paper": "adenkf",
+   "page": 3,
+   "x": 195.58,
+   "y": 331.82,
+   "expected": {
+    "file": "main.tex",
+    "from": 12530,
+    "to": 12548,
+    "kind": "cite"
+   },
+   "clicked": "[13]",
+   "piece": "main.tex:12530-12548"
+  },
+  {
+   "paper": "adenkf",
+   "page": 3,
+   "x": 302.3,
+   "y": 277.62,
+   "expected": {
+    "file": "main.tex",
+    "from": 12959,
+    "to": 12977,
+    "kind": "cite"
+   },
+   "clicked": "[16]",
+   "piece": "main.tex:12959-12977"
+  },
+  {
+   "paper": "adenkf",
+   "page": 3,
+   "x": 309.09,
+   "y": 277.62,
+   "expected": {
+    "file": "main.tex",
+    "from": 12959,
+    "to": 12977,
+    "kind": "cite"
+   },
+   "clicked": "[16]",
+   "piece": "main.tex:12959-12977"
+  },
+  {
+   "paper": "adenkf",
+   "page": 3,
+   "x": 308.87,
+   "y": 196.32,
+   "expected": {
+    "file": "main.tex",
+    "from": 13575,
+    "to": 13594,
+    "kind": "cite"
+   },
+   "clicked": "[9]",
+   "piece": "main.tex:13575-13594"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 296.71,
+   "y": 724.74,
+   "expected": {
+    "file": "main.tex",
+    "from": 14041,
+    "to": 14060,
+    "kind": "cite"
+   },
+   "clicked": "[8]",
+   "piece": "main.tex:14041-14060"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 377.9,
+   "y": 643.45,
+   "expected": {
+    "file": "main.tex",
+    "from": 14556,
+    "to": 14604,
+    "kind": "cite"
+   },
+   "clicked": "[3,",
+   "piece": "main.tex:14556-14604"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 393.31,
+   "y": 643.45,
+   "expected": {
+    "file": "main.tex",
+    "from": 14556,
+    "to": 14604,
+    "kind": "cite"
+   },
+   "clicked": "4,",
+   "piece": "main.tex:14556-14604"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 408.06,
+   "y": 643.45,
+   "expected": {
+    "file": "main.tex",
+    "from": 14556,
+    "to": 14604,
+    "kind": "cite"
+   },
+   "clicked": "32],",
+   "piece": "main.tex:14556-14604"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 414.57,
+   "y": 643.45,
+   "expected": {
+    "file": "main.tex",
+    "from": 14556,
+    "to": 14604,
+    "kind": "cite"
+   },
+   "clicked": "32],",
+   "piece": "main.tex:14556-14604"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 362.06,
+   "y": 568.93,
+   "expected": {
+    "file": "main.tex",
+    "from": 15087,
+    "to": 15139,
+    "kind": "cite"
+   },
+   "clicked": "[15,",
+   "piece": "main.tex:15087-15139"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 368.85,
+   "y": 568.93,
+   "expected": {
+    "file": "main.tex",
+    "from": 15087,
+    "to": 15139,
+    "kind": "cite"
+   },
+   "clicked": "[15,",
+   "piece": "main.tex:15087-15139"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 380.88,
+   "y": 568.93,
+   "expected": {
+    "file": "main.tex",
+    "from": 15087,
+    "to": 15139,
+    "kind": "cite"
+   },
+   "clicked": "22,",
+   "piece": "main.tex:15087-15139"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 386.46,
+   "y": 568.93,
+   "expected": {
+    "file": "main.tex",
+    "from": 15087,
+    "to": 15139,
+    "kind": "cite"
+   },
+   "clicked": "22,",
+   "piece": "main.tex:15087-15139"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 397.59,
+   "y": 568.93,
+   "expected": {
+    "file": "main.tex",
+    "from": 15087,
+    "to": 15139,
+    "kind": "cite"
+   },
+   "clicked": "23,",
+   "piece": "main.tex:15087-15139"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 403.17,
+   "y": 568.93,
+   "expected": {
+    "file": "main.tex",
+    "from": 15087,
+    "to": 15139,
+    "kind": "cite"
+   },
+   "clicked": "23,",
+   "piece": "main.tex:15087-15139"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 414.3,
+   "y": 568.93,
+   "expected": {
+    "file": "main.tex",
+    "from": 15087,
+    "to": 15139,
+    "kind": "cite"
+   },
+   "clicked": "47]",
+   "piece": "main.tex:15087-15139"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 419.88,
+   "y": 568.93,
+   "expected": {
+    "file": "main.tex",
+    "from": 15087,
+    "to": 15139,
+    "kind": "cite"
+   },
+   "clicked": "47]",
+   "piece": "main.tex:15087-15139"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 469.62,
+   "y": 555.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 15260,
+    "to": 15314,
+    "kind": "cite"
+   },
+   "clicked": "18,",
+   "piece": "main.tex:15260-15314"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 475.2,
+   "y": 555.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 15260,
+    "to": 15314,
+    "kind": "cite"
+   },
+   "clicked": "18,",
+   "piece": "main.tex:15260-15314"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 487.37,
+   "y": 555.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 15260,
+    "to": 15314,
+    "kind": "cite"
+   },
+   "clicked": "30,",
+   "piece": "main.tex:15260-15314"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 492.94,
+   "y": 555.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 15260,
+    "to": 15314,
+    "kind": "cite"
+   },
+   "clicked": "30,",
+   "piece": "main.tex:15260-15314"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 505.11,
+   "y": 555.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 15260,
+    "to": 15314,
+    "kind": "cite"
+   },
+   "clicked": "53]",
+   "piece": "main.tex:15260-15314"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 510.69,
+   "y": 555.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 15260,
+    "to": 15314,
+    "kind": "cite"
+   },
+   "clicked": "53]",
+   "piece": "main.tex:15260-15314"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 465.26,
+   "y": 528.28,
+   "expected": {
+    "file": "main.tex",
+    "from": 15514,
+    "to": 15553,
+    "kind": "cite"
+   },
+   "clicked": "[15,",
+   "piece": "main.tex:15514-15553"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 472.05,
+   "y": 528.28,
+   "expected": {
+    "file": "main.tex",
+    "from": 15514,
+    "to": 15553,
+    "kind": "cite"
+   },
+   "clicked": "[15,",
+   "piece": "main.tex:15514-15553"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 484.74,
+   "y": 528.28,
+   "expected": {
+    "file": "main.tex",
+    "from": 15514,
+    "to": 15553,
+    "kind": "cite"
+   },
+   "clicked": "22,",
+   "piece": "main.tex:15514-15553"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 490.31,
+   "y": 528.28,
+   "expected": {
+    "file": "main.tex",
+    "from": 15514,
+    "to": 15553,
+    "kind": "cite"
+   },
+   "clicked": "22,",
+   "piece": "main.tex:15514-15553"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 502.99,
+   "y": 528.28,
+   "expected": {
+    "file": "main.tex",
+    "from": 15514,
+    "to": 15553,
+    "kind": "cite"
+   },
+   "clicked": "23].",
+   "piece": "main.tex:15514-15553"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 509.51,
+   "y": 528.28,
+   "expected": {
+    "file": "main.tex",
+    "from": 15514,
+    "to": 15553,
+    "kind": "cite"
+   },
+   "clicked": "23].",
+   "piece": "main.tex:15514-15553"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 254.07,
+   "y": 501.18,
+   "expected": {
+    "file": "main.tex",
+    "from": 15710,
+    "to": 15800,
+    "kind": "cite"
+   },
+   "clicked": "[2,",
+   "piece": "main.tex:15710-15800"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 268.85,
+   "y": 501.18,
+   "expected": {
+    "file": "main.tex",
+    "from": 15710,
+    "to": 15800,
+    "kind": "cite"
+   },
+   "clicked": "6,",
+   "piece": "main.tex:15710-15800"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 282.06,
+   "y": 501.18,
+   "expected": {
+    "file": "main.tex",
+    "from": 15710,
+    "to": 15800,
+    "kind": "cite"
+   },
+   "clicked": "25,",
+   "piece": "main.tex:15710-15800"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 287.64,
+   "y": 501.18,
+   "expected": {
+    "file": "main.tex",
+    "from": 15710,
+    "to": 15800,
+    "kind": "cite"
+   },
+   "clicked": "25,",
+   "piece": "main.tex:15710-15800"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 300.78,
+   "y": 501.18,
+   "expected": {
+    "file": "main.tex",
+    "from": 15710,
+    "to": 15800,
+    "kind": "cite"
+   },
+   "clicked": "47,",
+   "piece": "main.tex:15710-15800"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 306.36,
+   "y": 501.18,
+   "expected": {
+    "file": "main.tex",
+    "from": 15710,
+    "to": 15800,
+    "kind": "cite"
+   },
+   "clicked": "47,",
+   "piece": "main.tex:15710-15800"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 319.51,
+   "y": 501.18,
+   "expected": {
+    "file": "main.tex",
+    "from": 15710,
+    "to": 15800,
+    "kind": "cite"
+   },
+   "clicked": "49,",
+   "piece": "main.tex:15710-15800"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 325.09,
+   "y": 501.18,
+   "expected": {
+    "file": "main.tex",
+    "from": 15710,
+    "to": 15800,
+    "kind": "cite"
+   },
+   "clicked": "49,",
+   "piece": "main.tex:15710-15800"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 338.24,
+   "y": 501.18,
+   "expected": {
+    "file": "main.tex",
+    "from": 15710,
+    "to": 15800,
+    "kind": "cite"
+   },
+   "clicked": "54,",
+   "piece": "main.tex:15710-15800"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 343.81,
+   "y": 501.18,
+   "expected": {
+    "file": "main.tex",
+    "from": 15710,
+    "to": 15800,
+    "kind": "cite"
+   },
+   "clicked": "54,",
+   "piece": "main.tex:15710-15800"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 357.87,
+   "y": 501.18,
+   "expected": {
+    "file": "main.tex",
+    "from": 15710,
+    "to": 15800,
+    "kind": "cite"
+   },
+   "clicked": "55].",
+   "piece": "main.tex:15710-15800"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 364.38,
+   "y": 501.18,
+   "expected": {
+    "file": "main.tex",
+    "from": 15710,
+    "to": 15800,
+    "kind": "cite"
+   },
+   "clicked": "55].",
+   "piece": "main.tex:15710-15800"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 95.09,
+   "y": 474.08,
+   "expected": {
+    "file": "main.tex",
+    "from": 15891,
+    "to": 15909,
+    "kind": "cite"
+   },
+   "clicked": "[23]",
+   "piece": "main.tex:15891-15909"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 101.88,
+   "y": 474.08,
+   "expected": {
+    "file": "main.tex",
+    "from": 15891,
+    "to": 15909,
+    "kind": "cite"
+   },
+   "clicked": "[23]",
+   "piece": "main.tex:15891-15909"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 375.9,
+   "y": 406.34,
+   "expected": {
+    "file": "main.tex",
+    "from": 16453,
+    "to": 16496,
+    "kind": "cite"
+   },
+   "clicked": "[14,",
+   "piece": "main.tex:16453-16496"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 382.68,
+   "y": 406.34,
+   "expected": {
+    "file": "main.tex",
+    "from": 16453,
+    "to": 16496,
+    "kind": "cite"
+   },
+   "clicked": "[14,",
+   "piece": "main.tex:16453-16496"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 394.53,
+   "y": 406.34,
+   "expected": {
+    "file": "main.tex",
+    "from": 16453,
+    "to": 16496,
+    "kind": "cite"
+   },
+   "clicked": "18,",
+   "piece": "main.tex:16453-16496"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 400.11,
+   "y": 406.34,
+   "expected": {
+    "file": "main.tex",
+    "from": 16453,
+    "to": 16496,
+    "kind": "cite"
+   },
+   "clicked": "18,",
+   "piece": "main.tex:16453-16496"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 411.05,
+   "y": 406.34,
+   "expected": {
+    "file": "main.tex",
+    "from": 16453,
+    "to": 16496,
+    "kind": "cite"
+   },
+   "clicked": "30]",
+   "piece": "main.tex:16453-16496"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 416.62,
+   "y": 406.34,
+   "expected": {
+    "file": "main.tex",
+    "from": 16453,
+    "to": 16496,
+    "kind": "cite"
+   },
+   "clicked": "30]",
+   "piece": "main.tex:16453-16496"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 216.24,
+   "y": 291.17,
+   "expected": {
+    "file": "main.tex",
+    "from": 17174,
+    "to": 17222,
+    "kind": "cite"
+   },
+   "clicked": "[11,",
+   "piece": "main.tex:17174-17222"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 223.03,
+   "y": 291.17,
+   "expected": {
+    "file": "main.tex",
+    "from": 17174,
+    "to": 17222,
+    "kind": "cite"
+   },
+   "clicked": "[11,",
+   "piece": "main.tex:17174-17222"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 234.99,
+   "y": 291.17,
+   "expected": {
+    "file": "main.tex",
+    "from": 17174,
+    "to": 17222,
+    "kind": "cite"
+   },
+   "clicked": "21,",
+   "piece": "main.tex:17174-17222"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 240.56,
+   "y": 291.17,
+   "expected": {
+    "file": "main.tex",
+    "from": 17174,
+    "to": 17222,
+    "kind": "cite"
+   },
+   "clicked": "21,",
+   "piece": "main.tex:17174-17222"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 251.61,
+   "y": 291.17,
+   "expected": {
+    "file": "main.tex",
+    "from": 17174,
+    "to": 17222,
+    "kind": "cite"
+   },
+   "clicked": "37,",
+   "piece": "main.tex:17174-17222"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 257.18,
+   "y": 291.17,
+   "expected": {
+    "file": "main.tex",
+    "from": 17174,
+    "to": 17222,
+    "kind": "cite"
+   },
+   "clicked": "37,",
+   "piece": "main.tex:17174-17222"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 268.23,
+   "y": 291.17,
+   "expected": {
+    "file": "main.tex",
+    "from": 17174,
+    "to": 17222,
+    "kind": "cite"
+   },
+   "clicked": "38]",
+   "piece": "main.tex:17174-17222"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 273.81,
+   "y": 291.17,
+   "expected": {
+    "file": "main.tex",
+    "from": 17174,
+    "to": 17222,
+    "kind": "cite"
+   },
+   "clicked": "38]",
+   "piece": "main.tex:17174-17222"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 203.58,
+   "y": 250.52,
+   "expected": {
+    "file": "main.tex",
+    "from": 17477,
+    "to": 17505,
+    "kind": "cite"
+   },
+   "clicked": "[26,",
+   "piece": "main.tex:17477-17505"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 210.37,
+   "y": 250.52,
+   "expected": {
+    "file": "main.tex",
+    "from": 17477,
+    "to": 17505,
+    "kind": "cite"
+   },
+   "clicked": "[26,",
+   "piece": "main.tex:17477-17505"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 224.63,
+   "y": 250.52,
+   "expected": {
+    "file": "main.tex",
+    "from": 17477,
+    "to": 17505,
+    "kind": "cite"
+   },
+   "clicked": "34].",
+   "piece": "main.tex:17477-17505"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 231.14,
+   "y": 250.52,
+   "expected": {
+    "file": "main.tex",
+    "from": 17477,
+    "to": 17505,
+    "kind": "cite"
+   },
+   "clicked": "34].",
+   "piece": "main.tex:17477-17505"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 398.48,
+   "y": 223.42,
+   "expected": {
+    "file": "main.tex",
+    "from": 17713,
+    "to": 17767,
+    "kind": "cite"
+   },
+   "clicked": "[1,",
+   "piece": "main.tex:17713-17767"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 412.61,
+   "y": 223.42,
+   "expected": {
+    "file": "main.tex",
+    "from": 17713,
+    "to": 17767,
+    "kind": "cite"
+   },
+   "clicked": "40,",
+   "piece": "main.tex:17713-17767"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 418.19,
+   "y": 223.42,
+   "expected": {
+    "file": "main.tex",
+    "from": 17713,
+    "to": 17767,
+    "kind": "cite"
+   },
+   "clicked": "40,",
+   "piece": "main.tex:17713-17767"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 430.74,
+   "y": 223.42,
+   "expected": {
+    "file": "main.tex",
+    "from": 17713,
+    "to": 17767,
+    "kind": "cite"
+   },
+   "clicked": "43,",
+   "piece": "main.tex:17713-17767"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 436.32,
+   "y": 223.42,
+   "expected": {
+    "file": "main.tex",
+    "from": 17713,
+    "to": 17767,
+    "kind": "cite"
+   },
+   "clicked": "43,",
+   "piece": "main.tex:17713-17767"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 448.86,
+   "y": 223.42,
+   "expected": {
+    "file": "main.tex",
+    "from": 17713,
+    "to": 17767,
+    "kind": "cite"
+   },
+   "clicked": "45]",
+   "piece": "main.tex:17713-17767"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 454.44,
+   "y": 223.42,
+   "expected": {
+    "file": "main.tex",
+    "from": 17713,
+    "to": 17767,
+    "kind": "cite"
+   },
+   "clicked": "45]",
+   "piece": "main.tex:17713-17767"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 274.44,
+   "y": 196.32,
+   "expected": {
+    "file": "main.tex",
+    "from": 17910,
+    "to": 17947,
+    "kind": "cite"
+   },
+   "clicked": "[1,",
+   "piece": "main.tex:17910-17947"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 289.39,
+   "y": 196.32,
+   "expected": {
+    "file": "main.tex",
+    "from": 17910,
+    "to": 17947,
+    "kind": "cite"
+   },
+   "clicked": "40,",
+   "piece": "main.tex:17910-17947"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 294.96,
+   "y": 196.32,
+   "expected": {
+    "file": "main.tex",
+    "from": 17910,
+    "to": 17947,
+    "kind": "cite"
+   },
+   "clicked": "40,",
+   "piece": "main.tex:17910-17947"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 308.34,
+   "y": 196.32,
+   "expected": {
+    "file": "main.tex",
+    "from": 17910,
+    "to": 17947,
+    "kind": "cite"
+   },
+   "clicked": "45]",
+   "piece": "main.tex:17910-17947"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 313.92,
+   "y": 196.32,
+   "expected": {
+    "file": "main.tex",
+    "from": 17910,
+    "to": 17947,
+    "kind": "cite"
+   },
+   "clicked": "45]",
+   "piece": "main.tex:17910-17947"
+  },
+  {
+   "paper": "adenkf",
+   "page": 5,
+   "x": 318.52,
+   "y": 495.79,
+   "expected": {
+    "file": "main.tex",
+    "from": 19964,
+    "to": 19991,
+    "kind": "cite"
+   },
+   "clicked": "22],",
+   "piece": "main.tex:19964-19991"
+  },
+  {
+   "paper": "adenkf",
+   "page": 5,
+   "x": 325.03,
+   "y": 495.79,
+   "expected": {
+    "file": "main.tex",
+    "from": 19964,
+    "to": 19991,
+    "kind": "cite"
+   },
+   "clicked": "22],",
+   "piece": "main.tex:19964-19991"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 202.42,
+   "y": 724.74,
+   "expected": {
+    "file": "main.tex",
+    "from": 22774,
+    "to": 22791,
+    "kind": "cite"
+   },
+   "clicked": "[12],",
+   "piece": "main.tex:22774-22791"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 210.42,
+   "y": 724.74,
+   "expected": {
+    "file": "main.tex",
+    "from": 22774,
+    "to": 22791,
+    "kind": "cite"
+   },
+   "clicked": "[12],",
+   "piece": "main.tex:22774-22791"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 312.51,
+   "y": 628.9,
+   "expected": {
+    "file": "main.tex",
+    "from": 23306,
+    "to": 23333,
+    "kind": "cite"
+   },
+   "clicked": "[7,",
+   "piece": "main.tex:23306-23333"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 328.37,
+   "y": 628.9,
+   "expected": {
+    "file": "main.tex",
+    "from": 23306,
+    "to": 23333,
+    "kind": "cite"
+   },
+   "clicked": "29],",
+   "piece": "main.tex:23306-23333"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 334.88,
+   "y": 628.9,
+   "expected": {
+    "file": "main.tex",
+    "from": 23306,
+    "to": 23333,
+    "kind": "cite"
+   },
+   "clicked": "29],",
+   "piece": "main.tex:23306-23333"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 261.99,
+   "y": 471.39,
+   "expected": {
+    "file": "main.tex",
+    "from": 24190,
+    "to": 24207,
+    "kind": "cite"
+   },
+   "clicked": "[12],",
+   "piece": "main.tex:24190-24207"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 269.99,
+   "y": 471.39,
+   "expected": {
+    "file": "main.tex",
+    "from": 24190,
+    "to": 24207,
+    "kind": "cite"
+   },
+   "clicked": "[12],",
+   "piece": "main.tex:24190-24207"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 211.47,
+   "y": 430.74,
+   "expected": {
+    "file": "main.tex",
+    "from": 24553,
+    "to": 24584,
+    "kind": "cite"
+   },
+   "clicked": "[12,",
+   "piece": "main.tex:24553-24584"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 218.26,
+   "y": 430.74,
+   "expected": {
+    "file": "main.tex",
+    "from": 24553,
+    "to": 24584,
+    "kind": "cite"
+   },
+   "clicked": "[12,",
+   "piece": "main.tex:24553-24584"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 230.49,
+   "y": 430.74,
+   "expected": {
+    "file": "main.tex",
+    "from": 24553,
+    "to": 24584,
+    "kind": "cite"
+   },
+   "clicked": "24]",
+   "piece": "main.tex:24553-24584"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 236.06,
+   "y": 430.74,
+   "expected": {
+    "file": "main.tex",
+    "from": 24553,
+    "to": 24584,
+    "kind": "cite"
+   },
+   "clicked": "24]",
+   "piece": "main.tex:24553-24584"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 191.84,
+   "y": 403.64,
+   "expected": {
+    "file": "main.tex",
+    "from": 24785,
+    "to": 24803,
+    "kind": "cite"
+   },
+   "clicked": "[15],",
+   "piece": "main.tex:24785-24803"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 199.84,
+   "y": 403.64,
+   "expected": {
+    "file": "main.tex",
+    "from": 24785,
+    "to": 24803,
+    "kind": "cite"
+   },
+   "clicked": "[15],",
+   "piece": "main.tex:24785-24803"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 406.73,
+   "y": 403.64,
+   "expected": {
+    "file": "main.tex",
+    "from": 24847,
+    "to": 24862,
+    "kind": "cite"
+   },
+   "clicked": "[22],",
+   "piece": "main.tex:24847-24862"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 414.73,
+   "y": 403.64,
+   "expected": {
+    "file": "main.tex",
+    "from": 24847,
+    "to": 24862,
+    "kind": "cite"
+   },
+   "clicked": "[22],",
+   "piece": "main.tex:24847-24862"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 346.28,
+   "y": 356.98,
+   "expected": {
+    "file": "main.tex",
+    "from": 25118,
+    "to": 25133,
+    "kind": "cite"
+   },
+   "clicked": "[22]",
+   "piece": "main.tex:25118-25133"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 353.07,
+   "y": 356.98,
+   "expected": {
+    "file": "main.tex",
+    "from": 25118,
+    "to": 25133,
+    "kind": "cite"
+   },
+   "clicked": "[22]",
+   "piece": "main.tex:25118-25133"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 309.8,
+   "y": 343.43,
+   "expected": {
+    "file": "main.tex",
+    "from": 25229,
+    "to": 25260,
+    "kind": "cite"
+   },
+   "clicked": "[27,",
+   "piece": "main.tex:25229-25260"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 316.59,
+   "y": 343.43,
+   "expected": {
+    "file": "main.tex",
+    "from": 25229,
+    "to": 25260,
+    "kind": "cite"
+   },
+   "clicked": "[27,",
+   "piece": "main.tex:25229-25260"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 329.45,
+   "y": 343.43,
+   "expected": {
+    "file": "main.tex",
+    "from": 25229,
+    "to": 25260,
+    "kind": "cite"
+   },
+   "clicked": "28],",
+   "piece": "main.tex:25229-25260"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 335.97,
+   "y": 343.43,
+   "expected": {
+    "file": "main.tex",
+    "from": 25229,
+    "to": 25260,
+    "kind": "cite"
+   },
+   "clicked": "28],",
+   "piece": "main.tex:25229-25260"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 215.12,
+   "y": 220.28,
+   "expected": {
+    "file": "main.tex",
+    "from": 25919,
+    "to": 25937,
+    "kind": "cite"
+   },
+   "clicked": "[15].",
+   "piece": "main.tex:25919-25937"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 223.12,
+   "y": 220.28,
+   "expected": {
+    "file": "main.tex",
+    "from": 25919,
+    "to": 25937,
+    "kind": "cite"
+   },
+   "clicked": "[15].",
+   "piece": "main.tex:25919-25937"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 460.16,
+   "y": 612.82,
+   "expected": {
+    "file": "main.tex",
+    "from": 27252,
+    "to": 27267,
+    "kind": "cite"
+   },
+   "clicked": "[22],",
+   "piece": "main.tex:27252-27267"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 468.16,
+   "y": 612.82,
+   "expected": {
+    "file": "main.tex",
+    "from": 27252,
+    "to": 27267,
+    "kind": "cite"
+   },
+   "clicked": "[22],",
+   "piece": "main.tex:27252-27267"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 272.18,
+   "y": 599.27,
+   "expected": {
+    "file": "main.tex",
+    "from": 27317,
+    "to": 27335,
+    "kind": "cite"
+   },
+   "clicked": "[19],",
+   "piece": "main.tex:27317-27335"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 280.18,
+   "y": 599.27,
+   "expected": {
+    "file": "main.tex",
+    "from": 27317,
+    "to": 27335,
+    "kind": "cite"
+   },
+   "clicked": "[19],",
+   "piece": "main.tex:27317-27335"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 471.62,
+   "y": 297.89,
+   "expected": {
+    "file": "main.tex",
+    "from": 29398,
+    "to": 29439,
+    "kind": "cite"
+   },
+   "clicked": "[7,",
+   "piece": "main.tex:29398-29439"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 484.86,
+   "y": 297.89,
+   "expected": {
+    "file": "main.tex",
+    "from": 29398,
+    "to": 29439,
+    "kind": "cite"
+   },
+   "clicked": "20,",
+   "piece": "main.tex:29398-29439"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 490.43,
+   "y": 297.89,
+   "expected": {
+    "file": "main.tex",
+    "from": 29398,
+    "to": 29439,
+    "kind": "cite"
+   },
+   "clicked": "20,",
+   "piece": "main.tex:29398-29439"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 502.99,
+   "y": 297.89,
+   "expected": {
+    "file": "main.tex",
+    "from": 29398,
+    "to": 29439,
+    "kind": "cite"
+   },
+   "clicked": "29].",
+   "piece": "main.tex:29398-29439"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 509.51,
+   "y": 297.89,
+   "expected": {
+    "file": "main.tex",
+    "from": 29398,
+    "to": 29439,
+    "kind": "cite"
+   },
+   "clicked": "29].",
+   "piece": "main.tex:29398-29439"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 256.49,
+   "y": 216.59,
+   "expected": {
+    "file": "main.tex",
+    "from": 29970,
+    "to": 29989,
+    "kind": "cite"
+   },
+   "clicked": "[3].",
+   "piece": "main.tex:29970-29989"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 261.31,
+   "y": 216.59,
+   "expected": {
+    "file": "main.tex",
+    "from": 29970,
+    "to": 29989,
+    "kind": "cite"
+   },
+   "clicked": "[3].",
+   "piece": "main.tex:29970-29989"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 394.14,
+   "y": 673.79,
+   "expected": {
+    "file": "main.tex",
+    "from": 31077,
+    "to": 31105,
+    "kind": "cite"
+   },
+   "clicked": "[22,",
+   "piece": "main.tex:31077-31105"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 400.92,
+   "y": 673.79,
+   "expected": {
+    "file": "main.tex",
+    "from": 31077,
+    "to": 31105,
+    "kind": "cite"
+   },
+   "clicked": "[22,",
+   "piece": "main.tex:31077-31105"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 413.47,
+   "y": 673.79,
+   "expected": {
+    "file": "main.tex",
+    "from": 31077,
+    "to": 31105,
+    "kind": "cite"
+   },
+   "clicked": "36]",
+   "piece": "main.tex:31077-31105"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 419.05,
+   "y": 673.79,
+   "expected": {
+    "file": "main.tex",
+    "from": 31077,
+    "to": 31105,
+    "kind": "cite"
+   },
+   "clicked": "36]",
+   "piece": "main.tex:31077-31105"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 411.91,
+   "y": 366.89,
+   "expected": {
+    "file": "main.tex",
+    "from": 33237,
+    "to": 33255,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "main.tex:33237-33255"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 418.7,
+   "y": 366.89,
+   "expected": {
+    "file": "main.tex",
+    "from": 33237,
+    "to": 33255,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "main.tex:33237-33255"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 271.65,
+   "y": 326.24,
+   "expected": {
+    "file": "main.tex",
+    "from": 33511,
+    "to": 33542,
+    "kind": "cite"
+   },
+   "clicked": "[44,",
+   "piece": "main.tex:33511-33542"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 278.44,
+   "y": 326.24,
+   "expected": {
+    "file": "main.tex",
+    "from": 33511,
+    "to": 33542,
+    "kind": "cite"
+   },
+   "clicked": "[44,",
+   "piece": "main.tex:33511-33542"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 291.75,
+   "y": 326.24,
+   "expected": {
+    "file": "main.tex",
+    "from": 33511,
+    "to": 33542,
+    "kind": "cite"
+   },
+   "clicked": "56].",
+   "piece": "main.tex:33511-33542"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 298.26,
+   "y": 326.24,
+   "expected": {
+    "file": "main.tex",
+    "from": 33511,
+    "to": 33542,
+    "kind": "cite"
+   },
+   "clicked": "56].",
+   "piece": "main.tex:33511-33542"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 175.86,
+   "y": 229.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 34278,
+    "to": 34293,
+    "kind": "cite"
+   },
+   "clicked": "[22]",
+   "piece": "main.tex:34278-34293"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 182.65,
+   "y": 229.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 34278,
+    "to": 34293,
+    "kind": "cite"
+   },
+   "clicked": "[22]",
+   "piece": "main.tex:34278-34293"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 148.06,
+   "y": 166.14,
+   "expected": {
+    "file": "main.tex",
+    "from": 33030,
+    "to": 33045,
+    "kind": "cite"
+   },
+   "clicked": "[22],",
+   "piece": "main.tex:33030-33045"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 154.82,
+   "y": 166.14,
+   "expected": {
+    "file": "main.tex",
+    "from": 33030,
+    "to": 33045,
+    "kind": "cite"
+   },
+   "clicked": "[22],",
+   "piece": "main.tex:33030-33045"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 303.68,
+   "y": 503.91,
+   "expected": {
+    "file": "main.tex",
+    "from": 40410,
+    "to": 40428,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "main.tex:40410-40428"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 310.46,
+   "y": 503.91,
+   "expected": {
+    "file": "main.tex",
+    "from": 40410,
+    "to": 40428,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "main.tex:40410-40428"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 404.34,
+   "y": 283.22,
+   "expected": {
+    "file": "main.tex",
+    "from": 42032,
+    "to": 42047,
+    "kind": "cite"
+   },
+   "clicked": "[22]",
+   "piece": "main.tex:42032-42047"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 411.12,
+   "y": 283.22,
+   "expected": {
+    "file": "main.tex",
+    "from": 42032,
+    "to": 42047,
+    "kind": "cite"
+   },
+   "clicked": "[22]",
+   "piece": "main.tex:42032-42047"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 440.58,
+   "y": 262.17,
+   "expected": {
+    "file": "main.tex",
+    "from": 42216,
+    "to": 42247,
+    "kind": "cite"
+   },
+   "clicked": "[33,",
+   "piece": "main.tex:42216-42247"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 447.37,
+   "y": 262.17,
+   "expected": {
+    "file": "main.tex",
+    "from": 42216,
+    "to": 42247,
+    "kind": "cite"
+   },
+   "clicked": "[33,",
+   "piece": "main.tex:42216-42247"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 230.67,
+   "y": 604.81,
+   "expected": {
+    "file": "main.tex",
+    "from": 43752,
+    "to": 43783,
+    "kind": "cite"
+   },
+   "clicked": "[46,",
+   "piece": "main.tex:43752-43783"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 237.45,
+   "y": 604.81,
+   "expected": {
+    "file": "main.tex",
+    "from": 43752,
+    "to": 43783,
+    "kind": "cite"
+   },
+   "clicked": "[46,",
+   "piece": "main.tex:43752-43783"
+  },
+  {
+   "paper": "adenkf",
+   "page": 12,
+   "x": 343.42,
+   "y": 358.97,
+   "expected": {
+    "file": "main.tex",
+    "from": 49520,
+    "to": 49535,
+    "kind": "cite"
+   },
+   "clicked": "[22],",
+   "piece": "main.tex:49520-49535"
+  },
+  {
+   "paper": "adenkf",
+   "page": 12,
+   "x": 351.42,
+   "y": 358.97,
+   "expected": {
+    "file": "main.tex",
+    "from": 49520,
+    "to": 49535,
+    "kind": "cite"
+   },
+   "clicked": "[22],",
+   "piece": "main.tex:49520-49535"
+  },
+  {
+   "paper": "adenkf",
+   "page": 12,
+   "x": 261.74,
+   "y": 155.19,
+   "expected": {
+    "file": "main.tex",
+    "from": 49221,
+    "to": 49238,
+    "kind": "cite"
+   },
+   "clicked": "[48]",
+   "piece": "main.tex:49221-49238"
+  },
+  {
+   "paper": "adenkf",
+   "page": 12,
+   "x": 267.47,
+   "y": 155.19,
+   "expected": {
+    "file": "main.tex",
+    "from": 49221,
+    "to": 49238,
+    "kind": "cite"
+   },
+   "clicked": "[48]",
+   "piece": "main.tex:49221-49238"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 382.3,
+   "y": 647.59,
+   "expected": {
+    "file": "main.tex",
+    "from": 51281,
+    "to": 51298,
+    "kind": "cite"
+   },
+   "clicked": "[42]",
+   "piece": "main.tex:51281-51298"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 389.09,
+   "y": 647.59,
+   "expected": {
+    "file": "main.tex",
+    "from": 51281,
+    "to": 51298,
+    "kind": "cite"
+   },
+   "clicked": "[42]",
+   "piece": "main.tex:51281-51298"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 142.28,
+   "y": 479.94,
+   "expected": {
+    "file": "main.tex",
+    "from": 52427,
+    "to": 52442,
+    "kind": "cite"
+   },
+   "clicked": "[22].",
+   "piece": "main.tex:52427-52442"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 150.28,
+   "y": 479.94,
+   "expected": {
+    "file": "main.tex",
+    "from": 52427,
+    "to": 52442,
+    "kind": "cite"
+   },
+   "clicked": "[22].",
+   "piece": "main.tex:52427-52442"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 230.88,
+   "y": 332.98,
+   "expected": {
+    "file": "main.tex",
+    "from": 53401,
+    "to": 53416,
+    "kind": "cite"
+   },
+   "clicked": "[35],",
+   "piece": "main.tex:53401-53416"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 238.88,
+   "y": 332.98,
+   "expected": {
+    "file": "main.tex",
+    "from": 53401,
+    "to": 53416,
+    "kind": "cite"
+   },
+   "clicked": "[35],",
+   "piece": "main.tex:53401-53416"
+  },
+  {
+   "paper": "adenkf",
+   "page": 14,
+   "x": 202.44,
+   "y": 711.19,
+   "expected": {
+    "file": "main.tex",
+    "from": 54829,
+    "to": 54844,
+    "kind": "cite"
+   },
+   "clicked": "[22].",
+   "piece": "main.tex:54829-54844"
+  },
+  {
+   "paper": "adenkf",
+   "page": 14,
+   "x": 210.44,
+   "y": 711.19,
+   "expected": {
+    "file": "main.tex",
+    "from": 54829,
+    "to": 54844,
+    "kind": "cite"
+   },
+   "clicked": "[22].",
+   "piece": "main.tex:54829-54844"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 490.44,
+   "y": 539.97,
+   "expected": {
+    "file": "main.tex",
+    "from": 62564,
+    "to": 62578,
+    "kind": "cite"
+   },
+   "clicked": "[41]",
+   "piece": "main.tex:62564-62578"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 497.23,
+   "y": 539.97,
+   "expected": {
+    "file": "main.tex",
+    "from": 62564,
+    "to": 62578,
+    "kind": "cite"
+   },
+   "clicked": "[41]",
+   "piece": "main.tex:62564-62578"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 245.55,
+   "y": 450.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 63701,
+    "to": 63733,
+    "kind": "cite"
+   },
+   "clicked": "39]",
+   "piece": "main.tex:63701-63733"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 251.12,
+   "y": 450.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 63701,
+    "to": 63733,
+    "kind": "cite"
+   },
+   "clicked": "39]",
+   "piece": "main.tex:63701-63733"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 240.13,
+   "y": 436.83,
+   "expected": {
+    "file": "main.tex",
+    "from": 63846,
+    "to": 63874,
+    "kind": "cite"
+   },
+   "clicked": "[7,",
+   "piece": "main.tex:63846-63874"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 217.3,
+   "y": 649.34,
+   "expected": {
+    "file": "main.tex",
+    "from": 71006,
+    "to": 71041,
+    "kind": "cite"
+   },
+   "clicked": "[39,",
+   "piece": "main.tex:71006-71041"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 224.09,
+   "y": 649.34,
+   "expected": {
+    "file": "main.tex",
+    "from": 71006,
+    "to": 71041,
+    "kind": "cite"
+   },
+   "clicked": "[39,",
+   "piece": "main.tex:71006-71041"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 398.09,
+   "y": 470.57,
+   "expected": {
+    "file": "main.tex",
+    "from": 72327,
+    "to": 72356,
+    "kind": "cite"
+   },
+   "clicked": "[39,",
+   "piece": "main.tex:72327-72356"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 404.88,
+   "y": 470.57,
+   "expected": {
+    "file": "main.tex",
+    "from": 72327,
+    "to": 72356,
+    "kind": "cite"
+   },
+   "clicked": "[39,",
+   "piece": "main.tex:72327-72356"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 398.09,
+   "y": 370.51,
+   "expected": {
+    "file": "main.tex",
+    "from": 72844,
+    "to": 72873,
+    "kind": "cite"
+   },
+   "clicked": "[39,",
+   "piece": "main.tex:72844-72873"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 404.88,
+   "y": 370.51,
+   "expected": {
+    "file": "main.tex",
+    "from": 72844,
+    "to": 72873,
+    "kind": "cite"
+   },
+   "clicked": "[39,",
+   "piece": "main.tex:72844-72873"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 333.53,
+   "y": 293.87,
+   "expected": {
+    "file": "main.tex",
+    "from": 77050,
+    "to": 77068,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "main.tex:77050-77068"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 340.32,
+   "y": 293.87,
+   "expected": {
+    "file": "main.tex",
+    "from": 77050,
+    "to": 77068,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "main.tex:77050-77068"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 509.12,
+   "y": 711.19,
+   "expected": {
+    "file": "main.tex",
+    "from": 81426,
+    "to": 81467,
+    "kind": "cite"
+   },
+   "clicked": "[7,",
+   "piece": "main.tex:81426-81467"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 76.18,
+   "y": 697.64,
+   "expected": {
+    "file": "main.tex",
+    "from": 81426,
+    "to": 81467,
+    "kind": "cite"
+   },
+   "clicked": "20,",
+   "piece": "main.tex:81426-81467"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 81.76,
+   "y": 697.64,
+   "expected": {
+    "file": "main.tex",
+    "from": 81426,
+    "to": 81467,
+    "kind": "cite"
+   },
+   "clicked": "20,",
+   "piece": "main.tex:81426-81467"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 94.66,
+   "y": 697.64,
+   "expected": {
+    "file": "main.tex",
+    "from": 81426,
+    "to": 81467,
+    "kind": "cite"
+   },
+   "clicked": "29].",
+   "piece": "main.tex:81426-81467"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 101.18,
+   "y": 697.64,
+   "expected": {
+    "file": "main.tex",
+    "from": 81426,
+    "to": 81467,
+    "kind": "cite"
+   },
+   "clicked": "29].",
+   "piece": "main.tex:81426-81467"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 476.86,
+   "y": 652.63,
+   "expected": {
+    "file": "main.tex",
+    "from": 81873,
+    "to": 81888,
+    "kind": "cite"
+   },
+   "clicked": "[7].",
+   "piece": "main.tex:81873-81888"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 481.68,
+   "y": 652.63,
+   "expected": {
+    "file": "main.tex",
+    "from": 81873,
+    "to": 81888,
+    "kind": "cite"
+   },
+   "clicked": "[7].",
+   "piece": "main.tex:81873-81888"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 130.41,
+   "y": 523.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 82753,
+    "to": 82768,
+    "kind": "cite"
+   },
+   "clicked": "[7]",
+   "piece": "main.tex:82753-82768"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 102.45,
+   "y": 452.51,
+   "expected": {
+    "file": "main.tex",
+    "from": 83406,
+    "to": 83421,
+    "kind": "cite"
+   },
+   "clicked": "[7].",
+   "piece": "main.tex:83406-83421"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 107.27,
+   "y": 452.51,
+   "expected": {
+    "file": "main.tex",
+    "from": 83406,
+    "to": 83421,
+    "kind": "cite"
+   },
+   "clicked": "[7].",
+   "piece": "main.tex:83406-83421"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 406.65,
+   "y": 433.03,
+   "expected": {
+    "file": "main.tex",
+    "from": 83517,
+    "to": 83535,
+    "kind": "cite"
+   },
+   "clicked": "[31]",
+   "piece": "main.tex:83517-83535"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 413.44,
+   "y": 433.03,
+   "expected": {
+    "file": "main.tex",
+    "from": 83517,
+    "to": 83535,
+    "kind": "cite"
+   },
+   "clicked": "[31]",
+   "piece": "main.tex:83517-83535"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 130.41,
+   "y": 203.67,
+   "expected": {
+    "file": "main.tex",
+    "from": 84538,
+    "to": 84557,
+    "kind": "cite"
+   },
+   "clicked": "[57],",
+   "piece": "main.tex:84538-84557"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 138.41,
+   "y": 203.67,
+   "expected": {
+    "file": "main.tex",
+    "from": 84538,
+    "to": 84557,
+    "kind": "cite"
+   },
+   "clicked": "[57],",
+   "piece": "main.tex:84538-84557"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 238.06,
+   "y": 697.64,
+   "expected": {
+    "file": "main.tex",
+    "from": 85101,
+    "to": 85118,
+    "kind": "cite"
+   },
+   "clicked": "[10].",
+   "piece": "main.tex:85101-85118"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 246.06,
+   "y": 697.64,
+   "expected": {
+    "file": "main.tex",
+    "from": 85101,
+    "to": 85118,
+    "kind": "cite"
+   },
+   "clicked": "[10].",
+   "piece": "main.tex:85101-85118"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 300.04,
+   "y": 626.37,
+   "expected": {
+    "file": "main.tex",
+    "from": 85603,
+    "to": 85632,
+    "kind": "cite"
+   },
+   "clicked": "[36,",
+   "piece": "main.tex:85603-85632"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 306.83,
+   "y": 626.37,
+   "expected": {
+    "file": "main.tex",
+    "from": 85603,
+    "to": 85632,
+    "kind": "cite"
+   },
+   "clicked": "[36,",
+   "piece": "main.tex:85603-85632"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 320.55,
+   "y": 626.37,
+   "expected": {
+    "file": "main.tex",
+    "from": 85603,
+    "to": 85632,
+    "kind": "cite"
+   },
+   "clicked": "51]",
+   "piece": "main.tex:85603-85632"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 326.13,
+   "y": 626.37,
+   "expected": {
+    "file": "main.tex",
+    "from": 85603,
+    "to": 85632,
+    "kind": "cite"
+   },
+   "clicked": "51]",
+   "piece": "main.tex:85603-85632"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 352.75,
+   "y": 599.27,
+   "expected": {
+    "file": "main.tex",
+    "from": 85863,
+    "to": 85880,
+    "kind": "cite"
+   },
+   "clicked": "[48]",
+   "piece": "main.tex:85863-85880"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 359.54,
+   "y": 599.27,
+   "expected": {
+    "file": "main.tex",
+    "from": 85863,
+    "to": 85880,
+    "kind": "cite"
+   },
+   "clicked": "[48]",
+   "piece": "main.tex:85863-85880"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 375.82,
+   "y": 490.88,
+   "expected": {
+    "file": "main.tex",
+    "from": 86828,
+    "to": 86845,
+    "kind": "cite"
+   },
+   "clicked": "[48]",
+   "piece": "main.tex:86828-86845"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 382.61,
+   "y": 490.88,
+   "expected": {
+    "file": "main.tex",
+    "from": 86828,
+    "to": 86845,
+    "kind": "cite"
+   },
+   "clicked": "[48]",
+   "piece": "main.tex:86828-86845"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 276.79,
+   "y": 311.91,
+   "expected": {
+    "file": "main.tex",
+    "from": 89413,
+    "to": 89428,
+    "kind": "cite"
+   },
+   "clicked": "[46].",
+   "piece": "main.tex:89413-89428"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 284.79,
+   "y": 311.91,
+   "expected": {
+    "file": "main.tex",
+    "from": 89413,
+    "to": 89428,
+    "kind": "cite"
+   },
+   "clicked": "[46].",
+   "piece": "main.tex:89413-89428"
+  },
+  {
+   "paper": "adenkf",
+   "page": 23,
+   "x": 500.03,
+   "y": 737.28,
+   "expected": {
+    "file": "main.tex",
+    "from": 87284,
+    "to": 87301,
+    "kind": "cite"
+   },
+   "clicked": "[48])",
+   "piece": "main.tex:87284-87301"
+  },
+  {
+   "paper": "adenkf",
+   "page": 23,
+   "x": 508.3,
+   "y": 737.28,
+   "expected": {
+    "file": "main.tex",
+    "from": 87284,
+    "to": 87301,
+    "kind": "cite"
+   },
+   "clicked": "[48])",
+   "piece": "main.tex:87284-87301"
+  },
+  {
+   "paper": "adenkf",
+   "page": 24,
+   "x": 502.99,
+   "y": 352.09,
+   "expected": {
+    "file": "main.tex",
+    "from": 93114,
+    "to": 93129,
+    "kind": "cite"
+   },
+   "clicked": "[46]",
+   "piece": "main.tex:93114-93129"
+  },
+  {
+   "paper": "adenkf",
+   "page": 24,
+   "x": 509.78,
+   "y": 352.09,
+   "expected": {
+    "file": "main.tex",
+    "from": 93114,
+    "to": 93129,
+    "kind": "cite"
+   },
+   "clicked": "[46]",
+   "piece": "main.tex:93114-93129"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 149.76,
+   "y": 516.04,
+   "expected": {
+    "file": "main.tex",
+    "from": 95157,
+    "to": 95172,
+    "kind": "cite"
+   },
+   "clicked": "[46].",
+   "piece": "main.tex:95157-95172"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 157.76,
+   "y": 516.04,
+   "expected": {
+    "file": "main.tex",
+    "from": 95157,
+    "to": 95172,
+    "kind": "cite"
+   },
+   "clicked": "[46].",
+   "piece": "main.tex:95157-95172"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 268.08,
+   "y": 278.25,
+   "expected": {
+    "file": "main.tex",
+    "from": 96027,
+    "to": 96042,
+    "kind": "cite"
+   },
+   "clicked": "[46]",
+   "piece": "main.tex:96027-96042"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 274.87,
+   "y": 278.25,
+   "expected": {
+    "file": "main.tex",
+    "from": 96027,
+    "to": 96042,
+    "kind": "cite"
+   },
+   "clicked": "[46]",
+   "piece": "main.tex:96027-96042"
+  },
+  {
+   "paper": "adenkf",
+   "page": 33,
+   "x": 359.22,
+   "y": 549.54,
+   "expected": {
+    "file": "main.tex",
+    "from": 121307,
+    "to": 121342,
+    "kind": "cite"
+   },
+   "clicked": "[39,",
+   "piece": "main.tex:121307-121342"
+  },
+  {
+   "paper": "adenkf",
+   "page": 33,
+   "x": 366.01,
+   "y": 549.54,
+   "expected": {
+    "file": "main.tex",
+    "from": 121307,
+    "to": 121342,
+    "kind": "cite"
+   },
+   "clicked": "[39,",
+   "piece": "main.tex:121307-121342"
+  },
+  {
+   "paper": "adenkf",
+   "page": 35,
+   "x": 382.95,
+   "y": 684.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 126967,
+    "to": 126992,
+    "kind": "cite"
+   },
+   "clicked": "[22,",
+   "piece": "main.tex:126967-126992"
+  },
+  {
+   "paper": "adenkf",
+   "page": 35,
+   "x": 389.74,
+   "y": 684.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 126967,
+    "to": 126992,
+    "kind": "cite"
+   },
+   "clicked": "[22,",
+   "piece": "main.tex:126967-126992"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 267.44,
+   "y": 285.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 124949,
+    "to": 124954,
+    "kind": "math-inline"
+   },
+   "clicked": "L",
+   "piece": "main.tex:124949-124954"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 273.27,
+   "y": 288.73,
+   "expected": {
+    "file": "main.tex",
+    "from": 124949,
+    "to": 124954,
+    "kind": "math-inline"
+   },
+   "clicked": "2",
+   "piece": "main.tex:124949-124954"
+  },
+  {
+   "paper": "adenkf",
+   "page": 23,
+   "x": 234.27,
+   "y": 579.96,
+   "expected": {
+    "file": "main.tex",
+    "from": 88288,
+    "to": 88405,
+    "kind": "math-inline"
+   },
+   "clicked": "∇",
+   "piece": "main.tex:88288-88405"
+  },
+  {
+   "paper": "adenkf",
+   "page": 23,
+   "x": 308.09,
+   "y": 579.96,
+   "expected": {
+    "file": "main.tex",
+    "from": 88288,
+    "to": 88405,
+    "kind": "math-inline"
+   },
+   "clicked": ",",
+   "piece": "main.tex:88288-88405"
+  },
+  {
+   "paper": "adenkf",
+   "page": 23,
+   "x": 389.02,
+   "y": 579.96,
+   "expected": {
+    "file": "main.tex",
+    "from": 88288,
+    "to": 88405,
+    "kind": "math-inline"
+   },
+   "clicked": "))",
+   "piece": "main.tex:88288-88405"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 455.86,
+   "y": 562.54,
+   "expected": {
+    "file": "main.tex",
+    "from": 40086,
+    "to": 40117,
+    "kind": "math-inline"
+   },
+   "clicked": "k",
+   "piece": "main.tex:40086-40117"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 479.5,
+   "y": 562.54,
+   "expected": {
+    "file": "main.tex",
+    "from": 40086,
+    "to": 40117,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "main.tex:40086-40117"
+  },
+  {
+   "paper": "adenkf",
+   "page": 23,
+   "x": 148.14,
+   "y": 256.21,
+   "expected": {
+    "file": "main.tex",
+    "from": 91208,
+    "to": 91213,
+    "kind": "math-inline"
+   },
+   "clicked": "d >",
+   "piece": "main.tex:91208-91213"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 145.86,
+   "y": 405.27,
+   "expected": {
+    "file": "main.tex",
+    "from": 28729,
+    "to": 28815,
+    "kind": "math-inline"
+   },
+   "clicked": "x",
+   "piece": "main.tex:28729-28815"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 222.42,
+   "y": 401.37,
+   "expected": {
+    "file": "main.tex",
+    "from": 28729,
+    "to": 28815,
+    "kind": "math-inline"
+   },
+   "clicked": "k",
+   "piece": "main.tex:28729-28815"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 317.54,
+   "y": 405.27,
+   "expected": {
+    "file": "main.tex",
+    "from": 28729,
+    "to": 28815,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "main.tex:28729-28815"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 106.83,
+   "y": 313.04,
+   "expected": {
+    "file": "main.tex",
+    "from": 64578,
+    "to": 64630,
+    "kind": "math-inline"
+   },
+   "clicked": "μ",
+   "piece": "main.tex:64578-64630"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 163.64,
+   "y": 309.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 64578,
+    "to": 64630,
+    "kind": "math-inline"
+   },
+   "clicked": "k",
+   "piece": "main.tex:64578-64630"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 195.43,
+   "y": 313.04,
+   "expected": {
+    "file": "main.tex",
+    "from": 64578,
+    "to": 64630,
+    "kind": "math-inline"
+   },
+   "clicked": "|",
+   "piece": "main.tex:64578-64630"
+  },
+  {
+   "paper": "adenkf",
+   "page": 12,
+   "x": 175.95,
+   "y": 738.57,
+   "expected": {
+    "file": "main.tex",
+    "from": 46560,
+    "to": 46589,
+    "kind": "math-inline"
+   },
+   "clicked": "q",
+   "piece": "main.tex:46560-46589"
+  },
+  {
+   "paper": "adenkf",
+   "page": 12,
+   "x": 192.48,
+   "y": 738.57,
+   "expected": {
+    "file": "main.tex",
+    "from": 46560,
+    "to": 46589,
+    "kind": "math-inline"
+   },
+   "clicked": "(",
+   "piece": "main.tex:46560-46589"
+  },
+  {
+   "paper": "adenkf",
+   "page": 12,
+   "x": 205.81,
+   "y": 738.57,
+   "expected": {
+    "file": "main.tex",
+    "from": 46560,
+    "to": 46589,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "main.tex:46560-46589"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 286.72,
+   "y": 437.59,
+   "expected": {
+    "file": "main.tex",
+    "from": 72586,
+    "to": 72609,
+    "kind": "math-inline"
+   },
+   "clicked": "• ∈ {",
+   "piece": "main.tex:72586-72609"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 310.79,
+   "y": 437.59,
+   "expected": {
+    "file": "main.tex",
+    "from": 72586,
+    "to": 72609,
+    "kind": "math-inline"
+   },
+   "clicked": "b, i, a",
+   "piece": "main.tex:72586-72609"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 382.54,
+   "y": 312.47,
+   "expected": {
+    "file": "main.tex",
+    "from": 124719,
+    "to": 124754,
+    "kind": "math-inline"
+   },
+   "clicked": "L",
+   "piece": "main.tex:124719-124754"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 395.35,
+   "y": 315.82,
+   "expected": {
+    "file": "main.tex",
+    "from": 124719,
+    "to": 124754,
+    "kind": "math-inline"
+   },
+   "clicked": "T",
+   "piece": "main.tex:124719-124754"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 386.13,
+   "y": 254.58,
+   "expected": {
+    "file": "main.tex",
+    "from": 73609,
+    "to": 73641,
+    "kind": "math-inline"
+   },
+   "clicked": "j",
+   "piece": "main.tex:73609-73641"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 412.64,
+   "y": 254.58,
+   "expected": {
+    "file": "main.tex",
+    "from": 73609,
+    "to": 73641,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "main.tex:73609-73641"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 432.37,
+   "y": 254.58,
+   "expected": {
+    "file": "main.tex",
+    "from": 73609,
+    "to": 73641,
+    "kind": "math-inline"
+   },
+   "clicked": "K",
+   "piece": "main.tex:73609-73641"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 397.38,
+   "y": 615.87,
+   "expected": {
+    "file": "main.tex",
+    "from": 67001,
+    "to": 67006,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "main.tex:67001-67006"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 106.57,
+   "y": 264.07,
+   "expected": {
+    "file": "main.tex",
+    "from": 84297,
+    "to": 84302,
+    "kind": "math-inline"
+   },
+   "clicked": "J",
+   "piece": "main.tex:84297-84302"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 112.16,
+   "y": 261.83,
+   "expected": {
+    "file": "main.tex",
+    "from": 84297,
+    "to": 84302,
+    "kind": "math-inline"
+   },
+   "clicked": "n",
+   "piece": "main.tex:84297-84302"
+  },
+  {
+   "paper": "adenkf",
+   "page": 32,
+   "x": 308.89,
+   "y": 597.99,
+   "expected": {
+    "file": "main.tex",
+    "from": 117091,
+    "to": 117162,
+    "kind": "math-inline"
+   },
+   "clicked": "¯",
+   "piece": "main.tex:117091-117162"
+  },
+  {
+   "paper": "adenkf",
+   "page": 32,
+   "x": 386.27,
+   "y": 597.99,
+   "expected": {
+    "file": "main.tex",
+    "from": 117091,
+    "to": 117162,
+    "kind": "math-inline"
+   },
+   "clicked": "C",
+   "piece": "main.tex:117091-117162"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 279.17,
+   "y": 575.98,
+   "expected": {
+    "file": "main.tex",
+    "from": 6584,
+    "to": 6614,
+    "kind": "math-inline"
+   },
+   "clicked": "p",
+   "piece": "main.tex:6584-6614"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 294.15,
+   "y": 575.98,
+   "expected": {
+    "file": "main.tex",
+    "from": 6584,
+    "to": 6614,
+    "kind": "math-inline"
+   },
+   "clicked": "y",
+   "piece": "main.tex:6584-6614"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 429.09,
+   "y": 223.69,
+   "expected": {
+    "file": "main.tex",
+    "from": 125273,
+    "to": 125286,
+    "kind": "math-inline"
+   },
+   "clicked": "y",
+   "piece": "main.tex:125273-125286"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 435.69,
+   "y": 221.4,
+   "expected": {
+    "file": "main.tex",
+    "from": 125273,
+    "to": 125286,
+    "kind": "math-inline"
+   },
+   "clicked": "1:",
+   "piece": "main.tex:125273-125286"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 292.48,
+   "y": 210.15,
+   "expected": {
+    "file": "main.tex",
+    "from": 125365,
+    "to": 125387,
+    "kind": "math-inline"
+   },
+   "clicked": "β",
+   "piece": "main.tex:125365-125387"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 328.98,
+   "y": 210.15,
+   "expected": {
+    "file": "main.tex",
+    "from": 125365,
+    "to": 125387,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "main.tex:125365-125387"
+  },
+  {
+   "paper": "adenkf",
+   "page": 28,
+   "x": 319.35,
+   "y": 577.86,
+   "expected": {
+    "file": "main.tex",
+    "from": 102739,
+    "to": 102793,
+    "kind": "math-inline"
+   },
+   "clicked": "ϵ",
+   "piece": "main.tex:102739-102793"
+  },
+  {
+   "paper": "adenkf",
+   "page": 28,
+   "x": 365.74,
+   "y": 577.86,
+   "expected": {
+    "file": "main.tex",
+    "from": 102739,
+    "to": 102793,
+    "kind": "math-inline"
+   },
+   "clicked": "(0",
+   "piece": "main.tex:102739-102793"
+  },
+  {
+   "paper": "adenkf",
+   "page": 28,
+   "x": 384.3,
+   "y": 581.21,
+   "expected": {
+    "file": "main.tex",
+    "from": 102739,
+    "to": 102793,
+    "kind": "math-inline"
+   },
+   "clicked": "2",
+   "piece": "main.tex:102739-102793"
+  },
+  {
+   "paper": "adenkf",
+   "page": 32,
+   "x": 435.67,
+   "y": 261.34,
+   "expected": {
+    "file": "main.tex",
+    "from": 119058,
+    "to": 119075,
+    "kind": "math-inline"
+   },
+   "clicked": "¯",
+   "piece": "main.tex:119058-119075"
+  },
+  {
+   "paper": "adenkf",
+   "page": 32,
+   "x": 434.76,
+   "y": 258.59,
+   "expected": {
+    "file": "main.tex",
+    "from": 119058,
+    "to": 119075,
+    "kind": "math-inline"
+   },
+   "clicked": "G",
+   "piece": "main.tex:119058-119075"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 299.57,
+   "y": 597.61,
+   "expected": {
+    "file": "main.tex",
+    "from": 94649,
+    "to": 94672,
+    "kind": "math-inline"
+   },
+   "clicked": "ν",
+   "piece": "main.tex:94649-94672"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 317.2,
+   "y": 600.96,
+   "expected": {
+    "file": "main.tex",
+    "from": 94649,
+    "to": 94672,
+    "kind": "math-inline"
+   },
+   "clicked": "2",
+   "piece": "main.tex:94649-94672"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 287.2,
+   "y": 614.71,
+   "expected": {
+    "file": "main.tex",
+    "from": 62064,
+    "to": 62087,
+    "kind": "math-inline"
+   },
+   "clicked": "L",
+   "piece": "main.tex:62064-62087"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 294.32,
+   "y": 610.87,
+   "expected": {
+    "file": "main.tex",
+    "from": 62064,
+    "to": 62087,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "main.tex:62064-62087"
+  },
+  {
+   "paper": "adenkf",
+   "page": 15,
+   "x": 477.02,
+   "y": 169.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 61870,
+    "to": 61908,
+    "kind": "math-inline"
+   },
+   "clicked": "L",
+   "piece": "main.tex:61870-61908"
+  },
+  {
+   "paper": "adenkf",
+   "page": 15,
+   "x": 491.87,
+   "y": 169.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 61870,
+    "to": 61908,
+    "kind": "math-inline"
+   },
+   "clicked": "(",
+   "piece": "main.tex:61870-61908"
+  },
+  {
+   "paper": "adenkf",
+   "page": 15,
+   "x": 512.75,
+   "y": 169.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 61870,
+    "to": 61908,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "main.tex:61870-61908"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 163.31,
+   "y": 468.58,
+   "expected": {
+    "file": "main.tex",
+    "from": 7078,
+    "to": 7110,
+    "kind": "math-inline"
+   },
+   "clicked": "L",
+   "piece": "main.tex:7078-7110"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 170.44,
+   "y": 464.74,
+   "expected": {
+    "file": "main.tex",
+    "from": 7078,
+    "to": 7110,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "main.tex:7078-7110"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 187.07,
+   "y": 468.58,
+   "expected": {
+    "file": "main.tex",
+    "from": 7078,
+    "to": 7110,
+    "kind": "math-inline"
+   },
+   "clicked": "θ",
+   "piece": "main.tex:7078-7110"
+  },
+  {
+   "paper": "adenkf",
+   "page": 33,
+   "x": 153.67,
+   "y": 724.14,
+   "expected": {
+    "file": "main.tex",
+    "from": 119926,
+    "to": 119946,
+    "kind": "math-inline"
+   },
+   "clicked": "λ",
+   "piece": "main.tex:119926-119946"
+  },
+  {
+   "paper": "adenkf",
+   "page": 33,
+   "x": 174.12,
+   "y": 724.14,
+   "expected": {
+    "file": "main.tex",
+    "from": 119926,
+    "to": 119946,
+    "kind": "math-inline"
+   },
+   "clicked": "R",
+   "piece": "main.tex:119926-119946"
+  },
+  {
+   "paper": "adenkf",
+   "page": 33,
+   "x": 181.36,
+   "y": 720.83,
+   "expected": {
+    "file": "main.tex",
+    "from": 119926,
+    "to": 119946,
+    "kind": "math-inline"
+   },
+   "clicked": "+",
+   "piece": "main.tex:119926-119946"
+  },
+  {
+   "paper": "adenkf",
+   "page": 24,
+   "x": 177.94,
+   "y": 338.82,
+   "expected": {
+    "file": "main.tex",
+    "from": 93143,
+    "to": 93159,
+    "kind": "math-inline"
+   },
+   "clicked": "Z",
+   "piece": "main.tex:93143-93159"
+  },
+  {
+   "paper": "adenkf",
+   "page": 24,
+   "x": 193.23,
+   "y": 336.43,
+   "expected": {
+    "file": "main.tex",
+    "from": 93143,
+    "to": 93159,
+    "kind": "math-inline"
+   },
+   "clicked": "k",
+   "piece": "main.tex:93143-93159"
+  },
+  {
+   "paper": "adenkf",
+   "page": 24,
+   "x": 204.35,
+   "y": 336.43,
+   "expected": {
+    "file": "main.tex",
+    "from": 93143,
+    "to": 93159,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "main.tex:93143-93159"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 145.86,
+   "y": 504.79,
+   "expected": {
+    "file": "main.tex",
+    "from": 27849,
+    "to": 27915,
+    "kind": "math-inline"
+   },
+   "clicked": "x",
+   "piece": "main.tex:27849-27915"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 201.97,
+   "y": 508.68,
+   "expected": {
+    "file": "main.tex",
+    "from": 27849,
+    "to": 27915,
+    "kind": "math-inline"
+   },
+   "clicked": "a,j",
+   "piece": "main.tex:27849-27915"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 237.81,
+   "y": 500.89,
+   "expected": {
+    "file": "main.tex",
+    "from": 27849,
+    "to": 27915,
+    "kind": "math-inline"
+   },
+   "clicked": "k,β",
+   "piece": "main.tex:27849-27915"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 393.27,
+   "y": 346.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 53328,
+    "to": 53339,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "main.tex:53328-53339"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 406.12,
+   "y": 346.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 53328,
+    "to": 53339,
+    "kind": "math-inline"
+   },
+   "clicked": "≤",
+   "piece": "main.tex:53328-53339"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 397.38,
+   "y": 575.75,
+   "expected": {
+    "file": "main.tex",
+    "from": 67364,
+    "to": 67369,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "main.tex:67364-67369"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 410.61,
+   "y": 307.19,
+   "expected": {
+    "file": "main.tex",
+    "from": 45512,
+    "to": 45550,
+    "kind": "math-inline"
+   },
+   "clicked": "L",
+   "piece": "main.tex:45512-45550"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 425.46,
+   "y": 307.19,
+   "expected": {
+    "file": "main.tex",
+    "from": 45512,
+    "to": 45550,
+    "kind": "math-inline"
+   },
+   "clicked": "(",
+   "piece": "main.tex:45512-45550"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 286.14,
+   "y": 424.12,
+   "expected": {
+    "file": "main.tex",
+    "from": 44727,
+    "to": 44741,
+    "kind": "math-inline"
+   },
+   "clicked": "T",
+   "piece": "main.tex:44727-44741"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 306.74,
+   "y": 424.12,
+   "expected": {
+    "file": "main.tex",
+    "from": 44727,
+    "to": 44741,
+    "kind": "math-inline"
+   },
+   "clicked": "→ ∞",
+   "piece": "main.tex:44727-44741"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 167.84,
+   "y": 606.86,
+   "expected": {
+    "file": "main.tex",
+    "from": 67024,
+    "to": 67074,
+    "kind": "math-inline"
+   },
+   "clicked": "|",
+   "piece": "main.tex:67024-67074"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 189.65,
+   "y": 606.86,
+   "expected": {
+    "file": "main.tex",
+    "from": 67024,
+    "to": 67074,
+    "kind": "math-inline"
+   },
+   "clicked": "|",
+   "piece": "main.tex:67024-67074"
+  },
+  {
+   "paper": "adenkf",
+   "page": 33,
+   "x": 266.96,
+   "y": 382.21,
+   "expected": {
+    "file": "main.tex",
+    "from": 122472,
+    "to": 122482,
+    "kind": "math-inline"
+   },
+   "clicked": "p",
+   "piece": "main.tex:122472-122482"
+  },
+  {
+   "paper": "adenkf",
+   "page": 33,
+   "x": 276.98,
+   "y": 382.21,
+   "expected": {
+    "file": "main.tex",
+    "from": 122472,
+    "to": 122482,
+    "kind": "math-inline"
+   },
+   "clicked": "≥",
+   "piece": "main.tex:122472-122482"
+  },
+  {
+   "paper": "adenkf",
+   "page": 33,
+   "x": 286.98,
+   "y": 382.21,
+   "expected": {
+    "file": "main.tex",
+    "from": 122472,
+    "to": 122482,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "main.tex:122472-122482"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 388.55,
+   "y": 421.12,
+   "expected": {
+    "file": "main.tex",
+    "from": 107621,
+    "to": 107694,
+    "kind": "math-inline"
+   },
+   "clicked": "q",
+   "piece": "main.tex:107621-107694"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 446.52,
+   "y": 421.12,
+   "expected": {
+    "file": "main.tex",
+    "from": 107621,
+    "to": 107694,
+    "kind": "math-inline"
+   },
+   "clicked": ") =",
+   "piece": "main.tex:107621-107694"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 504.68,
+   "y": 418.73,
+   "expected": {
+    "file": "main.tex",
+    "from": 107621,
+    "to": 107694,
+    "kind": "math-inline"
+   },
+   "clicked": "k",
+   "piece": "main.tex:107621-107694"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 397.38,
+   "y": 547.98,
+   "expected": {
+    "file": "main.tex",
+    "from": 67616,
+    "to": 67621,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "main.tex:67616-67621"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 320.92,
+   "y": 603.45,
+   "expected": {
+    "file": "main.tex",
+    "from": 67108,
+    "to": 67113,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "main.tex:67108-67113"
+  },
+  {
+   "paper": "adenkf",
+   "page": 5,
+   "x": 254.83,
+   "y": 704.68,
+   "expected": {
+    "file": "main.tex",
+    "from": 18417,
+    "to": 18420,
+    "kind": "math-inline"
+   },
+   "clicked": "Q",
+   "piece": "main.tex:18417-18420"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 381.91,
+   "y": 614.71,
+   "expected": {
+    "file": "main.tex",
+    "from": 62098,
+    "to": 62101,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "main.tex:62098-62101"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 322.18,
+   "y": 552.77,
+   "expected": {
+    "file": "main.tex",
+    "from": 126025,
+    "to": 126046,
+    "kind": "math-inline"
+   },
+   "clicked": "L",
+   "piece": "main.tex:126025-126046"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 329.3,
+   "y": 548.93,
+   "expected": {
+    "file": "main.tex",
+    "from": 126025,
+    "to": 126046,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "main.tex:126025-126046"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 97.59,
+   "y": 661.44,
+   "expected": {
+    "file": "main.tex",
+    "from": 43411,
+    "to": 43416,
+    "kind": "math-inline"
+   },
+   "clicked": "Y",
+   "piece": "main.tex:43411-43416"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 102.96,
+   "y": 659.06,
+   "expected": {
+    "file": "main.tex",
+    "from": 43411,
+    "to": 43416,
+    "kind": "math-inline"
+   },
+   "clicked": "k",
+   "piece": "main.tex:43411-43416"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 237.72,
+   "y": 596.78,
+   "expected": {
+    "file": "main.tex",
+    "from": 35653,
+    "to": 35677,
+    "kind": "math-inline"
+   },
+   "clicked": "• ∈ {",
+   "piece": "main.tex:35653-35677"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 262.64,
+   "y": 596.78,
+   "expected": {
+    "file": "main.tex",
+    "from": 35653,
+    "to": 35677,
+    "kind": "math-inline"
+   },
+   "clicked": "b, i, a",
+   "piece": "main.tex:35653-35677"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 277.32,
+   "y": 596.78,
+   "expected": {
+    "file": "main.tex",
+    "from": 35653,
+    "to": 35677,
+    "kind": "math-inline"
+   },
+   "clicked": "}",
+   "piece": "main.tex:35653-35677"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 170.1,
+   "y": 406.73,
+   "expected": {
+    "file": "main.tex",
+    "from": 52966,
+    "to": 52975,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "main.tex:52966-52975"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 184.16,
+   "y": 406.73,
+   "expected": {
+    "file": "main.tex",
+    "from": 52966,
+    "to": 52975,
+    "kind": "math-inline"
+   },
+   "clicked": "≪",
+   "piece": "main.tex:52966-52975"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 148.84,
+   "y": 229.63,
+   "expected": {
+    "file": "main.tex",
+    "from": 108590,
+    "to": 108649,
+    "kind": "math-inline"
+   },
+   "clicked": "x",
+   "piece": "main.tex:108590-108649"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 203.36,
+   "y": 226.09,
+   "expected": {
+    "file": "main.tex",
+    "from": 108590,
+    "to": 108649,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "main.tex:108590-108649"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 220.74,
+   "y": 226.09,
+   "expected": {
+    "file": "main.tex",
+    "from": 108590,
+    "to": 108649,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "main.tex:108590-108649"
+  },
+  {
+   "paper": "adenkf",
+   "page": 23,
+   "x": 122.52,
+   "y": 411.29,
+   "expected": {
+    "file": "main.tex",
+    "from": 90555,
+    "to": 90561,
+    "kind": "math-inline"
+   },
+   "clicked": "ψ",
+   "piece": "main.tex:90555-90561"
+  },
+  {
+   "paper": "adenkf",
+   "page": 23,
+   "x": 288.87,
+   "y": 438.39,
+   "expected": {
+    "file": "main.tex",
+    "from": 90361,
+    "to": 90364,
+    "kind": "math-inline"
+   },
+   "clicked": "B",
+   "piece": "main.tex:90361-90364"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 175.28,
+   "y": 522.46,
+   "expected": {
+    "file": "main.tex",
+    "from": 67782,
+    "to": 67799,
+    "kind": "math-inline"
+   },
+   "clicked": "ˆ",
+   "piece": "main.tex:67782-67799"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 277.86,
+   "y": 439.57,
+   "expected": {
+    "file": "main.tex",
+    "from": 52815,
+    "to": 52828,
+    "kind": "math-inline"
+   },
+   "clicked": "λ",
+   "piece": "main.tex:52815-52828"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 283.15,
+   "y": 437.32,
+   "expected": {
+    "file": "main.tex",
+    "from": 52815,
+    "to": 52828,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "main.tex:52815-52828"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 397.38,
+   "y": 627.12,
+   "expected": {
+    "file": "main.tex",
+    "from": 66916,
+    "to": 66921,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "main.tex:66916-66921"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 105.98,
+   "y": 282.42,
+   "expected": {
+    "file": "main.tex",
+    "from": 108079,
+    "to": 108107,
+    "kind": "math-inline"
+   },
+   "clicked": "μ",
+   "piece": "main.tex:108079-108107"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 132.03,
+   "y": 282.42,
+   "expected": {
+    "file": "main.tex",
+    "from": 108079,
+    "to": 108107,
+    "kind": "math-inline"
+   },
+   "clicked": "α",
+   "piece": "main.tex:108079-108107"
+  },
+  {
+   "paper": "adenkf",
+   "page": 3,
+   "x": 120.8,
+   "y": 667.19,
+   "expected": {
+    "file": "main.tex",
+    "from": 10106,
+    "to": 10109,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "main.tex:10106-10109"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 132.87,
+   "y": 494.14,
+   "expected": {
+    "file": "main.tex",
+    "from": 36300,
+    "to": 36359,
+    "kind": "math-inline"
+   },
+   "clicked": "x",
+   "piece": "main.tex:36300-36359"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 179.2,
+   "y": 490.01,
+   "expected": {
+    "file": "main.tex",
+    "from": 36300,
+    "to": 36359,
+    "kind": "math-inline"
+   },
+   "clicked": "k",
+   "piece": "main.tex:36300-36359"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 141.08,
+   "y": 306.15,
+   "expected": {
+    "file": "main.tex",
+    "from": 53573,
+    "to": 53648,
+    "kind": "math-inline"
+   },
+   "clicked": "x",
+   "piece": "main.tex:53573-53648"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 170.35,
+   "y": 306.15,
+   "expected": {
+    "file": "main.tex",
+    "from": 53573,
+    "to": 53648,
+    "kind": "math-inline"
+   },
+   "clicked": ",",
+   "piece": "main.tex:53573-53648"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 197.79,
+   "y": 300.71,
+   "expected": {
+    "file": "main.tex",
+    "from": 53573,
+    "to": 53648,
+    "kind": "math-inline"
+   },
+   "clicked": "test",
+   "piece": "main.tex:53573-53648"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 214.59,
+   "y": 409.55,
+   "expected": {
+    "file": "main.tex",
+    "from": 124108,
+    "to": 124127,
+    "kind": "math-inline"
+   },
+   "clicked": "R",
+   "piece": "main.tex:124108-124127"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 244.53,
+   "y": 412.9,
+   "expected": {
+    "file": "main.tex",
+    "from": 124108,
+    "to": 124127,
+    "kind": "math-inline"
+   },
+   "clicked": "T",
+   "piece": "main.tex:124108-124127"
+  },
+  {
+   "paper": "adenkf",
+   "page": 30,
+   "x": 399.07,
+   "y": 691.55,
+   "expected": {
+    "file": "main.tex",
+    "from": 109469,
+    "to": 109500,
+    "kind": "math-inline"
+   },
+   "clicked": "j",
+   "piece": "main.tex:109469-109500"
+  },
+  {
+   "paper": "adenkf",
+   "page": 30,
+   "x": 425.58,
+   "y": 691.55,
+   "expected": {
+    "file": "main.tex",
+    "from": 109469,
+    "to": 109500,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "main.tex:109469-109500"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 176.05,
+   "y": 510.58,
+   "expected": {
+    "file": "main.tex",
+    "from": 67877,
+    "to": 67892,
+    "kind": "math-inline"
+   },
+   "clicked": "ˆ",
+   "piece": "main.tex:67877-67892"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 175.05,
+   "y": 508.21,
+   "expected": {
+    "file": "main.tex",
+    "from": 67877,
+    "to": 67892,
+    "kind": "math-inline"
+   },
+   "clicked": "β",
+   "piece": "main.tex:67877-67892"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 188.65,
+   "y": 680.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 50972,
+    "to": 50990,
+    "kind": "math-inline"
+   },
+   "clicked": "β",
+   "piece": "main.tex:50972-50990"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 215.27,
+   "y": 680.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 50972,
+    "to": 50990,
+    "kind": "math-inline"
+   },
+   "clicked": "R",
+   "piece": "main.tex:50972-50990"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 408.8,
+   "y": 360.35,
+   "expected": {
+    "file": "main.tex",
+    "from": 53222,
+    "to": 53228,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "main.tex:53222-53228"
+  },
+  {
+   "paper": "adenkf",
+   "page": 14,
+   "x": 410.82,
+   "y": 670.82,
+   "expected": {
+    "file": "main.tex",
+    "from": 55129,
+    "to": 55142,
+    "kind": "math-inline"
+   },
+   "clicked": "y",
+   "piece": "main.tex:55129-55142"
+  },
+  {
+   "paper": "adenkf",
+   "page": 14,
+   "x": 417.43,
+   "y": 668.52,
+   "expected": {
+    "file": "main.tex",
+    "from": 55129,
+    "to": 55142,
+    "kind": "math-inline"
+   },
+   "clicked": "1:",
+   "piece": "main.tex:55129-55142"
+  },
+  {
+   "paper": "adenkf",
+   "page": 24,
+   "x": 298.26,
+   "y": 365.92,
+   "expected": {
+    "file": "main.tex",
+    "from": 92980,
+    "to": 92983,
+    "kind": "math-inline"
+   },
+   "clicked": "V",
+   "piece": "main.tex:92980-92983"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 222.99,
+   "y": 226.62,
+   "expected": {
+    "file": "main.tex",
+    "from": 115564,
+    "to": 115641,
+    "kind": "math-inline"
+   },
+   "clicked": "x",
+   "piece": "main.tex:115564-115641"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 275.4,
+   "y": 226.62,
+   "expected": {
+    "file": "main.tex",
+    "from": 115564,
+    "to": 115641,
+    "kind": "math-inline"
+   },
+   "clicked": "x",
+   "piece": "main.tex:115564-115641"
+  },
+  {
+   "paper": "adenkf",
+   "page": 5,
+   "x": 449.06,
+   "y": 664.03,
+   "expected": {
+    "file": "main.tex",
+    "from": 18810,
+    "to": 18829,
+    "kind": "math-inline"
+   },
+   "clicked": "≤",
+   "piece": "main.tex:18810-18829"
+  },
+  {
+   "paper": "adenkf",
+   "page": 5,
+   "x": 477.33,
+   "y": 664.03,
+   "expected": {
+    "file": "main.tex",
+    "from": 18810,
+    "to": 18829,
+    "kind": "math-inline"
+   },
+   "clicked": "≤",
+   "piece": "main.tex:18810-18829"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 148.88,
+   "y": 247.11,
+   "expected": {
+    "file": "main.tex",
+    "from": 45953,
+    "to": 45990,
+    "kind": "math-inline"
+   },
+   "clicked": "(ˆ",
+   "piece": "main.tex:45953-45990"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 164.49,
+   "y": 247.11,
+   "expected": {
+    "file": "main.tex",
+    "from": 45953,
+    "to": 45990,
+    "kind": "math-inline"
+   },
+   "clicked": "β,",
+   "piece": "main.tex:45953-45990"
+  },
+  {
+   "paper": "adenkf",
+   "page": 28,
+   "x": 162.08,
+   "y": 314.86,
+   "expected": {
+    "file": "main.tex",
+    "from": 104386,
+    "to": 104420,
+    "kind": "math-inline"
+   },
+   "clicked": "Y",
+   "piece": "main.tex:104386-104420"
+  },
+  {
+   "paper": "adenkf",
+   "page": 28,
+   "x": 184.24,
+   "y": 312.47,
+   "expected": {
+    "file": "main.tex",
+    "from": 104386,
+    "to": 104420,
+    "kind": "math-inline"
+   },
+   "clicked": "≤",
+   "piece": "main.tex:104386-104420"
+  },
+  {
+   "paper": "adenkf",
+   "page": 28,
+   "x": 201.21,
+   "y": 312.47,
+   "expected": {
+    "file": "main.tex",
+    "from": 104386,
+    "to": 104420,
+    "kind": "math-inline"
+   },
+   "clicked": "T",
+   "piece": "main.tex:104386-104420"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 351.4,
+   "y": 617.9,
+   "expected": {
+    "file": "main.tex",
+    "from": 71323,
+    "to": 71333,
+    "kind": "math-inline"
+   },
+   "clicked": "k",
+   "piece": "main.tex:71323-71333"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 362.67,
+   "y": 617.9,
+   "expected": {
+    "file": "main.tex",
+    "from": 71323,
+    "to": 71333,
+    "kind": "math-inline"
+   },
+   "clicked": "≥",
+   "piece": "main.tex:71323-71333"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 366.41,
+   "y": 169.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 38712,
+    "to": 38743,
+    "kind": "math-inline"
+   },
+   "clicked": "x",
+   "piece": "main.tex:38712-38743"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 390.92,
+   "y": 167.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 38712,
+    "to": 38743,
+    "kind": "math-inline"
+   },
+   "clicked": "≤",
+   "piece": "main.tex:38712-38743"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 107.35,
+   "y": 489.01,
+   "expected": {
+    "file": "main.tex",
+    "from": 72027,
+    "to": 72051,
+    "kind": "math-inline"
+   },
+   "clicked": "∆",
+   "piece": "main.tex:72027-72051"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 114.1,
+   "y": 484.88,
+   "expected": {
+    "file": "main.tex",
+    "from": 72027,
+    "to": 72051,
+    "kind": "math-inline"
+   },
+   "clicked": "k",
+   "piece": "main.tex:72027-72051"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 213.39,
+   "y": 464.35,
+   "expected": {
+    "file": "main.tex",
+    "from": 114016,
+    "to": 114025,
+    "kind": "math-inline"
+   },
+   "clicked": "λ",
+   "piece": "main.tex:114016-114025"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 329.48,
+   "y": 352.62,
+   "expected": {
+    "file": "main.tex",
+    "from": 72988,
+    "to": 73019,
+    "kind": "math-inline"
+   },
+   "clicked": "k",
+   "piece": "main.tex:72988-73019"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 353.11,
+   "y": 352.62,
+   "expected": {
+    "file": "main.tex",
+    "from": 72988,
+    "to": 73019,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "main.tex:72988-73019"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 370.78,
+   "y": 352.62,
+   "expected": {
+    "file": "main.tex",
+    "from": 72988,
+    "to": 73019,
+    "kind": "math-inline"
+   },
+   "clicked": "K",
+   "piece": "main.tex:72988-73019"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 397.38,
+   "y": 533.22,
+   "expected": {
+    "file": "main.tex",
+    "from": 67759,
+    "to": 67764,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "main.tex:67759-67764"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 320.92,
+   "y": 588.88,
+   "expected": {
+    "file": "main.tex",
+    "from": 67248,
+    "to": 67253,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "main.tex:67248-67253"
+  },
+  {
+   "paper": "adenkf",
+   "page": 5,
+   "x": 363.26,
+   "y": 677.58,
+   "expected": {
+    "file": "main.tex",
+    "from": 18659,
+    "to": 18666,
+    "kind": "math-inline"
+   },
+   "clicked": "◦",
+   "piece": "main.tex:18659-18666"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 352.32,
+   "y": 680.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 51012,
+    "to": 51048,
+    "kind": "math-inline"
+   },
+   "clicked": "α",
+   "piece": "main.tex:51012-51048"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 412.59,
+   "y": 680.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 51012,
+    "to": 51048,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "main.tex:51012-51048"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 431.38,
+   "y": 680.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 51012,
+    "to": 51048,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "main.tex:51012-51048"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 204.26,
+   "y": 437.59,
+   "expected": {
+    "file": "main.tex",
+    "from": 72548,
+    "to": 72581,
+    "kind": "math-inline"
+   },
+   "clicked": "j",
+   "piece": "main.tex:72548-72581"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 227.59,
+   "y": 437.59,
+   "expected": {
+    "file": "main.tex",
+    "from": 72548,
+    "to": 72581,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "main.tex:72548-72581"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 248.72,
+   "y": 518.25,
+   "expected": {
+    "file": "main.tex",
+    "from": 86557,
+    "to": 86566,
+    "kind": "math-inline"
+   },
+   "clicked": "λ",
+   "piece": "main.tex:86557-86566"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 190.05,
+   "y": 493.77,
+   "expected": {
+    "file": "main.tex",
+    "from": 123635,
+    "to": 123670,
+    "kind": "math-inline"
+   },
+   "clicked": "i",
+   "piece": "main.tex:123635-123670"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 213.29,
+   "y": 493.77,
+   "expected": {
+    "file": "main.tex",
+    "from": 123635,
+    "to": 123670,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "main.tex:123635-123670"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 229.62,
+   "y": 493.77,
+   "expected": {
+    "file": "main.tex",
+    "from": 123635,
+    "to": 123670,
+    "kind": "math-inline"
+   },
+   "clicked": "K",
+   "piece": "main.tex:123635-123670"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 403.21,
+   "y": 504.19,
+   "expected": {
+    "file": "main.tex",
+    "from": 40445,
+    "to": 40456,
+    "kind": "math-inline"
+   },
+   "clicked": "λ",
+   "piece": "main.tex:40445-40456"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 320.92,
+   "y": 563.87,
+   "expected": {
+    "file": "main.tex",
+    "from": 67434,
+    "to": 67439,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "main.tex:67434-67439"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 318.9,
+   "y": 633.41,
+   "expected": {
+    "file": "main.tex",
+    "from": 31457,
+    "to": 31471,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "main.tex:31457-31471"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 341.49,
+   "y": 633.41,
+   "expected": {
+    "file": "main.tex",
+    "from": 31457,
+    "to": 31471,
+    "kind": "math-inline"
+   },
+   "clicked": "→ ∞",
+   "piece": "main.tex:31457-31471"
+  },
+  {
+   "paper": "adenkf",
+   "page": 27,
+   "x": 282.55,
+   "y": 286.44,
+   "expected": {
+    "file": "main.tex",
+    "from": 100860,
+    "to": 100916,
+    "kind": "math-inline"
+   },
+   "clicked": "¯",
+   "piece": "main.tex:100860-100916"
+  },
+  {
+   "paper": "adenkf",
+   "page": 27,
+   "x": 337.16,
+   "y": 286.44,
+   "expected": {
+    "file": "main.tex",
+    "from": 100860,
+    "to": 100916,
+    "kind": "math-inline"
+   },
+   "clicked": "¯",
+   "piece": "main.tex:100860-100916"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 385.15,
+   "y": 307.19,
+   "expected": {
+    "file": "main.tex",
+    "from": 45501,
+    "to": 45508,
+    "kind": "math-inline"
+   },
+   "clicked": "β",
+   "piece": "main.tex:45501-45508"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 444.29,
+   "y": 341.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 41751,
+    "to": 41777,
+    "kind": "math-inline"
+   },
+   "clicked": "θ",
+   "piece": "main.tex:41751-41777"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 474.96,
+   "y": 341.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 41751,
+    "to": 41777,
+    "kind": "math-inline"
+   },
+   "clicked": "α, β",
+   "piece": "main.tex:41751-41777"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 486.68,
+   "y": 341.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 41751,
+    "to": 41777,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "main.tex:41751-41777"
+  },
+  {
+   "paper": "adenkf",
+   "page": 5,
+   "x": 470.69,
+   "y": 196.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 22365,
+    "to": 22378,
+    "kind": "math-inline"
+   },
+   "clicked": "y",
+   "piece": "main.tex:22365-22378"
+  },
+  {
+   "paper": "adenkf",
+   "page": 5,
+   "x": 477.3,
+   "y": 194.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 22365,
+    "to": 22378,
+    "kind": "math-inline"
+   },
+   "clicked": "1:",
+   "piece": "main.tex:22365-22378"
+  },
+  {
+   "paper": "adenkf",
+   "page": 5,
+   "x": 483.06,
+   "y": 194.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 22365,
+    "to": 22378,
+    "kind": "math-inline"
+   },
+   "clicked": "T",
+   "piece": "main.tex:22365-22378"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 378.73,
+   "y": 466.37,
+   "expected": {
+    "file": "main.tex",
+    "from": 36679,
+    "to": 36731,
+    "kind": "math-inline"
+   },
+   "clicked": "¯",
+   "piece": "main.tex:36679-36731"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 410.87,
+   "y": 461.37,
+   "expected": {
+    "file": "main.tex",
+    "from": 36679,
+    "to": 36731,
+    "kind": "math-inline"
+   },
+   "clicked": "∞",
+   "piece": "main.tex:36679-36731"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 435.9,
+   "y": 459.69,
+   "expected": {
+    "file": "main.tex",
+    "from": 36679,
+    "to": 36731,
+    "kind": "math-inline"
+   },
+   "clicked": "k",
+   "piece": "main.tex:36679-36731"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 336.69,
+   "y": 571.98,
+   "expected": {
+    "file": "main.tex",
+    "from": 113937,
+    "to": 113946,
+    "kind": "math-inline"
+   },
+   "clicked": "λ",
+   "piece": "main.tex:113937-113946"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 287.96,
+   "y": 199.35,
+   "expected": {
+    "file": "main.tex",
+    "from": 38496,
+    "to": 38526,
+    "kind": "math-inline"
+   },
+   "clicked": "¯",
+   "piece": "main.tex:38496-38526"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 305.7,
+   "y": 196.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 38496,
+    "to": 38526,
+    "kind": "math-inline"
+   },
+   "clicked": "= ",
+   "piece": "main.tex:38496-38526"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 105.44,
+   "y": 433.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 36882,
+    "to": 36971,
+    "kind": "math-inline"
+   },
+   "clicked": "x",
+   "piece": "main.tex:36882-36971"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 204.04,
+   "y": 433.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 36882,
+    "to": 36971,
+    "kind": "math-inline"
+   },
+   "clicked": ")(",
+   "piece": "main.tex:36882-36971"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 289.87,
+   "y": 433.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 36882,
+    "to": 36971,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "main.tex:36882-36971"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 430.08,
+   "y": 277.69,
+   "expected": {
+    "file": "main.tex",
+    "from": 64966,
+    "to": 64980,
+    "kind": "math-inline"
+   },
+   "clicked": "T",
+   "piece": "main.tex:64966-64980"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 450.24,
+   "y": 277.69,
+   "expected": {
+    "file": "main.tex",
+    "from": 64966,
+    "to": 64980,
+    "kind": "math-inline"
+   },
+   "clicked": "→ ∞",
+   "piece": "main.tex:64966-64980"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 347.59,
+   "y": 491.12,
+   "expected": {
+    "file": "main.tex",
+    "from": 113791,
+    "to": 113810,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "main.tex:113791-113810"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 376.52,
+   "y": 491.12,
+   "expected": {
+    "file": "main.tex",
+    "from": 113791,
+    "to": 113810,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "main.tex:113791-113810"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 398.53,
+   "y": 491.12,
+   "expected": {
+    "file": "main.tex",
+    "from": 113791,
+    "to": 113810,
+    "kind": "math-inline"
+   },
+   "clicked": "0189",
+   "piece": "main.tex:113791-113810"
+  },
+  {
+   "paper": "adenkf",
+   "page": 24,
+   "x": 355.33,
+   "y": 365.92,
+   "expected": {
+    "file": "main.tex",
+    "from": 92994,
+    "to": 93000,
+    "kind": "math-inline"
+   },
+   "clicked": "V",
+   "piece": "main.tex:92994-93000"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 179.51,
+   "y": 566.24,
+   "expected": {
+    "file": "main.tex",
+    "from": 67387,
+    "to": 67400,
+    "kind": "math-inline"
+   },
+   "clicked": "ˆ",
+   "piece": "main.tex:67387-67400"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 178.51,
+   "y": 563.87,
+   "expected": {
+    "file": "main.tex",
+    "from": 67387,
+    "to": 67400,
+    "kind": "math-inline"
+   },
+   "clicked": "β",
+   "piece": "main.tex:67387-67400"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 229.49,
+   "y": 613.09,
+   "expected": {
+    "file": "main.tex",
+    "from": 27187,
+    "to": 27201,
+    "kind": "math-inline"
+   },
+   "clicked": "L",
+   "piece": "main.tex:27187-27201"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 236.61,
+   "y": 609.25,
+   "expected": {
+    "file": "main.tex",
+    "from": 27187,
+    "to": 27201,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "main.tex:27187-27201"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 253.25,
+   "y": 613.09,
+   "expected": {
+    "file": "main.tex",
+    "from": 27187,
+    "to": 27201,
+    "kind": "math-inline"
+   },
+   "clicked": "θ",
+   "piece": "main.tex:27187-27201"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 437.21,
+   "y": 725.02,
+   "expected": {
+    "file": "main.tex",
+    "from": 50751,
+    "to": 50758,
+    "kind": "math-inline"
+   },
+   "clicked": "n",
+   "piece": "main.tex:50751-50758"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 447.76,
+   "y": 725.02,
+   "expected": {
+    "file": "main.tex",
+    "from": 50751,
+    "to": 50758,
+    "kind": "math-inline"
+   },
+   "clicked": "=",
+   "piece": "main.tex:50751-50758"
+  },
+  {
+   "paper": "adenkf",
+   "page": 30,
+   "x": 371.45,
+   "y": 195.85,
+   "expected": {
+    "file": "main.tex",
+    "from": 111897,
+    "to": 111902,
+    "kind": "math-inline"
+   },
+   "clicked": "k",
+   "piece": "main.tex:111897-111902"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 368.59,
+   "y": 226.62,
+   "expected": {
+    "file": "main.tex",
+    "from": 115648,
+    "to": 115698,
+    "kind": "math-inline"
+   },
+   "clicked": "ϵ",
+   "piece": "main.tex:115648-115698"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 419.73,
+   "y": 226.62,
+   "expected": {
+    "file": "main.tex",
+    "from": 115648,
+    "to": 115698,
+    "kind": "math-inline"
+   },
+   "clicked": "(0",
+   "piece": "main.tex:115648-115698"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 440.43,
+   "y": 224.23,
+   "expected": {
+    "file": "main.tex",
+    "from": 115648,
+    "to": 115698,
+    "kind": "math-inline"
+   },
+   "clicked": "β",
+   "piece": "main.tex:115648-115698"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 124.58,
+   "y": 643.72,
+   "expected": {
+    "file": "main.tex",
+    "from": 14498,
+    "to": 14510,
+    "kind": "math-inline"
+   },
+   "clicked": "θ",
+   "piece": "main.tex:14498-14510"
+  },
+  {
+   "paper": "adenkf",
+   "page": 4,
+   "x": 129.56,
+   "y": 647.07,
+   "expected": {
+    "file": "main.tex",
+    "from": 14498,
+    "to": 14510,
+    "kind": "math-inline"
+   },
+   "clicked": "∗",
+   "piece": "main.tex:14498-14510"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 164.64,
+   "y": 551.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 67509,
+    "to": 67561,
+    "kind": "math-inline"
+   },
+   "clicked": "|",
+   "piece": "main.tex:67509-67561"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 192.85,
+   "y": 551.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 67509,
+    "to": 67561,
+    "kind": "math-inline"
+   },
+   "clicked": "|",
+   "piece": "main.tex:67509-67561"
+  },
+  {
+   "paper": "adenkf",
+   "page": 17,
+   "x": 184.36,
+   "y": 544.04,
+   "expected": {
+    "file": "main.tex",
+    "from": 67509,
+    "to": 67561,
+    "kind": "math-inline"
+   },
+   "clicked": "|",
+   "piece": "main.tex:67509-67561"
+  },
+  {
+   "paper": "adenkf",
+   "page": 5,
+   "x": 421.58,
+   "y": 169.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 22590,
+    "to": 22603,
+    "kind": "math-inline"
+   },
+   "clicked": "y",
+   "piece": "main.tex:22590-22603"
+  },
+  {
+   "paper": "adenkf",
+   "page": 5,
+   "x": 428.19,
+   "y": 167.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 22590,
+    "to": 22603,
+    "kind": "math-inline"
+   },
+   "clicked": "1:",
+   "piece": "main.tex:22590-22603"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 233.2,
+   "y": 404.03,
+   "expected": {
+    "file": "main.tex",
+    "from": 114374,
+    "to": 114392,
+    "kind": "math-inline"
+   },
+   "clicked": "L",
+   "piece": "main.tex:114374-114392"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 252.28,
+   "y": 404.03,
+   "expected": {
+    "file": "main.tex",
+    "from": 114374,
+    "to": 114392,
+    "kind": "math-inline"
+   },
+   "clicked": "(",
+   "piece": "main.tex:114374-114392"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 273.16,
+   "y": 404.03,
+   "expected": {
+    "file": "main.tex",
+    "from": 114374,
+    "to": 114392,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "main.tex:114374-114392"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 229.8,
+   "y": 663.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 39156,
+    "to": 39182,
+    "kind": "math-inline"
+   },
+   "clicked": "• ∈ {",
+   "piece": "main.tex:39156-39182"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 253.88,
+   "y": 663.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 39156,
+    "to": 39182,
+    "kind": "math-inline"
+   },
+   "clicked": "b, i, a",
+   "piece": "main.tex:39156-39182"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 268.56,
+   "y": 663.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 39156,
+    "to": 39182,
+    "kind": "math-inline"
+   },
+   "clicked": "}",
+   "piece": "main.tex:39156-39182"
+  },
+  {
+   "paper": "adenkf",
+   "page": 23,
+   "x": 142.95,
+   "y": 538.03,
+   "expected": {
+    "file": "main.tex",
+    "from": 88728,
+    "to": 88736,
+    "kind": "math-inline"
+   },
+   "clicked": "η",
+   "piece": "main.tex:88728-88736"
+  },
+  {
+   "paper": "adenkf",
+   "page": 23,
+   "x": 148.1,
+   "y": 535.64,
+   "expected": {
+    "file": "main.tex",
+    "from": 88728,
+    "to": 88736,
+    "kind": "math-inline"
+   },
+   "clicked": "h",
+   "piece": "main.tex:88728-88736"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 123.35,
+   "y": 539.22,
+   "expected": {
+    "file": "main.tex",
+    "from": 126106,
+    "to": 126130,
+    "kind": "math-inline"
+   },
+   "clicked": "θ",
+   "piece": "main.tex:126106-126130"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 143.32,
+   "y": 539.22,
+   "expected": {
+    "file": "main.tex",
+    "from": 126106,
+    "to": 126130,
+    "kind": "math-inline"
+   },
+   "clicked": "θ",
+   "piece": "main.tex:126106-126130"
+  },
+  {
+   "paper": "adenkf",
+   "page": 34,
+   "x": 148.3,
+   "y": 542.57,
+   "expected": {
+    "file": "main.tex",
+    "from": 126106,
+    "to": 126130,
+    "kind": "math-inline"
+   },
+   "clicked": "∗",
+   "piece": "main.tex:126106-126130"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 276.37,
+   "y": 468.58,
+   "expected": {
+    "file": "main.tex",
+    "from": 7124,
+    "to": 7154,
+    "kind": "math-inline"
+   },
+   "clicked": "p",
+   "piece": "main.tex:7124-7154"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 291.35,
+   "y": 468.58,
+   "expected": {
+    "file": "main.tex",
+    "from": 7124,
+    "to": 7154,
+    "kind": "math-inline"
+   },
+   "clicked": "y",
+   "piece": "main.tex:7124-7154"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 303.71,
+   "y": 466.28,
+   "expected": {
+    "file": "main.tex",
+    "from": 7124,
+    "to": 7154,
+    "kind": "math-inline"
+   },
+   "clicked": "T",
+   "piece": "main.tex:7124-7154"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 280.21,
+   "y": 543.08,
+   "expected": {
+    "file": "main.tex",
+    "from": 6616,
+    "to": 6734,
+    "kind": "math-display"
+   },
+   "clicked": "p",
+   "piece": "main.tex:6616-6734"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 403.28,
+   "y": 543.08,
+   "expected": {
+    "file": "main.tex",
+    "from": 6616,
+    "to": 6734,
+    "kind": "math-display"
+   },
+   "clicked": ",",
+   "piece": "main.tex:6616-6734"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 323.84,
+   "y": 314.34,
+   "expected": {
+    "file": "main.tex",
+    "from": 8156,
+    "to": 8275,
+    "kind": "math-display"
+   },
+   "clicked": "q",
+   "piece": "main.tex:8156-8275"
+  },
+  {
+   "paper": "adenkf",
+   "page": 2,
+   "x": 410.64,
+   "y": 314.34,
+   "expected": {
+    "file": "main.tex",
+    "from": 8156,
+    "to": 8275,
+    "kind": "math-display"
+   },
+   "clicked": ",",
+   "piece": "main.tex:8156-8275"
+  },
+  {
+   "paper": "adenkf",
+   "page": 5,
+   "x": 461.9,
+   "y": 221.98,
+   "expected": {
+    "file": "main.tex",
+    "from": 22017,
+    "to": 22268,
+    "kind": "math-display"
+   },
+   "clicked": "T.",
+   "piece": "main.tex:22017-22268"
+  },
+  {
+   "paper": "adenkf",
+   "page": 5,
+   "x": 461.9,
+   "y": 221.98,
+   "expected": {
+    "file": "main.tex",
+    "from": 22017,
+    "to": 22268,
+    "kind": "math-display"
+   },
+   "clicked": "T.",
+   "piece": "main.tex:22017-22268"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 207.58,
+   "y": 576.89,
+   "expected": {
+    "file": "main.tex",
+    "from": 23570,
+    "to": 23833,
+    "kind": "math-display"
+   },
+   "clicked": "x",
+   "piece": "main.tex:23570-23833"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 461.72,
+   "y": 576.89,
+   "expected": {
+    "file": "main.tex",
+    "from": 23570,
+    "to": 23833,
+    "kind": "math-display"
+   },
+   "clicked": "T.",
+   "piece": "main.tex:23570-23833"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 176.5,
+   "y": 505.69,
+   "expected": {
+    "file": "main.tex",
+    "from": 23979,
+    "to": 24154,
+    "kind": "math-display"
+   },
+   "clicked": ") =",
+   "piece": "main.tex:23979-24154"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 466.88,
+   "y": 505.69,
+   "expected": {
+    "file": "main.tex",
+    "from": 23979,
+    "to": 24154,
+    "kind": "math-display"
+   },
+   "clicked": ".",
+   "piece": "main.tex:23979-24154"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 403.28,
+   "y": 282.9,
+   "expected": {
+    "file": "main.tex",
+    "from": 25477,
+    "to": 25658,
+    "kind": "math-display"
+   },
+   "clicked": ".",
+   "piece": "main.tex:25477-25658"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 403.28,
+   "y": 282.9,
+   "expected": {
+    "file": "main.tex",
+    "from": 25477,
+    "to": 25658,
+    "kind": "math-display"
+   },
+   "clicked": ".",
+   "piece": "main.tex:25477-25658"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 288.6,
+   "y": 688.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 26667,
+    "to": 26840,
+    "kind": "math-display"
+   },
+   "clicked": "Hm",
+   "piece": "main.tex:26667-26840"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 314.06,
+   "y": 688.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 26667,
+    "to": 26840,
+    "kind": "math-display"
+   },
+   "clicked": "(",
+   "piece": "main.tex:26667-26840"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 272.15,
+   "y": 714.48,
+   "expected": {
+    "file": "main.tex",
+    "from": 30636,
+    "to": 30874,
+    "kind": "math-display"
+   },
+   "clicked": ")",
+   "piece": "main.tex:30636-30874"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 479.78,
+   "y": 714.48,
+   "expected": {
+    "file": "main.tex",
+    "from": 30636,
+    "to": 30874,
+    "kind": "math-display"
+   },
+   "clicked": "T.",
+   "piece": "main.tex:30636-30874"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 284.15,
+   "y": 435.11,
+   "expected": {
+    "file": "main.tex",
+    "from": 32546,
+    "to": 32763,
+    "kind": "math-display"
+   },
+   "clicked": "Hm",
+   "piece": "main.tex:32546-32763"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 309.61,
+   "y": 435.11,
+   "expected": {
+    "file": "main.tex",
+    "from": 32546,
+    "to": 32763,
+    "kind": "math-display"
+   },
+   "clicked": "(",
+   "piece": "main.tex:32546-32763"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 172.69,
+   "y": 250.9,
+   "expected": {
+    "file": "main.tex",
+    "from": 34011,
+    "to": 34255,
+    "kind": "math-display"
+   },
+   "clicked": "N",
+   "piece": "main.tex:34011-34255"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 351.21,
+   "y": 264.35,
+   "expected": {
+    "file": "main.tex",
+    "from": 34011,
+    "to": 34255,
+    "kind": "math-display"
+   },
+   "clicked": "a.s.",
+   "piece": "main.tex:34011-34255"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 181.07,
+   "y": 258.77,
+   "expected": {
+    "file": "main.tex",
+    "from": 34011,
+    "to": 34255,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "main.tex:34011-34255"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 296.73,
+   "y": 454.02,
+   "expected": {
+    "file": "main.tex",
+    "from": 40550,
+    "to": 40771,
+    "kind": "math-display"
+   },
+   "clicked": "m",
+   "piece": "main.tex:40550-40771"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 319.2,
+   "y": 454.02,
+   "expected": {
+    "file": "main.tex",
+    "from": 40550,
+    "to": 40771,
+    "kind": "math-display"
+   },
+   "clicked": "θ, λ",
+   "piece": "main.tex:40550-40771"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 302.01,
+   "y": 313.75,
+   "expected": {
+    "file": "main.tex",
+    "from": 41784,
+    "to": 41943,
+    "kind": "math-display"
+   },
+   "clicked": "→",
+   "piece": "main.tex:41784-41943"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 291.21,
+   "y": 319.32,
+   "expected": {
+    "file": "main.tex",
+    "from": 41784,
+    "to": 41943,
+    "kind": "math-display"
+   },
+   "clicked": "a.s.",
+   "piece": "main.tex:41784-41943"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 295,
+   "y": 305.87,
+   "expected": {
+    "file": "main.tex",
+    "from": 41784,
+    "to": 41943,
+    "kind": "math-display"
+   },
+   "clicked": "→∞",
+   "piece": "main.tex:41784-41943"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 366.5,
+   "y": 711.47,
+   "expected": {
+    "file": "main.tex",
+    "from": 42951,
+    "to": 43058,
+    "kind": "math-display"
+   },
+   "clicked": ", β",
+   "piece": "main.tex:42951-43058"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 366.5,
+   "y": 711.47,
+   "expected": {
+    "file": "main.tex",
+    "from": 42951,
+    "to": 43058,
+    "kind": "math-display"
+   },
+   "clicked": ", β",
+   "piece": "main.tex:42951-43058"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 336.75,
+   "y": 640.04,
+   "expected": {
+    "file": "main.tex",
+    "from": 43426,
+    "to": 43585,
+    "kind": "math-display"
+   },
+   "clicked": "∼ N",
+   "piece": "main.tex:43426-43585"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 363.8,
+   "y": 640.04,
+   "expected": {
+    "file": "main.tex",
+    "from": 43426,
+    "to": 43585,
+    "kind": "math-display"
+   },
+   "clicked": ", β",
+   "piece": "main.tex:43426-43585"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 168.38,
+   "y": 534.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 43983,
+    "to": 44230,
+    "kind": "math-display"
+   },
+   "clicked": "1",
+   "piece": "main.tex:43983-44230"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 227.87,
+   "y": 541.59,
+   "expected": {
+    "file": "main.tex",
+    "from": 43983,
+    "to": 44230,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "main.tex:43983-44230"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 222.32,
+   "y": 547.16,
+   "expected": {
+    "file": "main.tex",
+    "from": 43983,
+    "to": 44230,
+    "kind": "math-display"
+   },
+   "clicked": "a.s.",
+   "piece": "main.tex:43983-44230"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 261.58,
+   "y": 468.54,
+   "expected": {
+    "file": "main.tex",
+    "from": 44360,
+    "to": 44560,
+    "kind": "math-display"
+   },
+   "clicked": "(",
+   "piece": "main.tex:44360-44560"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 320.9,
+   "y": 468.54,
+   "expected": {
+    "file": "main.tex",
+    "from": 44360,
+    "to": 44560,
+    "kind": "math-display"
+   },
+   "clicked": "θ, λ",
+   "piece": "main.tex:44360-44560"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 301.3,
+   "y": 384.58,
+   "expected": {
+    "file": "main.tex",
+    "from": 44875,
+    "to": 45046,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "main.tex:44875-45046"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 310.92,
+   "y": 376.71,
+   "expected": {
+    "file": "main.tex",
+    "from": 44875,
+    "to": 45046,
+    "kind": "math-display"
+   },
+   "clicked": "→∞",
+   "piece": "main.tex:44875-45046"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 307.86,
+   "y": 390.15,
+   "expected": {
+    "file": "main.tex",
+    "from": 44875,
+    "to": 45046,
+    "kind": "math-display"
+   },
+   "clicked": "a.s.",
+   "piece": "main.tex:44875-45046"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 238.53,
+   "y": 334.43,
+   "expected": {
+    "file": "main.tex",
+    "from": 45053,
+    "to": 45432,
+    "kind": "math-display"
+   },
+   "clicked": ")",
+   "piece": "main.tex:45053-45432"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 247.32,
+   "y": 334.43,
+   "expected": {
+    "file": "main.tex",
+    "from": 45053,
+    "to": 45432,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "main.tex:45053-45432"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 344.7,
+   "y": 192.92,
+   "expected": {
+    "file": "main.tex",
+    "from": 46289,
+    "to": 46512,
+    "kind": "math-display"
+   },
+   "clicked": "|",
+   "piece": "main.tex:46289-46512"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 371.15,
+   "y": 192.92,
+   "expected": {
+    "file": "main.tex",
+    "from": 46289,
+    "to": 46512,
+    "kind": "math-display"
+   },
+   "clicked": ") =",
+   "piece": "main.tex:46289-46512"
+  },
+  {
+   "paper": "adenkf",
+   "page": 12,
+   "x": 197.75,
+   "y": 305.01,
+   "expected": {
+    "file": "main.tex",
+    "from": 49581,
+    "to": 49928,
+    "kind": "math-display"
+   },
+   "clicked": "α",
+   "piece": "main.tex:49581-49928"
+  },
+  {
+   "paper": "adenkf",
+   "page": 12,
+   "x": 189.49,
+   "y": 287.42,
+   "expected": {
+    "file": "main.tex",
+    "from": 49581,
+    "to": 49928,
+    "kind": "math-display"
+   },
+   "clicked": "",
+   "piece": "main.tex:49581-49928"
+  },
+  {
+   "paper": "adenkf",
+   "page": 12,
+   "x": 241.36,
+   "y": 311.99,
+   "expected": {
+    "file": "main.tex",
+    "from": 49581,
+    "to": 49928,
+    "kind": "math-display"
+   },
+   "clicked": ". ",
+   "piece": "main.tex:49581-49928"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 395.94,
+   "y": 702.86,
+   "expected": {
+    "file": "main.tex",
+    "from": 50760,
+    "to": 50940,
+    "kind": "math-display"
+   },
+   "clicked": "X",
+   "piece": "main.tex:50760-50940"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 407.1,
+   "y": 702.86,
+   "expected": {
+    "file": "main.tex",
+    "from": 50760,
+    "to": 50940,
+    "kind": "math-display"
+   },
+   "clicked": ",",
+   "piece": "main.tex:50760-50940"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 176.7,
+   "y": 235.84,
+   "expected": {
+    "file": "main.tex",
+    "from": 54022,
+    "to": 54313,
+    "kind": "math-display"
+   },
+   "clicked": "test",
+   "piece": "main.tex:54022-54313"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 358.23,
+   "y": 239.14,
+   "expected": {
+    "file": "main.tex",
+    "from": 54022,
+    "to": 54313,
+    "kind": "math-display"
+   },
+   "clicked": "θ,",
+   "piece": "main.tex:54022-54313"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 231.07,
+   "y": 229.41,
+   "expected": {
+    "file": "main.tex",
+    "from": 54022,
+    "to": 54313,
+    "kind": "math-display"
+   },
+   "clicked": "test",
+   "piece": "main.tex:54022-54313"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 240.31,
+   "y": 351.99,
+   "expected": {
+    "file": "main.tex",
+    "from": 64304,
+    "to": 64571,
+    "kind": "math-display"
+   },
+   "clicked": "m",
+   "piece": "main.tex:64304-64571"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 316.66,
+   "y": 351.99,
+   "expected": {
+    "file": "main.tex",
+    "from": 64304,
+    "to": 64571,
+    "kind": "math-display"
+   },
+   "clicked": "=",
+   "piece": "main.tex:64304-64571"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 204.49,
+   "y": 686.82,
+   "expected": {
+    "file": "main.tex",
+    "from": 70680,
+    "to": 70975,
+    "kind": "math-display"
+   },
+   "clicked": "x",
+   "piece": "main.tex:70680-70975"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 265.52,
+   "y": 687.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 70680,
+    "to": 70975,
+    "kind": "math-display"
+   },
+   "clicked": ":=",
+   "piece": "main.tex:70680-70975"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 270.72,
+   "y": 333.85,
+   "expected": {
+    "file": "main.tex",
+    "from": 73041,
+    "to": 73128,
+    "kind": "math-display"
+   },
+   "clicked": "N,p",
+   "piece": "main.tex:73041-73128"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 289.38,
+   "y": 329.15,
+   "expected": {
+    "file": "main.tex",
+    "from": 73041,
+    "to": 73128,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "main.tex:73041-73128"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 299.73,
+   "y": 321.28,
+   "expected": {
+    "file": "main.tex",
+    "from": 73041,
+    "to": 73128,
+    "kind": "math-display"
+   },
+   "clicked": "→∞",
+   "piece": "main.tex:73041-73128"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 279.91,
+   "y": 211.91,
+   "expected": {
+    "file": "main.tex",
+    "from": 73819,
+    "to": 73970,
+    "kind": "math-display"
+   },
+   "clicked": "a.s.",
+   "piece": "main.tex:73819-73970"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 353.47,
+   "y": 206.34,
+   "expected": {
+    "file": "main.tex",
+    "from": 73819,
+    "to": 73970,
+    "kind": "math-display"
+   },
+   "clicked": ".",
+   "piece": "main.tex:73819-73970"
+  },
+  {
+   "paper": "adenkf",
+   "page": 18,
+   "x": 271.02,
+   "y": 198.47,
+   "expected": {
+    "file": "main.tex",
+    "from": 73819,
+    "to": 73970,
+    "kind": "math-display"
+   },
+   "clicked": "N",
+   "piece": "main.tex:73819-73970"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 251.26,
+   "y": 678,
+   "expected": {
+    "file": "main.tex",
+    "from": 75040,
+    "to": 75186,
+    "kind": "math-display"
+   },
+   "clicked": "N,p,b",
+   "piece": "main.tex:75040-75186"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 305.73,
+   "y": 673.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 75040,
+    "to": 75186,
+    "kind": "math-display"
+   },
+   "clicked": ",",
+   "piece": "main.tex:75040-75186"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 283.26,
+   "y": 665.42,
+   "expected": {
+    "file": "main.tex",
+    "from": 75040,
+    "to": 75186,
+    "kind": "math-display"
+   },
+   "clicked": "→∞",
+   "piece": "main.tex:75040-75186"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 373.18,
+   "y": 573.73,
+   "expected": {
+    "file": "main.tex",
+    "from": 75644,
+    "to": 75809,
+    "kind": "math-display"
+   },
+   "clicked": "m",
+   "piece": "main.tex:75644-75809"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 390.66,
+   "y": 573.73,
+   "expected": {
+    "file": "main.tex",
+    "from": 75644,
+    "to": 75809,
+    "kind": "math-display"
+   },
+   "clicked": ".",
+   "piece": "main.tex:75644-75809"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 282.89,
+   "y": 312.36,
+   "expected": {
+    "file": "main.tex",
+    "from": 76849,
+    "to": 76995,
+    "kind": "math-display"
+   },
+   "clicked": "→∞",
+   "piece": "main.tex:76849-76995"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 279.1,
+   "y": 325.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 76849,
+    "to": 76995,
+    "kind": "math-display"
+   },
+   "clicked": "a.s.",
+   "piece": "main.tex:76849-76995"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 272.54,
+   "y": 320.23,
+   "expected": {
+    "file": "main.tex",
+    "from": 76849,
+    "to": 76995,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "main.tex:76849-76995"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 428.19,
+   "y": 253.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 77133,
+    "to": 77398,
+    "kind": "math-display"
+   },
+   "clicked": "y",
+   "piece": "main.tex:77133-77398"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 488.5,
+   "y": 253.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 77133,
+    "to": 77398,
+    "kind": "math-display"
+   },
+   "clicked": "ϵ",
+   "piece": "main.tex:77133-77398"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 290.04,
+   "y": 217.49,
+   "expected": {
+    "file": "main.tex",
+    "from": 77406,
+    "to": 77588,
+    "kind": "math-display"
+   },
+   "clicked": "\u0010",
+   "piece": "main.tex:77406-77588"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 405.47,
+   "y": 205.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 77406,
+    "to": 77588,
+    "kind": "math-display"
+   },
+   "clicked": "<",
+   "piece": "main.tex:77406-77588"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 344.76,
+   "y": 155.95,
+   "expected": {
+    "file": "main.tex",
+    "from": 77652,
+    "to": 77867,
+    "kind": "math-display"
+   },
+   "clicked": "+",
+   "piece": "main.tex:77652-77867"
+  },
+  {
+   "paper": "adenkf",
+   "page": 19,
+   "x": 441.52,
+   "y": 155.95,
+   "expected": {
+    "file": "main.tex",
+    "from": 77652,
+    "to": 77867,
+    "kind": "math-display"
+   },
+   "clicked": ".",
+   "piece": "main.tex:77652-77867"
+  },
+  {
+   "paper": "adenkf",
+   "page": 20,
+   "x": 285.43,
+   "y": 589.98,
+   "expected": {
+    "file": "main.tex",
+    "from": 78830,
+    "to": 78977,
+    "kind": "math-display"
+   },
+   "clicked": "C",
+   "piece": "main.tex:78830-78977"
+  },
+  {
+   "paper": "adenkf",
+   "page": 20,
+   "x": 261.53,
+   "y": 594.68,
+   "expected": {
+    "file": "main.tex",
+    "from": 78830,
+    "to": 78977,
+    "kind": "math-display"
+   },
+   "clicked": "N,i",
+   "piece": "main.tex:78830-78977"
+  },
+  {
+   "paper": "adenkf",
+   "page": 20,
+   "x": 322.16,
+   "y": 582.11,
+   "expected": {
+    "file": "main.tex",
+    "from": 78830,
+    "to": 78977,
+    "kind": "math-display"
+   },
+   "clicked": "→∞",
+   "piece": "main.tex:78830-78977"
+  },
+  {
+   "paper": "adenkf",
+   "page": 20,
+   "x": 253.69,
+   "y": 518.01,
+   "expected": {
+    "file": "main.tex",
+    "from": 79242,
+    "to": 79388,
+    "kind": "math-display"
+   },
+   "clicked": "N,p,a",
+   "piece": "main.tex:79242-79388"
+  },
+  {
+   "paper": "adenkf",
+   "page": 20,
+   "x": 287.89,
+   "y": 513.31,
+   "expected": {
+    "file": "main.tex",
+    "from": 79242,
+    "to": 79388,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "main.tex:79242-79388"
+  },
+  {
+   "paper": "adenkf",
+   "page": 20,
+   "x": 273.44,
+   "y": 505.44,
+   "expected": {
+    "file": "main.tex",
+    "from": 79242,
+    "to": 79388,
+    "kind": "math-display"
+   },
+   "clicked": "N",
+   "piece": "main.tex:79242-79388"
+  },
+  {
+   "paper": "adenkf",
+   "page": 20,
+   "x": 299.23,
+   "y": 297.08,
+   "expected": {
+    "file": "main.tex",
+    "from": 80195,
+    "to": 80320,
+    "kind": "math-display"
+   },
+   "clicked": "→∞",
+   "piece": "main.tex:80195-80320"
+  },
+  {
+   "paper": "adenkf",
+   "page": 20,
+   "x": 330.94,
+   "y": 304.95,
+   "expected": {
+    "file": "main.tex",
+    "from": 80195,
+    "to": 80320,
+    "kind": "math-display"
+   },
+   "clicked": ".",
+   "piece": "main.tex:80195-80320"
+  },
+  {
+   "paper": "adenkf",
+   "page": 20,
+   "x": 295.44,
+   "y": 310.53,
+   "expected": {
+    "file": "main.tex",
+    "from": 80195,
+    "to": 80320,
+    "kind": "math-display"
+   },
+   "clicked": "a.s.",
+   "piece": "main.tex:80195-80320"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 407.53,
+   "y": 347.79,
+   "expected": {
+    "file": "main.tex",
+    "from": 83757,
+    "to": 84048,
+    "kind": "math-display"
+   },
+   "clicked": "≥",
+   "piece": "main.tex:83757-84048"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 316.52,
+   "y": 383.65,
+   "expected": {
+    "file": "main.tex",
+    "from": 83757,
+    "to": 84048,
+    "kind": "math-display"
+   },
+   "clicked": "5",
+   "piece": "main.tex:83757-84048"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 279.69,
+   "y": 367.4,
+   "expected": {
+    "file": "main.tex",
+    "from": 83757,
+    "to": 84048,
+    "kind": "math-display"
+   },
+   "clicked": "3",
+   "piece": "main.tex:83757-84048"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 226.58,
+   "y": 661.77,
+   "expected": {
+    "file": "main.tex",
+    "from": 85284,
+    "to": 85446,
+    "kind": "math-display"
+   },
+   "clicked": ") +",
+   "piece": "main.tex:85284-85446"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 440.42,
+   "y": 661.77,
+   "expected": {
+    "file": "main.tex",
+    "from": 85284,
+    "to": 85446,
+    "kind": "math-display"
+   },
+   "clicked": ",",
+   "piece": "main.tex:85284-85446"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 287.22,
+   "y": 471.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 86853,
+    "to": 87032,
+    "kind": "math-display"
+   },
+   "clicked": "1",
+   "piece": "main.tex:86853-87032"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 277.38,
+   "y": 450.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 86853,
+    "to": 87032,
+    "kind": "math-display"
+   },
+   "clicked": "1",
+   "piece": "main.tex:86853-87032"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 291.07,
+   "y": 462.38,
+   "expected": {
+    "file": "main.tex",
+    "from": 86853,
+    "to": 87032,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "main.tex:86853-87032"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 332.88,
+   "y": 160.86,
+   "expected": {
+    "file": "main.tex",
+    "from": 90123,
+    "to": 90202,
+    "kind": "math-display"
+   },
+   "clicked": "x,",
+   "piece": "main.tex:90123-90202"
+  },
+  {
+   "paper": "adenkf",
+   "page": 22,
+   "x": 401.36,
+   "y": 160.86,
+   "expected": {
+    "file": "main.tex",
+    "from": 90123,
+    "to": 90202,
+    "kind": "math-display"
+   },
+   "clicked": "0",
+   "piece": "main.tex:90123-90202"
+  },
+  {
+   "paper": "adenkf",
+   "page": 23,
+   "x": 262.99,
+   "y": 293.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 91118,
+    "to": 91197,
+    "kind": "math-display"
+   },
+   "clicked": "→",
+   "piece": "main.tex:91118-91197"
+  },
+  {
+   "paper": "adenkf",
+   "page": 23,
+   "x": 378.2,
+   "y": 293.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 91118,
+    "to": 91197,
+    "kind": "math-display"
+   },
+   "clicked": "+",
+   "piece": "main.tex:91118-91197"
+  },
+  {
+   "paper": "adenkf",
+   "page": 24,
+   "x": 249.81,
+   "y": 164.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 93723,
+    "to": 93894,
+    "kind": "math-display"
+   },
+   "clicked": ")",
+   "piece": "main.tex:93723-93894"
+  },
+  {
+   "paper": "adenkf",
+   "page": 24,
+   "x": 347.84,
+   "y": 155.95,
+   "expected": {
+    "file": "main.tex",
+    "from": 93723,
+    "to": 93894,
+    "kind": "math-display"
+   },
+   "clicked": "0",
+   "piece": "main.tex:93723-93894"
+  },
+  {
+   "paper": "adenkf",
+   "page": 24,
+   "x": 395.58,
+   "y": 172.21,
+   "expected": {
+    "file": "main.tex",
+    "from": 93723,
+    "to": 93894,
+    "kind": "math-display"
+   },
+   "clicked": "B,",
+   "piece": "main.tex:93723-93894"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 323.62,
+   "y": 686.75,
+   "expected": {
+    "file": "main.tex",
+    "from": 94286,
+    "to": 94359,
+    "kind": "math-display"
+   },
+   "clicked": "A",
+   "piece": "main.tex:94286-94359"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 358.26,
+   "y": 686.75,
+   "expected": {
+    "file": "main.tex",
+    "from": 94286,
+    "to": 94359,
+    "kind": "math-display"
+   },
+   "clicked": ")",
+   "piece": "main.tex:94286-94359"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 252.98,
+   "y": 486.58,
+   "expected": {
+    "file": "main.tex",
+    "from": 95186,
+    "to": 95322,
+    "kind": "math-display"
+   },
+   "clicked": "→",
+   "piece": "main.tex:95186-95322"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 370.23,
+   "y": 486.58,
+   "expected": {
+    "file": "main.tex",
+    "from": 95186,
+    "to": 95322,
+    "kind": "math-display"
+   },
+   "clicked": "; 0",
+   "piece": "main.tex:95186-95322"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 319.89,
+   "y": 208.49,
+   "expected": {
+    "file": "main.tex",
+    "from": 96283,
+    "to": 96456,
+    "kind": "math-display"
+   },
+   "clicked": "T",
+   "piece": "main.tex:96283-96456"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 328.95,
+   "y": 221.94,
+   "expected": {
+    "file": "main.tex",
+    "from": 96283,
+    "to": 96456,
+    "kind": "math-display"
+   },
+   "clicked": "a.s.",
+   "piece": "main.tex:96283-96456"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 328.44,
+   "y": 216.36,
+   "expected": {
+    "file": "main.tex",
+    "from": 96283,
+    "to": 96456,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "main.tex:96283-96456"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 340.76,
+   "y": 155.95,
+   "expected": {
+    "file": "main.tex",
+    "from": 96557,
+    "to": 96626,
+    "kind": "math-display"
+   },
+   "clicked": ": (",
+   "piece": "main.tex:96557-96626"
+  },
+  {
+   "paper": "adenkf",
+   "page": 25,
+   "x": 391.45,
+   "y": 155.95,
+   "expected": {
+    "file": "main.tex",
+    "from": 96557,
+    "to": 96626,
+    "kind": "math-display"
+   },
+   "clicked": "xy,",
+   "piece": "main.tex:96557-96626"
+  },
+  {
+   "paper": "adenkf",
+   "page": 26,
+   "x": 369.45,
+   "y": 679.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 96785,
+    "to": 97115,
+    "kind": "math-display"
+   },
+   "clicked": "→∞",
+   "piece": "main.tex:96785-97115"
+  },
+  {
+   "paper": "adenkf",
+   "page": 26,
+   "x": 301.84,
+   "y": 694.95,
+   "expected": {
+    "file": "main.tex",
+    "from": 96785,
+    "to": 97115,
+    "kind": "math-display"
+   },
+   "clicked": "1",
+   "piece": "main.tex:96785-97115"
+  },
+  {
+   "paper": "adenkf",
+   "page": 26,
+   "x": 202.07,
+   "y": 687.57,
+   "expected": {
+    "file": "main.tex",
+    "from": 96785,
+    "to": 97115,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "main.tex:96785-97115"
+  },
+  {
+   "paper": "adenkf",
+   "page": 26,
+   "x": 260.39,
+   "y": 157.93,
+   "expected": {
+    "file": "main.tex",
+    "from": 98695,
+    "to": 98803,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "main.tex:98695-98803"
+  },
+  {
+   "paper": "adenkf",
+   "page": 26,
+   "x": 376.72,
+   "y": 165.41,
+   "expected": {
+    "file": "main.tex",
+    "from": 98695,
+    "to": 98803,
+    "kind": "math-display"
+   },
+   "clicked": ".",
+   "piece": "main.tex:98695-98803"
+  },
+  {
+   "paper": "adenkf",
+   "page": 26,
+   "x": 356.09,
+   "y": 172.79,
+   "expected": {
+    "file": "main.tex",
+    "from": 98695,
+    "to": 98803,
+    "kind": "math-display"
+   },
+   "clicked": "β",
+   "piece": "main.tex:98695-98803"
+  },
+  {
+   "paper": "adenkf",
+   "page": 27,
+   "x": 366.21,
+   "y": 491.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 99727,
+    "to": 99846,
+    "kind": "math-display"
+   },
+   "clicked": "αβ",
+   "piece": "main.tex:99727-99846"
+  },
+  {
+   "paper": "adenkf",
+   "page": 27,
+   "x": 286.15,
+   "y": 483.82,
+   "expected": {
+    "file": "main.tex",
+    "from": 99727,
+    "to": 99846,
+    "kind": "math-display"
+   },
+   "clicked": "Y",
+   "piece": "main.tex:99727-99846"
+  },
+  {
+   "paper": "adenkf",
+   "page": 27,
+   "x": 365.71,
+   "y": 476.34,
+   "expected": {
+    "file": "main.tex",
+    "from": 99727,
+    "to": 99846,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "main.tex:99727-99846"
+  },
+  {
+   "paper": "adenkf",
+   "page": 28,
+   "x": 310.92,
+   "y": 264.48,
+   "expected": {
+    "file": "main.tex",
+    "from": 104605,
+    "to": 104742,
+    "kind": "math-display"
+   },
+   "clicked": "→∞",
+   "piece": "main.tex:104605-104742"
+  },
+  {
+   "paper": "adenkf",
+   "page": 28,
+   "x": 330.18,
+   "y": 272.35,
+   "expected": {
+    "file": "main.tex",
+    "from": 104605,
+    "to": 104742,
+    "kind": "math-display"
+   },
+   "clicked": "L",
+   "piece": "main.tex:104605-104742"
+  },
+  {
+   "paper": "adenkf",
+   "page": 28,
+   "x": 307.86,
+   "y": 277.93,
+   "expected": {
+    "file": "main.tex",
+    "from": 104605,
+    "to": 104742,
+    "kind": "math-display"
+   },
+   "clicked": "a.s.",
+   "piece": "main.tex:104605-104742"
+  },
+  {
+   "paper": "adenkf",
+   "page": 28,
+   "x": 225.7,
+   "y": 158.45,
+   "expected": {
+    "file": "main.tex",
+    "from": 105416,
+    "to": 105534,
+    "kind": "math-display"
+   },
+   "clicked": ") = ",
+   "piece": "main.tex:105416-105534"
+  },
+  {
+   "paper": "adenkf",
+   "page": 28,
+   "x": 328.6,
+   "y": 158.45,
+   "expected": {
+    "file": "main.tex",
+    "from": 105416,
+    "to": 105534,
+    "kind": "math-display"
+   },
+   "clicked": "−",
+   "piece": "main.tex:105416-105534"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 372.66,
+   "y": 667,
+   "expected": {
+    "file": "main.tex",
+    "from": 106010,
+    "to": 106164,
+    "kind": "math-display"
+   },
+   "clicked": ") +",
+   "piece": "main.tex:106010-106164"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 400.88,
+   "y": 667,
+   "expected": {
+    "file": "main.tex",
+    "from": 106010,
+    "to": 106164,
+    "kind": "math-display"
+   },
+   "clicked": "(1",
+   "piece": "main.tex:106010-106164"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 311.54,
+   "y": 557,
+   "expected": {
+    "file": "main.tex",
+    "from": 106740,
+    "to": 106829,
+    "kind": "math-display"
+   },
+   "clicked": "f",
+   "piece": "main.tex:106740-106829"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 323.49,
+   "y": 557,
+   "expected": {
+    "file": "main.tex",
+    "from": 106740,
+    "to": 106829,
+    "kind": "math-display"
+   },
+   "clicked": "b,",
+   "piece": "main.tex:106740-106829"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 310.89,
+   "y": 473.72,
+   "expected": {
+    "file": "main.tex",
+    "from": 107182,
+    "to": 107328,
+    "kind": "math-display"
+   },
+   "clicked": "β",
+   "piece": "main.tex:107182-107328"
+  },
+  {
+   "paper": "adenkf",
+   "page": 29,
+   "x": 342.09,
+   "y": 473.72,
+   "expected": {
+    "file": "main.tex",
+    "from": 107182,
+    "to": 107328,
+    "kind": "math-display"
+   },
+   "clicked": ".",
+   "piece": "main.tex:107182-107328"
+  },
+  {
+   "paper": "adenkf",
+   "page": 30,
+   "x": 430.72,
+   "y": 347.08,
+   "expected": {
+    "file": "main.tex",
+    "from": 110644,
+    "to": 110850,
+    "kind": "math-display"
+   },
+   "clicked": "μ",
+   "piece": "main.tex:110644-110850"
+  },
+  {
+   "paper": "adenkf",
+   "page": 30,
+   "x": 430.72,
+   "y": 347.08,
+   "expected": {
+    "file": "main.tex",
+    "from": 110644,
+    "to": 110850,
+    "kind": "math-display"
+   },
+   "clicked": "μ",
+   "piece": "main.tex:110644-110850"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 296.73,
+   "y": 356.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 114521,
+    "to": 114676,
+    "kind": "math-display"
+   },
+   "clicked": "m",
+   "piece": "main.tex:114521-114676"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 319.2,
+   "y": 356.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 114521,
+    "to": 114676,
+    "kind": "math-display"
+   },
+   "clicked": "θ, λ",
+   "piece": "main.tex:114521-114676"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 291.65,
+   "y": 171.22,
+   "expected": {
+    "file": "main.tex",
+    "from": 115833,
+    "to": 116108,
+    "kind": "math-display"
+   },
+   "clicked": "E",
+   "piece": "main.tex:115833-116108"
+  },
+  {
+   "paper": "adenkf",
+   "page": 31,
+   "x": 291.65,
+   "y": 171.22,
+   "expected": {
+    "file": "main.tex",
+    "from": 115833,
+    "to": 116108,
+    "kind": "math-display"
+   },
+   "clicked": "E",
+   "piece": "main.tex:115833-116108"
+  },
+  {
+   "paper": "adenkf",
+   "page": 35,
+   "x": 187.86,
+   "y": 559.05,
+   "expected": {
+    "file": "main.tex",
+    "from": 127466,
+    "to": 127698,
+    "kind": "math-display"
+   },
+   "clicked": "RMSE",
+   "piece": "main.tex:127466-127698"
+  },
+  {
+   "paper": "adenkf",
+   "page": 35,
+   "x": 237.11,
+   "y": 559.05,
+   "expected": {
+    "file": "main.tex",
+    "from": 127466,
+    "to": 127698,
+    "kind": "math-display"
+   },
+   "clicked": ") =",
+   "piece": "main.tex:127466-127698"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 83.21,
+   "y": 313.75,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(3.6)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 7,
+   "x": 83.21,
+   "y": 688.5,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(2.8)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 8,
+   "x": 83.21,
+   "y": 435.11,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(3.3)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 83.21,
+   "y": 541.59,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(3.8)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 12,
+   "x": 83.21,
+   "y": 298.22,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(4.1)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 83.21,
+   "y": 239.14,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(4.4)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 85.94,
+   "y": 334.43,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(3.11)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 16,
+   "x": 83.21,
+   "y": 351.99,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(4.5)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 83.21,
+   "y": 640.04,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(3.7)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 83.21,
+   "y": 576.89,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(2.5)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 83.21,
+   "y": 282.9,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(2.6)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 11,
+   "x": 85.94,
+   "y": 384.58,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(3.10)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 13,
+   "x": 83.21,
+   "y": 702.86,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(4.2)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 10,
+   "x": 83.21,
+   "y": 454.02,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(3.5)"
+  },
+  {
+   "paper": "adenkf",
+   "page": 37,
+   "x": 81.8,
+   "y": 266.57,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[23]"
+  },
+  {
+   "paper": "adenkf",
+   "page": 35,
+   "x": 84.11,
+   "y": 188.07,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[2]"
+  },
+  {
+   "paper": "adenkf",
+   "page": 37,
+   "x": 81.8,
+   "y": 343.29,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[21]"
+  },
+  {
+   "paper": "adenkf",
+   "page": 39,
+   "x": 81.8,
+   "y": 430.96,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[56]"
+  },
+  {
+   "paper": "adenkf",
+   "page": 38,
+   "x": 81.8,
+   "y": 606.3,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[33]"
+  },
+  {
+   "paper": "adenkf",
+   "page": 37,
+   "x": 84.11,
+   "y": 726.85,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[9]"
+  },
+  {
+   "paper": "adenkf",
+   "page": 37,
+   "x": 81.8,
+   "y": 189.86,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[26]"
+  },
+  {
+   "paper": "adenkf",
+   "page": 38,
+   "x": 81.8,
+   "y": 474.79,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[36]"
+  },
+  {
+   "paper": "adenkf",
+   "page": 38,
+   "x": 81.8,
+   "y": 387.12,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[39]"
+  },
+  {
+   "paper": "adenkf",
+   "page": 38,
+   "x": 81.8,
+   "y": 332.33,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[41]"
+  },
+  {
+   "paper": "adenkf",
+   "page": 38,
+   "x": 81.8,
+   "y": 737.81,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[28]"
+  },
+  {
+   "paper": "adenkf",
+   "page": 37,
+   "x": 81.8,
+   "y": 178.9,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[27]"
+  },
+  {
+   "paper": "adenkf",
+   "page": 21,
+   "x": 145.8,
+   "y": 244.32,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "E."
+  },
+  {
+   "paper": "adenkf",
+   "page": 33,
+   "x": 146.63,
+   "y": 413.42,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "N."
+  },
+  {
+   "paper": "adenkf",
+   "page": 6,
+   "x": 99.33,
+   "y": 738.29,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "2.2."
+  },
+  {
+   "paper": "adenkf",
+   "page": 35,
+   "x": 145.64,
+   "y": 623.74,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "P."
+  },
+  {
+   "paper": "adenkf",
+   "page": 15,
+   "x": 111,
+   "y": 546.39,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Figure 1:"
+  },
+  {
+   "paper": "adenkf",
+   "page": 15,
+   "x": 195.63,
+   "y": 276.56,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Figure 2:"
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 155.04,
+   "y": 738.29,
+   "expected": {
+    "refused": true,
+    "why": "theorem-like number"
+   },
+   "clicked": "Assumption 1."
+  },
+  {
+   "paper": "adenkf",
+   "page": 9,
+   "x": 107.98,
+   "y": 409.62,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Table 1:"
+  },
+  {
+   "paper": "adenkf",
+   "page": 36,
+   "x": 111.5,
+   "y": 560.17,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Figure 4:"
+  }
+ ]
+}

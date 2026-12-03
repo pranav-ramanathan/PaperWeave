@@ -1,0 +1,20 @@
+\begin{table*}[t]
+\caption{\textsc{String-LRA} AUC change by generator (defended minus undefended).}
+\label{tab:app-def-gen}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+Defense & Parameter & Llama-3.3-70B\textsuperscript{\dag} & GPT-4o-mini\textsuperscript{\dag} & TabPFN-v2\textsuperscript{\dag} & Gemma-4-E4B & Qwen3.6-27B & Gemma-4-31B & OLMo-3.1-32B & gpt-oss-120b & Llama-4-Scout \\
+\midrule
+Digit Modifier $p_{\min}$--$p_{\max}$ & 0.1-0.25 & $-$0.023 & $-$0.011 & $-$0.020 & $-$0.034 & $-$0.015 & $-$0.026 & $-$0.024 & $-$0.019 & $-$0.021 \\
+Gaussian noise, sd $\times$ IQR & 0.25 & $-$0.044 & $-$0.005 & $-$0.017 & $-$0.048 & $-$0.028 & $-$0.035 & $-$0.019 & $-$0.036 & $-$0.025 \\
+coarsen to m quantile bins & 5 & $-$0.045 & $-$0.005 & $-$0.022 & $-$0.052 & $-$0.030 & $-$0.043 & $-$0.023 & $-$0.045 & $-$0.032 \\
+drop the fraction closest to the context & 0.5 & $-$0.093 & $-$0.057 & $-$0.052 & $-$0.134 & $-$0.097 & $-$0.115 & $-$0.072 & $-$0.116 & $-$0.085 \\
+control: drop as many random rows & 0.5 & $-$0.068 & $-$0.013 & $-$0.034 & $-$0.102 & $-$0.057 & $-$0.089 & $-$0.035 & $-$0.076 & $-$0.060 \\
+shuffle each column independently &  & $-$0.080 & $-$0.034 & $-$0.039 & $-$0.150 & $-$0.089 & $-$0.147 & $-$0.031 & $-$0.090 & $-$0.077 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}

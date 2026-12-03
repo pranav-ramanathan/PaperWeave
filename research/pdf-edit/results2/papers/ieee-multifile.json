@@ -1,0 +1,1433 @@
+{
+  "paper": "ieee-multifile",
+  "corpus2": false,
+  "builds": {
+    "plain": {
+      "ok": true,
+      "pages": 1,
+      "timingsMs": {
+        "dockerStart": 119.21258400000079,
+        "latexmk": 1210.7811250000013,
+        "synctexParse": 0.617500000007567,
+        "pdfjsTextExtraction": 23.284625000000233
+      },
+      "passes": 3,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'pdflatex' forced or previously required\n\n------------\nRun number 1 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/ieeetran/IEEEtran.cls\nDocument Class: IEEEtran 2015/08/26 V1.8b by Michael Shell\n-- See the \"IEEEtran_HOWTO\" manual for usage information.\n-- http://www.michaelshell.org/tex/ieeetran/\n(/usr/share/texlive/texmf-dist/tex/latex/psnfss/ot1ptm.fd)\n-- Using 8.5in x 11in (letter) paper.\n-- Using PDF output.\n-- This is a 10 point document.\n) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amssymb.sty (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/cite/cite.sty) (/usr/share/texlive/texmf-dist/tex/latex/booktabs/booktabs.sty) (./macros.tex) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n-- Lines per column: 56 (exact).\n(./sections/intro.tex\n\nLaTeX Warning: Citation `knuth1984' on page 1 undefined on input line 5.\n\n\nLaTeX Warning: Reference `sec:method' on page 1 undefined on input line 16.\n\n\nLaTeX Warning: Reference `sec:results' on page 1 undefined on input line 17.\n\n) (./sections/method.tex (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd)\n\nLaTeX Warning: Reference `eq:commute' on page 1 undefined on input line 14.\n\n\nLaTeX Warning: Reference `eq:minimal' on page 1 undefined on input line 14.\n\n) (./sections/results.tex\n\nLaTeX Warning: Reference `tab:ablation' on page 1 undefined on input line 5.\n\n(./tables/ablation.tex)\n\nLaTeX Warning: Reference `fig:latency' on page 1 undefined on input line 16.\n\n)\nNo file main.bbl.\n\n** Conference Paper **\nBefore submitting the final camera ready copy, remember to:\n\n 1. Manually equalize the lengths of two columns on the last page\n of your paper;\n\n 2. Ensure that any PostScript and/or PDF output post-processing\n uses only Type 1 fonts and that every step in the generation\n process uses the appropriate paper size.\n\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n ){/usr/share/texlive/texmf-dist/fonts/enc/dvips/base/8r.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmbi8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmri8a.pfb>\nOutput written on main.pdf (1 page, 80827 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nCategory 'other':\n  Rerun of 'bibtex main' forced or previously required\n\n------------\nRun number 1 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: IEEEtran.bst\nDatabase file #1: refs.bib\n-- IEEEtran.bst version 1.14 (2015/08/26) by Michael Shell.\n-- http://www.michaelshell.org/tex/ieeetran/bibtex/\n-- See the \"IEEEtran_bst_HOWTO.pdf\" manual for usage information.\n\nDone.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.bbl\n\n------------\nRun number 2 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/ieeetran/IEEEtran.cls\nDocument Class: IEEEtran 2015/08/26 V1.8b by Michael Shell\n-- See the \"IEEEtran_HOWTO\" manual for usage information.\n-- http://www.michaelshell.org/tex/ieeetran/\n(/usr/share/texlive/texmf-dist/tex/latex/psnfss/ot1ptm.fd)\n-- Using 8.5in x 11in (letter) paper.\n-- Using PDF output.\n-- This is a 10 point document.\n) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amssymb.sty (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/cite/cite.sty) (/usr/share/texlive/texmf-dist/tex/latex/booktabs/booktabs.sty) (./macros.tex) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n-- Lines per column: 56 (exact).\n(./sections/intro.tex\n\nLaTeX Warning: Citation `knuth1984' on page 1 undefined on input line 5.\n\n) (./sections/method.tex (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd)) (./sections/results.tex (./tables/ablation.tex)) (./main.bbl)\n\n** Conference Paper **\nBefore submitting the final camera ready copy, remember to:\n\n 1. Manually equalize the lengths of two columns on the last page\n of your paper;\n\n 2. Ensure that any PostScript and/or PDF output post-processing\n uses only Type 1 fonts and that every step in the generation\n process uses the appropriate paper size.\n\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n ){/usr/share/texlive/texmf-dist/fonts/enc/dvips/base/8r.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmbi8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmri8a.pfb>\nOutput written on main.pdf (1 page, 82281 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 2 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: IEEEtran.bst\nDatabase file #1: refs.bib\n-- IEEEtran.bst version 1.14 (2015/08/26) by Michael Shell.\n-- http://www.michaelshell.org/tex/ieeetran/bibtex/\n-- See the \"IEEEtran_bst_HOWTO.pdf\" manual for usage information.\n\nDone.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 3 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/ieeetran/IEEEtran.cls\nDocument Class: IEEEtran 2015/08/26 V1.8b by Michael Shell\n-- See the \"IEEEtran_HOWTO\" manual for usage information.\n-- http://www.michaelshell.org/tex/ieeetran/\n(/usr/share/texlive/texmf-dist/tex/latex/psnfss/ot1ptm.fd)\n-- Using 8.5in x 11in (letter) paper.\n-- Using PDF output.\n-- This is a 10 point document.\n) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amssymb.sty (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/cite/cite.sty) (/usr/share/texlive/texmf-dist/tex/latex/booktabs/booktabs.sty) (./macros.tex) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n-- Lines per column: 56 (exact).\n(./sections/intro.tex) (./sections/method.tex (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd)) (./sections/results.tex (./tables/ablation.tex)) (./main.bbl)\n\n** Conference Paper **\nBefore submitting the final camera ready copy, remember to:\n\n 1. Manually equalize the lengths of two columns on the last page\n of your paper;\n\n 2. Ensure that any PostScript and/or PDF output post-processing\n uses only Type 1 fonts and that every step in the generation\n process uses the appropriate paper size.\n\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) ){/usr/share/texlive/texmf-dist/fonts/enc/dvips/base/8r.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmbi8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmri8a.pfb>\nOutput written on main.pdf (1 page, 81883 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: All targets () are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/ieee-multifile/plain:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-pdf",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    },
+    "marked": {
+      "ok": true,
+      "pages": 1,
+      "timingsMs": {
+        "dockerStart": 107.5894580000022,
+        "latexmk": 1206.0637500000012,
+        "synctexParse": 0.7404999999998836,
+        "pdfjsTextExtraction": 15.220082999992883
+      },
+      "passes": 3,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'pdflatex' forced or previously required\n\n------------\nRun number 1 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/ieeetran/IEEEtran.cls\nDocument Class: IEEEtran 2015/08/26 V1.8b by Michael Shell\n-- See the \"IEEEtran_HOWTO\" manual for usage information.\n-- http://www.michaelshell.org/tex/ieeetran/\n(/usr/share/texlive/texmf-dist/tex/latex/psnfss/ot1ptm.fd)\n-- Using 8.5in x 11in (letter) paper.\n-- Using PDF output.\n-- This is a 10 point document.\n) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amssymb.sty (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/cite/cite.sty) (/usr/share/texlive/texmf-dist/tex/latex/booktabs/booktabs.sty) (./macros.tex) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n-- Lines per column: 56 (exact).\n(./sections/intro.tex\n\nLaTeX Warning: Citation `knuth1984' on page 1 undefined on input line 5.\n\n\nLaTeX Warning: Reference `sec:method' on page 1 undefined on input line 16.\n\n\nLaTeX Warning: Reference `sec:results' on page 1 undefined on input line 17.\n\n) (./sections/method.tex (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd)\n\nLaTeX Warning: Reference `eq:commute' on page 1 undefined on input line 14.\n\n\nLaTeX Warning: Reference `eq:minimal' on page 1 undefined on input line 14.\n\n) (./sections/results.tex\n\nLaTeX Warning: Reference `tab:ablation' on page 1 undefined on input line 5.\n\n(./tables/ablation.tex)\n\nLaTeX Warning: Reference `fig:latency' on page 1 undefined on input line 16.\n\n)\nNo file main.bbl.\n\n** Conference Paper **\nBefore submitting the final camera ready copy, remember to:\n\n 1. Manually equalize the lengths of two columns on the last page\n of your paper;\n\n 2. Ensure that any PostScript and/or PDF output post-processing\n uses only Type 1 fonts and that every step in the generation\n process uses the appropriate paper size.\n\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n ){/usr/share/texlive/texmf-dist/fonts/enc/dvips/base/8r.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmbi8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmri8a.pfb>\nOutput written on main.pdf (1 page, 80827 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nCategory 'other':\n  Rerun of 'bibtex main' forced or previously required\n\n------------\nRun number 1 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: IEEEtran.bst\nDatabase file #1: refs.bib\n-- IEEEtran.bst version 1.14 (2015/08/26) by Michael Shell.\n-- http://www.michaelshell.org/tex/ieeetran/bibtex/\n-- See the \"IEEEtran_bst_HOWTO.pdf\" manual for usage information.\n\nDone.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.bbl\n\n------------\nRun number 2 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/ieeetran/IEEEtran.cls\nDocument Class: IEEEtran 2015/08/26 V1.8b by Michael Shell\n-- See the \"IEEEtran_HOWTO\" manual for usage information.\n-- http://www.michaelshell.org/tex/ieeetran/\n(/usr/share/texlive/texmf-dist/tex/latex/psnfss/ot1ptm.fd)\n-- Using 8.5in x 11in (letter) paper.\n-- Using PDF output.\n-- This is a 10 point document.\n) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amssymb.sty (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/cite/cite.sty) (/usr/share/texlive/texmf-dist/tex/latex/booktabs/booktabs.sty) (./macros.tex) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n-- Lines per column: 56 (exact).\n(./sections/intro.tex\n\nLaTeX Warning: Citation `knuth1984' on page 1 undefined on input line 5.\n\n) (./sections/method.tex (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd)) (./sections/results.tex (./tables/ablation.tex)) (./main.bbl)\n\n** Conference Paper **\nBefore submitting the final camera ready copy, remember to:\n\n 1. Manually equalize the lengths of two columns on the last page\n of your paper;\n\n 2. Ensure that any PostScript and/or PDF output post-processing\n uses only Type 1 fonts and that every step in the generation\n process uses the appropriate paper size.\n\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n ){/usr/share/texlive/texmf-dist/fonts/enc/dvips/base/8r.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmbi8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmri8a.pfb>\nOutput written on main.pdf (1 page, 82281 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 2 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: IEEEtran.bst\nDatabase file #1: refs.bib\n-- IEEEtran.bst version 1.14 (2015/08/26) by Michael Shell.\n-- http://www.michaelshell.org/tex/ieeetran/bibtex/\n-- See the \"IEEEtran_bst_HOWTO.pdf\" manual for usage information.\n\nDone.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 3 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/ieeetran/IEEEtran.cls\nDocument Class: IEEEtran 2015/08/26 V1.8b by Michael Shell\n-- See the \"IEEEtran_HOWTO\" manual for usage information.\n-- http://www.michaelshell.org/tex/ieeetran/\n(/usr/share/texlive/texmf-dist/tex/latex/psnfss/ot1ptm.fd)\n-- Using 8.5in x 11in (letter) paper.\n-- Using PDF output.\n-- This is a 10 point document.\n) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amssymb.sty (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/usr/share/texlive/texmf-dist/tex/latex/cite/cite.sty) (/usr/share/texlive/texmf-dist/tex/latex/booktabs/booktabs.sty) (./macros.tex) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n-- Lines per column: 56 (exact).\n(./sections/intro.tex) (./sections/method.tex (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd) (/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd)) (./sections/results.tex (./tables/ablation.tex)) (./main.bbl)\n\n** Conference Paper **\nBefore submitting the final camera ready copy, remember to:\n\n 1. Manually equalize the lengths of two columns on the last page\n of your paper;\n\n 2. Ensure that any PostScript and/or PDF output post-processing\n uses only Type 1 fonts and that every step in the generation\n process uses the appropriate paper size.\n\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) ){/usr/share/texlive/texmf-dist/fonts/enc/dvips/base/8r.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmbi8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmri8a.pfb>\nOutput written on main.pdf (1 page, 81883 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: All targets () are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/ieee-multifile/marked:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-pdf",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    }
+  },
+  "clicks": [],
+  "resolverClicks": [
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 89.8,
+        "y": 570.4,
+        "expected": {
+          "file": "main.tex",
+          "from": 521,
+          "to": 597,
+          "kind": "prose"
+        },
+        "clicked": "the whole file on save"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 521,
+        "to": 597,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 521,
+        "to": 597,
+        "kind": "sentence",
+        "text": "Visual editors for structured source usually rewrite the whole file on save."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.4130420000001322
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 97.3,
+        "y": 560.4,
+        "expected": {
+          "file": "main.tex",
+          "from": 598,
+          "to": 755,
+          "kind": "prose"
+        },
+        "clicked": "bytes an author touched"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 598,
+        "to": 755,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 598,
+        "to": 755,
+        "kind": "sentence",
+        "text": "We describe \\sys, which edits only the bytes an author touched, and we show that\nit preserves \\emph{every} untouched byte across \\num{10000} generated edits."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.6060409999918193
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 375.4,
+        "y": 296.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 968,
+          "to": 1053,
+          "kind": "prose"
+        },
+        "clicked": "We showed that a derived"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 968,
+        "to": 1053,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 968,
+        "to": 1053,
+        "kind": "sentence",
+        "text": "We showed that a derived visual view can coexist with an authoritative source\nbuffer."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.4787500000093132
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 116.9,
+        "y": 487.9,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 42,
+          "to": 148,
+          "kind": "prose"
+        },
+        "clicked": "Authors of technical papers"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 42,
+        "to": 148,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 42,
+        "to": 148,
+        "kind": "sentence",
+        "text": "Authors of technical papers move between a visual view and the source many times\nan hour~\\cite{knuth1984}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.1083750000107102
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 98.5,
+        "y": 464,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 149,
+          "to": 291,
+          "kind": "prose"
+        },
+        "clicked": "view owns the document"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 149,
+        "to": 291,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 149,
+        "to": 291,
+        "kind": "sentence",
+        "text": "When the visual view owns the document, the source that\ncomes back is often reformatted: comments move, macros expand, and whitespace\nchanges."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.0772500000020955
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 253.5,
+        "y": 440.1,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 340,
+          "to": 393,
+          "kind": "prose"
+        },
+        "clicked": "hides the real change"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 340,
+        "to": 393,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 340,
+        "to": 393,
+        "kind": "sentence",
+        "text": "Reviewers then see a diff that hides the real change."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.174749999991036
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 144,
+        "y": 427.7,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 395,
+          "to": 428,
+          "kind": "prose"
+        },
+        "clicked": "takes the opposite approach"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 395,
+        "to": 428,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 395,
+        "to": 428,
+        "kind": "sentence",
+        "text": "\\sys takes the opposite approach."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.9251660000008997
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 107.7,
+        "y": 391.9,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 523,
+          "to": 611,
+          "kind": "prose"
+        },
+        "clicked": "replacing one word"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 523,
+        "to": 611,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 523,
+        "to": 611,
+        "kind": "sentence",
+        "text": "An edit in the visual view becomes\na splice of a few characters, \\eg replacing one word."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.143499999991036
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 153.7,
+        "y": 298.9,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 67,
+          "to": 132,
+          "kind": "prose"
+        },
+        "clicked": "assigns every character"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 67,
+        "to": 132,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 67,
+        "to": 132,
+        "kind": "sentence",
+        "text": "The parser assigns every character of a file to exactly one node."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.041125000003376
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 99.5,
+        "y": 275,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 133,
+          "to": 228,
+          "kind": "prose"
+        },
+        "clicked": "that are shown but never"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 133,
+        "to": 228,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 133,
+        "to": 228,
+        "kind": "sentence",
+        "text": "Constructs it\ndoes not understand become \\textit{raw} nodes that are shown but never rewritten."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.0261659999960102
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 383.7,
+        "y": 378.1,
+        "expected": {
+          "file": "sections/results.tex",
+          "from": 42,
+          "to": 140,
+          "kind": "prose"
+        },
+        "clicked": "generated random edits"
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "from": 42,
+        "to": 140,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/results.tex",
+        "from": 42,
+        "to": 140,
+        "kind": "sentence",
+        "text": "We generated random edits against three templates and compared the file\nbefore and after each one."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7085839999926975
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 382.5,
+        "y": 330.3,
+        "expected": {
+          "file": "sections/results.tex",
+          "from": 440,
+          "to": 490,
+          "kind": "prose"
+        },
+        "clicked": "No edit changed a byte"
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "from": 440,
+        "to": 490,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/results.tex",
+        "from": 440,
+        "to": 490,
+        "kind": "sentence",
+        "text": "No edit changed a byte outside its intended range."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6337910000002012
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 78.4,
+        "y": 262.6,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 234,
+          "to": 237,
+          "kind": "math-inline"
+        },
+        "clicked": "T"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 234,
+        "to": 237,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 234,
+        "to": 237,
+        "kind": "math",
+        "text": "$T$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.9762090000003809
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 181.6,
+        "y": 262.6,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 261,
+          "to": 269,
+          "kind": "math-inline"
+        },
+        "clicked": "π"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 261,
+        "to": 269,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 8
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.8393329999962589
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 191.6,
+        "y": 262.6,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 261,
+          "to": 269,
+          "kind": "math-inline"
+        },
+        "clicked": "T"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 261,
+        "to": 269,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 261,
+        "to": 269,
+        "kind": "math",
+        "text": "$\\pi(T)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.700834000002942
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 297.7,
+        "y": 262.6,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 294,
+          "to": 297,
+          "kind": "math-inline"
+        },
+        "clicked": "e"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 294,
+        "to": 297,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 294,
+        "to": 297,
+        "kind": "math",
+        "text": "$e$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.8557090000103926
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 226.8,
+        "y": 250.7,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 343,
+          "to": 354,
+          "kind": "math-inline"
+        },
+        "clicked": "σ"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 343,
+        "to": 354,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 9
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.726875000007567
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 129,
+        "y": 230.2,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 365,
+          "to": 494,
+          "kind": "math-display"
+        },
+        "clicked": "π"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 365,
+        "to": 494,
+        "kind": "display"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 13
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.9543750000011642
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 198,
+        "y": 230.2,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 365,
+          "to": 494,
+          "kind": "math-display"
+        },
+        "clicked": "π"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 365,
+        "to": 494,
+        "kind": "display"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/method.tex",
+        "line": 13
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.8368329999939306
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 180,
+        "y": 215.2,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 365,
+          "to": 494,
+          "kind": "math-display"
+        },
+        "clicked": "| ≤ |"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 365,
+        "to": 494,
+        "kind": "display"
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/method.tex",
+        "line": 13
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.7839999999996508
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 211.5,
+        "y": 476,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 131,
+          "to": 147,
+          "kind": "cite"
+        },
+        "clicked": "an hour [1]"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 131,
+        "to": 147,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 131,
+        "to": 147,
+        "kind": "cite",
+        "text": "\\cite{knuth1984}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.8824579999927664
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 214.5,
+        "y": 476,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 131,
+          "to": 147,
+          "kind": "cite"
+        },
+        "clicked": "an hour [1]"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 131,
+        "to": 147,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 131,
+        "to": 147,
+        "kind": "cite",
+        "text": "\\cite{knuth1984}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7269169999926817
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 217.5,
+        "y": 476,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 131,
+          "to": 147,
+          "kind": "cite"
+        },
+        "clicked": "an hour [1]"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 131,
+        "to": 147,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 131,
+        "to": 147,
+        "kind": "cite",
+        "text": "\\cite{knuth1984}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7188749999913853
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 296,
+        "y": 367.1,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 702,
+          "to": 718,
+          "kind": "ref"
+        },
+        "clicked": "follows. Section II"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 702,
+        "to": 718,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 702,
+        "to": 718,
+        "kind": "ref",
+        "text": "\\ref{sec:method}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.8947090000001481
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 174,
+        "y": 355.2,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 749,
+          "to": 766,
+          "kind": "ref"
+        },
+        "clicked": "III reports what"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 749,
+        "to": 766,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 749,
+        "to": 766,
+        "kind": "ref",
+        "text": "\\ref{sec:results}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7270419999986188
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 511.1,
+        "y": 366.1,
+        "expected": {
+          "file": "sections/results.tex",
+          "from": 147,
+          "to": 165,
+          "kind": "ref"
+        },
+        "clicked": "I summarises"
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "from": 147,
+        "to": 165,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "sections/results.tex",
+        "from": 147,
+        "to": 165,
+        "kind": "ref",
+        "text": "\\ref{tab:ablation}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7067499999975553
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 182.3,
+        "y": 504.9,
+        "expected": {
+          "file": "sections/intro.tex",
+          "from": 0,
+          "to": 22,
+          "kind": "heading"
+        },
+        "clicked": "NTRODUCTION"
+      },
+      "expected": {
+        "file": "sections/intro.tex",
+        "from": 0,
+        "to": 22,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "sections/intro.tex",
+        "from": 9,
+        "to": 21,
+        "kind": "heading",
+        "text": "Introduction"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.9275829999969574
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 89.3,
+        "y": 315.4,
+        "expected": {
+          "file": "sections/method.tex",
+          "from": 37,
+          "to": 66,
+          "kind": "heading"
+        },
+        "clicked": "A. Lossless parsing"
+      },
+      "expected": {
+        "file": "sections/method.tex",
+        "from": 37,
+        "to": 66,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "sections/method.tex",
+        "from": 49,
+        "to": 65,
+        "kind": "heading",
+        "text": "Lossless parsing"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7364159999997355
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 440.1,
+        "y": 570.6,
+        "expected": {
+          "file": "tables/ablation.tex",
+          "from": 19,
+          "to": 55,
+          "kind": "caption"
+        },
+        "clicked": "DITS CHECKED PER TEMPLATE"
+      },
+      "expected": {
+        "file": "tables/ablation.tex",
+        "from": 19,
+        "to": 55,
+        "kind": "caption"
+      },
+      "actual": {
+        "file": "tables/ablation.tex",
+        "from": 28,
+        "to": 54,
+        "kind": "caption",
+        "text": "Edits checked per template"
+      },
+      "kind": "caption",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5840830000088317
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 451,
+        "y": 424.8,
+        "expected": {
+          "file": "sections/results.tex",
+          "from": 279,
+          "to": 322,
+          "kind": "caption"
+        },
+        "clicked": "Placeholder for the latency plot."
+      },
+      "expected": {
+        "file": "sections/results.tex",
+        "from": 279,
+        "to": 322,
+        "kind": "caption"
+      },
+      "actual": {
+        "file": "sections/results.tex",
+        "from": 288,
+        "to": 321,
+        "kind": "caption",
+        "text": "Placeholder for the latency plot."
+      },
+      "kind": "caption",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7995829999999842
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 294.2,
+        "y": 230.2,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "(1)",
+        "why": "generated equation number (1)"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/method.tex",
+        "line": 13
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7281669999938458
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 437.5,
+        "y": 580.1,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "TABLE I",
+        "why": "generated \"TABLE I\" label"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "tables/ablation.tex",
+        "line": 2
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5684170000022277
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 382.2,
+        "y": 424.8,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Fig. 1.",
+        "why": "generated \"Fig. 1.\" label"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/results.tex",
+        "line": 12
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7541249999922002
+    },
+    {
+      "point": {
+        "paper": "ieee-multifile",
+        "page": 1,
+        "x": 347.3,
+        "y": 238.5,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "D. E. Knuth,",
+        "why": "bibliography entry"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "generated: bibliography",
+        "file": "main.bbl",
+        "line": 25
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.029666000002180226
+    }
+  ],
+  "pageMatch": {
+    "pages": [
+      {
+        "page": 1,
+        "matches": true,
+        "items": 188,
+        "maxShift": 0
+      }
+    ],
+    "matched": 1,
+    "largestUnmatchedShift": 0
+  },
+  "labelCount": 34,
+  "perKind": {
+    "cite": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "math": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "display": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "refusal": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  },
+  "resolverPerKind": {
+    "cite": {
+      "n": 3,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "correctLower95": 0.4385029682449546,
+      "wrongUpper95": 0.5614970317550454,
+      "pieces": 1,
+      "piecesCovered": 1,
+      "gate": false
+    },
+    "math": {
+      "n": 5,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 2,
+      "wilson95": {
+        "correct": {
+          "lower": 0.2307242812760128,
+          "upper": 0.882379225767352
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      },
+      "correctLower95": 0.2307242812760128,
+      "wrongUpper95": 0.43448246478317476,
+      "pieces": 4,
+      "piecesCovered": 3,
+      "gate": false
+    },
+    "display": {
+      "n": 3,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 3,
+      "wilson95": {
+        "correct": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        },
+        "wrong": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "correctLower95": 5.551115123125783e-17,
+      "wrongUpper95": 0.5614970317550454,
+      "pieces": 1,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "ref": {
+      "n": 3,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "correctLower95": 0.4385029682449546,
+      "wrongUpper95": 0.5614970317550454,
+      "pieces": 3,
+      "piecesCovered": 3,
+      "gate": false
+    },
+    "heading": {
+      "n": 2,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.34238022750665303,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "correctLower95": 0.34238022750665303,
+      "wrongUpper95": 0.6576197724933469,
+      "pieces": 2,
+      "piecesCovered": 2,
+      "gate": false
+    },
+    "caption": {
+      "n": 2,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.34238022750665303,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "correctLower95": 0.34238022750665303,
+      "wrongUpper95": 0.6576197724933469,
+      "pieces": 2,
+      "piecesCovered": 2,
+      "gate": false
+    },
+    "sentence": {
+      "n": 12,
+      "correct": 12,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.7575059933447592,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 2.7755575615628914e-17,
+          "upper": 0.24249400665524085
+        }
+      },
+      "correctLower95": 0.7575059933447592,
+      "wrongUpper95": 0.24249400665524085,
+      "pieces": 12,
+      "piecesCovered": 12,
+      "gate": false
+    },
+    "refusal": {
+      "n": 4,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.4898908364545973
+        }
+      },
+      "correctLower95": 0.5101091635454027,
+      "wrongUpper95": 0.4898908364545973,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  }
+}

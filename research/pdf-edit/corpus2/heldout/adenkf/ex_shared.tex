@@ -1,0 +1,57 @@
+% SIAM Shared Information Template
+% This is information that is shared between the main document and any
+% supplement. If no supplement is required, then this information can
+% be included directly in the main document.
+
+
+% Packages and macros go here
+\usepackage{lipsum}
+\usepackage{amsfonts}
+\usepackage{graphicx}
+\usepackage{epstopdf}
+\usepackage{algorithmic}
+\ifpdf
+  \DeclareGraphicsExtensions{.eps,.pdf,.png,.jpg}
+\else
+  \DeclareGraphicsExtensions{.eps}
+\fi
+
+% Prevent itemized lists from running into the left margin inside theorems and proofs
+\usepackage{enumitem}
+\setlist[enumerate]{leftmargin=.5in}
+\setlist[itemize]{leftmargin=.5in}
+
+% Add a serial/Oxford comma by default.
+\newcommand{\creflastconjunction}{, and~}
+
+% Used for creating new theorem and remark environments
+\newsiamremark{remark}{Remark}
+\newsiamremark{hypothesis}{Hypothesis}
+\crefname{hypothesis}{Hypothesis}{Hypotheses}
+\newsiamthm{claim}{Claim}
+\newsiamremark{fact}{Fact}
+\crefname{fact}{Fact}{Facts}
+
+% Sets running headers as well as PDF title and authors
+\headers{AD-EnKF with Adaptive Inflation for Data-Driven State Estimation}{J. Ramassamy, S. Zhang, S. Gürol, S. Gratton}
+
+% Title. If the supplement option is on, then "Supplementary Material"
+% is automatically inserted before the title.
+\title{AD-EnKF with Adaptive Inflation for Data-Driven State Estimation\thanks{Under review.}}
+
+
+% Authors: full names plus addresses.
+\author{Jordan Ramassamy\thanks{Toulouse INP, Toulouse, France 
+  (\email{jordan.ramassamymoutoussamy@irit.fr}, \email{sixin.zhang@irit.fr}, \email{serge.gratton@toulouse-inp.fr}).}
+\and Sixin Zhang\footnotemark[2]
+\and Selime Gürol\thanks{CERFACS, Toulouse, France
+  (\email{selime.gurol@cerfacs.fr}).} \and Serge Gratton\footnotemark[2]}
+
+\usepackage{amsopn}
+\DeclareMathOperator{\diag}{diag}
+
+
+%%% Local Variables: 
+%%% mode:latex
+%%% TeX-master: "ex_article"
+%%% End: 

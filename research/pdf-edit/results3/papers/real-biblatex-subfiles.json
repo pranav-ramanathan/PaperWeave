@@ -1,0 +1,1446 @@
+{
+  "paper": "real-biblatex-subfiles",
+  "corpus2": false,
+  "builds": {
+    "plain": {
+      "ok": true,
+      "pages": 3,
+      "timingsMs": {
+        "dockerStart": 116.2487919999985,
+        "latexmk": 4066.711209000001,
+        "synctexParse": 0.32474999999976717,
+        "pdfjsTextExtraction": 8.611707999996725
+      },
+      "passes": 4,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'pdflatex' forced or previously required\n\n------------\nRun number 1 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/fontenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texmf/tex/latex/lm/lmodern.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/subfiles/subfiles.sty (/usr/share/texlive/texmf-dist/tex/latex/import/import.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/authoryear.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/authoryear.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (/usr/share/texmf/tex/latex/lm/t1lmr.fd) (./main.aux) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx)\nNo file main.bbl.\n(/usr/share/texmf/tex/latex/lm/ot1lmr.fd) (/usr/share/texmf/tex/latex/lm/omllmm.fd) (/usr/share/texmf/tex/latex/lm/omslmsy.fd) (/usr/share/texmf/tex/latex/lm/omxlmex.fd) (./intro.tex\n\nLaTeX Warning: Citation 'lund21' on page 1 undefined on input line 5.\n\n) (./sections/model.tex) (./sections/experiments.tex\n\nLaTeX Warning: Citation 'lund21' on page 1 undefined on input line 3.\n\n) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./sections/discussion.tex\n\nLaTeX Warning: Citation 'verhoeven19' on page 2 undefined on input line 2.\n\n\nLaTeX Warning: Citation 'lund21' on page 2 undefined on input line 3.\n\n\nLaTeX Warning: Citation 'verhoeven19' on page 2 undefined on input line 4.\n\n)\nOverfull \\hbox (6.98067pt too wide) in paragraph at lines 2--26\n\\T1/lmr/m/n/10 ([]) do bet-ter, and the gain grows with the size of the house ([]). \n[2]\n\nLaTeX Warning: Empty bibliography on input line 28.\n\n(./main.aux (./sections/discussion.aux))\n\nLaTeX Warning: There were undefined references.\n\n\nPackage biblatex Warning: Please (re)run Biber on the file:\n(biblatex)                main\n(biblatex)                and rerun LaTeX afterwards.\n\n )\n(see the transcript file for additional information){/usr/share/texmf/fonts/enc/dvips/lm/lm-mathsy.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathit.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-ec.enc}</usr/share/texmf/fonts/type1/public/lm/lmbx10.pfb></usr/share/texmf/fonts/type1/public/lm/lmbx12.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi10.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi7.pfb></usr/share/texmf/fonts/type1/public/lm/lmr10.pfb></usr/share/texmf/fonts/type1/public/lm/lmr12.pfb></usr/share/texmf/fonts/type1/public/lm/lmr17.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy10.pfb>\nOutput written on main.pdf (2 pages, 136311 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: applying rule 'biber main'...\nRule 'biber main':  Reasons for rerun\nCategory 'other':\n  Rerun of 'biber main' forced or previously required\n\n------------\nRun number 1 of rule 'biber main'\n------------\n------------\nRunning 'biber  \"main.bcf\"'\n------------\nINFO - This is Biber 2.18\nINFO - Logfile is 'main.blg'\nINFO - Reading 'main.bcf'\nINFO - Found 2 citekeys in bib section 0\nINFO - Processing section 0\nINFO - Looking for bibtex file 'refs.bib' for section 0\nINFO - LaTeX decoding ...\nINFO - Found BibTeX data source 'refs.bib'\nINFO - Overriding locale 'en-US' defaults 'normalization = NFD' with 'normalization = prenormalized'\nINFO - Overriding locale 'en-US' defaults 'variable = shifted' with 'variable = non-ignorable'\nINFO - Sorting list 'nyt/global//global/global' of type 'entry' with template 'nyt' and locale 'en-US'\nINFO - No sort tailoring available for locale 'en-US'\nINFO - Writing 'main.bbl' with encoding 'UTF-8'\nINFO - Output to main.bbl\nLatexmk: Found biber source file(s) [main.bcf refs.bib]\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.bbl\n  sections/discussion.aux\n\n------------\nRun number 2 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/fontenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texmf/tex/latex/lm/lmodern.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/subfiles/subfiles.sty (/usr/share/texlive/texmf-dist/tex/latex/import/import.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/authoryear.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/authoryear.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (/usr/share/texmf/tex/latex/lm/t1lmr.fd) (./main.aux (./sections/discussion.aux)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx) (./main.bbl) (/usr/share/texmf/tex/latex/lm/ot1lmr.fd) (/usr/share/texmf/tex/latex/lm/omllmm.fd) (/usr/share/texmf/tex/latex/lm/omslmsy.fd) (/usr/share/texmf/tex/latex/lm/omxlmex.fd) (./intro.tex) (./sections/model.tex) (./sections/experiments.tex) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./sections/discussion.tex) [2] [3] (./main.aux (./sections/discussion.aux))\n\nLaTeX Warning: There were undefined references.\n\n\nPackage biblatex Warning: Please rerun LaTeX.\n(biblatex)                Page breaks have changed.\n\n ){/usr/share/texmf/fonts/enc/dvips/lm/lm-ec.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathsy.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathit.enc}</usr/share/texmf/fonts/type1/public/lm/lmbx12.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi10.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi7.pfb></usr/share/texmf/fonts/type1/public/lm/lmr10.pfb></usr/share/texmf/fonts/type1/public/lm/lmr12.pfb></usr/share/texmf/fonts/type1/public/lm/lmr17.pfb></usr/share/texmf/fonts/type1/public/lm/lmri10.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy10.pfb>\nOutput written on main.pdf (3 pages, 134576 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.run.xml\n  sections/discussion.aux\n\n------------\nRun number 3 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/fontenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texmf/tex/latex/lm/lmodern.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/subfiles/subfiles.sty (/usr/share/texlive/texmf-dist/tex/latex/import/import.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/authoryear.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/authoryear.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (/usr/share/texmf/tex/latex/lm/t1lmr.fd) (./main.aux (./sections/discussion.aux)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx) (./main.bbl) (/usr/share/texmf/tex/latex/lm/ot1lmr.fd) (/usr/share/texmf/tex/latex/lm/omllmm.fd) (/usr/share/texmf/tex/latex/lm/omslmsy.fd) (/usr/share/texmf/tex/latex/lm/omxlmex.fd) (./intro.tex) (./sections/model.tex) (./sections/experiments.tex) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./sections/discussion.tex) [2] [3] (./main.aux (./sections/discussion.aux)) ){/usr/share/texmf/fonts/enc/dvips/lm/lm-ec.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathsy.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathit.enc}</usr/share/texmf/fonts/type1/public/lm/lmbx12.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi10.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi7.pfb></usr/share/texmf/fonts/type1/public/lm/lmr10.pfb></usr/share/texmf/fonts/type1/public/lm/lmr12.pfb></usr/share/texmf/fonts/type1/public/lm/lmr17.pfb></usr/share/texmf/fonts/type1/public/lm/lmri10.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy10.pfb>\nOutput written on main.pdf (3 pages, 134576 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.run.xml\n\n------------\nRun number 4 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/fontenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texmf/tex/latex/lm/lmodern.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/subfiles/subfiles.sty (/usr/share/texlive/texmf-dist/tex/latex/import/import.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/authoryear.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/authoryear.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (/usr/share/texmf/tex/latex/lm/t1lmr.fd) (./main.aux (./sections/discussion.aux)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx) (./main.bbl) (/usr/share/texmf/tex/latex/lm/ot1lmr.fd) (/usr/share/texmf/tex/latex/lm/omllmm.fd) (/usr/share/texmf/tex/latex/lm/omslmsy.fd) (/usr/share/texmf/tex/latex/lm/omxlmex.fd) (./intro.tex) (./sections/model.tex) (./sections/experiments.tex) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./sections/discussion.tex) [2] [3] (./main.aux (./sections/discussion.aux)) ){/usr/share/texmf/fonts/enc/dvips/lm/lm-ec.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathsy.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathit.enc}</usr/share/texmf/fonts/type1/public/lm/lmbx12.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi10.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi7.pfb></usr/share/texmf/fonts/type1/public/lm/lmr10.pfb></usr/share/texmf/fonts/type1/public/lm/lmr12.pfb></usr/share/texmf/fonts/type1/public/lm/lmr17.pfb></usr/share/texmf/fonts/type1/public/lm/lmri10.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy10.pfb>\nOutput written on main.pdf (3 pages, 134576 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: All targets () are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results3/builds/real-biblatex-subfiles/plain:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-pdf",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    },
+    "marked": {
+      "ok": true,
+      "pages": 3,
+      "timingsMs": {
+        "dockerStart": 106.62591699999757,
+        "latexmk": 3911.8727910000016,
+        "synctexParse": 0.339124999998603,
+        "pdfjsTextExtraction": 7.744917000003625
+      },
+      "passes": 4,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'pdflatex' forced or previously required\n\n------------\nRun number 1 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/fontenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texmf/tex/latex/lm/lmodern.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/subfiles/subfiles.sty (/usr/share/texlive/texmf-dist/tex/latex/import/import.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/authoryear.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/authoryear.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (/usr/share/texmf/tex/latex/lm/t1lmr.fd) (./main.aux) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx)\nNo file main.bbl.\n(/usr/share/texmf/tex/latex/lm/ot1lmr.fd) (/usr/share/texmf/tex/latex/lm/omllmm.fd) (/usr/share/texmf/tex/latex/lm/omslmsy.fd) (/usr/share/texmf/tex/latex/lm/omxlmex.fd) (./intro.tex\n\nLaTeX Warning: Citation 'lund21' on page 1 undefined on input line 5.\n\n) (./sections/model.tex) (./sections/experiments.tex\n\nLaTeX Warning: Citation 'lund21' on page 1 undefined on input line 3.\n\n) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./sections/discussion.tex\n\nLaTeX Warning: Citation 'verhoeven19' on page 2 undefined on input line 2.\n\n\nLaTeX Warning: Citation 'lund21' on page 2 undefined on input line 3.\n\n\nLaTeX Warning: Citation 'verhoeven19' on page 2 undefined on input line 4.\n\n)\nOverfull \\hbox (6.98067pt too wide) in paragraph at lines 2--87\n\\T1/lmr/m/n/10 ([])[][] do bet-ter, and the gain grows with the size of the house[][] ([])[][].[][] \n[2]\n\nLaTeX Warning: Empty bibliography on input line 89.\n\n(./main.aux (./sections/discussion.aux))\n\nLaTeX Warning: There were undefined references.\n\n\nPackage biblatex Warning: Please (re)run Biber on the file:\n(biblatex)                main\n(biblatex)                and rerun LaTeX afterwards.\n\n )\n(see the transcript file for additional information){/usr/share/texmf/fonts/enc/dvips/lm/lm-mathsy.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathit.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-ec.enc}</usr/share/texmf/fonts/type1/public/lm/lmbx10.pfb></usr/share/texmf/fonts/type1/public/lm/lmbx12.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi10.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi7.pfb></usr/share/texmf/fonts/type1/public/lm/lmr10.pfb></usr/share/texmf/fonts/type1/public/lm/lmr12.pfb></usr/share/texmf/fonts/type1/public/lm/lmr17.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy10.pfb>\nOutput written on main.pdf (2 pages, 136311 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: applying rule 'biber main'...\nRule 'biber main':  Reasons for rerun\nCategory 'other':\n  Rerun of 'biber main' forced or previously required\n\n------------\nRun number 1 of rule 'biber main'\n------------\n------------\nRunning 'biber  \"main.bcf\"'\n------------\nINFO - This is Biber 2.18\nINFO - Logfile is 'main.blg'\nINFO - Reading 'main.bcf'\nINFO - Found 2 citekeys in bib section 0\nINFO - Processing section 0\nINFO - Looking for bibtex file 'refs.bib' for section 0\nINFO - LaTeX decoding ...\nINFO - Found BibTeX data source 'refs.bib'\nINFO - Overriding locale 'en-US' defaults 'normalization = NFD' with 'normalization = prenormalized'\nINFO - Overriding locale 'en-US' defaults 'variable = shifted' with 'variable = non-ignorable'\nINFO - Sorting list 'nyt/global//global/global' of type 'entry' with template 'nyt' and locale 'en-US'\nINFO - No sort tailoring available for locale 'en-US'\nINFO - Writing 'main.bbl' with encoding 'UTF-8'\nINFO - Output to main.bbl\nLatexmk: Found biber source file(s) [main.bcf refs.bib]\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.bbl\n  sections/discussion.aux\n\n------------\nRun number 2 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/fontenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texmf/tex/latex/lm/lmodern.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/subfiles/subfiles.sty (/usr/share/texlive/texmf-dist/tex/latex/import/import.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/authoryear.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/authoryear.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (/usr/share/texmf/tex/latex/lm/t1lmr.fd) (./main.aux (./sections/discussion.aux)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx) (./main.bbl) (/usr/share/texmf/tex/latex/lm/ot1lmr.fd) (/usr/share/texmf/tex/latex/lm/omllmm.fd) (/usr/share/texmf/tex/latex/lm/omslmsy.fd) (/usr/share/texmf/tex/latex/lm/omxlmex.fd) (./intro.tex) (./sections/model.tex) (./sections/experiments.tex) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./sections/discussion.tex) [2] [3] (./main.aux (./sections/discussion.aux))\n\nLaTeX Warning: There were undefined references.\n\n\nPackage biblatex Warning: Please rerun LaTeX.\n(biblatex)                Page breaks have changed.\n\n ){/usr/share/texmf/fonts/enc/dvips/lm/lm-ec.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathsy.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathit.enc}</usr/share/texmf/fonts/type1/public/lm/lmbx12.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi10.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi7.pfb></usr/share/texmf/fonts/type1/public/lm/lmr10.pfb></usr/share/texmf/fonts/type1/public/lm/lmr12.pfb></usr/share/texmf/fonts/type1/public/lm/lmr17.pfb></usr/share/texmf/fonts/type1/public/lm/lmri10.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy10.pfb>\nOutput written on main.pdf (3 pages, 134576 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.run.xml\n  sections/discussion.aux\n\n------------\nRun number 3 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/fontenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texmf/tex/latex/lm/lmodern.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/subfiles/subfiles.sty (/usr/share/texlive/texmf-dist/tex/latex/import/import.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/authoryear.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/authoryear.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (/usr/share/texmf/tex/latex/lm/t1lmr.fd) (./main.aux (./sections/discussion.aux)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx) (./main.bbl) (/usr/share/texmf/tex/latex/lm/ot1lmr.fd) (/usr/share/texmf/tex/latex/lm/omllmm.fd) (/usr/share/texmf/tex/latex/lm/omslmsy.fd) (/usr/share/texmf/tex/latex/lm/omxlmex.fd) (./intro.tex) (./sections/model.tex) (./sections/experiments.tex) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./sections/discussion.tex) [2] [3] (./main.aux (./sections/discussion.aux)) ){/usr/share/texmf/fonts/enc/dvips/lm/lm-ec.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathsy.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathit.enc}</usr/share/texmf/fonts/type1/public/lm/lmbx12.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi10.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi7.pfb></usr/share/texmf/fonts/type1/public/lm/lmr10.pfb></usr/share/texmf/fonts/type1/public/lm/lmr12.pfb></usr/share/texmf/fonts/type1/public/lm/lmr17.pfb></usr/share/texmf/fonts/type1/public/lm/lmri10.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy10.pfb>\nOutput written on main.pdf (3 pages, 134576 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.run.xml\n\n------------\nRun number 4 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/fontenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texmf/tex/latex/lm/lmodern.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/subfiles/subfiles.sty (/usr/share/texlive/texmf-dist/tex/latex/import/import.sty)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.sty (/usr/share/texlive/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/usr/share/texlive/texmf-dist/tex/generic/infwarerr/infwarerr.sty) (/usr/share/texlive/texmf-dist/tex/generic/iftex/iftex.sty) (/usr/share/texlive/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/usr/share/texlive/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)) (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.sty (/usr/share/texlive/texmf-dist/tex/latex/logreq/logreq.def)) (/usr/share/texlive/texmf-dist/tex/latex/base/ifthen.sty) (/usr/share/texlive/texmf-dist/tex/latex/url/url.sty) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-dm.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-compat.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.def) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/authoryear.bbx (/usr/share/texlive/texmf-dist/tex/latex/biblatex/bbx/standard.bbx)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/cbx/authoryear.cbx) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/biblatex.cfg) (/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/blx-case-expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty))) (/usr/share/texmf/tex/latex/lm/t1lmr.fd) (./main.aux (./sections/discussion.aux)) (/usr/share/texlive/texmf-dist/tex/latex/biblatex/lbx/english.lbx) (./main.bbl) (/usr/share/texmf/tex/latex/lm/ot1lmr.fd) (/usr/share/texmf/tex/latex/lm/omllmm.fd) (/usr/share/texmf/tex/latex/lm/omslmsy.fd) (/usr/share/texmf/tex/latex/lm/omxlmex.fd) (./intro.tex) (./sections/model.tex) (./sections/experiments.tex) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./sections/discussion.tex) [2] [3] (./main.aux (./sections/discussion.aux)) ){/usr/share/texmf/fonts/enc/dvips/lm/lm-ec.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathsy.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathit.enc}</usr/share/texmf/fonts/type1/public/lm/lmbx12.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi10.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi7.pfb></usr/share/texmf/fonts/type1/public/lm/lmr10.pfb></usr/share/texmf/fonts/type1/public/lm/lmr12.pfb></usr/share/texmf/fonts/type1/public/lm/lmr17.pfb></usr/share/texmf/fonts/type1/public/lm/lmri10.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy10.pfb>\nOutput written on main.pdf (3 pages, 134576 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Bibliography file(s) form .bcf file:\n  ./refs.bib\nLatexmk: All targets () are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results3/builds/real-biblatex-subfiles/marked:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-pdf",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    }
+  },
+  "clicks": [],
+  "resolverClicks": [
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 186.1,
+        "y": 574.6,
+        "expected": {
+          "file": "intro.tex",
+          "from": 75,
+          "to": 148,
+          "kind": "prose"
+        },
+        "clicked": "A greenhouse has many"
+      },
+      "expected": {
+        "file": "intro.tex",
+        "from": 75,
+        "to": 148,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "intro.tex",
+        "from": 75,
+        "to": 148,
+        "kind": "sentence",
+        "text": "A greenhouse has many zones, and each zone wants its own amount of water."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.2879580000007991
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 327.4,
+        "y": 574.6,
+        "expected": {
+          "file": "intro.tex",
+          "from": 75,
+          "to": 148,
+          "kind": "prose"
+        },
+        "clicked": "each zone wants"
+      },
+      "expected": {
+        "file": "intro.tex",
+        "from": 75,
+        "to": 148,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "intro.tex",
+        "from": 75,
+        "to": 148,
+        "kind": "sentence",
+        "text": "A greenhouse has many zones, and each zone wants its own amount of water."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1779160000005504
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 185.6,
+        "y": 562.7,
+        "expected": {
+          "file": "intro.tex",
+          "from": 149,
+          "to": 217,
+          "kind": "prose"
+        },
+        "clicked": "Growers set a timetable"
+      },
+      "expected": {
+        "file": "intro.tex",
+        "from": 149,
+        "to": 217,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "intro.tex",
+        "from": 149,
+        "to": 217,
+        "kind": "sentence",
+        "text": "Growers set a timetable once and rarely change it \\autocite{lund21}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.25683299999218434
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 317,
+        "y": 562.7,
+        "expected": {
+          "file": "intro.tex",
+          "from": 149,
+          "to": 217,
+          "kind": "prose"
+        },
+        "clicked": "rarely change it"
+      },
+      "expected": {
+        "file": "intro.tex",
+        "from": 149,
+        "to": 217,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "intro.tex",
+        "from": 149,
+        "to": 217,
+        "kind": "sentence",
+        "text": "Growers set a timetable once and rarely change it \\autocite{lund21}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1764160000020638
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 206,
+        "y": 507.9,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 71,
+          "to": 114,
+          "kind": "prose"
+        },
+        "clicked": "be the soil moisture"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 71,
+        "to": 114,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 71,
+        "to": 114,
+        "kind": "sentence",
+        "text": "Let $s_i$ be the soil moisture in zone $i$."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.16441699999268167
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 166.6,
+        "y": 409.3,
+        "expected": {
+          "file": "sections/experiments.tex",
+          "from": 22,
+          "to": 103,
+          "kind": "prose"
+        },
+        "clicked": "We ran the rule"
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "from": 22,
+        "to": 103,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/experiments.tex",
+        "from": 22,
+        "to": 103,
+        "kind": "sentence",
+        "text": "We ran the rule in four houses for one season and compared it with the\ntimetable."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.15708299999823794
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 407.9,
+        "y": 409.3,
+        "expected": {
+          "file": "sections/experiments.tex",
+          "from": 22,
+          "to": 103,
+          "kind": "prose"
+        },
+        "clicked": "compared it with the timetable"
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "from": 22,
+        "to": 103,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/experiments.tex",
+        "from": 22,
+        "to": 103,
+        "kind": "sentence",
+        "text": "We ran the rule in four houses for one season and compared it with the\ntimetable."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.15137500000128057
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 164.1,
+        "y": 397.4,
+        "expected": {
+          "file": "sections/experiments.tex",
+          "from": 104,
+          "to": 194,
+          "kind": "prose"
+        },
+        "clicked": "Water use fell"
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "from": 104,
+        "to": 194,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/experiments.tex",
+        "from": 104,
+        "to": 194,
+        "kind": "sentence",
+        "text": "Water use fell in every house; \\textcite{lund21} report similar\nnumbers for a larger site."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14908299999660812
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 416.3,
+        "y": 397.4,
+        "expected": {
+          "file": "sections/experiments.tex",
+          "from": 104,
+          "to": 194,
+          "kind": "prose"
+        },
+        "clicked": "similar numbers for a larger"
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "from": 104,
+        "to": 194,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/experiments.tex",
+        "from": 104,
+        "to": 194,
+        "kind": "sentence",
+        "text": "Water use fell in every house; \\textcite{lund21} report similar\nnumbers for a larger site."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.15562499999941792
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 332.7,
+        "y": 688.3,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 21,
+          "to": 87,
+          "kind": "prose"
+        },
+        "clicked": "a fixed timetable wastes water"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 21,
+        "to": 87,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 21,
+        "to": 87,
+        "kind": "sentence",
+        "text": "As \\textcite{verhoeven19} observe, a fixed timetable wastes water."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.09633299999404699
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 284.3,
+        "y": 676.3,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 88,
+          "to": 216,
+          "kind": "prose"
+        },
+        "clicked": "do better, and the gain grows"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 88,
+        "to": 216,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 88,
+        "to": 216,
+        "kind": "sentence",
+        "text": "Adaptive\nschedules \\autocite{lund21} do better, and the gain grows with the size of the\nhouse \\autocite[chapter~4]{verhoeven19}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.09433300000091549
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 417.7,
+        "y": 676.3,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 88,
+          "to": 216,
+          "kind": "prose"
+        },
+        "clicked": "with the size of the house"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 88,
+        "to": 216,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 88,
+        "to": 216,
+        "kind": "sentence",
+        "text": "Adaptive\nschedules \\autocite{lund21} do better, and the gain grows with the size of the\nhouse \\autocite[chapter~4]{verhoeven19}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.11083400000643451
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 154,
+        "y": 507.9,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 75,
+          "to": 80,
+          "kind": "math-inline"
+        },
+        "clicked": "s"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 75,
+        "to": 80,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 75,
+        "to": 80,
+        "kind": "math",
+        "text": "$s_i$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.16716700000688434
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 157.7,
+        "y": 505.5,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 75,
+          "to": 80,
+          "kind": "math-inline"
+        },
+        "clicked": "i"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 75,
+        "to": 80,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 75,
+        "to": 80,
+        "kind": "math",
+        "text": "$s_i$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.16708299999299925
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 288.5,
+        "y": 507.9,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 110,
+          "to": 113,
+          "kind": "math-inline"
+        },
+        "clicked": "i"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 110,
+        "to": 113,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 110,
+        "to": 113,
+        "kind": "math",
+        "text": "$i$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.16087500000139698
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 164.9,
+        "y": 464.1,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 194,
+          "to": 204,
+          "kind": "math-inline"
+        },
+        "clicked": "θ"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 194,
+        "to": 204,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/model.tex",
+        "line": 8
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.15129199999500997
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 252,
+        "y": 464.1,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 223,
+          "to": 231,
+          "kind": "math-inline"
+        },
+        "clicked": "δ"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 223,
+        "to": 231,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 223,
+        "to": 231,
+        "kind": "math",
+        "text": "$\\delta$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14437499998894054
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 283.7,
+        "y": 486,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 129,
+          "to": 187,
+          "kind": "math-display"
+        },
+        "clicked": "s"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 129,
+        "to": 187,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 129,
+        "to": 187,
+        "kind": "display",
+        "text": "\\begin{equation}\n  s_i < \\theta_i - \\delta,\n\\end{equation}"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14458300000114832
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 299.7,
+        "y": 486,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 129,
+          "to": 187,
+          "kind": "math-display"
+        },
+        "clicked": "< θ"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 129,
+        "to": 187,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 129,
+        "to": 187,
+        "kind": "display",
+        "text": "\\begin{equation}\n  s_i < \\theta_i - \\delta,\n\\end{equation}"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14333299999998417
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 326.3,
+        "y": 486,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 129,
+          "to": 187,
+          "kind": "math-display"
+        },
+        "clicked": "δ,"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 129,
+        "to": 187,
+        "kind": "display"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/model.tex",
+        "line": 7
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.14400000000023283
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 380.4,
+        "y": 562.7,
+        "expected": {
+          "file": "intro.tex",
+          "from": 199,
+          "to": 216,
+          "kind": "cite"
+        },
+        "clicked": "(Lund 2021)"
+      },
+      "expected": {
+        "file": "intro.tex",
+        "from": 199,
+        "to": 216,
+        "kind": "cite"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "intro.tex",
+        "line": 5
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.1471250000031432
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 294.1,
+        "y": 397.4,
+        "expected": {
+          "file": "sections/experiments.tex",
+          "from": 135,
+          "to": 152,
+          "kind": "cite"
+        },
+        "clicked": "Lund (2021)"
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "from": 135,
+        "to": 152,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "sections/experiments.tex",
+        "from": 135,
+        "to": 152,
+        "kind": "cite",
+        "text": "\\textcite{lund21}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1456659999967087
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 186.9,
+        "y": 688.3,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 24,
+          "to": 46,
+          "kind": "cite"
+        },
+        "clicked": "Verhoeven (2019)"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 24,
+        "to": 46,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 24,
+        "to": 46,
+        "kind": "cite",
+        "text": "\\textcite{verhoeven19}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.08879199999500997
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 183,
+        "y": 676.3,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 107,
+          "to": 124,
+          "kind": "cite"
+        },
+        "clicked": "(Lund 2021)"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 107,
+        "to": 124,
+        "kind": "cite"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/discussion.tex",
+        "line": 3
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.08691699999326374
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 194.7,
+        "y": 664.4,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 182,
+          "to": 215,
+          "kind": "cite"
+        },
+        "clicked": "(Verhoeven 2019, chapter 4)"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 182,
+        "to": 215,
+        "kind": "cite"
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/discussion.tex",
+        "line": 4
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.08604200000991113
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 202.4,
+        "y": 597.8,
+        "expected": {
+          "file": "intro.tex",
+          "from": 52,
+          "to": 74,
+          "kind": "heading"
+        },
+        "clicked": "Introduction"
+      },
+      "expected": {
+        "file": "intro.tex",
+        "from": 52,
+        "to": 74,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "intro.tex",
+        "from": 61,
+        "to": 73,
+        "kind": "heading",
+        "text": "Introduction"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.15787500000442378
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 180.3,
+        "y": 531.1,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 55,
+          "to": 70,
+          "kind": "heading"
+        },
+        "clicked": "Model"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 55,
+        "to": 70,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 64,
+        "to": 69,
+        "kind": "heading",
+        "text": "Model"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14737500000046566
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 194.8,
+        "y": 711.4,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 0,
+          "to": 20,
+          "kind": "heading"
+        },
+        "clicked": "Discussion"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 0,
+        "to": 20,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 9,
+        "to": 19,
+        "kind": "heading",
+        "text": "Discussion"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.10312500000873115
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 305.6,
+        "y": 142.2,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "1",
+        "why": "page number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 26
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.20020900000235997
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 471.1,
+        "y": 486,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "(1)",
+        "why": "generated equation number (1)"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/model.tex",
+        "line": 7
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1462079999910202
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 137.8,
+        "y": 531.1,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "2",
+        "why": "generated section number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/model.tex",
+        "line": 3
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14420900000550319
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 3,
+        "x": 171.5,
+        "y": 711.4,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "References",
+        "why": "generated References heading"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 29
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14141699999163393
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 3,
+        "x": 267.2,
+        "y": 688.3,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Lund, Katrine (2021). “Adaptive watering in glasshouses”. In:",
+        "why": "bibliography entry"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 29
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1475839999911841
+    }
+  ],
+  "pageMatch": {
+    "pages": [
+      {
+        "page": 1,
+        "matches": true,
+        "items": 55,
+        "maxShift": 0,
+        "maxWidthDiff": 0
+      },
+      {
+        "page": 2,
+        "matches": true,
+        "items": 8,
+        "maxShift": 0,
+        "maxWidthDiff": 0
+      },
+      {
+        "page": 3,
+        "matches": true,
+        "items": 12,
+        "maxShift": 0,
+        "maxWidthDiff": 0
+      }
+    ],
+    "matched": 3,
+    "largestUnmatchedShift": 0
+  },
+  "labelCount": 33,
+  "perKind": {
+    "cite": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "math": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "display": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "refusal": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  },
+  "resolverPerKind": {
+    "cite": {
+      "n": 5,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 3,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 3
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.11762077423264783,
+          "upper": 0.769275718723987
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      },
+      "correctLower95": 0.11762077423264783,
+      "wrongUpper95": 0.43448246478317476,
+      "pieces": 5,
+      "piecesCovered": 2,
+      "gate": false
+    },
+    "math": {
+      "n": 5,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 1,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 1
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.37553462976252533,
+          "upper": 0.9637758913675698
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      },
+      "correctLower95": 0.37553462976252533,
+      "wrongUpper95": 0.43448246478317476,
+      "pieces": 4,
+      "piecesCovered": 3,
+      "gate": false
+    },
+    "display": {
+      "n": 3,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 1,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 1
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.2076596008020477,
+          "upper": 0.9385080552796037
+        },
+        "wrong": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "correctLower95": 0.2076596008020477,
+      "wrongUpper95": 0.5614970317550454,
+      "pieces": 1,
+      "piecesCovered": 1,
+      "gate": false
+    },
+    "ref": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "heading": {
+      "n": 3,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "correctLower95": 0.4385029682449546,
+      "wrongUpper95": 0.5614970317550454,
+      "pieces": 3,
+      "piecesCovered": 3,
+      "gate": false
+    },
+    "caption": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "sentence": {
+      "n": 12,
+      "correct": 12,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.7575059933447592,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 2.7755575615628914e-17,
+          "upper": 0.24249400665524085
+        }
+      },
+      "correctLower95": 0.7575059933447592,
+      "wrongUpper95": 0.24249400665524085,
+      "pieces": 7,
+      "piecesCovered": 7,
+      "gate": false
+    },
+    "refusal": {
+      "n": 5,
+      "correct": 5,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.5655175352168251,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      },
+      "correctLower95": 0.5655175352168251,
+      "wrongUpper95": 0.43448246478317476,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  }
+}
