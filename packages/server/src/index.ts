@@ -23,6 +23,7 @@ export * from './templates.ts';
 export * from './threads.ts';
 export * from './builds.ts';
 export * from './pieces.ts';
+export * from './lines.ts';
 export * from './reviewdata.ts';
 export * from './revisions.ts';
 export * from './textdiff.ts';
@@ -36,6 +37,7 @@ export * from './limits.ts';
 export * from './presence.ts';
 export * from './download.ts';
 export * from './uploads.ts';
+export * from './pages-switch.ts';
 export * from './versions.ts';
 export {
   compareAcross,

@@ -29,9 +29,12 @@ import {
   bareIn,
   bibEntries,
   norm,
+  parsePrelude,
   rootDir,
   texText,
+  type Prelude,
 } from '@paperweave/latex';
+import { preludeArgs, preludeFits, withoutPrelude } from './prelude.ts';
 
 export const IMAGE = process.env.PAPERWEAVE_TEX_IMAGE ?? 'paperweave-tex';
 /** The image's unprivileged user. */
@@ -72,6 +75,12 @@ export type CompileResult = {
   warmed?: boolean;
   /** How many TeX runs latexmk made in the last run. For tests; the builder does not store it. */
   passes?: number;
+  /**
+   * TeX's own numbers for the paper, printed by the prelude (prelude.ts), when the build that
+   * stands ran with it. Absent when the prelude was not asked for, or the build was made again
+   * without it.
+   */
+  prelude?: Prelude;
 };
 
 /**
@@ -1302,6 +1311,11 @@ export async function compile(
    * it is reported. Without it every build starts from nothing.
    */
   warm?: string,
+  /**
+   * Put the prelude in front of the root file (prelude.ts), where it fits. A build with it that
+   * does not succeed with exactly one prelude line is made again from nothing without it.
+   */
+  prelude = true,
 ): Promise<CompileResult> {
   if (!(compiler in ENGINE)) throw new Error(`unknown compiler: ${compiler}`);
   // No shell is involved anywhere (sandbox() runs docker with execFile and an argument array),
@@ -1325,7 +1339,7 @@ export async function compile(
     // latexmk -cd hands TeX only the file's name, so "./" would be lost and a name that begins
     // with "-" would be an option. For such a name latexmk is started in the folder instead.
     const dashed = name.startsWith('-');
-    const latexmk = () =>
+    const latexmk = (pre: boolean) =>
       sandbox(
         work,
         // -norc: a project's latexmkrc is arbitrary Perl and is never read.
@@ -1338,6 +1352,7 @@ export async function compile(
           ...['-bibtex-cond', '-interaction=nonstopmode'],
           // Our own rules for glossaries and nomenclature: -norc leaves latexmk with none.
           ...['-e', LATEXMK_RULES],
+          ...(pre ? preludeArgs(compiler) : []),
           // "./": a name that begins with "-" is a path, not an option.
           ...['-file-line-error', '-synctex=1', `./${dashed ? name : root}`],
         ],
@@ -1379,15 +1394,24 @@ export async function compile(
         warmed = false;
       }
     }
-    let run = await latexmk();
-    if (warmed && run.code !== 0 && run.code !== 137) {
+    const base = root.replace(/\.(tex|ltx)$/i, '');
+    const logPath = join(work, base + '.log');
+    let pre = prelude && preludeFits(join(work, root));
+    let run = await latexmk(pre);
+    const preLog = pre ? readOwn(work, logPath, LOG_BYTES) : undefined;
+    if (pre && withoutPrelude(run.code, preLog && texText(preLog))) {
+      // The prelude stands only in a build it did not change: anything else is built again from
+      // nothing without it, which is also what a warm build that failed would do next.
+      fresh();
+      warmed = false;
+      pre = false;
+      run = await latexmk(pre);
+    } else if (warmed && run.code !== 0 && run.code !== 137) {
       // Something kept may be what is wrong, not the paper: from nothing, as a first build.
       fresh();
       warmed = false;
-      run = await latexmk();
+      run = await latexmk(pre);
     }
-    const base = root.replace(/\.(tex|ltx)$/i, '');
-    const logPath = join(work, base + '.log');
     // A log that is a link, or bigger than any TeX writes, is no log: latexmk's output stands in.
     const logBytes = readOwn(work, logPath, LOG_BYTES);
     const log = logBytes ? texText(logBytes) : run.output;
@@ -1525,6 +1549,7 @@ export async function compile(
       bbl: pdf ? keep('.bbl', BBL_BYTES, true) : undefined,
       labels: pdf ? auxLabels(aux) : undefined,
       aux: pdf ? aux : undefined,
+      prelude: pdf && pre ? parsePrelude(log) : undefined,
     };
   } finally {
     rmSync(work, { recursive: true, force: true });

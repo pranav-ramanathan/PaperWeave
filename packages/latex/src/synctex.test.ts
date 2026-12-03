@@ -59,6 +59,24 @@ test("a SyncTeX file is read into the paper's own files and places in PDF points
   expect(Math.round(dvi.records[0].x * 100)).toBe(Math.round((72 + 72.27) * 100));
 });
 
+test('every box is kept with the box it is in, and so is every record', () => {
+  const sync = parseSyncTeX(FILE);
+  // Page 1's frame (a vertical box, of which no record is taken), its two lines, and page 2's
+  // line. Only the second line of page 1 has text set in it (an `x` record).
+  expect(sync.boxes!.map((b) => [b.page, b.kind, b.up, b.text])).toEqual([
+    [1, '[', -1, false],
+    [1, '(', 0, false],
+    [1, '(', 0, true],
+    [2, '(', -1, false],
+  ]);
+  expect(sync.boxes!.slice(1, 3).map((b) => [b.x, b.y, b.w].map(Math.round))).toEqual([
+    [72, 100, 300],
+    [72, 112, 300],
+  ]);
+  // A line's own record is in the frame; what the line holds is in the line.
+  expect(sync.records.map((r) => r.in)).toEqual([0, 1, 1, 1, 0, 2, 2, -1, 3]);
+});
+
 test('a line leads to where its text begins, and a line that made nothing to the next that did', () => {
   const sync = parseSyncTeX(FILE);
   const line4 = toPdf(sync, 'main.tex', 4)!;
