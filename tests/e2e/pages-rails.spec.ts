@@ -7,7 +7,7 @@ import { newPaper, person, showSource, signIn } from './helpers';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
-test('with PAGES on the editor shows an empty frame at the full width and no PDF pane', async ({
+test('with PAGES on the editor shows the pages at the full width and no PDF pane', async ({
   browser,
 }) => {
   test.setTimeout(150_000);
@@ -24,11 +24,12 @@ test('with PAGES on the editor shows an empty frame at the full width and no PDF
   // The build is the pane's own, drawn or not: asked as the DOM has it.
   const status = pdfPane.getByRole('status', { includeHidden: true });
 
-  // Pages: the toolbar says so, the frame is empty and as wide as the workspace's panes.
+  // Pages: the toolbar says so, the frame holds the paper's sheets and is as wide as the
+  // workspace's panes.
   await expect(view.getByRole('button', { name: 'Pages' })).toHaveAttribute('aria-pressed', 'true');
   await expect(view.getByRole('button', { name: 'Visual' })).toHaveCount(0);
   await expect(pagesView).toBeVisible();
-  await expect(pagesView).toBeEmpty();
+  await expect(pagesView.locator('.pg-sheet').first()).toBeVisible();
   await expect(pdfPane).toBeHidden();
   await expect(handle).toBeHidden();
   await expect(page.getByRole('button', { name: 'PDF', exact: true })).toBeVisible();

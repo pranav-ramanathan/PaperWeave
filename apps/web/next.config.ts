@@ -5,6 +5,7 @@ const config: NextConfig = {
   transpilePackages: [
     '@paperweave/latex',
     '@paperweave/bridge',
+    '@paperweave/layout',
     '@paperweave/workers',
     '@paperweave/server',
   ],

@@ -69,7 +69,7 @@ import {
   applyWords,
   whyGone,
 } from '../../../../../lib/restored';
-import { PagesView } from '../../../../../lib/pages';
+import { PagesView, type PagesSource } from '../../../../../lib/pages';
 import { PagesPdfButton } from '../../../../../components/pages-pdf';
 import { setTyping } from '../../../../../lib/typing';
 import { createVisual, type Visual, VISUAL_SHORTCUTS } from '../../../../../lib/visual';
@@ -457,6 +457,10 @@ export default function FileEditor(props: {
   // With PAGES on, the visual mode is Pages: the whole width, and no PDF pane (the workspace
   // hides it when told). The visual editor below stays made, hidden, as the bridge to the text.
   const pagesOn = props.pages && props.visual && !sourceOnly;
+  /** What Pages edits (the shared text and the person's history), once the editors exist. */
+  const [pagesSource, setPagesSource] = useState<PagesSource | null>(null);
+  /** The file is shut, as the editors are while it has not arrived. */
+  const [locked, setLockedState] = useState(true);
   useEffect(() => {
     publishView(mode === 'source' ? 'source' : pagesOn ? 'pages' : 'visual');
   }, [mode, pagesOn]);
@@ -1275,6 +1279,7 @@ export default function FileEditor(props: {
     // Like the source view, shut until the file has arrived.
     visual?.editor.setEditable(false);
     live.current = { view, visual, undo };
+    if (visual) setPagesSource({ ytext: text, undo, prose: prose.current, say: setNote });
     visual?.editor.on('selectionUpdate', reportSelection);
     visual?.editor.on('focus', reportSelection);
     visual?.editor.on('blur', reportSelection);
@@ -1570,6 +1575,7 @@ export default function FileEditor(props: {
       // Someone who cannot edit still gets a caret to select with (to comment or propose); the
       // visual view itself refuses their changes. A writer who is locked stays shut.
       visual?.editor.setEditable(!on);
+      setLockedState(on);
     };
     // Typing into a file that is no longer served would go nowhere, so it stops.
     let gone = false;
@@ -1720,6 +1726,8 @@ export default function FileEditor(props: {
       waiting.clear();
       // The awareness listener reaches the editor through this; provider.destroy() below fires it.
       live.current = null;
+      setPagesSource(null);
+      setLockedState(true);
       saving.destroy();
       visual?.destroy();
       view.destroy();
@@ -2105,7 +2113,9 @@ export default function FileEditor(props: {
       </div>
       <div id="text" tabIndex={-1}>
         <div className="visual" ref={visualHost} hidden={mode !== 'visual' || pagesOn} />
-        {pagesOn && mode === 'visual' && <PagesView />}
+        {pagesOn && mode === 'visual' && (
+          <PagesView source={pagesSource} editable={canWrite && !locked} label={`${path}, pages`} />
+        )}
         <FormulaBox request={formula} macros={macros.current} onDone={() => setFormula(null)} />
         <ReferencePicker request={picker} projectId={projectId} onDone={() => setPicker(null)} />
         <CitationPicker request={citing} projectId={projectId} onDone={() => setCiting(null)} />

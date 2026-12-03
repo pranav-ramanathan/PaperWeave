@@ -18,6 +18,7 @@
     "@hocuspocus/provider": "^4.8.0",
     "@paperweave/bridge": "workspace:*",
     "@paperweave/latex": "workspace:*",
+    "@paperweave/layout": "workspace:*",
     "@paperweave/server": "workspace:*",
     "@paperweave/workers": "workspace:*",
     "@tailwindcss/postcss": "^4.3.5",

@@ -93,6 +93,9 @@ importers:
       '@paperweave/latex':
         specifier: workspace:*
         version: link:../../packages/latex
+      '@paperweave/layout':
+        specifier: workspace:*
+        version: link:../../packages/layout
       '@paperweave/server':
         specifier: workspace:*
         version: link:../../packages/server
