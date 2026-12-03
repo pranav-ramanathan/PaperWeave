@@ -1,0 +1,1201 @@
+{
+ "look": {
+  "pdf": "lind-jepa/arxiv.pdf",
+  "pages": 18,
+  "page": {
+   "width": 612,
+   "height": 792,
+   "name": "Letter",
+   "rotate": 0
+  },
+  "body": {
+   "font": "NimbusRomNo9L-Regu",
+   "type": "Type1",
+   "size": 9.96,
+   "shareOfChars": 0.62,
+   "ascent": 0.678,
+   "descent": -0.216
+  },
+  "leading": {
+   "value": 11.950000000000001,
+   "agree": 0.97,
+   "n": 740
+  },
+  "columns": [
+   {
+    "left": 58.5,
+    "right": 294.75,
+    "width": 236.25,
+    "lines": 372
+   },
+   {
+    "left": 317.25,
+    "right": 553.5,
+    "width": 236.25,
+    "lines": 337
+   }
+  ],
+  "columnSep": 22.5,
+  "margins": {
+   "left": 58.5,
+   "right": 58.5,
+   "topToFirstBaseline": 81.65,
+   "bottomFromLastBaseline": 81
+  },
+  "textBlock": {
+   "width": 495,
+   "firstToLastBaseline": 629.35,
+   "linesPerColumn": 54
+  },
+  "parIndent": {
+   "value": 12,
+   "agree": 0.59,
+   "n": 44
+  },
+  "folio": {
+   "y": 51.1,
+   "x": 306,
+   "n": 18
+  },
+  "headings": {
+   "section": {
+    "found": 9,
+    "font": "NimbusRomNo9L-Medi",
+    "fontAgree": 0.89,
+    "size": 11.96,
+    "sizeAgree": 0.89,
+    "caps": false,
+    "smallCaps": false,
+    "align": "left",
+    "runIn": false,
+    "runInAgree": 0.89,
+    "above": 23.900000000000002,
+    "aboveAgree": 0.33,
+    "below": 18.900000000000002,
+    "belowAgree": 0.67,
+    "numberSample": [
+     "1.",
+     "2.",
+     "3."
+    ]
+   },
+   "subsection": {
+    "found": 11,
+    "font": "NimbusRomNo9L-Medi",
+    "fontAgree": 0.91,
+    "size": 10.96,
+    "sizeAgree": 0.8200000000000001,
+    "caps": false,
+    "smallCaps": false,
+    "align": "left",
+    "runIn": false,
+    "runInAgree": 0.91,
+    "above": null,
+    "aboveAgree": 0.27,
+    "below": 16.900000000000002,
+    "belowAgree": 0.64,
+    "numberSample": [
+     "4.1.",
+     "4.2.",
+     "6.1."
+    ]
+   },
+   "paragraph": {
+    "found": 22,
+    "font": "NimbusRomNo9L-Medi",
+    "fontAgree": 0.91,
+    "size": 9.96,
+    "caps": false,
+    "smallCaps": false,
+    "align": "left",
+    "runIn": false,
+    "runInAgree": 0.9500000000000001,
+    "above": 26.5,
+    "aboveAgree": 0.23,
+    "below": 12,
+    "belowAgree": 0.91,
+    "numberSample": []
+   }
+  },
+  "fonts": [
+   {
+    "name": "NimbusRomNo9L-Regu",
+    "type": "Type1",
+    "chars": 57679,
+    "sizes": [
+     9.96,
+     8.97,
+     11.96,
+     6.6000000000000005
+    ]
+   },
+   {
+    "name": "NimbusRomNo9L-ReguItal",
+    "type": "Type1",
+    "chars": 3894,
+    "sizes": [
+     9.96,
+     8.97,
+     6.97,
+     6.6000000000000005
+    ]
+   },
+   {
+    "name": "NimbusRomNo9L-Medi",
+    "type": "Type1",
+    "chars": 2036,
+    "sizes": [
+     9.96,
+     10.96,
+     8.97,
+     11.96
+    ]
+   },
+   {
+    "name": "CMR10",
+    "type": "Type1",
+    "chars": 1108,
+    "sizes": [
+     9.96,
+     7.19
+    ]
+   },
+   {
+    "name": "CMR9",
+    "type": "Type1",
+    "chars": 1096,
+    "sizes": [
+     8.97,
+     7.5,
+     7.83,
+     6.6000000000000005
+    ]
+   },
+   {
+    "name": "CMMI10",
+    "type": "Type1",
+    "chars": 967,
+    "sizes": [
+     9.96,
+     7.19
+    ]
+   },
+   {
+    "name": "CMR7",
+    "type": "Type1",
+    "chars": 680,
+    "sizes": [
+     6.97
+    ]
+   },
+   {
+    "name": "CMMI7",
+    "type": "Type1",
+    "chars": 515,
+    "sizes": [
+     6.97
+    ]
+   },
+   {
+    "name": "CMMI9",
+    "type": "Type1",
+    "chars": 385,
+    "sizes": [
+     8.97,
+     6.6000000000000005,
+     7.83,
+     7.5
+    ]
+   },
+   {
+    "name": "CMSY10",
+    "type": "Type1",
+    "chars": 373,
+    "sizes": [
+     9.96,
+     7.19
+    ]
+   },
+   {
+    "name": "CMBX9",
+    "type": "Type1",
+    "chars": 356,
+    "sizes": [
+     8.97
+    ]
+   },
+   {
+    "name": "CambriaMath",
+    "type": "CIDFontType2",
+    "chars": 196,
+    "sizes": [
+     5.78,
+     6.6000000000000005,
+     7.84,
+     9.07
+    ]
+   },
+   {
+    "name": "LiberationSans-Bold",
+    "type": "CIDFontType2",
+    "chars": 174,
+    "sizes": [
+     4.58,
+     6.25
+    ]
+   },
+   {
+    "name": "NimbusMonL-Regu",
+    "type": "Type1",
+    "chars": 160,
+    "sizes": [
+     9.96,
+     6.6000000000000005,
+     7.97,
+     7.83
+    ]
+   },
+   {
+    "name": "CMSY9",
+    "type": "Type1",
+    "chars": 148,
+    "sizes": [
+     8.97,
+     7.83
+    ]
+   },
+   {
+    "name": "CMMIB10",
+    "type": "Type1",
+    "chars": 146,
+    "sizes": [
+     9.96,
+     7.19
+    ]
+   },
+   {
+    "name": "CMEX10",
+    "type": "Type1",
+    "chars": 130,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "TimesNewRomanPS-BoldMT",
+    "type": "CIDFontType2",
+    "chars": 124,
+    "sizes": [
+     6.3,
+     6.75,
+     8.1,
+     7.2
+    ]
+   },
+   {
+    "name": "DejaVuSerif",
+    "type": "CIDFontType2",
+    "chars": 109,
+    "sizes": [
+     5.95,
+     5.61,
+     6.8
+    ]
+   },
+   {
+    "name": "DejaVuSerif",
+    "type": "CIDFontType2",
+    "chars": 108,
+    "sizes": [
+     7.09,
+     6.44,
+     6.66,
+     5.3500000000000005
+    ]
+   },
+   {
+    "name": "DejaVuSans",
+    "type": "CIDFontType2",
+    "chars": 105,
+    "sizes": [
+     5.8500000000000005,
+     6.3,
+     7.2,
+     4.73
+    ]
+   },
+   {
+    "name": "TimesNewRomanPSMT",
+    "type": "CIDFontType2",
+    "chars": 102,
+    "sizes": [
+     6.8,
+     7.65,
+     7.23
+    ]
+   },
+   {
+    "name": "CMR6",
+    "type": "Type1",
+    "chars": 95,
+    "sizes": [
+     5.98,
+     5,
+     5.22,
+     4.4
+    ]
+   },
+   {
+    "name": "Calibri-Bold",
+    "type": "TrueType",
+    "chars": 85,
+    "sizes": [
+     7.01,
+     7.84,
+     7.8500000000000005
+    ]
+   },
+   {
+    "name": "DejaVuSerif",
+    "type": "CIDFontType2",
+    "chars": 77,
+    "sizes": [
+     6.2700000000000005,
+     6.65,
+     7.6000000000000005
+    ]
+   },
+   {
+    "name": "CMR5",
+    "type": "Type1",
+    "chars": 75,
+    "sizes": [
+     4.98
+    ]
+   },
+   {
+    "name": "CMSY7",
+    "type": "Type1",
+    "chars": 73,
+    "sizes": [
+     6.97
+    ]
+   },
+   {
+    "name": "LiberationSans",
+    "type": "CIDFontType2",
+    "chars": 72,
+    "sizes": [
+     6.66
+    ]
+   },
+   {
+    "name": "CMMIB9",
+    "type": "Type1",
+    "chars": 63,
+    "sizes": [
+     8.97,
+     6.6000000000000005,
+     7.83,
+     7.5
+    ]
+   },
+   {
+    "name": "NimbusMonL-ReguObli",
+    "type": "Type1",
+    "chars": 42,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "EUFM10",
+    "type": "Type1",
+    "chars": 40,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "LiberationSans-Bold",
+    "type": "CIDFontType2",
+    "chars": 39,
+    "sizes": [
+     7.2
+    ]
+   },
+   {
+    "name": "CMBX10",
+    "type": "Type1",
+    "chars": 38,
+    "sizes": [
+     7.19,
+     9.96
+    ]
+   },
+   {
+    "name": "Calibri-Light",
+    "type": "TrueType",
+    "chars": 35,
+    "sizes": [
+     7.43
+    ]
+   },
+   {
+    "name": "MSBM10",
+    "type": "Type1",
+    "chars": 29,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "CMMI6",
+    "type": "Type1",
+    "chars": 26,
+    "sizes": [
+     4.4,
+     5.98,
+     5.22
+    ]
+   },
+   {
+    "name": "CMMI5",
+    "type": "Type1",
+    "chars": 26,
+    "sizes": [
+     4.98
+    ]
+   },
+   {
+    "name": "CMMIB7",
+    "type": "Type1",
+    "chars": 16,
+    "sizes": [
+     6.97
+    ]
+   },
+   {
+    "name": "LiberationSans",
+    "type": "CIDFontType2",
+    "chars": 13,
+    "sizes": [
+     6.4
+    ]
+   },
+   {
+    "name": "CMEX9",
+    "type": "Type1",
+    "chars": 10,
+    "sizes": [
+     6.6000000000000005,
+     8.97,
+     7.83
+    ]
+   },
+   {
+    "name": "CMSY5",
+    "type": "Type1",
+    "chars": 8,
+    "sizes": [
+     4.98
+    ]
+   },
+   {
+    "name": "NimbusRomNo9L-MediItal",
+    "type": "Type1",
+    "chars": 4,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "CMBSY9",
+    "type": "Type1",
+    "chars": 4,
+    "sizes": [
+     8.97
+    ]
+   },
+   {
+    "name": "Cmr10",
+    "type": "CIDFontType2",
+    "chars": 4,
+    "sizes": [
+     5.32
+    ]
+   },
+   {
+    "name": "ArialMT",
+    "type": "TrueType",
+    "chars": 3,
+    "sizes": [
+     7.84
+    ]
+   },
+   {
+    "name": "Cmr10",
+    "type": "CIDFontType2",
+    "chars": 3,
+    "sizes": [
+     3.93
+    ]
+   },
+   {
+    "name": "DejaVuSans-Oblique",
+    "type": "CIDFontType2",
+    "chars": 2,
+    "sizes": [
+     6.75
+    ]
+   },
+   {
+    "name": "Calibri",
+    "type": "TrueType",
+    "chars": 1,
+    "sizes": [
+     7.43
+    ]
+   },
+   {
+    "name": "Cmmi10",
+    "type": "CIDFontType2",
+    "chars": 1,
+    "sizes": [
+     5.61
+    ]
+   },
+   {
+    "name": "Cmmi10",
+    "type": "CIDFontType2",
+    "chars": 1,
+    "sizes": [
+     7.6000000000000005
+    ]
+   }
+  ],
+  "ms": 1330
+ },
+ "report": [
+  {
+   "what": "page width",
+   "tex": 612,
+   "pdf": 612,
+   "err": 0
+  },
+  {
+   "what": "page height",
+   "tex": 792,
+   "pdf": 792,
+   "err": 0
+  },
+  {
+   "what": "left margin (1in + \\oddsidemargin)",
+   "tex": 58.5,
+   "pdf": 58.5,
+   "err": 0
+  },
+  {
+   "what": "text width",
+   "tex": 495,
+   "pdf": 495,
+   "err": 0
+  },
+  {
+   "what": "column width",
+   "tex": 236.25,
+   "pdf": 236.25,
+   "err": 0
+  },
+  {
+   "what": "column gap (\\columnsep)",
+   "tex": 22.5,
+   "pdf": 22.5,
+   "err": 0
+  },
+  {
+   "what": "top of page to first baseline",
+   "tex": 81.96000000000001,
+   "pdf": 81.65,
+   "err": -0.31
+  },
+  {
+   "what": "first to last baseline (\\textheight - \\topskip)",
+   "tex": 629.04,
+   "pdf": 629.35,
+   "err": 0.31
+  },
+  {
+   "what": "line spacing (\\baselineskip)",
+   "tex": 11.96,
+   "pdf": 11.950000000000001,
+   "err": -0.01
+  },
+  {
+   "what": "paragraph indent (\\parindent)",
+   "tex": 11.96,
+   "pdf": 12,
+   "err": 0.04
+  },
+  {
+   "what": "body size (\\f@size, nominal)",
+   "tex": 10,
+   "pdf": 9.96,
+   "err": -0.04
+  },
+  {
+   "what": "columns (class flag at \\begin{document})",
+   "tex": 2,
+   "pdf": 2,
+   "err": 0
+  }
+ ],
+ "headings": [
+  {
+   "cmd": "section",
+   "text": "1. Introduction",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 11.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "1.",
+   "align": "left",
+   "runIn": false,
+   "above": 36.2,
+   "below": 19.1
+  },
+  {
+   "cmd": "section",
+   "text": "2. Related Work",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 11.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "2.",
+   "align": "left",
+   "runIn": false,
+   "above": 22.400000000000002,
+   "below": 18.900000000000002
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Latent world models enable agents to predict the c",
+   "font": "NimbusRomNo9L-Regu",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 19.1,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Joint-Embedding Predictive Models.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 25.8,
+   "below": 12
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Latent Dynamics.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 26.5,
+   "below": 12
+  },
+  {
+   "cmd": "section",
+   "text": "3. Preliminaries",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 11.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "3.",
+   "align": "left",
+   "runIn": false,
+   "above": 23.900000000000002,
+   "below": 18.900000000000002
+  },
+  {
+   "cmd": "section",
+   "text": "4. Method",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 11.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "4.",
+   "align": "left",
+   "runIn": false,
+   "above": 23.700000000000003,
+   "below": 18.900000000000002
+  },
+  {
+   "cmd": "subsection",
+   "text": "4.1. Modeling of Linear and Nonlinear Dynamics",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 10.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "4.1.",
+   "align": "left",
+   "runIn": false,
+   "above": 19.700000000000003,
+   "below": 16.900000000000002
+  },
+  {
+   "cmd": "subsection",
+   "text": "4.2. Training",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 10.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "4.2.",
+   "align": "left",
+   "runIn": false,
+   "above": null,
+   "below": 16.900000000000002
+  },
+  {
+   "cmd": "subsection",
+   "text": "planning through latent rollouts and model predict",
+   "font": "NimbusRomNo9L-Regu",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 12,
+   "below": null
+  },
+  {
+   "cmd": "section",
+   "text": "5. Theoretical Analysis",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 11.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "5.",
+   "align": "left",
+   "runIn": false,
+   "above": 23.700000000000003,
+   "below": 18.900000000000002
+  },
+  {
+   "cmd": "section",
+   "text": "• Experiments on four image-goal control environme",
+   "font": "NimbusRomNo9L-Regu",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 12,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Experimental Setup.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 28.3,
+   "below": 12
+  },
+  {
+   "cmd": "subsection",
+   "text": "6.1. Image-Goal Planning Performance",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 10.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "6.1.",
+   "align": "left",
+   "runIn": false,
+   "above": 36.1,
+   "below": 16.900000000000002
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Short-Range Goals.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 16.900000000000002,
+   "below": 12
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Distant Goals.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 25.8,
+   "below": 12
+  },
+  {
+   "cmd": "subsection",
+   "text": "6.2. Contributions of Model Components",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 10.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "6.2.",
+   "align": "left",
+   "runIn": false,
+   "above": 31.900000000000002,
+   "below": 20.900000000000002
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Action-Conditioned Linear Transition.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 34.6,
+   "below": 12
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Nonlinear Update Formulation.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 27.5,
+   "below": 12
+  },
+  {
+   "cmd": "paragraph",
+   "text": "subspace-specific regularization.",
+   "font": "NimbusRomNo9L-Regu",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 12,
+   "below": 12
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Latent Dimension Split.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 27.5,
+   "below": 12
+  },
+  {
+   "cmd": "subsection",
+   "text": "6.3. Representation and Planning Behavior",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 10.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "6.3.",
+   "align": "left",
+   "runIn": false,
+   "above": 21.6,
+   "below": 17.5
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Latent and Physical Goal Distances.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 26.1,
+   "below": 12
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Final Gap on Failed Trials.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 26.1,
+   "below": 12
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Trajectory Visualization.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 30.1,
+   "below": 12
+  },
+  {
+   "cmd": "section",
+   "text": "7. Conclusion",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 11.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "7.",
+   "align": "left",
+   "runIn": false,
+   "above": 25.900000000000002,
+   "below": 19.6
+  },
+  {
+   "cmd": "section",
+   "text": "A. Proofs for the Theoretical Analysis",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 11.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "A.",
+   "align": "left",
+   "runIn": false,
+   "above": 23.900000000000002,
+   "below": 18.900000000000002
+  },
+  {
+   "cmd": "subsection",
+   "text": "Theorem 1 (One-step generalization) Let e",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 3.6,
+   "below": 2.5
+  },
+  {
+   "cmd": "subsection",
+   "text": "A.2. Lemma 2: Structured Loss Complexity Bound",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 10.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": null,
+   "below": 16.900000000000002
+  },
+  {
+   "cmd": "subsection",
+   "text": "A.3. Corollary 3: Upper-Bound Comparison",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 10.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": null,
+   "below": 16.900000000000002
+  },
+  {
+   "cmd": "section",
+   "text": "B. Detailed Setups and Additional Results",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 11.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "B.",
+   "align": "left",
+   "runIn": false,
+   "above": 23.900000000000002,
+   "below": 18.900000000000002
+  },
+  {
+   "cmd": "subsection",
+   "text": "B.1. Implementation Details",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 10.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 18.900000000000002,
+   "below": 16.900000000000002
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Training and Planning Protocol.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 16.900000000000002,
+   "below": 12
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Hyperparameter Settings.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 26.5,
+   "below": 12
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Baseline Implementations.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 26.5,
+   "below": 12
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Computing Environment.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 26.5,
+   "below": 12
+  },
+  {
+   "cmd": "subsection",
+   "text": "B.2. Additional Results and Further Discussions",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 10.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 19.900000000000002,
+   "below": 16.900000000000002
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Grasp-Aware Goal Evaluation in Cube.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 16.900000000000002,
+   "below": 12
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Visualization of Latent Trajectories.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 26.5,
+   "below": 8.3
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Physical-State Correlation in Open-Loop Rollouts.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 25.6,
+   "below": 12
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Probing.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 35.7,
+   "below": 12
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Hyperparameter Sensitivity.",
+   "font": "NimbusRomNo9L-Medi",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 33.2,
+   "below": 12
+  }
+ ]
+}
