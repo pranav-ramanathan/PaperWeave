@@ -7,7 +7,13 @@ import { KitProvider } from '../../../../components/kit';
 import { OverlayRoot } from '../../../../components/ui/overlay-root';
 import { WorkspaceShell } from '../../../../components/workspace-shell';
 import { onFiles, type PaperFile } from '../../../../lib/paperfiles';
-import { activeEditor, onActiveEditor, openDrawer } from '../../../../lib/workspace-bus';
+import {
+  activeEditor,
+  getView,
+  onActiveEditor,
+  onView,
+  openDrawer,
+} from '../../../../lib/workspace-bus';
 import Panes from './[fileId]/Panes';
 
 /** Asks the open editor to show its caret's place in the PDF (FileEditor listens). */
@@ -59,6 +65,13 @@ export function Workspace({
   const params = useParams<{ fileId?: string }>();
   const routeFileId = typeof params?.fileId === 'string' ? params.fileId : '';
   const editorPage = segments.length === 1;
+  // Pages has the whole width: the editor says which view shows, and the PDF pane steps aside.
+  const [view, setView] = useState(getView);
+  useEffect(() => {
+    // The editor below may have said already: its effects run before this one's.
+    setView(getView());
+    return onView(setView);
+  }, []);
 
   // The file open, as the editor says (it registers itself) or else as the address says.
   const [editor, setEditor] = useState(() => activeEditor());
@@ -121,7 +134,7 @@ export function Workspace({
             onSyncForward={() => window.dispatchEvent(new CustomEvent(SYNC_FORWARD_EVENT))}
             onSyncBackward={() => window.dispatchEvent(new CustomEvent(SYNC_BACKWARD_EVENT))}
           >
-            <Panes text={children} pdf={pdf} />
+            <Panes text={children} pdf={pdf} view={view} />
           </WorkspaceShell>
         </OverlayRoot>
       </KitProvider>

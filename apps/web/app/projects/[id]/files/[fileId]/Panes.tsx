@@ -33,7 +33,16 @@ const kept = {
  * again at its new size only on release (`resizePreviewMode`): the pointer moves a line, not the
  * pane, until it is let go; a key press is its own release.
  */
-export default function Panes({ text, pdf }: { text: ReactNode; pdf: ReactNode }) {
+export default function Panes({
+  text,
+  pdf,
+  view,
+}: {
+  text: ReactNode;
+  pdf: ReactNode;
+  /** In `pages` the PDF and the handle are not shown (pages-view.css); both stay mounted. */
+  view?: string;
+}) {
   const layout = useDefaultLayout({
     id: 'paperweave-file-panes',
     panelIds: ['pane-text', 'pane-pdf'],
@@ -55,6 +64,7 @@ export default function Panes({ text, pdf }: { text: ReactNode; pdf: ReactNode }
     <ResizablePanelGroup
       groupRef={group}
       className="panes"
+      data-view={view}
       orientation="horizontal"
       resizePreviewMode="separator"
       onLayoutChanged={layout.onLayoutChanged}

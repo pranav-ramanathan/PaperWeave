@@ -39,6 +39,7 @@ import { setBibliography } from '../../../../../lib/bibliography';
 import { createLatexCompileKeymap, createLatexExtensions } from '../../../../../lib/cm-latex';
 import {
   publishOutline,
+  publishView,
   publishWordCount,
   registerActiveEditor,
 } from '../../../../../lib/workspace-bus';
@@ -68,6 +69,8 @@ import {
   applyWords,
   whyGone,
 } from '../../../../../lib/restored';
+import { PagesView } from '../../../../../lib/pages';
+import { PagesPdfButton } from '../../../../../components/pages-pdf';
 import { setTyping } from '../../../../../lib/typing';
 import { createVisual, type Visual, VISUAL_SHORTCUTS } from '../../../../../lib/visual';
 import type { LanguageFinding, Proposal, RestoreNote, Thread } from '@paperweave/server';
@@ -406,6 +409,8 @@ export default function FileEditor(props: {
   syncUrl: string;
   /** Whether this file has a visual view at all. */
   visual: boolean;
+  /** `PAGES` is on: Pages shows in the place of the visual view, at the full width. */
+  pages: boolean;
   /** A file of definitions: its visual view shows it, but it is edited in source. */
   sourceOnly: boolean;
   /** The paper's own macros, so that formulas written with them are drawn as formulas. */
@@ -449,6 +454,12 @@ export default function FileEditor(props: {
   // The editors are made once; they read which view is showing from here.
   const modeNow = useRef(mode);
   modeNow.current = mode;
+  // With PAGES on, the visual mode is Pages: the whole width, and no PDF pane (the workspace
+  // hides it when told). The visual editor below stays made, hidden, as the bridge to the text.
+  const pagesOn = props.pages && props.visual && !sourceOnly;
+  useEffect(() => {
+    publishView(mode === 'source' ? 'source' : pagesOn ? 'pages' : 'visual');
+  }, [mode, pagesOn]);
   /**
    * Put the caret on a place of this file: the clicked `word` on the line, or else how far along
    * the line (`share`), or else the line's start. Returns the line it went to. Set once the
@@ -1959,10 +1970,15 @@ export default function FileEditor(props: {
                   if (mode !== m) switchTo.current(m);
                 }}
               >
-                {m === 'visual' ? 'Visual' : 'Source'}
+                {m === 'visual' ? (pagesOn ? 'Pages' : 'Visual') : 'Source'}
               </button>
             ))}
           </span>
+          {pagesOn && mode === 'visual' && (
+            <span role="group" aria-label="Compiled PDF">
+              <PagesPdfButton />
+            </span>
+          )}
           {/* The same tools in both views: in the source view they put in the LaTeX itself. */}
           {canWrite && !sync.refused && (
             <span role="group" aria-label="Edit">
@@ -2088,7 +2104,8 @@ export default function FileEditor(props: {
         )}
       </div>
       <div id="text" tabIndex={-1}>
-        <div className="visual" ref={visualHost} hidden={mode !== 'visual'} />
+        <div className="visual" ref={visualHost} hidden={mode !== 'visual' || pagesOn} />
+        {pagesOn && mode === 'visual' && <PagesView />}
         <FormulaBox request={formula} macros={macros.current} onDone={() => setFormula(null)} />
         <ReferencePicker request={picker} projectId={projectId} onDone={() => setPicker(null)} />
         <CitationPicker request={citing} projectId={projectId} onDone={() => setCiting(null)} />
