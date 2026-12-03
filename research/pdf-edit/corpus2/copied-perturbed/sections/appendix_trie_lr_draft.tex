@@ -1,0 +1,192 @@
+% Consistency of the exact-match score and of String-LRA under their
+% respective reference-sampling assumptions.
+
+\section{Why the Reference Scores Estimate Likelihood Ratios}
+\label{app:surrogate-lr}
+
+The tries of Section~\ref{sec:population} estimate, from the reference sample,
+the population mass of a neighborhood of each target cell. We make precise how
+error in those masses affects the likelihood ratio of
+Section~\ref{sec:stringlra}. The results concern the two \emph{surrogate}
+release models in Eqs.~\eqref{eq:null-release-likelihood} and
+\eqref{eq:candidate-release-alternative}; they do not assume that either model
+equals the generator's distribution.
+
+Let $P_c$ be the population distribution of raw strings in column $c$, including
+the end-of-string symbol in their character representation, and let $Q_{c,R}$
+be the Witten--Bell trie fitted to a reference sample $R$ of $|R|$ independent
+rows. We first treat \textsc{String-LRA-exact}, in which every cell is a text
+cell. Write $L_{\mathrm{exact}}(\xs;S,R)$ for its score
+(Eq.~\eqref{eq:exact-row-ratio}) computed with these tries, and
+$L_{P,\mathrm{exact}}(\xs;S)$ for the same algebraic score with every
+$Q_{c,R}(\xs_c)$ replaced by $P_c(\xs_c)$. Both use the same
+$\varepsilon\in(0,1)$ and the same fixed target $\xs$ and release
+$S=(s_1,\ldots,s_N)$.
+
+\noindent\textbf{Proposition (consistency and stability of the exact score).}
+Assume the character alphabet of each column is finite and contains the
+end-of-string symbol, the reference rows are i.i.d.\ from $P$, and
+$P_c(\xs_c)>0$ for every column of $\xs$. Then, almost surely, for every column
+$c$,
+\begin{equation}
+\begin{gathered}
+  Q_{c,R}(\xs_c)\longrightarrow P_c(\xs_c),\\
+  L_{\mathrm{exact}}(\xs;S,R)\longrightarrow L_{P,\mathrm{exact}}(\xs;S)
+  \quad\text{as }|R|\longrightarrow\infty.
+\end{gathered}
+  \label{eq:trie-score-consistency}
+\end{equation}
+More precisely, whenever the fitted probabilities are positive,
+\begin{equation}
+\begin{aligned}
+  &\bigl|L_{\mathrm{exact}}(\xs;S,R)-L_{P,\mathrm{exact}}(\xs;S)\bigr|\\
+  &\quad\leq \max_{1\leq j\leq N}
+  \sum_{c:\,s_{jc}=\xs_c}
+  \left|\log_2 Q_{c,R}(\xs_c)-\log_2 P_c(\xs_c)\right|.
+\end{aligned}
+  \label{eq:trie-score-error}
+\end{equation}
+
+\noindent\emph{Proof.}
+Fix a column and a prefix $p$ of $\xs_c$ with $P_c(p)>0$. Let $a$ be its next
+character, possibly the end-of-string symbol. By the strong law of large
+numbers, $n(p)/|R|\to P_c(p)$ and $n(pa)/|R|\to P_c(pa)$ almost surely. The
+number $t(p)$ of observed continuations is at most the alphabet size, and
+$0\leq B_c(a)\leq1$. Thus the smoothing terms in
+Eq.~\eqref{eq:witten-bell}, divided by $|R|$, vanish, giving
+$Q_{c,R}(a\mid p)\to P_c(pa)/P_c(p)$. Because $P_c(\xs_c)>0$, this holds for each
+of its finitely many prefixes. Multiplying the conditional probabilities,
+including that of the end-of-string symbol, proves
+$Q_{c,R}(\xs_c)\to P_c(\xs_c)>0$.
+
+For a released cell that does not equal $\xs_c$, both scores contribute the
+constant $\log_2\varepsilon$. For a matching cell, set
+$h(z)=\log_2[\varepsilon+(1-\varepsilon)2^{-z}]$, where $z=\log_2 Q_c(\xs_c)$.
+Its derivative has magnitude
+\begin{equation*}
+  |h'(z)|=
+  \frac{(1-\varepsilon)2^{-z}}
+       {\varepsilon+(1-\varepsilon)2^{-z}}\leq1.
+\end{equation*}
+The mean-value theorem bounds the change in each matching cell's log score
+by the corresponding difference in log population probability. Summing over
+cells bounds each row-score error by the sum in
+Eq.~\eqref{eq:trie-score-error}. Finally,
+$\log_2(N^{-1}\sum_j2^{u_j})$ is 1-Lipschitz in the maximum norm: if
+$|u_j-v_j|\leq d$ for all $j$, the two sums differ by factors between
+$2^{-d}$ and $2^d$. Applying this fact to the released rows proves the bound.
+Its right-hand side tends to zero, proving Eq.~\eqref{eq:trie-score-consistency}.
+
+When every released cell also has positive probability under its column's
+$P_c$, $L_{P,\mathrm{exact}}(\xs;S)$ is the log-likelihood ratio obtained by
+replacing $Q_c$ with $P_c$ in the two surrogate release models. The
+proposition therefore shows that the trie-based exact score estimates that
+\emph{population-model} likelihood ratio. It does not show that the score
+converges to $\Lambda^\star(\xs;S)$ of Eq.~\eqref{eq:ideal-lr}: the generator
+may have dependence between columns or produce strings outside the population
+model's support.
+
+\paragraph{Extension to numeric neighborhoods.}
+The numeric factors of \method use empirical neighborhood masses in place of
+trie probabilities. Their population target is nonetheless another likelihood
+ratio. For a fixed neighborhood $B$ of population mass $m=P_c(B)>0$, the
+target-conditioned distribution $(1-q)P_c+qP_c(\cdot\mid B)$ has likelihood
+ratio $(1-q)+q\mathbf 1\{s_c\in B\}/m$ against $P_c$. In the implemented
+score, $B$ also depends on the reference sample, through the precision $D_c$
+and the anchor $a_c$ of the column's digit trie
+(Appendix~\ref{app:stringlra}). The following statement accounts for that
+dependence.
+
+For each numeric column, interpret $P_c$ on parsed numeric values. Let
+$D_c^*$ be the largest number of decimal places of a value in the support of
+$P_c$, capped at 10, and let $a_c^*$ be the coarsest place at which no node of
+the digit trie at precision $D_c^*$ has population mass at least $1/2$, or
+$D_c^*$ if no place qualifies. For a
+level $\ell$, let $\mathcal N^*_{c,\ell}$ be the neighborhood of
+Eq.~\eqref{eq:numeric-ball} built with $D_c^*$ and $a_c^*$, and
+$m^*_{c,\ell}=P_c(\mathcal N^*_{c,\ell})$. Let $L(\xs;S,R)$ be the implemented
+log release score (Eq.~\eqref{eq:release-log-lr}), and let $L_P(\xs;S)$ use
+$P_c(\xs_c)$ for text matches, $\mathcal N^*_{c,\ell}$ for numeric
+neighborhoods, and $m^*_{c,\ell}$ for their masses. Both average over the same
+levels $\mathcal L$ and released rows, with fixed $q\in(0,1)$.
+
+\noindent\textbf{Proposition (consistency of \textsc{String-LRA}).}
+Assume the reference rows are i.i.d., the text columns satisfy the conditions
+of the preceding proposition, and the numeric/text column partition is fixed.
+For every numeric column, assume that $P_c$ puts positive probability on
+values with at least $D_c^*$ decimal places, that no node of its digit trie
+has population mass exactly $1/2$, and that $m^*_{c,\ell}>0$ for every
+$\ell\in\mathcal L$. For fixed $\xs$ and $S$, then
+\begin{equation}
+  L(\xs;S,R)
+  \longrightarrow L_P(\xs;S)
+  \quad\text{almost surely as }|R|\longrightarrow\infty.
+  \label{eq:approx-score-consistency}
+\end{equation}
+Once the sample precision and anchor of every numeric column equal $D_c^*$ and
+$a_c^*$, write $M_j^t=\{c\in\mathcal C_{\mathrm{text}}:s_{jc}=\xs_c\}$ and
+$M_{j,\ell}^n=\{c\in\mathcal C_{\mathrm{num}}:s_{jc}\in\mathcal N^*_{c,\ell}\}$.
+Let $d_{c}^t=|\log_2 Q_{c,R}(\xs_c)-\log_2 P_c(\xs_c)|$ and
+$d_{c,\ell}^n=|\log_2\widehat m_{c,\ell}(\xs)-\log_2 m_{c,\ell}^*|$.
+The score error is at most
+\begin{equation}
+\left|L(\xs;S,R)-L_P(\xs;S)\right|
+\leq\max_{j,\ell}\left\{
+\sum_{c\in M_j^t}d_{c}^t
++\sum_{c\in M_{j,\ell}^n}d_{c,\ell}^n\right\}.
+\label{eq:approx-score-error}
+\end{equation}
+
+\noindent\emph{Proof.}
+The sample precision is nondecreasing in $|R|$ and at most $D_c^*$, and a
+value with at least $D_c^*$ decimal places is observed almost surely, so the
+sample precision equals $D_c^*$ for all large $|R|$. At that precision, the
+largest node mass at a place can only grow as the place gets coarser, for the
+population and for the sample alike, because the nodes of a coarser place are
+unions of the nodes of a finer one. The anchor is therefore determined by the
+largest node masses at the two places $a_c^*$ and $a_c^*-1$. The empirical
+distribution of a discrete variable converges in total variation, so these
+two maxima converge almost surely to their population values, one below
+$1/2$ and one above it. Hence the sample anchor equals $a_c^*$ for all large
+$|R|$. If no place qualifies, the largest node mass at place $D_c^*$ exceeds
+$1/2$ in the population and therefore in all large samples, and both anchors
+equal $D_c^*$. From then on every sample neighborhood is the fixed set
+$\mathcal N^*_{c,\ell}$: it is defined on the integer grid of the fixed-point
+values, so which released cells it contains no longer depends on $R$, and its
+smoothed empirical mass converges to $m^*_{c,\ell}>0$ by the strong law. For
+a matching numeric cell, the function
+$g(z)=\log_2[(1-q)+q2^{-z}]$, with $z=\log_2 m$, has
+$|g'(z)|=q2^{-z}/[(1-q)+q2^{-z}]\leq1$; a mismatch contributes the constant
+$\log_2(1-q)$. The preceding proposition gives the corresponding bound for
+text cells. Finally, the log score is a log-sum-exp over the finitely many
+row--level pairs $(j,\ell)$, so the same maximum-norm argument proves
+Eq.~\eqref{eq:approx-score-error} and hence
+Eq.~\eqref{eq:approx-score-consistency}.
+
+\paragraph{Why tolerance can add signal.}
+The preceding proposition justifies estimation of the surrogate ratio; it
+does not compare attack accuracy. A one-cell example shows why the numeric
+alternative can help. Let $Y$ be a released value, let $B$ have population
+mass $m\in(0,1)$, and suppose $Y\sim P_c$ under $H_0$ while under $H_1$ it
+comes from $(1-q)P_c+qK$, where $K(B)=1$. The neighborhood score has two
+values, according to whether $Y\in B$, and its AUC is
+\begin{equation}
+  \mathrm{AUC}_{B}
+  =\frac12+\frac12\bigl[\Pr_{1}(Y\in B)-\Pr_{0}(Y\in B)\bigr]
+  =\frac12+\frac{q}{2}(1-m).
+  \label{eq:neighborhood-auc}
+\end{equation}
+This holds for any perturbation distribution $K$ supported in $B$; when
+$K=P_c(\cdot\mid B)$, the neighborhood score is also the exact likelihood
+ratio for this one-cell model. If perturbation changes the stored string and
+exact equality has the same probability under $H_0$ and $H_1$, an exact-match
+score has AUC $1/2$ in this example. The gain is therefore explained by
+crediting nearby values that are individually unlikely to match exactly, but
+jointly occupy a small fraction $m$ of the population. This example does not
+imply that \method always outperforms exact matching for the full release or
+for every generator, nor does it identify the generator-specific likelihood
+ratio. In our ablation (Table~\ref{tab:ablation}), \method gains $0.072$ AUC
+over \textsc{String-LRA-exact}, while restricting numeric cells to the
+equality level recovers only $0.009$ of that gain
+(Table~\ref{tab:app-ablation-gen} gives both variants by generator). The example gives one
+mechanism for the observed benefit of tolerance.

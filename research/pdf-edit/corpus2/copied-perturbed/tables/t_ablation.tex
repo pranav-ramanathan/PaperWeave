@@ -1,0 +1,19 @@
+\begin{table}[t]
+\caption{What each modeling choice is worth: \textsc{String-LRA} minus the variant on all 4{,}088 releases.}
+\label{tab:ablation}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{l rr}
+\toprule
+Variant & AUC & TPR@10\% \\
+\midrule
+$q=0.3$ & +0.003$^{***}$ & +0.010$^{***}$ \\
+$q=0.5$ (chosen parameter) & --- & --- \\
+$q=0.7$ & +0.002$^{***}$ & $-$0.002$^{*}$ \\
+$q=0.9$ & +0.009$^{***}$ & +0.005$^{**}$ \\
+Max score over all $S$ (Eq.~\eqref{eq:max-approximation}) & +0.002$^{***}$ & +0.001 \\
+\textsc{String-LRA-exact} (every cell an exact string) & +0.072$^{***}$ & +0.113$^{***}$ \\
+LevAtt (edit distance) & +0.045$^{***}$ & +0.071$^{***}$ \\
+\bottomrule
+\end{tabular}
+\end{table}

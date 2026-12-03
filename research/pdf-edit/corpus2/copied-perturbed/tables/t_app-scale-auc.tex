@@ -1,0 +1,23 @@
+\begin{table*}[t]
+\caption{AUC of \textsc{String-LRA} when every numeric cell uses one fixed level, and what the tolerance adds. Columns give the radius of the level in units of the column's anchor place (equality: radius zero). Mean $\pm$ standard deviation over each generator's releases; the gain is radius 0.5 minus equality, paired over releases (mean [95\% interval]; two-sided paired $t$-test, $^{*}p<0.05$, $^{**}p<0.01$, $^{***}p<0.001$), and the share is that gain as a fraction of the AUC above chance at radius 0.5.}
+\label{tab:app-scale-auc}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Generator & equality & 0.01 & 0.1 & 0.5 & 5 & gain from tolerance & share \\
+\midrule
+Llama-3.3-70B\textsuperscript{\dag} & \textbf{0.680}{\,\scriptsize$\pm$0.158} & 0.685{\,\scriptsize$\pm$0.158} & 0.692{\,\scriptsize$\pm$0.149} & 0.693{\,\scriptsize$\pm$0.148} & 0.646{\,\scriptsize$\pm$0.142} & +0.013$^{**}$ [+0.004, +0.022] & 0.07 \\
+GPT-4o-mini\textsuperscript{\dag} & 0.547{\,\scriptsize$\pm$0.099} & 0.547{\,\scriptsize$\pm$0.100} & 0.560{\,\scriptsize$\pm$0.097} & 0.577{\,\scriptsize$\pm$0.098} & 0.560{\,\scriptsize$\pm$0.099} & +0.031$^{***}$ [+0.022, +0.039] & 0.39 \\
+TabPFN-v2\textsuperscript{\dag} & 0.596{\,\scriptsize$\pm$0.110} & 0.602{\,\scriptsize$\pm$0.113} & 0.623{\,\scriptsize$\pm$0.112} & 0.639{\,\scriptsize$\pm$0.112} & 0.612{\,\scriptsize$\pm$0.117} & +0.044$^{***}$ [+0.036, +0.051] & 0.31 \\
+Gemma-4-E4B & 0.667{\,\scriptsize$\pm$0.137} & \textbf{0.691}{\,\scriptsize$\pm$0.139} & \textbf{0.740}{\,\scriptsize$\pm$0.124} & 0.759{\,\scriptsize$\pm$0.123} & 0.668{\,\scriptsize$\pm$0.136} & +0.092$^{***}$ [+0.079, +0.104] & 0.35 \\
+Qwen3.6-27B & 0.611{\,\scriptsize$\pm$0.142} & 0.615{\,\scriptsize$\pm$0.146} & 0.661{\,\scriptsize$\pm$0.150} & 0.688{\,\scriptsize$\pm$0.151} & 0.631{\,\scriptsize$\pm$0.129} & +0.077$^{***}$ [+0.064, +0.090] & 0.41 \\
+Gemma-4-31B & 0.659{\,\scriptsize$\pm$0.157} & 0.665{\,\scriptsize$\pm$0.160} & 0.718{\,\scriptsize$\pm$0.150} & \textbf{0.771}{\,\scriptsize$\pm$0.143} & \textbf{0.686}{\,\scriptsize$\pm$0.145} & +0.112$^{***}$ [+0.100, +0.124] & 0.41 \\
+OLMo-3.1-32B & 0.584{\,\scriptsize$\pm$0.114} & 0.595{\,\scriptsize$\pm$0.116} & 0.619{\,\scriptsize$\pm$0.112} & 0.632{\,\scriptsize$\pm$0.114} & 0.597{\,\scriptsize$\pm$0.109} & +0.048$^{***}$ [+0.039, +0.057] & 0.36 \\
+gpt-oss-120b & 0.655{\,\scriptsize$\pm$0.144} & 0.666{\,\scriptsize$\pm$0.146} & 0.702{\,\scriptsize$\pm$0.148} & 0.708{\,\scriptsize$\pm$0.152} & 0.638{\,\scriptsize$\pm$0.138} & +0.054$^{***}$ [+0.044, +0.064] & 0.26 \\
+Llama-4-Scout & 0.631{\,\scriptsize$\pm$0.135} & 0.637{\,\scriptsize$\pm$0.134} & 0.656{\,\scriptsize$\pm$0.134} & 0.673{\,\scriptsize$\pm$0.136} & 0.623{\,\scriptsize$\pm$0.126} & +0.042$^{***}$ [+0.032, +0.051] & 0.24 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip\parbox{\linewidth}{\scriptsize \textsuperscript{\dag}Releases produced for the benchmark of Byun et al.~\cite{byun2025risk}.}
+\end{table*}

@@ -1,0 +1,22 @@
+\begin{table}[t]
+\caption{Completeness and exact repeats.}
+\label{tab:app-complete}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrr}
+\toprule
+Generator & Releases & Rows returned / n & Rows repeating another row & Rows identical to a context row \\
+\midrule
+Llama-3.3-70B\textsuperscript{\dag} & 423 & 0.999 & 0.010 & 0.050 \\
+GPT-4o-mini\textsuperscript{\dag} & 447 & 1.000 & 0.039 & 0.001 \\
+TabPFN-v2\textsuperscript{\dag} & 480 & 1.000 & 0.000 & 0.000 \\
+Gemma-4-E4B & 447 & 1.000 & 0.015 & 0.061 \\
+Qwen3.6-27B & 479 & 1.000 & 0.007 & 0.022 \\
+Gemma-4-31B & 479 & 1.000 & 0.010 & 0.029 \\
+OLMo-3.1-32B & 419 & 1.000 & 0.000 & 0.001 \\
+gpt-oss-120b & 470 & 1.000 & 0.009 & 0.062 \\
+Llama-4-Scout & 444 & 1.000 & 0.010 & 0.055 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

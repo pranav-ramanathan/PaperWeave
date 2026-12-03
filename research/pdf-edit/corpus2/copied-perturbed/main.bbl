@@ -1,0 +1,495 @@
+%%% -*-BibTeX-*-
+%%% Do NOT edit. File created by BibTeX with style
+%%% ACM-Reference-Format-Journals [18-Jan-2012].
+
+\begin{thebibliography}{45}
+
+%%% ====================================================================
+%%% NOTE TO THE USER: you can override these defaults by providing
+%%% customized versions of any of these macros before the \bibliography
+%%% command.  Each of them MUST provide its own final punctuation,
+%%% except for \shownote{} and \showURL{}.  The latter two
+%%% do not use final punctuation, in order to avoid confusing it with
+%%% the Web address.
+%%%
+%%% To suppress output of a particular field, define its macro to expand
+%%% to an empty string, or better, \unskip, like this:
+%%%
+%%% \newcommand{\showURL}[1]{\unskip}   % LaTeX syntax
+%%%
+%%% \def \showURL #1{\unskip}           % plain TeX syntax
+%%%
+%%% ====================================================================
+
+\ifx \showCODEN    \undefined \def \showCODEN     #1{\unskip}     \fi
+\ifx \showISBNx    \undefined \def \showISBNx     #1{\unskip}     \fi
+\ifx \showISBNxiii \undefined \def \showISBNxiii  #1{\unskip}     \fi
+\ifx \showISSN     \undefined \def \showISSN      #1{\unskip}     \fi
+\ifx \showLCCN     \undefined \def \showLCCN      #1{\unskip}     \fi
+\ifx \shownote     \undefined \def \shownote      #1{#1}          \fi
+\ifx \showarticletitle \undefined \def \showarticletitle #1{#1}   \fi
+\ifx \showURL      \undefined \def \showURL       {\relax}        \fi
+% The following commands are used for tagged output and should be
+% invisible to TeX
+\providecommand\bibfield[2]{#2}
+\providecommand\bibinfo[2]{#2}
+\providecommand\natexlab[1]{#1}
+\providecommand\showeprint[2][]{arXiv:#2}
+
+\bibitem[Borisov et~al\mbox{.}(2023)]%
+        {borisov2023great}
+\bibfield{author}{\bibinfo{person}{Vadim Borisov}, \bibinfo{person}{Kathrin Se{\ss}ler}, \bibinfo{person}{Tobias Leemann}, \bibinfo{person}{Martin Pawelczyk}, {and} \bibinfo{person}{Gjergji Kasneci}.} \bibinfo{year}{2023}\natexlab{}.
+\newblock \showarticletitle{Language Models are Realistic Tabular Data Generators}. In \bibinfo{booktitle}{\emph{11th International Conference on Learning Representations (ICLR)}}.
+\newblock
+\urldef\tempurl%
+\url{https://openreview.net/forum?id=cEygmQNOeI}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Byun et~al\mbox{.}(2025)]%
+        {byun2025risk}
+\bibfield{author}{\bibinfo{person}{Jessup Byun}, \bibinfo{person}{Xiaofeng Lin}, \bibinfo{person}{Joshua Ward}, {and} \bibinfo{person}{Guang Cheng}.} \bibinfo{year}{2025}\natexlab{}.
+\newblock \bibinfo{title}{Risk In Context: Benchmarking Privacy Leakage of Foundation Models in Synthetic Tabular Data Generation}.
+\newblock
+\showeprint[arxiv]{2507.17066}
+\urldef\tempurl%
+\url{https://arxiv.org/abs/2507.17066}
+\showURL{%
+\tempurl}
+\newblock
+\shownote{KDD Workshop on Agentic \& GenAI Evaluation}.
+
+
+\bibitem[Carlini et~al\mbox{.}(2022)]%
+        {carlini2022lira}
+\bibfield{author}{\bibinfo{person}{Nicholas Carlini}, \bibinfo{person}{Steve Chien}, \bibinfo{person}{Milad Nasr}, \bibinfo{person}{Shuang Song}, \bibinfo{person}{Andreas Terzis}, {and} \bibinfo{person}{Florian Tram{\`e}r}.} \bibinfo{year}{2022}\natexlab{}.
+\newblock \showarticletitle{Membership Inference Attacks From First Principles}. In \bibinfo{booktitle}{\emph{IEEE Symposium on Security and Privacy (S\&P)}}. \bibinfo{pages}{1897--1914}.
+\newblock
+
+
+\bibitem[Carlini et~al\mbox{.}(2023)]%
+        {carlini2023quantifying}
+\bibfield{author}{\bibinfo{person}{Nicholas Carlini}, \bibinfo{person}{Daphne Ippolito}, \bibinfo{person}{Matthew Jagielski}, \bibinfo{person}{Katherine Lee}, \bibinfo{person}{Florian Tram{\`e}r}, {and} \bibinfo{person}{Chiyuan Zhang}.} \bibinfo{year}{2023}\natexlab{}.
+\newblock \showarticletitle{Quantifying Memorization Across Neural Language Models}. In \bibinfo{booktitle}{\emph{11th International Conference on Learning Representations (ICLR)}}.
+\newblock
+\urldef\tempurl%
+\url{https://openreview.net/forum?id=TatRHT_1cK}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Carlini et~al\mbox{.}(2021)]%
+        {carlini2021extracting}
+\bibfield{author}{\bibinfo{person}{Nicholas Carlini}, \bibinfo{person}{Florian Tram{\`e}r}, \bibinfo{person}{Eric Wallace}, \bibinfo{person}{Matthew Jagielski}, \bibinfo{person}{Ariel Herbert-Voss}, \bibinfo{person}{Katherine Lee}, \bibinfo{person}{Adam Roberts}, \bibinfo{person}{Tom Brown}, \bibinfo{person}{Dawn Song}, \bibinfo{person}{{\'U}lfar Erlingsson}, \bibinfo{person}{Alina Oprea}, {and} \bibinfo{person}{Colin Raffel}.} \bibinfo{year}{2021}\natexlab{}.
+\newblock \showarticletitle{Extracting Training Data from Large Language Models}. In \bibinfo{booktitle}{\emph{30th USENIX Security Symposium (USENIX Security 21)}}. \bibinfo{publisher}{USENIX Association}, \bibinfo{pages}{2633--2650}.
+\newblock
+\showISBNx{978-1-939133-24-3}
+\urldef\tempurl%
+\url{https://www.usenix.org/conference/usenixsecurity21/presentation/carlini-extracting}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Carvalho and Cordy(2026)]%
+        {carvalho2026tabularprivacy}
+\bibfield{author}{\bibinfo{person}{T{\^a}nia Carvalho} {and} \bibinfo{person}{Maxime Cordy}.} \bibinfo{year}{2026}\natexlab{}.
+\newblock \bibinfo{title}{Privacy Vulnerabilities of Attention Layers in Tabular Foundation Models and Protection of High-Risk Queries}.
+\newblock
+\showeprint[arxiv]{2606.26021}
+\urldef\tempurl%
+\url{https://arxiv.org/abs/2606.26021}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Chen et~al\mbox{.}(2020)]%
+        {chen2020ganleaks}
+\bibfield{author}{\bibinfo{person}{Dingfan Chen}, \bibinfo{person}{Ning Yu}, \bibinfo{person}{Yang Zhang}, {and} \bibinfo{person}{Mario Fritz}.} \bibinfo{year}{2020}\natexlab{}.
+\newblock \showarticletitle{{GAN-Leaks}: A Taxonomy of Membership Inference Attacks against Generative Models}. In \bibinfo{booktitle}{\emph{Proceedings of the ACM SIGSAC Conference on Computer and Communications Security (CCS)}}. \bibinfo{pages}{343--362}.
+\newblock
+\href{https://doi.org/10.1145/3372297.3417238}{doi:\nolinkurl{10.1145/3372297.3417238}}
+
+
+\bibitem[Duan et~al\mbox{.}(2023)]%
+        {duan2023icl}
+\bibfield{author}{\bibinfo{person}{Haonan Duan}, \bibinfo{person}{Adam Dziedzic}, \bibinfo{person}{Nicolas Papernot}, {and} \bibinfo{person}{Franziska Boenisch}.} \bibinfo{year}{2023}\natexlab{}.
+\newblock \showarticletitle{Flocks of Stochastic Parrots: Differentially Private Prompt Learning for Large Language Models}. In \bibinfo{booktitle}{\emph{Advances in Neural Information Processing Systems 36 (NeurIPS)}}, Vol.~\bibinfo{volume}{36}. \bibinfo{pages}{76852--76871}.
+\newblock
+\urldef\tempurl%
+\url{https://proceedings.neurips.cc/paper_files/paper/2023/hash/f26119b4ffe38c24d97e4c49d334b99e-Abstract.html}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Fang et~al\mbox{.}(2025)]%
+        {fang2025tabgenicl}
+\bibfield{author}{\bibinfo{person}{Liancheng Fang}, \bibinfo{person}{Aiwei Liu}, \bibinfo{person}{Hengrui Zhang}, \bibinfo{person}{Henry~Peng Zou}, \bibinfo{person}{Weizhi Zhang}, {and} \bibinfo{person}{Philip~S. Yu}.} \bibinfo{year}{2025}\natexlab{}.
+\newblock \showarticletitle{{TABGEN-ICL}: Residual-Aware In-Context Example Selection for Tabular Data Generation}. In \bibinfo{booktitle}{\emph{Findings of the Association for Computational Linguistics: ACL 2025}}. \bibinfo{publisher}{Association for Computational Linguistics}, \bibinfo{pages}{20027--20041}.
+\newblock
+\href{https://doi.org/10.18653/v1/2025.findings-acl.1027}{doi:\nolinkurl{10.18653/v1/2025.findings-acl.1027}}
+
+
+\bibitem[Fellegi and Sunter(1969)]%
+        {fellegi1969record}
+\bibfield{author}{\bibinfo{person}{Ivan~P. Fellegi} {and} \bibinfo{person}{Alan~B. Sunter}.} \bibinfo{year}{1969}\natexlab{}.
+\newblock \showarticletitle{A Theory for Record Linkage}.
+\newblock \bibinfo{journal}{\emph{J. Amer. Statist. Assoc.}} \bibinfo{volume}{64}, \bibinfo{number}{328} (\bibinfo{date}{Dec.} \bibinfo{year}{1969}), \bibinfo{pages}{1183--1210}.
+\newblock
+
+
+\bibitem[Fischer et~al\mbox{.}(2023)]%
+        {fischer2023ctr23}
+\bibfield{author}{\bibinfo{person}{Sebastian~F. Fischer}, \bibinfo{person}{L. Harutyunyan}, \bibinfo{person}{Matthias Feurer}, {and} \bibinfo{person}{Bernd Bischl}.} \bibinfo{year}{2023}\natexlab{}.
+\newblock \showarticletitle{{OpenML-CTR23} -- A Curated Tabular Regression Benchmarking Suite}. In \bibinfo{booktitle}{\emph{Workshop at the International Conference on Automated Machine Learning (AutoML 2023)}}. \bibinfo{address}{Berlin, Germany}.
+\newblock
+\urldef\tempurl%
+\url{https://openreview.net/forum?id=HebAOoMm94}
+\showURL{%
+\tempurl}
+
+
+\bibitem[{Gemma Team}(2026)]%
+        {gemma4}
+\bibfield{author}{\bibinfo{person}{{Gemma Team}}.} \bibinfo{year}{2026}\natexlab{}.
+\newblock \bibinfo{title}{Gemma 4 Technical Report}.
+\newblock
+\showeprint[arxiv]{2607.02770}
+\href{https://doi.org/10.48550/arXiv.2607.02770}{doi:\nolinkurl{10.48550/arXiv.2607.02770}}
+
+
+\bibitem[Grattafiori et~al\mbox{.}(2024)]%
+        {llama3}
+\bibfield{author}{\bibinfo{person}{Aaron Grattafiori}, \bibinfo{person}{Abhimanyu Dubey}, \bibinfo{person}{Abhinav Jauhri}, \bibinfo{person}{Abhinav Pandey}, \bibinfo{person}{Abhishek Kadian}, {et~al\mbox{.}}} \bibinfo{year}{2024}\natexlab{}.
+\newblock \bibinfo{title}{The {Llama} 3 Herd of Models}.
+\newblock
+\showeprint[arxiv]{2407.21783}
+\urldef\tempurl%
+\url{https://arxiv.org/abs/2407.21783}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Han et~al\mbox{.}(2026)]%
+        {han2026breaking}
+\bibfield{author}{\bibinfo{person}{Xinyan Han}, \bibinfo{person}{Yan Lu}, \bibinfo{person}{Xiaoyu Lin}, \bibinfo{person}{Yuanyuan Jiang}, \bibinfo{person}{Yuanrui Wang}, \bibinfo{person}{Xuanyue Li}, \bibinfo{person}{Wenchao Zou}, {and} \bibinfo{person}{Xingxuan Zhang}.} \bibinfo{year}{2026}\natexlab{}.
+\newblock \showarticletitle{Breaking the Quality-Privacy Tradeoff in Tabular Data Generation via In-Context Learning}. In \bibinfo{booktitle}{\emph{Advances in Neural Information Processing Systems}}.
+\newblock
+\urldef\tempurl%
+\url{https://openreview.net/forum?id=PKGG71vTok}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Hayes et~al\mbox{.}(2019)]%
+        {hayes2019logan}
+\bibfield{author}{\bibinfo{person}{Jamie Hayes}, \bibinfo{person}{Luca Melis}, \bibinfo{person}{George Danezis}, {and} \bibinfo{person}{Emiliano De~Cristofaro}.} \bibinfo{year}{2019}\natexlab{}.
+\newblock \showarticletitle{{LOGAN}: Membership Inference Attacks Against Generative Models}.
+\newblock \bibinfo{journal}{\emph{Proceedings on Privacy Enhancing Technologies}} \bibinfo{volume}{2019}, \bibinfo{number}{1} (\bibinfo{year}{2019}), \bibinfo{pages}{133--152}.
+\newblock
+\href{https://doi.org/10.2478/popets-2019-0008}{doi:\nolinkurl{10.2478/popets-2019-0008}}
+
+
+\bibitem[Hilprecht et~al\mbox{.}(2019)]%
+        {hilprecht2019mc}
+\bibfield{author}{\bibinfo{person}{Benjamin Hilprecht}, \bibinfo{person}{Martin H{\"a}rterich}, {and} \bibinfo{person}{Daniel Bernau}.} \bibinfo{year}{2019}\natexlab{}.
+\newblock \showarticletitle{Monte Carlo and Reconstruction Membership Inference Attacks against Generative Models}.
+\newblock \bibinfo{journal}{\emph{Proceedings on Privacy Enhancing Technologies}} \bibinfo{volume}{2019}, \bibinfo{number}{4} (\bibinfo{year}{2019}), \bibinfo{pages}{232--249}.
+\newblock
+\href{https://doi.org/10.2478/popets-2019-0067}{doi:\nolinkurl{10.2478/popets-2019-0067}}
+
+
+\bibitem[Hollmann et~al\mbox{.}(2025)]%
+        {hollmann2025tabpfn}
+\bibfield{author}{\bibinfo{person}{Noah Hollmann}, \bibinfo{person}{Samuel M{\"u}ller}, \bibinfo{person}{Lennart Purucker}, \bibinfo{person}{Arjun Krishnakumar}, \bibinfo{person}{Max K{\"o}rfer}, \bibinfo{person}{Shi~Bin Hoo}, \bibinfo{person}{Robin~Tibor Schirrmeister}, {and} \bibinfo{person}{Frank Hutter}.} \bibinfo{year}{2025}\natexlab{}.
+\newblock \showarticletitle{Accurate Predictions on Small Data with a Tabular Foundation Model}.
+\newblock \bibinfo{journal}{\emph{Nature}} \bibinfo{volume}{637}, \bibinfo{number}{8045} (\bibinfo{year}{2025}), \bibinfo{pages}{319--326}.
+\newblock
+\href{https://doi.org/10.1038/s41586-024-08328-6}{doi:\nolinkurl{10.1038/s41586-024-08328-6}}
+
+
+\bibitem[Hou et~al\mbox{.}(2025)]%
+        {hou2025neighborhood}
+\bibfield{author}{\bibinfo{person}{Dai Hou}, \bibinfo{person}{Zhenkai Yang}, \bibinfo{person}{Lei Zheng}, \bibinfo{person}{Bo Jin}, \bibinfo{person}{Huan Xu}, \bibinfo{person}{Ying Li}, \bibinfo{person}{Bo Xu}, {and} \bibinfo{person}{Kai Peng}.} \bibinfo{year}{2025}\natexlab{}.
+\newblock \showarticletitle{Neighborhood Deviation Attack Against In-Context Learning}.
+\newblock \bibinfo{journal}{\emph{Applied Sciences}} \bibinfo{volume}{15}, \bibinfo{number}{8} (\bibinfo{year}{2025}), \bibinfo{pages}{4177}.
+\newblock
+\href{https://doi.org/10.3390/app15084177}{doi:\nolinkurl{10.3390/app15084177}}
+
+
+\bibitem[Houssiau et~al\mbox{.}(2022)]%
+        {houssiau2022tapas}
+\bibfield{author}{\bibinfo{person}{Florimond Houssiau}, \bibinfo{person}{James Jordon}, \bibinfo{person}{Samuel~N. Cohen}, \bibinfo{person}{Owen Daniel}, \bibinfo{person}{Andrew Elliott}, \bibinfo{person}{James Geddes}, \bibinfo{person}{Callum Mole}, \bibinfo{person}{Camila Rangel-Smith}, {and} \bibinfo{person}{Lukasz Szpruch}.} \bibinfo{year}{2022}\natexlab{}.
+\newblock \showarticletitle{{TAPAS}: A Toolbox for Adversarial Privacy Auditing of Synthetic Data}. In \bibinfo{booktitle}{\emph{NeurIPS 2022 Workshop: SyntheticData4ML}}.
+\newblock
+\showeprint[arxiv]{2211.06550}
+\urldef\tempurl%
+\url{https://arxiv.org/abs/2211.06550}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Ilaty et~al\mbox{.}(2025)]%
+        {ilaty2025synllm}
+\bibfield{author}{\bibinfo{person}{Arshia Ilaty}, \bibinfo{person}{Hossein Shirazi}, {and} \bibinfo{person}{Hajar Homayouni}.} \bibinfo{year}{2025}\natexlab{}.
+\newblock \showarticletitle{{SynLLM}: A Comparative Analysis of Large Language Models for Medical Tabular Synthetic Data Generation via Prompt Engineering}. In \bibinfo{booktitle}{\emph{NeurIPS 2025 Second Workshop on GenAI for Health: Potential, Trust, and Policy Compliance}}.
+\newblock
+\showeprint[arxiv]{2508.08529}
+\urldef\tempurl%
+\url{https://arxiv.org/abs/2508.08529}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Ippolito et~al\mbox{.}(2023)]%
+        {ippolito2023verbatim}
+\bibfield{author}{\bibinfo{person}{Daphne Ippolito}, \bibinfo{person}{Florian Tram{\`e}r}, \bibinfo{person}{Milad Nasr}, \bibinfo{person}{Chiyuan Zhang}, \bibinfo{person}{Matthew Jagielski}, \bibinfo{person}{Katherine Lee}, \bibinfo{person}{Christopher~A. Choquette-Choo}, {and} \bibinfo{person}{Nicholas Carlini}.} \bibinfo{year}{2023}\natexlab{}.
+\newblock \showarticletitle{Preventing Generation of Verbatim Memorization in Language Models Gives a False Sense of Privacy}. In \bibinfo{booktitle}{\emph{Proceedings of the 16th International Natural Language Generation Conference (INLG)}}, \bibfield{editor}{\bibinfo{person}{C.~Maria Keet}, \bibinfo{person}{Hung-Yi Lee}, {and} \bibinfo{person}{Sina Zarrie{\ss}}} (Eds.). \bibinfo{publisher}{Association for Computational Linguistics}, \bibinfo{address}{Prague, Czechia}, \bibinfo{pages}{28--53}.
+\newblock
+\href{https://doi.org/10.18653/v1/2023.inlg-main.3}{doi:\nolinkurl{10.18653/v1/2023.inlg-main.3}}
+
+
+\bibitem[Kim et~al\mbox{.}(2024)]%
+        {kim2024epic}
+\bibfield{author}{\bibinfo{person}{Jinhee Kim}, \bibinfo{person}{Taesung Kim}, {and} \bibinfo{person}{Jaegul Choo}.} \bibinfo{year}{2024}\natexlab{}.
+\newblock \showarticletitle{{EPIC}: Effective Prompting for Imbalanced-Class Data Synthesis in Tabular Data Classification via Large Language Models}. In \bibinfo{booktitle}{\emph{Advances in Neural Information Processing Systems 37 (NeurIPS)}}, Vol.~\bibinfo{volume}{37}. \bibinfo{pages}{31504--31542}.
+\newblock
+\href{https://doi.org/10.52202/079017-0990}{doi:\nolinkurl{10.52202/079017-0990}}
+
+
+\bibitem[Kulkarni et~al\mbox{.}(2026)]%
+        {kulkarni2026retrievalicl}
+\bibfield{author}{\bibinfo{person}{Tejas Kulkarni}, \bibinfo{person}{Antti Koskela}, {and} \bibinfo{person}{Laith Zumot}.} \bibinfo{year}{2026}\natexlab{}.
+\newblock \bibinfo{title}{Membership Inference Attacks for Retrieval Based In-Context Learning for Document Question Answering}.
+\newblock
+\showeprint[arxiv]{2605.04116}
+\urldef\tempurl%
+\url{https://arxiv.org/abs/2605.04116}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Kwon et~al\mbox{.}(2023)]%
+        {kwon2023vllm}
+\bibfield{author}{\bibinfo{person}{Woosuk Kwon}, \bibinfo{person}{Zhuohan Li}, \bibinfo{person}{Siyuan Zhuang}, \bibinfo{person}{Ying Sheng}, \bibinfo{person}{Lianmin Zheng}, \bibinfo{person}{Cody~Hao Yu}, \bibinfo{person}{Joseph~E. Gonzalez}, \bibinfo{person}{Hao Zhang}, {and} \bibinfo{person}{Ion Stoica}.} \bibinfo{year}{2023}\natexlab{}.
+\newblock \showarticletitle{Efficient Memory Management for Large Language Model Serving with {PagedAttention}}. In \bibinfo{booktitle}{\emph{Proceedings of the 29th Symposium on Operating Systems Principles (SOSP)}}. \bibinfo{publisher}{ACM}, \bibinfo{address}{Koblenz, Germany}, \bibinfo{pages}{611--626}.
+\newblock
+\showISBNx{979-8-4007-0229-7}
+\href{https://doi.org/10.1145/3600006.3613165}{doi:\nolinkurl{10.1145/3600006.3613165}}
+
+
+\bibitem[Ling et~al\mbox{.}(2026)]%
+        {ling2026mallmgan}
+\bibfield{author}{\bibinfo{person}{Yaobin Ling}, \bibinfo{person}{Xiaoqian Jiang}, {and} \bibinfo{person}{Yejin Kim}.} \bibinfo{year}{2026}\natexlab{}.
+\newblock \showarticletitle{{MALLM-GAN}: Multi-Agent Large Language Model as Generative Adversarial Network for Synthesizing Tabular Data}. In \bibinfo{booktitle}{\emph{Findings of the Association for Computational Linguistics: ACL 2026}}. \bibinfo{publisher}{Association for Computational Linguistics}, \bibinfo{address}{San Diego, California, United States}, \bibinfo{pages}{120--136}.
+\newblock
+
+
+\bibitem[{Meta AI}(2025)]%
+        {llama4}
+\bibfield{author}{\bibinfo{person}{{Meta AI}}.} \bibinfo{year}{2025}\natexlab{}.
+\newblock \bibinfo{title}{The {Llama} 4 Herd: The Beginning of a New Era of Natively Multimodal {AI} Innovation}.
+\newblock \bibinfo{howpublished}{\url{https://ai.meta.com/blog/llama-4-multimodal-intelligence/}}.
+\newblock
+\newblock
+\shownote{Blog post, April 5, 2025. Accessed 2026-10-27}.
+
+
+\bibitem[{Olmo Team}(2025)]%
+        {olmo3}
+\bibfield{author}{\bibinfo{person}{{Olmo Team}}.} \bibinfo{year}{2025}\natexlab{}.
+\newblock \bibinfo{title}{Olmo 3}.
+\newblock
+\showeprint[arxiv]{2512.13961}
+\urldef\tempurl%
+\url{https://arxiv.org/abs/2512.13961}
+\showURL{%
+\tempurl}
+
+
+\bibitem[{OpenAI}(2024)]%
+        {gpt4omini}
+\bibfield{author}{\bibinfo{person}{{OpenAI}}.} \bibinfo{year}{2024}\natexlab{}.
+\newblock \bibinfo{title}{{GPT-4o} mini: Advancing Cost-Efficient Intelligence}.
+\newblock \bibinfo{howpublished}{\url{https://openai.com/index/gpt-4o-mini-advancing-cost-efficient-intelligence/}}.
+\newblock
+\newblock
+\shownote{Accessed 2026-10-27}.
+
+
+\bibitem[{OpenAI}(2025)]%
+        {gptoss2025}
+\bibfield{author}{\bibinfo{person}{{OpenAI}}.} \bibinfo{year}{2025}\natexlab{}.
+\newblock \bibinfo{title}{gpt-oss-120b \& gpt-oss-20b Model Card}.
+\newblock
+\showeprint[arxiv]{2508.10925}
+\href{https://doi.org/10.48550/arXiv.2508.10925}{doi:\nolinkurl{10.48550/arXiv.2508.10925}}
+
+
+\bibitem[{Qwen Team}(2026)]%
+        {qwen36}
+\bibfield{author}{\bibinfo{person}{{Qwen Team}}.} \bibinfo{year}{2026}\natexlab{}.
+\newblock \bibinfo{title}{{Qwen3.6}}.
+\newblock \bibinfo{howpublished}{\url{https://huggingface.co/collections/Qwen/qwen36}}.
+\newblock
+\newblock
+\shownote{Open-weight models Qwen3.6-35B-A3B and Qwen3.6-27B. Accessed 2026-10-27}.
+
+
+\bibitem[Seedat et~al\mbox{.}(2024)]%
+        {seedat2024cllm}
+\bibfield{author}{\bibinfo{person}{Nabeel Seedat}, \bibinfo{person}{Nicolas Huynh}, \bibinfo{person}{Boris van Breugel}, {and} \bibinfo{person}{Mihaela van~der Schaar}.} \bibinfo{year}{2024}\natexlab{}.
+\newblock \showarticletitle{Curated {LLM}: Synergy of {LLMs} and Data Curation for Tabular Augmentation in Low-Data Regimes}. In \bibinfo{booktitle}{\emph{Proceedings of the 41st International Conference on Machine Learning (ICML)}} \emph{(\bibinfo{series}{Proceedings of Machine Learning Research}, Vol.~\bibinfo{volume}{235})}. \bibinfo{publisher}{PMLR}, \bibinfo{pages}{44060--44092}.
+\newblock
+\urldef\tempurl%
+\url{https://proceedings.mlr.press/v235/seedat24a.html}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Shokri et~al\mbox{.}(2017)]%
+        {shokri2017mia}
+\bibfield{author}{\bibinfo{person}{Reza Shokri}, \bibinfo{person}{Marco Stronati}, \bibinfo{person}{Congzheng Song}, {and} \bibinfo{person}{Vitaly Shmatikov}.} \bibinfo{year}{2017}\natexlab{}.
+\newblock \showarticletitle{Membership Inference Attacks Against Machine Learning Models}. In \bibinfo{booktitle}{\emph{IEEE Symposium on Security and Privacy (S\&P)}}. \bibinfo{pages}{3--18}.
+\newblock
+
+
+\bibitem[Smolyak et~al\mbox{.}(2024a)]%
+        {smolyak2024progress}
+\bibfield{author}{\bibinfo{person}{Daniel Smolyak}, \bibinfo{person}{Margr{\'e}t~V. Bjarnad{\'o}ttir}, \bibinfo{person}{Kenyon Crowley}, {and} \bibinfo{person}{Ritu Agarwal}.} \bibinfo{year}{2024}\natexlab{a}.
+\newblock \showarticletitle{Large Language Models and Synthetic Health Data: Progress and Prospects}.
+\newblock \bibinfo{journal}{\emph{JAMIA Open}} \bibinfo{volume}{7}, \bibinfo{number}{4} (\bibinfo{year}{2024}), \bibinfo{pages}{ooae114}.
+\newblock
+\href{https://doi.org/10.1093/jamiaopen/ooae114}{doi:\nolinkurl{10.1093/jamiaopen/ooae114}}
+
+
+\bibitem[Smolyak et~al\mbox{.}(2024b)]%
+        {smolyak2024equity}
+\bibfield{author}{\bibinfo{person}{Daniel Smolyak}, \bibinfo{person}{Arshana Welivita}, \bibinfo{person}{Margr{\'e}t~V. Bjarnad{\'o}ttir}, {and} \bibinfo{person}{Ritu Agarwal}.} \bibinfo{year}{2024}\natexlab{b}.
+\newblock \bibinfo{title}{Improving Equity in Health Modeling with {GPT4-Turbo} Generated Synthetic Data: A Comparative Study}.
+\newblock
+\showeprint[arxiv]{2412.16335}
+\urldef\tempurl%
+\url{https://arxiv.org/abs/2412.16335}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Solatorio and Dupriez(2023)]%
+        {solatorio2023realtabformer}
+\bibfield{author}{\bibinfo{person}{Aivin~V. Solatorio} {and} \bibinfo{person}{Olivier Dupriez}.} \bibinfo{year}{2023}\natexlab{}.
+\newblock \bibinfo{title}{{REaLTabFormer}: Generating Realistic Relational and Tabular Data using Transformers}.
+\newblock
+\showeprint[arxiv]{2302.02041}
+\href{https://doi.org/10.48550/arXiv.2302.02041}{doi:\nolinkurl{10.48550/arXiv.2302.02041}}
+
+
+\bibitem[Stadler et~al\mbox{.}(2022)]%
+        {stadler2022groundhog}
+\bibfield{author}{\bibinfo{person}{Theresa Stadler}, \bibinfo{person}{Bristena Oprisanu}, {and} \bibinfo{person}{Carmela Troncoso}.} \bibinfo{year}{2022}\natexlab{}.
+\newblock \showarticletitle{Synthetic Data -- Anonymisation Groundhog Day}. In \bibinfo{booktitle}{\emph{31st USENIX Security Symposium (USENIX Security 22)}}. \bibinfo{publisher}{USENIX Association}, \bibinfo{address}{Boston, MA}, \bibinfo{pages}{1451--1468}.
+\newblock
+\showISBNx{978-1-939133-31-1}
+\urldef\tempurl%
+\url{https://www.usenix.org/conference/usenixsecurity22/presentation/stadler}
+\showURL{%
+\tempurl}
+
+
+\bibitem[van Breugel et~al\mbox{.}(2023)]%
+        {vanbreugel2023domias}
+\bibfield{author}{\bibinfo{person}{Boris van Breugel}, \bibinfo{person}{Hao Sun}, \bibinfo{person}{Zhaozhi Qian}, {and} \bibinfo{person}{Mihaela van~der Schaar}.} \bibinfo{year}{2023}\natexlab{}.
+\newblock \showarticletitle{Membership Inference Attacks against Synthetic Data through Overfitting Detection}. In \bibinfo{booktitle}{\emph{Proceedings of the 26th International Conference on Artificial Intelligence and Statistics (AISTATS)}} \emph{(\bibinfo{series}{Proceedings of Machine Learning Research}, Vol.~\bibinfo{volume}{206})}. \bibinfo{publisher}{PMLR}, \bibinfo{pages}{3493--3514}.
+\newblock
+\urldef\tempurl%
+\url{https://proceedings.mlr.press/v206/breugel23a.html}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Vyas et~al\mbox{.}(2023)]%
+        {vyas2023cpk}
+\bibfield{author}{\bibinfo{person}{Nikhil Vyas}, \bibinfo{person}{Sham~M. Kakade}, {and} \bibinfo{person}{Boaz Barak}.} \bibinfo{year}{2023}\natexlab{}.
+\newblock \showarticletitle{On Provable Copyright Protection for Generative Models}. In \bibinfo{booktitle}{\emph{Proceedings of the 40th International Conference on Machine Learning (ICML)}} \emph{(\bibinfo{series}{Proceedings of Machine Learning Research}, Vol.~\bibinfo{volume}{202})}. \bibinfo{publisher}{PMLR}, \bibinfo{pages}{35277--35299}.
+\newblock
+\urldef\tempurl%
+\url{https://proceedings.mlr.press/v202/vyas23b.html}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Ward et~al\mbox{.}(2026)]%
+        {ward2026levatt}
+\bibfield{author}{\bibinfo{person}{Joshua Ward}, \bibinfo{person}{Bochau Gu}, \bibinfo{person}{Chi-Hua Wang}, {and} \bibinfo{person}{Guang Cheng}.} \bibinfo{year}{2026}\natexlab{}.
+\newblock \showarticletitle{When Tables Leak: Attacking String Memorization in {LLM}-Based Tabular Data Generation}.
+\newblock \bibinfo{journal}{\emph{Proceedings on Privacy Enhancing Technologies}} \bibinfo{volume}{2026}, \bibinfo{number}{3} (\bibinfo{year}{2026}), \bibinfo{pages}{408--425}.
+\newblock
+\href{https://doi.org/10.56553/popets-2026-0088}{doi:\nolinkurl{10.56553/popets-2026-0088}}
+
+
+\bibitem[Ward et~al\mbox{.}(2025a)]%
+        {synthmia}
+\bibfield{author}{\bibinfo{person}{Joshua Ward}, \bibinfo{person}{Xiaofeng Lin}, \bibinfo{person}{Chi-Hua Wang}, {and} \bibinfo{person}{Guang Cheng}.} \bibinfo{year}{2025}\natexlab{a}.
+\newblock \bibinfo{title}{{Synth-MIA}: A Testbed for Auditing Privacy Leakage in Tabular Data Synthesis}.
+\newblock
+\showeprint[arxiv]{2509.18014}
+\urldef\tempurl%
+\url{https://arxiv.org/abs/2509.18014}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Ward et~al\mbox{.}(2024)]%
+        {ward2024dpi}
+\bibfield{author}{\bibinfo{person}{Joshua Ward}, \bibinfo{person}{Chi-Hua Wang}, {and} \bibinfo{person}{Guang Cheng}.} \bibinfo{year}{2024}\natexlab{}.
+\newblock \bibinfo{title}{Data Plagiarism Index: Characterizing the Privacy Risk of Data-Copying in Tabular Generative Models}.
+\newblock
+\showeprint[arxiv]{2406.13012}
+\urldef\tempurl%
+\url{https://arxiv.org/abs/2406.13012}
+\showURL{%
+\tempurl}
+\newblock
+\shownote{KDD Workshop on GenAI Evaluation}.
+
+
+\bibitem[Ward et~al\mbox{.}(2025b)]%
+        {ward2025genlra}
+\bibfield{author}{\bibinfo{person}{Joshua Ward}, \bibinfo{person}{Chi-Hua Wang}, {and} \bibinfo{person}{Guang Cheng}.} \bibinfo{year}{2025}\natexlab{b}.
+\newblock \bibinfo{title}{Privacy Auditing Synthetic Data Release through Local Likelihood Attacks}.
+\newblock
+\showeprint[arxiv]{2508.21146}
+\urldef\tempurl%
+\url{https://arxiv.org/abs/2508.21146}
+\showURL{%
+\tempurl}
+
+
+\bibitem[Wen et~al\mbox{.}(2024)]%
+        {wen2024icl}
+\bibfield{author}{\bibinfo{person}{Rui Wen}, \bibinfo{person}{Zheng Li}, \bibinfo{person}{Michael Backes}, {and} \bibinfo{person}{Yang Zhang}.} \bibinfo{year}{2024}\natexlab{}.
+\newblock \showarticletitle{Membership Inference Attacks Against In-Context Learning}. In \bibinfo{booktitle}{\emph{Proceedings of the 2024 ACM SIGSAC Conference on Computer and Communications Security (CCS)}}. \bibinfo{publisher}{ACM}, \bibinfo{pages}{3481--3495}.
+\newblock
+\href{https://doi.org/10.1145/3658644.3690306}{doi:\nolinkurl{10.1145/3658644.3690306}}
+
+
+\bibitem[Witten and Bell(1991)]%
+        {witten1991zero}
+\bibfield{author}{\bibinfo{person}{Ian~H. Witten} {and} \bibinfo{person}{Timothy~C. Bell}.} \bibinfo{year}{1991}\natexlab{}.
+\newblock \showarticletitle{The Zero-Frequency Problem: Estimating the Probabilities of Novel Events in Adaptive Text Compression}.
+\newblock \bibinfo{journal}{\emph{IEEE Transactions on Information Theory}} \bibinfo{volume}{37}, \bibinfo{number}{4} (\bibinfo{year}{1991}), \bibinfo{pages}{1085--1094}.
+\newblock
+
+
+\bibitem[Zarifzadeh et~al\mbox{.}(2024)]%
+        {zarifzadeh2024rmia}
+\bibfield{author}{\bibinfo{person}{Sajjad Zarifzadeh}, \bibinfo{person}{Philippe Liu}, {and} \bibinfo{person}{Reza Shokri}.} \bibinfo{year}{2024}\natexlab{}.
+\newblock \showarticletitle{Low-Cost High-Power Membership Inference Attacks}. In \bibinfo{booktitle}{\emph{Proceedings of the 41st International Conference on Machine Learning (ICML)}} \emph{(\bibinfo{series}{Proceedings of Machine Learning Research}, Vol.~\bibinfo{volume}{235})}. \bibinfo{publisher}{PMLR}, \bibinfo{pages}{58244--58282}.
+\newblock
+\urldef\tempurl%
+\url{https://proceedings.mlr.press/v235/zarifzadeh24a.html}
+\showURL{%
+\tempurl}
+
+
+\end{thebibliography}

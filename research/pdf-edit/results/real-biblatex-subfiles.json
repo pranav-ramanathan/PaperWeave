@@ -1,0 +1,2473 @@
+{
+  "paper": "real-biblatex-subfiles",
+  "commands": [],
+  "builds": {
+    "unmarked": {
+      "ok": true,
+      "timings": {
+        "dockerStart": 118.74766699999964,
+        "latexmk": 3198.5418339999997,
+        "synctexParse": 0.35670800000298186,
+        "pdfjsTextExtraction": 9.582167000000481
+      }
+    },
+    "marked": {
+      "ok": true,
+      "timings": {
+        "dockerStart": 114.13937499999884,
+        "latexmk": 3210.841375,
+        "synctexParse": 0.3389999999999418,
+        "pdfjsTextExtraction": 9.40820800000074
+      }
+    }
+  },
+  "markerPoints": [
+    {
+      "point": {
+        "page": 1,
+        "x": 133.76835767240038,
+        "y": 593.4820685855775
+      },
+      "expected": {
+        "file": "intro.tex",
+        "kind": "heading",
+        "from": 52,
+        "to": 74
+      },
+      "actual": {
+        "refused": true,
+        "why": "ambiguous",
+        "file": "intro.tex",
+        "line": 3
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.23095800000010058
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 305.6238993909558,
+        "y": 571.6612477379748
+      },
+      "expected": {
+        "file": "intro.tex",
+        "kind": "sentence",
+        "from": 75,
+        "to": 148
+      },
+      "actual": {
+        "file": "intro.tex",
+        "from": 75,
+        "to": 217,
+        "kind": "sentence",
+        "text": "\\pwmark{1}{s}A greenhouse has many zones, and each zone wants its own amount of water.\\pwmark{1}{e}\n\\pwmark{2}{s}Growers set a timetable once and rarely change it \\pwmark{3}{s}\\autocite{lund21}\\pwmark{3}{e}.\\pwmark{2}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.17570799999884912
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 272.3528604281795,
+        "y": 559.7060796184231
+      },
+      "expected": {
+        "file": "intro.tex",
+        "kind": "sentence",
+        "from": 149,
+        "to": 217
+      },
+      "actual": {
+        "file": "intro.tex",
+        "from": 75,
+        "to": 217,
+        "kind": "sentence",
+        "text": "\\pwmark{1}{s}A greenhouse has many zones, and each zone wants its own amount of water.\\pwmark{1}{e}\n\\pwmark{2}{s}Growers set a timetable once and rarely change it \\pwmark{3}{s}\\autocite{lund21}\\pwmark{3}{e}.\\pwmark{2}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.15812499999810825
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 381.2569928198942,
+        "y": 559.7060796184231
+      },
+      "expected": {
+        "file": "intro.tex",
+        "kind": "cite",
+        "from": 199,
+        "to": 216
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "intro.tex",
+        "line": 5
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.15041700000074343
+    },
+    {
+      "point": {
+        "page": 2,
+        "x": 133.76835767240038,
+        "y": 707.1251362079702
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "kind": "heading",
+        "from": 0,
+        "to": 20
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 0,
+        "to": 0,
+        "kind": "sentence",
+        "text": "\\pwmark{4}{s}"
+      },
+      "kind": "heading",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.1069999999999709
+    },
+    {
+      "point": {
+        "page": 2,
+        "x": 268.2583971605503,
+        "y": 685.3043153603674
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "kind": "sentence",
+        "from": 21,
+        "to": 87
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 21,
+        "to": 216,
+        "kind": "sentence",
+        "text": "\\pwmark{5}{s}As \\pwmark{6}{s}\\textcite{verhoeven19}\\pwmark{6}{e} observe, a fixed timetable wastes water.\\pwmark{5}{e} \\pwmark{7}{s}Adaptive\nschedules \\pwmark{8}{s}\\autocite{lund21}\\pwmark{8}{e} do better, and the gain grows with the size of the\nhouse \\pwmark{9}{s}\\autocite[chapter~4]{verhoeven19}\\pwmark{9}{e}.\\pwmark{7}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.10370900000270922
+    },
+    {
+      "point": {
+        "page": 2,
+        "x": 186.8514767619474,
+        "y": 685.3043153603674
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "kind": "cite",
+        "from": 24,
+        "to": 46
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/discussion.tex",
+        "line": 2
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.09229200000117999
+    },
+    {
+      "point": {
+        "page": 2,
+        "x": 407.76564810670925,
+        "y": 685.3043153603674
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "kind": "sentence",
+        "from": 88,
+        "to": 216
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 21,
+        "to": 216,
+        "kind": "sentence",
+        "text": "\\pwmark{5}{s}As \\pwmark{6}{s}\\textcite{verhoeven19}\\pwmark{6}{e} observe, a fixed timetable wastes water.\\pwmark{5}{e} \\pwmark{7}{s}Adaptive\nschedules \\pwmark{8}{s}\\autocite{lund21}\\pwmark{8}{e} do better, and the gain grows with the size of the\nhouse \\pwmark{9}{s}\\autocite[chapter~4]{verhoeven19}\\pwmark{9}{e}.\\pwmark{7}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.10474999999860302
+    },
+    {
+      "point": {
+        "page": 2,
+        "x": 410.76564810670925,
+        "y": 685.3043153603674
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "kind": "sentence",
+        "from": 88,
+        "to": 216
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 21,
+        "to": 216,
+        "kind": "sentence",
+        "text": "\\pwmark{5}{s}As \\pwmark{6}{s}\\textcite{verhoeven19}\\pwmark{6}{e} observe, a fixed timetable wastes water.\\pwmark{5}{e} \\pwmark{7}{s}Adaptive\nschedules \\pwmark{8}{s}\\autocite{lund21}\\pwmark{8}{e} do better, and the gain grows with the size of the\nhouse \\pwmark{9}{s}\\autocite[chapter~4]{verhoeven19}\\pwmark{9}{e}.\\pwmark{7}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.10162499999933061
+    },
+    {
+      "point": {
+        "page": 2,
+        "x": 183.03611821878894,
+        "y": 673.3491472408157
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "kind": "cite",
+        "from": 107,
+        "to": 124
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/discussion.tex",
+        "line": 3
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.08954099999755272
+    },
+    {
+      "point": {
+        "page": 2,
+        "x": 195.2325994318182,
+        "y": 661.393979121264
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "kind": "cite",
+        "from": 182,
+        "to": 215
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/discussion.tex",
+        "line": 4
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.08833299999969313
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 133.76835767240038,
+        "y": 428.15827670162673
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "kind": "heading",
+        "from": 0,
+        "to": 21
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/experiments.tex",
+        "line": 1
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.14354199999797856
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 136.76835767240038,
+        "y": 428.15827670162673
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "kind": "heading",
+        "from": 0,
+        "to": 21
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/experiments.tex",
+        "line": 1
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.1405830000003334
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 305.6238993909558,
+        "y": 406.337455854024
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "kind": "sentence",
+        "from": 22,
+        "to": 103
+      },
+      "actual": {
+        "file": "sections/experiments.tex",
+        "from": 22,
+        "to": 194,
+        "kind": "sentence",
+        "text": "\\pwmark{11}{s}We ran the rule in four houses for one season and compared it with the\ntimetable.\\pwmark{11}{e} \\pwmark{12}{s}Water use fell in every house; \\pwmark{13}{s}\\textcite{lund21}\\pwmark{13}{e} report similar\nnumbers for a larger site.\\pwmark{12}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.1680000000014843
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 133.76835767240038,
+        "y": 394.3822877344723
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "kind": "sentence",
+        "from": 104,
+        "to": 194
+      },
+      "actual": {
+        "file": "sections/experiments.tex",
+        "from": 22,
+        "to": 194,
+        "kind": "sentence",
+        "text": "\\pwmark{11}{s}We ran the rule in four houses for one season and compared it with the\ntimetable.\\pwmark{11}{e} \\pwmark{12}{s}Water use fell in every house; \\pwmark{13}{s}\\textcite{lund21}\\pwmark{13}{e} report similar\nnumbers for a larger site.\\pwmark{12}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.15087499999935972
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 136.76835767240038,
+        "y": 394.3822877344723
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "kind": "sentence",
+        "from": 104,
+        "to": 194
+      },
+      "actual": {
+        "file": "sections/experiments.tex",
+        "from": 22,
+        "to": 194,
+        "kind": "sentence",
+        "text": "\\pwmark{11}{s}We ran the rule in four houses for one season and compared it with the\ntimetable.\\pwmark{11}{e} \\pwmark{12}{s}Water use fell in every house; \\pwmark{13}{s}\\textcite{lund21}\\pwmark{13}{e} report similar\nnumbers for a larger site.\\pwmark{12}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.14891699999861885
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 294.12606929337255,
+        "y": 394.3822877344723
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "kind": "cite",
+        "from": 135,
+        "to": 152
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/experiments.tex",
+        "line": 3
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.13937499999883585
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 133.76835767240038,
+        "y": 526.7603968030044
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "kind": "heading",
+        "from": 55,
+        "to": 70
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/model.tex",
+        "line": 3
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.16783399999985704
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 213.3674973123249,
+        "y": 504.93957595540166
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "kind": "sentence",
+        "from": 71,
+        "to": 114
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 71,
+        "to": 128,
+        "kind": "sentence",
+        "text": "\\pwmark{15}{s}Let \\pwmark{16}{s}$s_i$\\pwmark{16}{e} be the soil moisture in zone \\pwmark{17}{s}$i$\\pwmark{17}{e}.\\pwmark{15}{e} \\pwmark{18}{s}We water when\\pwmark{18}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.17450000000098953
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 155.61167715792342,
+        "y": 504.93957595540166
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "kind": "math",
+        "from": 75,
+        "to": 80
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 75,
+        "to": 80,
+        "kind": "math",
+        "text": "$s_i$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1766250000000582
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 288.48312966998753,
+        "y": 504.93957595540166
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "kind": "math",
+        "from": 110,
+        "to": 113
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 110,
+        "to": 113,
+        "kind": "math",
+        "text": "$i$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.18087499999819556
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 331.0321812611885,
+        "y": 504.93957595540166
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "kind": "sentence",
+        "from": 115,
+        "to": 128
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 71,
+        "to": 128,
+        "kind": "sentence",
+        "text": "\\pwmark{15}{s}Let \\pwmark{16}{s}$s_i$\\pwmark{16}{e} be the soil moisture in zone \\pwmark{17}{s}$i$\\pwmark{17}{e}.\\pwmark{15}{e} \\pwmark{18}{s}We water when\\pwmark{18}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.1907500000015716
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 305.623906991847,
+        "y": 483.0217677362236
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "kind": "display",
+        "from": 129,
+        "to": 187
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/model.tex",
+        "line": 7
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.1910840000018652
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 229.65122854724473,
+        "y": 461.1039595170455
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "kind": "sentence",
+        "from": 188,
+        "to": 247
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 188,
+        "to": 247,
+        "kind": "sentence",
+        "text": "\\pwmark{20}{s}where \\pwmark{21}{s}$\\theta_i$\\pwmark{21}{e} is the target and \\pwmark{22}{s}$\\delta$\\pwmark{22}{e} a small margin.\\pwmark{20}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.20008400000006077
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 166.57370523379126,
+        "y": 461.1039595170455
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "kind": "math",
+        "from": 194,
+        "to": 204
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 194,
+        "to": 204,
+        "kind": "math",
+        "text": "$\\theta_i$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.17137500000171713
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 252.20398481281134,
+        "y": 461.1039595170455
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "kind": "math",
+        "from": 223,
+        "to": 231
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/model.tex",
+        "line": 8
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.18025000000125146
+    }
+  ],
+  "labelPoints": [
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 186.1,
+        "y": 574.6,
+        "expected": {
+          "file": "intro.tex",
+          "from": 75,
+          "to": 148,
+          "kind": "prose"
+        },
+        "clicked": "A greenhouse has many"
+      },
+      "expected": {
+        "file": "intro.tex",
+        "from": 75,
+        "to": 148,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "intro.tex",
+        "from": 75,
+        "to": 148,
+        "kind": "sentence",
+        "text": "A greenhouse has many zones, and each zone wants its own amount of water."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1523330000018177
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 327.4,
+        "y": 574.6,
+        "expected": {
+          "file": "intro.tex",
+          "from": 75,
+          "to": 148,
+          "kind": "prose"
+        },
+        "clicked": "each zone wants"
+      },
+      "expected": {
+        "file": "intro.tex",
+        "from": 75,
+        "to": 148,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "intro.tex",
+        "from": 75,
+        "to": 148,
+        "kind": "sentence",
+        "text": "A greenhouse has many zones, and each zone wants its own amount of water."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14566600000034668
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 185.6,
+        "y": 562.7,
+        "expected": {
+          "file": "intro.tex",
+          "from": 149,
+          "to": 217,
+          "kind": "prose"
+        },
+        "clicked": "Growers set a timetable"
+      },
+      "expected": {
+        "file": "intro.tex",
+        "from": 149,
+        "to": 217,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "intro.tex",
+        "from": 149,
+        "to": 217,
+        "kind": "sentence",
+        "text": "Growers set a timetable once and rarely change it \\autocite{lund21}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14824999999837019
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 317,
+        "y": 562.7,
+        "expected": {
+          "file": "intro.tex",
+          "from": 149,
+          "to": 217,
+          "kind": "prose"
+        },
+        "clicked": "rarely change it"
+      },
+      "expected": {
+        "file": "intro.tex",
+        "from": 149,
+        "to": 217,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "intro.tex",
+        "from": 149,
+        "to": 217,
+        "kind": "sentence",
+        "text": "Growers set a timetable once and rarely change it \\autocite{lund21}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14479199999914272
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 206,
+        "y": 507.9,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 71,
+          "to": 114,
+          "kind": "prose"
+        },
+        "clicked": "be the soil moisture"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 71,
+        "to": 114,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 71,
+        "to": 114,
+        "kind": "sentence",
+        "text": "Let $s_i$ be the soil moisture in zone $i$."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14233299999978044
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 166.6,
+        "y": 409.3,
+        "expected": {
+          "file": "sections/experiments.tex",
+          "from": 22,
+          "to": 103,
+          "kind": "prose"
+        },
+        "clicked": "We ran the rule"
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "from": 22,
+        "to": 103,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/experiments.tex",
+        "from": 22,
+        "to": 103,
+        "kind": "sentence",
+        "text": "We ran the rule in four houses for one season and compared it with the\ntimetable."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14725000000180444
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 407.9,
+        "y": 409.3,
+        "expected": {
+          "file": "sections/experiments.tex",
+          "from": 22,
+          "to": 103,
+          "kind": "prose"
+        },
+        "clicked": "compared it with the timetable"
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "from": 22,
+        "to": 103,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/experiments.tex",
+        "from": 22,
+        "to": 103,
+        "kind": "sentence",
+        "text": "We ran the rule in four houses for one season and compared it with the\ntimetable."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14591699999800767
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 164.1,
+        "y": 397.4,
+        "expected": {
+          "file": "sections/experiments.tex",
+          "from": 104,
+          "to": 194,
+          "kind": "prose"
+        },
+        "clicked": "Water use fell"
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "from": 104,
+        "to": 194,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/experiments.tex",
+        "from": 104,
+        "to": 194,
+        "kind": "sentence",
+        "text": "Water use fell in every house; \\textcite{lund21} report similar\nnumbers for a larger site."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.18845800000053714
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 416.3,
+        "y": 397.4,
+        "expected": {
+          "file": "sections/experiments.tex",
+          "from": 104,
+          "to": 194,
+          "kind": "prose"
+        },
+        "clicked": "similar numbers for a larger"
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "from": 104,
+        "to": 194,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/experiments.tex",
+        "from": 104,
+        "to": 194,
+        "kind": "sentence",
+        "text": "Water use fell in every house; \\textcite{lund21} report similar\nnumbers for a larger site."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14345800000228337
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 332.7,
+        "y": 688.3,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 21,
+          "to": 87,
+          "kind": "prose"
+        },
+        "clicked": "a fixed timetable wastes water"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 21,
+        "to": 87,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 21,
+        "to": 87,
+        "kind": "sentence",
+        "text": "As \\textcite{verhoeven19} observe, a fixed timetable wastes water."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.08504200000243145
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 284.3,
+        "y": 676.3,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 88,
+          "to": 216,
+          "kind": "prose"
+        },
+        "clicked": "do better, and the gain grows"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 88,
+        "to": 216,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 88,
+        "to": 216,
+        "kind": "sentence",
+        "text": "Adaptive\nschedules \\autocite{lund21} do better, and the gain grows with the size of the\nhouse \\autocite[chapter~4]{verhoeven19}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.08687500000087311
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 417.7,
+        "y": 676.3,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 88,
+          "to": 216,
+          "kind": "prose"
+        },
+        "clicked": "with the size of the house"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 88,
+        "to": 216,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 88,
+        "to": 216,
+        "kind": "sentence",
+        "text": "Adaptive\nschedules \\autocite{lund21} do better, and the gain grows with the size of the\nhouse \\autocite[chapter~4]{verhoeven19}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.08283400000073016
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 154,
+        "y": 507.9,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 75,
+          "to": 80,
+          "kind": "math-inline"
+        },
+        "clicked": "s"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 75,
+        "to": 80,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 75,
+        "to": 80,
+        "kind": "math",
+        "text": "$s_i$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1412499999969441
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 157.7,
+        "y": 505.5,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 75,
+          "to": 80,
+          "kind": "math-inline"
+        },
+        "clicked": "i"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 75,
+        "to": 80,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 75,
+        "to": 80,
+        "kind": "math",
+        "text": "$s_i$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.13945799999783048
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 288.5,
+        "y": 507.9,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 110,
+          "to": 113,
+          "kind": "math-inline"
+        },
+        "clicked": "i"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 110,
+        "to": 113,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 110,
+        "to": 113,
+        "kind": "math",
+        "text": "$i$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1344169999974838
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 164.9,
+        "y": 464.1,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 194,
+          "to": 204,
+          "kind": "math-inline"
+        },
+        "clicked": "θ"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 194,
+        "to": 204,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/model.tex",
+        "line": 8
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.12524999999732245
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 252,
+        "y": 464.1,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 223,
+          "to": 231,
+          "kind": "math-inline"
+        },
+        "clicked": "δ"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 223,
+        "to": 231,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 223,
+        "to": 231,
+        "kind": "math",
+        "text": "$\\delta$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.12766699999701814
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 283.7,
+        "y": 486,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 129,
+          "to": 187,
+          "kind": "math-display"
+        },
+        "clicked": "s"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 129,
+        "to": 187,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 129,
+        "to": 187,
+        "kind": "display",
+        "text": "\\begin{equation}\n  s_i < \\theta_i - \\delta,\n\\end{equation}"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.13366700000187848
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 299.7,
+        "y": 486,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 129,
+          "to": 187,
+          "kind": "math-display"
+        },
+        "clicked": "< θ"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 129,
+        "to": 187,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 129,
+        "to": 187,
+        "kind": "display",
+        "text": "\\begin{equation}\n  s_i < \\theta_i - \\delta,\n\\end{equation}"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.14041700000234414
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 326.3,
+        "y": 486,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 129,
+          "to": 187,
+          "kind": "math-display"
+        },
+        "clicked": "δ,"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 129,
+        "to": 187,
+        "kind": "display"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/model.tex",
+        "line": 7
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.13249999999970896
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 380.4,
+        "y": 562.7,
+        "expected": {
+          "file": "intro.tex",
+          "from": 199,
+          "to": 216,
+          "kind": "cite"
+        },
+        "clicked": "(Lund 2021)"
+      },
+      "expected": {
+        "file": "intro.tex",
+        "from": 199,
+        "to": 216,
+        "kind": "cite"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "intro.tex",
+        "line": 5
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.1354170000013255
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 294.1,
+        "y": 397.4,
+        "expected": {
+          "file": "sections/experiments.tex",
+          "from": 135,
+          "to": 152,
+          "kind": "cite"
+        },
+        "clicked": "Lund (2021)"
+      },
+      "expected": {
+        "file": "sections/experiments.tex",
+        "from": 135,
+        "to": 152,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "sections/experiments.tex",
+        "from": 135,
+        "to": 152,
+        "kind": "cite",
+        "text": "\\textcite{lund21}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.13879200000155834
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 186.9,
+        "y": 688.3,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 24,
+          "to": 46,
+          "kind": "cite"
+        },
+        "clicked": "Verhoeven (2019)"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 24,
+        "to": 46,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 24,
+        "to": 46,
+        "kind": "cite",
+        "text": "\\textcite{verhoeven19}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.07683299999916926
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 183,
+        "y": 676.3,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 107,
+          "to": 124,
+          "kind": "cite"
+        },
+        "clicked": "(Lund 2021)"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 107,
+        "to": 124,
+        "kind": "cite"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/discussion.tex",
+        "line": 3
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.08104199999797856
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 194.7,
+        "y": 664.4,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 182,
+          "to": 215,
+          "kind": "cite"
+        },
+        "clicked": "(Verhoeven 2019, chapter 4)"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 182,
+        "to": 215,
+        "kind": "cite"
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/discussion.tex",
+        "line": 4
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.07433399999717949
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 202.4,
+        "y": 597.8,
+        "expected": {
+          "file": "intro.tex",
+          "from": 52,
+          "to": 74,
+          "kind": "heading"
+        },
+        "clicked": "Introduction"
+      },
+      "expected": {
+        "file": "intro.tex",
+        "from": 52,
+        "to": 74,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "intro.tex",
+        "from": 61,
+        "to": 73,
+        "kind": "heading",
+        "text": "Introduction"
+      },
+      "kind": "heading",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.15245800000047893
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 180.3,
+        "y": 531.1,
+        "expected": {
+          "file": "sections/model.tex",
+          "from": 55,
+          "to": 70,
+          "kind": "heading"
+        },
+        "clicked": "Model"
+      },
+      "expected": {
+        "file": "sections/model.tex",
+        "from": 55,
+        "to": 70,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "sections/model.tex",
+        "from": 64,
+        "to": 69,
+        "kind": "heading",
+        "text": "Model"
+      },
+      "kind": "heading",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.13795799999934388
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 2,
+        "x": 194.8,
+        "y": 711.4,
+        "expected": {
+          "file": "sections/discussion.tex",
+          "from": 0,
+          "to": 20,
+          "kind": "heading"
+        },
+        "clicked": "Discussion"
+      },
+      "expected": {
+        "file": "sections/discussion.tex",
+        "from": 0,
+        "to": 20,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "sections/discussion.tex",
+        "from": 9,
+        "to": 19,
+        "kind": "heading",
+        "text": "Discussion"
+      },
+      "kind": "heading",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.07741700000042329
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 305.6,
+        "y": 142.2,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "1",
+        "why": "page number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 26
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1717079999980342
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 471.1,
+        "y": 486,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "(1)",
+        "why": "generated equation number (1)"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/model.tex",
+        "line": 7
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.13562500000261934
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 1,
+        "x": 137.8,
+        "y": 531.1,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "2",
+        "why": "generated section number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/model.tex",
+        "line": 3
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.13066600000092876
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 3,
+        "x": 171.5,
+        "y": 711.4,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "References",
+        "why": "generated References heading"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 29
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.11600000000180444
+    },
+    {
+      "point": {
+        "paper": "real-biblatex-subfiles",
+        "page": 3,
+        "x": 267.2,
+        "y": 688.3,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Lund, Katrine (2021). “Adaptive watering in glasshouses”. In:",
+        "why": "bibliography entry"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 29
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.10633400000006077
+    }
+  ],
+  "layoutDiff": {
+    "identical": true,
+    "differences": []
+  },
+  "counts": {
+    "math": {
+      "total": 9,
+      "correct": 7,
+      "wrong": 0,
+      "refused": 2,
+      "correctRate": 0.7777777777777778,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.45258896910698887,
+        "upper": 0.9367748928821533
+      },
+      "exact": {
+        "total": 9,
+        "correct": 7,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.7777777777777778,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.45258896910698887,
+          "upper": 0.9367748928821533
+        }
+      },
+      "samePiece": {
+        "total": 9,
+        "correct": 7,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.7777777777777778,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.45258896910698887,
+          "upper": 0.9367748928821533
+        }
+      }
+    },
+    "display": {
+      "total": 4,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 2,
+      "correctRate": 0.5,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.15003898915214947,
+        "upper": 0.8499610108478506
+      },
+      "exact": {
+        "total": 4,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.5,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.15003898915214947,
+          "upper": 0.8499610108478506
+        }
+      },
+      "samePiece": {
+        "total": 4,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.5,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.15003898915214947,
+          "upper": 0.8499610108478506
+        }
+      }
+    },
+    "cite": {
+      "total": 10,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 8,
+      "correctRate": 0.2,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.05668215145437519,
+        "upper": 0.5098375284633583
+      },
+      "exact": {
+        "total": 10,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 8,
+        "correctRate": 0.2,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.05668215145437519,
+          "upper": 0.5098375284633583
+        }
+      },
+      "samePiece": {
+        "total": 10,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 8,
+        "correctRate": 0.2,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.05668215145437519,
+          "upper": 0.5098375284633583
+        }
+      }
+    },
+    "ref": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "heading": {
+      "total": 8,
+      "correct": 0,
+      "wrong": 4,
+      "refused": 4,
+      "correctRate": 0,
+      "wrongRate": 0.5,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.32440756488388023
+      },
+      "exact": {
+        "total": 8,
+        "correct": 0,
+        "wrong": 4,
+        "refused": 4,
+        "correctRate": 0,
+        "wrongRate": 0.5,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.32440756488388023
+        }
+      },
+      "samePiece": {
+        "total": 8,
+        "correct": 3,
+        "wrong": 1,
+        "refused": 4,
+        "correctRate": 0.375,
+        "wrongRate": 0.125,
+        "wilson95": {
+          "lower": 0.13684428582359742,
+          "upper": 0.6942576053973727
+        }
+      }
+    },
+    "caption": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "sentence": {
+      "total": 23,
+      "correct": 13,
+      "wrong": 10,
+      "refused": 0,
+      "correctRate": 0.5652173913043478,
+      "wrongRate": 0.43478260869565216,
+      "wilson95": {
+        "lower": 0.3681137508501646,
+        "upper": 0.743653646743258
+      },
+      "exact": {
+        "total": 23,
+        "correct": 13,
+        "wrong": 10,
+        "refused": 0,
+        "correctRate": 0.5652173913043478,
+        "wrongRate": 0.43478260869565216,
+        "wilson95": {
+          "lower": 0.3681137508501646,
+          "upper": 0.743653646743258
+        }
+      },
+      "samePiece": {
+        "total": 23,
+        "correct": 13,
+        "wrong": 10,
+        "refused": 0,
+        "correctRate": 0.5652173913043478,
+        "wrongRate": 0.43478260869565216,
+        "wilson95": {
+          "lower": 0.3681137508501646,
+          "upper": 0.743653646743258
+        }
+      }
+    },
+    "refusal": {
+      "total": 5,
+      "correct": 5,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.5655175352168251,
+        "upper": 1
+      },
+      "exact": {
+        "total": 5,
+        "correct": 5,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5655175352168251,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 5,
+        "correct": 5,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5655175352168251,
+          "upper": 1
+        }
+      }
+    }
+  },
+  "markerCounts": {
+    "math": {
+      "total": 4,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 1,
+      "correctRate": 0.75,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.30064184258240184,
+        "upper": 0.9544127391902995
+      },
+      "exact": {
+        "total": 4,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.75,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.30064184258240184,
+          "upper": 0.9544127391902995
+        }
+      },
+      "samePiece": {
+        "total": 4,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.75,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.30064184258240184,
+          "upper": 0.9544127391902995
+        }
+      }
+    },
+    "display": {
+      "total": 1,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 1,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.7934506856227626
+      },
+      "exact": {
+        "total": 1,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.7934506856227626
+        }
+      },
+      "samePiece": {
+        "total": 1,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.7934506856227626
+        }
+      }
+    },
+    "cite": {
+      "total": 5,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 5,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.43448246478317476
+      },
+      "exact": {
+        "total": 5,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 5,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      },
+      "samePiece": {
+        "total": 5,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 5,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      }
+    },
+    "ref": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "heading": {
+      "total": 5,
+      "correct": 0,
+      "wrong": 1,
+      "refused": 4,
+      "correctRate": 0,
+      "wrongRate": 0.2,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.43448246478317476
+      },
+      "exact": {
+        "total": 5,
+        "correct": 0,
+        "wrong": 1,
+        "refused": 4,
+        "correctRate": 0,
+        "wrongRate": 0.2,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      },
+      "samePiece": {
+        "total": 5,
+        "correct": 0,
+        "wrong": 1,
+        "refused": 4,
+        "correctRate": 0,
+        "wrongRate": 0.2,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      }
+    },
+    "caption": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "sentence": {
+      "total": 11,
+      "correct": 1,
+      "wrong": 10,
+      "refused": 0,
+      "correctRate": 0.09090909090909091,
+      "wrongRate": 0.9090909090909091,
+      "wilson95": {
+        "lower": 0.016232172885884855,
+        "upper": 0.37735843645159567
+      },
+      "exact": {
+        "total": 11,
+        "correct": 1,
+        "wrong": 10,
+        "refused": 0,
+        "correctRate": 0.09090909090909091,
+        "wrongRate": 0.9090909090909091,
+        "wilson95": {
+          "lower": 0.016232172885884855,
+          "upper": 0.37735843645159567
+        }
+      },
+      "samePiece": {
+        "total": 11,
+        "correct": 1,
+        "wrong": 10,
+        "refused": 0,
+        "correctRate": 0.09090909090909091,
+        "wrongRate": 0.9090909090909091,
+        "wilson95": {
+          "lower": 0.016232172885884855,
+          "upper": 0.37735843645159567
+        }
+      }
+    },
+    "refusal": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    }
+  },
+  "labelCounts": {
+    "math": {
+      "total": 5,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 1,
+      "correctRate": 0.8,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.37553462976252533,
+        "upper": 0.9637758913675698
+      },
+      "exact": {
+        "total": 5,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.8,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.37553462976252533,
+          "upper": 0.9637758913675698
+        }
+      },
+      "samePiece": {
+        "total": 5,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.8,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.37553462976252533,
+          "upper": 0.9637758913675698
+        }
+      }
+    },
+    "display": {
+      "total": 3,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 1,
+      "correctRate": 0.6666666666666666,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.2076596008020477,
+        "upper": 0.9385080552796037
+      },
+      "exact": {
+        "total": 3,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.6666666666666666,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.2076596008020477,
+          "upper": 0.9385080552796037
+        }
+      },
+      "samePiece": {
+        "total": 3,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.6666666666666666,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.2076596008020477,
+          "upper": 0.9385080552796037
+        }
+      }
+    },
+    "cite": {
+      "total": 5,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 3,
+      "correctRate": 0.4,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.11762077423264783,
+        "upper": 0.769275718723987
+      },
+      "exact": {
+        "total": 5,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 3,
+        "correctRate": 0.4,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.11762077423264783,
+          "upper": 0.769275718723987
+        }
+      },
+      "samePiece": {
+        "total": 5,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 3,
+        "correctRate": 0.4,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.11762077423264783,
+          "upper": 0.769275718723987
+        }
+      }
+    },
+    "ref": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "heading": {
+      "total": 3,
+      "correct": 0,
+      "wrong": 3,
+      "refused": 0,
+      "correctRate": 0,
+      "wrongRate": 1,
+      "wilson95": {
+        "lower": 5.551115123125783e-17,
+        "upper": 0.5614970317550454
+      },
+      "exact": {
+        "total": 3,
+        "correct": 0,
+        "wrong": 3,
+        "refused": 0,
+        "correctRate": 0,
+        "wrongRate": 1,
+        "wilson95": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "samePiece": {
+        "total": 3,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        }
+      }
+    },
+    "caption": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "sentence": {
+      "total": 12,
+      "correct": 12,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.7575059933447592,
+        "upper": 1
+      },
+      "exact": {
+        "total": 12,
+        "correct": 12,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.7575059933447592,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 12,
+        "correct": 12,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.7575059933447592,
+          "upper": 1
+        }
+      }
+    },
+    "refusal": {
+      "total": 5,
+      "correct": 5,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.5655175352168251,
+        "upper": 1
+      },
+      "exact": {
+        "total": 5,
+        "correct": 5,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5655175352168251,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 5,
+        "correct": 5,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5655175352168251,
+          "upper": 1
+        }
+      }
+    }
+  }
+}

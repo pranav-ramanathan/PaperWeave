@@ -1,0 +1,97 @@
+
+ RUN  v5.1.0 /Users/pranavr/Developer/Projects/PaperWeave
+
+ ❯ packages/latex/src/resolve.sandbox.test.ts (1 test | 1 failed) 36ms
+   × first 20 independent article-basic clicks produce no wrong answers 36ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/latex/src/resolve.sandbox.test.ts > first 20 independent article-basic clicks produce no wrong answers
+AssertionError: [
+  {
+    "point": {
+      "paper": "article-basic",
+      "page": 1,
+      "x": 286.6,
+      "y": 475.7,
+      "expected": {
+        "file": "main.tex",
+        "from": 613,
+        "to": 733,
+        "kind": "sentence"
+      },
+      "clicked": "central transform server"
+    },
+    "actual": {
+      "file": "main.tex",
+      "kind": "sentence",
+      "from": 613,
+      "to": 839
+    }
+  },
+  {
+    "point": {
+      "paper": "article-basic",
+      "page": 1,
+      "x": 449.3,
+      "y": 475.7,
+      "expected": {
+        "file": "main.tex",
+        "from": 613,
+        "to": 733,
+        "kind": "sentence"
+      },
+      "clicked": "replicated data"
+    },
+    "actual": {
+      "file": "main.tex",
+      "kind": "sentence",
+      "from": 613,
+      "to": 839
+    }
+  },
+  {
+    "point": {
+      "paper": "article-basic",
+      "page": 1,
+      "x": 376.4,
+      "y": 462.2,
+      "expected": {
+        "file": "main.tex",
+        "from": 763,
+        "to": 839,
+        "kind": "sentence"
+      },
+      "clicked": "and describe it in"
+    },
+    "actual": {
+      "file": "main.tex",
+      "kind": "sentence",
+      "from": 613,
+      "to": 839
+    }
+  }
+]: expected [ { point: { …(6) }, …(1) }, …(2) ] to have a length of +0 but got 3
+
+- Expected
++ Received
+
+- 0
++ 3
+
+ ❯ packages/latex/src/resolve.sandbox.test.ts:17:49
+     15|     if (!['file', 'kind', 'from', 'to'].every(k => got[k] === point.ex…
+     16|   }
+     17|   expect(wrong, JSON.stringify(wrong, null, 2)).toHaveLength(0);
+       |                                                 ^
+     18| });
+     19|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  11:58:36
+   Duration  139ms (tests 59%, import 23%, transform 14%, worker 3%)
+

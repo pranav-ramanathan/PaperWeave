@@ -1,0 +1,19 @@
+% Appendix piece for the level analysis of Section 7 in AUC (the main text reports TPR at 10% FPR).
+% Input by sections/appendix.tex after the "Data Quality" subsection.
+% Assets (scripts/gen_scale_assets.py): figures/Fig13.pdf, tables/t_app-scale-auc.tex.
+
+\subsection{Fixed-Level Analysis}
+\label{app:scale-auc}
+
+Section~\ref{sec:anatomy} scores each release with \method at one fixed numeric level and reports the TPR at 10\% FPR; Table~\ref{tab:scale} gives the values behind Figure~\ref{fig:scale}. Here the same fixed-level scores are evaluated by AUC (Table~\ref{tab:app-scale-auc}, Figure~\ref{fig:app-scale-auc}). Averaged over the nine generators the AUC is 0.626 at the equality level, 0.663 at radius 0.1 and 0.683 at radius 0.5, against 0.687 for \method. The gain from tolerance is between $+0.013$ (Llama-3.3-70B; [$+0.004$, $+0.022$]) and $+0.112$ (Gemma-4-31B) and is significant on all nine generators; it makes up 24 to 41\% of the above-chance AUC on the eight other than Llama-3.3-70B, and 7\% on Llama-3.3-70B. The best level has radius 0.5 for five generators, 0.2 for Llama-3.3-70B and gpt-oss-120b, and 1 for GPT-4o-mini and TabPFN-v2. By radius 0.01 the AUC has gained 14\% of its rise from the equality level to radius 0.5 (0.634 against 0.626 and 0.683).
+
+\input{tables/t_scale}
+\input{tables/t_app-scale-auc}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/Fig13.pdf}
+  \caption{As Figure~\ref{fig:scale}, in AUC: mean AUC of \method at one fixed numeric level (left), and above-chance AUC split into the equality-level signal and the gain from tolerance up to radius 0.5 (right).}
+  \Description{Left, one curve per generator of AUC against the radius of the level, flat at small radii, rising from about 0.02 and peaking near 0.5. Right, horizontal bars per generator split into an equality-level part and a part added by tolerance.}
+  \label{fig:app-scale-auc}
+\end{figure*}

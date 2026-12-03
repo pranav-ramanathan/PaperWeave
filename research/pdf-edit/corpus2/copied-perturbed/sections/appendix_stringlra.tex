@@ -1,0 +1,201 @@
+% Implementation appendix for Section 4 (sections/4_method_trie_v2.tex). \input it from sections/appendix.tex.
+
+\section{String-LRA: Implementation Details}
+\label{app:stringlra}
+
+This appendix gives the details needed to reimplement the score of
+Section~\ref{sec:method}.
+
+\paragraph{Surrogate release likelihoods.}
+In Eq.~\eqref{eq:candidate-release-alternative} the signal row has
+distribution
+$A_{\xs}(s)=|\mathcal L|^{-1}\sum_{\ell\in\mathcal L}
+\prod_c A_{c,\ell}(s_c\mid \xs)$, with
+$A_{c,\ell}(v\mid \xs)=(1-q_c)Q_c(v)+q_cQ_c(v\mid\mathcal N_{c,\ell}(\xs_c))$.
+Dividing by Eq.~\eqref{eq:null-release-likelihood} cancels all background-row
+factors and gives
+$P_1(S\mid \xs,R)/P_0(S\mid R)=N^{-1}\sum_j A_{\xs}(s_j)/Q(s_j)$, which is
+Eq.~\eqref{eq:release-lr}. For exact masses,
+$\mathbb E_{V\sim Q_c}[w_{c,\ell}(V;\xs)]=1$.
+The numeric estimates in Eq.~\eqref{eq:ball-mass} are smoothed counts for
+individual neighborhoods; they need not be the masses of one common
+probability distribution over all intervals. We therefore interpret the
+implemented statistic as a plug-in score, without asserting exact
+likelihood-ratio normalization or false-positive calibration for it.
+The surrogate also omits population dependencies between columns and
+between released rows.
+
+\paragraph{Column types and text smoothing.}
+A column is numeric when its values parse as real numbers and its reference
+values are nonconstant; otherwise it is text. Text models preserve raw
+strings and append an end-of-string symbol. For prefix $p$, let $n(p)$ be
+its reference count, $n(pa)$ the count of next character $a$, and $t(p)$ the
+number of distinct observed next characters. The base distribution $B_c$ is
+the add-one-smoothed distribution of the characters of the reference column,
+over an alphabet of its observed characters, the end-of-string symbol, the
+digits and the characters `\texttt{.}', `\texttt{-}' and `\texttt{e}'. We use
+\begin{equation}
+Q_c(a\mid p)=
+\begin{cases}
+\dfrac{n(pa)+t(p)B_c(a)}{n(p)+t(p)},&n(p)>0,\\[5pt]
+B_c(a),&n(p)=0.
+\end{cases}
+\label{eq:witten-bell}
+\end{equation}
+The complete-string mass is the product of these conditionals, including
+the end-of-string symbol.
+
+\paragraph{Numeric precision and levels.}
+The digit trie aligns reference values at the decimal point. Its precision
+$D_c$ is the largest number of decimal places of a reference value, capped
+at 10. Place $p$ has unit $10^{-p}$; a node at that place contains the values
+$v$ with the same $\lfloor 10^{p}v\rfloor$, that is, the values that agree
+through place $p$. The anchor $a_c$ is the coarsest place at which no node
+contains at least half the reference values; if no place qualifies,
+$a_c=D_c$. Define
+\begin{equation}
+\mathcal L=
+\bigl(\{-1,0,\ldots,5\}\times\{1,2,5\}\bigr)
+\cup\{\ell_=\}.
+\label{eq:levels}
+\end{equation}
+At level $\ell=(o,j)$, column $c$ uses place $p=a_c+o$ and radius
+$r_{c,\ell}=j\,10^{D_c-p}$ in Eq.~\eqref{eq:numeric-ball}.
+At $\ell_=$ it uses $r_{c,\ell}=0$, testing equality after fixed-point
+conversion. If $p$ is coarser than the place at which all reference values
+share a node, the neighborhood is the whole line and its multiplier is 1.
+If $p>D_c$, the neighborhood uses radius zero. A numeric cell whose target
+or released value cannot be parsed, or exceeds $4\times10^{17}$ in magnitude
+after fixed-point conversion, is scored as a miss; such reference values are
+left out of $R_c$.
+For example, at $D_c=3$, target $0.385$, and one step at the hundredths
+place, the neighborhood extends from $0.375$ to $0.395$ on the fixed-point
+grid and includes released value $0.39$.
+
+\paragraph{Exact-match ablation.}
+Fitting character models to every column and removing the level mixture
+gives
+\begin{equation}
+w_{\mathrm{exact}}(s;\xs)=\prod_{c=1}^{d}
+\left[\varepsilon+(1-\varepsilon)
+\frac{\mathbf 1\{s_c=\xs_c\}}{Q_c(\xs_c)}\right].
+\label{eq:exact-row-ratio}
+\end{equation}
+Its release score is
+$L_{\mathrm{exact}}(\xs;S,R)=\log_2[N^{-1}\sum_j w_{\mathrm{exact}}(s_j;\xs)]$.
+A numeric formatting difference or a one-digit change is a mismatch.
+
+\paragraph{Largest-term ablation.}
+For either row score,
+\begin{equation}
+\begin{aligned}
+\widetilde L(\xs;S,R)&=\max_j\log_2 w(s_j;\xs)-\log_2 N\\
+&\leq\log_2\!\left[\frac{1}{N}\sum_j w(s_j;\xs)\right].
+\end{aligned}
+\label{eq:max-approximation}
+\end{equation}
+This lower bound is close to the full score when one row dominates the sum.
+In implementation the same inequality holds with the plug-in row scores.
+
+\paragraph{Further variants.}
+Table~\ref{tab:app-ablation-gen} reports two more variants of the numeric
+cells, both at $q_c=0.5$. \emph{Equality level only} restricts $\mathcal L$
+to $\ell_=$: a numeric cell counts only when it equals the target's value at
+the column's precision, with the count-based mass of
+Eq.~\eqref{eq:ball-mass}. \emph{One level per cell} averages over the levels
+separately in each numeric column,
+$\prod_{c}|\mathcal L_c|^{-1}\sum_{\ell\in\mathcal L_c}w_{c,\ell}(s_c;\xs)$,
+where $\mathcal L_c$ holds the radii of one, two and five units at every
+place of the column's digit trie, together with radius zero. It drops the
+assumption of one perturbation scale per row.
+
+\paragraph{Cost.}
+Let $\lambda$ bound the length of a cell string. Each column model is fitted
+once to the reference sample and reused for every target. The character trie
+of a column is built by sorting its reference strings,
+$O(|R|\lambda\log|R|)$, and storing their shared prefixes, $O(|R|\lambda^2)$.
+The digit trie is built by converting the values to fixed point,
+$O(|R|\lambda)$, sorting them, $O(|R|\log|R|)$, and counting the nodes at each
+of at most 18 places to find the anchor, $O(|R|\log|R|)$ per place. For one
+target, a text cell costs one trie lookup, $O(\lambda^2)$ with hashed
+prefixes, and a numeric cell
+two binary searches in the sorted reference column per level,
+$O(|\mathcal L|\log|R|)$. Comparing the target with a released row costs
+$O(\lambda)$ per text cell and $O(|\mathcal L|)$ per numeric cell, and
+combining the cells over the levels costs $O(d|\mathcal L|)$ per row. With
+$\lambda$ treated as a constant these bounds give Eq.~\eqref{eq:cost}.
+
+\subsection{Worked Example of Figure~\ref{fig:trie}}
+\label{app:trie-example}
+
+\paragraph{Setup.}
+The example has a single numeric column, so we drop the column index $c$.
+Values are six-digit integers ($D=0$, so $\iota(v)=v$). The reference sample
+$R$ holds $|R|=1000$ integers drawn from a log-normal distribution with
+median $140{,}000$ and log-scale standard deviation $0.5$; we replaced one
+draw with \texttt{123462} so that the example contains a neighbor across a
+digit boundary. The target $\xs=\texttt{123456}$ does not occur in $R$, the
+release is
+$S=(\texttt{123455},\allowbreak\texttt{187203},\allowbreak\texttt{064310},\allowbreak\texttt{251880})$, and
+$q=0.5$. For readability the example uses seven levels, radius zero and one
+unit at each decimal place from $10^0$ to $10^5$, in place of the 22 levels
+and the column anchor of Section~\ref{sec:population}.
+
+\paragraph{Neighborhoods and per-level ratios.}
+Along the path of $\xs$, the nodes of the digit trie hold $1000$ (root),
+$546$ (\texttt{1}), $75$ (\texttt{12}), $6$ (\texttt{123}) and $2$
+(\texttt{1234}) reference values, and no reference value begins with
+\texttt{12345}. The neighborhood at level $\ell$ is the interval
+$[\xs-r_\ell,\ \xs+r_\ell]$ (Eq.~\eqref{eq:numeric-ball}), which is not a
+node of the trie: at $r_\ell=10^3$ it contains the $6$ values under
+\texttt{123} together with $2$ under \texttt{122} and $6$ under
+\texttt{124}, and at $r_\ell=10$ it contains only \texttt{123462}.
+Table~\ref{tab:trie-example} lists the number $k_\ell$ of reference values
+in each neighborhood, its mass $\widehat m_\ell=(1+k_\ell)/(1+|R|)$
+(Eq.~\eqref{eq:ball-mass}) and the ratio $w_\ell(s_1;\xs)$ of the first
+released row (Eq.~\eqref{eq:cell-ratio}). Since $|s_1-\xs|=1$, the row $s_1$
+lies in every neighborhood with $r_\ell\ge 1$, where
+$w_\ell=\tfrac12+\tfrac12\,\widehat m_\ell^{-1}$, and it misses at
+$r_\ell=0$, where $w_\ell=\tfrac12$. The evidence grows as the neighborhood
+narrows, up to $w_\ell=501$ ($8.97$ bits) at the smoothing floor
+$\widehat m_\ell=1/(1+|R|)$.
+
+\begin{table}[t]
+  \centering
+  \caption{Per-level computation for $s_1=\texttt{123455}$ and
+  $\xs=\texttt{123456}$ in Figure~\ref{fig:trie}, with $|R|=1000$ and
+  $q=0.5$.}
+  \label{tab:trie-example}
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}rlrrcrr@{}}
+    \toprule
+    $r_\ell$ & $\mathcal N_\ell(\xs)$ & $k_\ell$ & $\widehat m_\ell$ &
+    $s_1\in\mathcal N_\ell$ & $w_\ell$ & $\log_2 w_\ell$\\
+    \midrule
+    $10^5$ & $[23456,\,223456]$  & 856 & $857/1001$ & yes &   1.084 &  0.12\\
+    $10^4$ & $[113456,\,133456]$ & 140 & $141/1001$ & yes &   4.050 &  2.02\\
+    $10^3$ & $[122456,\,124456]$ &  14 &  $15/1001$ & yes &  33.87  &  5.08\\
+    $10^2$ & $[123356,\,123556]$ &   3 &   $4/1001$ & yes & 125.6   &  6.97\\
+    $10$   & $[123446,\,123466]$ &   1 &   $2/1001$ & yes & 250.8   &  7.97\\
+    $1$    & $[123455,\,123457]$ &   0 &   $1/1001$ & yes & 501.0   &  8.97\\
+    $0$    & $\{123456\}$        &   0 &   $1/1001$ & no  &   0.500 & $-1.00$\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Aggregation.}
+Averaging over the levels (Eq.~\eqref{eq:approx-row-ratio}) gives
+$w(s_1;\xs)=\tfrac17\sum_{\ell}w_\ell=130.98$, or $7.03$ bits; the score
+averages $w_\ell$ and not its logarithm. The rows $s_2$ and $s_3$ lie within
+$10^5$ of the target, so they match only at the coarsest level and receive
+$w=(1.084+6\cdot\tfrac12)/7=0.583$. The row $s_4$ matches no level and
+receives $w=\tfrac12$. By Eqs.~\eqref{eq:release-lr}
+and~\eqref{eq:release-log-lr},
+\begin{gather*}
+  \widehat\Lambda(\xs;S,R)=\tfrac14\,(130.98+0.58+0.58+0.50)=33.16,\\
+  L(\xs;S,R)=\log_2\widehat\Lambda(\xs;S,R)=5.05\ \text{bits}.
+\end{gather*}
+The average over rows discounts the single near-copy by about $\log_2 N=2$
+bits. If $s_1$ were replaced by a row that matches no level, the score would
+fall to $\widehat\Lambda=0.542$, that is, $L=-0.88$ bits.

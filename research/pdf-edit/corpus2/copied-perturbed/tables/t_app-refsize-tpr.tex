@@ -1,0 +1,19 @@
+\begin{table*}[t]
+\caption{TPR at 10\% FPR by reference size $|R|$ (same panel).}
+\label{tab:app-refsize-tpr}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Method & 16 & 32 & 64 & 128 & 256 & 512 & 1024 & 2048 & full \\
+\midrule
+\textsc{String-LRA} & 0.269 & 0.312 & 0.332 & 0.343 & 0.348 & 0.349 & 0.349 & 0.352 & 0.351 \\
+DCR & 0.306 & 0.309 & 0.310 & 0.308 & 0.309 & 0.310 & 0.310 & 0.310 & 0.310 \\
+DCR-diff & 0.275 & 0.285 & 0.297 & 0.308 & 0.315 & 0.312 & 0.309 & 0.311 & 0.311 \\
+Gen-LRA & 0.178 & 0.220 & 0.262 & 0.276 & 0.291 & 0.295 & 0.299 & 0.299 & 0.298 \\
+DOMIAS & 0.190 & 0.229 & 0.248 & 0.266 & 0.272 & 0.280 & 0.276 & 0.276 & 0.277 \\
+Classifier & 0.240 & 0.266 & 0.296 & 0.307 & 0.318 & 0.314 & 0.310 & 0.299 & 0.270 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}

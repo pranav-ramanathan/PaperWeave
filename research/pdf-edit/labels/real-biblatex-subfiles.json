@@ -1,0 +1,435 @@
+{
+ "paper": "real-biblatex-subfiles",
+ "root": "fixtures/real-biblatex-subfiles/main.tex",
+ "pdfBuild": "paperweave-tex latexmk -pdf -interaction=nonstopmode main.tex",
+ "coordinates": "PDF points, origin bottom-left, 1-based page; offsets are UTF-8 byte offsets [from,to) into expected.file (path relative to the paper dir)",
+ "counts": {
+  "prose": 12,
+  "math-inline": 5,
+  "math-display": 3,
+  "cite": 5,
+  "heading": 3,
+  "refused": 5
+ },
+ "points": [
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 186.1,
+   "y": 574.6,
+   "expected": {
+    "file": "intro.tex",
+    "from": 75,
+    "to": 148,
+    "kind": "prose"
+   },
+   "clicked": "A greenhouse has many"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 327.4,
+   "y": 574.6,
+   "expected": {
+    "file": "intro.tex",
+    "from": 75,
+    "to": 148,
+    "kind": "prose"
+   },
+   "clicked": "each zone wants"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 185.6,
+   "y": 562.7,
+   "expected": {
+    "file": "intro.tex",
+    "from": 149,
+    "to": 217,
+    "kind": "prose"
+   },
+   "clicked": "Growers set a timetable"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 317,
+   "y": 562.7,
+   "expected": {
+    "file": "intro.tex",
+    "from": 149,
+    "to": 217,
+    "kind": "prose"
+   },
+   "clicked": "rarely change it"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 206,
+   "y": 507.9,
+   "expected": {
+    "file": "sections/model.tex",
+    "from": 71,
+    "to": 114,
+    "kind": "prose"
+   },
+   "clicked": "be the soil moisture"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 166.6,
+   "y": 409.3,
+   "expected": {
+    "file": "sections/experiments.tex",
+    "from": 22,
+    "to": 103,
+    "kind": "prose"
+   },
+   "clicked": "We ran the rule"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 407.9,
+   "y": 409.3,
+   "expected": {
+    "file": "sections/experiments.tex",
+    "from": 22,
+    "to": 103,
+    "kind": "prose"
+   },
+   "clicked": "compared it with the timetable"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 164.1,
+   "y": 397.4,
+   "expected": {
+    "file": "sections/experiments.tex",
+    "from": 104,
+    "to": 194,
+    "kind": "prose"
+   },
+   "clicked": "Water use fell"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 416.3,
+   "y": 397.4,
+   "expected": {
+    "file": "sections/experiments.tex",
+    "from": 104,
+    "to": 194,
+    "kind": "prose"
+   },
+   "clicked": "similar numbers for a larger"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 2,
+   "x": 332.7,
+   "y": 688.3,
+   "expected": {
+    "file": "sections/discussion.tex",
+    "from": 21,
+    "to": 87,
+    "kind": "prose"
+   },
+   "clicked": "a fixed timetable wastes water"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 2,
+   "x": 284.3,
+   "y": 676.3,
+   "expected": {
+    "file": "sections/discussion.tex",
+    "from": 88,
+    "to": 216,
+    "kind": "prose"
+   },
+   "clicked": "do better, and the gain grows"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 2,
+   "x": 417.7,
+   "y": 676.3,
+   "expected": {
+    "file": "sections/discussion.tex",
+    "from": 88,
+    "to": 216,
+    "kind": "prose"
+   },
+   "clicked": "with the size of the house"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 154,
+   "y": 507.9,
+   "expected": {
+    "file": "sections/model.tex",
+    "from": 75,
+    "to": 80,
+    "kind": "math-inline"
+   },
+   "clicked": "s"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 157.7,
+   "y": 505.5,
+   "expected": {
+    "file": "sections/model.tex",
+    "from": 75,
+    "to": 80,
+    "kind": "math-inline"
+   },
+   "clicked": "i"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 288.5,
+   "y": 507.9,
+   "expected": {
+    "file": "sections/model.tex",
+    "from": 110,
+    "to": 113,
+    "kind": "math-inline"
+   },
+   "clicked": "i"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 164.9,
+   "y": 464.1,
+   "expected": {
+    "file": "sections/model.tex",
+    "from": 194,
+    "to": 204,
+    "kind": "math-inline"
+   },
+   "clicked": "θ"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 252,
+   "y": 464.1,
+   "expected": {
+    "file": "sections/model.tex",
+    "from": 223,
+    "to": 231,
+    "kind": "math-inline"
+   },
+   "clicked": "δ"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 283.7,
+   "y": 486,
+   "expected": {
+    "file": "sections/model.tex",
+    "from": 129,
+    "to": 187,
+    "kind": "math-display"
+   },
+   "clicked": "s"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 299.7,
+   "y": 486,
+   "expected": {
+    "file": "sections/model.tex",
+    "from": 129,
+    "to": 187,
+    "kind": "math-display"
+   },
+   "clicked": "< θ"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 326.3,
+   "y": 486,
+   "expected": {
+    "file": "sections/model.tex",
+    "from": 129,
+    "to": 187,
+    "kind": "math-display"
+   },
+   "clicked": "δ,"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 380.4,
+   "y": 562.7,
+   "expected": {
+    "file": "intro.tex",
+    "from": 199,
+    "to": 216,
+    "kind": "cite"
+   },
+   "clicked": "(Lund 2021)"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 294.1,
+   "y": 397.4,
+   "expected": {
+    "file": "sections/experiments.tex",
+    "from": 135,
+    "to": 152,
+    "kind": "cite"
+   },
+   "clicked": "Lund (2021)"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 2,
+   "x": 186.9,
+   "y": 688.3,
+   "expected": {
+    "file": "sections/discussion.tex",
+    "from": 24,
+    "to": 46,
+    "kind": "cite"
+   },
+   "clicked": "Verhoeven (2019)"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 2,
+   "x": 183,
+   "y": 676.3,
+   "expected": {
+    "file": "sections/discussion.tex",
+    "from": 107,
+    "to": 124,
+    "kind": "cite"
+   },
+   "clicked": "(Lund 2021)"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 2,
+   "x": 194.7,
+   "y": 664.4,
+   "expected": {
+    "file": "sections/discussion.tex",
+    "from": 182,
+    "to": 215,
+    "kind": "cite"
+   },
+   "clicked": "(Verhoeven 2019, chapter 4)"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 202.4,
+   "y": 597.8,
+   "expected": {
+    "file": "intro.tex",
+    "from": 52,
+    "to": 74,
+    "kind": "heading"
+   },
+   "clicked": "Introduction"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 180.3,
+   "y": 531.1,
+   "expected": {
+    "file": "sections/model.tex",
+    "from": 55,
+    "to": 70,
+    "kind": "heading"
+   },
+   "clicked": "Model"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 2,
+   "x": 194.8,
+   "y": 711.4,
+   "expected": {
+    "file": "sections/discussion.tex",
+    "from": 0,
+    "to": 20,
+    "kind": "heading"
+   },
+   "clicked": "Discussion"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 305.6,
+   "y": 142.2,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "1",
+   "why": "page number"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 471.1,
+   "y": 486,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "(1)",
+   "why": "generated equation number (1)"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 1,
+   "x": 137.8,
+   "y": 531.1,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "2",
+   "why": "generated section number"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 3,
+   "x": 171.5,
+   "y": 711.4,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "References",
+   "why": "generated References heading"
+  },
+  {
+   "paper": "real-biblatex-subfiles",
+   "page": 3,
+   "x": 267.2,
+   "y": 688.3,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "Lund, Katrine (2021). “Adaptive watering in glasshouses”. In:",
+   "why": "bibliography entry"
+  }
+ ]
+}

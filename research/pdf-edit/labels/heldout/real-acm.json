@@ -1,0 +1,368 @@
+{
+ "paper": "real-acm",
+ "root": "fixtures/real-acm/main.tex",
+ "pdfBuild": "eval.ts unmarked build (paperweave-tex latexmk -pdf -synctex=1)",
+ "coordinates": "PDF points, origin bottom-left, 1-based page; offsets are UTF-8 byte offsets [from,to) into expected.file",
+ "counts": {
+  "prose": 15,
+  "cite": 1,
+  "ref": 1,
+  "heading": 3,
+  "caption": 2,
+  "refused": 6
+ },
+ "points": [
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 149.9,
+   "y": 556.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 540,
+    "to": 597,
+    "kind": "prose"
+   },
+   "clicked": "lose [track] of"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 109.1,
+   "y": 545.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 598,
+    "to": 677,
+    "kind": "prose"
+   },
+   "clicked": "small [receipt] to"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 66.9,
+   "y": 534.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 598,
+    "to": 677,
+    "kind": "prose"
+   },
+   "clicked": "edits [sooner.] A"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 168.5,
+   "y": 419.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 1326,
+    "to": 1432,
+    "kind": "prose"
+   },
+   "clicked": "for [analysis,] and"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 68.3,
+   "y": 408.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 1326,
+    "to": 1432,
+    "kind": "prose"
+   },
+   "clicked": "the [evening] is"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 243.1,
+   "y": 408.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 1433,
+    "to": 1474,
+    "kind": "prose"
+   },
+   "clicked": "our [remedy.] 1"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 369.4,
+   "y": 556.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 1493,
+    "to": 1538,
+    "kind": "prose"
+   },
+   "clicked": "receipt [records] the"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 516.2,
+   "y": 556.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 1539,
+    "to": 1645,
+    "kind": "prose"
+   },
+   "clicked": "We [keep] it"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 474.6,
+   "y": 545.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 1539,
+    "to": 1645,
+    "kind": "prose"
+   },
+   "clicked": "small [dot.] •"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 427,
+   "y": 532.4,
+   "expected": {
+    "file": "main.tex",
+    "from": 1671,
+    "to": 1713,
+    "kind": "prose"
+   },
+   "clicked": "means [nobody] has"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 460.1,
+   "y": 521.4,
+   "expected": {
+    "file": "main.tex",
+    "from": 1722,
+    "to": 1764,
+    "kind": "prose"
+   },
+   "clicked": "every [collaborator] has."
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 356.9,
+   "y": 486.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 1796,
+    "to": 1843,
+    "kind": "prose"
+   },
+   "clicked": "Twelve [people] used"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 544.9,
+   "y": 486.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 1844,
+    "to": 1905,
+    "kind": "prose"
+   },
+   "clicked": "were [noticed] after"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 403.6,
+   "y": 475.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 1844,
+    "to": 1905,
+    "kind": "prose"
+   },
+   "clicked": "9 [minutes] instead"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 399.5,
+   "y": 410,
+   "expected": {
+    "file": "main.tex",
+    "from": 1574,
+    "to": 1606,
+    "kind": "prose"
+   },
+   "clicked": "final [prototype.]"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 148,
+   "y": 408.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 1416,
+    "to": 1431,
+    "kind": "cite"
+   },
+   "clicked": "missed [[1].] Figure"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 184.2,
+   "y": 408.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 1440,
+    "to": 1456,
+    "kind": "ref"
+   },
+   "clicked": "Figure [1] shows"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 113.4,
+   "y": 433.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 1303,
+    "to": 1325,
+    "kind": "heading"
+   },
+   "clicked": "12–19. [INTRODUCTION] Teams"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 354.6,
+   "y": 569.9,
+   "expected": {
+    "file": "main.tex",
+    "from": 1476,
+    "to": 1492,
+    "kind": "heading"
+   },
+   "clicked": "3 [DESIGN] STUDY"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 352.2,
+   "y": 500.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 1780,
+    "to": 1795,
+    "kind": "heading"
+   },
+   "clicked": "DESIGN [STUDY] Twelve"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 374.3,
+   "y": 586.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 1191,
+    "to": 1249,
+    "kind": "caption"
+   },
+   "clicked": "its [latest] version."
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 280.5,
+   "y": 586.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 1191,
+    "to": 1249,
+    "kind": "caption"
+   },
+   "clicked": "cell [shows] who"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 82.9,
+   "y": 569.9,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "version. [ABSTRACT] 2",
+   "why": "generated abstract heading"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 106.1,
+   "y": 513.2,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "CCS [CONCEPTS] •",
+   "why": "generated CCS heading"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 352.7,
+   "y": 454.4,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "collaboration [REFERENCES] 1",
+   "why": "generated bibliography heading"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 359,
+   "y": 443.1,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "Marta [Prieto] and",
+   "why": "bibliography entry (refs.bib)"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 320.8,
+   "y": 570.2,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "2",
+   "why": "generated section number"
+  },
+  {
+   "paper": "real-acm",
+   "page": 1,
+   "x": 223.8,
+   "y": 586.5,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "Figure [1:] Each",
+   "why": "generated caption label"
+  }
+ ]
+}

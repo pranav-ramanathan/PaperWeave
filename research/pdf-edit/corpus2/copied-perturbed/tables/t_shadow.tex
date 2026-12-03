@@ -1,0 +1,19 @@
+\begin{table}[t]
+\caption{No-box \textsc{String-LRA} minus shadow-model attacks with 32 shadow releases per target release (AUC; 10 datasets, $n\in\{16,32\}$, 20 releases per generator).}
+\label{tab:shadow}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{l rrr}
+\toprule
+ & Gemma-4-E4B & gpt-oss-120b & Qwen3.6-27B \\
+\midrule
+No-box \textsc{String-LRA} (AUC) & 0.838 & 0.766 & 0.756 \\
+\midrule
+Offline LiRA (on \textsc{String-LRA}) & +0.003 & $-$0.004 & $-$0.007 \\
+Groundhog & +0.241$^{***}$ & +0.209$^{***}$ & +0.151$^{***}$ \\
+Query attack (TAPAS) & +0.050$^{*}$ & +0.062$^{*}$ & +0.047$^{*}$ \\
+Score classifier, logistic & $-$0.006 & $-$0.012 & $-$0.016 \\
+Score classifier, boosting & +0.028$^{**}$ & +0.012 & +0.048 \\
+\bottomrule
+\end{tabular}
+\end{table}

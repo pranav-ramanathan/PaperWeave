@@ -1,0 +1,425 @@
+{
+ "paper": "ams-multifile",
+ "root": "fixtures/ams-multifile/main.tex",
+ "pdfBuild": "paperweave-tex latexmk -pdf -interaction=nonstopmode main.tex",
+ "coordinates": "PDF points, origin bottom-left, 1-based page; offsets are UTF-8 byte offsets [from,to) into expected.file (path relative to the paper dir)",
+ "counts": {
+  "prose": 12,
+  "math-inline": 5,
+  "math-display": 3,
+  "cite": 3,
+  "ref": 3,
+  "heading": 2,
+  "refused": 4
+ },
+ "points": [
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 307.4,
+   "y": 619.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 640,
+    "to": 758,
+    "kind": "prose"
+   },
+   "clicked": "regardless of delivery order"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 262.7,
+   "y": 556.5,
+   "expected": {
+    "file": "sections/prelim.tex",
+    "from": 43,
+    "to": 165,
+    "kind": "prose"
+   },
+   "clicked": "denotes the set of finite"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 186.6,
+   "y": 514.6,
+   "expected": {
+    "file": "sections/prelim.tex",
+    "from": 204,
+    "to": 330,
+    "kind": "prose"
+   },
+   "clicked": "0 and inserted text"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 194.1,
+   "y": 496.7,
+   "expected": {
+    "file": "sections/prelim.tex",
+    "from": 349,
+    "to": 438,
+    "kind": "prose"
+   },
+   "clicked": "We follow the notation of"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 296.9,
+   "y": 484.7,
+   "expected": {
+    "file": "sections/prelim.tex",
+    "from": 482,
+    "to": 566,
+    "kind": "prose"
+   },
+   "clicked": "when applying them in either"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 265.3,
+   "y": 446.5,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 72,
+    "to": 109,
+    "kind": "prose"
+   },
+   "clicked": "with disjoint ranges"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 316.8,
+   "y": 428.5,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 137,
+    "to": 217,
+    "kind": "prose"
+   },
+   "clicked": "be splices with"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 239.3,
+   "y": 384.3,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 320,
+    "to": 358,
+    "kind": "prose"
+   },
+   "clicked": "results in either order"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 311.5,
+   "y": 366.4,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 417,
+    "to": 499,
+    "kind": "prose"
+   },
+   "clicked": "Any two replicas that"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 207.2,
+   "y": 354.4,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 417,
+    "to": 499,
+    "kind": "prose"
+   },
+   "clicked": "hold the same sequence"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 290.2,
+   "y": 336.5,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 529,
+    "to": 676,
+    "kind": "prose"
+   },
+   "clicked": "and induction on the number"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 188.9,
+   "y": 324.5,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 529,
+    "to": 676,
+    "kind": "prose"
+   },
+   "clicked": "are resolved by the tie-break"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 200.6,
+   "y": 556.5,
+   "expected": {
+    "file": "sections/prelim.tex",
+    "from": 55,
+    "to": 61,
+    "kind": "math-inline"
+   },
+   "clicked": "S denotes"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 139.2,
+   "y": 544.5,
+   "expected": {
+    "file": "sections/prelim.tex",
+    "from": 125,
+    "to": 134,
+    "kind": "math-inline"
+   },
+   "clicked": "len(s)"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 303.3,
+   "y": 526.6,
+   "expected": {
+    "file": "sections/prelim.tex",
+    "from": 232,
+    "to": 243,
+    "kind": "math-inline"
+   },
+   "clicked": "i, d, t"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 138.5,
+   "y": 514.6,
+   "expected": {
+    "file": "sections/prelim.tex",
+    "from": 289,
+    "to": 298,
+    "kind": "math-inline"
+   },
+   "clicked": "≥"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 249.1,
+   "y": 426.2,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 163,
+    "to": 180,
+    "kind": "math-inline"
+   },
+   "clicked": "2"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 273.3,
+   "y": 400.4,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 281,
+    "to": 319,
+    "kind": "math-display"
+   },
+   "clicked": "="
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 303.2,
+   "y": 400.4,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 281,
+    "to": 319,
+    "kind": "math-display"
+   },
+   "clicked": "+ len("
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 260.5,
+   "y": 400.4,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 281,
+    "to": 319,
+    "kind": "math-display"
+   },
+   "clicked": "i"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 284.6,
+   "y": 496.7,
+   "expected": {
+    "file": "sections/prelim.tex",
+    "from": 375,
+    "to": 397,
+    "kind": "cite"
+   },
+   "clicked": "of Shapiro et al."
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 320.1,
+   "y": 496.7,
+   "expected": {
+    "file": "sections/prelim.tex",
+    "from": 375,
+    "to": 397,
+    "kind": "cite"
+   },
+   "clicked": "et al. [1]"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 395.5,
+   "y": 496.7,
+   "expected": {
+    "file": "sections/prelim.tex",
+    "from": 408,
+    "to": 437,
+    "kind": "cite"
+   },
+   "clicked": "[1, Section 2]"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 213.8,
+   "y": 336.5,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 538,
+    "to": 555,
+    "kind": "ref"
+   },
+   "clicked": "2.1 and induction"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 217.8,
+   "y": 336.5,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 538,
+    "to": 555,
+    "kind": "ref"
+   },
+   "clicked": "2.1 and induction"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 318.7,
+   "y": 324.5,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 659,
+    "to": 675,
+    "kind": "ref"
+   },
+   "clicked": "tie-break of Definition 1.1"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 312.4,
+   "y": 574.4,
+   "expected": {
+    "file": "sections/prelim.tex",
+    "from": 0,
+    "to": 23,
+    "kind": "heading"
+   },
+   "clicked": "Preliminaries"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 312.4,
+   "y": 464.4,
+   "expected": {
+    "file": "sections/main-result.tex",
+    "from": 0,
+    "to": 21,
+    "kind": "heading"
+   },
+   "clicked": "Main result"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 269.1,
+   "y": 574.4,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "1.",
+   "why": "generated section number"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 162.6,
+   "y": 526.6,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "Definition 1.1.",
+   "why": "generated \"Definition 1.1.\" theorem label"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 306,
+   "y": 304.2,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "References",
+   "why": "generated References heading"
+  },
+  {
+   "paper": "ams-multifile",
+   "page": 1,
+   "x": 286.2,
+   "y": 286.3,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "Marc Shapiro et al. “Conflict-Free Replicated Data Types”. In:",
+   "why": "bibliography entry"
+  }
+ ]
+}

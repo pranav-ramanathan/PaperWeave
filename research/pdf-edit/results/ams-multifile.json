@@ -1,0 +1,2700 @@
+{
+  "paper": "ams-multifile",
+  "commands": [],
+  "builds": {
+    "unmarked": {
+      "ok": true,
+      "timings": {
+        "dockerStart": 104.50095800000008,
+        "latexmk": 3381.1860420000003,
+        "synctexParse": 0.6441660000000411,
+        "pdfjsTextExtraction": 16.37079199999971
+      }
+    },
+    "marked": {
+      "ok": true,
+      "timings": {
+        "dockerStart": 114.96570900000006,
+        "latexmk": 3336.8303749999995,
+        "synctexParse": 0.6746249999996508,
+        "pdfjsTextExtraction": 14.10950000000048
+      }
+    }
+  },
+  "markerPoints": [
+    {
+      "point": {
+        "page": 1,
+        "x": 162.5379740523817,
+        "y": 626.905421806896
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 640,
+        "to": 758
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 72
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.7402920000004087
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 165.5379740523817,
+        "y": 626.905421806896
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 640,
+        "to": 758
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 72
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5608339999998861
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 126.67246969372665,
+        "y": 469.7891026327055
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "heading",
+        "from": 0,
+        "to": 21
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/main-result.tex",
+        "line": 1
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.2668329999996786
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 129.67246969372667,
+        "y": 469.7891026327055
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "heading",
+        "from": 0,
+        "to": 21
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/main-result.tex",
+        "line": 1
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.277791000000434
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 239.9220543810321,
+        "y": 431.53260113441786
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "sentence",
+        "from": 72,
+        "to": 109
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 72,
+        "to": 109,
+        "kind": "sentence",
+        "text": "\\pwmark{2}{s}Splices with disjoint ranges commute.\\pwmark{2}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6103750000002037
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 265.34406346075264,
+        "y": 413.5998489550903
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "sentence",
+        "from": 137,
+        "to": 217
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 163,
+        "to": 180,
+        "kind": "math",
+        "text": "$(i_2, d_2, t_2)$"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.523709000000963
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 196.55803523651542,
+        "y": 413.5998489550903
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "math",
+        "from": 141,
+        "to": 158
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 141,
+        "to": 158,
+        "kind": "math",
+        "text": "$(i_1, d_1, t_1)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6031670000011218
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 260.8901996541291,
+        "y": 413.5998489550903
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "math",
+        "from": 163,
+        "to": 180
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 163,
+        "to": 180,
+        "kind": "math",
+        "text": "$(i_2, d_2, t_2)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6673339999997552
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 376.3775855191469,
+        "y": 413.5998489550903
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "math",
+        "from": 197,
+        "to": 216
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 197,
+        "to": 216,
+        "kind": "math",
+        "text": "$i_1 + d_1 \\le i_2$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.517334000000119
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 408.3454440866283,
+        "y": 413.5998489550903
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "sentence",
+        "from": 218,
+        "to": 280
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 137,
+        "to": 280,
+        "kind": "sentence",
+        "text": "\\pwmark{3}{s}Let \\pwmark{4}{s}$(i_1, d_1, t_1)$\\pwmark{4}{e} and \\pwmark{5}{s}$(i_2, d_2, t_2)$\\pwmark{5}{e} be splices with \\pwmark{6}{s}$i_1 + d_1 \\le i_2$\\pwmark{6}{e}.\\pwmark{3}{e}\n\\pwmark{7}{s}Applying the first shifts the second by \\pwmark{8}{s}$\\len(t_1) - d_1$\\pwmark{8}{e}, and\\pwmark{7}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.5303750000002765
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 411.3454440866283,
+        "y": 413.5998489550903
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "sentence",
+        "from": 218,
+        "to": 280
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 137,
+        "to": 280,
+        "kind": "sentence",
+        "text": "\\pwmark{3}{s}Let \\pwmark{4}{s}$(i_1, d_1, t_1)$\\pwmark{4}{e} and \\pwmark{5}{s}$(i_2, d_2, t_2)$\\pwmark{5}{e} be splices with \\pwmark{6}{s}$i_1 + d_1 \\le i_2$\\pwmark{6}{e}.\\pwmark{3}{e}\n\\pwmark{7}{s}Applying the first shifts the second by \\pwmark{8}{s}$\\len(t_1) - d_1$\\pwmark{8}{e}, and\\pwmark{7}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.5247500000004948
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 241.41420053218403,
+        "y": 401.6446808355386
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "math",
+        "from": 258,
+        "to": 275
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 258,
+        "to": 275,
+        "kind": "math",
+        "text": "$\\len(t_1) - d_1$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5352080000011483
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 305.99999908789306,
+        "y": 385.5052221162827
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "display",
+        "from": 281,
+        "to": 319
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/main-result.tex",
+        "line": 12
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.8676660000000993
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 208.31088283439058,
+        "y": 369.3657633970268
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "sentence",
+        "from": 320,
+        "to": 358
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 320,
+        "to": 358,
+        "kind": "sentence",
+        "text": "\\pwmark{10}{s}The same text results in either order.\\pwmark{10}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5906660000000556
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 126.67246969372665,
+        "y": 351.4330112176993
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "sentence",
+        "from": 417,
+        "to": 499
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/main-result.tex",
+        "line": 16
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5258749999993597
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 129.67246969372667,
+        "y": 351.4330112176993
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "sentence",
+        "from": 417,
+        "to": 499
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/main-result.tex",
+        "line": 16
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5259999999998399
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 126.67246969372665,
+        "y": 321.54509091882005
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "sentence",
+        "from": 529,
+        "to": 676
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/main-result.tex",
+        "line": 21
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.6362080000017158
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 129.67246969372667,
+        "y": 321.54509091882005
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "sentence",
+        "from": 529,
+        "to": 676
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/main-result.tex",
+        "line": 21
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5778750000008586
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 215.94626686789775,
+        "y": 321.54509091882005
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "ref",
+        "from": 538,
+        "to": 555
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/main-result.tex",
+        "line": 21
+      },
+      "kind": "ref",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5501249999997526
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 318.453618449856,
+        "y": 309.5899227992684
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "kind": "ref",
+        "from": 659,
+        "to": 675
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/main-result.tex",
+        "line": 22
+      },
+      "kind": "ref",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5358329999999114
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 195.93643435505527,
+        "y": 571.4080316488948
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "heading",
+        "from": 0,
+        "to": 23
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/prelim.tex",
+        "line": 1
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.29037500000049477
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 126.67246969372665,
+        "y": 553.4752794695672
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "sentence",
+        "from": 43,
+        "to": 165
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/prelim.tex",
+        "line": 3
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.2929999999996653
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 129.67246969372667,
+        "y": 553.4752794695672
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "sentence",
+        "from": 43,
+        "to": 165
+      },
+      "actual": {
+        "refused": true,
+        "why": "no text at the point",
+        "file": "sections/prelim.tex",
+        "line": 3
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.3242079999999987
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 201.5528468681896,
+        "y": 553.4752794695672
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "math",
+        "from": 55,
+        "to": 61
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 43,
+        "to": 165,
+        "kind": "sentence",
+        "text": "\\pwmark{16}{s}Throughout, \\pwmark{17}{s}$\\Seq$\\pwmark{17}{e} denotes the set of finite sequences over a fixed alphabet,\nand \\pwmark{18}{s}$\\len(s)$\\pwmark{18}{e} is the length of \\pwmark{19}{s}$s \\in \\Seq$\\pwmark{19}{e}.\\pwmark{16}{e}"
+      },
+      "kind": "math",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.6197080000001733
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 139.24686721668743,
+        "y": 541.5201113500156
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "math",
+        "from": 125,
+        "to": 134
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 4
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.4987920000003214
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 235.9191210451043,
+        "y": 541.5201113500156
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "math",
+        "from": 152,
+        "to": 164
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/prelim.tex",
+        "line": 4
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5349169999990409
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 126.67246969372665,
+        "y": 523.587359170688
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "sentence",
+        "from": 204,
+        "to": 330
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 6
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5252089999994496
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 129.67246969372667,
+        "y": 523.587359170688
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "sentence",
+        "from": 204,
+        "to": 330
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 6
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5360419999997248
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 303.50971150665475,
+        "y": 523.587359170688
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "math",
+        "from": 232,
+        "to": 243
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 232,
+        "to": 243,
+        "kind": "math",
+        "text": "$(i, d, t)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.53558300000077
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 376.3078017371381,
+        "y": 523.587359170688
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "math",
+        "from": 249,
+        "to": 270
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/prelim.tex",
+        "line": 7
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.7716249999994034
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 138.39755123608734,
+        "y": 511.6321910511364
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "math",
+        "from": 289,
+        "to": 298
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/prelim.tex",
+        "line": 8
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5349999999998545
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 242.5676813755059,
+        "y": 511.6321910511364
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "math",
+        "from": 317,
+        "to": 329
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/prelim.tex",
+        "line": 8
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5194169999995211
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 276.76266946947,
+        "y": 493.69943887180887
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "sentence",
+        "from": 349,
+        "to": 438
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 11
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5399170000000595
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 289.1883327536387,
+        "y": 493.69943887180887
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "cite",
+        "from": 375,
+        "to": 397
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 11
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.5306249999994179
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 395.8579247499611,
+        "y": 493.69943887180887
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "cite",
+        "from": 408,
+        "to": 437
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 11
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.53558300000077
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 305.99999148700186,
+        "y": 481.7442707522572
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "kind": "sentence",
+        "from": 482,
+        "to": 566
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 482,
+        "to": 566,
+        "kind": "sentence",
+        "text": "\\pwmark{28}{s}Two splices \\emph{commute} when applying them in either order gives the same result.\\pwmark{28}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5522920000003069
+    }
+  ],
+  "labelPoints": [
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 307.4,
+        "y": 619.3,
+        "expected": {
+          "file": "main.tex",
+          "from": 640,
+          "to": 758,
+          "kind": "prose"
+        },
+        "clicked": "regardless of delivery order"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 640,
+        "to": 758,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 640,
+        "to": 758,
+        "kind": "sentence",
+        "text": "We prove that any two replicas applying the same set of splices reach the same\nsequence, regardless of delivery order."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5342079999991256
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 262.7,
+        "y": 556.5,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 43,
+          "to": 165,
+          "kind": "prose"
+        },
+        "clicked": "denotes the set of finite"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 43,
+        "to": 165,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 43,
+        "to": 165,
+        "kind": "sentence",
+        "text": "Throughout, $\\Seq$ denotes the set of finite sequences over a fixed alphabet,\nand $\\len(s)$ is the length of $s \\in \\Seq$."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.47779199999968114
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 186.6,
+        "y": 514.6,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 204,
+          "to": 330,
+          "kind": "prose"
+        },
+        "clicked": "0 and inserted text"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 204,
+        "to": 330,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 204,
+        "to": 330,
+        "kind": "sentence",
+        "text": "A \\emph{splice} is a triple $(i, d, t)$ with $0 \\le i \\le \\len(s)$, a deletion\ncount $d \\ge 0$ and inserted text $t \\in \\Seq$."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.481459000000541
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 194.1,
+        "y": 496.7,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 349,
+          "to": 438,
+          "kind": "prose"
+        },
+        "clicked": "We follow the notation of"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 349,
+        "to": 438,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 349,
+        "to": 480,
+        "kind": "sentence",
+        "text": "We follow the notation of \\textcite{shapiro2011}; see also \\cite[Section~2]{shapiro2011}.\n%% A comment block\n%% spanning two lines."
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.4639579999984562
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 296.9,
+        "y": 484.7,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 482,
+          "to": 566,
+          "kind": "prose"
+        },
+        "clicked": "when applying them in either"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 482,
+        "to": 566,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 482,
+        "to": 566,
+        "kind": "sentence",
+        "text": "Two splices \\emph{commute} when applying them in either order gives the same result."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.46524999999928696
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 265.3,
+        "y": 446.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 72,
+          "to": 109,
+          "kind": "prose"
+        },
+        "clicked": "with disjoint ranges"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 72,
+        "to": 109,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 72,
+        "to": 109,
+        "kind": "sentence",
+        "text": "Splices with disjoint ranges commute."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5239160000000993
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 316.8,
+        "y": 428.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 137,
+          "to": 217,
+          "kind": "prose"
+        },
+        "clicked": "be splices with"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 137,
+        "to": 217,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 137,
+        "to": 217,
+        "kind": "sentence",
+        "text": "Let $(i_1, d_1, t_1)$ and $(i_2, d_2, t_2)$ be splices with $i_1 + d_1 \\le i_2$."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5084580000002461
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 239.3,
+        "y": 384.3,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 320,
+          "to": 358,
+          "kind": "prose"
+        },
+        "clicked": "results in either order"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 320,
+        "to": 358,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 320,
+        "to": 358,
+        "kind": "sentence",
+        "text": "The same text results in either order."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5005419999997684
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 311.5,
+        "y": 366.4,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 417,
+          "to": 499,
+          "kind": "prose"
+        },
+        "clicked": "Any two replicas that"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 417,
+        "to": 499,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 417,
+        "to": 499,
+        "kind": "sentence",
+        "text": "Any two replicas that have applied the same set of splices hold the same sequence."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5138330000008864
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 207.2,
+        "y": 354.4,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 417,
+          "to": 499,
+          "kind": "prose"
+        },
+        "clicked": "hold the same sequence"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 417,
+        "to": 499,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 417,
+        "to": 499,
+        "kind": "sentence",
+        "text": "Any two replicas that have applied the same set of splices hold the same sequence."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5021250000008877
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 290.2,
+        "y": 336.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 529,
+          "to": 676,
+          "kind": "prose"
+        },
+        "clicked": "and induction on the number"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 529,
+        "to": 676,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 529,
+        "to": 676,
+        "kind": "sentence",
+        "text": "By Lemma~\\ref{lem:commute} and induction on the number of splices; overlapping\nranges are resolved by the tie-break of Definition~\\ref{def:splice}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4994170000009035
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 188.9,
+        "y": 324.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 529,
+          "to": 676,
+          "kind": "prose"
+        },
+        "clicked": "are resolved by the tie-break"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 529,
+        "to": 676,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 529,
+        "to": 676,
+        "kind": "sentence",
+        "text": "By Lemma~\\ref{lem:commute} and induction on the number of splices; overlapping\nranges are resolved by the tie-break of Definition~\\ref{def:splice}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6369580000009591
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 200.6,
+        "y": 556.5,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 55,
+          "to": 61,
+          "kind": "math-inline"
+        },
+        "clicked": "S denotes"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 55,
+        "to": 61,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 125,
+        "to": 134,
+        "kind": "math",
+        "text": "$\\len(s)$"
+      },
+      "kind": "math",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.4611249999998108
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 139.2,
+        "y": 544.5,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 125,
+          "to": 134,
+          "kind": "math-inline"
+        },
+        "clicked": "len(s)"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 125,
+        "to": 134,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 4
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.45604199999979755
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 303.3,
+        "y": 526.6,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 232,
+          "to": 243,
+          "kind": "math-inline"
+        },
+        "clicked": "i, d, t"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 232,
+        "to": 243,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 232,
+        "to": 243,
+        "kind": "math",
+        "text": "$(i, d, t)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4557920000006561
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 138.5,
+        "y": 514.6,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 289,
+          "to": 298,
+          "kind": "math-inline"
+        },
+        "clicked": "≥"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 289,
+        "to": 298,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/prelim.tex",
+        "line": 8
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.43245800000113377
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 249.1,
+        "y": 426.2,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 163,
+          "to": 180,
+          "kind": "math-inline"
+        },
+        "clicked": "2"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 163,
+        "to": 180,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 163,
+        "to": 180,
+        "kind": "math",
+        "text": "$(i_2, d_2, t_2)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4819999999999709
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 273.3,
+        "y": 400.4,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 281,
+          "to": 319,
+          "kind": "math-display"
+        },
+        "clicked": "="
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 281,
+        "to": 319,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 281,
+        "to": 319,
+        "kind": "display",
+        "text": "\\[\n  i_2' = i_2 + \\len(t_1) - d_1 .\n\\]"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.47445799999877636
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 303.2,
+        "y": 400.4,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 281,
+          "to": 319,
+          "kind": "math-display"
+        },
+        "clicked": "+ len("
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 281,
+        "to": 319,
+        "kind": "display"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/main-result.tex",
+        "line": 12
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.535874999999578
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 260.5,
+        "y": 400.4,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 281,
+          "to": 319,
+          "kind": "math-display"
+        },
+        "clicked": "i"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 281,
+        "to": 319,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 281,
+        "to": 319,
+        "kind": "display",
+        "text": "\\[\n  i_2' = i_2 + \\len(t_1) - d_1 .\n\\]"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4409159999995609
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 284.6,
+        "y": 496.7,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 375,
+          "to": 397,
+          "kind": "cite"
+        },
+        "clicked": "of Shapiro et al."
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 375,
+        "to": 397,
+        "kind": "cite"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 11
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.4009170000008453
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 320.1,
+        "y": 496.7,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 375,
+          "to": 397,
+          "kind": "cite"
+        },
+        "clicked": "et al. [1]"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 375,
+        "to": 397,
+        "kind": "cite"
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/prelim.tex",
+        "line": 11
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.39724999999998545
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 395.5,
+        "y": 496.7,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 408,
+          "to": 437,
+          "kind": "cite"
+        },
+        "clicked": "[1, Section 2]"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 408,
+        "to": 437,
+        "kind": "cite"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 11
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.39570800000001327
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 213.8,
+        "y": 336.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 538,
+          "to": 555,
+          "kind": "ref"
+        },
+        "clicked": "2.1 and induction"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 538,
+        "to": 555,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 538,
+        "to": 555,
+        "kind": "ref",
+        "text": "\\ref{lem:commute}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4373750000013388
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 217.8,
+        "y": 336.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 538,
+          "to": 555,
+          "kind": "ref"
+        },
+        "clicked": "2.1 and induction"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 538,
+        "to": 555,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 538,
+        "to": 555,
+        "kind": "ref",
+        "text": "\\ref{lem:commute}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.43387500000062573
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 318.7,
+        "y": 324.5,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 659,
+          "to": 675,
+          "kind": "ref"
+        },
+        "clicked": "tie-break of Definition 1.1"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 659,
+        "to": 675,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 529,
+        "to": 676,
+        "kind": "sentence",
+        "text": "By Lemma~\\ref{lem:commute} and induction on the number of splices; overlapping\nranges are resolved by the tie-break of Definition~\\ref{def:splice}."
+      },
+      "kind": "ref",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.4415000000008149
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 312.4,
+        "y": 574.4,
+        "expected": {
+          "file": "sections/prelim.tex",
+          "from": 0,
+          "to": 23,
+          "kind": "heading"
+        },
+        "clicked": "Preliminaries"
+      },
+      "expected": {
+        "file": "sections/prelim.tex",
+        "from": 0,
+        "to": 23,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "sections/prelim.tex",
+        "from": 9,
+        "to": 22,
+        "kind": "heading",
+        "text": "Preliminaries"
+      },
+      "kind": "heading",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.4127920000009908
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 312.4,
+        "y": 464.4,
+        "expected": {
+          "file": "sections/main-result.tex",
+          "from": 0,
+          "to": 21,
+          "kind": "heading"
+        },
+        "clicked": "Main result"
+      },
+      "expected": {
+        "file": "sections/main-result.tex",
+        "from": 0,
+        "to": 21,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "sections/main-result.tex",
+        "from": 9,
+        "to": 20,
+        "kind": "heading",
+        "text": "Main result"
+      },
+      "kind": "heading",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.4336670000011509
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 269.1,
+        "y": 574.4,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "1.",
+        "why": "generated section number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "sections/prelim.tex",
+        "line": 1
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4182910000017728
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 162.6,
+        "y": 526.6,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Definition 1.1.",
+        "why": "generated \"Definition 1.1.\" theorem label"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "sections/prelim.tex",
+        "line": 6
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6304170000003069
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 306,
+        "y": 304.2,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "References",
+        "why": "generated References heading"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 35
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4583330000004935
+    },
+    {
+      "point": {
+        "paper": "ams-multifile",
+        "page": 1,
+        "x": 286.2,
+        "y": 286.3,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Marc Shapiro et al. “Conflict-Free Replicated Data Types”. In:",
+        "why": "bibliography entry"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 35
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4261670000014419
+    }
+  ],
+  "layoutDiff": {
+    "identical": true,
+    "differences": []
+  },
+  "counts": {
+    "math": {
+      "total": 16,
+      "correct": 7,
+      "wrong": 2,
+      "refused": 7,
+      "correctRate": 0.4375,
+      "wrongRate": 0.125,
+      "wilson95": {
+        "lower": 0.23098652405492354,
+        "upper": 0.6682144360118811
+      },
+      "exact": {
+        "total": 16,
+        "correct": 7,
+        "wrong": 2,
+        "refused": 7,
+        "correctRate": 0.4375,
+        "wrongRate": 0.125,
+        "wilson95": {
+          "lower": 0.23098652405492354,
+          "upper": 0.6682144360118811
+        }
+      },
+      "samePiece": {
+        "total": 16,
+        "correct": 7,
+        "wrong": 2,
+        "refused": 7,
+        "correctRate": 0.4375,
+        "wrongRate": 0.125,
+        "wilson95": {
+          "lower": 0.23098652405492354,
+          "upper": 0.6682144360118811
+        }
+      }
+    },
+    "display": {
+      "total": 4,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 2,
+      "correctRate": 0.5,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.15003898915214947,
+        "upper": 0.8499610108478506
+      },
+      "exact": {
+        "total": 4,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.5,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.15003898915214947,
+          "upper": 0.8499610108478506
+        }
+      },
+      "samePiece": {
+        "total": 4,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.5,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.15003898915214947,
+          "upper": 0.8499610108478506
+        }
+      }
+    },
+    "cite": {
+      "total": 5,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 5,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.43448246478317476
+      },
+      "exact": {
+        "total": 5,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 5,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      },
+      "samePiece": {
+        "total": 5,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 5,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      }
+    },
+    "ref": {
+      "total": 5,
+      "correct": 2,
+      "wrong": 1,
+      "refused": 2,
+      "correctRate": 0.4,
+      "wrongRate": 0.2,
+      "wilson95": {
+        "lower": 0.11762077423264783,
+        "upper": 0.769275718723987
+      },
+      "exact": {
+        "total": 5,
+        "correct": 2,
+        "wrong": 1,
+        "refused": 2,
+        "correctRate": 0.4,
+        "wrongRate": 0.2,
+        "wilson95": {
+          "lower": 0.11762077423264783,
+          "upper": 0.769275718723987
+        }
+      },
+      "samePiece": {
+        "total": 5,
+        "correct": 2,
+        "wrong": 1,
+        "refused": 2,
+        "correctRate": 0.4,
+        "wrongRate": 0.2,
+        "wilson95": {
+          "lower": 0.11762077423264783,
+          "upper": 0.769275718723987
+        }
+      }
+    },
+    "heading": {
+      "total": 5,
+      "correct": 0,
+      "wrong": 2,
+      "refused": 3,
+      "correctRate": 0,
+      "wrongRate": 0.4,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.43448246478317476
+      },
+      "exact": {
+        "total": 5,
+        "correct": 0,
+        "wrong": 2,
+        "refused": 3,
+        "correctRate": 0,
+        "wrongRate": 0.4,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      },
+      "samePiece": {
+        "total": 5,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 3,
+        "correctRate": 0.4,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.11762077423264783,
+          "upper": 0.769275718723987
+        }
+      }
+    },
+    "caption": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "sentence": {
+      "total": 29,
+      "correct": 14,
+      "wrong": 4,
+      "refused": 11,
+      "correctRate": 0.4827586206896552,
+      "wrongRate": 0.13793103448275862,
+      "wilson95": {
+        "lower": 0.3138609015268349,
+        "upper": 0.6556897811800528
+      },
+      "exact": {
+        "total": 29,
+        "correct": 14,
+        "wrong": 4,
+        "refused": 11,
+        "correctRate": 0.4827586206896552,
+        "wrongRate": 0.13793103448275862,
+        "wilson95": {
+          "lower": 0.3138609015268349,
+          "upper": 0.6556897811800528
+        }
+      },
+      "samePiece": {
+        "total": 29,
+        "correct": 14,
+        "wrong": 4,
+        "refused": 11,
+        "correctRate": 0.4827586206896552,
+        "wrongRate": 0.13793103448275862,
+        "wilson95": {
+          "lower": 0.3138609015268349,
+          "upper": 0.6556897811800528
+        }
+      }
+    },
+    "refusal": {
+      "total": 4,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.5101091635454027,
+        "upper": 1
+      },
+      "exact": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      }
+    }
+  },
+  "markerCounts": {
+    "math": {
+      "total": 11,
+      "correct": 5,
+      "wrong": 1,
+      "refused": 5,
+      "correctRate": 0.45454545454545453,
+      "wrongRate": 0.09090909090909091,
+      "wilson95": {
+        "lower": 0.21271271622459764,
+        "upper": 0.719908462590678
+      },
+      "exact": {
+        "total": 11,
+        "correct": 5,
+        "wrong": 1,
+        "refused": 5,
+        "correctRate": 0.45454545454545453,
+        "wrongRate": 0.09090909090909091,
+        "wilson95": {
+          "lower": 0.21271271622459764,
+          "upper": 0.719908462590678
+        }
+      },
+      "samePiece": {
+        "total": 11,
+        "correct": 5,
+        "wrong": 1,
+        "refused": 5,
+        "correctRate": 0.45454545454545453,
+        "wrongRate": 0.09090909090909091,
+        "wilson95": {
+          "lower": 0.21271271622459764,
+          "upper": 0.719908462590678
+        }
+      }
+    },
+    "display": {
+      "total": 1,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 1,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.7934506856227626
+      },
+      "exact": {
+        "total": 1,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.7934506856227626
+        }
+      },
+      "samePiece": {
+        "total": 1,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.7934506856227626
+        }
+      }
+    },
+    "cite": {
+      "total": 2,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 2,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.6576197724933469
+      },
+      "exact": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "samePiece": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      }
+    },
+    "ref": {
+      "total": 2,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 2,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.6576197724933469
+      },
+      "exact": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "samePiece": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      }
+    },
+    "heading": {
+      "total": 3,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 3,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 5.551115123125783e-17,
+        "upper": 0.5614970317550454
+      },
+      "exact": {
+        "total": 3,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 3,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "samePiece": {
+        "total": 3,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 3,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      }
+    },
+    "caption": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "sentence": {
+      "total": 17,
+      "correct": 3,
+      "wrong": 3,
+      "refused": 11,
+      "correctRate": 0.17647058823529413,
+      "wrongRate": 0.17647058823529413,
+      "wilson95": {
+        "lower": 0.06191126637620997,
+        "upper": 0.41029458568834126
+      },
+      "exact": {
+        "total": 17,
+        "correct": 3,
+        "wrong": 3,
+        "refused": 11,
+        "correctRate": 0.17647058823529413,
+        "wrongRate": 0.17647058823529413,
+        "wilson95": {
+          "lower": 0.06191126637620997,
+          "upper": 0.41029458568834126
+        }
+      },
+      "samePiece": {
+        "total": 17,
+        "correct": 3,
+        "wrong": 3,
+        "refused": 11,
+        "correctRate": 0.17647058823529413,
+        "wrongRate": 0.17647058823529413,
+        "wilson95": {
+          "lower": 0.06191126637620997,
+          "upper": 0.41029458568834126
+        }
+      }
+    },
+    "refusal": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    }
+  },
+  "labelCounts": {
+    "math": {
+      "total": 5,
+      "correct": 2,
+      "wrong": 1,
+      "refused": 2,
+      "correctRate": 0.4,
+      "wrongRate": 0.2,
+      "wilson95": {
+        "lower": 0.11762077423264783,
+        "upper": 0.769275718723987
+      },
+      "exact": {
+        "total": 5,
+        "correct": 2,
+        "wrong": 1,
+        "refused": 2,
+        "correctRate": 0.4,
+        "wrongRate": 0.2,
+        "wilson95": {
+          "lower": 0.11762077423264783,
+          "upper": 0.769275718723987
+        }
+      },
+      "samePiece": {
+        "total": 5,
+        "correct": 2,
+        "wrong": 1,
+        "refused": 2,
+        "correctRate": 0.4,
+        "wrongRate": 0.2,
+        "wilson95": {
+          "lower": 0.11762077423264783,
+          "upper": 0.769275718723987
+        }
+      }
+    },
+    "display": {
+      "total": 3,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 1,
+      "correctRate": 0.6666666666666666,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.2076596008020477,
+        "upper": 0.9385080552796037
+      },
+      "exact": {
+        "total": 3,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.6666666666666666,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.2076596008020477,
+          "upper": 0.9385080552796037
+        }
+      },
+      "samePiece": {
+        "total": 3,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.6666666666666666,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.2076596008020477,
+          "upper": 0.9385080552796037
+        }
+      }
+    },
+    "cite": {
+      "total": 3,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 3,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 5.551115123125783e-17,
+        "upper": 0.5614970317550454
+      },
+      "exact": {
+        "total": 3,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 3,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "samePiece": {
+        "total": 3,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 3,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      }
+    },
+    "ref": {
+      "total": 3,
+      "correct": 2,
+      "wrong": 1,
+      "refused": 0,
+      "correctRate": 0.6666666666666666,
+      "wrongRate": 0.3333333333333333,
+      "wilson95": {
+        "lower": 0.2076596008020477,
+        "upper": 0.9385080552796037
+      },
+      "exact": {
+        "total": 3,
+        "correct": 2,
+        "wrong": 1,
+        "refused": 0,
+        "correctRate": 0.6666666666666666,
+        "wrongRate": 0.3333333333333333,
+        "wilson95": {
+          "lower": 0.2076596008020477,
+          "upper": 0.9385080552796037
+        }
+      },
+      "samePiece": {
+        "total": 3,
+        "correct": 2,
+        "wrong": 1,
+        "refused": 0,
+        "correctRate": 0.6666666666666666,
+        "wrongRate": 0.3333333333333333,
+        "wilson95": {
+          "lower": 0.2076596008020477,
+          "upper": 0.9385080552796037
+        }
+      }
+    },
+    "heading": {
+      "total": 2,
+      "correct": 0,
+      "wrong": 2,
+      "refused": 0,
+      "correctRate": 0,
+      "wrongRate": 1,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.6576197724933469
+      },
+      "exact": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 2,
+        "refused": 0,
+        "correctRate": 0,
+        "wrongRate": 1,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "samePiece": {
+        "total": 2,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.34238022750665303,
+          "upper": 1
+        }
+      }
+    },
+    "caption": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "sentence": {
+      "total": 12,
+      "correct": 11,
+      "wrong": 1,
+      "refused": 0,
+      "correctRate": 0.9166666666666666,
+      "wrongRate": 0.08333333333333333,
+      "wilson95": {
+        "lower": 0.646120088858883,
+        "upper": 0.9851349055950829
+      },
+      "exact": {
+        "total": 12,
+        "correct": 11,
+        "wrong": 1,
+        "refused": 0,
+        "correctRate": 0.9166666666666666,
+        "wrongRate": 0.08333333333333333,
+        "wilson95": {
+          "lower": 0.646120088858883,
+          "upper": 0.9851349055950829
+        }
+      },
+      "samePiece": {
+        "total": 12,
+        "correct": 11,
+        "wrong": 1,
+        "refused": 0,
+        "correctRate": 0.9166666666666666,
+        "wrongRate": 0.08333333333333333,
+        "wilson95": {
+          "lower": 0.646120088858883,
+          "upper": 0.9851349055950829
+        }
+      }
+    },
+    "refusal": {
+      "total": 4,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.5101091635454027,
+        "upper": 1
+      },
+      "exact": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+\begin{table}[t]
+\caption{Smallest reference size $|R|$ reaching 95\% of the full-reference AUC gain over 0.5.}
+\label{tab:app-r95}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrrr}
+\toprule
+Generator & \textsc{String-LRA} & DCR & DCR-diff & Gen-LRA & DOMIAS & Classifier \\
+\midrule
+Llama-3.3-70B\textsuperscript{\dag} & 128 & 32 & 128 & 128 & 128 & 16 \\
+GPT-4o-mini\textsuperscript{\dag} & 512 & 32 & 32 & 64 & 512 & 16 \\
+TabPFN-v2\textsuperscript{\dag} & 128 & 64 & 128 & 64 & 64 & 16 \\
+Gemma-4-E4B & 64 & 16 & 128 & 128 & 256 & 32 \\
+Qwen3.6-27B & 128 & 16 & 64 & 128 & 128 & 16 \\
+Gemma-4-31B & 64 & 16 & 128 & 256 & 128 & 16 \\
+OLMo-3.1-32B & 256 & 16 & 64 & 64 & 128 & 16 \\
+gpt-oss-120b & 128 & 16 & 64 & 128 & 64 & 16 \\
+Llama-4-Scout & 128 & 16 & 64 & 64 & 32 & 16 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

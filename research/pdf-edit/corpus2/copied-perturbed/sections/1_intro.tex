@@ -1,0 +1,96 @@
+
+\section{Introduction}
+\label{sec:intro}
+
+Synthetic data are often released to support analysis without directly
+disclosing the records from which they were generated. Large language models
+(LLMs) have recently expanded this approach to small tabular datasets: a data
+holder can serialize a limited number of records in a prompt and generate additional rows with the same schema and statistical characteristics.
+Such in-context generation requires no model training and is therefore
+attractive when conventional tabular generators are difficult to fit or there is limited training data. Recent
+work has applied this approach to synthetic health records
+\cite{smolyak2024equity,ilaty2025synllm,ling2026mallmgan}, advocated LLMs for
+health-data synthesis more broadly~\cite{smolyak2024progress}, and used them to
+augment scarce labeled data~\cite{seedat2024cllm,kim2024epic}.
+
+However, the absence of training does not imply the absence of privacy risk. Records in
+the prompt form the generator's context and may influence its output at the
+level of complete rows, individual fields, or character sequences. This issue
+is especially important for small datasets, where each record constitutes a
+substantial fraction of the context. Moreover, membership can itself be
+sensitive: learning that a person appears in a clinic, benefit program, or
+other narrowly defined dataset may disclose information even when no complete
+record is reconstructed. Membership inference attacks (MIAs) therefore provide
+a standard empirical instrument for auditing synthetic-data releases
+\cite{shokri2017mia,stadler2022groundhog,houssiau2022tapas}.
+
+Existing MIAs for tabular synthetic data primarily operate in \emph{feature
+space}~\cite{chen2020ganleaks,vanbreugel2023domias,ward2025genlra,
+stadler2022groundhog,houssiau2022tapas}. They encode each record as a numerical
+vector and detect membership through proximity to the release or excess
+synthetic density near the target. This abstraction is natural for generators
+that model tabular records directly in feature space. An LLM, however,
+usually generates a serialized record autoregressively as text. Its output may preserve
+a rare categorical value, a distinctive digit sequence, or several fields from
+a context record without reproducing the entire feature vector. Conventional
+distances do not distinguish an exact match on a rare value from a coincidental
+match on a common value, and record-level density estimates can dilute the
+evidence from one reproduced field with variation in the remaining fields.
+
+LevAtt~\cite{ward2026levatt} was the first attack to address this mismatch
+directly by comparing serialized target and synthetic records with the Levenshtein edit
+distance under a no-box threat model. Its results, together with the in-context privacy evaluation of
+Byun et al.~\cite{byun2025risk}, demonstrate that string-space leakage is
+relevant to LLM-based tabular generation and that this regime can induce extreme privacy leakage in the form of context example identification. While the results of LevAtt are impressive, edit distance remains a
+heuristic privacy score, and its main weakness is how it treats numbers. It
+treats the distance between strings uniformly, in units of one edit, which
+may not capture a generator's perturbation or memorization tendencies. It
+also has no notion of how common a value, or a value near it, is in the
+population. As a result, it cannot distinguish strong evidence of
+memorization from a match that is likely to occur by chance.
+
+We address this limitation with the \emph{String Likelihood Ratio Attack}
+(\textsc{String-LRA}), a no-box MIA for released tabular data. Instead of using a distance-to-closest-record approach as in other attacks, \method constructs a likelihood ratio test based on the likelihoods of observing fields represented as text in the synthetic data given a candidate record and population data. Here, we employ character-level
+Witten--Bell tries fitted to a disjoint reference sample to estimate the
+population probability of each sequential field value. \method then compares two
+release likelihoods: a reference-only likelihood corresponding to a
+non-member, and a candidate-conditioned likelihood that assigns additional
+probability to values reproduced from the target evaluated over a neighborhood of numerically close values. \method aggregates evidence of context-record memorization across the numeric and categorical string representations of fields and
+released rows into a log-likelihood ratio measured in bits. The attack requires only the
+released table, the target record, and a population reference sample; it assumes neither knowledge of the generator nor query access. \method is therefore a computationally efficient attack that can be applied to any generic language model using in-context tabular data generation.
+
+We evaluate the attack across nine large language models from multiple model families,
+34 datasets, and 4{,}088 synthetic releases. We compare against string- and
+feature-space no-box attacks, examine the additional power obtained by shadow
+generation, characterize the forms of leakage exhibited by different
+generators, and evaluate post-processing and generation-time defenses. Our
+contributions are as follows:
+
+\begin{itemize}
+  \item \textbf{A likelihood ratio attack for string memorization and
+  perturbation.} We propose \method, a no-box MIA that utilizes a likelihood ratio testing framework to score each value a
+  synthetic release reproduces from a target record by how rare categorical and numeric digit strings are relative to the
+  population using a trie structure (Section~\ref{sec:method}).
+
+  \item \textbf{An effective and deployable audit.} Across nine LLMs, 34 datasets
+  and 4{,}088 synthetic releases, \method is ahead of LevAtt and of the strongest corresponding
+  baseline among ten feature-space attacks in AUC on every generator. On average, its AUC is 18.8 percentage points above chance, against 14.3 for LevAtt and 16.1 for DCR. It is insensitive to its
+  hyperparameter and to the size of its reference set, runs in under a
+  second of CPU time, and matches shadow-model attacks that utilize
+  generator access at the shadow budget we test (Section~\ref{sec:results}).
+
+  \item \textbf{A characterization of how LLMs leak.} We find that every LLM we benchmark experiences substantial privacy leakage: at a false-positive rate of 10\%, the attack identifies
+  about half of the members of the two Gemma models on average. We use \method to study generator behavior, finding that some reproduce the values of their context
+  exactly, whereas for others about half of the signal comes from slight perturbations of memorized examples (Section~\ref{sec:anatomy}).
+
+  \item \textbf{An evaluation of defenses.} We find that many defenses that perturb the released synthetic data are ineffective against \method. While some sample-time defenses do defend against \method, they come at a substantial cost to data quality (Section~\ref{sec:defenses}).
+\end{itemize}
+
+These results show that the privacy of an LLM-generated table cannot be
+reliably inferred from the absence of verbatim row
+copies. It must instead be evaluated against attacks aligned with the
+generator's output representation. \method supplies such an audit in the
+realistic setting where only the release and auxiliary population data are
+available.
+
+

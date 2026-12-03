@@ -1,0 +1,76 @@
+
+
+\section{Audit Setting and Threat Model}
+\label{sec:threat}
+
+\paragraph{Membership inference game.}
+\label{sec:game}
+In our setting, a challenger samples a private context
+table $T=\{x_i\}_{i=1}^{n}\sim P^n$ from a population $P$ over a domain
+$\X=\X_1\times\cdots\times\X_d$ containing numeric and categorical
+attributes. The challenger provides $T$ to a generator $G$ and releases a
+synthetic table $S=(s_1,\ldots,s_N)\leftarrow G(T)$. It then samples a bit
+$b\sim\operatorname{Bernoulli}(1/2)$. If $b=1$, the target $\xs$ is selected
+uniformly from $T$; if $b=0$, $\xs$ is sampled independently from $P$. The
+attacker receives $S$, $\xs$, and an auxiliary reference sample
+$R=(r_i)_{i=1}^{|R|}\sim P^{|R|}$
+that is independent of $T$ and the target-selection procedure. It computes a
+score $f(S,R,\xs)$ and predicts
+\begin{equation}
+\mathcal A(S,R,\xs)
+=\mathbb I\{f(S,R,\xs)>\gamma\}
+\label{eq:mia}
+\end{equation}
+for a threshold $\gamma$. The attack succeeds when
+$\mathcal A(S,R,\xs)=b$.
+
+This game tests whether the release contains distinguishable evidence that
+$\xs$ was included in the generator's context. Under $H_0$ ($b=0$), the target
+is not an element of $T$; under $H_1$ ($b=1$), it is one of the
+records included in the context window of the LLM.
+
+\paragraph{No-box attacker.}
+Our primary attacker observes only the released synthetic table $S$, the target record $\xs$, and the population reference sample $R$. It
+cannot inspect or query $G$, observe its prompt or logits, modify the context,
+or obtain additional releases. We refer to this as the \emph{no-box} setting.
+It captures both an external recipient auditing a published synthetic table
+and a data holder who wishes to evaluate a release without relying on access to
+the generator's internals. We assume that $R$ is disjoint from $T$ and is not
+used to produce $S$. Section~\ref{sec:needs} evaluates sensitivity to its size.
+
+This setting reflects a common synthetic-data release scenario in
+which an organization distributes a static table but does not provide
+recipients with access to the underlying generator or the private
+records used to construct it. An external recipient may still possess
+auxiliary data about a target individual and a reference sample drawn
+from the relevant population, for example from public data or an
+independently collected dataset. The same setting also supports
+release-level auditing by a data holder who wishes to assess the
+information exposed by $S$ without relying on the generator's
+implementation or internals. Because the attack operates on the
+release, it can be applied across generators with different
+architectures and adaptation procedures.
+
+\paragraph{Shadow-model attacker.}
+A stronger Shadow-box threat model additionally assumes access or knowledge of the generator $G$. Strategies like \cite{stadler2022groundhog,houssiau2022tapas} utilize this information in tabular privacy auditing to train or generate \emph{shadow releases} from models whose membership it controls, with and
+without the target, and learns from them how a release differs when $\xs$ is
+a member. While these attacks have been shown to work well against older generative models, they require adversarial knowledge of the generator which may not necessarily be assumed in synthetic data release. Additionally, these attacks often use hundreds or thousands of shadow models for each target to perform auditing which can be computationally inaccessible to practioners. We therefore do not assume this threat model but evaluate shadow-model attacks as a comparison in
+(Section~\ref{sec:needs}).
+
+\paragraph{Privacy objective.}
+Membership is privacy-sensitive whenever inclusion in $T$ reveals association
+with a protected group, institution, condition, or event. A released row that
+exactly or approximately reproduces a target can additionally disclose its
+attributes, but such reconstruction is not required for success in the game.
+We therefore evaluate the narrower and standard question of whether membership
+can be inferred from the release~\cite{stadler2022groundhog,
+houssiau2022tapas}.
+
+\paragraph{Evaluation protocol.}
+For each release, we construct a balanced evaluation set containing the $n$
+members of $T$ and $n$ independently held-out non-members from $P$. We report
+the area under the receiver operating characteristic curve (AUC) and the
+true-positive rate (TPR) at a false-positive rate (FPR) of 10\%
+(cf.~\citet{carlini2022lira}).
+
+

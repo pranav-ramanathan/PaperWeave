@@ -1,0 +1,12 @@
+\begin{ethics}
+Fundamentally, this work attacks a widely used synthetic data generation method and presents a technique that is a risk to users and organizations whose data may have been or may be used in these systems. The attack needs nothing beyond a released synthetic table and a sample of public records from the same population, information that an adversary of a real release could reasonably have.
+
+We judge that the main use of our work is defensive: it lets a data holder measure, cheaply and with a per-record likelihood ratio, what an in-context synthetic table discloses before releasing it. The leakage we report is a property of how in-context synthesis is used, not a flaw in a particular product, so we did not undertake coordinated disclosure with model providers. We believe adversarial work is critical in creating high quality Privacy Enhancing Technologies and that the vulnerability of these systems being openly published with fully reproducible code and results is better for broader privacy efforts than not disclosing these risks.
+
+This work minimizes said risk to the broader community by using only public benchmark datasets (the OpenML-CTR23 suite~\cite{fischer2023ctr23}); no new data about people were collected and no human subjects were involved in this attack's testing. Furthermore, language models were used through their public weights or APIs under their terms of use.
+\end{ethics}
+
+
+\begin{ai}
+AI-based tools (Claude Opus and Sonnet 5.5) were used during this research to write and debug experiment and analysis code, to run analyses and summarize their outputs, to edit the text of this paper from the authors' original drafts and results and lastly to better clean and document the codebase and artifact. Every number in the paper's tables is produced by scripts from the experiment outputs, and every number in the text was traced to those outputs by the authors. We have manually verified and are responsible for the accuracy, originality, and integrity of the output of all AI-based tools.
+\end{ai}

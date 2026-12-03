@@ -1,0 +1,463 @@
+{
+ "paper": "article-basic",
+ "root": "fixtures/article-basic/main.tex",
+ "pdfBuild": "paperweave-tex latexmk -pdf -interaction=nonstopmode main.tex",
+ "coordinates": "PDF points, origin bottom-left, 1-based page; offsets are UTF-8 byte offsets [from,to) into expected.file (path relative to the paper dir)",
+ "counts": {
+  "prose": 12,
+  "math-inline": 4,
+  "math-display": 3,
+  "cite": 3,
+  "ref": 4,
+  "heading": 2,
+  "caption": 2,
+  "refused": 5
+ },
+ "points": [
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 299.2,
+   "y": 571.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 301,
+    "to": 376,
+    "kind": "prose"
+   },
+   "clicked": "concurrent edits"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 413.4,
+   "y": 571.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 301,
+    "to": 376,
+    "kind": "prose"
+   },
+   "clicked": "converge in a shared"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 250.4,
+   "y": 559.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 377,
+    "to": 462,
+    "kind": "prose"
+   },
+   "clicked": "Latency stays below"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 200.8,
+   "y": 547.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 377,
+    "to": 462,
+    "kind": "prose"
+   },
+   "clicked": "knowledged edit is lost"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 188,
+   "y": 489.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 521,
+    "to": 612,
+    "kind": "prose"
+   },
+   "clicked": "Collaborative editors must"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 421.9,
+   "y": 489.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 521,
+    "to": 612,
+    "kind": "prose"
+   },
+   "clicked": "without losing work"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 286.6,
+   "y": 475.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 613,
+    "to": 733,
+    "kind": "prose"
+   },
+   "clicked": "central transform server"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 449.3,
+   "y": 475.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 613,
+    "to": 733,
+    "kind": "prose"
+   },
+   "clicked": "replicated data"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 376.4,
+   "y": 462.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 763,
+    "to": 839,
+    "kind": "prose"
+   },
+   "clicked": "and describe it in"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 402.5,
+   "y": 322.4,
+   "expected": {
+    "file": "main.tex",
+    "from": 1152,
+    "to": 1220,
+    "kind": "prose"
+   },
+   "clicked": ") of characters."
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 245.3,
+   "y": 259.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 1453,
+    "to": 1535,
+    "kind": "prose"
+   },
+   "clicked": "ignores client rendering"
+  },
+  {
+   "paper": "article-basic",
+   "page": 2,
+   "x": 242,
+   "y": 580.9,
+   "expected": {
+    "file": "main.tex",
+    "from": 2046,
+    "to": 2120,
+    "kind": "prose"
+   },
+   "clicked": "grows with the number"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 282.9,
+   "y": 322.4,
+   "expected": {
+    "file": "main.tex",
+    "from": 1182,
+    "to": 1205,
+    "kind": "math-inline"
+   },
+   "clicked": "= ("
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 137.6,
+   "y": 308.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 1239,
+    "to": 1252,
+    "kind": "math-inline"
+   },
+   "clicked": "p, δ"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 278.5,
+   "y": 308.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 1281,
+    "to": 1289,
+    "kind": "math-inline"
+   },
+   "clicked": "δ the inserted"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 187,
+   "y": 308.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 1259,
+    "to": 1262,
+    "kind": "math-inline"
+   },
+   "clicked": "p is a position"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 240.2,
+   "y": 284.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 1333,
+    "to": 1452,
+    "kind": "math-display"
+   },
+   "clicked": "L"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 293.9,
+   "y": 284.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 1333,
+    "to": 1452,
+    "kind": "math-display"
+   },
+   "clicked": "+"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 352.4,
+   "y": 281.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 1333,
+    "to": 1452,
+    "kind": "math-display"
+   },
+   "clicked": "broadcast"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 477.1,
+   "y": 489.3,
+   "expected": {
+    "file": "main.tex",
+    "from": 593,
+    "to": 611,
+    "kind": "cite"
+   },
+   "clicked": "work [2]"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 173.3,
+   "y": 462.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 699,
+    "to": 732,
+    "kind": "cite"
+   },
+   "clicked": "types [1, 2]"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 166.3,
+   "y": 462.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 699,
+    "to": 732,
+    "kind": "cite"
+   },
+   "clicked": "types [1, 2]"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 460.4,
+   "y": 462.2,
+   "expected": {
+    "file": "main.tex",
+    "from": 822,
+    "to": 838,
+    "kind": "ref"
+   },
+   "clicked": "describe it in Section 2"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 347.6,
+   "y": 381.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 1081,
+    "to": 1098,
+    "kind": "ref"
+   },
+   "clicked": "described in Section 3"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 180.3,
+   "y": 259.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 1462,
+    "to": 1480,
+    "kind": "ref"
+   },
+   "clicked": "Equation (1)"
+  },
+  {
+   "paper": "article-basic",
+   "page": 2,
+   "x": 156.7,
+   "y": 680.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 1740,
+    "to": 1757,
+    "kind": "ref"
+   },
+   "clicked": "Table 1"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 194.4,
+   "y": 514.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 479,
+    "to": 501,
+    "kind": "heading"
+   },
+   "clicked": "Introduction"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 177.7,
+   "y": 347.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 1115,
+    "to": 1131,
+    "kind": "heading"
+   },
+   "clicked": "Method"
+  },
+  {
+   "paper": "article-basic",
+   "page": 2,
+   "x": 273.7,
+   "y": 606.4,
+   "expected": {
+    "file": "main.tex",
+    "from": 1954,
+    "to": 2010,
+    "kind": "caption"
+   },
+   "clicked": "Merge latency by number"
+  },
+  {
+   "paper": "article-basic",
+   "page": 2,
+   "x": 395.9,
+   "y": 606.4,
+   "expected": {
+    "file": "main.tex",
+    "from": 1954,
+    "to": 2010,
+    "kind": "caption"
+   },
+   "clicked": "concurrent writers."
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 305.1,
+   "y": 146.1,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "1",
+   "why": "page number"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 477.5,
+   "y": 284.3,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "(1)",
+   "why": "generated equation number (1)"
+  },
+  {
+   "paper": "article-basic",
+   "page": 1,
+   "x": 129.8,
+   "y": 514.7,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "1",
+   "why": "generated section number"
+  },
+  {
+   "paper": "article-basic",
+   "page": 2,
+   "x": 163.6,
+   "y": 534,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "References",
+   "why": "generated References heading"
+  },
+  {
+   "paper": "article-basic",
+   "page": 2,
+   "x": 222.7,
+   "y": 445.5,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "Conflict-free replicated data types",
+   "why": "bibliography entry (generated from refs.bib)"
+  }
+ ]
+}

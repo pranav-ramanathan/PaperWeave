@@ -1,0 +1,23 @@
+\begin{table*}[t]
+\caption{Which generator leaks most: the 372 releases that all nine generators completed.}
+\label{tab:app-common}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrrr}
+\toprule
+Generator & \textsc{String-LRA} AUC & \textsc{String-LRA} TPR@10\% & LevAtt AUC & LevAtt TPR@10\% & DCR AUC & DCR TPR@10\% \\
+\midrule
+Gemma-4-31B & 0.781 & 0.486 & 0.720 & 0.375 & 0.764 & 0.503 \\
+Gemma-4-E4B & 0.764 & 0.495 & 0.719 & 0.415 & 0.738 & 0.473 \\
+Llama-3.3-70B\textsuperscript{\dag} & 0.714 & 0.404 & 0.680 & 0.342 & 0.675 & 0.350 \\
+gpt-oss-120b & 0.712 & 0.395 & 0.664 & 0.312 & 0.686 & 0.369 \\
+Qwen3.6-27B & 0.701 & 0.360 & 0.658 & 0.284 & 0.681 & 0.355 \\
+Llama-4-Scout & 0.674 & 0.306 & 0.632 & 0.252 & 0.646 & 0.287 \\
+TabPFN-v2\textsuperscript{\dag} & 0.639 & 0.249 & 0.575 & 0.175 & 0.617 & 0.229 \\
+OLMo-3.1-32B & 0.633 & 0.244 & 0.583 & 0.182 & 0.603 & 0.203 \\
+GPT-4o-mini\textsuperscript{\dag} & 0.589 & 0.197 & 0.566 & 0.169 & 0.565 & 0.181 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}

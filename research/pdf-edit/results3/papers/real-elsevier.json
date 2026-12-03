@@ -1,0 +1,1372 @@
+{
+  "paper": "real-elsevier",
+  "corpus2": false,
+  "builds": {
+    "plain": {
+      "ok": true,
+      "pages": 1,
+      "timingsMs": {
+        "dockerStart": 106.66725000001315,
+        "latexmk": 1509.6318339999998,
+        "synctexParse": 0.3476670000090962,
+        "pdfjsTextExtraction": 9.06875000000582
+      },
+      "passes": 3,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'pdflatex' forced or previously required\n\n------------\nRun number 1 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/elsarticle/elsarticle.cls\nDocument Class: elsarticle 2020/11/20, 3.3: Elsevier Ltd\n(/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size12.clo)) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphicx.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphics.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/trig.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/usr/share/texlive/texmf-dist/tex/latex/graphics-def/pdftex.def))) (/usr/share/texlive/texmf-dist/tex/latex/natbib/natbib.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (./main.aux) (/usr/share/texlive/texmf-dist/tex/context/base/mkii/supp-pdf.mkii\n[Loading MPS to PDF converter (version 2006.09.02).]\n)\n\nPackage natbib Warning: Citation `lindqvist19' on page 1 undefined on input line 37.\n\nNo file main.bbl.\n\nPackage natbib Warning: There were undefined citations.\n\n\nOverfull \\hbox (2.61108pt too wide) has occurred while \\output is active\n[] \n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) )\n(see the transcript file for additional information)</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti7.pfb>\nOutput written on main.pdf (1 page, 102947 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nCategory 'other':\n  Rerun of 'bibtex main' forced or previously required\n\n------------\nRun number 1 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: elsarticle-num.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.bbl\n\n------------\nRun number 2 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/elsarticle/elsarticle.cls\nDocument Class: elsarticle 2020/11/20, 3.3: Elsevier Ltd\n(/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size12.clo)) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphicx.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphics.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/trig.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/usr/share/texlive/texmf-dist/tex/latex/graphics-def/pdftex.def))) (./main.spl) (/usr/share/texlive/texmf-dist/tex/latex/natbib/natbib.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (./main.aux) (/usr/share/texlive/texmf-dist/tex/context/base/mkii/supp-pdf.mkii\n[Loading MPS to PDF converter (version 2006.09.02).]\n)\n\nPackage natbib Warning: Citation `lindqvist19' on page 1 undefined on input line 37.\n\n(./main.bbl)\n\nPackage natbib Warning: There were undefined citations.\n\n\nOverfull \\hbox (2.61108pt too wide) has occurred while \\output is active\n[] \n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux\n\nPackage natbib Warning: Citation(s) may have changed.\n(natbib)                Rerun to get citations correct.\n\n) )\n(see the transcript file for additional information)</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt10.pfb>\nOutput written on main.pdf (1 page, 128725 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 2 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: elsarticle-num.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.spl\n\n------------\nRun number 3 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/elsarticle/elsarticle.cls\nDocument Class: elsarticle 2020/11/20, 3.3: Elsevier Ltd\n(/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size12.clo)) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphicx.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphics.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/trig.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/usr/share/texlive/texmf-dist/tex/latex/graphics-def/pdftex.def))) (./main.spl) (/usr/share/texlive/texmf-dist/tex/latex/natbib/natbib.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (./main.aux) (/usr/share/texlive/texmf-dist/tex/context/base/mkii/supp-pdf.mkii\n[Loading MPS to PDF converter (version 2006.09.02).]\n) (./main.bbl)\nOverfull \\hbox (2.61108pt too wide) has occurred while \\output is active\n[] \n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) )\n(see the transcript file for additional information)</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt10.pfb>\nOutput written on main.pdf (1 page, 128490 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: All targets () are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results3/builds/real-elsevier/plain:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-pdf",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    },
+    "marked": {
+      "ok": true,
+      "pages": 1,
+      "timingsMs": {
+        "dockerStart": 115.30433300000732,
+        "latexmk": 1835.4721250000002,
+        "synctexParse": 0.31679199999780394,
+        "pdfjsTextExtraction": 8.672666999991634
+      },
+      "passes": 4,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'pdflatex' forced or previously required\n\n------------\nRun number 1 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/elsarticle/elsarticle.cls\nDocument Class: elsarticle 2020/11/20, 3.3: Elsevier Ltd\n(/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size12.clo)) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphicx.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphics.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/trig.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/usr/share/texlive/texmf-dist/tex/latex/graphics-def/pdftex.def))) (/usr/share/texlive/texmf-dist/tex/latex/natbib/natbib.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (./main.aux) (/usr/share/texlive/texmf-dist/tex/context/base/mkii/supp-pdf.mkii\n[Loading MPS to PDF converter (version 2006.09.02).]\n)\n\nPackage natbib Warning: Citation `lindqvist19' on page 1 undefined on input line 98.\n\nNo file main.bbl.\n\nPackage natbib Warning: There were undefined citations.\n\n\nOverfull \\hbox (2.61108pt too wide) has occurred while \\output is active\n[] \n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) )\n(see the transcript file for additional information)</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti7.pfb>\nOutput written on main.pdf (1 page, 102947 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nCategory 'other':\n  Rerun of 'bibtex main' forced or previously required\n\n------------\nRun number 1 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: elsarticle-num.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.bbl\n\n------------\nRun number 2 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/elsarticle/elsarticle.cls\nDocument Class: elsarticle 2020/11/20, 3.3: Elsevier Ltd\n(/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size12.clo)) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphicx.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphics.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/trig.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/usr/share/texlive/texmf-dist/tex/latex/graphics-def/pdftex.def))) (./main.spl) (/usr/share/texlive/texmf-dist/tex/latex/natbib/natbib.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (./main.aux) (/usr/share/texlive/texmf-dist/tex/context/base/mkii/supp-pdf.mkii\n[Loading MPS to PDF converter (version 2006.09.02).]\n)\n\nPackage natbib Warning: Citation `lindqvist19' on page 1 undefined on input line 98.\n\n(./main.bbl)\n\nPackage natbib Warning: There were undefined citations.\n\n\nOverfull \\hbox (2.61108pt too wide) has occurred while \\output is active\n[] \n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux\n\nPackage natbib Warning: Citation(s) may have changed.\n(natbib)                Rerun to get citations correct.\n\n) )\n(see the transcript file for additional information)</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt10.pfb>\nOutput written on main.pdf (1 page, 128725 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 2 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: elsarticle-num.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.spl\n\n------------\nRun number 3 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/elsarticle/elsarticle.cls\nDocument Class: elsarticle 2020/11/20, 3.3: Elsevier Ltd\n(/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size12.clo)) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphicx.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphics.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/trig.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/usr/share/texlive/texmf-dist/tex/latex/graphics-def/pdftex.def))) (./main.spl) (/usr/share/texlive/texmf-dist/tex/latex/natbib/natbib.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (./main.aux) (/usr/share/texlive/texmf-dist/tex/context/base/mkii/supp-pdf.mkii\n[Loading MPS to PDF converter (version 2006.09.02).]\n) (./main.bbl)\nOverfull \\hbox (2.61108pt too wide) has occurred while \\output is active\n[] \n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) )\n(see the transcript file for additional information)</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt10.pfb>\nOutput written on main.pdf (1 page, 128490 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 3 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: elsarticle-num.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 4 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/elsarticle/elsarticle.cls\nDocument Class: elsarticle 2020/11/20, 3.3: Elsevier Ltd\n(/usr/share/texlive/texmf-dist/tex/latex/l3kernel/expl3.sty (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def)) (/usr/share/texlive/texmf-dist/tex/latex/l3packages/xparse/xparse.sty) (/usr/share/texlive/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size12.clo)) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphicx.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics/graphics.sty (/usr/share/texlive/texmf-dist/tex/latex/graphics/trig.sty) (/usr/share/texlive/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/usr/share/texlive/texmf-dist/tex/latex/graphics-def/pdftex.def))) (./main.spl) (/usr/share/texlive/texmf-dist/tex/latex/natbib/natbib.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (./main.aux) (/usr/share/texlive/texmf-dist/tex/context/base/mkii/supp-pdf.mkii\n[Loading MPS to PDF converter (version 2006.09.02).]\n) (./main.bbl)\nOverfull \\hbox (2.61108pt too wide) has occurred while \\output is active\n[] \n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) )\n(see the transcript file for additional information)</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt10.pfb>\nOutput written on main.pdf (1 page, 128490 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: All targets () are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results3/builds/real-elsevier/marked:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-pdf",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    }
+  },
+  "clicks": [],
+  "resolverClicks": [
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 176.3,
+        "y": 514.3,
+        "expected": {
+          "file": "main.tex",
+          "from": 493,
+          "to": 553,
+          "kind": "prose"
+        },
+        "clicked": "River gauges are read far"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 493,
+        "to": 553,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 493,
+        "to": 553,
+        "kind": "sentence",
+        "text": "River gauges are read far more often than the water changes."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6240419999958249
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 365.6,
+        "y": 514.3,
+        "expected": {
+          "file": "main.tex",
+          "from": 493,
+          "to": 553,
+          "kind": "prose"
+        },
+        "clicked": "than the water changes"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 493,
+        "to": 553,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 493,
+        "to": 553,
+        "kind": "sentence",
+        "text": "River gauges are read far more often than the water changes."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5305420000076992
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 164.5,
+        "y": 499.8,
+        "expected": {
+          "file": "main.tex",
+          "from": 554,
+          "to": 645,
+          "kind": "prose"
+        },
+        "clicked": "readings that matter"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 554,
+        "to": 645,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 554,
+        "to": 645,
+        "kind": "sentence",
+        "text": "We pick the\nreadings that matter and show that a tenth of them recover the same\nflow curve."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5075000000069849
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 362.6,
+        "y": 499.8,
+        "expected": {
+          "file": "main.tex",
+          "from": 554,
+          "to": 645,
+          "kind": "prose"
+        },
+        "clicked": "a tenth of them recover"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 554,
+        "to": 645,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 554,
+        "to": 645,
+        "kind": "sentence",
+        "text": "We pick the\nreadings that matter and show that a tenth of them recover the same\nflow curve."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.49783300000126474
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 201,
+        "y": 409.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 772,
+          "to": 847,
+          "kind": "prose"
+        },
+        "clicked": "Gauges report every minute"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 772,
+        "to": 847,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 772,
+        "to": 847,
+        "kind": "sentence",
+        "text": "Gauges report every minute, yet daily flow moves slowly \\cite{lindqvist19}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4928329999966081
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 368.1,
+        "y": 409.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 772,
+          "to": 847,
+          "kind": "prose"
+        },
+        "clicked": "daily flow moves slowly"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 772,
+        "to": 847,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 772,
+        "to": 847,
+        "kind": "sentence",
+        "text": "Gauges report every minute, yet daily flow moves slowly \\cite{lindqvist19}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5119579999882262
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 480.2,
+        "y": 409.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 848,
+          "to": 885,
+          "kind": "prose"
+        },
+        "clicked": "We ask"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 848,
+        "to": 885,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 848,
+        "to": 885,
+        "kind": "sentence",
+        "text": "We ask which readings can be dropped."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.48554199999489356
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 189.2,
+        "y": 395.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 848,
+          "to": 885,
+          "kind": "prose"
+        },
+        "clicked": "which readings can be dropped"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 848,
+        "to": 885,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 848,
+        "to": 885,
+        "kind": "sentence",
+        "text": "We ask which readings can be dropped."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4707090000010794
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 202.2,
+        "y": 344.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 904,
+          "to": 927,
+          "kind": "prose"
+        },
+        "clicked": "be the flow."
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 904,
+        "to": 927,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 904,
+        "to": 927,
+        "kind": "sentence",
+        "text": "Let $q(t)$ be the flow."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.46941599999263417
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 347.1,
+        "y": 272.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 1031,
+          "to": 1100,
+          "kind": "prose"
+        },
+        "clicked": "gives the same curve"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1031,
+        "to": 1100,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1031,
+        "to": 1100,
+        "kind": "sentence",
+        "text": "Keeping a tenth of the readings gives the same curve to within noise."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.46762500000477303
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 441,
+        "y": 272.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 1031,
+          "to": 1100,
+          "kind": "prose"
+        },
+        "clicked": "to within noise"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1031,
+        "to": 1100,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1031,
+        "to": 1100,
+        "kind": "sentence",
+        "text": "Keeping a tenth of the readings gives the same curve to within noise."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.45637500000884756
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 258.7,
+        "y": 221.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 1129,
+          "to": 1175,
+          "kind": "prose"
+        },
+        "clicked": "station crews for their"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1129,
+        "to": 1175,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1129,
+        "to": 1175,
+        "kind": "sentence",
+        "text": "We thank the station crews for their patience."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4581659999967087
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 152,
+        "y": 344.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 908,
+          "to": 914,
+          "kind": "math-inline"
+        },
+        "clicked": "q"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 908,
+        "to": 914,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 908,
+        "to": 914,
+        "kind": "math",
+        "text": "$q(t)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.48204199998872355
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 157.3,
+        "y": 344.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 908,
+          "to": 914,
+          "kind": "math-inline"
+        },
+        "clicked": "("
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 908,
+        "to": 914,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 908,
+        "to": 914,
+        "kind": "math",
+        "text": "$q(t)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4628329999977723
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 161.7,
+        "y": 344.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 908,
+          "to": 914,
+          "kind": "math-inline"
+        },
+        "clicked": "t"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 908,
+        "to": 914,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 908,
+        "to": 914,
+        "kind": "math",
+        "text": "$q(t)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.49074999999720603
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 167,
+        "y": 344.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 908,
+          "to": 914,
+          "kind": "math-inline"
+        },
+        "clicked": ") be the flow"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 908,
+        "to": 914,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 908,
+        "to": 914,
+        "kind": "math",
+        "text": "$q(t)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.49166600000171456
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 267.2,
+        "y": 323.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 951,
+          "to": 1011,
+          "kind": "math-display"
+        },
+        "clicked": "q"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 951,
+        "to": 1011,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 951,
+        "to": 1011,
+        "kind": "display",
+        "text": "\\begin{equation}\n  |q(t)-q(t_0)| > \\epsilon .\n\\end{equation}"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5786660000012489
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 290.9,
+        "y": 323.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 951,
+          "to": 1011,
+          "kind": "math-display"
+        },
+        "clicked": "−"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 951,
+        "to": 1011,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 951,
+        "to": 1011,
+        "kind": "display",
+        "text": "\\begin{equation}\n  |q(t)-q(t_0)| > \\epsilon .\n\\end{equation}"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5387080000073183
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 310.5,
+        "y": 323.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 951,
+          "to": 1011,
+          "kind": "math-display"
+        },
+        "clicked": "t"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 951,
+        "to": 1011,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 951,
+        "to": 1011,
+        "kind": "display",
+        "text": "\\begin{equation}\n  |q(t)-q(t_0)| > \\epsilon .\n\\end{equation}"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.48449999999138527
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 338.7,
+        "y": 323.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 951,
+          "to": 1011,
+          "kind": "math-display"
+        },
+        "clicked": "> ϵ."
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 951,
+        "to": 1011,
+        "kind": "display"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 44
+      },
+      "kind": "display",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.47262500000942964
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 437.9,
+        "y": 409.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 828,
+          "to": 846,
+          "kind": "cite"
+        },
+        "clicked": "slowly [1]"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 828,
+        "to": 846,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 828,
+        "to": 846,
+        "kind": "cite",
+        "text": "\\cite{lindqvist19}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4979999999923166
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 440.9,
+        "y": 409.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 828,
+          "to": 846,
+          "kind": "cite"
+        },
+        "clicked": "slowly [1]"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 828,
+        "to": 846,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 828,
+        "to": 846,
+        "kind": "cite",
+        "text": "\\cite{lindqvist19}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.457165999992867
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 443.9,
+        "y": 409.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 828,
+          "to": 846,
+          "kind": "cite"
+        },
+        "clicked": "slowly [1]"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 828,
+        "to": 846,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 828,
+        "to": 846,
+        "kind": "cite",
+        "text": "\\cite{lindqvist19}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4643750000104774
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 156.5,
+        "y": 430.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 749,
+          "to": 771,
+          "kind": "heading"
+        },
+        "clicked": "1. Introduction"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 749,
+        "to": 771,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 758,
+        "to": 770,
+        "kind": "heading",
+        "text": "Introduction"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4642079999903217
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 141.1,
+        "y": 293.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 1013,
+          "to": 1030,
+          "kind": "heading"
+        },
+        "clicked": "3. Results"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1013,
+        "to": 1030,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1022,
+        "to": 1029,
+        "kind": "heading",
+        "text": "Results"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4623330000031274
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 163.6,
+        "y": 242.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 1102,
+          "to": 1128,
+          "kind": "heading"
+        },
+        "clicked": "Acknowledgments"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1102,
+        "to": 1128,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1112,
+        "to": 1127,
+        "kind": "heading",
+        "text": "Acknowledgments"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4515830000018468
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 491.9,
+        "y": 323.2,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "(1)",
+        "why": "generated equation number (1)"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 44
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.45237499999348074
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 305.1,
+        "y": 170.1,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "[1] S. Lindqvist, K. Brandt, Slow water, fast sensors, Journal of Example",
+        "why": "bibliography entry"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "generated: bibliography",
+        "file": "main.bbl",
+        "line": 9
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.011832999996840954
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 160.7,
+        "y": 122.7,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Email address:",
+        "why": "generated \"Email address:\" label"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 34
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.47304099999018945
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 460.9,
+        "y": 92.9,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "December 2, 2026",
+        "why": "generated \\today date"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 55
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4530830000003334
+    },
+    {
+      "point": {
+        "paper": "real-elsevier",
+        "page": 1,
+        "x": 137.1,
+        "y": 467.1,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Keywords:",
+        "why": "generated \"Keywords:\" label"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 30
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.45337500001187436
+    }
+  ],
+  "pageMatch": {
+    "pages": [
+      {
+        "page": 1,
+        "matches": true,
+        "items": 80,
+        "maxShift": 0,
+        "maxWidthDiff": 0
+      }
+    ],
+    "matched": 1,
+    "largestUnmatchedShift": 0
+  },
+  "labelCount": 31,
+  "perKind": {
+    "cite": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "math": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "display": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "refusal": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  },
+  "resolverPerKind": {
+    "cite": {
+      "n": 3,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "correctLower95": 0.4385029682449546,
+      "wrongUpper95": 0.5614970317550454,
+      "pieces": 1,
+      "piecesCovered": 1,
+      "gate": false
+    },
+    "math": {
+      "n": 4,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.4898908364545973
+        }
+      },
+      "correctLower95": 0.5101091635454027,
+      "wrongUpper95": 0.4898908364545973,
+      "pieces": 1,
+      "piecesCovered": 1,
+      "gate": false
+    },
+    "display": {
+      "n": 4,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 1,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 1
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.30064184258240184,
+          "upper": 0.9544127391902995
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.4898908364545973
+        }
+      },
+      "correctLower95": 0.30064184258240184,
+      "wrongUpper95": 0.4898908364545973,
+      "pieces": 1,
+      "piecesCovered": 1,
+      "gate": false
+    },
+    "ref": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "heading": {
+      "n": 3,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "correctLower95": 0.4385029682449546,
+      "wrongUpper95": 0.5614970317550454,
+      "pieces": 3,
+      "piecesCovered": 3,
+      "gate": false
+    },
+    "caption": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "sentence": {
+      "n": 12,
+      "correct": 12,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.7575059933447592,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 2.7755575615628914e-17,
+          "upper": 0.24249400665524085
+        }
+      },
+      "correctLower95": 0.7575059933447592,
+      "wrongUpper95": 0.24249400665524085,
+      "pieces": 7,
+      "piecesCovered": 7,
+      "gate": false
+    },
+    "refusal": {
+      "n": 5,
+      "correct": 5,
+      "wrong": 0,
+      "refused": 0,
+      "refusalReasons": {
+        "pageNotMatched": 0,
+        "lookupRefused": 0
+      },
+      "wilson95": {
+        "correct": {
+          "lower": 0.5655175352168251,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      },
+      "correctLower95": 0.5655175352168251,
+      "wrongUpper95": 0.43448246478317476,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  }
+}

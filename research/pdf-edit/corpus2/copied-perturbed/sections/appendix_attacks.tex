@@ -1,0 +1,62 @@
+% Attack appendix for Section 5 (sections/5_setup.tex) and the shadow comparison of Section 6. \input from sections/appendix.tex.
+% Sources: stringlra/levatt.py, stringlra/baselines.py, baselines/synth_mia/attackers/, experiments/shadow.py,
+% generation/make_shadow_contexts.py.
+
+\section{Attack Details}
+\label{app:attacks}
+
+This appendix describes the attacks of Section~\ref{sec:setup} and how each is configured. Every attack scores the same $2n$ records of a release, its $n$ members and $n$ non-members, and a higher score indicates a member. The attacks that use reference data receive the same reference sample $R$ as \method.
+
+\subsection{No-Box Attacks}
+\label{app:attacks-nobox}
+
+\paragraph{\method}
+We use a copy probability of $q_c=0.5$ in numeric columns and $q_c=1-\varepsilon$ with $\varepsilon=2^{-6}$ in text columns, the $|\mathcal L|=22$ neighborhood levels of Section~\ref{sec:approx}, and we average the row ratios over all rows of the release. Appendix~\ref{app:stringlra} gives the implementation details.
+
+\paragraph{LevAtt.}
+LevAtt~\cite{ward2026levatt} serializes a record as the text of its cells, joined by commas as they appear in the released file. The score of a record is the negative of the smallest Levenshtein distance between its string and the string of any synthetic row. LevAtt uses no reference data and has no hyperparameters.
+
+\paragraph{Feature-space attacks.}
+The ten feature-space attacks are taken from Synth-MIA~\cite{synthmia}, each in its default configuration (Table~\ref{tab:app-attacks}). They share one representation of the data, which is fit on the reference sample. Numeric columns are parsed as numbers and standardized, and a cell that does not parse is replaced by the median of its column in the reference. Text columns are ordinal-encoded, and a value that does not occur in the reference receives the code $-1$. The three attacks that estimate a density use a Gaussian kernel density estimate with Silverman's bandwidth. On some releases this estimate cannot be computed, and the attack then returns no score for the release (Appendix~\ref{app:results}). LOGAN and the classifier attack are not seeded, so their scores vary slightly between runs. The ``best baseline'' of Table~\ref{tab:main} is, for each generator, the attack with the highest mean among the ten.
+
+\begin{table*}[t]
+  \caption{The ten feature-space attacks of Synth-MIA~\cite{synthmia}, in the default configuration that we use. $x^*$ is the scored record, $S$ the release and $R$ the reference sample, all in the shared feature representation; distances are Euclidean.}
+  \label{tab:app-attacks}
+  \footnotesize
+  \begin{tabular}{l p{11.2cm} c l}
+    \toprule
+    Attack & Score of a record $x^*$ & Uses $R$ & Origin \\
+    \midrule
+    DCR & negative distance from $x^*$ to the closest row of $S$ & no & \cite{chen2020ganleaks} \\
+    DCR-diff & distance from $x^*$ to the closest row of $R$ minus its distance to the closest row of $S$ & yes & \cite{chen2020ganleaks} \\
+    MC & share of the rows of $S$ that are closer to $x^*$ than $\varepsilon$, the median over the scored records of the distance to their closest row of $S$ & no & \cite{hilprecht2019mc} \\
+    Local neighborhood & share of the rows of $S$ within distance 1 of $x^*$ & no & \cite{synthmia} \\
+    Density & kernel density estimate of $S$ at $x^*$ & no & \cite{houssiau2022tapas} \\
+    DOMIAS & kernel density estimate of $S$ at $x^*$ divided by that of $R$ at $x^*$ & yes & \cite{vanbreugel2023domias} \\
+    Gen-LRA & log-likelihood of the 5 rows of $S$ closest to $x^*$ under a kernel density estimate of $R\cup\{x\}$, minus their log-likelihood under that of $R$ & yes & \cite{ward2025genlra} \\
+    Classifier & a random forest is trained to separate $S$ from $R$; the score is its predicted probability that $x^*$ is synthetic & yes & \cite{houssiau2022tapas} \\
+    LOGAN & a network with two hidden layers of 256 units is trained to separate $S$ from as many rows of $R$; the score is its logit for the synthetic class at $x^*$ & yes & \cite{hayes2019logan} \\
+    DPI & among the 20 nearest neighbors of $x^*$ in $R\cup S$, the number of rows of $S$ divided by the number of rows of $R$ & yes & \cite{ward2024dpi} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\subsection{Shadow-Model Attacks}
+\label{app:attacks-shadow}
+
+The shadow-model attacks of Section~\ref{sec:needs} assume an attacker who can run the target generator. We attack the seed-0 releases of 10 datasets at $n\in\{16,32\}$ for Gemma-4-E4B, gpt-oss-120b and Qwen3.6-27B, which gives 20 target releases per generator.
+
+\paragraph{Shadow releases.}
+The targets of a release are its $2n$ scored records. The attacker forms a pool of $4n$ records from the targets and $2n$ additional rows of the test file. A shadow context is a sample of $n$ rows drawn from this pool without replacement, so each target is in about a quarter of the shadow contexts. The generator is run on every shadow context with the prompt and the sampling settings of the target release, which gives one shadow release per context. We generate 32 shadow releases for each target release. The reference sample of every score in this comparison is the test file without the pool. Every attack is fit on the shadow releases only and is then applied to the target release.
+
+\paragraph{LiRA}
+We apply LiRA~\cite{carlini2022lira} to the score of \method. For each target, we use the offline variant, which takes the mean of its scores on the shadow releases whose context does not contain it. The attack score is the target's score on the target release minus this mean, divided by a standard deviation that is pooled over the targets of the release.
+
+\paragraph{Groundhog.}
+Following Stadler et al.~\cite{stadler2022groundhog}, we train one random forest of 100 trees per target on features of a whole release, labeled by whether the target is in the context of the shadow release. The features are the mean, median, standard deviation, minimum and maximum of each numeric column, the frequencies of the ten most common reference values of each text column, and the pairwise correlations of the numeric columns.
+
+\paragraph{Query attack.}
+Following TAPAS~\cite{houssiau2022tapas}, we train one random forest of 100 trees per target on 60 query features. Each feature is the share of the rows of a release that match the target on a random subset of one to three columns, where numeric values are compared by their decile bin in the reference.
+
+\paragraph{Meta-classifiers.}
+The two meta-classifiers are a logistic regression and a gradient-boosting classifier. Each is trained on all pairs of a target and a shadow release, with four features of the target relative to the release: the score of \method, a second likelihood-ratio score that prices each numeric cell by the reference mass of the smallest interval around the target's value that contains the released value, the distance to the closest synthetic row, and the mean distance to the five closest synthetic rows.

@@ -9,3 +9,5 @@ docs/plan.md
 docs/import-matrix.md
 docs/grammar-benchmark.md
 docs/benchmarks.md
+# Research data: downloaded paper sources, labels and generated results.
+research/

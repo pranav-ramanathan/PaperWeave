@@ -1,0 +1,19 @@
+\begin{table*}[t]
+\caption{AUC by reference size $|R|$, mean over generators (14 datasets whose reference holds more than 2{,}048 rows).}
+\label{tab:app-refsize-auc}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Method & 16 & 32 & 64 & 128 & 256 & 512 & 1024 & 2048 & full \\
+\midrule
+\textsc{String-LRA} & 0.634 & 0.658 & 0.670 & 0.676 & 0.679 & 0.680 & 0.681 & 0.682 & 0.682 \\
+DCR & 0.642 & 0.643 & 0.644 & 0.644 & 0.645 & 0.646 & 0.645 & 0.645 & 0.645 \\
+DCR-diff & 0.624 & 0.633 & 0.639 & 0.645 & 0.647 & 0.645 & 0.644 & 0.645 & 0.646 \\
+Gen-LRA & 0.572 & 0.597 & 0.621 & 0.628 & 0.632 & 0.630 & 0.632 & 0.632 & 0.630 \\
+DOMIAS & 0.576 & 0.600 & 0.608 & 0.616 & 0.617 & 0.620 & 0.618 & 0.618 & 0.619 \\
+Classifier & 0.618 & 0.636 & 0.653 & 0.656 & 0.655 & 0.649 & 0.639 & 0.625 & 0.602 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}

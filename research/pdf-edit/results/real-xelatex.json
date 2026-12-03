@@ -1,0 +1,1945 @@
+{
+  "paper": "real-xelatex",
+  "commands": [],
+  "builds": {
+    "unmarked": {
+      "ok": true,
+      "timings": {
+        "dockerStart": 112.84295800000109,
+        "latexmk": 2774.655541999997,
+        "synctexParse": 0.20695900000282563,
+        "pdfjsTextExtraction": 7.737957999997889
+      }
+    },
+    "marked": {
+      "ok": true,
+      "timings": {
+        "dockerStart": 104.64391700000124,
+        "latexmk": 2783.7422919999954,
+        "synctexParse": 0.21808299999975134,
+        "pdfjsTextExtraction": 6.2150000000037835
+      }
+    }
+  },
+  "markerPoints": [
+    {
+      "point": {
+        "page": 1,
+        "x": 125.79824559269926,
+        "y": 483.61837688745334
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "kind": "heading",
+        "from": 0,
+        "to": 14
+      },
+      "actual": {
+        "refused": true,
+        "why": "ambiguous",
+        "file": "chapters/gaps.tex",
+        "line": 1
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.2812080000003334
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 128.79824559269926,
+        "y": 483.61837688745334
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "kind": "heading",
+        "from": 0,
+        "to": 14
+      },
+      "actual": {
+        "refused": true,
+        "why": "ambiguous",
+        "file": "chapters/gaps.tex",
+        "line": 1
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.240458000000217
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 204.7089269122626,
+        "y": 459.25498192812114
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "kind": "sentence",
+        "from": 15,
+        "to": 46
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 15,
+        "to": 158,
+        "kind": "sentence",
+        "text": "\\pwmark{1}{s}A gap is a run of missing days.\\pwmark{1}{e} \\pwmark{2}{s}We call it short when \\pwmark{3}{s}$n \\le 3$\\pwmark{3}{e} and long\notherwise.\\pwmark{2}{e} \\pwmark{4}{s}Short gaps are filled; long gaps are left empty and marked.\\pwmark{4}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.2130410000027041
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 292.61067201607256,
+        "y": 459.25498192812114
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "kind": "sentence",
+        "from": 47,
+        "to": 98
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 15,
+        "to": 158,
+        "kind": "sentence",
+        "text": "\\pwmark{1}{s}A gap is a run of missing days.\\pwmark{1}{e} \\pwmark{2}{s}We call it short when \\pwmark{3}{s}$n \\le 3$\\pwmark{3}{e} and long\notherwise.\\pwmark{2}{e} \\pwmark{4}{s}Short gaps are filled; long gaps are left empty and marked.\\pwmark{4}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.19904200000019046
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 295.61067201607256,
+        "y": 459.25498192812114
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "kind": "sentence",
+        "from": 47,
+        "to": 98
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 15,
+        "to": 158,
+        "kind": "sentence",
+        "text": "\\pwmark{1}{s}A gap is a run of missing days.\\pwmark{1}{e} \\pwmark{2}{s}We call it short when \\pwmark{3}{s}$n \\le 3$\\pwmark{3}{e} and long\notherwise.\\pwmark{2}{e} \\pwmark{4}{s}Short gaps are filled; long gaps are left empty and marked.\\pwmark{4}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.1931250000052387
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 421.2493326417536,
+        "y": 459.25498192812114
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "kind": "math",
+        "from": 69,
+        "to": 78
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "chapters/gaps.tex",
+        "line": 2
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.1903329999986454
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 319.18908068133175,
+        "y": 445.70578531191626
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "kind": "sentence",
+        "from": 99,
+        "to": 158
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 15,
+        "to": 158,
+        "kind": "sentence",
+        "text": "\\pwmark{1}{s}A gap is a run of missing days.\\pwmark{1}{e} \\pwmark{2}{s}We call it short when \\pwmark{3}{s}$n \\le 3$\\pwmark{3}{e} and long\notherwise.\\pwmark{2}{e} \\pwmark{4}{s}Short gaps are filled; long gaps are left empty and marked.\\pwmark{4}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.19462499999644933
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 280.3064329686527,
+        "y": 432.15658869571143
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "kind": "sentence",
+        "from": 160,
+        "to": 227
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 160,
+        "to": 227,
+        "kind": "sentence",
+        "text": "\\pwmark{5}{s}Naïve filling hides the gap, so every filled value carries a flag.\\pwmark{5}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1894999999931315
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 305.1257673859745,
+        "y": 518.007499343283
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 448,
+        "to": 518
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 448,
+        "to": 518,
+        "kind": "sentence",
+        "text": "\\pwmark{6}{s}We fill gaps in a daily series and keep the original values untouched.\\pwmark{6}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7120409999988624
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 125.79824559269926,
+        "y": 397.76746623988174
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "heading",
+        "from": 558,
+        "to": 575
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 74
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.7297920000055456
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 128.79824559269926,
+        "y": 397.76746623988174
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "heading",
+        "from": 558,
+        "to": 575
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 74
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.6698749999995925
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 125.79824559269926,
+        "y": 373.40407128054954
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 576,
+        "to": 741
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 576,
+        "to": 741,
+        "kind": "sentence",
+        "text": "\\pwmark{8}{s}In German: \\foreignlanguage{german}{Die Lücke wird linear gefüllt, wenn sie kürzer als drei Tage ist.}\nThe fill rule is \\pwmark{9}{s}$f(x) = α x + β$\\pwmark{9}{e}, with \\pwmark{10}{s}$α, β ∈ ℝ$\\pwmark{10}{e}.\\pwmark{8}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6587910000016564
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 128.79824559269926,
+        "y": 373.40407128054954
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 576,
+        "to": 741
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 576,
+        "to": 741,
+        "kind": "sentence",
+        "text": "\\pwmark{8}{s}In German: \\foreignlanguage{german}{Die Lücke wird linear gefüllt, wenn sie kürzer als drei Tage ist.}\nThe fill rule is \\pwmark{9}{s}$f(x) = α x + β$\\pwmark{9}{e}, with \\pwmark{10}{s}$α, β ∈ ℝ$\\pwmark{10}{e}.\\pwmark{8}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6392500000001746
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 231.15866009057834,
+        "y": 359.85487466434466
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "math",
+        "from": 699,
+        "to": 717
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 76
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.6573750000025029
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 316.3933436867606,
+        "y": 359.85487466434466
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "math",
+        "from": 724,
+        "to": 740
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 724,
+        "to": 740,
+        "kind": "math",
+        "text": "$α, β ∈ ℝ$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.8388340000019525
+    }
+  ],
+  "labelPoints": [
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 213.9,
+        "y": 521,
+        "expected": {
+          "file": "main.tex",
+          "from": 448,
+          "to": 518,
+          "kind": "prose"
+        },
+        "clicked": "We fill gaps in a daily"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 448,
+        "to": 518,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 448,
+        "to": 518,
+        "kind": "sentence",
+        "text": "We fill gaps in a daily series and keep the original values untouched."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.31316700000024866
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 398.9,
+        "y": 521,
+        "expected": {
+          "file": "main.tex",
+          "from": 448,
+          "to": 518,
+          "kind": "prose"
+        },
+        "clicked": "original values untouched"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 448,
+        "to": 518,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 448,
+        "to": 518,
+        "kind": "sentence",
+        "text": "We fill gaps in a daily series and keep the original values untouched."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.30287500000122236
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 163,
+        "y": 462.5,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 15,
+          "to": 46,
+          "kind": "prose"
+        },
+        "clicked": "A gap is a run"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 15,
+        "to": 46,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 15,
+        "to": 46,
+        "kind": "sentence",
+        "text": "A gap is a run of missing days."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.2151670000021113
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 248.9,
+        "y": 462.5,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 15,
+          "to": 46,
+          "kind": "prose"
+        },
+        "clicked": "missing days"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 15,
+        "to": 46,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 15,
+        "to": 46,
+        "kind": "sentence",
+        "text": "A gap is a run of missing days."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.19829100000060862
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 346.6,
+        "y": 462.5,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 47,
+          "to": 98,
+          "kind": "prose"
+        },
+        "clicked": "We call it short when"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 47,
+        "to": 98,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 47,
+        "to": 98,
+        "kind": "sentence",
+        "text": "We call it short when $n \\le 3$ and long\notherwise."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.20495900000241818
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 149.8,
+        "y": 449,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 47,
+          "to": 98,
+          "kind": "prose"
+        },
+        "clicked": "otherwise."
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 47,
+        "to": 98,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 47,
+        "to": 98,
+        "kind": "sentence",
+        "text": "We call it short when $n \\le 3$ and long\notherwise."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.2006249999976717
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 226.2,
+        "y": 449,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 99,
+          "to": 158,
+          "kind": "prose"
+        },
+        "clicked": "Short gaps are filled"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 99,
+        "to": 158,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 99,
+        "to": 158,
+        "kind": "sentence",
+        "text": "Short gaps are filled; long gaps are left empty and marked."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.2141669999982696
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 338.9,
+        "y": 449,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 99,
+          "to": 158,
+          "kind": "prose"
+        },
+        "clicked": "long gaps are left empty"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 99,
+        "to": 158,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 99,
+        "to": 158,
+        "kind": "sentence",
+        "text": "Short gaps are filled; long gaps are left empty and marked."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.20262499999807915
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 219.3,
+        "y": 435.4,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 160,
+          "to": 227,
+          "kind": "prose"
+        },
+        "clicked": "filling hides the gap"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 160,
+        "to": 227,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 160,
+        "to": 227,
+        "kind": "sentence",
+        "text": "Naïve filling hides the gap, so every filled value carries a flag."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.1949590000003809
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 400.9,
+        "y": 435.4,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 160,
+          "to": 227,
+          "kind": "prose"
+        },
+        "clicked": "carries a flag"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 160,
+        "to": 227,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 160,
+        "to": 227,
+        "kind": "sentence",
+        "text": "Naïve filling hides the gap, so every filled value carries a flag."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.19429200000013225
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 262.2,
+        "y": 376.7,
+        "expected": {
+          "file": "main.tex",
+          "from": 612,
+          "to": 680,
+          "kind": "prose"
+        },
+        "clicked": "wird linear"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 612,
+        "to": 680,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 576,
+        "to": 741,
+        "kind": "sentence",
+        "text": "In German: \\foreignlanguage{german}{Die Lücke wird linear gefüllt, wenn sie kürzer als drei Tage ist.}\nThe fill rule is $f(x) = α x + β$, with $α, β ∈ ℝ$."
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.2886670000007143
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 451.3,
+        "y": 376.7,
+        "expected": {
+          "file": "main.tex",
+          "from": 612,
+          "to": 680,
+          "kind": "prose"
+        },
+        "clicked": "drei Tage ist"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 612,
+        "to": 680,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 576,
+        "to": 741,
+        "kind": "sentence",
+        "text": "In German: \\foreignlanguage{german}{Die Lücke wird linear gefüllt, wenn sie kürzer als drei Tage ist.}\nThe fill rule is $f(x) = α x + β$, with $α, β ∈ ℝ$."
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.28695900000457186
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 159.5,
+        "y": 363.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 682,
+          "to": 741,
+          "kind": "prose"
+        },
+        "clicked": "The fill rule is"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 682,
+        "to": 741,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 576,
+        "to": 741,
+        "kind": "sentence",
+        "text": "In German: \\foreignlanguage{german}{Die Lücke wird linear gefüllt, wenn sie kürzer als drei Tage ist.}\nThe fill rule is $f(x) = α x + β$, with $α, β ∈ ℝ$."
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.30070900000282563
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 279.4,
+        "y": 363.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 682,
+          "to": 741,
+          "kind": "prose"
+        },
+        "clicked": ", with"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 682,
+        "to": 741,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 576,
+        "to": 741,
+        "kind": "sentence",
+        "text": "In German: \\foreignlanguage{german}{Die Lücke wird linear gefüllt, wenn sie kürzer als drei Tage ist.}\nThe fill rule is $f(x) = α x + β$, with $α, β ∈ ℝ$."
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.31358300000283634
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 421.2,
+        "y": 462.5,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 69,
+          "to": 78,
+          "kind": "math-inline"
+        },
+        "clicked": "𝑛 ≤ 3"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 69,
+        "to": 78,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "chapters/gaps.tex",
+        "line": 2
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.784749999998894
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 411.2,
+        "y": 462.5,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 69,
+          "to": 78,
+          "kind": "math-inline"
+        },
+        "clicked": "𝑛 ≤ 3"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 69,
+        "to": 78,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 69,
+        "to": 78,
+        "kind": "math",
+        "text": "$n \\le 3$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.2056670000019949
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 431.2,
+        "y": 462.5,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 69,
+          "to": 78,
+          "kind": "math-inline"
+        },
+        "clicked": "𝑛 ≤ 3"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 69,
+        "to": 78,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 69,
+        "to": 78,
+        "kind": "math",
+        "text": "$n \\le 3$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.8134579999968992
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 231,
+        "y": 363.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 699,
+          "to": 717,
+          "kind": "math-inline"
+        },
+        "clicked": "𝑓(𝑥) = 𝛼𝑥 + 𝛽"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 699,
+        "to": 717,
+        "kind": "math"
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 28
+      },
+      "kind": "math",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.3382500000006985
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 206,
+        "y": 363.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 699,
+          "to": 717,
+          "kind": "math-inline"
+        },
+        "clicked": "𝑓(𝑥) = 𝛼𝑥 + 𝛽"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 699,
+        "to": 717,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 699,
+        "to": 717,
+        "kind": "math",
+        "text": "$f(x) = α x + β$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.3187919999982114
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 316.4,
+        "y": 363.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 724,
+          "to": 740,
+          "kind": "math-inline"
+        },
+        "clicked": "𝛼, 𝛽 ∈ ℝ"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 724,
+        "to": 740,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 724,
+        "to": 740,
+        "kind": "math",
+        "text": "$α, β ∈ ℝ$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.33087499999965075
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 166.2,
+        "y": 487.9,
+        "expected": {
+          "file": "chapters/gaps.tex",
+          "from": 0,
+          "to": 14,
+          "kind": "heading"
+        },
+        "clicked": "Gaps"
+      },
+      "expected": {
+        "file": "chapters/gaps.tex",
+        "from": 0,
+        "to": 14,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "chapters/gaps.tex",
+        "from": 9,
+        "to": 13,
+        "kind": "heading",
+        "text": "Gaps"
+      },
+      "kind": "heading",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.40020799999911105
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 178.8,
+        "y": 402.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 558,
+          "to": 575,
+          "kind": "heading"
+        },
+        "clicked": "Example"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 558,
+        "to": 575,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 567,
+        "to": 574,
+        "kind": "heading",
+        "text": "Example"
+      },
+      "kind": "heading",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.34195800000452437
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 305.1,
+        "y": 96.2,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "1",
+        "why": "page number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 30
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.31775000000197906
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 129.8,
+        "y": 487.9,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "1",
+        "why": "generated section number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "chapters/gaps.tex",
+        "line": 1
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.224791999993613
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 129.8,
+        "y": 402.1,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "2",
+        "why": "generated section number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 26
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5810839999976452
+    },
+    {
+      "point": {
+        "paper": "real-xelatex",
+        "page": 1,
+        "x": 305.1,
+        "y": 539.9,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Abstract",
+        "why": "generated \"Abstract\" title"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 20
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.2828330000047572
+    }
+  ],
+  "layoutDiff": {
+    "identical": true,
+    "differences": []
+  },
+  "counts": {
+    "math": {
+      "total": 9,
+      "correct": 5,
+      "wrong": 0,
+      "refused": 4,
+      "correctRate": 0.5555555555555556,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.26665129349549305,
+        "upper": 0.8112214789023355
+      },
+      "exact": {
+        "total": 9,
+        "correct": 5,
+        "wrong": 0,
+        "refused": 4,
+        "correctRate": 0.5555555555555556,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.26665129349549305,
+          "upper": 0.8112214789023355
+        }
+      },
+      "samePiece": {
+        "total": 9,
+        "correct": 5,
+        "wrong": 0,
+        "refused": 4,
+        "correctRate": 0.5555555555555556,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.26665129349549305,
+          "upper": 0.8112214789023355
+        }
+      }
+    },
+    "display": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "cite": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "ref": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "heading": {
+      "total": 6,
+      "correct": 0,
+      "wrong": 2,
+      "refused": 4,
+      "correctRate": 0,
+      "wrongRate": 0.3333333333333333,
+      "wilson95": {
+        "lower": 2.7755575615628914e-17,
+        "upper": 0.3903342879021653
+      },
+      "exact": {
+        "total": 6,
+        "correct": 0,
+        "wrong": 2,
+        "refused": 4,
+        "correctRate": 0,
+        "wrongRate": 0.3333333333333333,
+        "wilson95": {
+          "lower": 2.7755575615628914e-17,
+          "upper": 0.3903342879021653
+        }
+      },
+      "samePiece": {
+        "total": 6,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 4,
+        "correctRate": 0.3333333333333333,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.09677141110578041,
+          "upper": 0.700006684861608
+        }
+      }
+    },
+    "caption": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "sentence": {
+      "total": 22,
+      "correct": 14,
+      "wrong": 8,
+      "refused": 0,
+      "correctRate": 0.6363636363636364,
+      "wrongRate": 0.36363636363636365,
+      "wilson95": {
+        "lower": 0.42951708090131013,
+        "upper": 0.8026679532963387
+      },
+      "exact": {
+        "total": 22,
+        "correct": 14,
+        "wrong": 8,
+        "refused": 0,
+        "correctRate": 0.6363636363636364,
+        "wrongRate": 0.36363636363636365,
+        "wilson95": {
+          "lower": 0.42951708090131013,
+          "upper": 0.8026679532963387
+        }
+      },
+      "samePiece": {
+        "total": 22,
+        "correct": 14,
+        "wrong": 8,
+        "refused": 0,
+        "correctRate": 0.6363636363636364,
+        "wrongRate": 0.36363636363636365,
+        "wilson95": {
+          "lower": 0.42951708090131013,
+          "upper": 0.8026679532963387
+        }
+      }
+    },
+    "refusal": {
+      "total": 4,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.5101091635454027,
+        "upper": 1
+      },
+      "exact": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      }
+    }
+  },
+  "markerCounts": {
+    "math": {
+      "total": 3,
+      "correct": 1,
+      "wrong": 0,
+      "refused": 2,
+      "correctRate": 0.3333333333333333,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.06149194472039621,
+        "upper": 0.7923403991979522
+      },
+      "exact": {
+        "total": 3,
+        "correct": 1,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.3333333333333333,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.06149194472039621,
+          "upper": 0.7923403991979522
+        }
+      },
+      "samePiece": {
+        "total": 3,
+        "correct": 1,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.3333333333333333,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.06149194472039621,
+          "upper": 0.7923403991979522
+        }
+      }
+    },
+    "display": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "cite": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "ref": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "heading": {
+      "total": 4,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 4,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.4898908364545973
+      },
+      "exact": {
+        "total": 4,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 4,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.4898908364545973
+        }
+      },
+      "samePiece": {
+        "total": 4,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 4,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.4898908364545973
+        }
+      }
+    },
+    "caption": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "sentence": {
+      "total": 8,
+      "correct": 4,
+      "wrong": 4,
+      "refused": 0,
+      "correctRate": 0.5,
+      "wrongRate": 0.5,
+      "wilson95": {
+        "lower": 0.21521606221387757,
+        "upper": 0.7847839377861224
+      },
+      "exact": {
+        "total": 8,
+        "correct": 4,
+        "wrong": 4,
+        "refused": 0,
+        "correctRate": 0.5,
+        "wrongRate": 0.5,
+        "wilson95": {
+          "lower": 0.21521606221387757,
+          "upper": 0.7847839377861224
+        }
+      },
+      "samePiece": {
+        "total": 8,
+        "correct": 4,
+        "wrong": 4,
+        "refused": 0,
+        "correctRate": 0.5,
+        "wrongRate": 0.5,
+        "wilson95": {
+          "lower": 0.21521606221387757,
+          "upper": 0.7847839377861224
+        }
+      }
+    },
+    "refusal": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    }
+  },
+  "labelCounts": {
+    "math": {
+      "total": 6,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 2,
+      "correctRate": 0.6666666666666666,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.299993315138392,
+        "upper": 0.9032285888942195
+      },
+      "exact": {
+        "total": 6,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.6666666666666666,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.299993315138392,
+          "upper": 0.9032285888942195
+        }
+      },
+      "samePiece": {
+        "total": 6,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0.6666666666666666,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.299993315138392,
+          "upper": 0.9032285888942195
+        }
+      }
+    },
+    "display": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "cite": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "ref": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "heading": {
+      "total": 2,
+      "correct": 0,
+      "wrong": 2,
+      "refused": 0,
+      "correctRate": 0,
+      "wrongRate": 1,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.6576197724933469
+      },
+      "exact": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 2,
+        "refused": 0,
+        "correctRate": 0,
+        "wrongRate": 1,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "samePiece": {
+        "total": 2,
+        "correct": 2,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.34238022750665303,
+          "upper": 1
+        }
+      }
+    },
+    "caption": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "sentence": {
+      "total": 14,
+      "correct": 10,
+      "wrong": 4,
+      "refused": 0,
+      "correctRate": 0.7142857142857143,
+      "wrongRate": 0.2857142857142857,
+      "wilson95": {
+        "lower": 0.4535091567010681,
+        "upper": 0.8827862135542308
+      },
+      "exact": {
+        "total": 14,
+        "correct": 10,
+        "wrong": 4,
+        "refused": 0,
+        "correctRate": 0.7142857142857143,
+        "wrongRate": 0.2857142857142857,
+        "wilson95": {
+          "lower": 0.4535091567010681,
+          "upper": 0.8827862135542308
+        }
+      },
+      "samePiece": {
+        "total": 14,
+        "correct": 10,
+        "wrong": 4,
+        "refused": 0,
+        "correctRate": 0.7142857142857143,
+        "wrongRate": 0.2857142857142857,
+        "wilson95": {
+          "lower": 0.4535091567010681,
+          "upper": 0.8827862135542308
+        }
+      }
+    },
+    "refusal": {
+      "total": 4,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.5101091635454027,
+        "upper": 1
+      },
+      "exact": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 4,
+        "correct": 4,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        }
+      }
+    }
+  }
+}

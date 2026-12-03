@@ -1,0 +1,219 @@
+\section{Method}
+\label{sec:method}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/stringlra-trie-figure-preview.pdf}
+  \caption{\textbf{Scoring a numeric target with the digit trie.} We diagram a worked example of how a trie can find evidence of membership (measured in bits) between a target, a synthetic release with a perturbed digit string, and a reference dataset.
+(a)~Consider a target $\xs={123456}$, release $S$, and reference sample $R$
+($|R|=1000$).
+(b)~Each row expands one node on the trie path of $\xs$ into its children,
+labeled with reference counts. The blue interval is the neighborhood
+$\mathcal N_\ell(\xs)$ of radius $r_\ell$. Neighborhoods cross digit
+boundaries (e.g., \texttt{123462} at $r_\ell=10$), and
+$s_1=\texttt{123455}$ lies in every one except the exact match.
+(c)~Every neighborhood except the exact match contains $s_1$; the narrower the neighborhood, the less reference mass it holds and the more bits of membership evidence it gives. Appendix~\ref{app:trie-example} works through the computation.}
+  \Description{A three-panel diagram. Panel a lists the target value 123456, the rows of the synthetic release including 123455, and the reference sample of 1000 rows. Panel b shows the digit trie along the path of the target, one row per digit, with each node expanded into its children and labeled with reference counts, and a blue interval marking the neighborhood of the target at each radius. Panel c shows the bits of membership evidence at each of seven radii, largest for the narrow neighborhoods and negative, at minus one bit, for the exact match.}
+  \label{fig:trie}
+\end{figure*}
+
+LLM-based tabular generators serialize numeric and categorical values as
+text. Language models can reproduce training strings
+verbatim~\cite{carlini2021extracting,carlini2023quantifying}, and prior work
+identifies leakage through reproduced category labels and numeric strings
+in generated tables~\cite{ward2026levatt}. \textsc{String-LRA} targets this
+memorization by measuring whether released rows agree with a target record on
+values that are rare in the population, allowing numeric perturbations.
+
+\subsection{Membership Inference as a Likelihood-Ratio Test}
+
+Following prior work~\cite{carlini2022lira,ward2025genlra,zarifzadeh2024rmia},
+we frame membership inference as hypothesis testing. Given a release $S$
+and target $\xs$, we distinguish the non-member hypothesis $H_0$ from the
+member hypothesis $H_1$ in the game of Section~\ref{sec:threat}. For the
+release distributions induced by that game, the Neyman--Pearson lemma
+gives a most powerful test at a fixed false-positive rate by thresholding
+\begin{equation}
+\Lambda^\star(\xs;S)
+=\frac{p_G(S\mid H_1,\xs)}{p_G(S\mid H_0,\xs)}.
+\label{eq:ideal-lr}
+\end{equation}
+These distributions average over the private context table as well as the generator. They are thus unavailable to a no-box attacker as we assume that we do not have generator access to estimate Equation~\ref{eq:ideal-lr}. We therefore approximate
+$\Lambda^\star$ by a surrogate ratio $\Lambda(\xs;S,R)$, built from a
+population model fitted to the reference sample $R$ and an alternative that
+favors reproductions of the target. It requires only $\xs$, $S$, and $R$.
+
+\subsection{The String-LRA Score}
+\label{sec:stringlra}
+
+Let $S=(s_1,\ldots,s_N)$ have $d$ columns, and let
+$Q(s)=\prod_{c=1}^d Q_c(s_c)$ be a population model of one row, fitted to
+$R$. For each target cell $\xs_c$, let $\mathcal N_{c,\ell}(\xs_c)$ denote a neighborhood of
+that cell whose width is indexed by a level $\ell\in\mathcal L$, with mass
+$m_{c,\ell}(\xs)=Q_c(\mathcal N_{c,\ell}(\xs_c))>0$.
+
+We replace the two release distributions in Eq.~\eqref{eq:ideal-lr} by
+explicit surrogates. Under the surrogate null $H_0$, the target does not
+influence the release, and every row is an independent draw from $Q$ conditioned on the sample of the population $R$:
+\begin{equation}
+P_0(S\mid R)=\prod_{j=1}^{N}Q(s_j).
+\label{eq:null-release-likelihood}
+\end{equation}
+Under the surrogate alternative $H_1$, one row of the release, chosen
+uniformly at random, is a \emph{signal row} influenced by $\xs$, and the
+others are population draws:
+\begin{equation}
+P_1(S\mid\xs,R)=\frac{1}{N}\sum_{j=1}^{N}
+A_{\xs}(s_j)\prod_{k\ne j}Q(s_k).
+\label{eq:candidate-release-alternative}
+\end{equation}
+The signal row has distribution $A_{\xs}$: it selects a level uniformly from
+$\mathcal L$ and then, independently in each column, draws from $Q_c$ with
+probability $1-q_c$ and from $Q_c$ conditioned on
+$\mathcal N_{c,\ell}(\xs_c)$ with probability $q_c$. Relative to $Q_c$, a cell
+of the signal row at level $\ell$ has likelihood ratio
+\begin{equation}
+w_{c,\ell}(v;\xs)
+=(1-q_c)+q_c\,
+\frac{\mathbf 1\{v\in\mathcal N_{c,\ell}(\xs_c)\}}
+{m_{c,\ell}(\xs)}.
+\label{eq:cell-ratio}
+\end{equation}
+A match therefore contributes more evidence when its neighborhood has
+less population mass; a mismatch contributes the factor $1-q_c$.
+Dividing Eq.~\eqref{eq:candidate-release-alternative} by
+Eq.~\eqref{eq:null-release-likelihood} gives
+\begin{align}
+w(s;\xs)
+&=\frac{A_{\xs}(s)}{Q(s)}
+=\frac{1}{|\mathcal L|}\sum_{\ell\in\mathcal L}
+\prod_{c=1}^{d}w_{c,\ell}(s_c;\xs),
+\label{eq:approx-row-ratio}\\
+\Lambda(\xs;S,R)
+&=\frac{1}{N}\sum_{j=1}^{N}w(s_j;\xs).
+\label{eq:release-lr}
+\end{align}
+The masses $m_{c,\ell}$ are fitted to $R$ as a population surrogate and every quantity on the right-hand side is determined by $\xs$, $S$, and $R$.
+The shared level represents a common perturbation scale across a
+row's numeric cells.
+
+\paragraph{Interpretation.}
+In $\Lambda(\xs;S,R)$ the factors of the rows that follow $Q$ under both surrogate
+models cancel, so each row enters only through $w(s_j;\xs)$, its likelihood when
+generated near the target relative to its population likelihood. The score is
+therefore large when some released row agrees with the target on values that
+are jointly improbable under $Q$, and the average over $j$ discounts this
+evidence by the number of rows searched.
+
+For these surrogate distributions and their exact neighborhood masses,
+Eq.~\eqref{eq:release-lr} is an exact likelihood ratio
+(Appendix~\ref{app:stringlra}). \textsc{String-LRA} substitutes the
+reference-based masses below, obtaining $\widehat\Lambda$, and ranks targets
+within a release by
+\begin{equation}
+L(\xs;S,R)=\log_2\widehat\Lambda(\xs;S,R).
+\label{eq:release-log-lr}
+\end{equation}
+Its effectiveness depends on how well the surrogate captures the generator's memorization;
+Neyman--Pearson optimality does not transfer to the generator's actual
+release distributions. Appendix~\ref{app:surrogate-lr} shows that $L$
+converges, as the reference sample grows, to the log-likelihood ratio of the
+surrogate models with population masses.
+
+\paragraph{Decision threshold.}
+Because $L$ is a log-likelihood ratio, it has a natural decision threshold.
+When members and non-members are equally likely a priori, as in the game of
+Section~\ref{sec:threat}, predicting membership when $\widehat\Lambda>1$, that
+is $\gamma=0$ for $L$ in Eq.~\eqref{eq:mia}, is the Bayes-optimal rule under
+the surrogate models and needs no labeled data to calibrate. This rule does
+not control the false-positive rate, so we evaluate the score by its AUC and
+its TPR at a fixed FPR.
+
+\subsection{String Neighborhoods and Population Masses}
+\label{sec:population}
+\label{sec:approx}
+\label{sec:exact}
+\label{sec:algorithm}
+
+The score requires, for every target cell and level, a neighborhood and its
+population mass $m_{c,\ell}$. We obtain both from tries fitted to the
+reference sample, one per column: a character trie over the raw strings of a
+text column, and a digit trie over the aligned digit strings of a numeric
+column. In either trie a neighborhood of the target's cell is a set of leaves,
+and its mass is estimated, with smoothing, from the reference counts that the
+trie stores.
+
+\paragraph{Text cells.}
+We fit an interpolated Witten--Bell character model~\cite{witten1991zero}
+(Appendix~\ref{app:stringlra}) to each reference column $R_c$, using a character trie with an end-of-string
+symbol. At every level, a text neighborhood is the singleton
+$\mathcal N_{c,\ell}(\xs_c)=\{\xs_c\}$ and its mass is the modeled probability
+$Q_c(\xs_c)$ of the complete raw string. We use $q_c=1-\varepsilon$, so an
+exact match to a rare string contributes approximately
+$-\log_2 Q_c(\xs_c)$ bits, while a mismatch contributes $\log_2\varepsilon$.
+
+\paragraph{Numeric cells.}
+We align numeric strings in fixed point using the reference column's
+precision $D_c\leq 10$, and index the reference values in a digit trie over
+the aligned strings. Writing $\iota_c(v)=\lfloor 10^{D_c}v\rfloor$ for a value
+in units of the last decimal place, a numeric neighborhood is the interval of
+radius $r_{c,\ell}$ around the target:
+\begin{equation}
+\mathcal N_{c,\ell}(\xs_c)
+=\{u:|\iota_c(u)-\iota_c(\xs_c)|\leq r_{c,\ell}\}.
+\label{eq:numeric-ball}
+\end{equation}
+Unlike prefix matching, such an interval includes nearby values across digit
+boundaries.
+
+The level $\ell$ sets the radius. Since the scale of a perturbation is
+unknown, the levels form a ladder of radii: one, two, or five units of a
+decimal place, at seven consecutive places, together with radius zero
+(equality at the column's precision), for $|\mathcal L|=22$ levels in total.
+Columns differ in magnitude, so each column counts these places from its own
+anchor, the coarsest decimal place at which no single node of the digit trie
+contains half of its reference values. A level therefore denotes a comparable
+width relative to each column's spread, which allows one level to be shared
+across a row.
+
+The mass of a neighborhood is estimated by the smoothed share of reference
+values inside it:
+\begin{equation}
+\widehat m_{c,\ell}(\xs)
+=\frac{1+\sum_{u\in R_c}
+\mathbf 1\{u\in\mathcal N_{c,\ell}(\xs_c)\}}{1+|R_c|}.
+\label{eq:ball-mass}
+\end{equation}
+Appendix~\ref{app:stringlra} gives the exact grid and boundary rules.
+
+\paragraph{Settings and ablations.}
+We use $q_c=0.5$ for numeric cells and $\varepsilon=2^{-6}$ for text cells.
+Among $\{0.3,0.5,0.7,0.9\}$, the numeric setting $0.5$ has the highest
+aggregate AUC on the evaluation releases; Section~\ref{sec:ablation} reports
+all four settings. \textsc{String-LRA-exact} treats every column as text,
+using exact raw-string matches and character-model masses. It evaluates
+verbatim matching in place of the numeric neighborhoods and their range-mass
+estimator. We also ablate the release average by retaining only its largest
+term; formulas appear in Appendix~\ref{app:stringlra}.
+
+\paragraph{Computation.}
+Let $|R|$ be the number of reference rows and $d_{\mathrm{num}}\leq d$ the
+number of numeric columns, and treat the length of a cell string as bounded.
+Fitting the $d$ tries takes $O(d|R|\log|R|)$ time, once per reference sample.
+For each target, the neighborhood masses take $O(d)$ time for the trie lookups
+of its text cells and, with two binary searches per numeric cell and level,
+$O(d_{\mathrm{num}}|\mathcal L|\log|R|)$ time for its numeric cells. Scoring the target against the $N$
+released rows then takes $O(Nd|\mathcal L|)$ cell comparisons and additions,
+evaluated with log-sum-exp. Scoring $M$ targets against one release therefore
+costs
+\begin{equation}
+O\bigl(d|R|\log|R|+M\,d_{\mathrm{num}}|\mathcal L|\log|R|+MNd|\mathcal L|\bigr).
+\label{eq:cost}
+\end{equation}
+On the 25 benchmark datasets with a context of $n=128$ rows, fitting the
+tries and scoring the 256 targets of one release takes 0.20 CPU-seconds on
+average on one core (median 0.11, maximum 0.96).
+\textsc{String-LRA-exact} has no levels: it costs $O(d|R|\log|R|)$ to fit and
+$O(Nd)$ per target. Neither score requires generator queries or internal
+access. Appendix~\ref{app:stringlra} gives the bounds with the cell length
+explicit.

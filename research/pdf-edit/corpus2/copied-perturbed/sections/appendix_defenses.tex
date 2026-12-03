@@ -1,0 +1,133 @@
+% Defense appendix for Section 8 (sections/8_defenses.tex). \input from sections/appendix.tex.
+% Sources: experiments/defenses.py, stringlra/quality.py, generation/treeguide/ (tlp_proc.py, guide.py, nafq_generate.py,
+% evidence.py, build_qmodels.py), analysis/defenses_report.py.
+
+\section{Defenses in Detail}
+\label{app:defenses}
+
+This appendix gives the experimental setup of Section~\ref{sec:defenses}, the details of every defense that we evaluated, and the results for all settings. Table~\ref{tab:app-defense-list} lists the defenses. It includes defenses that the main text does not discuss: two filters that remove rows from the release, a clip to a third safe model, and evidence weighting. Figure~\ref{fig:defense-scatter} plots the privacy gain of every setting against its utility cost.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/Fig09.pdf}
+  \caption{Privacy gain (change in \method AUC; lower is more private) against utility cost (change in correlation distance, left; in TSTR balanced accuracy, right) for every defense setting in Appendix~\ref{app:defenses}. Circles: post-hoc defenses on nine generators; squares: generation-time defenses on Gemma-4-E4B.}
+  \Description{Two scatter plots. Post-hoc defenses cluster near zero privacy gain; generation-time defenses reach gains of 0.2 to 0.33 AUC; the clip to the same LLM on a disjoint context reaches the largest gains at low correlation cost.}
+  \label{fig:defense-scatter}
+\end{figure*}
+
+\begin{table*}[t]
+  \caption{Defenses considered.}
+  \label{tab:app-defense-list}
+  \footnotesize
+  \begin{tabular}{l l p{8.6cm} l}
+    \toprule
+    Defense & Acts & What it does & Origin \\
+    \midrule
+    Digit Modifier & post hoc & each digit of a numeric cell is replaced, with probability $p(x)=p_{\min}+(p_{\max}-p_{\min})|x|/\max|\text{column}|$, by a different uniformly chosen digit & \cite{ward2026levatt} \\
+    Value noise & post hoc & numeric cells plus Gaussian noise of sd $\sigma\cdot$IQR, rounded to the cell's precision & output perturbation \\
+    Coarsening & post hoc & numeric cells replaced by the reference median of their quantile bin & generalization \\
+    Drop copies & post hoc, needs $T$ & remove synthetic rows identical to a context row & verbatim filtering~\cite{ippolito2023verbatim} \\
+    Drop near-copies & post hoc, needs $T$ & remove the fraction of rows closest to $T$ (standardized distance) & distance filtering \\
+    Column shuffle & post hoc & permute every column independently & marginals-only floor \\
+    Temperature & generation & sample at temperature 1.5 (2.0 produced no valid table) & --- \\
+    TLP & generation & min-max scale the digit logits to $[0,1]$, raise to $1/t$, scale back; numeric cells only & \cite{ward2026levatt}, ported \\
+    Token clip & generation & limit each row's probability to $2^k$ times that of a safe model (a population trie, a trie on shadow rows, or the same LLM on a disjoint context) & after~\cite{vyas2023cpk} \\
+    Evidence weighting & generation & down-weight tokens that raise the attack's own likelihood ratio & ours \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\subsection{Experimental Setup}
+\label{app:defenses-setup}
+
+\paragraph{Releases.}
+The post-hoc defenses are applied to the undefended seed-0 releases of the benchmark for all nine generators, 34 datasets and five context sizes. This gives 1{,}369 releases: 296, 293, 293, 279 and 208 for $n=8$, 16, 32, 64 and 128. A defended release therefore shares its private table, its $2n$ scored records and its reference sample with the undefended release that it is compared to. The random choices of the post-hoc defenses are drawn from one random stream per release, which is seeded by the name of the release.
+
+The generation-time protections are evaluated on Gemma-4-E4B, on 64 seed-0 private tables at $n\in\{16,32\}$ (32 of each size, from 33 datasets). A protected release is generated with the prompt, the batching and the retries of Section~\ref{sec:setup}, at temperature 1 unless the temperature is the protection. Each setting covers 51 to 64 of the 64 private tables (column ``Splits'' of Table~\ref{tab:app-gentime}), and it is compared to the undefended releases of the private tables that it covers. The rows of Table~\ref{tab:app-gentime} are therefore not computed on identical sets of releases.
+
+\paragraph{Attacks and privacy measures.}
+The attacker does not adapt to the defense: \method is run on the defended release exactly as in Section~\ref{sec:setup}, with the same reference sample and without knowledge of which defense was applied. The tables of this appendix report its AUC and its TPR at 10\% FPR, and for comparison the AUC of LevAtt and of DCR (Appendix~\ref{app:attacks}). ``Met'' is the share of releases on which the AUC of \method is at most 0.55, the threshold used by Ward et al.~\cite{ward2026levatt}.
+
+\paragraph{Utility measures.}
+For each private table, the reference sample is split once. A sample of $n$ rows is set aside as the public sample of Appendix~\ref{app:quality}, and the remaining rows are the population against which a release is measured. We report four measures. \emph{Marginal W1} maps the values of a numeric column, in the release and in the population, through the empirical distribution function of the population, and takes the Wasserstein-1 distance between the two sets of quantiles; we average it over the numeric columns. Working on the quantile scale bounds the measure by 0.5, so that a single absurd generated value cannot dominate it. \emph{Category TV} is the total variation distance between the value frequencies of a text column in the release and in the population, averaged over the text columns. The \emph{correlation distance} is the mean absolute difference between the Spearman correlations of the release and of the population over all pairs of numeric columns. \emph{TSTR} is the balanced accuracy of a random forest of 100 trees that is trained on the release to predict the rightmost column and tested on up to 1{,}000 rows of the population; the forest is seeded by the private table, so the measure is deterministic. Lower is better for the three distances and higher is better for TSTR. Undefended releases are already farther from the population than a public sample: their correlation distance is 0.245 and their TSTR is 0.389 on the seed-0 releases used here, against 0.152 and 0.470 for a public sample over all releases.
+
+\paragraph{Statistics.}
+Each table entry is the mean, over releases, of the defended value minus the undefended value on the same private table, with a two-sided paired $t$-test over releases. A defense that removes rows is paired with a control that removes the same number of rows at random, since releasing fewer rows lowers the leakage on its own. For the generation-time protections, a regenerated release differs from the original even when nothing is changed. We therefore run each pipeline at a setting that has no effect ($t=1$ for TLP and $k=\infty$ for the clips). The change under these identity controls measures the variation that comes from regenerating a release.
+
+\subsection{Post-Hoc Defenses}
+\label{app:defenses-posthoc}
+
+All post-hoc defenses act on the cells of a finished release as text. The three defenses that perturb values change the numeric columns only and leave the text columns as generated.
+
+\paragraph{Digit Modifier.}
+Following Ward et al.~\cite{ward2026levatt}, each digit of a numeric cell with value $x$ is replaced, with probability
+$p(x)=p_{\min}+(p_{\max}-p_{\min})\,|x|/\max_{x'}|x'|$,
+by a digit drawn uniformly from the nine other digits, where the maximum is over the cell's column in the release. Signs and decimal points are kept, and a cell in scientific notation is left unchanged. We use: \[
+\begin{aligned}
+(p_{\min},p_{\max})\in\{&(0.01,0.05),(0.05,0.1),\\
+                        &(0.1,0.25),(0.25,0.5)\}.
+\end{aligned}
+\]
+
+\paragraph{Value noise.}
+We add Gaussian noise with standard deviation $\sigma$ times the interquartile range of the column in the reference sample to every numeric cell, and we round the result to the number of decimals of the original cell. If the interquartile range is zero, we use the standard deviation of the column instead. We use $\sigma\in\{0.02,0.05,0.1,0.25\}$.
+
+\paragraph{Coarsening.}
+Each numeric column is cut into $m$ bins at the quantiles of the reference sample. A cell is replaced by the median of the reference values in its bin, written with the number of decimals of the original cell. We use $m\in\{50,20,10,5\}$.
+
+\paragraph{Row filters.}
+The two filters remove rows from the release and need the private table $T$, which the data holder has. The filter for exact copies removes every synthetic row whose cells all equal those of one row of $T$. The filter for near-copies removes the fraction $f\in\{0.1,0.25,0.5\}$ of the synthetic rows that are closest to $T$. The distance of a synthetic row is its Euclidean distance to the closest row of $T$, after the numeric columns are standardized with the mean and standard deviation of the reference sample and the text columns are ordinal-encoded. Each filter has a control that removes the same number of rows at random. The filter for exact copies and its control apply to the 113 releases that contain both an exact copy of a row of $T$ and a row that is not one; every other row of Table~\ref{tab:app-posthoc} covers all 1{,}369 releases.
+
+\paragraph{Column shuffle.}
+Every column of the release is permuted independently. The release keeps its marginal distributions exactly and loses every dependence between columns.
+
+\paragraph{Results.}
+Table~\ref{tab:app-posthoc} reports every setting, with each row filter next to its control, and Table~\ref{tab:app-def-gen} reports the change in the AUC of \method by generator. Removing a random half of the rows lowers the AUC of \method by 0.059. Removing the half that is closest to $T$ lowers it by 0.091, which is 0.032 more than the control, whereas removing the exact copies lowers it by only 0.012 more than its control. A verbatim filter thus leaves most of the leakage in the release. The effects are larger for the generators that leak most: removing the nearest half lowers the AUC by 0.134 on Gemma-4-E4B, against 0.052 on TabPFN-v2 and 0.057 on GPT-4o-mini. Measured as TSTR lost per point of \method AUC removed, value noise is the cheapest (about 0.3), followed by coarsening (0.4), nearest-half dropping (0.5; 0.7 net of the control), the Digit Modifier (0.8) and the column shuffle (1.4).
+
+\input{tables/t_app-posthoc}
+\input{tables/t_app-def-gen}
+
+\subsection{Generation-Time Protections}
+\label{app:defenses-gentime}
+
+% The table and the figure of this part are declared here so that they land on the page of the text that discusses them.
+\input{tables/t_app-gentime}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.86\textwidth]{figures/Fig10.pdf}
+  \caption{TLP on Gemma-4-E4B: change in \method AUC, correlation distance and TSTR against the tendency $t$, for the all-digit and the numeric-cell versions.}
+  \Description{Three line charts against t on a log scale from 1 to 20. AUC falls steadily with t; correlation distance and TSTR loss grow after t equals 3; the numeric-cell version loses less TSTR.}
+  \label{fig:app-tlp}
+\end{figure*}
+
+\paragraph{Temperature.}
+The generator samples at temperature 1.5 in place of 1. At temperature 2 it did not return a valid table.
+
+\paragraph{TLP.}
+At a decoding step, let $z_i$ be the logits of the digit tokens, with minimum $a$ and maximum $b$. TLP~\cite{ward2026levatt} with tendency $t\ge1$ replaces them by
+$z_i'=a+(b-a)\left(\frac{z_i-a}{b-a}\right)^{1/t}$,
+which keeps the order of the digits and raises the unlikely ones; $t=1$ is the identity. Appendix~\ref{app:tlp} describes how we port it to an in-context LLM. We run the version that acts on all digit tokens at $t\in\{1,1.5,2,3,5,10,20\}$ and the version that is restricted to numeric cells at $t\in\{3,5,10\}$. The two ``tuned'' rows of Table~\ref{tab:app-gentime} follow the protocol of Ward et al.~\cite{ward2026levatt}: for each private table we take the smallest $t$ of the grid at which the AUC of LevAtt is below 0.55, and the largest $t$ if there is none.
+
+\paragraph{Token clipping.}
+Let $p$ be the next-token distribution of the generator and $q$ that
+of the safe model after the same output.\linebreak
+Inside the table of the reply, the next token is sampled from
+$r(c)\propto\min\{p(c),\lambda q(c)\}$, where $\lambda$ is the largest
+value for which $\max_c r(c)/q(c)\le 2^{b}$ and $b$ is the remaining
+budget of the row. After a token $c$ is sampled, the budget decreases by $\max\{0,\log_2 (r(c)/q(c))\}$, and it is reset to $k$ at the end of each row. No row is therefore more than $2^k$ times as likely along its token path as it is under the safe model. At $k=0$ the generator samples from the safe model, and $k=\infty$ runs the same pipeline without clipping. We use three safe models. The population model is one character trie per column, fit on the reference sample of the release; this is also the reference sample of the attacker. The shadow model consists of the same tries, fit on releases that the generator produced from other contexts that share no row with $T$. For the third safe model, the same LLM is prompted with a context $T'$ of the same size that shares no row with $T$, taken from another seed of the same dataset, and the two prompts are decoded as a pair so that $q$ is conditioned on the same output as $p$. Characters outside the table, such as the JSON wrapper of the reply, are not priced and do not use the budget. We run the population model at $k\in\{\infty,16,8,4,2,0\}$, the shadow model at $k=4$, and the same LLM on $T'$ at $k\in\{\infty,8,4,0\}$.
+
+\paragraph{Evidence weighting.}
+Evidence weighting steers the generator away from rows that a likelihood-ratio attack would read as copies. It models a synthetic row $s$ as a fresh draw from the population model, a noisy copy of one of the $n$ context rows, or a recombination in which every cell copies the cell of some context row, with likelihood ratio
+\begin{equation*}
+\rho(s)=(1-\pi_a-\pi_b)+\frac{\pi_a}{n}\sum_{d\in T}\prod_c r_c(s_c\mid d_c)+\pi_b\prod_c\frac1n\sum_{d\in T}r_c(s_c\mid d_c)
+\end{equation*}
+against the population model. Here $r_c(s_c\mid d_c)$ is the likelihood ratio of a cell that copies a prefix of the context cell $d_c$ with probability $0.5$, and we use $\pi_a=0.45$ and $\pi_b=0.05$. During decoding, $\rho$ is evaluated on the row written so far: finished cells enter with their factor, the current cell with its expectation under the population model, and future cells with 1. The probability of each candidate token is multiplied by $\min\{1,\rho/\rho'\}^{\beta}$, where $\rho$ and $\rho'$ are the values before and after the token, so a token that raises the evidence of a copy is penalized by the factor by which it raises it. We report $\beta=30$ on its own and $\beta=3$ combined with a clip to the population model at $k=16$.
+
+\paragraph{Results.}
+Table~\ref{tab:app-gentime} reports every setting. The identity controls change the AUC of \method by 0.012 to 0.020, which is not significant, and we do not interpret differences of this size.
+
+\subsection{TLP for In-Context LLMs}
+\label{app:tlp}
+
+In REaLTabFormer every decoding position has a small set of grammar-valid tokens, and TLP~\cite{ward2026levatt} rescales the finite logits of that set to $[0,1]$, raises them to the power $1/t$ and scales them back, which keeps the order of the tokens but lifts the unlikely ones. A general LLM has no such set, and rescaling the whole vocabulary would lift every junk token. Our port applies the same transform to digit tokens only, at steps where the model puts at least half of its probability on digits, and shifts the transformed digit logits so that the digit set keeps its original total probability; cell lengths and separators are unchanged. A cell tracker restricts it to numeric cells, leaving digits inside text labels such as ``between 9.0 and 11.0'' untouched; a first version without the tracker corrupted those labels at large $t$, and Table~\ref{tab:app-gentime} reports both versions. Byte-fallback tokens that decode to digits are excluded. Restricting attacks and utility measures to numeric columns gives the same pattern: numeric-cell TLP at $t=5$ lowers \method's AUC by 0.227 and TPR at 10\% FPR by 0.354, against 0.190 and 0.373 on all columns. The all-digit $t=1$ identity rerun moves numeric-only AUC by 0.027. Figure~\ref{fig:app-tlp} plots the effect of $t$ for both versions.

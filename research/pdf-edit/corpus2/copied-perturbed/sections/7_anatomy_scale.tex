@@ -1,0 +1,49 @@
+% Section 7 (input by main.tex). Built around Figure 3 (figures/Fig12.pdf): the left panel in 7.1, the right panel in 7.2.
+% Assets (scripts/gen_scale_assets.py, from experiments/noise_scale.py): figures/Fig12.pdf, tables/t_scale.tex (appendix).
+% The same analysis in AUC is in sections/appendix_scale_auc.tex.
+
+\section{Explaining Privacy Leakage Signal}
+\label{sec:anatomy}
+
+In a membership inference attack, the adversary does not know a priori how closely a generator reproduces the numbers of its context. \method therefore does not fix one radius around the target's value: it averages its row ratio over 22 neighborhood levels (Section~\ref{sec:approx}). In this section we measure what each radius contributes on its own, by scoring every release with one radius at a time (Figure~\ref{fig:scale}). Generators differ in their sensitivity to the radius: the Gemma models gain substantially as it grows, whereas GPT-4o-mini and Llama-3.3-70B do not. How much the attack improves as the radius increases is evidence of a generator's inherent leakage behavior: some reproduce the values of their context exactly, and others reproduce them with small perturbations. Table~\ref{tab:scale} reports the values behind Figure~\ref{fig:scale}, and Appendix~\ref{app:scale-auc} repeats the analysis in AUC.
+
+
+\subsection{Sensitivity to the Neighborhood Radius}
+\label{sec:radius}
+
+We recompute the \method score holding fixed a single neighborhood radius size. At the equality level, a numeric cell counts as evidence of leakage only if it exactly equals the target's value at the column's precision. Every other level admits the values within a radius of the target's value. We express the radius in units of the column's anchor place (Section~\ref{sec:approx}), so radius 0.5 is five units of the decimal place just below the anchor. We then compute the TPR at 10\% FPR of each fixed-radius score on the 4{,}088 releases of Table~\ref{tab:main}.
+
+\paragraph{Generators differ in the effect of neighborhood radius on privacy leakage.}
+The left panel of Figure~\ref{fig:scale} separates the generators across this ablation. We find that the two Gemma models gain the most from greater numeric tolerance: Gemma-4-E4B rises from a TPR of 0.313 at the equality level to 0.482 at radius 0.5, and Gemma-4-31B from 0.278 to 0.476. Qwen3.6-27B and gpt-oss-120b gain 0.119 and 0.095. At the other end, the curve of Llama-3.3-70B is flat: its TPR is 0.350 at the equality level, the highest of the nine, and no radius is more than 0.008 above it. GPT-4o-mini moves little in absolute terms, from 0.137 to 0.187 at its best radius, and TabPFN-v2, OLMo-3.1-32B and Llama-4-Scout gain 0.05 to 0.06.
+
+% Table 2 (Section 6) is declared here so that it lands in the left column under Figure 3.
+\input{tables/t_shadow}
+
+A fixed-radius score improves with the radius only if released values fall near a member's value, without equaling it, more often than they fall near a non-member's. A steep curve is therefore evidence that a generator reproduces values of its context with small numeric changes, and a flat curve that what it reproduces, it reproduces exactly. By this reading the Gemma models perturb much of what they memorize and Llama-3.3-70B copies verbatim. 
+
+% Figure 4 is declared here so that it heads the page after Figure 3.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.86\textwidth]{figures/Fig12.pdf}
+  \caption{Left: mean TPR at 10\% FPR of \method when every numeric cell uses one fixed radius, by generator, against that radius in units of the column's anchor place; the larger outlined marker is each generator's best radius. Right: each generator's TPR above chance (0.10) at radius 0.5, split into the equality-level signal and the gain from tolerance, with 95\% intervals for the gain.}
+  \Description{Left, one curve per generator of TPR at 10 percent FPR against the radius, from equality up to 50 units of the anchor place. Curves are flat at small radii, rise from about 0.02, peak near 0.5 and fall at larger radii. The two Gemma models rise the most; Llama-3.3-70B is nearly flat and GPT-4o-mini rises little. Right, horizontal bars per generator in two segments, an equality-level part and a part added by tolerance, ordered by total; the tolerance part is a third to a half of the total for most generators and nearly absent for Llama-3.3-70B.}
+  \label{fig:scale}
+\end{figure*}
+
+\paragraph{The useful range of radii is narrow.}
+The curves of the eight sensitive generators rise together between radius 0.02 and 0.5. Smaller radii add little: at radius 0.01 the TPR averaged over generators has gained 17\% of its rise from the equality level to radius 0.5 (0.262 against 0.246 and 0.335), and at radius 0.1 it has gained 70\%. Beyond one unit of the anchor place the TPR falls back, to 0.242 at radius 5, below its equality-level value, and to 0.200 at radius 50 where a ball that large contains many values by chance.
+
+\paragraph{The attacker need not know the radius.}
+An attacker cannot know a generator's best radius a priori, as our threat model assumes no knowledge of the generator. \method therefore averages over a variety of neighborhood levels. Empirically, we find that this average does not lose against the best single choice. For every generator, the TPR of \method is 0.003 to 0.030 above that of the generator's best fixed radius, even though that radius is chosen in hindsight, and the difference is significant on six of the nine generators ($p<0.05$, paired $t$-test over releases). Over all releases, \method reaches 0.351 against 0.337 for radius 0.5 ($p<0.001$).
+
+% Table 3 (Section 6) is declared here, in text that falls in the right column under Figure 3, so that it sits next to Table 2.
+\input{tables/t_ablation}
+
+\subsection{Exact Reproduction and the Gain from Tolerance}
+\label{sec:tolerance-gain}
+
+To further highlight the differences in generator behavior, the right panel of Figure~\ref{fig:scale} splits each generator's TPR above chance into two parts. The \emph{equality-level signal} is the TPR at the equality level minus the chance level of 0.10. The \emph{gain from tolerance} is the TPR at radius 0.5, the radius with the highest mean TPR, minus the TPR at the equality level, paired over releases. The two parts sum to the TPR above chance at radius 0.5, and the gain's share of that sum is the advantage that tolerance gives the attack on a generator. We find that for all generators except Llama-3.3-70B, there is a statistically significant gain from including this perturbation tolerance.
+
+\paragraph{Perturbed sampling behavior explains up to half of the attack's signal.}
+As a share of the TPR above chance, the gain from neighborhood tolerance accounts for 53\% on Gemma-4-31B, 50\% on Qwen3.6-27B, 44\% on Gemma-4-E4B and OLMo-3.1-32B, 33--34\% on gpt-oss-120b and TabPFN-v2, and 28\% on Llama-4-Scout. GPT-4o-mini has the largest share, 56\%, despite its small gain: its equality-level signal is only 0.037, so most of the little it leaks is found through tolerance. On Llama-3.3-70B the share is 2\%. The conclusion of this is that generators act differently in the type of memorization and subsequent privacy leakage they exhibit. By measuring \method's ability to find signal in exact versus perturbed formulations, practitioners can deploy the attack to study behavioral differences.
+

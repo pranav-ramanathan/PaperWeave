@@ -1,0 +1,5977 @@
+{
+  "command": "node --experimental-strip-types scripts/pdf-edit/eval2.ts --check",
+  "tolerancePt": 0.05,
+  "papers": [
+    {
+      "paper": "iclr-main",
+      "corpus2": true,
+      "builds": {
+        "plain": {
+          "ok": true,
+          "pages": 107,
+          "timingsMs": {
+            "dockerStart": 1197.055,
+            "latexmk": 6380.119666,
+            "synctexParse": 119.74454100000003,
+            "pdfjsTextExtraction": 728.3707910000003
+          },
+          "passes": 3,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/iclr-main/plain:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        },
+        "marked": {
+          "ok": true,
+          "pages": 107,
+          "timingsMs": {
+            "dockerStart": 128.9867090000007,
+            "latexmk": 6569.459417,
+            "synctexParse": 116.79574999999932,
+            "pdfjsTextExtraction": 472.53891699999986
+          },
+          "passes": 3,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/iclr-main/marked:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        }
+      },
+      "pageMatch": {
+        "pages": [
+          {
+            "page": 1,
+            "matches": true,
+            "items": 73,
+            "maxShift": 0
+          },
+          {
+            "page": 2,
+            "matches": true,
+            "items": 82,
+            "maxShift": 0
+          },
+          {
+            "page": 3,
+            "matches": true,
+            "items": 485,
+            "maxShift": 0
+          },
+          {
+            "page": 4,
+            "matches": true,
+            "items": 554,
+            "maxShift": 0
+          },
+          {
+            "page": 5,
+            "matches": true,
+            "items": 327,
+            "maxShift": 0
+          },
+          {
+            "page": 6,
+            "matches": true,
+            "items": 424,
+            "maxShift": 0
+          },
+          {
+            "page": 7,
+            "matches": true,
+            "items": 77,
+            "maxShift": 0
+          },
+          {
+            "page": 8,
+            "matches": true,
+            "items": 133,
+            "maxShift": 0
+          },
+          {
+            "page": 9,
+            "matches": true,
+            "items": 128,
+            "maxShift": 0
+          },
+          {
+            "page": 10,
+            "matches": true,
+            "items": 112,
+            "maxShift": 0
+          },
+          {
+            "page": 11,
+            "matches": true,
+            "items": 116,
+            "maxShift": 0
+          },
+          {
+            "page": 12,
+            "matches": true,
+            "items": 130,
+            "maxShift": 0
+          },
+          {
+            "page": 13,
+            "matches": true,
+            "items": 111,
+            "maxShift": 0
+          },
+          {
+            "page": 14,
+            "matches": true,
+            "items": 112,
+            "maxShift": 0
+          },
+          {
+            "page": 15,
+            "matches": true,
+            "items": 109,
+            "maxShift": 0
+          },
+          {
+            "page": 16,
+            "matches": true,
+            "items": 135,
+            "maxShift": 0
+          },
+          {
+            "page": 17,
+            "matches": true,
+            "items": 100,
+            "maxShift": 0
+          },
+          {
+            "page": 18,
+            "matches": true,
+            "items": 111,
+            "maxShift": 0
+          },
+          {
+            "page": 19,
+            "matches": true,
+            "items": 129,
+            "maxShift": 0
+          },
+          {
+            "page": 20,
+            "matches": true,
+            "items": 126,
+            "maxShift": 0
+          },
+          {
+            "page": 21,
+            "matches": true,
+            "items": 68,
+            "maxShift": 0
+          },
+          {
+            "page": 22,
+            "matches": true,
+            "items": 76,
+            "maxShift": 0
+          },
+          {
+            "page": 23,
+            "matches": true,
+            "items": 57,
+            "maxShift": 0
+          },
+          {
+            "page": 24,
+            "matches": true,
+            "items": 86,
+            "maxShift": 0
+          },
+          {
+            "page": 25,
+            "matches": true,
+            "items": 54,
+            "maxShift": 0
+          },
+          {
+            "page": 26,
+            "matches": true,
+            "items": 508,
+            "maxShift": 0
+          },
+          {
+            "page": 27,
+            "matches": true,
+            "items": 466,
+            "maxShift": 0
+          },
+          {
+            "page": 28,
+            "matches": true,
+            "items": 478,
+            "maxShift": 0
+          },
+          {
+            "page": 29,
+            "matches": true,
+            "items": 570,
+            "maxShift": 0
+          },
+          {
+            "page": 30,
+            "matches": true,
+            "items": 484,
+            "maxShift": 0
+          },
+          {
+            "page": 31,
+            "matches": true,
+            "items": 948,
+            "maxShift": 0
+          },
+          {
+            "page": 32,
+            "matches": true,
+            "items": 963,
+            "maxShift": 0
+          },
+          {
+            "page": 33,
+            "matches": true,
+            "items": 937,
+            "maxShift": 0
+          },
+          {
+            "page": 34,
+            "matches": true,
+            "items": 943,
+            "maxShift": 0
+          },
+          {
+            "page": 35,
+            "matches": true,
+            "items": 1261,
+            "maxShift": 0
+          },
+          {
+            "page": 36,
+            "matches": true,
+            "items": 1248,
+            "maxShift": 0
+          },
+          {
+            "page": 37,
+            "matches": true,
+            "items": 867,
+            "maxShift": 0
+          },
+          {
+            "page": 38,
+            "matches": true,
+            "items": 1067,
+            "maxShift": 0
+          },
+          {
+            "page": 39,
+            "matches": true,
+            "items": 958,
+            "maxShift": 0
+          },
+          {
+            "page": 40,
+            "matches": true,
+            "items": 878,
+            "maxShift": 0
+          },
+          {
+            "page": 41,
+            "matches": true,
+            "items": 692,
+            "maxShift": 0
+          },
+          {
+            "page": 42,
+            "matches": true,
+            "items": 1167,
+            "maxShift": 0
+          },
+          {
+            "page": 43,
+            "matches": true,
+            "items": 309,
+            "maxShift": 0
+          },
+          {
+            "page": 44,
+            "matches": true,
+            "items": 199,
+            "maxShift": 0
+          },
+          {
+            "page": 45,
+            "matches": false,
+            "items": 204,
+            "maxShift": 2.274000000000001,
+            "why": "item 25 \" \" moved 0.281 pt"
+          },
+          {
+            "page": 46,
+            "matches": true,
+            "items": 177,
+            "maxShift": 0
+          },
+          {
+            "page": 47,
+            "matches": true,
+            "items": 209,
+            "maxShift": 0
+          },
+          {
+            "page": 48,
+            "matches": false,
+            "items": 372,
+            "maxShift": 2.109000000000009,
+            "why": "item 2 \" \" moved 0.346 pt"
+          },
+          {
+            "page": 49,
+            "matches": true,
+            "items": 429,
+            "maxShift": 0
+          },
+          {
+            "page": 50,
+            "matches": true,
+            "items": 158,
+            "maxShift": 0
+          },
+          {
+            "page": 51,
+            "matches": true,
+            "items": 92,
+            "maxShift": 0
+          },
+          {
+            "page": 52,
+            "matches": true,
+            "items": 145,
+            "maxShift": 0
+          },
+          {
+            "page": 53,
+            "matches": false,
+            "items": 552,
+            "maxShift": 2.2509999999999764,
+            "why": "item 2 \" \" moved 0.244 pt"
+          },
+          {
+            "page": 54,
+            "matches": false,
+            "items": 1134,
+            "maxShift": 19.639999999999986,
+            "why": "item count differs: 1134 plain, 1133 marked"
+          },
+          {
+            "page": 55,
+            "matches": false,
+            "items": 789,
+            "maxShift": 2.193000000000012,
+            "why": "item 34 \" \" moved 0.224 pt"
+          },
+          {
+            "page": 56,
+            "matches": false,
+            "items": 1391,
+            "maxShift": 2.092000000000013,
+            "why": "item 354 \" \" moved 0.189 pt"
+          },
+          {
+            "page": 57,
+            "matches": false,
+            "items": 829,
+            "maxShift": 2.3840000000000146,
+            "why": "item 2 \" \" moved 0.215 pt"
+          },
+          {
+            "page": 58,
+            "matches": false,
+            "items": 311,
+            "maxShift": 3.0660000000000025,
+            "why": "item 7 \" \" moved 0.386 pt"
+          },
+          {
+            "page": 59,
+            "matches": true,
+            "items": 270,
+            "maxShift": 0
+          },
+          {
+            "page": 60,
+            "matches": true,
+            "items": 441,
+            "maxShift": 0
+          },
+          {
+            "page": 61,
+            "matches": false,
+            "items": 975,
+            "maxShift": 2.936000000000007,
+            "why": "item 11 \" \" moved 0.346 pt"
+          },
+          {
+            "page": 62,
+            "matches": false,
+            "items": 564,
+            "maxShift": 28.613,
+            "why": "item 52 \" \" moved 2.459 pt"
+          },
+          {
+            "page": 63,
+            "matches": false,
+            "items": 634,
+            "maxShift": 2.580999999999989,
+            "why": "item 208 \" \" moved 0.325 pt"
+          },
+          {
+            "page": 64,
+            "matches": false,
+            "items": 531,
+            "maxShift": 2.1740000000000066,
+            "why": "item 59 \" \" moved 0.266 pt"
+          },
+          {
+            "page": 65,
+            "matches": false,
+            "items": 769,
+            "maxShift": 2.657999999999987,
+            "why": "item 2 \" \" moved 0.447 pt"
+          },
+          {
+            "page": 66,
+            "matches": true,
+            "items": 368,
+            "maxShift": 0
+          },
+          {
+            "page": 67,
+            "matches": false,
+            "items": 436,
+            "maxShift": 2.1319999999999766,
+            "why": "item 103 \" \" moved 0.331 pt"
+          },
+          {
+            "page": 68,
+            "matches": false,
+            "items": 385,
+            "maxShift": 2.1599999999999966,
+            "why": "item 113 \" \" moved 0.276 pt"
+          },
+          {
+            "page": 69,
+            "matches": false,
+            "items": 518,
+            "maxShift": 2.13900000000001,
+            "why": "item 4 \" \" moved 0.234 pt"
+          },
+          {
+            "page": 70,
+            "matches": false,
+            "items": 833,
+            "maxShift": 1.9410000000000025,
+            "why": "item 2 \" \" moved 0.285 pt"
+          },
+          {
+            "page": 71,
+            "matches": false,
+            "items": 529,
+            "maxShift": 2.193000000000012,
+            "why": "item 13 \" \" moved 0.234 pt"
+          },
+          {
+            "page": 72,
+            "matches": true,
+            "items": 240,
+            "maxShift": 0
+          },
+          {
+            "page": 73,
+            "matches": false,
+            "items": 1140,
+            "maxShift": 2.2109999999999843,
+            "why": "item 2 \" \" moved 0.254 pt"
+          },
+          {
+            "page": 74,
+            "matches": false,
+            "items": 459,
+            "maxShift": 2.3559999999999945,
+            "why": "item 21 \" \" moved 0.254 pt"
+          },
+          {
+            "page": 75,
+            "matches": false,
+            "items": 772,
+            "maxShift": 2.075000000000017,
+            "why": "item 2 \" \" moved 0.252 pt"
+          },
+          {
+            "page": 76,
+            "matches": false,
+            "items": 814,
+            "maxShift": 2.2299999999999898,
+            "why": "item 98 \" \" moved 0.278 pt"
+          },
+          {
+            "page": 77,
+            "matches": false,
+            "items": 506,
+            "maxShift": 2.454999999999984,
+            "why": "item 243 \" \" moved 0.346 pt"
+          },
+          {
+            "page": 78,
+            "matches": false,
+            "items": 825,
+            "maxShift": 1.8190000000000168,
+            "why": "item 2 \" \" moved 0.274 pt"
+          },
+          {
+            "page": 79,
+            "matches": false,
+            "items": 414,
+            "maxShift": 1.7180000000000177,
+            "why": "item 2 \" \" moved 0.166 pt"
+          },
+          {
+            "page": 80,
+            "matches": true,
+            "items": 402,
+            "maxShift": 0
+          },
+          {
+            "page": 81,
+            "matches": true,
+            "items": 476,
+            "maxShift": 0
+          },
+          {
+            "page": 82,
+            "matches": false,
+            "items": 1137,
+            "maxShift": 4.515000000000015,
+            "why": "item 2 \" \" moved 0.276 pt"
+          },
+          {
+            "page": 83,
+            "matches": false,
+            "items": 1074,
+            "maxShift": 150.1843636,
+            "why": "item count differs: 1074 plain, 1070 marked"
+          },
+          {
+            "page": 84,
+            "matches": false,
+            "items": 740,
+            "maxShift": 2.181999999999988,
+            "why": "item 2 \" \" moved 0.276 pt"
+          },
+          {
+            "page": 85,
+            "matches": false,
+            "items": 537,
+            "maxShift": 2.3649999999999807,
+            "why": "item 31 \" \" moved 0.325 pt"
+          },
+          {
+            "page": 86,
+            "matches": false,
+            "items": 847,
+            "maxShift": 2.227000000000004,
+            "why": "item 2 \" \" moved 0.282 pt"
+          },
+          {
+            "page": 87,
+            "matches": true,
+            "items": 111,
+            "maxShift": 0
+          },
+          {
+            "page": 88,
+            "matches": true,
+            "items": 354,
+            "maxShift": 0
+          },
+          {
+            "page": 89,
+            "matches": false,
+            "items": 642,
+            "maxShift": 16.343999999999994,
+            "why": "item 53 \" \" moved 1.284 pt"
+          },
+          {
+            "page": 90,
+            "matches": true,
+            "items": 267,
+            "maxShift": 0
+          },
+          {
+            "page": 91,
+            "matches": false,
+            "items": 1202,
+            "maxShift": 352.89630214699986,
+            "why": "item count differs: 1202 plain, 1200 marked"
+          },
+          {
+            "page": 92,
+            "matches": false,
+            "items": 488,
+            "maxShift": 1.9569999999999936,
+            "why": "item 16 \" \" moved 0.213 pt"
+          },
+          {
+            "page": 93,
+            "matches": false,
+            "items": 442,
+            "maxShift": 2.1450000000000102,
+            "why": "item 27 \" \" moved 0.331 pt"
+          },
+          {
+            "page": 94,
+            "matches": true,
+            "items": 329,
+            "maxShift": 0
+          },
+          {
+            "page": 95,
+            "matches": false,
+            "items": 700,
+            "maxShift": 6.585000000000008,
+            "why": "item 3 \"S92:\" moved 1.097 pt"
+          },
+          {
+            "page": 96,
+            "matches": false,
+            "items": 585,
+            "maxShift": 2.212999999999994,
+            "why": "item 288 \" \" moved 0.278 pt"
+          },
+          {
+            "page": 97,
+            "matches": false,
+            "items": 711,
+            "maxShift": 2.2099999999999795,
+            "why": "item 405 \" \" moved 0.269 pt"
+          },
+          {
+            "page": 98,
+            "matches": false,
+            "items": 888,
+            "maxShift": 17.933000000000163,
+            "why": "item count differs: 888 plain, 889 marked"
+          },
+          {
+            "page": 99,
+            "matches": true,
+            "items": 401,
+            "maxShift": 0
+          },
+          {
+            "page": 100,
+            "matches": false,
+            "items": 831,
+            "maxShift": 2.2350000000000136,
+            "why": "item 2 \" \" moved 0.294 pt"
+          },
+          {
+            "page": 101,
+            "matches": true,
+            "items": 789,
+            "maxShift": 0
+          },
+          {
+            "page": 102,
+            "matches": false,
+            "items": 846,
+            "maxShift": 2.126999999999981,
+            "why": "item 2 \" \" moved 0.285 pt"
+          },
+          {
+            "page": 103,
+            "matches": true,
+            "items": 271,
+            "maxShift": 0
+          },
+          {
+            "page": 104,
+            "matches": true,
+            "items": 509,
+            "maxShift": 0
+          },
+          {
+            "page": 105,
+            "matches": true,
+            "items": 887,
+            "maxShift": 0
+          },
+          {
+            "page": 106,
+            "matches": true,
+            "items": 679,
+            "maxShift": 0
+          },
+          {
+            "page": 107,
+            "matches": true,
+            "items": 325,
+            "maxShift": 0
+          }
+        ],
+        "matched": 67,
+        "largestUnmatchedShift": 352.89630214699986
+      },
+      "labelCount": 813,
+      "markerPieces": 3753,
+      "emittedMarkers": 3753,
+      "perKind": {
+        "cite": {
+          "n": 356,
+          "correct": 277,
+          "wrong": 0,
+          "refused": 79,
+          "wilson95": {
+            "correct": {
+              "lower": 0.7320851807351055,
+              "upper": 0.8181571416723902
+            },
+            "wrong": {
+              "lower": 8.673617379884035e-19,
+              "upper": 0.010675420317835835
+            }
+          },
+          "correctLower95": 0.7320851807351055,
+          "wrongUpper95": 0.010675420317835835,
+          "pieces": 144,
+          "piecesCovered": 108,
+          "gate": false
+        },
+        "math": {
+          "n": 264,
+          "correct": 189,
+          "wrong": 0,
+          "refused": 75,
+          "wilson95": {
+            "correct": {
+              "lower": 0.6587146784276703,
+              "upper": 0.7669102435016755
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.01434228605835731
+            }
+          },
+          "correctLower95": 0.6587146784276703,
+          "wrongUpper95": 0.01434228605835731,
+          "pieces": 130,
+          "piecesCovered": 93,
+          "gate": false
+        },
+        "display": {
+          "n": 144,
+          "correct": 51,
+          "wrong": 0,
+          "refused": 93,
+          "wilson95": {
+            "correct": {
+              "lower": 0.2807700381508706,
+              "upper": 0.4351418560158485
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.025983637143036746
+            }
+          },
+          "correctLower95": 0.2807700381508706,
+          "wrongUpper95": 0.025983637143036746,
+          "pieces": 60,
+          "piecesCovered": 33,
+          "gate": false
+        },
+        "refusal": {
+          "n": 49,
+          "correct": 49,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.9273021807795035,
+              "upper": 0.9999999999999999
+            },
+            "wrong": {
+              "lower": 6.938893903907228e-18,
+              "upper": 0.07269781922049637
+            }
+          },
+          "correctLower95": 0.9273021807795035,
+          "wrongUpper95": 0.07269781922049637,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      },
+      "resolverPerKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "ref": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "heading": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "caption": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "sentence": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "refusal": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      }
+    },
+    {
+      "paper": "amortized-evidence",
+      "corpus2": true,
+      "builds": {
+        "plain": {
+          "ok": true,
+          "pages": 68,
+          "timingsMs": {
+            "dockerStart": 123.6237919999985,
+            "latexmk": 3890.929165999998,
+            "synctexParse": 55.72087499999907,
+            "pdfjsTextExtraction": 289.47654200000034
+          },
+          "passes": 3,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/amortized-evidence/plain:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./manuscript.tex"
+            ]
+          }
+        },
+        "marked": {
+          "ok": true,
+          "pages": 68,
+          "timingsMs": {
+            "dockerStart": 120.18108399999983,
+            "latexmk": 5324.300459000002,
+            "synctexParse": 44.82058299999699,
+            "pdfjsTextExtraction": 269.6451249999991
+          },
+          "passes": 4,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/amortized-evidence/marked:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./manuscript.tex"
+            ]
+          }
+        }
+      },
+      "pageMatch": {
+        "pages": [
+          {
+            "page": 1,
+            "matches": true,
+            "items": 52,
+            "maxShift": 0
+          },
+          {
+            "page": 2,
+            "matches": true,
+            "items": 88,
+            "maxShift": 0
+          },
+          {
+            "page": 3,
+            "matches": true,
+            "items": 130,
+            "maxShift": 0
+          },
+          {
+            "page": 4,
+            "matches": true,
+            "items": 358,
+            "maxShift": 0
+          },
+          {
+            "page": 5,
+            "matches": true,
+            "items": 540,
+            "maxShift": 0
+          },
+          {
+            "page": 6,
+            "matches": true,
+            "items": 359,
+            "maxShift": 0
+          },
+          {
+            "page": 7,
+            "matches": true,
+            "items": 512,
+            "maxShift": 0
+          },
+          {
+            "page": 8,
+            "matches": true,
+            "items": 308,
+            "maxShift": 0
+          },
+          {
+            "page": 9,
+            "matches": true,
+            "items": 320,
+            "maxShift": 0
+          },
+          {
+            "page": 10,
+            "matches": true,
+            "items": 413,
+            "maxShift": 0
+          },
+          {
+            "page": 11,
+            "matches": true,
+            "items": 271,
+            "maxShift": 0
+          },
+          {
+            "page": 12,
+            "matches": true,
+            "items": 265,
+            "maxShift": 0
+          },
+          {
+            "page": 13,
+            "matches": true,
+            "items": 341,
+            "maxShift": 0
+          },
+          {
+            "page": 14,
+            "matches": true,
+            "items": 603,
+            "maxShift": 0
+          },
+          {
+            "page": 15,
+            "matches": true,
+            "items": 751,
+            "maxShift": 0
+          },
+          {
+            "page": 16,
+            "matches": true,
+            "items": 519,
+            "maxShift": 0
+          },
+          {
+            "page": 17,
+            "matches": true,
+            "items": 450,
+            "maxShift": 0
+          },
+          {
+            "page": 18,
+            "matches": true,
+            "items": 268,
+            "maxShift": 0
+          },
+          {
+            "page": 19,
+            "matches": true,
+            "items": 438,
+            "maxShift": 0
+          },
+          {
+            "page": 20,
+            "matches": true,
+            "items": 187,
+            "maxShift": 0
+          },
+          {
+            "page": 21,
+            "matches": true,
+            "items": 441,
+            "maxShift": 0
+          },
+          {
+            "page": 22,
+            "matches": true,
+            "items": 317,
+            "maxShift": 0
+          },
+          {
+            "page": 23,
+            "matches": true,
+            "items": 220,
+            "maxShift": 0
+          },
+          {
+            "page": 24,
+            "matches": true,
+            "items": 156,
+            "maxShift": 0
+          },
+          {
+            "page": 25,
+            "matches": true,
+            "items": 103,
+            "maxShift": 0
+          },
+          {
+            "page": 26,
+            "matches": true,
+            "items": 107,
+            "maxShift": 0
+          },
+          {
+            "page": 27,
+            "matches": true,
+            "items": 516,
+            "maxShift": 0
+          },
+          {
+            "page": 28,
+            "matches": true,
+            "items": 532,
+            "maxShift": 0
+          },
+          {
+            "page": 29,
+            "matches": true,
+            "items": 630,
+            "maxShift": 0
+          },
+          {
+            "page": 30,
+            "matches": true,
+            "items": 624,
+            "maxShift": 0
+          },
+          {
+            "page": 31,
+            "matches": true,
+            "items": 699,
+            "maxShift": 0
+          },
+          {
+            "page": 32,
+            "matches": true,
+            "items": 846,
+            "maxShift": 0
+          },
+          {
+            "page": 33,
+            "matches": false,
+            "items": 663,
+            "maxShift": 4.661000000000001,
+            "why": "item 77 \"\" moved 4.661 pt"
+          },
+          {
+            "page": 34,
+            "matches": true,
+            "items": 626,
+            "maxShift": 0
+          },
+          {
+            "page": 35,
+            "matches": true,
+            "items": 832,
+            "maxShift": 0
+          },
+          {
+            "page": 36,
+            "matches": true,
+            "items": 629,
+            "maxShift": 0
+          },
+          {
+            "page": 37,
+            "matches": true,
+            "items": 668,
+            "maxShift": 0
+          },
+          {
+            "page": 38,
+            "matches": true,
+            "items": 687,
+            "maxShift": 0
+          },
+          {
+            "page": 39,
+            "matches": true,
+            "items": 687,
+            "maxShift": 0
+          },
+          {
+            "page": 40,
+            "matches": true,
+            "items": 782,
+            "maxShift": 0
+          },
+          {
+            "page": 41,
+            "matches": true,
+            "items": 558,
+            "maxShift": 0
+          },
+          {
+            "page": 42,
+            "matches": true,
+            "items": 828,
+            "maxShift": 0
+          },
+          {
+            "page": 43,
+            "matches": true,
+            "items": 721,
+            "maxShift": 0
+          },
+          {
+            "page": 44,
+            "matches": true,
+            "items": 935,
+            "maxShift": 0
+          },
+          {
+            "page": 45,
+            "matches": true,
+            "items": 856,
+            "maxShift": 0
+          },
+          {
+            "page": 46,
+            "matches": true,
+            "items": 681,
+            "maxShift": 0
+          },
+          {
+            "page": 47,
+            "matches": true,
+            "items": 751,
+            "maxShift": 0
+          },
+          {
+            "page": 48,
+            "matches": true,
+            "items": 799,
+            "maxShift": 0
+          },
+          {
+            "page": 49,
+            "matches": true,
+            "items": 791,
+            "maxShift": 0
+          },
+          {
+            "page": 50,
+            "matches": true,
+            "items": 518,
+            "maxShift": 0
+          },
+          {
+            "page": 51,
+            "matches": true,
+            "items": 636,
+            "maxShift": 0
+          },
+          {
+            "page": 52,
+            "matches": true,
+            "items": 695,
+            "maxShift": 0
+          },
+          {
+            "page": 53,
+            "matches": true,
+            "items": 737,
+            "maxShift": 0
+          },
+          {
+            "page": 54,
+            "matches": true,
+            "items": 832,
+            "maxShift": 0
+          },
+          {
+            "page": 55,
+            "matches": true,
+            "items": 240,
+            "maxShift": 0
+          },
+          {
+            "page": 56,
+            "matches": true,
+            "items": 416,
+            "maxShift": 0
+          },
+          {
+            "page": 57,
+            "matches": true,
+            "items": 236,
+            "maxShift": 0
+          },
+          {
+            "page": 58,
+            "matches": true,
+            "items": 424,
+            "maxShift": 0
+          },
+          {
+            "page": 59,
+            "matches": true,
+            "items": 298,
+            "maxShift": 0
+          },
+          {
+            "page": 60,
+            "matches": true,
+            "items": 155,
+            "maxShift": 0
+          },
+          {
+            "page": 61,
+            "matches": true,
+            "items": 338,
+            "maxShift": 0
+          },
+          {
+            "page": 62,
+            "matches": true,
+            "items": 253,
+            "maxShift": 0
+          },
+          {
+            "page": 63,
+            "matches": true,
+            "items": 247,
+            "maxShift": 0
+          },
+          {
+            "page": 64,
+            "matches": true,
+            "items": 129,
+            "maxShift": 0
+          },
+          {
+            "page": 65,
+            "matches": true,
+            "items": 119,
+            "maxShift": 0
+          },
+          {
+            "page": 66,
+            "matches": true,
+            "items": 148,
+            "maxShift": 0
+          },
+          {
+            "page": 67,
+            "matches": true,
+            "items": 174,
+            "maxShift": 0
+          },
+          {
+            "page": 68,
+            "matches": true,
+            "items": 63,
+            "maxShift": 0
+          }
+        ],
+        "matched": 67,
+        "largestUnmatchedShift": 4.661000000000001
+      },
+      "labelCount": 821,
+      "markerPieces": 3339,
+      "emittedMarkers": 3339,
+      "perKind": {
+        "cite": {
+          "n": 308,
+          "correct": 236,
+          "wrong": 0,
+          "refused": 72,
+          "wilson95": {
+            "correct": {
+              "lower": 0.7158663047466732,
+              "upper": 0.8100419584464466
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.012318627661702055
+            }
+          },
+          "correctLower95": 0.7158663047466732,
+          "wrongUpper95": 0.012318627661702055,
+          "pieces": 58,
+          "piecesCovered": 43,
+          "gate": false
+        },
+        "math": {
+          "n": 253,
+          "correct": 213,
+          "wrong": 0,
+          "refused": 40,
+          "wilson95": {
+            "correct": {
+              "lower": 0.7918730796248145,
+              "upper": 0.8816941894381393
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.014956537150709458
+            }
+          },
+          "correctLower95": 0.7918730796248145,
+          "wrongUpper95": 0.014956537150709458,
+          "pieces": 130,
+          "piecesCovered": 107,
+          "gate": false
+        },
+        "display": {
+          "n": 238,
+          "correct": 210,
+          "wrong": 0,
+          "refused": 28,
+          "wilson95": {
+            "correct": {
+              "lower": 0.8352215002527854,
+              "upper": 0.9173376386454721
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.015884202979201578
+            }
+          },
+          "correctLower95": 0.8352215002527854,
+          "wrongUpper95": 0.015884202979201578,
+          "pieces": 118,
+          "piecesCovered": 110,
+          "gate": false
+        },
+        "refusal": {
+          "n": 22,
+          "correct": 22,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.8513451253913791,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.14865487460862087
+            }
+          },
+          "correctLower95": 0.8513451253913791,
+          "wrongUpper95": 0.14865487460862087,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      },
+      "resolverPerKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "ref": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "heading": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "caption": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "sentence": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "refusal": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      }
+    },
+    {
+      "paper": "copied-perturbed",
+      "corpus2": true,
+      "builds": {
+        "plain": {
+          "ok": true,
+          "pages": 28,
+          "timingsMs": {
+            "dockerStart": 122.66033299999981,
+            "latexmk": 6893.414292000001,
+            "synctexParse": 38.14662500000122,
+            "pdfjsTextExtraction": 273.07016699999804
+          },
+          "passes": 3,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/copied-perturbed/plain:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        },
+        "marked": {
+          "ok": true,
+          "pages": 28,
+          "timingsMs": {
+            "dockerStart": 132.58995800000412,
+            "latexmk": 6964.097000000002,
+            "synctexParse": 36.780165999996825,
+            "pdfjsTextExtraction": 231.08895800000028
+          },
+          "passes": 3,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/copied-perturbed/marked:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        }
+      },
+      "pageMatch": {
+        "pages": [
+          {
+            "page": 1,
+            "matches": true,
+            "items": 124,
+            "maxShift": 0
+          },
+          {
+            "page": 2,
+            "matches": true,
+            "items": 143,
+            "maxShift": 0
+          },
+          {
+            "page": 3,
+            "matches": true,
+            "items": 412,
+            "maxShift": 0
+          },
+          {
+            "page": 4,
+            "matches": true,
+            "items": 740,
+            "maxShift": 0
+          },
+          {
+            "page": 5,
+            "matches": true,
+            "items": 844,
+            "maxShift": 0
+          },
+          {
+            "page": 6,
+            "matches": true,
+            "items": 250,
+            "maxShift": 0
+          },
+          {
+            "page": 7,
+            "matches": true,
+            "items": 774,
+            "maxShift": 0
+          },
+          {
+            "page": 8,
+            "matches": true,
+            "items": 133,
+            "maxShift": 0
+          },
+          {
+            "page": 9,
+            "matches": true,
+            "items": 328,
+            "maxShift": 0
+          },
+          {
+            "page": 10,
+            "matches": true,
+            "items": 186,
+            "maxShift": 0
+          },
+          {
+            "page": 11,
+            "matches": true,
+            "items": 492,
+            "maxShift": 0
+          },
+          {
+            "page": 12,
+            "matches": true,
+            "items": 143,
+            "maxShift": 0
+          },
+          {
+            "page": 13,
+            "matches": true,
+            "items": 272,
+            "maxShift": 0
+          },
+          {
+            "page": 14,
+            "matches": true,
+            "items": 743,
+            "maxShift": 0
+          },
+          {
+            "page": 15,
+            "matches": true,
+            "items": 1284,
+            "maxShift": 0
+          },
+          {
+            "page": 16,
+            "matches": true,
+            "items": 1370,
+            "maxShift": 0
+          },
+          {
+            "page": 17,
+            "matches": true,
+            "items": 542,
+            "maxShift": 0
+          },
+          {
+            "page": 18,
+            "matches": true,
+            "items": 95,
+            "maxShift": 0
+          },
+          {
+            "page": 19,
+            "matches": true,
+            "items": 550,
+            "maxShift": 0
+          },
+          {
+            "page": 20,
+            "matches": true,
+            "items": 1988,
+            "maxShift": 0
+          },
+          {
+            "page": 21,
+            "matches": true,
+            "items": 475,
+            "maxShift": 0
+          },
+          {
+            "page": 22,
+            "matches": true,
+            "items": 204,
+            "maxShift": 0
+          },
+          {
+            "page": 23,
+            "matches": true,
+            "items": 996,
+            "maxShift": 0
+          },
+          {
+            "page": 24,
+            "matches": true,
+            "items": 1044,
+            "maxShift": 0
+          },
+          {
+            "page": 25,
+            "matches": true,
+            "items": 256,
+            "maxShift": 0
+          },
+          {
+            "page": 26,
+            "matches": true,
+            "items": 719,
+            "maxShift": 0
+          },
+          {
+            "page": 27,
+            "matches": true,
+            "items": 2102,
+            "maxShift": 0
+          },
+          {
+            "page": 28,
+            "matches": true,
+            "items": 80,
+            "maxShift": 0
+          }
+        ],
+        "matched": 28,
+        "largestUnmatchedShift": 0
+      },
+      "labelCount": 428,
+      "markerPieces": 1638,
+      "emittedMarkers": 1576,
+      "perKind": {
+        "cite": {
+          "n": 174,
+          "correct": 155,
+          "wrong": 0,
+          "refused": 19,
+          "wilson95": {
+            "correct": {
+              "lower": 0.8357542840235563,
+              "upper": 0.9289717866117497
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.021600468451887907
+            }
+          },
+          "correctLower95": 0.8357542840235563,
+          "wrongUpper95": 0.021600468451887907,
+          "pieces": 85,
+          "piecesCovered": 67,
+          "gate": false
+        },
+        "math": {
+          "n": 179,
+          "correct": 82,
+          "wrong": 0,
+          "refused": 97,
+          "wilson95": {
+            "correct": {
+              "lower": 0.3867566507681494,
+              "upper": 0.5312050626378348
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.021009779978080914
+            }
+          },
+          "correctLower95": 0.3867566507681494,
+          "wrongUpper95": 0.021009779978080914,
+          "pieces": 130,
+          "piecesCovered": 42,
+          "gate": false
+        },
+        "display": {
+          "n": 30,
+          "correct": 17,
+          "wrong": 0,
+          "refused": 13,
+          "wilson95": {
+            "correct": {
+              "lower": 0.3919730700081361,
+              "upper": 0.7262251442353347
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.11351339317396876
+            }
+          },
+          "correctLower95": 0.3919730700081361,
+          "wrongUpper95": 0.11351339317396876,
+          "pieces": 12,
+          "piecesCovered": 12,
+          "gate": false
+        },
+        "refusal": {
+          "n": 45,
+          "correct": 45,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.9213484012671117,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.07865159873288836
+            }
+          },
+          "correctLower95": 0.9213484012671117,
+          "wrongUpper95": 0.07865159873288836,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      },
+      "resolverPerKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "ref": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "heading": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "caption": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "sentence": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "refusal": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      }
+    },
+    {
+      "paper": "lind-jepa",
+      "corpus2": true,
+      "builds": {
+        "plain": {
+          "ok": true,
+          "pages": 18,
+          "timingsMs": {
+            "dockerStart": 123.3951670000024,
+            "latexmk": 5284.9360000000015,
+            "synctexParse": 16.612374999996973,
+            "pdfjsTextExtraction": 149.89979199999652
+          },
+          "passes": 5,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/lind-jepa/plain:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./arxiv.tex"
+            ]
+          }
+        },
+        "marked": {
+          "ok": true,
+          "pages": 18,
+          "timingsMs": {
+            "dockerStart": 117.16133300000365,
+            "latexmk": 5484.496207999997,
+            "synctexParse": 16.133709000001545,
+            "pdfjsTextExtraction": 146.01033300000563
+          },
+          "passes": 5,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/lind-jepa/marked:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./arxiv.tex"
+            ]
+          }
+        }
+      },
+      "pageMatch": {
+        "pages": [
+          {
+            "page": 1,
+            "matches": true,
+            "items": 142,
+            "maxShift": 0
+          },
+          {
+            "page": 2,
+            "matches": true,
+            "items": 321,
+            "maxShift": 0
+          },
+          {
+            "page": 3,
+            "matches": false,
+            "items": 561,
+            "maxShift": 1.9590000000000032,
+            "why": "item 116 \" \" moved 0.117 pt"
+          },
+          {
+            "page": 4,
+            "matches": true,
+            "items": 798,
+            "maxShift": 0
+          },
+          {
+            "page": 5,
+            "matches": true,
+            "items": 663,
+            "maxShift": 0
+          },
+          {
+            "page": 6,
+            "matches": true,
+            "items": 655,
+            "maxShift": 0
+          },
+          {
+            "page": 7,
+            "matches": true,
+            "items": 344,
+            "maxShift": 0
+          },
+          {
+            "page": 8,
+            "matches": false,
+            "items": 245,
+            "maxShift": 160.57205466875007,
+            "why": "item count differs: 245 plain, 249 marked"
+          },
+          {
+            "page": 9,
+            "matches": true,
+            "items": 667,
+            "maxShift": 0
+          },
+          {
+            "page": 10,
+            "matches": true,
+            "items": 1161,
+            "maxShift": 0
+          },
+          {
+            "page": 11,
+            "matches": true,
+            "items": 1166,
+            "maxShift": 0
+          },
+          {
+            "page": 12,
+            "matches": true,
+            "items": 555,
+            "maxShift": 0
+          },
+          {
+            "page": 13,
+            "matches": false,
+            "items": 380,
+            "maxShift": 13.439547199999879,
+            "why": "item 18 \" \" moved 1.246 pt"
+          },
+          {
+            "page": 14,
+            "matches": true,
+            "items": 233,
+            "maxShift": 0
+          },
+          {
+            "page": 15,
+            "matches": true,
+            "items": 1277,
+            "maxShift": 0
+          },
+          {
+            "page": 16,
+            "matches": true,
+            "items": 503,
+            "maxShift": 0
+          },
+          {
+            "page": 17,
+            "matches": true,
+            "items": 276,
+            "maxShift": 0
+          },
+          {
+            "page": 18,
+            "matches": true,
+            "items": 5,
+            "maxShift": 0
+          }
+        ],
+        "matched": 15,
+        "largestUnmatchedShift": 160.57205466875007
+      },
+      "labelCount": 509,
+      "markerPieces": 990,
+      "emittedMarkers": 990,
+      "perKind": {
+        "cite": {
+          "n": 121,
+          "correct": 114,
+          "wrong": 0,
+          "refused": 7,
+          "wilson95": {
+            "correct": {
+              "lower": 0.8853898222394644,
+              "upper": 0.9716972465177242
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.03077069794747827
+            }
+          },
+          "correctLower95": 0.8853898222394644,
+          "wrongUpper95": 0.03077069794747827,
+          "pieces": 56,
+          "piecesCovered": 52,
+          "gate": false
+        },
+        "math": {
+          "n": 300,
+          "correct": 128,
+          "wrong": 0,
+          "refused": 172,
+          "wilson95": {
+            "correct": {
+              "lower": 0.3719735758386311,
+              "upper": 0.4832140599409689
+            },
+            "wrong": {
+              "lower": 8.673617379884035e-19,
+              "upper": 0.012642971224546034
+            }
+          },
+          "correctLower95": 0.3719735758386311,
+          "wrongUpper95": 0.012642971224546034,
+          "pieces": 130,
+          "piecesCovered": 60,
+          "gate": false
+        },
+        "display": {
+          "n": 41,
+          "correct": 21,
+          "wrong": 0,
+          "refused": 20,
+          "wilson95": {
+            "correct": {
+              "lower": 0.3648450865154381,
+              "upper": 0.6574557044556734
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.08566757018443186
+            }
+          },
+          "correctLower95": 0.3648450865154381,
+          "wrongUpper95": 0.08566757018443186,
+          "pieces": 18,
+          "piecesCovered": 14,
+          "gate": false
+        },
+        "refusal": {
+          "n": 47,
+          "correct": 47,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.9244423958360037,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.07555760416399632
+            }
+          },
+          "correctLower95": 0.9244423958360037,
+          "wrongUpper95": 0.07555760416399632,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      },
+      "resolverPerKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "ref": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "heading": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "caption": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "sentence": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "refusal": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      }
+    },
+    {
+      "paper": "article-basic",
+      "corpus2": false,
+      "builds": {
+        "plain": {
+          "ok": true,
+          "pages": 2,
+          "timingsMs": {
+            "dockerStart": 119.06212500000402,
+            "latexmk": 1030.6275000000023,
+            "synctexParse": 0.6677090000011958,
+            "pdfjsTextExtraction": 13.272665999997116
+          },
+          "passes": 3,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/article-basic/plain:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        },
+        "marked": {
+          "ok": true,
+          "pages": 2,
+          "timingsMs": {
+            "dockerStart": 112.34937499999796,
+            "latexmk": 1377.182249999998,
+            "synctexParse": 0.4933339999988675,
+            "pdfjsTextExtraction": 9.81720900000073
+          },
+          "passes": 4,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/article-basic/marked:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        }
+      },
+      "pageMatch": {
+        "pages": [
+          {
+            "page": 1,
+            "matches": true,
+            "items": 100,
+            "maxShift": 0
+          },
+          {
+            "page": 2,
+            "matches": true,
+            "items": 40,
+            "maxShift": 0
+          }
+        ],
+        "matched": 2,
+        "largestUnmatchedShift": 0
+      },
+      "labelCount": 35,
+      "perKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "refusal": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      },
+      "resolverPerKind": {
+        "cite": {
+          "n": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.4385029682449546,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 2,
+          "piecesCovered": 2,
+          "gate": false
+        },
+        "math": {
+          "n": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.4898908364545973
+            }
+          },
+          "correctLower95": 0.5101091635454027,
+          "wrongUpper95": 0.4898908364545973,
+          "pieces": 4,
+          "piecesCovered": 4,
+          "gate": false
+        },
+        "display": {
+          "n": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.4385029682449546,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 1,
+          "piecesCovered": 1,
+          "gate": false
+        },
+        "ref": {
+          "n": 4,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 1,
+          "wilson95": {
+            "correct": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.4898908364545973
+            }
+          },
+          "correctLower95": 0.30064184258240184,
+          "wrongUpper95": 0.4898908364545973,
+          "pieces": 4,
+          "piecesCovered": 3,
+          "gate": false
+        },
+        "heading": {
+          "n": 2,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "correctLower95": 0.34238022750665303,
+          "wrongUpper95": 0.6576197724933469,
+          "pieces": 2,
+          "piecesCovered": 2,
+          "gate": false
+        },
+        "caption": {
+          "n": 2,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "correctLower95": 0.34238022750665303,
+          "wrongUpper95": 0.6576197724933469,
+          "pieces": 1,
+          "piecesCovered": 1,
+          "gate": false
+        },
+        "sentence": {
+          "n": 12,
+          "correct": 12,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.7575059933447592,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 2.7755575615628914e-17,
+              "upper": 0.24249400665524085
+            }
+          },
+          "correctLower95": 0.7575059933447592,
+          "wrongUpper95": 0.24249400665524085,
+          "pieces": 8,
+          "piecesCovered": 8,
+          "gate": false
+        },
+        "refusal": {
+          "n": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "correctLower95": 0.5655175352168251,
+          "wrongUpper95": 0.43448246478317476,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      }
+    },
+    {
+      "paper": "ams-multifile",
+      "corpus2": false,
+      "builds": {
+        "plain": {
+          "ok": true,
+          "pages": 1,
+          "timingsMs": {
+            "dockerStart": 121.30400000000373,
+            "latexmk": 3451.6595830000006,
+            "synctexParse": 0.42279200000484707,
+            "pdfjsTextExtraction": 10.020958000000974
+          },
+          "passes": 4,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/ams-multifile/plain:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        },
+        "marked": {
+          "ok": true,
+          "pages": 1,
+          "timingsMs": {
+            "dockerStart": 115.41666699999769,
+            "latexmk": 3435.256625000002,
+            "synctexParse": 0.39875000000029104,
+            "pdfjsTextExtraction": 9.488915999994788
+          },
+          "passes": 4,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/ams-multifile/marked:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        }
+      },
+      "pageMatch": {
+        "pages": [
+          {
+            "page": 1,
+            "matches": true,
+            "items": 179,
+            "maxShift": 0
+          }
+        ],
+        "matched": 1,
+        "largestUnmatchedShift": 0
+      },
+      "labelCount": 32,
+      "perKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "refusal": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      },
+      "resolverPerKind": {
+        "cite": {
+          "n": 3,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 3,
+          "wilson95": {
+            "correct": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 5.551115123125783e-17,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 2,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 5,
+          "correct": 2,
+          "wrong": 1,
+          "refused": 2,
+          "wilson95": {
+            "correct": {
+              "lower": 0.11762077423264783,
+              "upper": 0.769275718723987
+            },
+            "wrong": {
+              "lower": 0.03622410863243014,
+              "upper": 0.6244653702374747
+            }
+          },
+          "correctLower95": 0.11762077423264783,
+          "wrongUpper95": 0.6244653702374747,
+          "pieces": 5,
+          "piecesCovered": 2,
+          "gate": false
+        },
+        "display": {
+          "n": 3,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 1,
+          "wilson95": {
+            "correct": {
+              "lower": 0.2076596008020477,
+              "upper": 0.9385080552796037
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.2076596008020477,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 1,
+          "piecesCovered": 1,
+          "gate": false
+        },
+        "ref": {
+          "n": 3,
+          "correct": 2,
+          "wrong": 1,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.2076596008020477,
+              "upper": 0.9385080552796037
+            },
+            "wrong": {
+              "lower": 0.06149194472039621,
+              "upper": 0.7923403991979522
+            }
+          },
+          "correctLower95": 0.2076596008020477,
+          "wrongUpper95": 0.7923403991979522,
+          "pieces": 2,
+          "piecesCovered": 1,
+          "gate": false
+        },
+        "heading": {
+          "n": 2,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "correctLower95": 0.34238022750665303,
+          "wrongUpper95": 0.6576197724933469,
+          "pieces": 2,
+          "piecesCovered": 2,
+          "gate": false
+        },
+        "caption": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "sentence": {
+          "n": 12,
+          "correct": 12,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.7575059933447592,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 2.7755575615628914e-17,
+              "upper": 0.24249400665524085
+            }
+          },
+          "correctLower95": 0.7575059933447592,
+          "wrongUpper95": 0.24249400665524085,
+          "pieces": 10,
+          "piecesCovered": 10,
+          "gate": false
+        },
+        "refusal": {
+          "n": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.4898908364545973
+            }
+          },
+          "correctLower95": 0.5101091635454027,
+          "wrongUpper95": 0.4898908364545973,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      }
+    },
+    {
+      "paper": "ieee-multifile",
+      "corpus2": false,
+      "builds": {
+        "plain": {
+          "ok": true,
+          "pages": 1,
+          "timingsMs": {
+            "dockerStart": 119.21258400000079,
+            "latexmk": 1210.7811250000013,
+            "synctexParse": 0.617500000007567,
+            "pdfjsTextExtraction": 23.284625000000233
+          },
+          "passes": 3,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/ieee-multifile/plain:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        },
+        "marked": {
+          "ok": true,
+          "pages": 1,
+          "timingsMs": {
+            "dockerStart": 107.5894580000022,
+            "latexmk": 1206.0637500000012,
+            "synctexParse": 0.7404999999998836,
+            "pdfjsTextExtraction": 15.220082999992883
+          },
+          "passes": 3,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/ieee-multifile/marked:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        }
+      },
+      "pageMatch": {
+        "pages": [
+          {
+            "page": 1,
+            "matches": true,
+            "items": 188,
+            "maxShift": 0
+          }
+        ],
+        "matched": 1,
+        "largestUnmatchedShift": 0
+      },
+      "labelCount": 34,
+      "perKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "refusal": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      },
+      "resolverPerKind": {
+        "cite": {
+          "n": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.4385029682449546,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 1,
+          "piecesCovered": 1,
+          "gate": false
+        },
+        "math": {
+          "n": 5,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 2,
+          "wilson95": {
+            "correct": {
+              "lower": 0.2307242812760128,
+              "upper": 0.882379225767352
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "correctLower95": 0.2307242812760128,
+          "wrongUpper95": 0.43448246478317476,
+          "pieces": 4,
+          "piecesCovered": 3,
+          "gate": false
+        },
+        "display": {
+          "n": 3,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 3,
+          "wilson95": {
+            "correct": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 5.551115123125783e-17,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 1,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "ref": {
+          "n": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.4385029682449546,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 3,
+          "piecesCovered": 3,
+          "gate": false
+        },
+        "heading": {
+          "n": 2,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "correctLower95": 0.34238022750665303,
+          "wrongUpper95": 0.6576197724933469,
+          "pieces": 2,
+          "piecesCovered": 2,
+          "gate": false
+        },
+        "caption": {
+          "n": 2,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "correctLower95": 0.34238022750665303,
+          "wrongUpper95": 0.6576197724933469,
+          "pieces": 2,
+          "piecesCovered": 2,
+          "gate": false
+        },
+        "sentence": {
+          "n": 12,
+          "correct": 12,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.7575059933447592,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 2.7755575615628914e-17,
+              "upper": 0.24249400665524085
+            }
+          },
+          "correctLower95": 0.7575059933447592,
+          "wrongUpper95": 0.24249400665524085,
+          "pieces": 12,
+          "piecesCovered": 12,
+          "gate": false
+        },
+        "refusal": {
+          "n": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.4898908364545973
+            }
+          },
+          "correctLower95": 0.5101091635454027,
+          "wrongUpper95": 0.4898908364545973,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      }
+    },
+    {
+      "paper": "real-biblatex-subfiles",
+      "corpus2": false,
+      "builds": {
+        "plain": {
+          "ok": true,
+          "pages": 3,
+          "timingsMs": {
+            "dockerStart": 114.38525000000664,
+            "latexmk": 3252.7986669999955,
+            "synctexParse": 0.3795419999951264,
+            "pdfjsTextExtraction": 11.276790999996592
+          },
+          "passes": 4,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-biblatex-subfiles/plain:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        },
+        "marked": {
+          "ok": true,
+          "pages": 3,
+          "timingsMs": {
+            "dockerStart": 99.0096249999915,
+            "latexmk": 2534.7267079999874,
+            "synctexParse": 0.34858299999905284,
+            "pdfjsTextExtraction": 8.645834000009927
+          },
+          "passes": 3,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-biblatex-subfiles/marked:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        }
+      },
+      "pageMatch": {
+        "pages": [
+          {
+            "page": 1,
+            "matches": true,
+            "items": 55,
+            "maxShift": 0
+          },
+          {
+            "page": 2,
+            "matches": true,
+            "items": 8,
+            "maxShift": 0
+          },
+          {
+            "page": 3,
+            "matches": true,
+            "items": 12,
+            "maxShift": 0
+          }
+        ],
+        "matched": 3,
+        "largestUnmatchedShift": 0
+      },
+      "labelCount": 33,
+      "perKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "refusal": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      },
+      "resolverPerKind": {
+        "cite": {
+          "n": 5,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 3,
+          "wilson95": {
+            "correct": {
+              "lower": 0.11762077423264783,
+              "upper": 0.769275718723987
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "correctLower95": 0.11762077423264783,
+          "wrongUpper95": 0.43448246478317476,
+          "pieces": 5,
+          "piecesCovered": 2,
+          "gate": false
+        },
+        "math": {
+          "n": 5,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 1,
+          "wilson95": {
+            "correct": {
+              "lower": 0.37553462976252533,
+              "upper": 0.9637758913675698
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "correctLower95": 0.37553462976252533,
+          "wrongUpper95": 0.43448246478317476,
+          "pieces": 4,
+          "piecesCovered": 3,
+          "gate": false
+        },
+        "display": {
+          "n": 3,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 1,
+          "wilson95": {
+            "correct": {
+              "lower": 0.2076596008020477,
+              "upper": 0.9385080552796037
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.2076596008020477,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 1,
+          "piecesCovered": 1,
+          "gate": false
+        },
+        "ref": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "heading": {
+          "n": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.4385029682449546,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 3,
+          "piecesCovered": 3,
+          "gate": false
+        },
+        "caption": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "sentence": {
+          "n": 12,
+          "correct": 12,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.7575059933447592,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 2.7755575615628914e-17,
+              "upper": 0.24249400665524085
+            }
+          },
+          "correctLower95": 0.7575059933447592,
+          "wrongUpper95": 0.24249400665524085,
+          "pieces": 7,
+          "piecesCovered": 7,
+          "gate": false
+        },
+        "refusal": {
+          "n": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "correctLower95": 0.5655175352168251,
+          "wrongUpper95": 0.43448246478317476,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      }
+    },
+    {
+      "paper": "real-elsevier",
+      "corpus2": false,
+      "builds": {
+        "plain": {
+          "ok": true,
+          "pages": 1,
+          "timingsMs": {
+            "dockerStart": 111.158792000002,
+            "latexmk": 1257.9982089999976,
+            "synctexParse": 0.296875,
+            "pdfjsTextExtraction": 8.497415999998339
+          },
+          "passes": 3,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-elsevier/plain:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        },
+        "marked": {
+          "ok": true,
+          "pages": 1,
+          "timingsMs": {
+            "dockerStart": 114.32108399999561,
+            "latexmk": 1693.124834000002,
+            "synctexParse": 0.38329099999100436,
+            "pdfjsTextExtraction": 9.046082999993814
+          },
+          "passes": 4,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-elsevier/marked:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        }
+      },
+      "pageMatch": {
+        "pages": [
+          {
+            "page": 1,
+            "matches": true,
+            "items": 80,
+            "maxShift": 0
+          }
+        ],
+        "matched": 1,
+        "largestUnmatchedShift": 0
+      },
+      "labelCount": 31,
+      "perKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "refusal": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      },
+      "resolverPerKind": {
+        "cite": {
+          "n": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.4385029682449546,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 1,
+          "piecesCovered": 1,
+          "gate": false
+        },
+        "math": {
+          "n": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.4898908364545973
+            }
+          },
+          "correctLower95": 0.5101091635454027,
+          "wrongUpper95": 0.4898908364545973,
+          "pieces": 1,
+          "piecesCovered": 1,
+          "gate": false
+        },
+        "display": {
+          "n": 4,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 1,
+          "wilson95": {
+            "correct": {
+              "lower": 0.30064184258240184,
+              "upper": 0.9544127391902995
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.4898908364545973
+            }
+          },
+          "correctLower95": 0.30064184258240184,
+          "wrongUpper95": 0.4898908364545973,
+          "pieces": 1,
+          "piecesCovered": 1,
+          "gate": false
+        },
+        "ref": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "heading": {
+          "n": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.4385029682449546,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 3,
+          "piecesCovered": 3,
+          "gate": false
+        },
+        "caption": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "sentence": {
+          "n": 12,
+          "correct": 12,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.7575059933447592,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 2.7755575615628914e-17,
+              "upper": 0.24249400665524085
+            }
+          },
+          "correctLower95": 0.7575059933447592,
+          "wrongUpper95": 0.24249400665524085,
+          "pieces": 7,
+          "piecesCovered": 7,
+          "gate": false
+        },
+        "refusal": {
+          "n": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "correctLower95": 0.5655175352168251,
+          "wrongUpper95": 0.43448246478317476,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      }
+    },
+    {
+      "paper": "real-llncs",
+      "corpus2": false,
+      "builds": {
+        "plain": {
+          "ok": true,
+          "pages": 1,
+          "timingsMs": {
+            "dockerStart": 110.74970800000301,
+            "latexmk": 1094.7359589999978,
+            "synctexParse": 0.31362499999522697,
+            "pdfjsTextExtraction": 10.784541999993962
+          },
+          "passes": 3,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-llncs/plain:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        },
+        "marked": {
+          "ok": true,
+          "pages": 1,
+          "timingsMs": {
+            "dockerStart": 107.44545899999503,
+            "latexmk": 1404.2195420000062,
+            "synctexParse": 0.33129200000257697,
+            "pdfjsTextExtraction": 7.595000000001164
+          },
+          "passes": 4,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-llncs/marked:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        }
+      },
+      "pageMatch": {
+        "pages": [
+          {
+            "page": 1,
+            "matches": true,
+            "items": 68,
+            "maxShift": 0
+          }
+        ],
+        "matched": 1,
+        "largestUnmatchedShift": 0
+      },
+      "labelCount": 27,
+      "perKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "refusal": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      },
+      "resolverPerKind": {
+        "cite": {
+          "n": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.4385029682449546,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 1,
+          "piecesCovered": 1,
+          "gate": false
+        },
+        "math": {
+          "n": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.4898908364545973
+            }
+          },
+          "correctLower95": 0.5101091635454027,
+          "wrongUpper95": 0.4898908364545973,
+          "pieces": 2,
+          "piecesCovered": 2,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "ref": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "heading": {
+          "n": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.4385029682449546,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 3,
+          "piecesCovered": 3,
+          "gate": false
+        },
+        "caption": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "sentence": {
+          "n": 12,
+          "correct": 12,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.7575059933447592,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 2.7755575615628914e-17,
+              "upper": 0.24249400665524085
+            }
+          },
+          "correctLower95": 0.7575059933447592,
+          "wrongUpper95": 0.24249400665524085,
+          "pieces": 9,
+          "piecesCovered": 9,
+          "gate": false
+        },
+        "refusal": {
+          "n": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "correctLower95": 0.5655175352168251,
+          "wrongUpper95": 0.43448246478317476,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      }
+    },
+    {
+      "paper": "real-tikz",
+      "corpus2": false,
+      "builds": {
+        "plain": {
+          "ok": true,
+          "pages": 2,
+          "timingsMs": {
+            "dockerStart": 113.90899999999965,
+            "latexmk": 1946.2842079999973,
+            "synctexParse": 0.6902079999999842,
+            "pdfjsTextExtraction": 11.653666999991401
+          },
+          "passes": 2,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-tikz/plain:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        },
+        "marked": {
+          "ok": true,
+          "pages": 2,
+          "timingsMs": {
+            "dockerStart": 110.67258399999992,
+            "latexmk": 2825.638417000009,
+            "synctexParse": 0.7099999999918509,
+            "pdfjsTextExtraction": 13.330541999996058
+          },
+          "passes": 3,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-tikz/marked:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-pdf",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        }
+      },
+      "pageMatch": {
+        "pages": [
+          {
+            "page": 1,
+            "matches": true,
+            "items": 49,
+            "maxShift": 0
+          },
+          {
+            "page": 2,
+            "matches": true,
+            "items": 96,
+            "maxShift": 0
+          }
+        ],
+        "matched": 2,
+        "largestUnmatchedShift": 0
+      },
+      "labelCount": 31,
+      "perKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "refusal": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      },
+      "resolverPerKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 5,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 5,
+          "wilson95": {
+            "correct": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "correctLower95": 0,
+          "wrongUpper95": 0.43448246478317476,
+          "pieces": 5,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "ref": {
+          "n": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.4385029682449546,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 3,
+          "piecesCovered": 3,
+          "gate": false
+        },
+        "heading": {
+          "n": 3,
+          "correct": 3,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.4385029682449546,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.4385029682449546,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 3,
+          "piecesCovered": 3,
+          "gate": false
+        },
+        "caption": {
+          "n": 3,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 1,
+          "wilson95": {
+            "correct": {
+              "lower": 0.2076596008020477,
+              "upper": 0.9385080552796037
+            },
+            "wrong": {
+              "lower": 5.551115123125783e-17,
+              "upper": 0.5614970317550454
+            }
+          },
+          "correctLower95": 0.2076596008020477,
+          "wrongUpper95": 0.5614970317550454,
+          "pieces": 3,
+          "piecesCovered": 2,
+          "gate": false
+        },
+        "sentence": {
+          "n": 12,
+          "correct": 11,
+          "wrong": 0,
+          "refused": 1,
+          "wilson95": {
+            "correct": {
+              "lower": 0.646120088858883,
+              "upper": 0.9851349055950829
+            },
+            "wrong": {
+              "lower": 2.7755575615628914e-17,
+              "upper": 0.24249400665524085
+            }
+          },
+          "correctLower95": 0.646120088858883,
+          "wrongUpper95": 0.24249400665524085,
+          "pieces": 5,
+          "piecesCovered": 5,
+          "gate": false
+        },
+        "refusal": {
+          "n": 5,
+          "correct": 5,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.5655175352168251,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.43448246478317476
+            }
+          },
+          "correctLower95": 0.5655175352168251,
+          "wrongUpper95": 0.43448246478317476,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      }
+    },
+    {
+      "paper": "real-xelatex",
+      "corpus2": false,
+      "builds": {
+        "plain": {
+          "ok": true,
+          "pages": 1,
+          "timingsMs": {
+            "dockerStart": 109.6339580000058,
+            "latexmk": 2817.3717909999978,
+            "synctexParse": 0.212708000006387,
+            "pdfjsTextExtraction": 7.473791999989771
+          },
+          "passes": 2,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-xelatex/plain:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-xelatex",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        },
+        "marked": {
+          "ok": true,
+          "pages": 1,
+          "timingsMs": {
+            "dockerStart": 117.77387499999895,
+            "latexmk": 2507.6891250000044,
+            "synctexParse": 0.22208399999362882,
+            "pdfjsTextExtraction": 5.903209000010975
+          },
+          "passes": 2,
+          "command": {
+            "create": [
+              "docker",
+              "create",
+              "--network",
+              "none",
+              "--read-only",
+              "--tmpfs",
+              "/tmp:rw,size=64m",
+              "--cap-drop",
+              "ALL",
+              "--security-opt",
+              "no-new-privileges",
+              "--pids-limit",
+              "256",
+              "--memory",
+              "1g",
+              "--cpus",
+              "1",
+              "--user",
+              "501:20",
+              "-v",
+              "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-xelatex/marked:/work",
+              "-w",
+              "/work",
+              "-e",
+              "HOME=/tmp",
+              "-e",
+              "TEXMFVAR=/tmp/texmf-var",
+              "-e",
+              "max_print_line=10000",
+              "paperweave-tex",
+              "timeout",
+              "-s",
+              "KILL",
+              "180",
+              "latexmk",
+              "-norc",
+              "-cd",
+              "-xelatex",
+              "-no-shell-escape",
+              "-bibtex-cond",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-synctex=1",
+              "./main.tex"
+            ]
+          }
+        }
+      },
+      "pageMatch": {
+        "pages": [
+          {
+            "page": 1,
+            "matches": true,
+            "items": 35,
+            "maxShift": 0
+          }
+        ],
+        "matched": 1,
+        "largestUnmatchedShift": 0
+      },
+      "labelCount": 26,
+      "perKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "refusal": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      },
+      "resolverPerKind": {
+        "cite": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "math": {
+          "n": 6,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 2,
+          "wilson95": {
+            "correct": {
+              "lower": 0.299993315138392,
+              "upper": 0.9032285888942195
+            },
+            "wrong": {
+              "lower": 2.7755575615628914e-17,
+              "upper": 0.3903342879021653
+            }
+          },
+          "correctLower95": 0.299993315138392,
+          "wrongUpper95": 0.3903342879021653,
+          "pieces": 3,
+          "piecesCovered": 3,
+          "gate": false
+        },
+        "display": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "ref": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "heading": {
+          "n": 2,
+          "correct": 2,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.34238022750665303,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.6576197724933469
+            }
+          },
+          "correctLower95": 0.34238022750665303,
+          "wrongUpper95": 0.6576197724933469,
+          "pieces": 2,
+          "piecesCovered": 2,
+          "gate": false
+        },
+        "caption": {
+          "n": 0,
+          "correct": 0,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": null,
+            "wrong": null
+          },
+          "correctLower95": null,
+          "wrongUpper95": null,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        },
+        "sentence": {
+          "n": 14,
+          "correct": 10,
+          "wrong": 4,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.4535091567010681,
+              "upper": 0.8827862135542308
+            },
+            "wrong": {
+              "lower": 0.11721378644576919,
+              "upper": 0.5464908432989318
+            }
+          },
+          "correctLower95": 0.4535091567010681,
+          "wrongUpper95": 0.5464908432989318,
+          "pieces": 7,
+          "piecesCovered": 5,
+          "gate": false
+        },
+        "refusal": {
+          "n": 4,
+          "correct": 4,
+          "wrong": 0,
+          "refused": 0,
+          "wilson95": {
+            "correct": {
+              "lower": 0.5101091635454027,
+              "upper": 1
+            },
+            "wrong": {
+              "lower": 0,
+              "upper": 0.4898908364545973
+            }
+          },
+          "correctLower95": 0.5101091635454027,
+          "wrongUpper95": 0.4898908364545973,
+          "pieces": 0,
+          "piecesCovered": 0,
+          "gate": false
+        }
+      }
+    }
+  ],
+  "perKind": {
+    "cite": {
+      "n": 959,
+      "correct": 782,
+      "wrong": 0,
+      "refused": 177,
+      "wilson95": {
+        "correct": {
+          "lower": 0.7896376730466514,
+          "upper": 0.8387108410908839
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.003989710648105259
+        }
+      },
+      "correctLower95": 0.7896376730466514,
+      "wrongUpper95": 0.003989710648105259,
+      "pieces": 343,
+      "piecesCovered": 270,
+      "gate": true
+    },
+    "math": {
+      "n": 996,
+      "correct": 612,
+      "wrong": 0,
+      "refused": 384,
+      "wilson95": {
+        "correct": {
+          "lower": 0.5838456223312064,
+          "upper": 0.6441905307894337
+        },
+        "wrong": {
+          "lower": 2.168404344971009e-19,
+          "upper": 0.0038420679466773643
+        }
+      },
+      "correctLower95": 0.5838456223312064,
+      "wrongUpper95": 0.0038420679466773643,
+      "pieces": 520,
+      "piecesCovered": 302,
+      "gate": true
+    },
+    "display": {
+      "n": 453,
+      "correct": 299,
+      "wrong": 0,
+      "refused": 154,
+      "wilson95": {
+        "correct": {
+          "lower": 0.6152402123884843,
+          "upper": 0.7021565500995525
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.008408735123582253
+        }
+      },
+      "correctLower95": 0.6152402123884843,
+      "wrongUpper95": 0.008408735123582253,
+      "pieces": 208,
+      "piecesCovered": 169,
+      "gate": true
+    },
+    "refusal": {
+      "n": 163,
+      "correct": 163,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.9769753941984973,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.023024605801502687
+        }
+      },
+      "correctLower95": 0.9769753941984973,
+      "wrongUpper95": 0.023024605801502687,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  },
+  "resolver": {
+    "before": {
+      "provenance": "docs/pdf-edit-spike.md table (b), tuning hand labels, same piece",
+      "sentence": {
+        "n": 98,
+        "correct": 86,
+        "wrong": 11,
+        "refused": 1
+      }
+    },
+    "after": {
+      "cite": {
+        "n": 20,
+        "correct": 14,
+        "wrong": 0,
+        "refused": 6,
+        "wilson95": {
+          "correct": {
+            "lower": 0.4810271816464765,
+            "upper": 0.8545227551323956
+          },
+          "wrong": {
+            "lower": 0,
+            "upper": 0.16112515805281938
+          }
+        },
+        "correctLower95": 0.4810271816464765,
+        "wrongUpper95": 0.16112515805281938,
+        "pieces": 12,
+        "piecesCovered": 7,
+        "gate": false
+      },
+      "math": {
+        "n": 38,
+        "correct": 25,
+        "wrong": 1,
+        "refused": 12,
+        "wilson95": {
+          "correct": {
+            "lower": 0.4989210355178308,
+            "upper": 0.7878758482004058
+          },
+          "wrong": {
+            "lower": 0.004660587685768783,
+            "upper": 0.1349487611595213
+          }
+        },
+        "correctLower95": 0.4989210355178308,
+        "wrongUpper95": 0.1349487611595213,
+        "pieces": 28,
+        "piecesCovered": 18,
+        "gate": false
+      },
+      "display": {
+        "n": 16,
+        "correct": 10,
+        "wrong": 0,
+        "refused": 6,
+        "wilson95": {
+          "correct": {
+            "lower": 0.38641040545502714,
+            "upper": 0.8151876744113636
+          },
+          "wrong": {
+            "lower": 0,
+            "upper": 0.1936076805344365
+          }
+        },
+        "correctLower95": 0.38641040545502714,
+        "wrongUpper95": 0.1936076805344365,
+        "pieces": 5,
+        "piecesCovered": 4,
+        "gate": false
+      },
+      "ref": {
+        "n": 13,
+        "correct": 11,
+        "wrong": 1,
+        "refused": 1,
+        "wilson95": {
+          "correct": {
+            "lower": 0.5776536898051745,
+            "upper": 0.9567418216419186
+          },
+          "wrong": {
+            "lower": 0.013710421242556586,
+            "upper": 0.3331395092109959
+          }
+        },
+        "correctLower95": 0.5776536898051745,
+        "wrongUpper95": 0.3331395092109959,
+        "pieces": 12,
+        "piecesCovered": 10,
+        "gate": false
+      },
+      "heading": {
+        "n": 20,
+        "correct": 20,
+        "wrong": 0,
+        "refused": 0,
+        "wilson95": {
+          "correct": {
+            "lower": 0.8388748419471806,
+            "upper": 1
+          },
+          "wrong": {
+            "lower": 0,
+            "upper": 0.16112515805281938
+          }
+        },
+        "correctLower95": 0.8388748419471806,
+        "wrongUpper95": 0.16112515805281938,
+        "pieces": 20,
+        "piecesCovered": 20,
+        "gate": false
+      },
+      "caption": {
+        "n": 7,
+        "correct": 6,
+        "wrong": 0,
+        "refused": 1,
+        "wilson95": {
+          "correct": {
+            "lower": 0.4868721707256811,
+            "upper": 0.9743203756552565
+          },
+          "wrong": {
+            "lower": 5.551115123125783e-17,
+            "upper": 0.35433043506668743
+          }
+        },
+        "correctLower95": 0.4868721707256811,
+        "wrongUpper95": 0.35433043506668743,
+        "pieces": 6,
+        "piecesCovered": 5,
+        "gate": false
+      },
+      "sentence": {
+        "n": 98,
+        "correct": 93,
+        "wrong": 4,
+        "refused": 1,
+        "wilson95": {
+          "correct": {
+            "lower": 0.8860754835396585,
+            "upper": 0.9780126885959752
+          },
+          "wrong": {
+            "lower": 0.015985249179476427,
+            "upper": 0.1002882111363527
+          }
+        },
+        "correctLower95": 0.8860754835396585,
+        "wrongUpper95": 0.1002882111363527,
+        "pieces": 65,
+        "piecesCovered": 63,
+        "gate": false
+      },
+      "refusal": {
+        "n": 37,
+        "correct": 37,
+        "wrong": 0,
+        "refused": 0,
+        "wilson95": {
+          "correct": {
+            "lower": 0.9059421741627975,
+            "upper": 1
+          },
+          "wrong": {
+            "lower": 0,
+            "upper": 0.09405782583720251
+          }
+        },
+        "correctLower95": 0.9059421741627975,
+        "wrongUpper95": 0.09405782583720251,
+        "pieces": 0,
+        "piecesCovered": 0,
+        "gate": false
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "12 paper results; 4 tuning corpus2 papers",
+      "pass": true
+    },
+    {
+      "name": "both builds succeeded on all papers",
+      "pass": true
+    },
+    {
+      "name": "page comparisons cover every plain/marked page",
+      "pass": true
+    },
+    {
+      "name": "four tuning label files scored",
+      "pass": true
+    },
+    {
+      "name": "counts partition n",
+      "pass": true
+    },
+    {
+      "name": "sentence before/after hand-label counts recorded",
+      "pass": true
+    },
+    {
+      "name": "build artifacts contain only PDF and SyncTeX",
+      "pass": true
+    },
+    {
+      "name": "prettier",
+      "pass": true,
+      "details": {
+        "command": [
+          "./node_modules/.bin/prettier",
+          "--check",
+          "scripts/pdf-edit/eval2.ts"
+        ],
+        "exit": 0,
+        "output": "Checking formatting...\nAll matched files use Prettier code style!\n"
+      }
+    },
+    {
+      "name": "eslint",
+      "pass": true,
+      "details": {
+        "command": [
+          "./node_modules/.bin/eslint",
+          "scripts/pdf-edit/eval2.ts"
+        ],
+        "exit": 0,
+        "output": ""
+      }
+    },
+    {
+      "name": "tsc",
+      "pass": true,
+      "details": {
+        "command": [
+          "./node_modules/.bin/tsc",
+          "--ignoreConfig",
+          "--noEmit",
+          "--skipLibCheck",
+          "--allowImportingTsExtensions",
+          "--module",
+          "nodenext",
+          "--target",
+          "es2022",
+          "--types",
+          "node",
+          "scripts/pdf-edit/eval2.ts"
+        ],
+        "exit": 0,
+        "output": ""
+      }
+    }
+  ],
+  "checkCommand": "node --experimental-strip-types scripts/pdf-edit/eval2.ts --checks-only"
+}

@@ -1,0 +1,22 @@
+\begin{table}[t]
+\caption{Stability across seeds: AUC of \textsc{String-LRA} / DCR.}
+\label{tab:app-seeds}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrr}
+\toprule
+Generator & seed 0 & seed 1 & seed 2 \\
+\midrule
+Llama-3.3-70B\textsuperscript{\dag} & 0.705 / 0.664 & 0.714 / 0.672 & 0.696 / 0.662 \\
+GPT-4o-mini\textsuperscript{\dag} & 0.587 / 0.552 & 0.592 / 0.558 & 0.568 / 0.561 \\
+TabPFN-v2\textsuperscript{\dag} & 0.645 / 0.608 & 0.647 / 0.626 & 0.627 / 0.610 \\
+Gemma-4-E4B & 0.773 / 0.746 & 0.770 / 0.739 & 0.746 / 0.722 \\
+Qwen3.6-27B & 0.690 / 0.665 & 0.699 / 0.682 & 0.693 / 0.664 \\
+Gemma-4-31B & 0.763 / 0.739 & 0.791 / 0.769 & 0.773 / 0.754 \\
+OLMo-3.1-32B & 0.632 / 0.594 & 0.644 / 0.611 & 0.627 / 0.604 \\
+gpt-oss-120b & 0.716 / 0.699 & 0.719 / 0.686 & 0.711 / 0.691 \\
+Llama-4-Scout & 0.678 / 0.644 & 0.681 / 0.658 & 0.668 / 0.648 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

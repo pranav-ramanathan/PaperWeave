@@ -1,0 +1,2132 @@
+{
+  "paper": "real-acm",
+  "commands": [],
+  "builds": {
+    "unmarked": {
+      "ok": true,
+      "timings": {
+        "dockerStart": 140.641375,
+        "latexmk": 3527.159709,
+        "synctexParse": 1.9652500000001965,
+        "pdfjsTextExtraction": 255.43891699999995
+      }
+    },
+    "marked": {
+      "ok": true,
+      "timings": {
+        "dockerStart": 123.9640830000003,
+        "latexmk": 4656.08475,
+        "synctexParse": 1.006999999999607,
+        "pdfjsTextExtraction": 18.980499999999665
+      }
+    }
+  },
+  "markerPoints": [
+    {
+      "point": {
+        "page": 1,
+        "x": 166.6237951067287,
+        "y": 553.537105118501
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 540,
+        "to": 597
+      },
+      "actual": {
+        "refused": true,
+        "why": "title block (\\maketitle output)",
+        "file": "main.tex",
+        "line": 99
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.6034170000002632
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 281.9764627763076,
+        "y": 553.537105118501
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 598,
+        "to": 677
+      },
+      "actual": {
+        "refused": true,
+        "why": "title block (\\maketitle output)",
+        "file": "main.tex",
+        "line": 99
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.13962499999979627
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 284.9764627763076,
+        "y": 553.537105118501
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 598,
+        "to": 677
+      },
+      "actual": {
+        "refused": true,
+        "why": "title block (\\maketitle output)",
+        "file": "main.tex",
+        "line": 99
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.11650000000008731
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 53.79825653798257,
+        "y": 430.4618179872354
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "heading",
+        "from": 1303,
+        "to": 1325
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 101
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 5.7647499999984575
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 53.52926099879359,
+        "y": 416.8395464031367
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 1326,
+        "to": 1432
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 104
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 2.170583999999508
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 56.52926099879359,
+        "y": 416.8395464031367
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 1326,
+        "to": 1432
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1326,
+        "to": 1474,
+        "kind": "sentence",
+        "text": "\\pwmark{3}{s}Teams share notebooks for analysis, and a change made late in the evening is\noften missed \\pwmark{4}{s}\\cite{prieto20}\\pwmark{4}{e}.\\pwmark{3}{e} \\pwmark{5}{s}Figure~\\pwmark{6}{s}\\ref{fig:teaser}\\pwmark{6}{e} shows our remedy.\\pwmark{5}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 2.7330409999995027
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 147.05289125739415,
+        "y": 405.8806422935477
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "cite",
+        "from": 1416,
+        "to": 1431
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 103
+      },
+      "kind": "cite",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 1.7866249999988213
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 207.0647471274712,
+        "y": 405.8806422935477
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 1433,
+        "to": 1474
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1326,
+        "to": 1474,
+        "kind": "sentence",
+        "text": "\\pwmark{3}{s}Teams share notebooks for analysis, and a change made late in the evening is\noften missed \\pwmark{4}{s}\\cite{prieto20}\\pwmark{4}{e}.\\pwmark{3}{e} \\pwmark{5}{s}Figure~\\pwmark{6}{s}\\ref{fig:teaser}\\pwmark{6}{e} shows our remedy.\\pwmark{5}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 1.7758329999996931
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 184.16466813900996,
+        "y": 405.8806422935477
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "ref",
+        "from": 1440,
+        "to": 1456
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 103
+      },
+      "kind": "ref",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 1.659749999998894
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 317.9551748083359,
+        "y": 567.1593767025997
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "heading",
+        "from": 1476,
+        "to": 1492
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 105
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 1.4250409999986005
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 403.4243610994902,
+        "y": 553.537105118501
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 1493,
+        "to": 1538
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1493,
+        "to": 1645,
+        "kind": "sentence",
+        "text": "\\pwmark{8}{s}A receipt records the reader and the version.\\pwmark{8}{e} \\pwmark{9}{s}We keep it under\n40~bytes\\footnote{Measured on the final prototype.} per cell, and show it\nas a small dot.\\pwmark{9}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 1.415208000000348
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 492.2430017074642,
+        "y": 553.537105118501
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 1539,
+        "to": 1645
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1493,
+        "to": 1645,
+        "kind": "sentence",
+        "text": "\\pwmark{8}{s}A receipt records the reader and the version.\\pwmark{8}{e} \\pwmark{9}{s}We keep it under\n40~bytes\\footnote{Measured on the final prototype.} per cell, and show it\nas a small dot.\\pwmark{9}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 1.3005000000011933
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 495.2430017074642,
+        "y": 553.537105118501
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 1539,
+        "to": 1645
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1493,
+        "to": 1645,
+        "kind": "sentence",
+        "text": "\\pwmark{8}{s}A receipt records the reader and the version.\\pwmark{8}{e} \\pwmark{9}{s}We keep it under\n40~bytes\\footnote{Measured on the final prototype.} per cell, and show it\nas a small dot.\\pwmark{9}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 1.2906660000007832
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 425.62027072550205,
+        "y": 529.7015008415707
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 1671,
+        "to": 1713
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1671,
+        "to": 1713,
+        "kind": "sentence",
+        "text": "\\pwmark{10}{s}A grey dot means nobody has read the cell.\\pwmark{10}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.3364999999994325
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 422.8989692583476,
+        "y": 518.7425967319816
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 1722,
+        "to": 1764
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1722,
+        "to": 1764,
+        "kind": "sentence",
+        "text": "\\pwmark{11}{s}A filled dot means every collaborator has.\\pwmark{11}{e}"
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.9446660000012344
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 317.9551748083359,
+        "y": 497.4956279673879
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "heading",
+        "from": 1780,
+        "to": 1795
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 115
+      },
+      "kind": "heading",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 1.1499579999999696
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 404.62915555923104,
+        "y": 483.87335638328926
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 1796,
+        "to": 1843
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1796,
+        "to": 1905,
+        "kind": "sentence",
+        "text": "\\pwmark{13}{s}Twelve people used the notebooks for two weeks.\\pwmark{13}{e} \\pwmark{14}{s}Edits were noticed after a median\nof 9 minutes instead of 40.\\pwmark{14}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.9927909999987605
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 493.11240684347763,
+        "y": 483.87335638328926
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 1844,
+        "to": 1905
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1796,
+        "to": 1905,
+        "kind": "sentence",
+        "text": "\\pwmark{13}{s}Twelve people used the notebooks for two weeks.\\pwmark{13}{e} \\pwmark{14}{s}Edits were noticed after a median\nof 9 minutes instead of 40.\\pwmark{14}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.9439160000001721
+    },
+    {
+      "point": {
+        "page": 1,
+        "x": 496.11240684347763,
+        "y": 483.87335638328926
+      },
+      "expected": {
+        "file": "main.tex",
+        "kind": "sentence",
+        "from": 1844,
+        "to": 1905
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1796,
+        "to": 1905,
+        "kind": "sentence",
+        "text": "\\pwmark{13}{s}Twelve people used the notebooks for two weeks.\\pwmark{13}{e} \\pwmark{14}{s}Edits were noticed after a median\nof 9 minutes instead of 40.\\pwmark{14}{e}"
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.9988749999993161
+    }
+  ],
+  "labelPoints": [
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 149.9,
+        "y": 556.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 540,
+          "to": 597,
+          "kind": "prose"
+        },
+        "clicked": "lose [track] of"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 540,
+        "to": 597,
+        "kind": "sentence"
+      },
+      "actual": {
+        "refused": true,
+        "why": "title block (\\maketitle output)",
+        "file": "main.tex",
+        "line": 51
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.061250000000654836
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 109.1,
+        "y": 545.3,
+        "expected": {
+          "file": "main.tex",
+          "from": 598,
+          "to": 677,
+          "kind": "prose"
+        },
+        "clicked": "small [receipt] to"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 598,
+        "to": 677,
+        "kind": "sentence"
+      },
+      "actual": {
+        "refused": true,
+        "why": "title block (\\maketitle output)",
+        "file": "main.tex",
+        "line": 51
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.04633299999841256
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 66.9,
+        "y": 534.3,
+        "expected": {
+          "file": "main.tex",
+          "from": 598,
+          "to": 677,
+          "kind": "prose"
+        },
+        "clicked": "edits [sooner.] A"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 598,
+        "to": 677,
+        "kind": "sentence"
+      },
+      "actual": {
+        "refused": true,
+        "why": "title block (\\maketitle output)",
+        "file": "main.tex",
+        "line": 51
+      },
+      "kind": "sentence",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.05845899999985704
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 168.5,
+        "y": 419.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 1326,
+          "to": 1432,
+          "kind": "prose"
+        },
+        "clicked": "for [analysis,] and"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1326,
+        "to": 1432,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1326,
+        "to": 1432,
+        "kind": "sentence",
+        "text": "Teams share notebooks for analysis, and a change made late in the evening is\noften missed \\cite{prieto20}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.8099159999983385
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 68.3,
+        "y": 408.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 1326,
+          "to": 1432,
+          "kind": "prose"
+        },
+        "clicked": "the [evening] is"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1326,
+        "to": 1432,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1326,
+        "to": 1432,
+        "kind": "sentence",
+        "text": "Teams share notebooks for analysis, and a change made late in the evening is\noften missed \\cite{prieto20}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7296249999999418
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 243.1,
+        "y": 408.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 1433,
+          "to": 1474,
+          "kind": "prose"
+        },
+        "clicked": "our [remedy.] 1"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1433,
+        "to": 1474,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1433,
+        "to": 1474,
+        "kind": "sentence",
+        "text": "Figure~\\ref{fig:teaser} shows our remedy."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6881670000002487
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 369.4,
+        "y": 556.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 1493,
+          "to": 1538,
+          "kind": "prose"
+        },
+        "clicked": "receipt [records] the"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1493,
+        "to": 1538,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1493,
+        "to": 1538,
+        "kind": "sentence",
+        "text": "A receipt records the reader and the version."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6684580000001006
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 516.2,
+        "y": 556.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 1539,
+          "to": 1645,
+          "kind": "prose"
+        },
+        "clicked": "We [keep] it"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1539,
+        "to": 1645,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1539,
+        "to": 1645,
+        "kind": "sentence",
+        "text": "We keep it under\n40~bytes\\footnote{Measured on the final prototype.} per cell, and show it\nas a small dot."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.9615830000002461
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 474.6,
+        "y": 545.3,
+        "expected": {
+          "file": "main.tex",
+          "from": 1539,
+          "to": 1645,
+          "kind": "prose"
+        },
+        "clicked": "small [dot.] •"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1539,
+        "to": 1645,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1539,
+        "to": 1645,
+        "kind": "sentence",
+        "text": "We keep it under\n40~bytes\\footnote{Measured on the final prototype.} per cell, and show it\nas a small dot."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6624169999995502
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 427,
+        "y": 532.4,
+        "expected": {
+          "file": "main.tex",
+          "from": 1671,
+          "to": 1713,
+          "kind": "prose"
+        },
+        "clicked": "means [nobody] has"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1671,
+        "to": 1713,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1671,
+        "to": 1713,
+        "kind": "sentence",
+        "text": "A grey dot means nobody has read the cell."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6635420000002341
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 460.1,
+        "y": 521.4,
+        "expected": {
+          "file": "main.tex",
+          "from": 1722,
+          "to": 1764,
+          "kind": "prose"
+        },
+        "clicked": "every [collaborator] has."
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1722,
+        "to": 1764,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1722,
+        "to": 1764,
+        "kind": "sentence",
+        "text": "A filled dot means every collaborator has."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6642500000016298
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 356.9,
+        "y": 486.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 1796,
+          "to": 1843,
+          "kind": "prose"
+        },
+        "clicked": "Twelve [people] used"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1796,
+        "to": 1843,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1796,
+        "to": 1843,
+        "kind": "sentence",
+        "text": "Twelve people used the notebooks for two weeks."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6732080000001588
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 544.9,
+        "y": 486.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 1844,
+          "to": 1905,
+          "kind": "prose"
+        },
+        "clicked": "were [noticed] after"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1844,
+        "to": 1905,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1844,
+        "to": 1905,
+        "kind": "sentence",
+        "text": "Edits were noticed after a median\nof 9 minutes instead of 40."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6630830000012793
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 403.6,
+        "y": 475.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 1844,
+          "to": 1905,
+          "kind": "prose"
+        },
+        "clicked": "9 [minutes] instead"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1844,
+        "to": 1905,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1844,
+        "to": 1905,
+        "kind": "sentence",
+        "text": "Edits were noticed after a median\nof 9 minutes instead of 40."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6720000000004802
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 399.5,
+        "y": 410,
+        "expected": {
+          "file": "main.tex",
+          "from": 1574,
+          "to": 1606,
+          "kind": "prose"
+        },
+        "clicked": "final [prototype.]"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1574,
+        "to": 1606,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1539,
+        "to": 1645,
+        "kind": "sentence",
+        "text": "We keep it under\n40~bytes\\footnote{Measured on the final prototype.} per cell, and show it\nas a small dot."
+      },
+      "kind": "sentence",
+      "score": "wrong",
+      "samePiece": "wrong",
+      "latencyMs": 0.6710000000002765
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 148,
+        "y": 408.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 1416,
+          "to": 1431,
+          "kind": "cite"
+        },
+        "clicked": "missed [[1].] Figure"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1416,
+        "to": 1431,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1416,
+        "to": 1431,
+        "kind": "cite",
+        "text": "\\cite{prieto20}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6733750000003056
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 184.2,
+        "y": 408.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 1440,
+          "to": 1456,
+          "kind": "ref"
+        },
+        "clicked": "Figure [1] shows"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1440,
+        "to": 1456,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1440,
+        "to": 1456,
+        "kind": "ref",
+        "text": "\\ref{fig:teaser}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7176670000008016
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 113.4,
+        "y": 433.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 1303,
+          "to": 1325,
+          "kind": "heading"
+        },
+        "clicked": "12–19. [INTRODUCTION] Teams"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1303,
+        "to": 1325,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1312,
+        "to": 1324,
+        "kind": "heading",
+        "text": "Introduction"
+      },
+      "kind": "heading",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.8680829999993875
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 354.6,
+        "y": 569.9,
+        "expected": {
+          "file": "main.tex",
+          "from": 1476,
+          "to": 1492,
+          "kind": "heading"
+        },
+        "clicked": "3 [DESIGN] STUDY"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1476,
+        "to": 1492,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1485,
+        "to": 1491,
+        "kind": "heading",
+        "text": "Design"
+      },
+      "kind": "heading",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.6127090000009048
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 352.2,
+        "y": 500.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 1780,
+          "to": 1795,
+          "kind": "heading"
+        },
+        "clicked": "DESIGN [STUDY] Twelve"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1780,
+        "to": 1795,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1789,
+        "to": 1794,
+        "kind": "heading",
+        "text": "Study"
+      },
+      "kind": "heading",
+      "score": "wrong",
+      "samePiece": "correct",
+      "latencyMs": 0.6185409999998228
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 374.3,
+        "y": 586.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 1191,
+          "to": 1249,
+          "kind": "caption"
+        },
+        "clicked": "its [latest] version."
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1191,
+        "to": 1249,
+        "kind": "caption"
+      },
+      "actual": {
+        "refused": true,
+        "why": "title block (\\maketitle output)",
+        "file": "main.tex",
+        "line": 51
+      },
+      "kind": "caption",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.04616600000008475
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 280.5,
+        "y": 586.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 1191,
+          "to": 1249,
+          "kind": "caption"
+        },
+        "clicked": "cell [shows] who"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1191,
+        "to": 1249,
+        "kind": "caption"
+      },
+      "actual": {
+        "refused": true,
+        "why": "title block (\\maketitle output)",
+        "file": "main.tex",
+        "line": 51
+      },
+      "kind": "caption",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 0.04470899999978428
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 82.9,
+        "y": 569.9,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "version. [ABSTRACT] 2",
+        "why": "generated abstract heading"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "title block (\\maketitle output)",
+        "file": "main.tex",
+        "line": 51
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.044125000000349246
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 106.1,
+        "y": 513.2,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "CCS [CONCEPTS] •",
+        "why": "generated CCS heading"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "title block (\\maketitle output)",
+        "file": "main.tex",
+        "line": 51
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.04383299999972223
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 352.7,
+        "y": 454.4,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "collaboration [REFERENCES] 1",
+        "why": "generated bibliography heading"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "generated: bibliography",
+        "file": "main.bbl",
+        "line": 5
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.06295800000043528
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 359,
+        "y": 443.1,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Marta [Prieto] and",
+        "why": "bibliography entry (refs.bib)"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "generated: bibliography",
+        "file": "main.bbl",
+        "line": 43
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.058666000000812346
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 320.8,
+        "y": 570.2,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "2",
+        "why": "generated section number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 57
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5627500000009604
+    },
+    {
+      "point": {
+        "paper": "real-acm",
+        "page": 1,
+        "x": 223.8,
+        "y": 586.5,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Figure [1:] Each",
+        "why": "generated caption label"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "title block (\\maketitle output)",
+        "file": "main.tex",
+        "line": 51
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.04587499999979627
+    }
+  ],
+  "layoutDiff": {
+    "identical": true,
+    "differences": []
+  },
+  "counts": {
+    "math": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "display": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "cite": {
+      "total": 2,
+      "correct": 1,
+      "wrong": 0,
+      "refused": 1,
+      "correctRate": 0.5,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.09453120573423074,
+        "upper": 0.9054687942657693
+      },
+      "exact": {
+        "total": 2,
+        "correct": 1,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.5,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.09453120573423074,
+          "upper": 0.9054687942657693
+        }
+      },
+      "samePiece": {
+        "total": 2,
+        "correct": 1,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.5,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.09453120573423074,
+          "upper": 0.9054687942657693
+        }
+      }
+    },
+    "ref": {
+      "total": 2,
+      "correct": 1,
+      "wrong": 0,
+      "refused": 1,
+      "correctRate": 0.5,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.09453120573423074,
+        "upper": 0.9054687942657693
+      },
+      "exact": {
+        "total": 2,
+        "correct": 1,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.5,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.09453120573423074,
+          "upper": 0.9054687942657693
+        }
+      },
+      "samePiece": {
+        "total": 2,
+        "correct": 1,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0.5,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.09453120573423074,
+          "upper": 0.9054687942657693
+        }
+      }
+    },
+    "heading": {
+      "total": 6,
+      "correct": 0,
+      "wrong": 3,
+      "refused": 3,
+      "correctRate": 0,
+      "wrongRate": 0.5,
+      "wilson95": {
+        "lower": 2.7755575615628914e-17,
+        "upper": 0.3903342879021653
+      },
+      "exact": {
+        "total": 6,
+        "correct": 0,
+        "wrong": 3,
+        "refused": 3,
+        "correctRate": 0,
+        "wrongRate": 0.5,
+        "wilson95": {
+          "lower": 2.7755575615628914e-17,
+          "upper": 0.3903342879021653
+        }
+      },
+      "samePiece": {
+        "total": 6,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 3,
+        "correctRate": 0.5,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.1876163064826506,
+          "upper": 0.8123836935173494
+        }
+      }
+    },
+    "caption": {
+      "total": 2,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 2,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.6576197724933469
+      },
+      "exact": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "samePiece": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      }
+    },
+    "sentence": {
+      "total": 29,
+      "correct": 13,
+      "wrong": 9,
+      "refused": 7,
+      "correctRate": 0.4482758620689655,
+      "wrongRate": 0.3103448275862069,
+      "wilson95": {
+        "lower": 0.28413168023037194,
+        "upper": 0.6245203678902909
+      },
+      "exact": {
+        "total": 29,
+        "correct": 13,
+        "wrong": 9,
+        "refused": 7,
+        "correctRate": 0.4482758620689655,
+        "wrongRate": 0.3103448275862069,
+        "wilson95": {
+          "lower": 0.28413168023037194,
+          "upper": 0.6245203678902909
+        }
+      },
+      "samePiece": {
+        "total": 29,
+        "correct": 13,
+        "wrong": 9,
+        "refused": 7,
+        "correctRate": 0.4482758620689655,
+        "wrongRate": 0.3103448275862069,
+        "wilson95": {
+          "lower": 0.28413168023037194,
+          "upper": 0.6245203678902909
+        }
+      }
+    },
+    "refusal": {
+      "total": 6,
+      "correct": 6,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.6096657120978346,
+        "upper": 1
+      },
+      "exact": {
+        "total": 6,
+        "correct": 6,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.6096657120978346,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 6,
+        "correct": 6,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.6096657120978346,
+          "upper": 1
+        }
+      }
+    }
+  },
+  "markerCounts": {
+    "math": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "display": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "cite": {
+      "total": 1,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 1,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.7934506856227626
+      },
+      "exact": {
+        "total": 1,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.7934506856227626
+        }
+      },
+      "samePiece": {
+        "total": 1,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.7934506856227626
+        }
+      }
+    },
+    "ref": {
+      "total": 1,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 1,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.7934506856227626
+      },
+      "exact": {
+        "total": 1,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.7934506856227626
+        }
+      },
+      "samePiece": {
+        "total": 1,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 1,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.7934506856227626
+        }
+      }
+    },
+    "heading": {
+      "total": 3,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 3,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 5.551115123125783e-17,
+        "upper": 0.5614970317550454
+      },
+      "exact": {
+        "total": 3,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 3,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "samePiece": {
+        "total": 3,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 3,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      }
+    },
+    "caption": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "sentence": {
+      "total": 14,
+      "correct": 2,
+      "wrong": 8,
+      "refused": 4,
+      "correctRate": 0.14285714285714285,
+      "wrongRate": 0.5714285714285714,
+      "wilson95": {
+        "lower": 0.040093921271464966,
+        "upper": 0.39941379496970353
+      },
+      "exact": {
+        "total": 14,
+        "correct": 2,
+        "wrong": 8,
+        "refused": 4,
+        "correctRate": 0.14285714285714285,
+        "wrongRate": 0.5714285714285714,
+        "wilson95": {
+          "lower": 0.040093921271464966,
+          "upper": 0.39941379496970353
+        }
+      },
+      "samePiece": {
+        "total": 14,
+        "correct": 2,
+        "wrong": 8,
+        "refused": 4,
+        "correctRate": 0.14285714285714285,
+        "wrongRate": 0.5714285714285714,
+        "wilson95": {
+          "lower": 0.040093921271464966,
+          "upper": 0.39941379496970353
+        }
+      }
+    },
+    "refusal": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    }
+  },
+  "labelCounts": {
+    "math": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "display": {
+      "total": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": null,
+      "wrongRate": null,
+      "wilson95": null,
+      "exact": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      },
+      "samePiece": {
+        "total": 0,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": null,
+        "wrongRate": null,
+        "wilson95": null
+      }
+    },
+    "cite": {
+      "total": 1,
+      "correct": 1,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.20654931437723745,
+        "upper": 1
+      },
+      "exact": {
+        "total": 1,
+        "correct": 1,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.20654931437723745,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 1,
+        "correct": 1,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.20654931437723745,
+          "upper": 1
+        }
+      }
+    },
+    "ref": {
+      "total": 1,
+      "correct": 1,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.20654931437723745,
+        "upper": 1
+      },
+      "exact": {
+        "total": 1,
+        "correct": 1,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.20654931437723745,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 1,
+        "correct": 1,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.20654931437723745,
+          "upper": 1
+        }
+      }
+    },
+    "heading": {
+      "total": 3,
+      "correct": 0,
+      "wrong": 3,
+      "refused": 0,
+      "correctRate": 0,
+      "wrongRate": 1,
+      "wilson95": {
+        "lower": 5.551115123125783e-17,
+        "upper": 0.5614970317550454
+      },
+      "exact": {
+        "total": 3,
+        "correct": 0,
+        "wrong": 3,
+        "refused": 0,
+        "correctRate": 0,
+        "wrongRate": 1,
+        "wilson95": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "samePiece": {
+        "total": 3,
+        "correct": 3,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        }
+      }
+    },
+    "caption": {
+      "total": 2,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 2,
+      "correctRate": 0,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0,
+        "upper": 0.6576197724933469
+      },
+      "exact": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "samePiece": {
+        "total": 2,
+        "correct": 0,
+        "wrong": 0,
+        "refused": 2,
+        "correctRate": 0,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      }
+    },
+    "sentence": {
+      "total": 15,
+      "correct": 11,
+      "wrong": 1,
+      "refused": 3,
+      "correctRate": 0.7333333333333333,
+      "wrongRate": 0.06666666666666667,
+      "wilson95": {
+        "lower": 0.4804956594401943,
+        "upper": 0.8910254667430761
+      },
+      "exact": {
+        "total": 15,
+        "correct": 11,
+        "wrong": 1,
+        "refused": 3,
+        "correctRate": 0.7333333333333333,
+        "wrongRate": 0.06666666666666667,
+        "wilson95": {
+          "lower": 0.4804956594401943,
+          "upper": 0.8910254667430761
+        }
+      },
+      "samePiece": {
+        "total": 15,
+        "correct": 11,
+        "wrong": 1,
+        "refused": 3,
+        "correctRate": 0.7333333333333333,
+        "wrongRate": 0.06666666666666667,
+        "wilson95": {
+          "lower": 0.4804956594401943,
+          "upper": 0.8910254667430761
+        }
+      }
+    },
+    "refusal": {
+      "total": 6,
+      "correct": 6,
+      "wrong": 0,
+      "refused": 0,
+      "correctRate": 1,
+      "wrongRate": 0,
+      "wilson95": {
+        "lower": 0.6096657120978346,
+        "upper": 1
+      },
+      "exact": {
+        "total": 6,
+        "correct": 6,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.6096657120978346,
+          "upper": 1
+        }
+      },
+      "samePiece": {
+        "total": 6,
+        "correct": 6,
+        "wrong": 0,
+        "refused": 0,
+        "correctRate": 1,
+        "wrongRate": 0,
+        "wilson95": {
+          "lower": 0.6096657120978346,
+          "upper": 1
+        }
+      }
+    }
+  }
+}

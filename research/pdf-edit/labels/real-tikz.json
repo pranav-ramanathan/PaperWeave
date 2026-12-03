@@ -1,0 +1,409 @@
+{
+ "paper": "real-tikz",
+ "root": "fixtures/real-tikz/main.tex",
+ "pdfBuild": "paperweave-tex latexmk -pdf -interaction=nonstopmode main.tex",
+ "coordinates": "PDF points, origin bottom-left, 1-based page; offsets are UTF-8 byte offsets [from,to) into expected.file (path relative to the paper dir)",
+ "counts": {
+  "prose": 12,
+  "math-inline": 5,
+  "ref": 3,
+  "heading": 3,
+  "caption": 3,
+  "refused": 5
+ },
+ "points": [
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 169.2,
+   "y": 524.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 477,
+    "to": 547,
+    "kind": "prose"
+   },
+   "clicked": "A queue of fixed"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 271,
+   "y": 524.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 477,
+    "to": 547,
+    "kind": "prose"
+   },
+   "clicked": "drops its oldest"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 317.1,
+   "y": 524.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 477,
+    "to": 547,
+    "kind": "prose"
+   },
+   "clicked": "oldest entry when"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 383,
+   "y": 524.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 477,
+    "to": 547,
+    "kind": "prose"
+   },
+   "clicked": "when a new one arrives"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 169.7,
+   "y": 512.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 548,
+    "to": 588,
+    "kind": "prose"
+   },
+   "clicked": "sketches the flow"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 180.6,
+   "y": 397,
+   "expected": {
+    "file": "main.tex",
+    "from": 962,
+    "to": 1036,
+    "kind": "prose"
+   },
+   "clicked": "The mean wait grows"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 302.3,
+   "y": 397,
+   "expected": {
+    "file": "main.tex",
+    "from": 962,
+    "to": 1036,
+    "kind": "prose"
+   },
+   "clicked": "arrival rate, as"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 185.7,
+   "y": 638.4,
+   "expected": {
+    "file": "main.tex",
+    "from": 1332,
+    "to": 1456,
+    "kind": "prose"
+   },
+   "clicked": "The core is one function"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 401.6,
+   "y": 638.4,
+   "expected": {
+    "file": "main.tex",
+    "from": 1332,
+    "to": 1456,
+    "kind": "prose"
+   },
+   "clicked": "keeps the index in range"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 187,
+   "y": 626.4,
+   "expected": {
+    "file": "main.tex",
+    "from": 1332,
+    "to": 1456,
+    "kind": "prose"
+   },
+   "clicked": "is the length"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 173.9,
+   "y": 385.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 1862,
+    "to": 1939,
+    "kind": "prose"
+   },
+   "clicked": "The queue is small"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 351.4,
+   "y": 385.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 1862,
+    "to": 1939,
+    "kind": "prose"
+   },
+   "clicked": "serves it in constant time"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 225,
+   "y": 529,
+   "expected": {
+    "file": "main.tex",
+    "from": 1700,
+    "to": 1703,
+    "kind": "math-inline"
+   },
+   "clicked": "Q"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 163.8,
+   "y": 505.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 1735,
+    "to": 1738,
+    "kind": "math-inline"
+   },
+   "clicked": "Q"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 247.7,
+   "y": 470.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 1804,
+    "to": 1807,
+    "kind": "math-inline"
+   },
+   "clicked": "Q"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 166.9,
+   "y": 470.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 1774,
+    "to": 1788,
+    "kind": "math-inline"
+   },
+   "clicked": "x"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 202.1,
+   "y": 458.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 1820,
+    "to": 1823,
+    "kind": "math-inline"
+   },
+   "clicked": "x"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 473.4,
+   "y": 524.8,
+   "expected": {
+    "file": "main.tex",
+    "from": 555,
+    "to": 569,
+    "kind": "ref"
+   },
+   "clicked": "arrives. Figure 1"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 369.6,
+   "y": 397,
+   "expected": {
+    "file": "main.tex",
+    "from": 1015,
+    "to": 1029,
+    "kind": "ref"
+   },
+   "clicked": "as Figure 2"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 289.6,
+   "y": 385.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 1896,
+    "to": 1911,
+    "kind": "ref"
+   },
+   "clicked": "The queue is small, and Algorithm 1"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 173.1,
+   "y": 547.9,
+   "expected": {
+    "file": "main.tex",
+    "from": 462,
+    "to": 476,
+    "kind": "heading"
+   },
+   "clicked": "Idea"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 208.9,
+   "y": 420.1,
+   "expected": {
+    "file": "main.tex",
+    "from": 939,
+    "to": 961,
+    "kind": "heading"
+   },
+   "clicked": "Measurements"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 176.2,
+   "y": 661.5,
+   "expected": {
+    "file": "main.tex",
+    "from": 1317,
+    "to": 1331,
+    "kind": "heading"
+   },
+   "clicked": "Code"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 307.9,
+   "y": 465.6,
+   "expected": {
+    "file": "main.tex",
+    "from": 866,
+    "to": 908,
+    "kind": "caption"
+   },
+   "clicked": "Entries move from left"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 315.8,
+   "y": 172,
+   "expected": {
+    "file": "main.tex",
+    "from": 1245,
+    "to": 1286,
+    "kind": "caption"
+   },
+   "clicked": "Mean wait against arrival"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 242.7,
+   "y": 542.7,
+   "expected": {
+    "file": "main.tex",
+    "from": 1643,
+    "to": 1668,
+    "kind": "caption"
+   },
+   "clicked": "Serve one entry"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 305.6,
+   "y": 92.4,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "1",
+   "why": "page number"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 305.6,
+   "y": 92.4,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "2",
+   "why": "page number"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 2,
+   "x": 173.4,
+   "y": 542.7,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "Algorithm 1:",
+   "why": "generated \"Algorithm 1:\" label"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 137.8,
+   "y": 547.9,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "1",
+   "why": "generated section number"
+  },
+  {
+   "paper": "real-tikz",
+   "page": 1,
+   "x": 137.8,
+   "y": 420.1,
+   "expected": {
+    "refused": true
+   },
+   "clicked": "2",
+   "why": "generated section number"
+  }
+ ]
+}

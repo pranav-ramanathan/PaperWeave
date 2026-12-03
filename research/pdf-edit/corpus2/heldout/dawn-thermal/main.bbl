@@ -1,0 +1,345 @@
+\begin{thebibliography}{46}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Alayrac et~al.(2022)Alayrac, Donahue, Luc, Miech, Barr, Hasson, Lenc,
+  Mensch, et~al.]{alayrac2022flamingo}
+Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine Miech, Iain Barr,
+  Yana Hasson, Karel Lenc, Arthur Mensch, et~al.
+\newblock Flamingo: a visual language model for few-shot learning.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, pages 23716--23736, 2022.
+\newblock arXiv:2204.14198.
+
+\bibitem[Albergo and Vanden-Eijnden(2023)]{albergo2023interpolants}
+Michael~S. Albergo and Eric Vanden-Eijnden.
+\newblock Building normalizing flows with stochastic interpolants.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2023.
+\newblock arXiv:2209.15571.
+
+\bibitem[Bachlechner et~al.(2021)Bachlechner, Majumder, Mao, Cottrell, and
+  McAuley]{bachlechner2021rezero}
+Thomas Bachlechner, Bodhisattwa~Prasad Majumder, Huanru~Henry Mao, Garrison~W.
+  Cottrell, and Julian McAuley.
+\newblock {ReZero} is all you need: Fast convergence at large depth.
+\newblock In \emph{Conference on Uncertainty in Artificial Intelligence (UAI)},
+  pages 1352--1361, 2021.
+
+\bibitem[Berg et~al.(2018)Berg, Ahlberg, and Felsberg]{berg2018generating}
+Amanda Berg, J{\"o}rgen Ahlberg, and Michael Felsberg.
+\newblock Generating visible spectrum images from thermal infrared.
+\newblock In \emph{IEEE/CVF Conference on Computer Vision and Pattern
+  Recognition Workshops (CVPRW)}, pages 1224--1233, 2018.
+
+\bibitem[Blau and Michaeli(2018)]{blau2018perception}
+Yochai Blau and Tomer Michaeli.
+\newblock The perception-distortion tradeoff.
+\newblock In \emph{IEEE/CVF Conference on Computer Vision and Pattern
+  Recognition (CVPR)}, pages 6228--6237, 2018.
+
+\bibitem[Chen et~al.(2007)Chen, Paris, and Durand]{chen2007bilateral}
+Jiawen Chen, Sylvain Paris, and Fr{\'e}do Durand.
+\newblock Real-time edge-aware image processing with the bilateral grid.
+\newblock \emph{ACM Transactions on Graphics (Proc.\ SIGGRAPH)}, 26\penalty0
+  (3):\penalty0 103, 2007.
+
+\bibitem[Chen et~al.(2016)Chen, Adams, Wadhwa, and Hasinoff]{chen2016bgu}
+Jiawen Chen, Andrew Adams, Neal Wadhwa, and Samuel~W. Hasinoff.
+\newblock Bilateral guided upsampling.
+\newblock \emph{ACM Transactions on Graphics (Proc.\ SIGGRAPH Asia)},
+  35\penalty0 (6):\penalty0 203, 2016.
+
+\bibitem[Darcet et~al.(2024)Darcet, Oquab, Mairal, and
+  Bojanowski]{darcet2024registers}
+Timoth{\'e}e Darcet, Maxime Oquab, Julien Mairal, and Piotr Bojanowski.
+\newblock Vision transformers need registers.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2024.
+\newblock arXiv:2309.16588.
+
+\bibitem[Dosovitskiy et~al.(2021)Dosovitskiy, Beyer, Kolesnikov, Weissenborn,
+  Zhai, Unterthiner, Dehghani, Minderer, Heigold, Gelly, Uszkoreit, and
+  Houlsby]{dosovitskiy2021vit}
+Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov, Dirk Weissenborn,
+  Xiaohua Zhai, Thomas Unterthiner, Mostafa Dehghani, Matthias Minderer, Georg
+  Heigold, Sylvain Gelly, Jakob Uszkoreit, and Neil Houlsby.
+\newblock An image is worth 16x16 words: Transformers for image recognition at
+  scale.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2021.
+\newblock arXiv:2010.11929.
+
+\bibitem[Fischler and Bolles(1981)]{fischler1981ransac}
+Martin~A. Fischler and Robert~C. Bolles.
+\newblock Random sample consensus: A paradigm for model fitting with
+  applications to image analysis and automated cartography.
+\newblock \emph{Communications of the ACM}, 24\penalty0 (6):\penalty0 381--395,
+  1981.
+
+\bibitem[Gal and Ghahramani(2016)]{gal2016dropout}
+Yarin Gal and Zoubin Ghahramani.
+\newblock Dropout as a {Bayesian} approximation: Representing model uncertainty
+  in deep learning.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, pages
+  1050--1059, 2016.
+\newblock arXiv:1506.02142.
+
+\bibitem[Gharbi et~al.(2017)Gharbi, Chen, Barron, Hasinoff, and
+  Durand]{gharbi2017hdrnet}
+Micha{\"e}l Gharbi, Jiawen Chen, Jonathan~T. Barron, Samuel~W. Hasinoff, and
+  Fr{\'e}do Durand.
+\newblock Deep bilateral learning for real-time image enhancement.
+\newblock \emph{ACM Transactions on Graphics (Proc.\ SIGGRAPH)}, 36\penalty0
+  (4):\penalty0 118, 2017.
+
+\bibitem[Hasler and S{\"u}sstrunk(2003)]{hasler2003colourfulness}
+David Hasler and Sabine~E. S{\"u}sstrunk.
+\newblock Measuring colorfulness in natural images.
+\newblock In \emph{Human Vision and Electronic Imaging VIII, Proceedings of
+  SPIE Vol.~5007}, pages 87--95, 2003.
+
+\bibitem[Ho et~al.(2020)Ho, Jain, and Abbeel]{ho2020ddpm}
+Jonathan Ho, Ajay Jain, and Pieter Abbeel.
+\newblock Denoising diffusion probabilistic models.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, pages 6840--6851, 2020.
+\newblock arXiv:2006.11239.
+
+\bibitem[Hoerl and Kennard(1970)]{hoerl1970ridge}
+Arthur~E. Hoerl and Robert~W. Kennard.
+\newblock Ridge regression: Biased estimation for nonorthogonal problems.
+\newblock \emph{Technometrics}, 12\penalty0 (1):\penalty0 55--67, 1970.
+
+\bibitem[Hu et~al.(2022)Hu, Shen, Wallis, Allen-Zhu, Li, Wang, Wang, and
+  Chen]{hu2022lora}
+Edward~J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean
+  Wang, Lu Wang, and Weizhu Chen.
+\newblock {LoRA}: Low-rank adaptation of large language models.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2022.
+\newblock arXiv:2106.09685.
+
+\bibitem[Isola et~al.(2017)Isola, Zhu, Zhou, and Efros]{isola2017pix2pix}
+Phillip Isola, Jun-Yan Zhu, Tinghui Zhou, and Alexei~A. Efros.
+\newblock Image-to-image translation with conditional adversarial networks.
+\newblock In \emph{IEEE Conference on Computer Vision and Pattern Recognition
+  (CVPR)}, pages 5967--5976, 2017.
+
+\bibitem[Kendall and Gal(2017)]{kendall2017uncertainties}
+Alex Kendall and Yarin Gal.
+\newblock What uncertainties do we need in {Bayesian} deep learning for
+  computer vision?
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, pages 5574--5584, 2017.
+\newblock arXiv:1703.04977.
+
+\bibitem[Kou et~al.(2024)Kou, Gan, Wang, Li, and Deng]{kou2024bayesdiff}
+Siqi Kou, Lei Gan, Dequan Wang, Chongxuan Li, and Zhijie Deng.
+\newblock {BayesDiff}: Estimating pixel-wise uncertainty in diffusion via
+  {Bayesian} inference.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2024.
+\newblock arXiv:2310.11142.
+
+\bibitem[Kuang et~al.(2020)Kuang, Zhu, Sui, Liu, Liu, Chen, and
+  Gu]{kuang2020thermal}
+Xiaodong Kuang, Jianfei Zhu, Xiubao Sui, Yuan Liu, Chengwei Liu, Qian Chen, and
+  Guohua Gu.
+\newblock Thermal infrared colorization via conditional generative adversarial
+  network.
+\newblock \emph{Infrared Physics \& Technology}, 107:\penalty0 103338, 2020.
+
+\bibitem[Lakshminarayanan et~al.(2017)Lakshminarayanan, Pritzel, and
+  Blundell]{lakshminarayanan2017ensembles}
+Balaji Lakshminarayanan, Alexander Pritzel, and Charles Blundell.
+\newblock Simple and scalable predictive uncertainty estimation using deep
+  ensembles.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, pages 6402--6413, 2017.
+\newblock arXiv:1612.01474.
+
+\bibitem[Larsson et~al.(2016)Larsson, Maire, and
+  Shakhnarovich]{larsson2016learning}
+Gustav Larsson, Michael Maire, and Gregory Shakhnarovich.
+\newblock Learning representations for automatic colorization.
+\newblock In \emph{European Conference on Computer Vision (ECCV)}, pages
+  577--593, 2016.
+
+\bibitem[Levi et~al.(2022)Levi, Gispan, Giladi, and Fetaya]{levi2022evaluating}
+Dan Levi, Liran Gispan, Niv Giladi, and Ethan Fetaya.
+\newblock Evaluating and calibrating uncertainty prediction in regression
+  tasks.
+\newblock \emph{Sensors}, 22\penalty0 (15):\penalty0 5540, 2022.
+
+\bibitem[Limmer and Lensch(2016)]{limmer2016infrared}
+Matthias Limmer and Hendrik P.~A. Lensch.
+\newblock Infrared colorization using deep convolutional neural networks.
+\newblock In \emph{IEEE International Conference on Machine Learning and
+  Applications (ICMLA)}, pages 61--68, 2016.
+\newblock arXiv:1604.02245.
+
+\bibitem[Lipman et~al.(2023)Lipman, Chen, Ben-Hamu, Nickel, and
+  Le]{lipman2023flow}
+Yaron Lipman, Ricky T.~Q. Chen, Heli Ben-Hamu, Maximilian Nickel, and Matt Le.
+\newblock Flow matching for generative modeling.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2023.
+\newblock arXiv:2210.02747.
+
+\bibitem[Liu et~al.(2023)Liu, Gong, and Liu]{liu2023rectified}
+Xingchao Liu, Chengyue Gong, and Qiang Liu.
+\newblock Flow straight and fast: Learning to generate and transfer data with
+  rectified flow.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2023.
+\newblock arXiv:2209.03003.
+
+\bibitem[Loshchilov and Hutter(2017)]{loshchilov2017sgdr}
+Ilya Loshchilov and Frank Hutter.
+\newblock {SGDR}: Stochastic gradient descent with warm restarts.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2017.
+\newblock arXiv:1608.03983.
+
+\bibitem[Loshchilov and Hutter(2019)]{loshchilov2019adamw}
+Ilya Loshchilov and Frank Hutter.
+\newblock Decoupled weight decay regularization.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2019.
+\newblock arXiv:1711.05101.
+
+\bibitem[Luo et~al.(2024)Luo, Liu, Cao, Yang, Xie, Liu, and Li]{luo2024foalgan}
+Fu-Ya Luo, Shu-Lin Liu, Yi-Jun Cao, Kai-Fu Yang, Chang-Yong Xie, Yong Liu, and
+  Yong-Jie Li.
+\newblock Nighttime thermal infrared image colorization with feedback-based
+  object appearance learning.
+\newblock \emph{IEEE Transactions on Circuits and Systems for Video
+  Technology}, 34\penalty0 (6):\penalty0 4745--4761, 2024.
+
+\bibitem[Luo et~al.(2001)Luo, Cui, and Rigg]{luo2001ciede2000}
+M.~Ronnier Luo, Guihua Cui, and Bryan Rigg.
+\newblock The development of the {CIE} 2000 colour-difference formula:
+  {CIEDE2000}.
+\newblock \emph{Color Research \& Application}, 26\penalty0 (5):\penalty0
+  340--350, 2001.
+
+\bibitem[Nair and Patel(2023)]{nair2023t2v}
+Nithin~Gopalakrishnan Nair and Vishal~M. Patel.
+\newblock {T2V-DDPM}: Thermal to visible face translation using denoising
+  diffusion probabilistic models.
+\newblock In \emph{IEEE International Conference on Automatic Face and Gesture
+  Recognition (FG)}, pages 1--7, 2023.
+
+\bibitem[Peebles and Xie(2023)]{peebles2023dit}
+William Peebles and Saining Xie.
+\newblock Scalable diffusion models with transformers.
+\newblock In \emph{IEEE/CVF International Conference on Computer Vision
+  (ICCV)}, pages 4172--4182, 2023.
+
+\bibitem[Robertson(1977)]{robertson1977cielab}
+Alan~R. Robertson.
+\newblock The {CIE} 1976 color-difference formulae.
+\newblock \emph{Color Research \& Application}, 2\penalty0 (1):\penalty0 7--11,
+  1977.
+
+\bibitem[Saharia et~al.(2022)Saharia, Chan, Chang, Lee, Ho, Salimans, Fleet,
+  and Norouzi]{saharia2022palette}
+Chitwan Saharia, William Chan, Huiwen Chang, Chris~A. Lee, Jonathan Ho, Tim
+  Salimans, David~J. Fleet, and Mohammad Norouzi.
+\newblock Palette: Image-to-image diffusion models.
+\newblock In \emph{ACM SIGGRAPH 2022 Conference Proceedings}, pages
+  15:1--15:10, 2022.
+
+\bibitem[Sharma et~al.(2005)Sharma, Wu, and Dalal]{sharma2005ciede2000}
+Gaurav Sharma, Wencheng Wu, and Edul~N. Dalal.
+\newblock The {CIEDE2000} color-difference formula: Implementation notes,
+  supplementary test data, and mathematical observations.
+\newblock \emph{Color Research \& Application}, 30\penalty0 (1):\penalty0
+  21--30, 2005.
+
+\bibitem[Shazeer(2020)]{shazeer2020glu}
+Noam Shazeer.
+\newblock {GLU} variants improve transformer.
+\newblock arXiv preprint arXiv:2002.05202, 2020.
+
+\bibitem[Sim{\'e}oni et~al.(2026)Sim{\'e}oni, Vo, Seitzer, Baldassarre, Oquab,
+  Jose, Khalidov, Szafraniec, et~al.]{simeoni2025dinov3}
+Oriane Sim{\'e}oni, Huy~V. Vo, Maximilian Seitzer, Federico Baldassarre, Maxime
+  Oquab, Cijo Jose, Vasil Khalidov, Marc Szafraniec, et~al.
+\newblock {DINOv3}.
+\newblock \emph{Transactions on Machine Learning Research}, 2026.
+\newblock arXiv:2508.10104.
+
+\bibitem[Smith and Topin(2019)]{smith2019superconvergence}
+Leslie~N. Smith and Nicholay Topin.
+\newblock Super-convergence: Very fast training of neural networks using large
+  learning rates.
+\newblock In \emph{Artificial Intelligence and Machine Learning for
+  Multi-Domain Operations Applications, Proceedings of SPIE Vol.~11006}, page
+  1100612, 2019.
+
+\bibitem[Su et~al.(2024)Su, Ahmed, Lu, Pan, Bo, and Liu]{su2024roformer}
+Jianlin Su, Murtadha Ahmed, Yu Lu, Shengfeng Pan, Wen Bo, and Yunfeng Liu.
+\newblock {RoFormer}: Enhanced transformer with rotary position embedding.
+\newblock \emph{Neurocomputing}, 568:\penalty0 127063, 2024.
+\newblock arXiv:2104.09864.
+
+\bibitem[Sun et~al.(2022)Sun, Cao, Zhu, and Hu]{sun2022dronevehicle}
+Yiming Sun, Bing Cao, Pengfei Zhu, and Qinghua Hu.
+\newblock Drone-based {RGB}-infrared cross-modality vehicle detection via
+  uncertainty-aware learning.
+\newblock \emph{IEEE Transactions on Circuits and Systems for Video
+  Technology}, 32\penalty0 (10):\penalty0 6700--6713, 2022.
+\newblock arXiv:2003.02437.
+
+\bibitem[Vaswani et~al.(2017)Vaswani, Shazeer, Parmar, Uszkoreit, Jones, Gomez,
+  Kaiser, and Polosukhin]{vaswani2017attention}
+Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones,
+  Aidan~N. Gomez, {\L}ukasz Kaiser, and Illia Polosukhin.
+\newblock Attention is all you need.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, pages 5998--6008, 2017.
+\newblock arXiv:1706.03762.
+
+\bibitem[Wang et~al.(2004)Wang, Bovik, Sheikh, and Simoncelli]{wang2004ssim}
+Zhou Wang, Alan~C. Bovik, Hamid~R. Sheikh, and Eero~P. Simoncelli.
+\newblock Image quality assessment: From error visibility to structural
+  similarity.
+\newblock \emph{IEEE Transactions on Image Processing}, 13\penalty0
+  (4):\penalty0 600--612, 2004.
+
+\bibitem[Whang et~al.(2022)Whang, Delbracio, Talebi, Saharia, Dimakis, and
+  Milanfar]{whang2022deblurring}
+Jay Whang, Mauricio Delbracio, Hossein Talebi, Chitwan Saharia, Alexandros~G.
+  Dimakis, and Peyman Milanfar.
+\newblock Deblurring via stochastic refinement.
+\newblock In \emph{IEEE/CVF Conference on Computer Vision and Pattern
+  Recognition (CVPR)}, pages 16272--16282, 2022.
+
+\bibitem[Zhang et~al.(2016)Zhang, Isola, and Efros]{zhang2016colorful}
+Richard Zhang, Phillip Isola, and Alexei~A. Efros.
+\newblock Colorful image colorization.
+\newblock In \emph{European Conference on Computer Vision (ECCV)}, pages
+  649--666, 2016.
+
+\bibitem[Zhang et~al.(2018)Zhang, Isola, Efros, Shechtman, and
+  Wang]{zhang2018lpips}
+Richard Zhang, Phillip Isola, Alexei~A. Efros, Eli Shechtman, and Oliver Wang.
+\newblock The unreasonable effectiveness of deep features as a perceptual
+  metric.
+\newblock In \emph{IEEE/CVF Conference on Computer Vision and Pattern
+  Recognition (CVPR)}, pages 586--595, 2018.
+\newblock arXiv:1801.03924.
+
+\bibitem[Zhu et~al.(2017)Zhu, Park, Isola, and Efros]{zhu2017cyclegan}
+Jun-Yan Zhu, Taesung Park, Phillip Isola, and Alexei~A. Efros.
+\newblock Unpaired image-to-image translation using cycle-consistent
+  adversarial networks.
+\newblock In \emph{IEEE International Conference on Computer Vision (ICCV)},
+  pages 2242--2251, 2017.
+
+\end{thebibliography}

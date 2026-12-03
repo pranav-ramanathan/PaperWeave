@@ -1,0 +1,5912 @@
+{
+ "paper": "copied-perturbed",
+ "sourceDir": "research/pdf-edit/corpus2/copied-perturbed",
+ "heldOut": false,
+ "counts": {
+  "cite": 174,
+  "math-inline": 179,
+  "math-display": 30,
+  "refused": 45
+ },
+ "pieceCount": {
+  "cite": 85,
+  "math-inline": 130,
+  "math-display": 12
+ },
+ "universe": {
+  "citeAnnotations": 123,
+  "inlineSourceSpans": 2180,
+  "inlineMatched": 1824,
+  "inlineWithGlyphs": 1226,
+  "displaySourceEnvs": 23,
+  "displayWithGlyphs": 12,
+  "inlineContextChecked": 255,
+  "inlineContextMismatch": 0
+ },
+ "dropped": {
+  "cite: no source occurrence of the key at the record line": 8,
+  "cite: same key twice in the same source line window": 6,
+  "math-inline: math is split over two typeset lines": 14,
+  "math-inline: 2 source spans but 3 SyncTeX $ records on the line": 13,
+  "math-inline: 3 source spans but 5 SyncTeX $ records on the line": 4,
+  "math-inline: 3 source spans but 0 SyncTeX $ records on the line": 1,
+  "math-inline: 1 source spans but 0 SyncTeX $ records on the line": 5,
+  "math-inline: 2 source spans but 0 SyncTeX $ records on the line": 2,
+  "math-inline: 1 source spans but 20 SyncTeX $ records on the line": 1,
+  "math-inline: 1 source spans but 1 SyncTeX $ records on the line": 12,
+  "math-inline: 6 source spans but 11 SyncTeX $ records on the line": 3,
+  "math-inline: 8 source spans but 15 SyncTeX $ records on the line": 1,
+  "math-inline: 7 source spans but 13 SyncTeX $ records on the line": 2,
+  "math-inline: 4 source spans but 7 SyncTeX $ records on the line": 2,
+  "math-inline: 12 source spans but 22 SyncTeX $ records on the line": 1,
+  "math-inline: 1 source spans but 8 SyncTeX $ records on the line": 1,
+  "math-inline: 3 source spans but 8 SyncTeX $ records on the line": 5,
+  "math-inline: 2 source spans but 6 SyncTeX $ records on the line": 1,
+  "math-inline: 5 source spans but 9 SyncTeX $ records on the line": 2,
+  "math-inline: 6 source spans but 14 SyncTeX $ records on the line": 6,
+  "math-inline: 7 source spans but 16 SyncTeX $ records on the line": 5,
+  "math-inline: 8 source spans but 18 SyncTeX $ records on the line": 10,
+  "math-inline: 4 source spans but 10 SyncTeX $ records on the line": 1,
+  "math-inline: 12 source spans but 26 SyncTeX $ records on the line": 3,
+  "math-inline: no glyph item fully inside the math range": 598
+ },
+ "points": [
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 392.44,
+   "y": 565.06,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 654,
+    "to": 711,
+    "kind": "cite"
+   },
+   "clicked": "25,",
+   "piece": "sections/1_intro.tex:654-711"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 403.85,
+   "y": 565.06,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 654,
+    "to": 711,
+    "kind": "cite"
+   },
+   "clicked": "34],",
+   "piece": "sections/1_intro.tex:654-711"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 408.86,
+   "y": 565.06,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 654,
+    "to": 711,
+    "kind": "cite"
+   },
+   "clicked": "34],",
+   "piece": "sections/1_intro.tex:654-711"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 388.15,
+   "y": 554.1,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 767,
+    "to": 793,
+    "kind": "cite"
+   },
+   "clicked": "[33],",
+   "piece": "sections/1_intro.tex:767-793"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 394.9,
+   "y": 554.1,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 767,
+    "to": 793,
+    "kind": "cite"
+   },
+   "clicked": "[33],",
+   "piece": "sections/1_intro.tex:767-793"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 339.81,
+   "y": 543.14,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 840,
+    "to": 873,
+    "kind": "cite"
+   },
+   "clicked": "[22,",
+   "piece": "sections/1_intro.tex:840-873"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 345.21,
+   "y": 543.14,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 840,
+    "to": 873,
+    "kind": "cite"
+   },
+   "clicked": "[22,",
+   "piece": "sections/1_intro.tex:840-873"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 355.56,
+   "y": 543.14,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 840,
+    "to": 873,
+    "kind": "cite"
+   },
+   "clicked": "31].",
+   "piece": "sections/1_intro.tex:840-873"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 360.54,
+   "y": 543.14,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 840,
+    "to": 873,
+    "kind": "cite"
+   },
+   "clicked": "31].",
+   "piece": "sections/1_intro.tex:840-873"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 469.97,
+   "y": 422.59,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 1567,
+    "to": 1626,
+    "kind": "cite"
+   },
+   "clicked": "32,",
+   "piece": "sections/1_intro.tex:1567-1626"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 481.42,
+   "y": 422.59,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 1567,
+    "to": 1626,
+    "kind": "cite"
+   },
+   "clicked": "36].",
+   "piece": "sections/1_intro.tex:1567-1626"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 486.4,
+   "y": 422.59,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 1567,
+    "to": 1626,
+    "kind": "cite"
+   },
+   "clicked": "36].",
+   "piece": "sections/1_intro.tex:1567-1626"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 372.49,
+   "y": 400.67,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 1712,
+    "to": 1811,
+    "kind": "cite"
+   },
+   "clicked": "[7,",
+   "piece": "sections/1_intro.tex:1712-1811"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 384.79,
+   "y": 400.67,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 1712,
+    "to": 1811,
+    "kind": "cite"
+   },
+   "clicked": "19,",
+   "piece": "sections/1_intro.tex:1712-1811"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 397.55,
+   "y": 400.67,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 1712,
+    "to": 1811,
+    "kind": "cite"
+   },
+   "clicked": "36,",
+   "piece": "sections/1_intro.tex:1712-1811"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 410.31,
+   "y": 400.67,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 1712,
+    "to": 1811,
+    "kind": "cite"
+   },
+   "clicked": "37,",
+   "piece": "sections/1_intro.tex:1712-1811"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 421.97,
+   "y": 400.67,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 1712,
+    "to": 1811,
+    "kind": "cite"
+   },
+   "clicked": "42].",
+   "piece": "sections/1_intro.tex:1712-1811"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 426.93,
+   "y": 400.67,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 1712,
+    "to": 1811,
+    "kind": "cite"
+   },
+   "clicked": "42].",
+   "piece": "sections/1_intro.tex:1712-1811"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 358.43,
+   "y": 269.17,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 2555,
+    "to": 2576,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/1_intro.tex:2555-2576"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 364.27,
+   "y": 269.17,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 2555,
+    "to": 2576,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/1_intro.tex:2555-2576"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 550.38,
+   "y": 236.29,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 2825,
+    "to": 2844,
+    "kind": "cite"
+   },
+   "clicked": "[2],",
+   "piece": "sections/1_intro.tex:2825-2844"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 1,
+   "x": 554.68,
+   "y": 236.29,
+   "expected": {
+    "file": "sections/1_intro.tex",
+    "from": 2825,
+    "to": 2844,
+    "kind": "cite"
+   },
+   "clicked": "[2],",
+   "piece": "sections/1_intro.tex:2825-2844"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 556.14,
+   "y": 561.69,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 364,
+    "to": 387,
+    "kind": "cite"
+   },
+   "clicked": "[1]",
+   "piece": "sections/2_background.tex:364-387"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 397.91,
+   "y": 550.73,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 406,
+    "to": 439,
+    "kind": "cite"
+   },
+   "clicked": "[35]",
+   "piece": "sections/2_background.tex:406-439"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 403.75,
+   "y": 550.73,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 406,
+    "to": 439,
+    "kind": "cite"
+   },
+   "clicked": "[35]",
+   "piece": "sections/2_background.tex:406-439"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 460.45,
+   "y": 517.85,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 648,
+    "to": 730,
+    "kind": "cite"
+   },
+   "clicked": "[2,",
+   "piece": "sections/2_background.tex:648-730"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 472.71,
+   "y": 517.85,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 648,
+    "to": 730,
+    "kind": "cite"
+   },
+   "clicked": "22,",
+   "piece": "sections/2_background.tex:648-730"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 485.43,
+   "y": 517.85,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 648,
+    "to": 730,
+    "kind": "cite"
+   },
+   "clicked": "25,",
+   "piece": "sections/2_background.tex:648-730"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 498.15,
+   "y": 517.85,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 648,
+    "to": 730,
+    "kind": "cite"
+   },
+   "clicked": "31,",
+   "piece": "sections/2_background.tex:648-730"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 509.78,
+   "y": 517.85,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 648,
+    "to": 730,
+    "kind": "cite"
+   },
+   "clicked": "34].",
+   "piece": "sections/2_background.tex:648-730"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 514.73,
+   "y": 517.85,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 648,
+    "to": 730,
+    "kind": "cite"
+   },
+   "clicked": "34].",
+   "piece": "sections/2_background.tex:648-730"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 466.23,
+   "y": 484.98,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 916,
+    "to": 941,
+    "kind": "cite"
+   },
+   "clicked": "[17]",
+   "piece": "sections/2_background.tex:916-941"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 472.14,
+   "y": 484.98,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 916,
+    "to": 941,
+    "kind": "cite"
+   },
+   "clicked": "[17]",
+   "piece": "sections/2_background.tex:916-941"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 360.05,
+   "y": 375.39,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 1561,
+    "to": 1585,
+    "kind": "cite"
+   },
+   "clicked": "[9]",
+   "piece": "sections/2_background.tex:1561-1585"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 442.25,
+   "y": 364.43,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 1669,
+    "to": 1691,
+    "kind": "cite"
+   },
+   "clicked": "[14].",
+   "piece": "sections/2_background.tex:1669-1691"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 448.9,
+   "y": 364.43,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 1669,
+    "to": 1691,
+    "kind": "cite"
+   },
+   "clicked": "[14].",
+   "piece": "sections/2_background.tex:1669-1691"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 526.98,
+   "y": 306.52,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 1957,
+    "to": 2000,
+    "kind": "cite"
+   },
+   "clicked": "[5,",
+   "piece": "sections/2_background.tex:1957-2000"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 538.39,
+   "y": 306.52,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 1957,
+    "to": 2000,
+    "kind": "cite"
+   },
+   "clicked": "32].",
+   "piece": "sections/2_background.tex:1957-2000"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 543.34,
+   "y": 306.52,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 1957,
+    "to": 2000,
+    "kind": "cite"
+   },
+   "clicked": "32].",
+   "piece": "sections/2_background.tex:1957-2000"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 475.73,
+   "y": 218.85,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 2536,
+    "to": 2563,
+    "kind": "cite"
+   },
+   "clicked": "[37]",
+   "piece": "sections/2_background.tex:2536-2563"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 481.67,
+   "y": 218.85,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 2536,
+    "to": 2563,
+    "kind": "cite"
+   },
+   "clicked": "[37]",
+   "piece": "sections/2_background.tex:2536-2563"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 547.81,
+   "y": 218.85,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 2576,
+    "to": 2597,
+    "kind": "cite"
+   },
+   "clicked": "[42]",
+   "piece": "sections/2_background.tex:2576-2597"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 553.75,
+   "y": 218.85,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 2576,
+    "to": 2597,
+    "kind": "cite"
+   },
+   "clicked": "[42]",
+   "piece": "sections/2_background.tex:2576-2597"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 508.28,
+   "y": 153.1,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 2918,
+    "to": 2986,
+    "kind": "cite"
+   },
+   "clicked": "[15,",
+   "piece": "sections/2_background.tex:2918-2986"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 513.72,
+   "y": 153.1,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 2918,
+    "to": 2986,
+    "kind": "cite"
+   },
+   "clicked": "[15,",
+   "piece": "sections/2_background.tex:2918-2986"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 525.47,
+   "y": 153.1,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 2918,
+    "to": 2986,
+    "kind": "cite"
+   },
+   "clicked": "16,",
+   "piece": "sections/2_background.tex:2918-2986"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 538.31,
+   "y": 153.1,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 2918,
+    "to": 2986,
+    "kind": "cite"
+   },
+   "clicked": "19,",
+   "piece": "sections/2_background.tex:2918-2986"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 550.06,
+   "y": 153.1,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 2918,
+    "to": 2986,
+    "kind": "cite"
+   },
+   "clicked": "41].",
+   "piece": "sections/2_background.tex:2918-2986"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 555.01,
+   "y": 153.1,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 2918,
+    "to": 2986,
+    "kind": "cite"
+   },
+   "clicked": "41].",
+   "piece": "sections/2_background.tex:2918-2986"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 394.62,
+   "y": 131.18,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 3069,
+    "to": 3084,
+    "kind": "cite"
+   },
+   "clicked": "[40].",
+   "piece": "sections/2_background.tex:3069-3084"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 401.36,
+   "y": 131.18,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 3069,
+    "to": 3084,
+    "kind": "cite"
+   },
+   "clicked": "[40].",
+   "piece": "sections/2_background.tex:3069-3084"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 456.49,
+   "y": 131.18,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 3098,
+    "to": 3117,
+    "kind": "cite"
+   },
+   "clicked": "[2]",
+   "piece": "sections/2_background.tex:3098-3117"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 128.47,
+   "y": 679.12,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 3509,
+    "to": 3536,
+    "kind": "cite"
+   },
+   "clicked": "[36]",
+   "piece": "sections/2_background.tex:3509-3536"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 134.31,
+   "y": 679.12,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 3509,
+    "to": 3536,
+    "kind": "cite"
+   },
+   "clicked": "[36]",
+   "piece": "sections/2_background.tex:3509-3536"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 188.63,
+   "y": 679.12,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 3547,
+    "to": 3571,
+    "kind": "cite"
+   },
+   "clicked": "[19]",
+   "piece": "sections/2_background.tex:3547-3571"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 194.48,
+   "y": 679.12,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 3547,
+    "to": 3571,
+    "kind": "cite"
+   },
+   "clicked": "[19]",
+   "piece": "sections/2_background.tex:3547-3571"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 144.17,
+   "y": 668.16,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 3622,
+    "to": 3644,
+    "kind": "cite"
+   },
+   "clicked": "[3]",
+   "piece": "sections/2_background.tex:3622-3644"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 195.17,
+   "y": 668.16,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 3654,
+    "to": 3679,
+    "kind": "cite"
+   },
+   "clicked": "[45]",
+   "piece": "sections/2_background.tex:3654-3679"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 201.03,
+   "y": 668.16,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 3654,
+    "to": 3679,
+    "kind": "cite"
+   },
+   "clicked": "[45]",
+   "piece": "sections/2_background.tex:3654-3679"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 124.63,
+   "y": 591.45,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 4138,
+    "to": 4213,
+    "kind": "cite"
+   },
+   "clicked": "[8,",
+   "piece": "sections/2_background.tex:4138-4213"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 136.81,
+   "y": 591.45,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 4138,
+    "to": 4213,
+    "kind": "cite"
+   },
+   "clicked": "18,",
+   "piece": "sections/2_background.tex:4138-4213"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 149.45,
+   "y": 591.45,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 4138,
+    "to": 4213,
+    "kind": "cite"
+   },
+   "clicked": "23,",
+   "piece": "sections/2_background.tex:4138-4213"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 160.99,
+   "y": 591.45,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 4138,
+    "to": 4213,
+    "kind": "cite"
+   },
+   "clicked": "43].",
+   "piece": "sections/2_background.tex:4138-4213"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 165.95,
+   "y": 591.45,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 4138,
+    "to": 4213,
+    "kind": "cite"
+   },
+   "clicked": "43].",
+   "piece": "sections/2_background.tex:4138-4213"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 228.24,
+   "y": 569.53,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 4354,
+    "to": 4387,
+    "kind": "cite"
+   },
+   "clicked": "[6].",
+   "piece": "sections/2_background.tex:4354-4387"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 232.55,
+   "y": 569.53,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 4354,
+    "to": 4387,
+    "kind": "cite"
+   },
+   "clicked": "[6].",
+   "piece": "sections/2_background.tex:4354-4387"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 271.06,
+   "y": 465.42,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 4877,
+    "to": 4898,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/2_background.tex:4877-4898"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 276.99,
+   "y": 465.42,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 4877,
+    "to": 4898,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/2_background.tex:4877-4898"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 283.46,
+   "y": 355.84,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 5518,
+    "to": 5542,
+    "kind": "cite"
+   },
+   "clicked": "[10],",
+   "piece": "sections/2_background.tex:5518-5542"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 290.07,
+   "y": 355.84,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 5518,
+    "to": 5542,
+    "kind": "cite"
+   },
+   "clicked": "[10],",
+   "piece": "sections/2_background.tex:5518-5542"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 69.24,
+   "y": 279.12,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 5932,
+    "to": 5983,
+    "kind": "cite"
+   },
+   "clicked": "5].",
+   "piece": "sections/2_background.tex:5932-5983"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 227.73,
+   "y": 224.33,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 6358,
+    "to": 6379,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/2_background.tex:6358-6379"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 233.57,
+   "y": 224.33,
+   "expected": {
+    "file": "sections/2_background.tex",
+    "from": 6358,
+    "to": 6379,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/2_background.tex:6358-6379"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 353.34,
+   "y": 306.88,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 2819,
+    "to": 2864,
+    "kind": "cite"
+   },
+   "clicked": "[19,",
+   "piece": "sections/3_threat.tex:2819-2864"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 358.7,
+   "y": 306.88,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 2819,
+    "to": 2864,
+    "kind": "cite"
+   },
+   "clicked": "[19,",
+   "piece": "sections/3_threat.tex:2819-2864"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 370.5,
+   "y": 306.88,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 2819,
+    "to": 2864,
+    "kind": "cite"
+   },
+   "clicked": "36]",
+   "piece": "sections/3_threat.tex:2819-2864"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 458.26,
+   "y": 114.92,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 4046,
+    "to": 4092,
+    "kind": "cite"
+   },
+   "clicked": "[19,",
+   "piece": "sections/3_threat.tex:4046-4092"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 463.66,
+   "y": 114.92,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 4046,
+    "to": 4092,
+    "kind": "cite"
+   },
+   "clicked": "[19,",
+   "piece": "sections/3_threat.tex:4046-4092"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 474,
+   "y": 114.92,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 4046,
+    "to": 4092,
+    "kind": "cite"
+   },
+   "clicked": "36].",
+   "piece": "sections/3_threat.tex:4046-4092"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 478.99,
+   "y": 114.92,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 4046,
+    "to": 4092,
+    "kind": "cite"
+   },
+   "clicked": "36].",
+   "piece": "sections/3_threat.tex:4046-4092"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 284.85,
+   "y": 679.12,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 4424,
+    "to": 4447,
+    "kind": "cite"
+   },
+   "clicked": "[3]).",
+   "piece": "sections/3_threat.tex:4424-4447"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 288.38,
+   "y": 679.12,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 4424,
+    "to": 4447,
+    "kind": "cite"
+   },
+   "clicked": "[3]).",
+   "piece": "sections/3_threat.tex:4424-4447"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 94.01,
+   "y": 620.96,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 1793,
+    "to": 1844,
+    "kind": "cite"
+   },
+   "clicked": "[4,",
+   "piece": "sections/4_method.tex:1793-1844"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 105.91,
+   "y": 620.96,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 1793,
+    "to": 1844,
+    "kind": "cite"
+   },
+   "clicked": "5],",
+   "piece": "sections/4_method.tex:1793-1844"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 283.82,
+   "y": 610,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 1955,
+    "to": 1976,
+    "kind": "cite"
+   },
+   "clicked": "[39].",
+   "piece": "sections/4_method.tex:1955-1976"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 290.45,
+   "y": 610,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 1955,
+    "to": 1976,
+    "kind": "cite"
+   },
+   "clicked": "[39].",
+   "piece": "sections/4_method.tex:1955-1976"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 136.3,
+   "y": 527.93,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 2245,
+    "to": 2301,
+    "kind": "cite"
+   },
+   "clicked": "[3,",
+   "piece": "sections/4_method.tex:2245-2301"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 147.88,
+   "y": 527.93,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 2245,
+    "to": 2301,
+    "kind": "cite"
+   },
+   "clicked": "42,",
+   "piece": "sections/4_method.tex:2245-2301"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 158.87,
+   "y": 527.93,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 2245,
+    "to": 2301,
+    "kind": "cite"
+   },
+   "clicked": "45],",
+   "piece": "sections/4_method.tex:2245-2301"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 163.88,
+   "y": 527.93,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 2245,
+    "to": 2301,
+    "kind": "cite"
+   },
+   "clicked": "45],",
+   "piece": "sections/4_method.tex:2245-2301"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 549.87,
+   "y": 109.26,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 7971,
+    "to": 7992,
+    "kind": "cite"
+   },
+   "clicked": "[44]",
+   "piece": "sections/4_method.tex:7971-7992"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 555.71,
+   "y": 109.26,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 7971,
+    "to": 7992,
+    "kind": "cite"
+   },
+   "clicked": "[44]",
+   "piece": "sections/4_method.tex:7971-7992"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 140.21,
+   "y": 665.42,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 238,
+    "to": 261,
+    "kind": "cite"
+   },
+   "clicked": "[11]",
+   "piece": "sections/5_setup.tex:238-261"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 146.1,
+   "y": 665.42,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 238,
+    "to": 261,
+    "kind": "cite"
+   },
+   "clicked": "[11]",
+   "piece": "sections/5_setup.tex:238-261"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 74.39,
+   "y": 428.89,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1695,
+    "to": 1708,
+    "kind": "cite"
+   },
+   "clicked": "[12],",
+   "piece": "sections/5_setup.tex:1695-1708"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 81.02,
+   "y": 428.89,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1695,
+    "to": 1708,
+    "kind": "cite"
+   },
+   "clicked": "[12],",
+   "piece": "sections/5_setup.tex:1695-1708"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 143.46,
+   "y": 428.89,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1722,
+    "to": 1735,
+    "kind": "cite"
+   },
+   "clicked": "[30],",
+   "piece": "sections/5_setup.tex:1722-1735"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 150.08,
+   "y": 428.89,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1722,
+    "to": 1735,
+    "kind": "cite"
+   },
+   "clicked": "[30],",
+   "piece": "sections/5_setup.tex:1722-1735"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 216.68,
+   "y": 428.89,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1750,
+    "to": 1762,
+    "kind": "cite"
+   },
+   "clicked": "[27],",
+   "piece": "sections/5_setup.tex:1750-1762"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 223.31,
+   "y": 428.89,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1750,
+    "to": 1762,
+    "kind": "cite"
+   },
+   "clicked": "[27],",
+   "piece": "sections/5_setup.tex:1750-1762"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 283.44,
+   "y": 428.89,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1777,
+    "to": 1794,
+    "kind": "cite"
+   },
+   "clicked": "[29],",
+   "piece": "sections/5_setup.tex:1777-1794"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 290.06,
+   "y": 428.89,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1777,
+    "to": 1794,
+    "kind": "cite"
+   },
+   "clicked": "[29],",
+   "piece": "sections/5_setup.tex:1777-1794"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 112.91,
+   "y": 417.94,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1810,
+    "to": 1823,
+    "kind": "cite"
+   },
+   "clicked": "[26],",
+   "piece": "sections/5_setup.tex:1810-1823"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 119.52,
+   "y": 417.94,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1810,
+    "to": 1823,
+    "kind": "cite"
+   },
+   "clicked": "[26],",
+   "piece": "sections/5_setup.tex:1810-1823"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 184.71,
+   "y": 417.94,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1839,
+    "to": 1852,
+    "kind": "cite"
+   },
+   "clicked": "[13]",
+   "piece": "sections/5_setup.tex:1839-1852"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 190.55,
+   "y": 417.94,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1839,
+    "to": 1852,
+    "kind": "cite"
+   },
+   "clicked": "[13]",
+   "piece": "sections/5_setup.tex:1839-1852"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 266.31,
+   "y": 417.94,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1869,
+    "to": 1885,
+    "kind": "cite"
+   },
+   "clicked": "[28].",
+   "piece": "sections/5_setup.tex:1869-1885"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 272.93,
+   "y": 417.94,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1869,
+    "to": 1885,
+    "kind": "cite"
+   },
+   "clicked": "[28].",
+   "piece": "sections/5_setup.tex:1869-1885"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 260.11,
+   "y": 406.98,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1944,
+    "to": 1969,
+    "kind": "cite"
+   },
+   "clicked": "[17]",
+   "piece": "sections/5_setup.tex:1944-1969"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 265.95,
+   "y": 406.98,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 1944,
+    "to": 1969,
+    "kind": "cite"
+   },
+   "clicked": "[17]",
+   "piece": "sections/5_setup.tex:1944-1969"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 149.86,
+   "y": 374.1,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 2149,
+    "to": 2168,
+    "kind": "cite"
+   },
+   "clicked": "[24]",
+   "piece": "sections/5_setup.tex:2149-2168"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 155.7,
+   "y": 374.1,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 2149,
+    "to": 2168,
+    "kind": "cite"
+   },
+   "clicked": "[24]",
+   "piece": "sections/5_setup.tex:2149-2168"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 272.33,
+   "y": 269.08,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 2830,
+    "to": 2851,
+    "kind": "cite"
+   },
+   "clicked": "[39],",
+   "piece": "sections/5_setup.tex:2830-2851"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 279.06,
+   "y": 269.08,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 2830,
+    "to": 2851,
+    "kind": "cite"
+   },
+   "clicked": "[39],",
+   "piece": "sections/5_setup.tex:2830-2851"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 283.3,
+   "y": 258.12,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 2915,
+    "to": 2930,
+    "kind": "cite"
+   },
+   "clicked": "[40],",
+   "piece": "sections/5_setup.tex:2915-2930"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 290,
+   "y": 258.12,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 2915,
+    "to": 2930,
+    "kind": "cite"
+   },
+   "clicked": "[40],",
+   "piece": "sections/5_setup.tex:2915-2930"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 365.8,
+   "y": 690.08,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 4025,
+    "to": 4047,
+    "kind": "cite"
+   },
+   "clicked": "[3].",
+   "piece": "sections/5_setup.tex:4025-4047"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 370.09,
+   "y": 690.08,
+   "expected": {
+    "file": "sections/5_setup.tex",
+    "from": 4025,
+    "to": 4047,
+    "kind": "cite"
+   },
+   "clicked": "[3].",
+   "piece": "sections/5_setup.tex:4025-4047"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 7,
+   "x": 188.82,
+   "y": 519.43,
+   "expected": {
+    "file": "tables/t_main.tex",
+    "from": 4564,
+    "to": 4583,
+    "kind": "cite"
+   },
+   "clicked": "[2].",
+   "piece": "tables/t_main.tex:4564-4583"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 10,
+   "x": 547.98,
+   "y": 404.99,
+   "expected": {
+    "file": "sections/8_defenses.tex",
+    "from": 1595,
+    "to": 1616,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/8_defenses.tex:1595-1616"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 10,
+   "x": 553.82,
+   "y": 404.99,
+   "expected": {
+    "file": "sections/8_defenses.tex",
+    "from": 1595,
+    "to": 1616,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/8_defenses.tex:1595-1616"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 10,
+   "x": 471.46,
+   "y": 306.36,
+   "expected": {
+    "file": "sections/8_defenses.tex",
+    "from": 2211,
+    "to": 2244,
+    "kind": "cite"
+   },
+   "clicked": "[35],",
+   "piece": "sections/8_defenses.tex:2211-2244"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 10,
+   "x": 478.17,
+   "y": 306.36,
+   "expected": {
+    "file": "sections/8_defenses.tex",
+    "from": 2211,
+    "to": 2244,
+    "kind": "cite"
+   },
+   "clicked": "[35],",
+   "piece": "sections/8_defenses.tex:2211-2244"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 10,
+   "x": 548.01,
+   "y": 196.24,
+   "expected": {
+    "file": "sections/8_defenses.tex",
+    "from": 2903,
+    "to": 2921,
+    "kind": "cite"
+   },
+   "clicked": "[38].",
+   "piece": "sections/8_defenses.tex:2903-2921"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 10,
+   "x": 554.62,
+   "y": 196.24,
+   "expected": {
+    "file": "sections/8_defenses.tex",
+    "from": 2903,
+    "to": 2921,
+    "kind": "cite"
+   },
+   "clicked": "[38].",
+   "piece": "sections/8_defenses.tex:2903-2921"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 11,
+   "x": 417.69,
+   "y": 236.16,
+   "expected": {
+    "file": "sections/9_discussion.tex",
+    "from": 333,
+    "to": 367,
+    "kind": "cite"
+   },
+   "clicked": "[2,",
+   "piece": "sections/9_discussion.tex:333-367"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 11,
+   "x": 429.31,
+   "y": 236.16,
+   "expected": {
+    "file": "sections/9_discussion.tex",
+    "from": 333,
+    "to": 367,
+    "kind": "cite"
+   },
+   "clicked": "39].",
+   "piece": "sections/9_discussion.tex:333-367"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 11,
+   "x": 434.26,
+   "y": 236.16,
+   "expected": {
+    "file": "sections/9_discussion.tex",
+    "from": 333,
+    "to": 367,
+    "kind": "cite"
+   },
+   "clicked": "39].",
+   "piece": "sections/9_discussion.tex:333-367"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 12,
+   "x": 165.28,
+   "y": 430.72,
+   "expected": {
+    "file": "sections/9_discussion.tex",
+    "from": 2888,
+    "to": 2909,
+    "kind": "cite"
+   },
+   "clicked": "[39],",
+   "piece": "sections/9_discussion.tex:2888-2909"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 12,
+   "x": 171.98,
+   "y": 430.72,
+   "expected": {
+    "file": "sections/9_discussion.tex",
+    "from": 2888,
+    "to": 2909,
+    "kind": "cite"
+   },
+   "clicked": "[39],",
+   "piece": "sections/9_discussion.tex:2888-2909"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 12,
+   "x": 229.92,
+   "y": 120.22,
+   "expected": {
+    "file": "sections/9_discussion.tex",
+    "from": 4678,
+    "to": 4699,
+    "kind": "cite"
+   },
+   "clicked": "[39],",
+   "piece": "sections/9_discussion.tex:4678-4699"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 12,
+   "x": 236.53,
+   "y": 120.22,
+   "expected": {
+    "file": "sections/9_discussion.tex",
+    "from": 4678,
+    "to": 4699,
+    "kind": "cite"
+   },
+   "clicked": "[39],",
+   "piece": "sections/9_discussion.tex:4678-4699"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 17,
+   "x": 266.71,
+   "y": 584.73,
+   "expected": {
+    "file": "sections/appendix_setup.tex",
+    "from": 314,
+    "to": 337,
+    "kind": "cite"
+   },
+   "clicked": "[11]",
+   "piece": "sections/appendix_setup.tex:314-337"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 17,
+   "x": 272.62,
+   "y": 584.73,
+   "expected": {
+    "file": "sections/appendix_setup.tex",
+    "from": 314,
+    "to": 337,
+    "kind": "cite"
+   },
+   "clicked": "[11]",
+   "piece": "sections/appendix_setup.tex:314-337"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 17,
+   "x": 211.23,
+   "y": 527.94,
+   "expected": {
+    "file": "sections/appendix_setup.tex",
+    "from": 1995,
+    "to": 2014,
+    "kind": "cite"
+   },
+   "clicked": "[2],",
+   "piece": "sections/appendix_setup.tex:1995-2014"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 17,
+   "x": 215.54,
+   "y": 527.94,
+   "expected": {
+    "file": "sections/appendix_setup.tex",
+    "from": 1995,
+    "to": 2014,
+    "kind": "cite"
+   },
+   "clicked": "[2],",
+   "piece": "sections/appendix_setup.tex:1995-2014"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 17,
+   "x": 389.99,
+   "y": 214.53,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 1058,
+    "to": 1079,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/appendix_attacks.tex:1058-1079"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 17,
+   "x": 395.93,
+   "y": 214.53,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 1058,
+    "to": 1079,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/appendix_attacks.tex:1058-1079"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 17,
+   "x": 387.91,
+   "y": 142.14,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 1460,
+    "to": 1475,
+    "kind": "cite"
+   },
+   "clicked": "[40],",
+   "piece": "sections/appendix_attacks.tex:1460-1475"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 17,
+   "x": 394.66,
+   "y": 142.14,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 1460,
+    "to": 1475,
+    "kind": "cite"
+   },
+   "clicked": "[40],",
+   "piece": "sections/appendix_attacks.tex:1460-1475"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 18,
+   "x": 150.09,
+   "y": 425.08,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 5355,
+    "to": 5377,
+    "kind": "cite"
+   },
+   "clicked": "[3]",
+   "piece": "sections/appendix_attacks.tex:5355-5377"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 18,
+   "x": 202.19,
+   "y": 353.84,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 5748,
+    "to": 5775,
+    "kind": "cite"
+   },
+   "clicked": "[36],",
+   "piece": "sections/appendix_attacks.tex:5748-5775"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 18,
+   "x": 208.92,
+   "y": 353.84,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 5748,
+    "to": 5775,
+    "kind": "cite"
+   },
+   "clicked": "[36],",
+   "piece": "sections/appendix_attacks.tex:5748-5775"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 18,
+   "x": 184.22,
+   "y": 271.65,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 6204,
+    "to": 6228,
+    "kind": "cite"
+   },
+   "clicked": "[19],",
+   "piece": "sections/appendix_attacks.tex:6204-6228"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 18,
+   "x": 190.83,
+   "y": 271.65,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 6204,
+    "to": 6228,
+    "kind": "cite"
+   },
+   "clicked": "[19],",
+   "piece": "sections/appendix_attacks.tex:6204-6228"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 268.26,
+   "y": 703.33,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 2401,
+    "to": 2416,
+    "kind": "cite"
+   },
+   "clicked": "[40],",
+   "piece": "sections/appendix_attacks.tex:2401-2416"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 275.6,
+   "y": 703.33,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 2401,
+    "to": 2416,
+    "kind": "cite"
+   },
+   "clicked": "[40],",
+   "piece": "sections/appendix_attacks.tex:2401-2416"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 512.78,
+   "y": 655.22,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 2837,
+    "to": 2860,
+    "kind": "cite"
+   },
+   "clicked": "[7]",
+   "piece": "sections/appendix_attacks.tex:2837-2860"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 512.78,
+   "y": 647.25,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 2978,
+    "to": 3001,
+    "kind": "cite"
+   },
+   "clicked": "[7]",
+   "piece": "sections/appendix_attacks.tex:2978-3001"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 514.4,
+   "y": 639.28,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 3170,
+    "to": 3192,
+    "kind": "cite"
+   },
+   "clicked": "[16]",
+   "piece": "sections/appendix_attacks.tex:3170-3192"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 514.4,
+   "y": 623.34,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 3280,
+    "to": 3295,
+    "kind": "cite"
+   },
+   "clicked": "[40]",
+   "piece": "sections/appendix_attacks.tex:3280-3295"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 514.4,
+   "y": 615.37,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 3360,
+    "to": 3384,
+    "kind": "cite"
+   },
+   "clicked": "[19]",
+   "piece": "sections/appendix_attacks.tex:3360-3384"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 514.4,
+   "y": 607.4,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 3481,
+    "to": 3508,
+    "kind": "cite"
+   },
+   "clicked": "[37]",
+   "piece": "sections/appendix_attacks.tex:3481-3508"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 514.4,
+   "y": 599.43,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 3681,
+    "to": 3702,
+    "kind": "cite"
+   },
+   "clicked": "[42]",
+   "piece": "sections/appendix_attacks.tex:3681-3702"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 514.4,
+   "y": 583.49,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 3847,
+    "to": 3871,
+    "kind": "cite"
+   },
+   "clicked": "[19]",
+   "piece": "sections/appendix_attacks.tex:3847-3871"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 514.4,
+   "y": 575.52,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 4050,
+    "to": 4071,
+    "kind": "cite"
+   },
+   "clicked": "[15]",
+   "piece": "sections/appendix_attacks.tex:4050-4071"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 514.4,
+   "y": 559.58,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 4210,
+    "to": 4228,
+    "kind": "cite"
+   },
+   "clicked": "[41]",
+   "piece": "sections/appendix_attacks.tex:4210-4228"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 22,
+   "x": 376.13,
+   "y": 163.41,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 4869,
+    "to": 4890,
+    "kind": "cite"
+   },
+   "clicked": "[39].",
+   "piece": "sections/appendix_defenses.tex:4869-4890"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 22,
+   "x": 382.81,
+   "y": 163.41,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 4869,
+    "to": 4890,
+    "kind": "cite"
+   },
+   "clicked": "[39].",
+   "piece": "sections/appendix_defenses.tex:4869-4890"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 188.82,
+   "y": 426.6,
+   "expected": {
+    "file": "tables/t_scale.tex",
+    "from": 3000,
+    "to": 3019,
+    "kind": "cite"
+   },
+   "clicked": "[2].",
+   "piece": "tables/t_scale.tex:3000-3019"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 188.82,
+   "y": 256.77,
+   "expected": {
+    "file": "tables/t_app-scale-auc.tex",
+    "from": 2994,
+    "to": 3013,
+    "kind": "cite"
+   },
+   "clicked": "[2].",
+   "piece": "tables/t_app-scale-auc.tex:2994-3013"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 463.97,
+   "y": 231.35,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 7443,
+    "to": 7464,
+    "kind": "cite"
+   },
+   "clicked": "[39],",
+   "piece": "sections/appendix_defenses.tex:7443-7464"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 470.58,
+   "y": 231.35,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 7443,
+    "to": 7464,
+    "kind": "cite"
+   },
+   "clicked": "[39],",
+   "piece": "sections/appendix_defenses.tex:7443-7464"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 26,
+   "x": 470.26,
+   "y": 666.18,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 1892,
+    "to": 1913,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/appendix_defenses.tex:1892-1913"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 26,
+   "x": 521.92,
+   "y": 634.3,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 2288,
+    "to": 2315,
+    "kind": "cite"
+   },
+   "clicked": "[21]",
+   "piece": "sections/appendix_defenses.tex:2288-2315"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 26,
+   "x": 468.43,
+   "y": 602.42,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 2759,
+    "to": 2780,
+    "kind": "cite"
+   },
+   "clicked": "[39],",
+   "piece": "sections/appendix_defenses.tex:2759-2780"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 26,
+   "x": 473.63,
+   "y": 602.42,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 2759,
+    "to": 2780,
+    "kind": "cite"
+   },
+   "clicked": "[39],",
+   "piece": "sections/appendix_defenses.tex:2759-2780"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 26,
+   "x": 485.27,
+   "y": 593.63,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 2977,
+    "to": 2995,
+    "kind": "cite"
+   },
+   "clicked": "[38]",
+   "piece": "sections/appendix_defenses.tex:2977-2995"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 26,
+   "x": 205.77,
+   "y": 331.86,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 11595,
+    "to": 11616,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/appendix_defenses.tex:11595-11616"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 26,
+   "x": 211.71,
+   "y": 331.86,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 11595,
+    "to": 11616,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/appendix_defenses.tex:11595-11616"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 26,
+   "x": 69.59,
+   "y": 248.3,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 12109,
+    "to": 12130,
+    "kind": "cite"
+   },
+   "clicked": "[39]:",
+   "piece": "sections/appendix_defenses.tex:12109-12130"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 26,
+   "x": 76.35,
+   "y": 248.3,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 12109,
+    "to": 12130,
+    "kind": "cite"
+   },
+   "clicked": "[39]:",
+   "piece": "sections/appendix_defenses.tex:12109-12130"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 26,
+   "x": 445.08,
+   "y": 142.14,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 15437,
+    "to": 15458,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/appendix_defenses.tex:15437-15458"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 26,
+   "x": 451.02,
+   "y": 142.14,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 15437,
+    "to": 15458,
+    "kind": "cite"
+   },
+   "clicked": "[39]",
+   "piece": "sections/appendix_defenses.tex:15437-15458"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 9,
+   "x": 266.58,
+   "y": 380.67,
+   "expected": {
+    "file": "tables/t_shadow.tex",
+    "from": 662,
+    "to": 665,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_shadow.tex:662-665"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 20,
+   "x": 324.38,
+   "y": 596.85,
+   "expected": {
+    "file": "tables/t_appm-scores.tex",
+    "from": 2653,
+    "to": 2658,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_appm-scores.tex:2653-2658"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 280.48,
+   "y": 641.83,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 2319,
+    "to": 2322,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑎",
+   "piece": "sections/appendix_trie_lr_draft.tex:2319-2322"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 465.43,
+   "y": 304.89,
+   "expected": {
+    "file": "tables/t_app-gentime.tex",
+    "from": 2329,
+    "to": 2337,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-gentime.tex:2329-2337"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 446.27,
+   "y": 272.73,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 7036,
+    "to": 7046,
+    "kind": "math-inline"
+   },
+   "clicked": "=",
+   "piece": "sections/4_method.tex:7036-7046"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 20,
+   "x": 463.14,
+   "y": 588.88,
+   "expected": {
+    "file": "tables/t_appm-scores.tex",
+    "from": 3053,
+    "to": 3058,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_appm-scores.tex:3053-3058"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 359.5,
+   "y": 616.98,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 1899,
+    "to": 1907,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-posthoc.tex:1899-1907"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 340.87,
+   "y": 517.29,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 4631,
+    "to": 4634,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:4631-4634"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 7,
+   "x": 194.51,
+   "y": 540.71,
+   "expected": {
+    "file": "tables/t_main.tex",
+    "from": 3805,
+    "to": 3810,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_main.tex:3805-3810"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 23,
+   "x": 459.71,
+   "y": 551.7,
+   "expected": {
+    "file": "tables/t_app-shadow.tex",
+    "from": 2002,
+    "to": 2005,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-shadow.tex:2002-2005"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 461.25,
+   "y": 251.16,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 2959,
+    "to": 2973,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑐,ℓ",
+   "piece": "sections/appendix_stringlra.tex:2959-2973"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 471.32,
+   "y": 253.01,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 2959,
+    "to": 2973,
+    "kind": "math-inline"
+   },
+   "clicked": "=",
+   "piece": "sections/appendix_stringlra.tex:2959-2973"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 370.17,
+   "y": 531.24,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 4247,
+    "to": 4250,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:4247-4250"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 5,
+   "x": 163.33,
+   "y": 342.77,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 8555,
+    "to": 8567,
+    "kind": "math-inline"
+   },
+   "clicked": "𝐷",
+   "piece": "sections/4_method.tex:8555-8567"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 5,
+   "x": 167.96,
+   "y": 340.92,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 8555,
+    "to": 8567,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑐",
+   "piece": "sections/4_method.tex:8555-8567"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 11,
+   "x": 268,
+   "y": 575.27,
+   "expected": {
+    "file": "tables/t_defense.tex",
+    "from": 1066,
+    "to": 1069,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_defense.tex:1066-1069"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 505.5,
+   "y": 183.03,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 1283,
+    "to": 1288,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑥",
+   "piece": "sections/appendix_trie_lr_draft.tex:1283-1288"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 510.76,
+   "y": 185.77,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 1283,
+    "to": 1288,
+    "kind": "math-inline"
+   },
+   "clicked": "★",
+   "piece": "sections/appendix_trie_lr_draft.tex:1283-1288"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 388.79,
+   "y": 603.03,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 2299,
+    "to": 2307,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-posthoc.tex:2299-2307"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 122.71,
+   "y": 292.1,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 3575,
+    "to": 3594,
+    "kind": "math-inline"
+   },
+   "clicked": "ℓ",
+   "piece": "sections/4_method.tex:3575-3594"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 134.8,
+   "y": 292.1,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 3575,
+    "to": 3594,
+    "kind": "math-inline"
+   },
+   "clicked": "∈ L",
+   "piece": "sections/4_method.tex:3575-3594"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 23,
+   "x": 357.71,
+   "y": 599.52,
+   "expected": {
+    "file": "tables/t_app-shadow.tex",
+    "from": 1308,
+    "to": 1311,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-shadow.tex:1308-1311"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 325.65,
+   "y": 575.13,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 2979,
+    "to": 2987,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-posthoc.tex:2979-2987"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 415.58,
+   "y": 288.37,
+   "expected": {
+    "file": "tables/t_app-scale-auc.tex",
+    "from": 2352,
+    "to": 2360,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-scale-auc.tex:2352-2360"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 245.88,
+   "y": 600.98,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 2234,
+    "to": 2237,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:2234-2237"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 307.03,
+   "y": 614.92,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 1872,
+    "to": 1875,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:1872-1875"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 525.46,
+   "y": 450.24,
+   "expected": {
+    "file": "tables/t_app-def-gen.tex",
+    "from": 751,
+    "to": 754,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-def-gen.tex:751-754"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 433.86,
+   "y": 602.94,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 6730,
+    "to": 6781,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑡",
+   "piece": "sections/appendix_trie_lr_draft.tex:6730-6781"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 495.05,
+   "y": 597.48,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 6730,
+    "to": 6781,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑐",
+   "piece": "sections/appendix_trie_lr_draft.tex:6730-6781"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 555.05,
+   "y": 600.2,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 6730,
+    "to": 6781,
+    "kind": "math-inline"
+   },
+   "clicked": ")|",
+   "piece": "sections/appendix_trie_lr_draft.tex:6730-6781"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 176.65,
+   "y": 641.83,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 2283,
+    "to": 2286,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑝",
+   "piece": "sections/appendix_trie_lr_draft.tex:2283-2286"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 20,
+   "x": 533.08,
+   "y": 236.5,
+   "expected": {
+    "file": "tables/t_app-ablation-gen.tex",
+    "from": 804,
+    "to": 812,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-ablation-gen.tex:804-812"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 77.68,
+   "y": 109.26,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 4423,
+    "to": 4435,
+    "kind": "math-inline"
+   },
+   "clicked": "L",
+   "piece": "sections/4_method.tex:4423-4435"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 368.91,
+   "y": 439.91,
+   "expected": {
+    "file": "tables/t_scale.tex",
+    "from": 2783,
+    "to": 2788,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_scale.tex:2783-2788"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 392.52,
+   "y": 701.04,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 503,
+    "to": 508,
+    "kind": "math-inline"
+   },
+   "clicked": "=",
+   "piece": "sections/3_threat.tex:503-508"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 484.44,
+   "y": 505.45,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 7297,
+    "to": 7302,
+    "kind": "math-inline"
+   },
+   "clicked": "|",
+   "piece": "sections/appendix_trie_lr_draft.tex:7297-7302"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 488,
+   "y": 505.45,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 7297,
+    "to": 7302,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑅",
+   "piece": "sections/appendix_trie_lr_draft.tex:7297-7302"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 503.54,
+   "y": 667.77,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 8595,
+    "to": 8603,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑤",
+   "piece": "sections/appendix_stringlra.tex:8595-8603"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 507.06,
+   "y": 666.15,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 8595,
+    "to": 8603,
+    "kind": "math-inline"
+   },
+   "clicked": "ℓ",
+   "piece": "sections/appendix_stringlra.tex:8595-8603"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 389.89,
+   "y": 274.54,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 7007,
+    "to": 7026,
+    "kind": "math-inline"
+   },
+   "clicked": "b",
+   "piece": "sections/4_method.tex:7007-7026"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 11,
+   "x": 225.59,
+   "y": 556.91,
+   "expected": {
+    "file": "tables/t_defense.tex",
+    "from": 1278,
+    "to": 1285,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗",
+   "piece": "tables/t_defense.tex:1278-1285"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 7,
+   "x": 496.53,
+   "y": 611.66,
+   "expected": {
+    "file": "tables/t_main.tex",
+    "from": 1201,
+    "to": 1213,
+    "kind": "math-inline"
+   },
+   "clicked": "↓",
+   "piece": "tables/t_main.tex:1201-1213"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 443.49,
+   "y": 600.98,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 2319,
+    "to": 2322,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:2319-2322"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 9,
+   "x": 535.35,
+   "y": 406.21,
+   "expected": {
+    "file": "tables/t_ablation.tex",
+    "from": 422,
+    "to": 429,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗",
+   "piece": "tables/t_ablation.tex:422-429"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 9,
+   "x": 266.58,
+   "y": 404.58,
+   "expected": {
+    "file": "tables/t_shadow.tex",
+    "from": 466,
+    "to": 469,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_shadow.tex:466-469"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 336.52,
+   "y": 443.26,
+   "expected": {
+    "file": "tables/t_app-def-gen.tex",
+    "from": 829,
+    "to": 832,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-def-gen.tex:829-832"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 20,
+   "x": 286.18,
+   "y": 588.88,
+   "expected": {
+    "file": "tables/t_appm-scores.tex",
+    "from": 2921,
+    "to": 2926,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_appm-scores.tex:2921-2926"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 340.87,
+   "y": 573.08,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 2990,
+    "to": 2993,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:2990-2993"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 281.47,
+   "y": 309.94,
+   "expected": {
+    "file": "tables/t_app-scale-auc.tex",
+    "from": 1584,
+    "to": 1589,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_app-scale-auc.tex:1584-1589"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 359.5,
+   "y": 623.95,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 1712,
+    "to": 1720,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-posthoc.tex:1712-1720"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 264.5,
+   "y": 547.24,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 3784,
+    "to": 3792,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-posthoc.tex:3784-3792"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 228.87,
+   "y": 607.49,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 3428,
+    "to": 3431,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑆",
+   "piece": "sections/appendix_attacks.tex:3428-3431"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 11,
+   "x": 170.98,
+   "y": 591.21,
+   "expected": {
+    "file": "tables/t_defense.tex",
+    "from": 793,
+    "to": 796,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_defense.tex:793-796"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 356.52,
+   "y": 654.86,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 8650,
+    "to": 8668,
+    "kind": "math-inline"
+   },
+   "clicked": "[",
+   "piece": "sections/appendix_stringlra.tex:8650-8668"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 375.72,
+   "y": 654.86,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 8650,
+    "to": 8668,
+    "kind": "math-inline"
+   },
+   "clicked": ",",
+   "piece": "sections/appendix_stringlra.tex:8650-8668"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 470.83,
+   "y": 574.39,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 7721,
+    "to": 7757,
+    "kind": "math-inline"
+   },
+   "clicked": "b",
+   "piece": "sections/appendix_stringlra.tex:7721-7757"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 512.23,
+   "y": 574.39,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 7721,
+    "to": 7757,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑘",
+   "piece": "sections/appendix_stringlra.tex:7721-7757"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 555.18,
+   "y": 574.39,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 7721,
+    "to": 7757,
+    "kind": "math-inline"
+   },
+   "clicked": "|)",
+   "piece": "sections/appendix_stringlra.tex:7721-7757"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 357.09,
+   "y": 235.7,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 817,
+    "to": 826,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑐,𝑅",
+   "piece": "sections/appendix_trie_lr_draft.tex:817-826"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 135.31,
+   "y": 381.71,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 3987,
+    "to": 3992,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑃",
+   "piece": "sections/appendix_trie_lr_draft.tex:3987-3992"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 139.06,
+   "y": 379.85,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 3987,
+    "to": 3992,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑐",
+   "piece": "sections/appendix_trie_lr_draft.tex:3987-3992"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 21,
+   "x": 410.63,
+   "y": 245.12,
+   "expected": {
+    "file": "tables/t_appm-refsize.tex",
+    "from": 1872,
+    "to": 1875,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_appm-refsize.tex:1872-1875"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 370.17,
+   "y": 538.21,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 4037,
+    "to": 4040,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:4037-4040"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 23,
+   "x": 459.71,
+   "y": 567.64,
+   "expected": {
+    "file": "tables/t_app-shadow.tex",
+    "from": 1807,
+    "to": 1810,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-shadow.tex:1807-1810"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 7,
+   "x": 523.12,
+   "y": 556.65,
+   "expected": {
+    "file": "tables/t_main.tex",
+    "from": 3358,
+    "to": 3363,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_main.tex:3358-3363"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 26,
+   "x": 144.76,
+   "y": 176.49,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 12529,
+    "to": 12538,
+    "kind": "math-inline"
+   },
+   "clicked": "𝜆",
+   "piece": "sections/appendix_defenses.tex:12529-12538"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 373.94,
+   "y": 553.63,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 1360,
+    "to": 1363,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑆",
+   "piece": "sections/3_threat.tex:1360-1363"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 94.1,
+   "y": 109.26,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 246,
+    "to": 277,
+    "kind": "math-inline"
+   },
+   "clicked": "X",
+   "piece": "sections/3_threat.tex:246-277"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 116.36,
+   "y": 107.41,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 246,
+    "to": 277,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "sections/3_threat.tex:246-277"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 156.21,
+   "y": 106.79,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 246,
+    "to": 277,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑑",
+   "piece": "sections/3_threat.tex:246-277"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 20,
+   "x": 400.77,
+   "y": 588.88,
+   "expected": {
+    "file": "tables/t_appm-scores.tex",
+    "from": 3020,
+    "to": 3025,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_appm-scores.tex:3020-3025"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 421.99,
+   "y": 253.01,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 2942,
+    "to": 2950,
+    "kind": "math-inline"
+   },
+   "clicked": "ℓ",
+   "piece": "sections/appendix_stringlra.tex:2942-2950"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 425.49,
+   "y": 251.16,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 2942,
+    "to": 2950,
+    "kind": "math-inline"
+   },
+   "clicked": "=",
+   "piece": "sections/appendix_stringlra.tex:2942-2950"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 11,
+   "x": 256.64,
+   "y": 564.88,
+   "expected": {
+    "file": "tables/t_defense.tex",
+    "from": 1176,
+    "to": 1184,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_defense.tex:1176-1184"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 359.5,
+   "y": 644.87,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 1141,
+    "to": 1149,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-posthoc.tex:1141-1149"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 3,
+   "x": 380.92,
+   "y": 487.88,
+   "expected": {
+    "file": "sections/3_threat.tex",
+    "from": 1789,
+    "to": 1792,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑅",
+   "piece": "sections/3_threat.tex:1789-1792"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 173.74,
+   "y": 202.86,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 6812,
+    "to": 6819,
+    "kind": "math-inline"
+   },
+   "clicked": "=",
+   "piece": "sections/appendix_stringlra.tex:6812-6819"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 180.97,
+   "y": 202.86,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 6812,
+    "to": 6819,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "sections/appendix_stringlra.tex:6812-6819"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 23,
+   "x": 357.71,
+   "y": 527.79,
+   "expected": {
+    "file": "tables/t_app-shadow.tex",
+    "from": 2317,
+    "to": 2320,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-shadow.tex:2317-2320"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 525.57,
+   "y": 527.58,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 1529,
+    "to": 1535,
+    "kind": "math-inline"
+   },
+   "clicked": "(",
+   "piece": "sections/appendix_stringlra.tex:1529-1535"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 529.43,
+   "y": 527.58,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 1529,
+    "to": 1535,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑝",
+   "piece": "sections/appendix_stringlra.tex:1529-1535"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 358.3,
+   "y": 667.77,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 8509,
+    "to": 8531,
+    "kind": "math-inline"
+   },
+   "clicked": "N",
+   "piece": "sections/appendix_stringlra.tex:8509-8531"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 369.16,
+   "y": 667.77,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 8509,
+    "to": 8531,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑥",
+   "piece": "sections/appendix_stringlra.tex:8509-8531"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 377.57,
+   "y": 667.77,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 8509,
+    "to": 8531,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "sections/appendix_stringlra.tex:8509-8531"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 453.87,
+   "y": 644.87,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 1194,
+    "to": 1202,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-posthoc.tex:1194-1202"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 408.6,
+   "y": 561.58,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 7799,
+    "to": 7816,
+    "kind": "math-inline"
+   },
+   "clicked": "ℓ",
+   "piece": "sections/appendix_stringlra.tex:7799-7816"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 422.75,
+   "y": 563.43,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 7799,
+    "to": 7816,
+    "kind": "math-inline"
+   },
+   "clicked": ";",
+   "piece": "sections/appendix_stringlra.tex:7799-7816"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 436.73,
+   "y": 563.43,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 7799,
+    "to": 7816,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "sections/appendix_stringlra.tex:7799-7816"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 223.12,
+   "y": 457.21,
+   "expected": {
+    "file": "tables/t_app-def-gen.tex",
+    "from": 522,
+    "to": 525,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-def-gen.tex:522-525"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 404.9,
+   "y": 335.89,
+   "expected": {
+    "file": "tables/t_app-gentime.tex",
+    "from": 1449,
+    "to": 1457,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-gentime.tex:1449-1457"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 20,
+   "x": 170.05,
+   "y": 526.14,
+   "expected": {
+    "file": "tables/t_appm-scores.tex",
+    "from": 4769,
+    "to": 4774,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_appm-scores.tex:4769-4774"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 115.91,
+   "y": 529.24,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 2995,
+    "to": 3014,
+    "kind": "math-inline"
+   },
+   "clicked": "2",
+   "piece": "sections/appendix_trie_lr_draft.tex:2995-3014"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 121,
+   "y": 532.24,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 2995,
+    "to": 3014,
+    "kind": "math-inline"
+   },
+   "clicked": "𝜀",
+   "piece": "sections/appendix_trie_lr_draft.tex:2995-3014"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 10,
+   "x": 421.36,
+   "y": 372.12,
+   "expected": {
+    "file": "sections/8_defenses.tex",
+    "from": 1787,
+    "to": 1797,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑝",
+   "piece": "sections/8_defenses.tex:1787-1797"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 10,
+   "x": 429.78,
+   "y": 370.02,
+   "expected": {
+    "file": "sections/8_defenses.tex",
+    "from": 1787,
+    "to": 1797,
+    "kind": "math-inline"
+   },
+   "clicked": "min",
+   "piece": "sections/8_defenses.tex:1787-1797"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 7,
+   "x": 403.05,
+   "y": 532.74,
+   "expected": {
+    "file": "tables/t_main.tex",
+    "from": 4311,
+    "to": 4316,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_main.tex:4311-4316"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 116.24,
+   "y": 521.28,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 3097,
+    "to": 3118,
+    "kind": "math-inline"
+   },
+   "clicked": "=",
+   "piece": "sections/appendix_trie_lr_draft.tex:3097-3118"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 150.03,
+   "y": 521.28,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 3097,
+    "to": 3118,
+    "kind": "math-inline"
+   },
+   "clicked": "(",
+   "piece": "sections/appendix_trie_lr_draft.tex:3097-3118"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 163.32,
+   "y": 521.28,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 3097,
+    "to": 3118,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "sections/appendix_trie_lr_draft.tex:3097-3118"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 220.02,
+   "y": 655.31,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 2798,
+    "to": 2803,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑥",
+   "piece": "sections/appendix_attacks.tex:2798-2803"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 223.87,
+   "y": 657.41,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 2798,
+    "to": 2803,
+    "kind": "math-inline"
+   },
+   "clicked": "∗",
+   "piece": "sections/appendix_attacks.tex:2798-2803"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 507.83,
+   "y": 538.21,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 4107,
+    "to": 4110,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:4107-4110"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 23,
+   "x": 459.71,
+   "y": 535.76,
+   "expected": {
+    "file": "tables/t_app-shadow.tex",
+    "from": 2227,
+    "to": 2230,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-shadow.tex:2227-2230"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 504.95,
+   "y": 456.14,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 9626,
+    "to": 9638,
+    "kind": "math-inline"
+   },
+   "clicked": "=",
+   "piece": "sections/appendix_stringlra.tex:9626-9638"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 512.98,
+   "y": 459.16,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 9626,
+    "to": 9638,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "sections/appendix_stringlra.tex:9626-9638"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 262.41,
+   "y": 429.32,
+   "expected": {
+    "file": "tables/t_app-def-gen.tex",
+    "from": 1098,
+    "to": 1101,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-def-gen.tex:1098-1101"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 297.15,
+   "y": 436.29,
+   "expected": {
+    "file": "tables/t_app-def-gen.tex",
+    "from": 967,
+    "to": 970,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-def-gen.tex:967-970"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 447.56,
+   "y": 703.33,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 2460,
+    "to": 2465,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑥",
+   "piece": "sections/appendix_attacks.tex:2460-2465"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 452.2,
+   "y": 706.08,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 2460,
+    "to": 2465,
+    "kind": "math-inline"
+   },
+   "clicked": "∗",
+   "piece": "sections/appendix_attacks.tex:2460-2465"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 23,
+   "x": 348.14,
+   "y": 545.83,
+   "expected": {
+    "file": "tables/t_app-shadow.tex",
+    "from": 2071,
+    "to": 2079,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-shadow.tex:2071-2079"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 11,
+   "x": 191.97,
+   "y": 540.97,
+   "expected": {
+    "file": "tables/t_defense.tex",
+    "from": 1502,
+    "to": 1510,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_defense.tex:1502-1510"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 346.04,
+   "y": 628.87,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 1530,
+    "to": 1533,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:1530-1533"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 23,
+   "x": 450.14,
+   "y": 641.47,
+   "expected": {
+    "file": "tables/t_app-shadow.tex",
+    "from": 768,
+    "to": 776,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-shadow.tex:768-776"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 11,
+   "x": 170.98,
+   "y": 530.9,
+   "expected": {
+    "file": "tables/t_defense.tex",
+    "from": 1615,
+    "to": 1618,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_defense.tex:1615-1618"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 5,
+   "x": 168.71,
+   "y": 307.86,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 8785,
+    "to": 8797,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑐,ℓ",
+   "piece": "sections/4_method.tex:8785-8797"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 451.24,
+   "y": 429.32,
+   "expected": {
+    "file": "tables/t_app-def-gen.tex",
+    "from": 1153,
+    "to": 1156,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-def-gen.tex:1153-1156"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 206.31,
+   "y": 120.22,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 7342,
+    "to": 7369,
+    "kind": "math-inline"
+   },
+   "clicked": "[",
+   "piece": "sections/appendix_stringlra.tex:7342-7369"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 236.26,
+   "y": 120.22,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 7342,
+    "to": 7369,
+    "kind": "math-inline"
+   },
+   "clicked": ", 𝑥",
+   "piece": "sections/appendix_stringlra.tex:7342-7369"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 261.59,
+   "y": 120.22,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 7342,
+    "to": 7369,
+    "kind": "math-inline"
+   },
+   "clicked": "]",
+   "piece": "sections/appendix_stringlra.tex:7342-7369"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 340.87,
+   "y": 635.85,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 1337,
+    "to": 1340,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:1337-1340"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 368.91,
+   "y": 278.06,
+   "expected": {
+    "file": "tables/t_app-scale-auc.tex",
+    "from": 2554,
+    "to": 2559,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_app-scale-auc.tex:2554-2559"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 453.87,
+   "y": 568.16,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 3251,
+    "to": 3259,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-posthoc.tex:3251-3259"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 529.04,
+   "y": 616.98,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 1982,
+    "to": 1988,
+    "kind": "math-inline"
+   },
+   "clicked": "∗",
+   "piece": "tables/t_app-posthoc.tex:1982-1988"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 17,
+   "x": 491.8,
+   "y": 274.12,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 740,
+    "to": 749,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑐",
+   "piece": "sections/appendix_attacks.tex:740-749"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 17,
+   "x": 506.81,
+   "y": 275.97,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 740,
+    "to": 749,
+    "kind": "math-inline"
+   },
+   "clicked": "0",
+   "piece": "sections/appendix_attacks.tex:740-749"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 17,
+   "x": 510.06,
+   "y": 275.97,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 740,
+    "to": 749,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "sections/appendix_attacks.tex:740-749"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 7,
+   "x": 483.92,
+   "y": 564.62,
+   "expected": {
+    "file": "tables/t_main.tex",
+    "from": 2982,
+    "to": 2987,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_main.tex:2982-2987"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 7,
+   "x": 316.42,
+   "y": 572.59,
+   "expected": {
+    "file": "tables/t_main.tex",
+    "from": 2519,
+    "to": 2524,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_main.tex:2519-2524"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 356.52,
+   "y": 638.05,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 8806,
+    "to": 8825,
+    "kind": "math-inline"
+   },
+   "clicked": "[",
+   "piece": "sections/appendix_stringlra.tex:8806-8825"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 379.1,
+   "y": 638.05,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 8806,
+    "to": 8825,
+    "kind": "math-inline"
+   },
+   "clicked": ",",
+   "piece": "sections/appendix_stringlra.tex:8806-8825"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 404.41,
+   "y": 638.05,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 8806,
+    "to": 8825,
+    "kind": "math-inline"
+   },
+   "clicked": "]",
+   "piece": "sections/appendix_stringlra.tex:8806-8825"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 415.58,
+   "y": 304.31,
+   "expected": {
+    "file": "tables/t_app-scale-auc.tex",
+    "from": 1891,
+    "to": 1899,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-scale-auc.tex:1891-1899"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 386.54,
+   "y": 348.29,
+   "expected": {
+    "file": "tables/t_app-gentime.tex",
+    "from": 1015,
+    "to": 1018,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-gentime.tex:1015-1018"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 438.18,
+   "y": 605.74,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 9148,
+    "to": 9156,
+    "kind": "math-inline"
+   },
+   "clicked": "1",
+   "piece": "sections/appendix_stringlra.tex:9148-9156"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 441.55,
+   "y": 605.74,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 9148,
+    "to": 9156,
+    "kind": "math-inline"
+   },
+   "clicked": "/",
+   "piece": "sections/appendix_stringlra.tex:9148-9156"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 443.49,
+   "y": 594,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 2492,
+    "to": 2495,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:2492-2495"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 138.67,
+   "y": 98.3,
+   "expected": {
+    "file": "sections/appendix.tex",
+    "from": 3876,
+    "to": 3881,
+    "kind": "math-inline"
+   },
+   "clicked": "|",
+   "piece": "sections/appendix.tex:3876-3881"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 142.24,
+   "y": 98.3,
+   "expected": {
+    "file": "sections/appendix.tex",
+    "from": 3876,
+    "to": 3881,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑅",
+   "piece": "sections/appendix.tex:3876-3881"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 146.39,
+   "y": 98.3,
+   "expected": {
+    "file": "sections/appendix.tex",
+    "from": 3876,
+    "to": 3881,
+    "kind": "math-inline"
+   },
+   "clicked": "|",
+   "piece": "sections/appendix.tex:3876-3881"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 526.46,
+   "y": 540.26,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 4115,
+    "to": 4123,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-posthoc.tex:4115-4123"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 356.52,
+   "y": 629.65,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 8884,
+    "to": 8903,
+    "kind": "math-inline"
+   },
+   "clicked": "[",
+   "piece": "sections/appendix_stringlra.tex:8884-8903"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 379.1,
+   "y": 629.65,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 8884,
+    "to": 8903,
+    "kind": "math-inline"
+   },
+   "clicked": ",",
+   "piece": "sections/appendix_stringlra.tex:8884-8903"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 421.42,
+   "y": 610.15,
+   "expected": {
+    "file": "tables/t_app-leak-quality.tex",
+    "from": 1059,
+    "to": 1067,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_app-leak-quality.tex:1059-1067"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 245.88,
+   "y": 538.21,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 3980,
+    "to": 3983,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:3980-3983"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 245.88,
+   "y": 587.03,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 2580,
+    "to": 2583,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:2580-2583"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 269.16,
+   "y": 153.1,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 7086,
+    "to": 7091,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑥",
+   "piece": "sections/appendix_stringlra.tex:7086-7091"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 274.43,
+   "y": 155.84,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 7086,
+    "to": 7091,
+    "kind": "math-inline"
+   },
+   "clicked": "★",
+   "piece": "sections/appendix_stringlra.tex:7086-7091"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 135.19,
+   "y": 347.78,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 5855,
+    "to": 5879,
+    "kind": "math-inline"
+   },
+   "clicked": "(|L|",
+   "piece": "sections/appendix_stringlra.tex:5855-5879"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 158.84,
+   "y": 347.78,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 5855,
+    "to": 5879,
+    "kind": "math-inline"
+   },
+   "clicked": "|",
+   "piece": "sections/appendix_stringlra.tex:5855-5879"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 168.22,
+   "y": 347.78,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 5855,
+    "to": 5879,
+    "kind": "math-inline"
+   },
+   "clicked": "|)",
+   "piece": "sections/appendix_stringlra.tex:5855-5879"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 307.03,
+   "y": 607.95,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 2066,
+    "to": 2069,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:2066-2069"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 340.87,
+   "y": 594,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 2445,
+    "to": 2448,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:2445-2448"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 121.62,
+   "y": 336.82,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 5928,
+    "to": 5940,
+    "kind": "math-inline"
+   },
+   "clicked": "(",
+   "piece": "sections/appendix_stringlra.tex:5928-5940"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 125.56,
+   "y": 336.82,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 5928,
+    "to": 5940,
+    "kind": "math-inline"
+   },
+   "clicked": "𝜆",
+   "piece": "sections/appendix_stringlra.tex:5928-5940"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 129.58,
+   "y": 336.82,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 5928,
+    "to": 5940,
+    "kind": "math-inline"
+   },
+   "clicked": ")",
+   "piece": "sections/appendix_stringlra.tex:5928-5940"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 20,
+   "x": 208.25,
+   "y": 510.2,
+   "expected": {
+    "file": "tables/t_appm-scores.tex",
+    "from": 5421,
+    "to": 5426,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_appm-scores.tex:5421-5426"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 507.83,
+   "y": 524.26,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 4520,
+    "to": 4523,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:4520-4523"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 20,
+   "x": 362.57,
+   "y": 526.14,
+   "expected": {
+    "file": "tables/t_appm-scores.tex",
+    "from": 4934,
+    "to": 4939,
+    "kind": "math-inline"
+   },
+   "clicked": "±",
+   "piece": "tables/t_appm-scores.tex:4934-4939"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 5,
+   "x": 368.19,
+   "y": 220.94,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 11131,
+    "to": 11150,
+    "kind": "math-inline"
+   },
+   "clicked": "(",
+   "piece": "sections/4_method.tex:11131-11150"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 5,
+   "x": 375.67,
+   "y": 220.94,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 11131,
+    "to": 11150,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑁𝑑",
+   "piece": "sections/4_method.tex:11131-11150"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 5,
+   "x": 389.79,
+   "y": 220.94,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 11131,
+    "to": 11150,
+    "kind": "math-inline"
+   },
+   "clicked": "|L|)",
+   "piece": "sections/4_method.tex:11131-11150"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 427.83,
+   "y": 165.34,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 3516,
+    "to": 3523,
+    "kind": "math-inline"
+   },
+   "clicked": ".",
+   "piece": "sections/appendix_stringlra.tex:3516-3523"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 103.88,
+   "y": 692.37,
+   "expected": {
+    "file": "sections/appendix_attacks.tex",
+    "from": 2508,
+    "to": 2511,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑅",
+   "piece": "sections/appendix_attacks.tex:2508-2511"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 9,
+   "x": 194.53,
+   "y": 374.8,
+   "expected": {
+    "file": "tables/t_shadow.tex",
+    "from": 709,
+    "to": 716,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗",
+   "piece": "tables/t_shadow.tex:709-716"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 326.94,
+   "y": 658.82,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 724,
+    "to": 731,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗",
+   "piece": "tables/t_app-posthoc.tex:724-731"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 450.52,
+   "y": 532.89,
+   "expected": {
+    "file": "tables/t_app-r95.tex",
+    "from": 50,
+    "to": 55,
+    "kind": "math-inline"
+   },
+   "clicked": "|",
+   "piece": "tables/t_app-r95.tex:50-55"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 454.08,
+   "y": 532.89,
+   "expected": {
+    "file": "tables/t_app-r95.tex",
+    "from": 50,
+    "to": 55,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑅",
+   "piece": "tables/t_app-r95.tex:50-55"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 19,
+   "x": 458.23,
+   "y": 532.89,
+   "expected": {
+    "file": "tables/t_app-r95.tex",
+    "from": 50,
+    "to": 55,
+    "kind": "math-inline"
+   },
+   "clicked": "|",
+   "piece": "tables/t_app-r95.tex:50-55"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 515.99,
+   "y": 296.19,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 8652,
+    "to": 8662,
+    "kind": "math-inline"
+   },
+   "clicked": "(",
+   "piece": "sections/appendix_trie_lr_draft.tex:8652-8662"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 523.29,
+   "y": 296.19,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 8652,
+    "to": 8662,
+    "kind": "math-inline"
+   },
+   "clicked": "𝑗, ℓ",
+   "piece": "sections/appendix_trie_lr_draft.tex:8652-8662"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 507.83,
+   "y": 607.95,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 2166,
+    "to": 2169,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:2166-2169"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 415.58,
+   "y": 482.1,
+   "expected": {
+    "file": "tables/t_scale.tex",
+    "from": 1685,
+    "to": 1693,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗∗",
+   "piece": "tables/t_scale.tex:1685-1693"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 507.83,
+   "y": 635.85,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 1418,
+    "to": 1421,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:1418-1421"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 425.11,
+   "y": 315.1,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 8485,
+    "to": 8498,
+    "kind": "math-inline"
+   },
+   "clicked": "2",
+   "piece": "sections/appendix_trie_lr_draft.tex:8485-8498"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 440.59,
+   "y": 318.1,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 8485,
+    "to": 8498,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "sections/appendix_trie_lr_draft.tex:8485-8498"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 107.35,
+   "y": 183.69,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 6930,
+    "to": 6936,
+    "kind": "math-inline"
+   },
+   "clicked": "5",
+   "piece": "sections/appendix_stringlra.tex:6930-6936"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 23,
+   "x": 349.43,
+   "y": 617.56,
+   "expected": {
+    "file": "tables/t_app-shadow.tex",
+    "from": 1100,
+    "to": 1107,
+    "kind": "math-inline"
+   },
+   "clicked": "∗∗",
+   "piece": "tables/t_app-shadow.tex:1100-1107"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 11,
+   "x": 268,
+   "y": 599.18,
+   "expected": {
+    "file": "tables/t_defense.tex",
+    "from": 727,
+    "to": 730,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_defense.tex:727-730"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 27,
+   "x": 340.87,
+   "y": 566.11,
+   "expected": {
+    "file": "tables/t_app-posthoc.tex",
+    "from": 3190,
+    "to": 3193,
+    "kind": "math-inline"
+   },
+   "clicked": "−",
+   "piece": "tables/t_app-posthoc.tex:3190-3193"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 394.74,
+   "y": 681.87,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 4682,
+    "to": 4838,
+    "kind": "math-display"
+   },
+   "clicked": ")",
+   "piece": "sections/4_method.tex:4682-4838"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 517.83,
+   "y": 681.87,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 4682,
+    "to": 4838,
+    "kind": "math-display"
+   },
+   "clicked": ".",
+   "piece": "sections/4_method.tex:4682-4838"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 452.88,
+   "y": 382.23,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 6318,
+    "to": 6418,
+    "kind": "math-display"
+   },
+   "clicked": "Λ",
+   "piece": "sections/4_method.tex:6318-6418"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 490.76,
+   "y": 382.23,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 6318,
+    "to": 6418,
+    "kind": "math-display"
+   },
+   "clicked": ".",
+   "piece": "sections/4_method.tex:6318-6418"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 5,
+   "x": 397.02,
+   "y": 176.06,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 11267,
+    "to": 11395,
+    "kind": "math-display"
+   },
+   "clicked": "𝑅",
+   "piece": "sections/4_method.tex:11267-11395"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 5,
+   "x": 361.51,
+   "y": 182.89,
+   "expected": {
+    "file": "sections/4_method.tex",
+    "from": 11267,
+    "to": 11395,
+    "kind": "math-display"
+   },
+   "clicked": "\u0000",
+   "piece": "sections/4_method.tex:11267-11395"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 381.92,
+   "y": 152.83,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 7807,
+    "to": 7943,
+    "kind": "math-display"
+   },
+   "clicked": "min",
+   "piece": "sections/appendix_defenses.tex:7807-7943"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 455.28,
+   "y": 141.06,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 7807,
+    "to": 7943,
+    "kind": "math-display"
+   },
+   "clicked": "25",
+   "piece": "sections/appendix_defenses.tex:7807-7943"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 500.72,
+   "y": 154.92,
+   "expected": {
+    "file": "sections/appendix_defenses.tex",
+    "from": 7807,
+    "to": 7943,
+    "kind": "math-display"
+   },
+   "clicked": "1",
+   "piece": "sections/appendix_defenses.tex:7807-7943"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 403.1,
+   "y": 445.22,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 1922,
+    "to": 2084,
+    "kind": "math-display"
+   },
+   "clicked": "",
+   "piece": "sections/appendix_stringlra.tex:1922-2084"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 358.72,
+   "y": 431.89,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 1922,
+    "to": 2084,
+    "kind": "math-display"
+   },
+   "clicked": "𝑄",
+   "piece": "sections/appendix_stringlra.tex:1922-2084"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 515,
+   "y": 438.99,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 1922,
+    "to": 2084,
+    "kind": "math-display"
+   },
+   "clicked": "0",
+   "piece": "sections/appendix_stringlra.tex:1922-2084"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 443.02,
+   "y": 284.35,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 2691,
+    "to": 2813,
+    "kind": "math-display"
+   },
+   "clicked": "} × {",
+   "piece": "sections/appendix_stringlra.tex:2691-2813"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 476.71,
+   "y": 291.19,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 2691,
+    "to": 2813,
+    "kind": "math-display"
+   },
+   "clicked": "\u0001",
+   "piece": "sections/appendix_stringlra.tex:2691-2813"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 155.15,
+   "y": 639.47,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 4121,
+    "to": 4325,
+    "kind": "math-display"
+   },
+   "clicked": "𝑗",
+   "piece": "sections/appendix_stringlra.tex:4121-4325"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 172.5,
+   "y": 621.55,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 4121,
+    "to": 4325,
+    "kind": "math-display"
+   },
+   "clicked": "1",
+   "piece": "sections/appendix_stringlra.tex:4121-4325"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 155.21,
+   "y": 646.04,
+   "expected": {
+    "file": "sections/appendix_stringlra.tex",
+    "from": 4121,
+    "to": 4325,
+    "kind": "math-display"
+   },
+   "clicked": "max",
+   "piece": "sections/appendix_stringlra.tex:4121-4325"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 373.02,
+   "y": 87.14,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 1626,
+    "to": 1887,
+    "kind": "math-display"
+   },
+   "clicked": "𝑥",
+   "piece": "sections/appendix_trie_lr_draft.tex:1626-1887"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 408.96,
+   "y": 100.29,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 1626,
+    "to": 1887,
+    "kind": "math-display"
+   },
+   "clicked": "𝑐,𝑅",
+   "piece": "sections/appendix_trie_lr_draft.tex:1626-1887"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 378.28,
+   "y": 90.34,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 1626,
+    "to": 1887,
+    "kind": "math-display"
+   },
+   "clicked": "★",
+   "piece": "sections/appendix_trie_lr_draft.tex:1626-1887"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 193.51,
+   "y": 669.15,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 1952,
+    "to": 2232,
+    "kind": "math-display"
+   },
+   "clicked": "(",
+   "piece": "sections/appendix_trie_lr_draft.tex:1952-2232"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 197.4,
+   "y": 685.84,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 1952,
+    "to": 2232,
+    "kind": "math-display"
+   },
+   "clicked": ")",
+   "piece": "sections/appendix_trie_lr_draft.tex:1952-2232"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 152.76,
+   "y": 659.08,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 1952,
+    "to": 2232,
+    "kind": "math-display"
+   },
+   "clicked": "★",
+   "piece": "sections/appendix_trie_lr_draft.tex:1952-2232"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 403.59,
+   "y": 639.9,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 6322,
+    "to": 6490,
+    "kind": "math-display"
+   },
+   "clicked": "𝑥",
+   "piece": "sections/appendix_trie_lr_draft.tex:6322-6490"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 531.07,
+   "y": 639.9,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 6322,
+    "to": 6490,
+    "kind": "math-display"
+   },
+   "clicked": ".",
+   "piece": "sections/appendix_trie_lr_draft.tex:6322-6490"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 409.25,
+   "y": 556.4,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 6882,
+    "to": 7075,
+    "kind": "math-display"
+   },
+   "clicked": "𝑆",
+   "piece": "sections/appendix_trie_lr_draft.tex:6882-7075"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 512.78,
+   "y": 556.4,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 6882,
+    "to": 7075,
+    "kind": "math-display"
+   },
+   "clicked": "𝑑",
+   "piece": "sections/appendix_trie_lr_draft.tex:6882-7075"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 463.12,
+   "y": 183.01,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 9259,
+    "to": 9430,
+    "kind": "math-display"
+   },
+   "clicked": "𝐵",
+   "piece": "sections/appendix_trie_lr_draft.tex:9259-9430"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 487,
+   "y": 189.08,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 9259,
+    "to": 9430,
+    "kind": "math-display"
+   },
+   "clicked": "1",
+   "piece": "sections/appendix_trie_lr_draft.tex:9259-9430"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 384.94,
+   "y": 190.23,
+   "expected": {
+    "file": "sections/appendix_trie_lr_draft.tex",
+    "from": 9259,
+    "to": 9430,
+    "kind": "math-display"
+   },
+   "clicked": "\u0002",
+   "piece": "sections/appendix_trie_lr_draft.tex:9259-9430"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 553.98,
+   "y": 682.18,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(5)"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 551.9,
+   "y": 556.71,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(19)"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 551.9,
+   "y": 284.66,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(13)"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 551.9,
+   "y": 640.22,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(18)"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 551.9,
+   "y": 432.2,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(12)"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 551.9,
+   "y": 183.32,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(20)"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 16,
+   "x": 287.74,
+   "y": 672.03,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(17)"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 551.9,
+   "y": 94.76,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(16)"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 5,
+   "x": 551.9,
+   "y": 176.37,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(11)"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 4,
+   "x": 553.98,
+   "y": 382.54,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(8)"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 15,
+   "x": 287.74,
+   "y": 626.02,
+   "expected": {
+    "refused": true,
+    "why": "equation number"
+   },
+   "clicked": "(15)"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 59.52,
+   "y": 700.44,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[25]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 59.52,
+   "y": 397.58,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[37]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 13,
+   "x": 61.15,
+   "y": 230.52,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[1]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 59.52,
+   "y": 238.18,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[42]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 59.52,
+   "y": 485.25,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[34]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 13,
+   "x": 61.15,
+   "y": 166.76,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[3]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 59.52,
+   "y": 660.59,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[26]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 13,
+   "x": 323.68,
+   "y": 333.82,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[18]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 13,
+   "x": 325.3,
+   "y": 660.59,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[7]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 13,
+   "x": 323.68,
+   "y": 461.34,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[14]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 13,
+   "x": 323.68,
+   "y": 397.58,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[16]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 59.52,
+   "y": 158.48,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[45]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 13,
+   "x": 61.15,
+   "y": 142.85,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[4]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 59.52,
+   "y": 214.27,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[43]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 59.52,
+   "y": 533.07,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[32]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 13,
+   "x": 323.68,
+   "y": 501.19,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[12]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 59.52,
+   "y": 325.85,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[39]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 13,
+   "x": 323.68,
+   "y": 549.01,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[10]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 13,
+   "x": 61.15,
+   "y": 110.97,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[5]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 14,
+   "x": 59.52,
+   "y": 636.68,
+   "expected": {
+    "refused": true,
+    "why": "bibliography entry bracket label"
+   },
+   "clicked": "[27]"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 8,
+   "x": 324.89,
+   "y": 307.04,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "7.1"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 324.89,
+   "y": 608.85,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "2.1"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 6,
+   "x": 324.89,
+   "y": 449.94,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "6.1"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 7,
+   "x": 324.89,
+   "y": 306.7,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "6.4"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 17,
+   "x": 57.65,
+   "y": 614.7,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "C"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 2,
+   "x": 320.76,
+   "y": 624.54,
+   "expected": {
+    "refused": true,
+    "why": "section number"
+   },
+   "clicked": "2"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 26,
+   "x": 274.52,
+   "y": 703.33,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Table 21:"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 21,
+   "x": 84.65,
+   "y": 471.07,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Figure 5:"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 21,
+   "x": 84.71,
+   "y": 437.2,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Table 13:"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 22,
+   "x": 85.42,
+   "y": 527.05,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Figure 6:"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 22,
+   "x": 188.3,
+   "y": 300.55,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Figure 7:"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 17,
+   "x": 368.5,
+   "y": 703.33,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Table 6:"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 123.15,
+   "y": 703.33,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Table 18:"
+  },
+  {
+   "paper": "copied-perturbed",
+   "page": 24,
+   "x": 83.34,
+   "y": 576.28,
+   "expected": {
+    "refused": true,
+    "why": "figure/table/algorithm number"
+   },
+   "clicked": "Table 19:"
+  }
+ ]
+}

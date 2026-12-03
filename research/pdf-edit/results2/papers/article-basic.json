@@ -1,0 +1,1469 @@
+{
+  "paper": "article-basic",
+  "corpus2": false,
+  "builds": {
+    "plain": {
+      "ok": true,
+      "pages": 2,
+      "timingsMs": {
+        "dockerStart": 119.06212500000402,
+        "latexmk": 1030.6275000000023,
+        "synctexParse": 0.6677090000011958,
+        "pdfjsTextExtraction": 13.272665999997116
+      },
+      "passes": 3,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'pdflatex' forced or previously required\n\n------------\nRun number 1 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size11.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n\nLaTeX Warning: Citation `shapiro2011' on page 1 undefined on input line 21.\n\n\nLaTeX Warning: Citation `nicolaescu2016' on page 1 undefined on input line 23.\n\n\nLaTeX Warning: Citation `shapiro2011' on page 1 undefined on input line 23.\n\n\nLaTeX Warning: Reference `sec:method' on page 1 undefined on input line 24.\n\n\nOverfull \\hbox (1.03099pt too wide) in paragraph at lines 21--25\n\\OT1/cmr/m/n/10.95 Collaborative ed-i-tors must merge con-cur-rent changes with-out los-ing work [[]].\n\nLaTeX Warning: Reference `sec:results' on page 1 undefined on input line 30.\n\n\nLaTeX Warning: Reference `eq:latency' on page 1 undefined on input line 43.\n\n\nLaTeX Warning: Reference `tab:latency' on page 1 undefined on input line 53.\n\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}]\nNo file main.bbl.\n[2] (./main.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1095.pfb>\nOutput written on main.pdf (2 pages, 126348 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nCategory 'other':\n  Rerun of 'bibtex main' forced or previously required\n\n------------\nRun number 1 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: plain.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.bbl\n\n------------\nRun number 2 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size11.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n\nLaTeX Warning: Citation `shapiro2011' on page 1 undefined on input line 21.\n\n\nLaTeX Warning: Citation `nicolaescu2016' on page 1 undefined on input line 23.\n\n\nLaTeX Warning: Citation `shapiro2011' on page 1 undefined on input line 23.\n\n\nOverfull \\hbox (1.03099pt too wide) in paragraph at lines 21--25\n\\OT1/cmr/m/n/10.95 Collaborative ed-i-tors must merge con-cur-rent changes with-out los-ing work [[]].\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.bbl) [2] (./main.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1095.pfb>\nOutput written on main.pdf (2 pages, 132742 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 2 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: plain.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 3 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size11.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\nOverfull \\hbox (0.55959pt too wide) in paragraph at lines 21--25\n\\OT1/cmr/m/n/10.95 Collaborative ed-i-tors must merge con-cur-rent changes with-out los-ing work [[]].\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.bbl) [2] (./main.aux) )\n(see the transcript file for additional information){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1095.pfb>\nOutput written on main.pdf (2 pages, 132296 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: All targets () are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/article-basic/plain:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-pdf",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    },
+    "marked": {
+      "ok": true,
+      "pages": 2,
+      "timingsMs": {
+        "dockerStart": 112.34937499999796,
+        "latexmk": 1377.182249999998,
+        "synctexParse": 0.4933339999988675,
+        "pdfjsTextExtraction": 9.81720900000073
+      },
+      "passes": 4,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'pdflatex' forced or previously required\n\n------------\nRun number 1 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size11.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n\nLaTeX Warning: Citation `shapiro2011' on page 1 undefined on input line 78.\n\n\nLaTeX Warning: Citation `nicolaescu2016' on page 1 undefined on input line 80.\n\n\nLaTeX Warning: Citation `shapiro2011' on page 1 undefined on input line 80.\n\n\nLaTeX Warning: Reference `sec:method' on page 1 undefined on input line 81.\n\n\nOverfull \\hbox (1.03099pt too wide) in paragraph at lines 78--82\n[][]\\OT1/cmr/m/n/10.95 Collaborative ed-i-tors must merge con-cur-rent changes with-out los-ing work[][] [[]][][].[][]\n\nLaTeX Warning: Reference `sec:results' on page 1 undefined on input line 87.\n\n\nLaTeX Warning: Reference `eq:latency' on page 1 undefined on input line 100.\n\n\nLaTeX Warning: Reference `tab:latency' on page 1 undefined on input line 110.\n\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}]\nNo file main.bbl.\n[2] (./main.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1095.pfb>\nOutput written on main.pdf (2 pages, 126348 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nCategory 'other':\n  Rerun of 'bibtex main' forced or previously required\n\n------------\nRun number 1 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: plain.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.bbl\n\n------------\nRun number 2 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size11.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n\nLaTeX Warning: Citation `shapiro2011' on page 1 undefined on input line 78.\n\n\nLaTeX Warning: Citation `nicolaescu2016' on page 1 undefined on input line 80.\n\n\nLaTeX Warning: Citation `shapiro2011' on page 1 undefined on input line 80.\n\n\nOverfull \\hbox (1.03099pt too wide) in paragraph at lines 78--82\n[][]\\OT1/cmr/m/n/10.95 Collaborative ed-i-tors must merge con-cur-rent changes with-out los-ing work[][] [[]][][].[][]\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.bbl) [2] (./main.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1095.pfb>\nOutput written on main.pdf (2 pages, 132742 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 2 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: plain.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 3 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size11.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\nOverfull \\hbox (0.55959pt too wide) in paragraph at lines 78--82\n[][]\\OT1/cmr/m/n/10.95 Collaborative ed-i-tors must merge con-cur-rent changes with-out los-ing work[][] [[]][][].[][]\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.bbl) [2] (./main.aux) )\n(see the transcript file for additional information){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1095.pfb>\nOutput written on main.pdf (2 pages, 132296 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 3 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: plain.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 4 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size11.clo)) (/usr/share/texlive/texmf-dist/tex/latex/base/inputenc.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\nOverfull \\hbox (0.55959pt too wide) in paragraph at lines 78--82\n[][]\\OT1/cmr/m/n/10.95 Collaborative ed-i-tors must merge con-cur-rent changes with-out los-ing work[][] [[]][][].[][]\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.bbl) [2] (./main.aux) )\n(see the transcript file for additional information){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmcsc10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr17.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1095.pfb>\nOutput written on main.pdf (2 pages, 132296 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: All targets () are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/article-basic/marked:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-pdf",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    }
+  },
+  "clicks": [],
+  "resolverClicks": [
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 299.2,
+        "y": 571.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 301,
+          "to": 376,
+          "kind": "prose"
+        },
+        "clicked": "concurrent edits"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 301,
+        "to": 376,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 301,
+        "to": 376,
+        "kind": "sentence",
+        "text": "We measure how long concurrent edits take to converge in a shared document."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 4.94287500000064
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 413.4,
+        "y": 571.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 301,
+          "to": 376,
+          "kind": "prose"
+        },
+        "clicked": "converge in a shared"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 301,
+        "to": 376,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 301,
+        "to": 376,
+        "kind": "sentence",
+        "text": "We measure how long concurrent edits take to converge in a shared document."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.6874160000006668
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 250.4,
+        "y": 559.7,
+        "expected": {
+          "file": "main.tex",
+          "from": 377,
+          "to": 462,
+          "kind": "prose"
+        },
+        "clicked": "Latency stays below"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 377,
+        "to": 462,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 377,
+        "to": 462,
+        "kind": "sentence",
+        "text": "Latency stays below 40~ms for 95\\% of edits, and \\emph{no acknowledged edit is lost}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.4897500000006403
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 200.8,
+        "y": 547.7,
+        "expected": {
+          "file": "main.tex",
+          "from": 377,
+          "to": 462,
+          "kind": "prose"
+        },
+        "clicked": "knowledged edit is lost"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 377,
+        "to": 462,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 377,
+        "to": 462,
+        "kind": "sentence",
+        "text": "Latency stays below 40~ms for 95\\% of edits, and \\emph{no acknowledged edit is lost}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.3479169999991427
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 188,
+        "y": 489.3,
+        "expected": {
+          "file": "main.tex",
+          "from": 521,
+          "to": 612,
+          "kind": "prose"
+        },
+        "clicked": "Collaborative editors must"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 521,
+        "to": 612,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 521,
+        "to": 612,
+        "kind": "sentence",
+        "text": "Collaborative editors must merge concurrent changes without losing work~\\cite{shapiro2011}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.9452499999970314
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 421.9,
+        "y": 489.3,
+        "expected": {
+          "file": "main.tex",
+          "from": 521,
+          "to": 612,
+          "kind": "prose"
+        },
+        "clicked": "without losing work"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 521,
+        "to": 612,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 521,
+        "to": 612,
+        "kind": "sentence",
+        "text": "Collaborative editors must merge concurrent changes without losing work~\\cite{shapiro2011}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 2.17829100000381
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 286.6,
+        "y": 475.7,
+        "expected": {
+          "file": "main.tex",
+          "from": 613,
+          "to": 733,
+          "kind": "prose"
+        },
+        "clicked": "central transform server"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 613,
+        "to": 733,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 613,
+        "to": 733,
+        "kind": "sentence",
+        "text": "Earlier systems used a central transform server; later ones use replicated data\ntypes \\cite{nicolaescu2016,shapiro2011}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.3351669999974547
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 449.3,
+        "y": 475.7,
+        "expected": {
+          "file": "main.tex",
+          "from": 613,
+          "to": 733,
+          "kind": "prose"
+        },
+        "clicked": "replicated data"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 613,
+        "to": 733,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 613,
+        "to": 733,
+        "kind": "sentence",
+        "text": "Earlier systems used a central transform server; later ones use replicated data\ntypes \\cite{nicolaescu2016,shapiro2011}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.29170900000463
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 376.4,
+        "y": 462.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 763,
+          "to": 839,
+          "kind": "prose"
+        },
+        "clicked": "and describe it in"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 763,
+        "to": 839,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 763,
+        "to": 839,
+        "kind": "sentence",
+        "text": "We call our prototype \\method{} and describe it in Section~\\ref{sec:method}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.2367080000040005
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 402.5,
+        "y": 322.4,
+        "expected": {
+          "file": "main.tex",
+          "from": 1152,
+          "to": 1220,
+          "kind": "prose"
+        },
+        "clicked": ") of characters."
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1152,
+        "to": 1220,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1152,
+        "to": 1220,
+        "kind": "sentence",
+        "text": "Each replica holds a sequence $s = (c_1, \\dots, c_n)$ of characters."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.3749580000003334
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 245.3,
+        "y": 259.8,
+        "expected": {
+          "file": "main.tex",
+          "from": 1453,
+          "to": 1535,
+          "kind": "prose"
+        },
+        "clicked": "ignores client rendering"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1453,
+        "to": 1535,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1453,
+        "to": 1535,
+        "kind": "sentence",
+        "text": "Equation~\\eqref{eq:latency} ignores client rendering, which we measure separately."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.2202500000057626
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 2,
+        "x": 242,
+        "y": 580.9,
+        "expected": {
+          "file": "main.tex",
+          "from": 2046,
+          "to": 2120,
+          "kind": "prose"
+        },
+        "clicked": "grows with the number"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 2046,
+        "to": 2120,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 2046,
+        "to": 2120,
+        "kind": "sentence",
+        "text": "Latency grows with the number of writers but stays under our 40~ms target."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.9320420000003651
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 282.9,
+        "y": 322.4,
+        "expected": {
+          "file": "main.tex",
+          "from": 1182,
+          "to": 1205,
+          "kind": "math-inline"
+        },
+        "clicked": "= ("
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1182,
+        "to": 1205,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1182,
+        "to": 1205,
+        "kind": "math",
+        "text": "$s = (c_1, \\dots, c_n)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.0389579999973648
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 137.6,
+        "y": 308.8,
+        "expected": {
+          "file": "main.tex",
+          "from": 1239,
+          "to": 1252,
+          "kind": "math-inline"
+        },
+        "clicked": "p, δ"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1239,
+        "to": 1252,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1239,
+        "to": 1252,
+        "kind": "math",
+        "text": "$(p, \\delta)$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.0342909999963013
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 278.5,
+        "y": 308.8,
+        "expected": {
+          "file": "main.tex",
+          "from": 1281,
+          "to": 1289,
+          "kind": "math-inline"
+        },
+        "clicked": "δ the inserted"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1281,
+        "to": 1289,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1281,
+        "to": 1289,
+        "kind": "math",
+        "text": "$\\delta$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.39354099999764
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 187,
+        "y": 308.8,
+        "expected": {
+          "file": "main.tex",
+          "from": 1259,
+          "to": 1262,
+          "kind": "math-inline"
+        },
+        "clicked": "p is a position"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1259,
+        "to": 1262,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1259,
+        "to": 1262,
+        "kind": "math",
+        "text": "$p$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.0722920000043814
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 240.2,
+        "y": 284.3,
+        "expected": {
+          "file": "main.tex",
+          "from": 1333,
+          "to": 1452,
+          "kind": "math-display"
+        },
+        "clicked": "L"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1333,
+        "to": 1452,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1333,
+        "to": 1452,
+        "kind": "display",
+        "text": "\\begin{equation}\n  \\label{eq:latency}\n  L = t_{\\text{persist}} + t_{\\text{ack}} + t_{\\text{broadcast}} .\n\\end{equation}"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.0499579999959678
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 293.9,
+        "y": 284.3,
+        "expected": {
+          "file": "main.tex",
+          "from": 1333,
+          "to": 1452,
+          "kind": "math-display"
+        },
+        "clicked": "+"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1333,
+        "to": 1452,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1333,
+        "to": 1452,
+        "kind": "display",
+        "text": "\\begin{equation}\n  \\label{eq:latency}\n  L = t_{\\text{persist}} + t_{\\text{ack}} + t_{\\text{broadcast}} .\n\\end{equation}"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.1398330000010901
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 352.4,
+        "y": 281.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 1333,
+          "to": 1452,
+          "kind": "math-display"
+        },
+        "clicked": "broadcast"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1333,
+        "to": 1452,
+        "kind": "display"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1333,
+        "to": 1452,
+        "kind": "display",
+        "text": "\\begin{equation}\n  \\label{eq:latency}\n  L = t_{\\text{persist}} + t_{\\text{ack}} + t_{\\text{broadcast}} .\n\\end{equation}"
+      },
+      "kind": "display",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.822082999999111
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 477.1,
+        "y": 489.3,
+        "expected": {
+          "file": "main.tex",
+          "from": 593,
+          "to": 611,
+          "kind": "cite"
+        },
+        "clicked": "work [2]"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 593,
+        "to": 611,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 593,
+        "to": 611,
+        "kind": "cite",
+        "text": "\\cite{shapiro2011}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.8517499999943539
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 173.3,
+        "y": 462.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 699,
+          "to": 732,
+          "kind": "cite"
+        },
+        "clicked": "types [1, 2]"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 699,
+        "to": 732,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 699,
+        "to": 732,
+        "kind": "cite",
+        "text": "\\cite{nicolaescu2016,shapiro2011}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.818583000000217
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 166.3,
+        "y": 462.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 699,
+          "to": 732,
+          "kind": "cite"
+        },
+        "clicked": "types [1, 2]"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 699,
+        "to": 732,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 699,
+        "to": 732,
+        "kind": "cite",
+        "text": "\\cite{nicolaescu2016,shapiro2011}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.818583000000217
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 460.4,
+        "y": 462.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 822,
+          "to": 838,
+          "kind": "ref"
+        },
+        "clicked": "describe it in Section 2"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 822,
+        "to": 838,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 822,
+        "to": 838,
+        "kind": "ref",
+        "text": "\\ref{sec:method}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.9753329999948619
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 347.6,
+        "y": 381.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 1081,
+          "to": 1098,
+          "kind": "ref"
+        },
+        "clicked": "described in Section 3"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1081,
+        "to": 1098,
+        "kind": "ref"
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 30
+      },
+      "kind": "ref",
+      "score": "refused",
+      "samePiece": "refused",
+      "latencyMs": 1.151917000002868
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 180.3,
+        "y": 259.8,
+        "expected": {
+          "file": "main.tex",
+          "from": 1462,
+          "to": 1480,
+          "kind": "ref"
+        },
+        "clicked": "Equation (1)"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1462,
+        "to": 1480,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1462,
+        "to": 1480,
+        "kind": "ref",
+        "text": "\\eqref{eq:latency}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.3153340000062599
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 2,
+        "x": 156.7,
+        "y": 680.1,
+        "expected": {
+          "file": "main.tex",
+          "from": 1740,
+          "to": 1757,
+          "kind": "ref"
+        },
+        "clicked": "Table 1"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1740,
+        "to": 1757,
+        "kind": "ref"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1740,
+        "to": 1757,
+        "kind": "ref",
+        "text": "\\ref{tab:latency}"
+      },
+      "kind": "ref",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.8042080000013812
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 194.4,
+        "y": 514.7,
+        "expected": {
+          "file": "main.tex",
+          "from": 479,
+          "to": 501,
+          "kind": "heading"
+        },
+        "clicked": "Introduction"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 479,
+        "to": 501,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 488,
+        "to": 500,
+        "kind": "heading",
+        "text": "Introduction"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.9622910000034608
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 177.7,
+        "y": 347.7,
+        "expected": {
+          "file": "main.tex",
+          "from": 1115,
+          "to": 1131,
+          "kind": "heading"
+        },
+        "clicked": "Method"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1115,
+        "to": 1131,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1124,
+        "to": 1130,
+        "kind": "heading",
+        "text": "Method"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.841167000005953
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 2,
+        "x": 273.7,
+        "y": 606.4,
+        "expected": {
+          "file": "main.tex",
+          "from": 1954,
+          "to": 2010,
+          "kind": "caption"
+        },
+        "clicked": "Merge latency by number"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1954,
+        "to": 2010,
+        "kind": "caption"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1963,
+        "to": 2009,
+        "kind": "caption",
+        "text": "Merge latency by number of concurrent writers."
+      },
+      "kind": "caption",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7000000000043656
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 2,
+        "x": 395.9,
+        "y": 606.4,
+        "expected": {
+          "file": "main.tex",
+          "from": 1954,
+          "to": 2010,
+          "kind": "caption"
+        },
+        "clicked": "concurrent writers."
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 1954,
+        "to": 2010,
+        "kind": "caption"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 1963,
+        "to": 2009,
+        "kind": "caption",
+        "text": "Merge latency by number of concurrent writers."
+      },
+      "kind": "caption",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6598330000051646
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 305.1,
+        "y": 146.1,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "1",
+        "why": "page number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 65
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.0462080000070273
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 477.5,
+        "y": 284.3,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "(1)",
+        "why": "generated equation number (1)"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 42
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.7282500000001164
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 1,
+        "x": 129.8,
+        "y": 514.7,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "1",
+        "why": "generated section number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 18
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6368750000037835
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 2,
+        "x": 163.6,
+        "y": 534,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "References",
+        "why": "generated References heading"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "generated: bibliography",
+        "file": "main.bbl",
+        "line": 1
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.0669999999954598
+    },
+    {
+      "point": {
+        "paper": "article-basic",
+        "page": 2,
+        "x": 222.7,
+        "y": 445.5,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Conflict-free replicated data types",
+        "why": "bibliography entry (generated from refs.bib)"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "generated: bibliography",
+        "file": "main.bbl",
+        "line": 10
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.057166000005963724
+    }
+  ],
+  "pageMatch": {
+    "pages": [
+      {
+        "page": 1,
+        "matches": true,
+        "items": 100,
+        "maxShift": 0
+      },
+      {
+        "page": 2,
+        "matches": true,
+        "items": 40,
+        "maxShift": 0
+      }
+    ],
+    "matched": 2,
+    "largestUnmatchedShift": 0
+  },
+  "labelCount": 35,
+  "perKind": {
+    "cite": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "math": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "display": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "refusal": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  },
+  "resolverPerKind": {
+    "cite": {
+      "n": 3,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "correctLower95": 0.4385029682449546,
+      "wrongUpper95": 0.5614970317550454,
+      "pieces": 2,
+      "piecesCovered": 2,
+      "gate": false
+    },
+    "math": {
+      "n": 4,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.4898908364545973
+        }
+      },
+      "correctLower95": 0.5101091635454027,
+      "wrongUpper95": 0.4898908364545973,
+      "pieces": 4,
+      "piecesCovered": 4,
+      "gate": false
+    },
+    "display": {
+      "n": 3,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "correctLower95": 0.4385029682449546,
+      "wrongUpper95": 0.5614970317550454,
+      "pieces": 1,
+      "piecesCovered": 1,
+      "gate": false
+    },
+    "ref": {
+      "n": 4,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 1,
+      "wilson95": {
+        "correct": {
+          "lower": 0.30064184258240184,
+          "upper": 0.9544127391902995
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.4898908364545973
+        }
+      },
+      "correctLower95": 0.30064184258240184,
+      "wrongUpper95": 0.4898908364545973,
+      "pieces": 4,
+      "piecesCovered": 3,
+      "gate": false
+    },
+    "heading": {
+      "n": 2,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.34238022750665303,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "correctLower95": 0.34238022750665303,
+      "wrongUpper95": 0.6576197724933469,
+      "pieces": 2,
+      "piecesCovered": 2,
+      "gate": false
+    },
+    "caption": {
+      "n": 2,
+      "correct": 2,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.34238022750665303,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.6576197724933469
+        }
+      },
+      "correctLower95": 0.34238022750665303,
+      "wrongUpper95": 0.6576197724933469,
+      "pieces": 1,
+      "piecesCovered": 1,
+      "gate": false
+    },
+    "sentence": {
+      "n": 12,
+      "correct": 12,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.7575059933447592,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 2.7755575615628914e-17,
+          "upper": 0.24249400665524085
+        }
+      },
+      "correctLower95": 0.7575059933447592,
+      "wrongUpper95": 0.24249400665524085,
+      "pieces": 8,
+      "piecesCovered": 8,
+      "gate": false
+    },
+    "refusal": {
+      "n": 5,
+      "correct": 5,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.5655175352168251,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      },
+      "correctLower95": 0.5655175352168251,
+      "wrongUpper95": 0.43448246478317476,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  }
+}

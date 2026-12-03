@@ -1,0 +1,1501 @@
+% SIAM Article Template
+\documentclass[review,onefignum,onetabnum]{siamonline250211}
+%\documentclass[review,onefignum,onetabnum]{siamonline190516}
+
+% Information that is shared between the article and the supplement
+% (title and author information, macros, packages, etc.) goes into
+% ex_shared.tex. If there is no supplement, this file can be included
+% directly.
+\usepackage{xr}
+\input{ex_shared}
+\input{math_commands.tex}
+
+\crefname{appendix}{Appendix}{Appendices}
+\Crefname{appendix}{Appendix}{Appendices}
+
+\pretocmd{\appendix}{%
+  \crefalias{section}{appendix}%
+}{}{}
+
+% Optional PDF information
+\ifpdf
+\hypersetup{
+  pdftitle={Auto-differentiable ensemble Kalman filters with adaptive inflation},
+  pdfauthor={J. Ramassamy, S. Zhang, S. Gürol, S. Gratton}
+}
+\fi
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, decorations.pathreplacing}
+
+
+\newcommand{\sg}{\textcolor{red}}
+\newcommand{\sixin}[1]{{\color{red}#1}}
+
+\usepackage[normalem]{ulem}
+% \textbf{}
+\newcommand{\sixind}[2]{\sout{#1}{\color{red}#2}}
+
+\definecolor{mygreen}{rgb}{0.0, 0.3, 0.0}
+\newcommand{\jordan}[1]{{\color{mygreen}#1}}
+
+\newtheorem{assumption}{Assumption}
+
+% The next statement enables references to information in the
+% supplement. See the xr-hyperref package for details.
+
+% \externaldocument{ex_supplement}
+
+% FundRef data to be entered by SIAM
+%<funding-group specific-use="FundRef">
+%<award-group>
+%<funding-source>
+%<named-content content-type="funder-name"> 
+%</named-content> 
+%<named-content content-type="funder-identifier"> 
+%</named-content>
+%</funding-source>
+%<award-id> </award-id>
+%</award-group>
+%</funding-group>
+
+\begin{document}
+
+\nolinenumbers
+
+\maketitle
+
+% REQUIRED
+\begin{abstract}
+ Machine Learning (ML) strategies have recently been integrated with Data Assimilation (DA) methods to jointly estimate the states and dynamics of a parametric State-Space Model (SSM) from a sequence of observations. In this context, Chen, Sanz-Alonso and Willet [SIAM Journal on Mathematics of Data Science, 9 (2022) pp. 801-833] propose the AD-EnKF framework based on the Ensemble Kalman Filter (EnKF) algorithm in DA with better empirical performance than the Expectation-Maximization (EM) algorithm. 
+ However, the EnKF algorithm relies on an inflation hyper-parameter which is sensitive and computationally expensive to tune in practice. We extend the AD-EnKF objective function to jointly estimate the parameters of the dynamical system and the inflation. We first investigate the asymptotic behavior of the
+objective function as the ensemble size of EnKF tends to infinity using a mean-field approach in Linear-Gaussian systems, and then analyze its global optimal solutions to show the possibility of estimating the states accurately in a simplified setting. Under small ensemble size, we numerically show that our approach can achieve comparable or better state estimation accuracy than the AD-EnKF with hand-tuned inflation in both high-dimensional Linear-Gaussian and non-linear Lorenz 96 systems, while significantly reducing the computational time. Finally, we conduct additional numerical experiments to complement the theoretical results in asymptotic regimes. These results indicate 
+the potential of including the inflation estimation in the data-driven AD-EnKF framework to improve state estimation for larger-scale systems in DA.
+\end{abstract}
+
+% REQUIRED
+\begin{keywords}
+Ensemble Kalman Filters, adaptive inflation, state estimation, machine learning, data assimilation  
+\end{keywords}
+
+% % REQUIRED
+% \begin{MSCcodes}
+% 62M05, 62L15, 62F15, 62E17
+% \end{MSCcodes}
+
+\section{Introduction}
+
+Learning parametric models of dynamical systems \cite{Bocquet2019, Bocquet2020, Chen2022} along with the conditional distribution of dynamical system states, given a sequence of partial or noisy observations, is an important problem in ML and DA, with wide-ranging applications in geosciences and engineering \cite{Boukabara2021, Schneider2017}. A common approach to these inference problems is the Maximum Likelihood Estimation (MLE) based on available observations. However, direct likelihood computation is intractable in general. To address this challenge, DA is combined with ML to develop computationally efficient approximate likelihood maximization methods. For instance, \cite[Chapter 9]{Bishop2006} discusses the EM algorithm which can be combined with DA frameworks \cite{Bocquet2020,Pulido2018} to maximize a lower bound of the likelihood. In both \cite{Bocquet2020,Chen2022}, advanced ML-DA methods based on Ensemble Kalman Smoother or Filter, used to produce state estimates, show promising results in improving the learning of both linear and non-linear dynamics. 
+However, manually tuning the hyper-parameters of these DA methods can be time-consuming \cite{Anderson1999}. In this article, we propose jointly learning a particular DA hyper-parameter (called inflation in the literature of EnKF) and the parametric model of dynamical systems so as to improve the learning of conditional distributions of dynamical system states, by extending the AD-EnKF framework \cite{Chen2022}.
+
+Let $x_{0:T} \coloneqq (x_k)_{0 \leq k \leq T}$ denote the sequence of time-indexed state variables of the dynamical system and $y_{1:T}$ the corresponding sequence of observations. We assume that this system admits a joint probability density $p_\theta(x_{0:T},y_{1:T}) \coloneqq p_\theta(x_0,\cdots,x_T,y_1,\cdots,y_T)$ parametrized by $\theta$. Under Markovian assumptions \cite{Bishop2006}, $p_\theta(x_{0:T},y_{1:T})$ is specified by two conditional probability densities $p_\theta(x_{k+1}|x_k)$ and $p(y_k|x_k)$ which define the SSM of the system. The true dynamical system depends on an unknown true parameter $\thetastar$, from which a sequence of observations $\ytrue{1:T}$ is obtained. For example, these observations can be used to estimate $\thetastar$ under the EM framework \cite{Bishop2006}. However jointly estimating $\thetastar$ and the inflation parameter in the AD-EnKF framework is challenging due to a coupling effect that we study in \cref{sec:adaptive_inflation}. In this article, we therefore focus on the state estimation problem represented by the learning of $p_{\thetastar}(x_{k}|\ytrue{1:k-1})$ and $p_{\thetastar}(x_k|\ytrue{1:k})$ instead of the dynamics estimation problem represented by the learning of $\thetastar$ or $p_{\thetastar}(x_{k+1}|x_k)$, based on one single sequence of observations $\ytrue{1:T}$.
+
+In \cref{sec:problem}, we review the AD-EnKF framework which is designed to maximize an approximation of the exact log-likelihood $\log p_{\theta}(\ytrue{1:T})$,
+\[
+ \mathcal{L}^{1:T}_{N}(\theta) = \sum_{k=1}^T \log \int p(\ytrue{k}|x_k) q_\theta^N(x_k|\ytrue{1:k-1}) \, dx_k ,
+\]
+where $q_\theta^N(x_k|\ytrue{1:k-1})$ is a Gaussian approximation of the forecast distribution $p_{\theta}(x_k|\ytrue{1:k-1})$ obtained using an ensemble of $N$ samples in the EnKF.
+\cite{Chen2022} analyzes a standard stochastic EnKF algorithm in SSMs with Linear-Gaussian settings, 
+and proves that when $N \to \infty$ the objective function $\mathcal{L}^{1:T}_{N}(\theta) $ converges to $\log p_{\theta}(\ytrue{1:T})$. 
+This provides a theoretical motivation for maximizing $\mathcal{L}^{1:T}_{N}(\theta)$ since the maximum likelihood solution can recover the true parameters $\thetastar$ under some assumptions \cite[Chapter 13]{Hamilton1994}. However, when the ensemble size N is small, $q_\theta^N(x_k|\ytrue{1:k-1})$ becomes a poor approximation of $p_{\theta}(x_k|\ytrue{1:k-1})$, which in turn  impairs the approximation of $\log p_{\theta}(\ytrue{1:T})$. Thus, using inflation \cite{Asch2016, Carrassi2018} in EnKF, whose parameter is denoted by $\lambda$, allows to improve the approximation $q_\theta^N(x_k|\ytrue{1:k-1})$ in the small ensemble regime, i.e., when $N \ll n$, where $n$ denotes the dimension of $x_k$.
+
+In \cref{sec:adaptive_inflation}, we propose then to extend the AD-EnKF to study how to jointly learn $\theta$ and $\lambda$ from $\ytrue{1:T}$. In particular, we propose using the approximate distribution $q_{\theta,\lambda}^N(x_k|\ytrue{1:k-1})$ to define the following objective function,
+\[
+    \LN (\theta,\lambda) = \sum_{k=1}^T \log \int p(\ytrue{k}|x_k) q_{\theta,\lambda}^N(x_k|\ytrue{1:k-1})\,dx_k,
+\]
+where $q_{\theta,\lambda}^N(x_k|\ytrue{1:k-1})$ is a Gaussian approximation obtained using the EnKF, including the inflation parameter $\lambda$. Our objective is to estimate both $\theta$ and $\lambda$ from $\ytrue{1:T}$ in order to obtain a good  approximation $q_{\theta,\lambda}^N(x_k|\ytrue{1:k-1})$ of $p_{\thetastar}(x_k|\ytrue{1:k-1})$ in both large and small ensemble regime.
+From a theoretical perspective, 
+the new objective function no longer has a direct link with $\log p_{\theta}(\ytrue{1:T})$ due to the presence of the additional learnable parameter $\lambda$. Nevertheless, we provide a mean-field analysis of its behavior when $N \to \infty$ in a Linear-Gaussian setting similar to that considered in \cite{Chen2022}, to assess whether the optimal parameters $(\htheta,\hlambda)$ of $\LN (\theta,\lambda)$ yield a satisfactory approximation $q_{\htheta,\hlambda}^N(x_k|\ytrue{1:k-1})$ of $p_{\thetastar}(x_k|\ytrue{1:k-1})$ in the large ensemble regime. 
+For this purpose, in \cref{sec:LNconvergence} we first extend existing convergence results \cite{Chen2022} for the EnKF including the inflation step based on the mean field analysis~\cite{Legland2009} as $N \to \infty$. This new theoretical convergence analysis in turn implies the convergence of $\LN (\theta,\lambda)$ towards a limit $ \mathcal{L}^{1:T}(\theta,\lambda)$. In \cref{subsec:identscalar}, 
+we analyze the properties of the optimal parameters $(\htheta,\hlambda)$ of $\frac{1}{T-1} \LL \thetalambda$ in a special scalar Linear-Gaussian case when $T \to \infty$. In particular, we find that $(\htheta,\hlambda)$ yields conditional probabilities which can coincide with $p_{\thetastar}(x_k|\ytrue{1:k-1})$ and $p_{\thetastar}(x_k|\ytrue{1:k})$.
+This result gives a preliminary theoretical justification to maximize $\LN \thetalambda$ for large $N$ and $T$ for state estimation. However, we find that due to a coupling effect, the optimal $\htheta$ in general does not recover the true dynamics represented by $\thetastar$ or $p_{\thetastar}(x_{k+1}|x_k)$.
+
+In \cref{sec:numerical}, we first present numerical experiments evaluating the performance of the proposed objective function $\LN (\theta,\lambda)$ using both a 80-dimensional linear model described in~\cite{Chen2022} and a 40-dimensional non-linear Lorenz 96 model~\cite{Lorenz1996} in the small ensemble regime. We show that our approach yields a better or comparable estimate of the true state $\xtrue{k}$ than the AD-EnKF with optimally hand-tuned inflation, while requiring significantly less computational time.
+Finally, we present numerical experiments to validate and complement the theoretical results in both infinite and large ensemble regimes using a scalar linear test case. We find that the optimal parameters of $\LL \thetalambda$ and $\LN (\theta,\lambda)$ give conditional probabilities that progressively become good approximations of $p_{\thetastar}(x_k|\ytrue{1:k-1})$ and $p_{\thetastar}(x_k|\ytrue{1:k})$ as $T$ and $N$ increase to infinity.
+
+\subsection{Related work on adaptive inflation in DA}
+
+\label{sec:related_adapt_infl}
+
+In the small ensemble regime, the EnKF typically requires tuning the inflation parameter $\lambda$, which can be computationally expensive for large-scale dynamical systems. Some approaches propose using the observations $\ytrue{1:k}$ to adaptively estimate $\lambda$. For example, \cite{Anderson2007} develops a Bayesian approach  to derive a conditional distribution for $\lambda$ given the observations to learn time-dependent inflation parameters. They show that this method can achieve performance comparable to that obtained with best hand-tuned inflation parameters using Lorenz 96 system. In addition, \cite{Anderson2009} extends \cite{Anderson2007} by learning an inflation parameter that is both spatially and time dependent from observations and shows improved performance in the Lorenz 96 system. However, the inflation parameter is assumed to follow a Gaussian distribution. To address this limitation, \cite{Elgharamti2018} proposes using non-Gaussian distributions, which improve the stability of the adaptive approach. Their results demonstrate improved performance in state forecasting compared with \cite{Anderson2009}.
+
+On the other hand, \cite{Bocquet2011} proposes using a prior probability density function conditioned on the forecast ensemble which approximates $p_{\theta}(x_k|\ytrue{1:k-1})$ to derive an EnKF variant, known as EnKF-N, which is less sensitive to sampling errors when the ensemble size $N$ is small. They show that EnKF-N is stable without inflation, especially when $N$ is close to the dimension of the unstable subspace using Lorenz 96 system. \cite{Bocquet2015} improves the performance of the EnKF-N by allowing the use of a more informative hyperprior. However, in both papers, the dynamical transition from $\xtrue{k}$ to $\xtrue{k+1}$ is assumed to be deterministic, \cite{Raanes2019} argues that this idealized setting may not be suitable for real-world applications implying that inflation tuning may still be necessary. \cite{Raanes2019} generalizes then the approach by deriving a hybrid EnKF-N that can deal with a stochastic dynamical model characterized by the conditional probability density between the states $x_{k+1}$ and $x_k$.
+More recently, \cite{Bach2025_one} uses the variational principle in statistics and ML to learn a parametric EnKF filter, as for instance the Kalman gain in EnKF, through the minimization of a loss function based on the reverse KL-divergence. This loss function includes also EnKF hyperparameters as inflation and localization. They do not perform gradient descent over those parameters contrary to our approach but use contour plot to find the optimal hyperparameters.
+Similarly, \cite{Bach2025_two} also resorts to ensemble filters in which the analysis step is performed using parametric map characterized by a neural operator. Since their approach is implemented using a system of small number of particles, they introduce an additional
+parametric map to estimate time-dependent inflation vectors and thereby improve the filter accuracy. 
+
+It is worth noting that all previous methods for adaptive inflation in DA assume the dynamics $\thetastar$ is known, which differs from us. Contrary to \cite{Anderson2007, Anderson2009,Elgharamti2018}, 
+we assume that $\lambda$ is spatially and temporally independent, 
+as this is more reasonable to learn from only one sequence of observations of an unknown $\thetastar$.
+
+
+
+\subsection{Related work on dynamics and states estimation from observations}
+
+In this literature, one often assumes that the transition and observation densities are Gaussian, i.e., $p_{\theta}(x_{k+1}|x_k) \sim \mathcal{N}(M_{\alpha}(x_k),Q_{\beta})$ and $p(y_k|x_k) \sim \mathcal{N}(\mathcal{H}(x_k),R)$ \cite{Bocquet2020,Chen2022,Delsole2010,Naesseth2018} where $\theta = (\alpha,\beta) \in \Theta$. Under these assumptions, there are roughly three categories of setups: 1)  
+\cite{Bocquet2019, Brajard2020, Farchi2021, Smith2009} focus solely on estimating $\alpha$ together with the states assuming that $\beta$ is known. 
+2) $\beta$ is unknown and the objective is to jointly estimate the states and $\theta$ from observations \cite{Bocquet2020,Chen2022,Delsole2010}. 
+3) $\mathcal{H}(\cdot)$ or $R$ is treated as unknown, and further parameters of them are introduced and learnt jointly along with $\theta$ and the states \cite{anderson2001,andrieu2010,drovandi2022,Naesseth2018,Pulido2018,stroud2006,stroud2018}. Our work lies in the second category, and we will next review methods of this category.
+
+\cite{Delsole2010} adopts the Bayesian approach by treating $\theta$ as a random variable and maximizing the posterior probability density of the parameters and states conditioned on the observations. They demonstrate promising results in recovering $\theta^\ast$ in low-dimensional dynamical systems. For high-dimensional dynamical systems, \cite{Bocquet2020} relies on a similar Bayesian approach but focuses on maximizing the probability density of the parameters conditioned on the observations. They use the EM algorithm which extends the existing works in \cite{Bocquet2019, Brajard2020, Farchi2021} in order to estimate the parameters while implicitly estimating the states. To go beyond the EM algorithm, \cite{Chen2022} introduces the AD-EnKF framework to improve the accuracy of dynamics and state  estimation. Contrary to \cite{Bocquet2020}, they also differentiate through the state estimation step and show better performance in both parameter and state estimation in the Lorenz 96 system. In this paper, we extend the AD-EnKF framework to include an inflation parameter in its objective function in order to improve the accuracy of state estimation.
+
+
+\subsection{Related work on ML-based models trained on observations}
+Recent advances in AI-based weather forecasting \cite{Bi2023, Chantry2025, Kochkov2024, Lam2023} have led to models producing accurate predictions at substantially lower computational cost than conventional Numerical Weather Prediction models. These methods are typically trained on datasets generated through DA, such as the ERA 5 reanalysis dataset~\cite{ifs2016, Hersbach2020}. Consequently, their performance is inherently dependent on the quality of the underlying DA method, which is affected by physical model errors and methodological approximations. Thus alternative approaches \cite{Alexe2024,Lean2025,Manucharyan2021, Mcnally2024} develop AI forecast systems trained directly on observations, thereby avoiding the biases introduced by DA-generated datasets. 
+These systems \cite{Alexe2024,Lean2025,Mcnally2024} show good results in forecasting future values of directly observed variables, such as temperature and wind.
+
+
+Complementary to these works, we study how to improve DA in a different setting where the training data consists exclusively of observational data in aid of prior physical modeling knowledge through the SSM.
+
+
+
+
+
+
+
+\subsection{Notations}
+$\mathcal{N}(\mu,Q) $ denotes a Gaussian distribution with mean $\mu$ and covariance matrix $Q$. For a symmetric matrix $Q$, $Q \succ 0$  (resp. $Q \succeq 0$) indicates that $Q$ is positive definite (resp. semi-definite). 
+The matrix $J_n \in \R^{n \times n}$ is the ones matrix, i.e. the matrix filled with ones. We denote the operator in the Schur product by $\circ$ which is the entry wise matrix product, i.e if $A,B \in \R^{n \times n}$, then $A \circ B = C$ where $C_{i,j}= A_{i,j} \times B_{i,j}$ for any $1 \leq i,j \leq n$. 
+Let $(X_k)_{k \geq 0}$ be a sequence of random variables and $Y$ be another random variable defined on the probability space $(\Omega, \mathcal{A},P)$, $X_k \xrightarrow[k \to \infty]{a.s.} Y$ means $X_k$ converges almost surely to $Y$ as $k \to \infty$.
+In addition, we denote by $p_{\thetastar}(x_k|\ytrue{1:k-1})$ (resp. $p_{\thetastar}(x_k|\ytrue{1:k})$) the prior density of $\mathbf{X}_k$ given $\mathbf{Y}_{1:k-1}$ (resp. the posterior density of $\mathbf{X}_k$ given $\mathbf{Y}_{1:k}$).
+
+\section{Problem Formulation}
+\label{sec:problem}
+We define the parametric SSM characterizing the joint distribution of $(X_{0:T},Y_{1:T})$ in \cref{sec:SSM}. To recover the true states $\xtrue{1:T}$ from a sequence of observations $\ytrue{1:T}$, we review in \cref{sec:bayesian} the Bayesian DA approach, which is set to estimate the true state $\xtrue{k}$ through conditional probability distributions such as $p_\theta(x_k|\ytrue{1:k})$. Finally \cref{sec:ad_enkf} reviews the AD-EnKF framework and the stochastic EnKF with inflation and localization regularization.
+
+\subsection{Setting and motivation}
+\label{sec:SSM}
+
+
+Following
+\cite{Bocquet2020,Chen2022}, we consider the following parametric SSM with parameter $\theta = (\alpha,\beta) \in \Theta$, which describes the temporal evolution of the random dynamical state $X_k \in \R^n$ and its observation $Y_k \in \R^m$,
+\begin{align}
+    &\mbox{(dynamics)} \quad & X_k& = \Ma (X_{k-1}) + \epsilon_{k,\beta}^m, \quad \epsilon_{k,\beta}^m \sim \mathcal{N}(0,Q_{\beta}), \quad
+    1 \leq k \leq T
+    \label{eq:propagation_equation}
+    \\ 
+    &\mbox{(observation)} \quad &Y_k &= H X_k  + \epsilon_k^o, \quad \epsilon_k^o \sim \mathcal{N}(0,R), \label{eq:observation_equation} \quad
+    1 \leq k \leq T
+    \\
+    &\mbox{(initialization)} \quad & X_0 &\sim p_0(x_0). \label{eq:init_equation}
+\end{align}
+The initial distribution $p_0$ and the matrix $H \in \R^{ m \times n}$ are assumed to be known. The observation error $\epsilon_{k}^o$ is assumed to be a Gaussian random variable with known covariance matrix $R \succeq 0$. The dynamics of $X_k$ is characterized by a deterministic map $\Ma$ and a Gaussian noise $\epsilon_{k,\beta}^m$ with covariance matrix $Q_\beta \succeq 0$. 
+All the random variables $X_0$, $\epsilon_{k,\beta}^m $, $\epsilon_k^o$ are assumed to be independent. When $R \succ 0$ and $Q_{\beta} \succ 0$, the SSM at $\theta \in \Theta$ admits a joint probability density $p_\theta( x_{0:T}, y_{1:T} )$ over 
+the random variables  
+$((X_k)_{0 \leq k \leq T}, (Y_k)_{1 \leq k \leq T})$. 
+
+Given an observation sequence $(\ytrue{k})_{1 \leq k \leq T}$, which is a realization of $(\mathbf{Y}_k)_{1 \leq k \leq T}$, generated from an unknown ground-truth SSM with parameter $\theta^* = (\alpha^*, \beta^*) \in \Theta$, our goal is to recover the sequence $(\xtrue{k})_{1 \leq k \leq T}$, a realization of $(\mathbf{X}_k)_{1 \leq k \leq T}$. When $p_\theta( x_{0:T}, y_{1:T} )$ exists, it results in finding $\hat{\theta} \in \Theta$ such that the following conditional probability densities satisfy for Lebesgue almost surely all $x_k \in \R^n$ and $p_{\thetastar}$ almost surely all $\ytrue{1:k} \in (\R^m)^k$,
+\begin{equation}
+    p_{\hat{\theta}}(\analysistrue) \approx p_{\thetastar}(\analysistrue)
+    , \quad 
+    p_{\hat{\theta}}(\forecasttrue) \approx p_{\thetastar}(\forecasttrue)
+    , \quad 
+    1 \leq k  \leq T.
+    \label{eq:goal}    
+\end{equation}
+The problem \cref{eq:goal} is less ambitious than recovering the true parameter $\theta^*$ from $\ytrue{1:T}$ since 
+ if $\hat{\theta} \approx \theta^\ast$ holds, then \cref{eq:goal} holds in the sense that the conditional probability densities are close to each other when they are evaluated at any observation sequence $\ytrue{1:T}$ drawn from the ground-truth SSM.
+
+\subsection{Bayesian data assimilation and maximum log-likelihood estimation}
+\label{sec:bayesian}
+Based on Markovian properties in SSM \cite{Bishop2006}, the joint probability density $ p_\theta( x_{0:T}, y_{1:T} )$ can be written as a product of the following local conditional densities, 
+\begin{equation*}
+    \label{eq:joint_distribution}
+        p_\theta( x_{0:T}, y_{1:T} )
+        = p_0 (x_0) \prod_{k=0}^{T-1} p_{\theta}(x_{k+1} | x_k ) \prod_{k=1}^T  p ( y_k | x_k ) . 
+\end{equation*}
+Based on this property, Bayesian DA computes an approximate
+$\dotr{q_{\theta}}(x_{k-1}|y_{1:k-1})$ of \break $p_{\theta}(x_{k-1}|y_{1:k-1})$ during the analysis step of DA \cite{Asch2016,Evensen2009}, which is then used to compute an approximate forecast density $\dotr{q_{\theta}}(x_{k}|y_{1:k-1})$ during the forecast step. In this context, one would estimate $\hat{\theta}$
+from $\allowbreak (\ytrue{k})_{1 \leq k \leq T}$ such that
+\begin{equation}
+    \dotr{q_{\hat{\theta}}}(\analysistrue) \approx p_{\thetastar}(\analysistrue), \quad 
+    \dotr{q_{\hat{\theta}}}
+    (\forecasttrue) \approx p_{\thetastar}(\forecasttrue), \quad 
+    1 \leq k  \leq T.
+    \label{eq:goalBDA}    
+\end{equation}
+
+A classical way to address this problem is based on the MLE. It maximizes the following objective function with respect to $\theta \in \Theta$,
+\[
+    \log p_{\theta}(\ytrue{1:T}) = \sum_{k=1}^T \log p_{\theta}(\ytrue{k}|\ytrue{1:k-1}) = \sum_{k=1}^T \log \int p(\ytrue{k}|x_k) p_{\theta}(x_k|\ytrue{1:k-1}) \, dx_k.
+\]
+Due to Markovian properties in SSM \cite{Bishop2006}, 
+we obtained the factorization of $p_{\theta}(\ytrue{k}|\ytrue{1:k-1})$ in terms of the integral of $p(\ytrue{k}|x_k)$ and $p_{\theta}(x_k|\ytrue{1:k-1})$ over the  state variable $x_k$. It is known that the computation of this integral is challenging in general. One way to maximize $\log p_{\theta}(\ytrue{1:T})$ is to adopt the EM framework \cite{Bishop2006, Dempster1977} where a lower-bound (Evidence Lower Bound (ELBO)) of $\log p_{\theta}(\ytrue{1:T})$ is maximized resulting in estimates of $\theta^\ast$. Although EM provides promising results in dynamics estimation \cite{Bocquet2020}, it still has some limitations as shown in \cite{Chen2022}, who introduces the AD-EnKF framework to improve performance in dynamics and state estimation.
+
+
+\subsection{Auto-differentiable ensemble Kalman filter (AD-EnKF)}
+\label{sec:ad_enkf}
+Instead of maximizing a lower bound such as ELBO, the AD-EnKF framework \cite{Chen2022} maximizes an approximation of $\log p_{\theta}(\ytrue{1:T})$. Based on an EnKF algorithm in DA \cite{Evensen1994, Evensen2003}, it computes an approximate forecast distribution $q_{\theta}^N(x_k|\ytrue{1:k-1})$ of $p_{\theta}(x_k|\ytrue{1:k-1})$ by using $N$ samples of forecast states. This leads to the approximate log-likelihood of AD-EnKF
+\begin{equation}
+    \mathcal{L}^{1:T}_{N}(\theta) = \sum_{k=1}^T \log \int p(\ytrue{k}|x_k) q_{\theta}^N(x_k|\ytrue{1:k-1}) \, dx_k.
+    \label{eq:likelihood_approx}
+\end{equation}
+In this way, the gradient information with respect to $\theta$ computed from $\mathcal{L}^{1:T}_{N}(\theta)$ also comes from the ensemble states representing $q_{\theta}^N(x_k|\ytrue{1:k-1})$, in contrast to the maximization step of the EM approach studied in \cite{Bocquet2020}. Since the observation operator $H$ is linear in 
+\cref{eq:observation_equation}, one can compute analytically the integral over $x_k$ in $\mathcal{L}^{1:T}_{N}(\theta)$, which is otherwise often intractable. 
+The use of EnKF allows one to obtain the following Gaussian distribution approximation of the forecast distribution,
+\begin{equation}
+    q_{\theta}^N(x_k|\ytrue{1:k-1})  = \mathcal{N}(x_k;m_k^{N,b}(\theta),C_k^{N,\ell}(\theta)),
+    \label{eq:forecast_approx}
+\end{equation}
+where the first and second-order moments 
+$(m_k^{N,b}(\theta),C_k^{N,\ell}(\theta))$ are computed from EnKF described in \cref{alg:enkf}. Using \cref{eq:forecast_approx} in \cref{eq:likelihood_approx}, the objective function can be written as
+\begin{equation}
+    \LN (\theta) = \sum_{k=1}^T \log \mathcal{N}(\ytrue{k}; H m_k^{N,b}(\theta), H C_k^{N,\ell}(\theta) H^T + R).
+    \label{eq:likelihood_N}
+\end{equation}
+EnKF is a family of ensemble-based DA methods requiring Monte-Carlo samples to approximate the first and second-order moments of the conditional probability densities of the true states of SSM. These moments are used to compute $ q_{\theta}^N(x_k|\ytrue{1:k-1})$ in \cref{eq:forecast_approx} recursively over $k$ such that the objective function $\LN (\theta)$ is differentiable with respect to $\theta$.
+As in \cite{Chen2022}, we shall consider the stochastic EnKF algorithm \cite{Burgers1998}, described in \cref{alg:enkf}.
+
+\begin{algorithm}[htb]
+\small
+\caption{Parametric stochastic EnKF}
+\label{alg:enkf}    \begin{algorithmic}[1]
+    \STATE \textbf{Input:} Parameter $\theta = (\alpha,\beta) \in \Theta$, $\lambda \in \R_+^*$, $\rho_r \in \R^{n\times 
+    n}$,  observations $\ytrue{1:T}$ and initial ensemble samples $x_0^{a,1:N}$.
+        \WHILE{$1 \leq k \leq T$}
+            \STATE Draw i.i.d $\epsilon_{k,\beta}^{m,j} \sim \mathcal{N}(0, Q_{\beta})$, $1 \leq j \leq N$
+            \STATE Compute $x_k^{b,j} = M_{\alpha}(x_{k-1}^{a,j}) + \epsilon_{k,\beta}^{m,j}$ \hfill \# Ensemble of forecast states \label{line:model_forecast}
+            \STATE Compute $m_k^{N,b} = \frac{1}{N} \sum_{j=1}^{N} x_k^{b,j}$ \label{alg1_mean} \hfill \# Ensemble mean
+            \STATE Inflate as $x_k^{i,j} = \lambda (x_k^{b,j} - m_k^{N,b}) + m_k^{N,b}$ \hfill \# Inflation \label{line:inflation}
+            \STATE Compute $C_k^{N,i} = \frac{1}{N-1} \sum_{j=1}^{N} (x_k^{i,j} - m_k^{N,b})(x_k^{i,j} - m_k^{N,b})^T$ \label{alg1_cov_step1}
+            \STATE Perform localization $C_k^{N,\ell} = \rho_r \circ C_k^{N,i}$ \hfill \#   Localization \label{line:alg1_cov_step2}
+            \STATE Set $K(C_k^{N,\ell}) = C_k^{N,\ell} H^T (H C_k^{N,\ell} H^T + R)^{-1}$
+            \STATE Draw i.i.d $\epsilon_k^{o,j} \sim \mathcal{N}(0, R)$, 
+            $1 \leq j \leq N$
+            \STATE Compute $x_k^{a,j} = x_k^{i,j} + K(C_k^{N,\ell}) (\ytrue{k} + \epsilon_k^{o,j} - H x_k^{i,j})$ \hfill \# Ensemble of analysis states
+            \STATE Compute $k = k + 1$
+        \ENDWHILE
+    \RETURN{} states trajectories $(x_{1:T} ^{i,1:N},x_{1:T} ^{a,1:N})$
+    \end{algorithmic}
+\end{algorithm}
+Since the ensemble size is finite, the EnKF faces sampling errors that deteriorate its performance. In particular, when $N \ll n$, the EnKF provides a poor approximation $ q_{\theta}^N(x_k|\ytrue{1:k-1})$ which degrades the performance of the AD-EnKF. In this regime, the EnKF uses regularization techniques such as inflation and localization to mitigate those sampling errors \cite{Asch2016, Carrassi2018,Evensen2009}. We review the stochastic EnKF along with the effect of inflation and localization in \cref{sec:enkf_review}. Nevertheless, \Cref{alg:enkf} requires as input the inflation parameter $\lambda$ and the localization matrix $\rho_r$, which usually depend on the problem. In this paper, $\rho_r$ is constructed using the correlation function defined in \cref{sec:gaspari}, parameterized by the localization radius $r > 0$.
+However tuning these parameters is computationally expensive particularly in high dimensional dynamical systems \cite{Anderson2007}.
+To address this challenge, we propose in the next section an extension of the AD-EnKF framework to jointly learn both $\theta$ and $\lambda$.
+
+\section{AD-EnKF with adaptive inflation}
+
+\label{sec:adaptive_inflation}
+
+In this section, we propose a new objective function $\mathcal{L}_N^{1:T}(\theta,\lambda)$ to jointly learn the 
+inflation parameter $\lambda \in \R_+^*$ in \Cref{alg:enkf} and the model parameter $\theta \in \Theta$.
+As previously, this objective function depends on only one observation sequence $\ytrue{1:T}$. Our goal is to 
+find an optimal solution $
+(\htheta,\hlambda)$ of $\mathcal{L}_N^{1:T}(\theta,\lambda)$ such that
+\begin{equation}
+q_{\htheta,\hlambda}^N(\forecasttrue) \approx p_{\thetastar}(\forecasttrue), \quad q_{\htheta,\hlambda}^N(\analysistrue) \approx p_{\thetastar}(\analysistrue), \quad 
+    1 \leq k  \leq T.
+\label{eq:lambda}
+\end{equation}
+In \cref{subsec:Adaplambda}, we define $\mathcal{L}_N^{1:T}(\theta,\lambda)$ using the empirical first and second order moments of  \cref{alg:enkf}. In particular, we use the ``reparametrization trick" \cite{ Chen2022, Kingma2022} detailed in \cref{sec:inflated_enkf} to perform the forecast step (\ref{line:model_forecast}) in \cref{alg:enkf} allowing $\mathcal{L}_N^{1:T}(\theta,\lambda)$ to be differentiable with respect to both $\theta$ and $\lambda$.
+As an extension of the AD-EnKF framework, \cref{sec:LNconvergence} analyzes the asymptotic behavior of $\LN \thetalambda$ as $N \to \infty$, under the assumptions that the deterministic map $M_{\alpha}$ is linear and the initial distribution $p_0$ is Gaussian. The properties of the optimal solutions of the normalized asymptotic objective when $T \to \infty$ are analyzed in \cref{subsec:identscalar}.
+
+\subsection{New objective function for AD-EnKF with adaptive inflation}
+
+\label{subsec:Adaplambda}
+
+\cref{alg:enkf} requires the inflation parameter $\lambda$ to compute the inflated samples $x_k^{i,1:N}$, from which the empirical localized covariance matrix $C_k^{N,\ell}$ is computed. In this section, we propose to treat $\lambda$ as a learnable parameter, meaning that it is no longer fixed. The approximation of the forecast probability distribution $p_{\theta}(x_k|\ytrue{1:k-1})$ can then be rewritten as follows,
+\begin{equation}
+   q_{\theta,\lambda}^N(\forecasttrue) \coloneqq \mathcal{N}(x_k;m_k^{N,b}(\theta,\lambda),C_k^{N,\ell}(\theta,\lambda)).
+    \label{eq:forecast_approx_lambda} 
+\end{equation}
+Following the same reasoning as in \cref{eq:likelihood_N}, we obtain the new objective function
+\begin{equation}
+    \LN (\theta,\lambda) \coloneqq \sum_{k=1}^T \log \mathcal{N}(\ytrue{k}; H m_k^{N,b}(\theta, \lambda), H C_k^{N,\ell}(\theta,\lambda) H^T + R)    .
+    \label{eq:lambda_likelihood_N}
+\end{equation}
+Note that if $\LN (\theta,\lambda)$ is maximized with respect to $\theta$ with a fixed $\lambda$, the optimal $\theta$ is the same as 
+that of the AD-EnKF objective $ \LN (\theta) $ provided that the same $\lambda$ is used in \Cref{alg:enkf}.\footnote{Note that in 
+\cite{Chen2022}, there is no inflation used in \Cref{alg:enkf}. This corresponds to the case $\lambda = 1$.}
+
+\subsection{Mean-field convergence analysis for Linear-Gaussian SSM}
+
+\label{sec:LNconvergence}
+
+\cite{Legland2009} studies the asymptotic behavior of 
+the standard stochastic EnKF algorithm, i.e \Cref{alg:enkf}  with $\lambda=1$ and $\rho_r = J_n$. They found that ensemble samples become independent as $N \to \infty$, which is a phenomenon called propagation of chaos \cite{McKean1967, Sznitman1991}. 
+More precisely, when the model $M_{\alpha}$ in \cref{eq:propagation_equation} is linear, \cite{Legland2009} shows that the distribution of EnKF samples converges almost surely to that of the corresponding Kalman filter, provided that the initial EnKF samples $(x_0^{a,j})_{1 \leq j \leq N}$ are drawn from the same Gaussian distribution of $p_0$~\footnote{Note that in \cite{Legland2009}, the initial SSM distribution of $x_0$ can be different from Gaussian.}, i.e.
+\begin{equation*}
+q_{\theta}^N(\forecasttrue) \xrightarrow[N \to \infty]{a.s.} p_{\theta}(\forecasttrue), \quad q_{\theta}^N(\analysistrue) \xrightarrow[N \to \infty]{a.s.} p_{\theta}(\analysistrue), \quad 
+    1 \leq k  \leq T.
+\end{equation*}
+Based on this result, \cite{Chen2022} shows further that $\LN(\theta)$ converges to a limit $\LL (\theta)$, for any $\theta \in \Theta$ as $N \to \infty$. We extend these results to analyze the limit of $\LN \thetalambda$ as $N \to \infty$. We next introduce the Linear-Gaussian SSM assumption used in the following mean-field convergence analysis.
+
+\begin{assumption} 
+\label{ass:linearssm}
+The SSM at $\theta = (\alpha, \beta) \in \Theta$ and the initial values for \cref{alg:enkf} satisfy the following assumptions:
+\begin{enumerate}[label=(\alph*),leftmargin=2.4em]
+\item The dynamical model $\Ma: \R^{n} \to \R^{n}$ is linear and the true initial distribution $p_0$ is Gaussian, i.e. $p_0 \sim \mathcal{N}(\mu_0,\Sigma_0)$ with $\Sigma_0 \succ 0$. The covariance matrices of the model and observation error are positive definite (i.e. $Q_\beta \succ 0$ and $R \succ 0$).
+\item The localization radius $r$ of $\rho_r$ is infinity, i.e. $\rho_r = \rho_\infty = J_n$.
+\item The initial samples $x_0^{a,1:N} 
+$ are i.i.d Gaussian random variables following $p_0$.
+\item The observations sequence is regarded as deterministic, and it is bounded (i.e. $ \|\ytrue{k}\| < \infty, 1 \leq  k \leq T  $).
+\end{enumerate}
+\end{assumption}
+
+
+\paragraph{Independent substitute particles}
+To study the asymptotic behavior of $\LN \thetalambda$, we define substitute particles $\bar{x}_k^{\bullet,1:N}$ with $\bullet \in \{ b,i,a\}$ which are obtained from the exact computation of first and second order moments according to the second column of Table \ref{tab:empirical_vs_theoretical}.
+\begin{table}[H]
+\centering
+\begin{tabular}{|c|c|}
+\hline
+\textbf{Empirical} & \textbf{Theoretical} \\
+\hline
+\hline
+Init: $x_0^{a,j} \sim \mathcal{N}(\mu_0,\Sigma_0) $ & Init: 
+$\bar{x}_0^{a,j} = x_0^{a,j}  $\\
+\hline
+$x_k^{b,j} = M_{\alpha} x_{k-1}^{a,j} + \epsilon_{k,\beta}^{m,j}$ & $\bar{x}_k^{b,j} = M_{\alpha} \bar{x}_{k-1}^{a,j} + \epsilon_{k,\beta}^{m,j}$\\ 
+$m_k^{N,b} = \frac{1}{N} \sum_{j=1}^N x_k^{b,j}$ & $\bar{m}_k^b = \mathbb{E}(\bar{x}_k^{b,j})$ \\
+$x_k^{i, j} = \lambda (x_k^{b, j} - m_k^{N,b}) + m_k^{N,b}$ & $\bar{x}_k^{i, j} = \lambda (\bar{x}_k^{b, j} - \bar{m}_k^b) + \bar{m}_k^b$\\
+$ C_k^{N,i} = \frac{1}{N-1} \sum_{j=1}^{N} (x_k^{i, j} - m_k^{N,b})(x_k^{i, j} - m_k^{N,b})^T$ & $\bar{C}_k^i = \mathbb{E}((\bar{x}_k^{i,j} - \bar{m}_k^b)(\bar{x}_k^{i,j} - \bar{m}_k^b)^T)$\\
+$C_k^{N,\ell} = \rho_\infty \circ C_k^{N,i}$ & $\bar{C}_k^{\ell} = \rho_\infty \circ \bar{C}_k^{i}$\\
+$K(C_k^{N,\ell}) = C_k^{N,\ell} H^T (H C_k^{N,\ell} H^T + R)^{-1}$ & $K(\bar{C}_k^{\ell}) = \bar{C}_k^{\ell} H^T (H \bar{C}_k^\ell H^T + R)^{-1}$\\
+$x_k^{a, j} = x_k^{i, j} + K(C_k^{N,\ell}) (\ytrue{k} + \epsilon_k^{o,j} - H x_k^{i, j})$ & $\bar{x}_k^{a, j} = \bar{x}_k^{i, j} + K(\bar{C}_k^{\ell}) (\ytrue{k} + \epsilon_k^{o,j} - H \bar{x}_k^{i, j})$\\
+\hline
+\end{tabular}
+\caption{EnKF algorithms using empirical moments (\Cref{alg:enkf} with $\rho_r = \rho_\infty$) and theoretical moments (from independent substitute particles).}
+\label{tab:empirical_vs_theoretical}
+\end{table}
+The first column of  \Cref{tab:empirical_vs_theoretical} corresponds to the equations from \Cref{alg:enkf}, which are compared with those in the second column characterizing the aforementioned substitute particles. Contrary to the EnKF samples, which depend on the empirical moments $ m_k^{N,b}(\theta,\lambda)$ and $ C_k^{N,i}(\theta,\lambda)$, substitute particles  require the exact computation of first and second order moments. More precisely,
+$$
+ \bar{m}_k^b = \bar{m}_k^b(\theta,\lambda) = \mathbb{E}(\bar{x}_k^{b,j}),
+\quad
+\bar{C}_k^i  =
+\bar{C}_k^i(\theta,\lambda) = \mathbb{E}((\bar{x}_k^{i,j} - \bar{m}_k^b)(\bar{x}_k^{i,j} - \bar{m}_k^b)^T),
+$$
+where the expectations are computed recursively from the previous random noises \break $\{ (\epsilon_{s,\beta}^{m,j})_{1 \leq s \leq k}, (\epsilon_s^{o,j})_{1 \leq s \leq k-1} \}$ and the initial substitute particles $\bar{x}_0^{a,j}$. Note that the observation sequence $\ytrue{1:T}$ is assumed to be deterministic, therefore it is not involved in the expectations.
+In addition, no localization is applied. Consequently, the localized and non-localized covariance matrices coincide, i.e $C_k^{N,\ell} = C_k^{N,i}$ and $\bar{C}_k^\ell = \bar{C}_k^i$.
+
+\Cref{tab:empirical_vs_theoretical} clearly shows that the EnKF samples in the left column are dependent, since the covariance matrix $C_k^{N,i}$ is computed from the entire ensemble $(x_k^{i,j})_{1 \leq j \leq N}$, unlike the substitute particles in the right column. The following quantity measures the difference between the EnKF samples and substitute particles, 
+\begin{equation}
+    \label{eq:variable_difference}
+    \Delta_k^{N,p,\bullet} = \left(\frac{1}{N} \sum_{k=1}^N ||x_k^{\bullet,j} - \bar{x}_k^{\bullet,j}||^p\right)^{1/p}
+\end{equation}
+$\forall k \in \llbracket 1, T \rrbracket$ and $\forall p \geq 1$, where $\bullet \in \{b, i, a \}$. The following proposition, proven in \cref{app:variable_difference_proof}, suggests that this difference almost surely converges to 0 when $N \to \infty$ for each $\bullet \in \{b,i,a\}$.
+\begin{proposition}
+     If \Cref{ass:linearssm} holds, then $\forall k \in \llbracket1,T\rrbracket$ and $\forall p \geq 1$, $\Delta_k^{N,p,\bullet} \xrightarrow[N \rightarrow \infty]{a.s.} 0$.
+    \label{prop:variable_difference}
+\end{proposition}
+\cref{prop:variable_difference} indicates that the EnKF samples behave like the substitute particles when $N \to \infty$. In particular, it supports the following theorem proven in \cref{app:thm1_proof} stating that the first and second-order moments of EnKF samples converge to those of substitute particles.
+\begin{theorem}
+    \label{thm:moments_convergence}
+    If \Cref{ass:linearssm} holds, then for any $(\theta, \lambda) \in \Theta \times \R_{+}^*$ and any $k \in \llbracket1,T\rrbracket$,
+    $$ 
+    m_k^{N,b}(\theta,\lambda) \xrightarrow[N \rightarrow \infty]{a.s.} \bar{m}_k^b(\theta,\lambda) \quad \text{ and } \quad C_k^{N,i}(\theta,\lambda) \xrightarrow[N \rightarrow \infty]{a.s.} \bar{C}_k^i(\theta,\lambda).$$
+\end{theorem}
+This result extends the mean-field analysis of \cite{Legland2009} which considers $\lambda=1$ to the stochastic EnKF (\Cref{alg:enkf}) with a variable inflation parameter. Let us define,
+\begin{equation}
+    \mathcal{L}^{1:T}(\theta,\lambda) = \sum_{k=1}^{T} \log \mathcal{N}(\ytrue{k}; H \bar{m}_k^b(\theta,\lambda), H \bar{C}_k^\ell(\theta,\lambda) H^T + R),
+    \label{eq:lambda_likelihood}
+\end{equation}
+based on the first and second order moments $(\bar{m}_k^b(\theta,\lambda), \bar{C}_k^\ell(\theta,\lambda))$ defined in the second column of \cref{tab:empirical_vs_theoretical}, differing then from $\LN \thetalambda$ in \cref{eq:lambda_likelihood_N} which relies on the empirical moments $(m_k^{N,b}(\theta,\lambda), C_k^{N,\ell}(\theta,\lambda))$ reported in the first column of \cref{tab:empirical_vs_theoretical}. Note that $C_k^{N,\ell} = C_k^{N,i}$ and $\bar{C}_k^\ell = \bar{C}_k^i$ since we are working under \cref{ass:linearssm}. The following theorem gives the conditions under which $\LN \thetalambda$ converges to $\LL \thetalambda$ when $N \to \infty$.~\footnote{The numerical experiments in \cref{app:num_ln_convergence} give an approximation of the convergence rate of $\LN \thetalambda$ to $\LL \thetalambda$.}
+\begin{theorem}
+    \label{thm:Llimit}
+    If \cref{ass:linearssm} holds,    
+    then for any $(\theta, \lambda) \in \Theta \times \mathbb{R}_+^*$ where $\theta = (\alpha, \beta)$, 
+    \begin{equation}
+        \mathcal{L}_{N}^{1:T}(\theta, \lambda) \xrightarrow[N \rightarrow \infty]{a.s.} \mathcal{L}^{1:T}(\theta, \lambda).
+    \end{equation}
+\end{theorem}
+\begin{proof}
+The proof follows directly from the proof of Theorem~3.1 in \cite{Chen2022} using  \cref{thm:moments_convergence}.
+\end{proof}
+
+\subsection{Coupling effect between $\theta$ and $\lambda$ in the dynamics estimation}
+
+\label{subsec:identscalar}
+
+\cite[Chapter~13]{Hamilton1994} shows that, under suitable regularity conditions, the true parameter $\thetastar$ can be recovered by maximizing $\log p_\theta(\ytrue{1:T})$ when $T \to \infty$. Motivated by this result, we analyze the properties of the optimal solutions of $\frac{1}{T-1} \LL\thetalambda$ in the scalar case, i.e. $n=m=1$, when  $T \to \infty$, based on the ergodic theorem for Markov processes. We prove that the optimal model error parameter of $\frac{1}{T-1} \LL\thetalambda$ can differ fom $\beta^\ast$ due to the effect of the inflation parameter $\lambda$. 
+
+\begin{assumption} 
+\label{ass:identification_ass}
+Let $n=m=1$ with parameters $\theta=(\alpha,\beta) \in \Theta = (-1,1) \times (0,\infty)$, such that
+\[
+X_k = \alpha X_{k-1} + \epsilon_{k,\beta}^m, 
+\quad \epsilon_{k,\beta}^m \sim \mathcal{N}(0,\beta^2).
+\]
+Moreover, the system state $x_k$ is exactly observed, i.e. $Y_k = X_k$ ($H = 1$, $R=0$).\footnote{This is a degenerate SSM case since $R=0$, all densities in the analysis should be interpreted as singular measures.}
+\end{assumption}
+
+
+\cref{ass:identification_ass}
+leads to a \textit{First-Order Autoregressive Process AR(1)} involving the observation $Y_k$ such as,
+\begin{equation}
+    Y_k = \alpha Y_{k-1} + \epsilon_{k,\beta}^{m}, \quad \epsilon_{k,\beta}^{m} \sim \mathcal{N}(0,\beta^2).
+    \label{eq:ar1}
+\end{equation}
+The extended AR(1) process $(Y_k,Y_{k-1})_{k \geq 2}$ is also a Markov process. 
+Under \cref{ass:identification_ass}, we prove, in \cref{sec:ergodicity_proof}, using \cite[Theorem 17.1.7]{Meyn2012} the following convergence result,
+\begin{proposition}
+    If \cref{ass:identification_ass} holds, then for any initial distribution $ p_0 = \mathcal{N}(\mu_0,\sigma_0^2)$ with $\sigma_0^2 > 0$, 
+    \begin{equation}
+    \frac{1}{T-1} \sum_{k=2}^T Y_k^2 \xrightarrow[T \to \infty]{a.s.} \frac{\beta^2}{1-\alpha^2}, \quad \frac{1}{T-1} \sum_{k=2}^T Y_k Y_{k-1} \xrightarrow[T \to \infty]{a.s.} \frac{\alpha \beta^2}{1-\alpha^2}. 
+    \end{equation}
+    \label{prop:arlimit}
+\end{proposition}
+In the following, we rewrite the asymptotic objective in \cref{eq:lambda_likelihood},
+\begin{equation}
+    \LL\thetalambda =  \sum_{k=1}^{T} \log \mathcal{N}(\mathbf{Y_k}; H \bar{m}_k^b(\theta,\lambda), H \bar{C}_k^\ell(\theta,\lambda) H^T + R),
+    \label{eq:random_y_k}
+\end{equation}
+by replacing the realization $\ytrue{k}$ with its original random variable  $\mathbf{Y_k}$. This allows us to study the asymptotic behavior of $\LL\thetalambda$ when $T \to \infty$.
+Using \cref{prop:arlimit}, we establish the following limit (see \cref{app:devLinf}) for any $\theta \in \Theta$ and $\lambda > 0$,
+\begin{equation}
+    \frac{1}{T-1} \LL\thetalambda \xrightarrow[T \to \infty]{a.s.} \mathcal{L}^{\infty}(\theta,\lambda),
+    \label{eq:ergodic_convergence}
+\end{equation}
+where
+\begin{equation}
+    \mathcal{L}^{\infty}(\theta,\lambda) \coloneqq - \frac{1}{2} \log(2 \pi \lambda^2 \beta^2)  - \frac{1}{2 \lambda^2 \beta^2} \frac{(\beta^*)^2}{1 - (\alpha^*)^2} + \frac{\alpha}{\lambda^2 \beta^2} \frac{\alpha^* (\beta^*)^2}{1 - (\alpha^*)^2} - \frac{\alpha^2}{2\lambda^2 \beta^2} \frac{(\beta^*)^2}{1 - (\alpha^*)^2}.
+    \label{eq:l_infinity}
+\end{equation}
+
+Note that there is a multiplicative coupling between $\lambda$ and $\beta$ in $\mathcal{L}^{\infty}(\theta,\lambda)$. As a consequence, the optimal solution of $\mathcal{L}^{\infty}(\theta,\lambda)$ is not unique, but we have the following identification result in terms of conditional probability distributions.
+\begin{theorem}
+\label{thm:asympoptim} If \cref{ass:identification_ass} holds,
+    the loss $\mathcal{L}^{\infty}(\theta,\lambda)$  for any $(\theta,\lambda) \in \Theta \times \R_+^* $ admits global maxima $(\hat{\alpha},\hat{\beta},\hlambda)$ which satisfy $\hat{\alpha} = \alpha^*$ and $\hlambda \hat{\beta} = \beta^*$. Furthermore, if $q_0^a(x_0) = p(x_0) \sim \mathcal{N}(\mu_0,\sigma_0^2)$ where $q_0^a(x_0)$ is the probability density function of $\bar{x}_0^a$,  
+    then $\forall (x_k,y_{1:k}) \in \R \times \R^k$ and $k \geq 2$,
+    \begin{equation*}
+        \label{prop:dist_reco} q_{\htheta,\hlambda}^i(x_k|y_{1:k-1}) =   p_{\thetastar}(x_k|y_{1:k-1}), \quad         q_{\htheta,\hlambda}^a(x_k|y_{1:k}) = p_{\thetastar}(x_k|y_{1:k}), 
+    \end{equation*}
+    where $q_{\htheta,\hlambda}^i(.|.)$ (resp. $q_{\htheta,\hlambda}^a(.|.)$) is the conditional probability of the independent substitute particles $\bar{x}_k^{i,j}$ (resp. $\bar{x}_k^{a,j}$) described in \Cref{tab:empirical_vs_theoretical}.
+\end{theorem}
+The proof is given in \cref{app:proofasympoptim}. Note that \cref{thm:asympoptim} holds for $k \geq 2$. Indeed, when $k = 1$, we show in \cref{app:proofasympoptim} that the equality $q_{\htheta,\hlambda}^i(x_1) = p_{\thetastar}(x_1)$ is not necessarily true. Following \cref{app:proofasympoptim}, we have 
+$
+q_{\htheta,\hlambda}^i(x_1) \sim \mathcal{N}(x_1;\hat{\alpha} \mu_0, \hlambda^2 \hat{\alpha}^2 \sigma_0^2+ \hlambda^2 \hat{\beta^2})$
+and 
+$
+p_{\thetastar}(x_1) \sim \mathcal{N}(x_1; \alphastar \mu_0, (\alphastar)^2 \sigma_0^2 + (\betastar)^2).
+$
+If $\hat{\alpha} = \alpha^*$ and $\hlambda \hat{\beta} = \beta^*$, then the first-order moments coincide but the variances may not be the same as $\hlambda^2 \hat{\alpha}^2$ may differ from $(\alphastar)^2$. We provide a bound for the variance error in the following,
+\begin{align*}
+    |\hlambda^2 \hat{\alpha}^2 \sigma_0^2+ \hlambda^2 \hat{\beta^2} - (\alphastar)^2 \sigma_0^2 - (\betastar)^2| \leq |\hlambda^2 \hat{\alpha}^2 - (\alphastar)^2| \sigma_0^2 + |\hlambda^2 \hat{\beta^2} - (\betastar)^2|.
+\end{align*}
+Firstly, if we completely recover the true parameters, i.e. $\hat{\alpha} = \alpha^*$ and $\hlambda \hat{\beta} = \beta^*$, the bound is $|(\hlambda^2  - 1) (\alphastar)^2| \sigma_0^2$. In addition, if $\hlambda = 1$, then the covariances coincide and $q_{\htheta,\hlambda}^i(x_1) = p_{\thetastar}(x_1)$. Secondly, if the initial variance $\sigma_0^2$ is relatively small, then the bound is dominated by $|\hlambda^2 \hat{\beta^2} - (\betastar)^2|$ and the variance error may be close to zero if we reach the optimal solutions.
+
+We conclude that the forecast distribution error at $k=1$, originated from the fact that $\hat{\lambda} \hat{\alpha}$ differs from $\alpha^\ast$, can be controlled by the analysis uncertainty represented by $\sigma_0$. This term vanishes for $k \geq 2$, which explains why the distribution errors are zero for $k \geq 2$.
+
+
+
+\section{Numerical Results}
+
+\label{sec:numerical}
+
+In \cref{sec:SSMs}, we specify the linear and non linear SSMs used throughout our numerical experiments. \Cref{sec:small_ensemble} compares our approach with two alternatives in small ensemble regime ($N \ll n$). \Cref{sec:infinite_ensemble} focuses on a one-dimensional Linear-Gaussian SSM to validate and complement the theoretical results presented in \cref{subsec:identscalar} for finite but large values of $N$ and $T$.~\footnote{Our implementation is based on Pytorch \cite{Paszke2019} [to be released].}
+
+\subsection{Linear and non-linear settings for SSM}
+
+\label{sec:SSMs}
+
+In this section, we describe different SSM models to evaluate the performance of our proposed approach.
+
+\subsubsection{Linear-Gaussian SSM [80D-LG]}
+
+\label{sec:linear_gaussian}
+
+Following \cite{Chen2022}, we consider the Linear-Gaussian model where
+\begin{equation}
+M_{\alpha} = 
+\begin{pmatrix}
+    \alpha_1 & \alpha_2 & \phantom{0} & 0 \\
+    \alpha_3 & \alpha_1 &  \ddots  & \phantom{0} \\
+    \phantom{0} & \ddots & \ddots & \alpha_2 \\
+    0 & \phantom{0} &  \alpha_3 & \alpha_1
+\end{pmatrix}
+, \quad [Q_{\beta}]_{i,j} = \beta_1 \exp(- \beta_2|i-j|) , 
+\label{eq:linear_model}
+\end{equation}
+with $\alpha = (\alpha_1,\alpha_2,\alpha_3) \in \R^3$ and $\beta = (\beta_1,\beta_2) \in (\R_+^*)^2$. We use $z \mapsto \log (1 + e^z)$ to ensure $\beta$ is positive (see \cref{sec:beta_param} for further details). In this SSM, we set $\alpha^* = (0.3, 0.6,0.1)$ and $\beta^* = (0.5,1)$ and $p_0(x_0) \sim \mathcal{N}(0,I_n)$. We also assume that the observation operator $H$ and error $R$ are both identity matrices, i.e. $H = R = I_n$. Finally we set the size of the Linear-Gaussian system to $n = 80$ and the initial parameters in \cref{alg:inflated_adenkf} to $\alpha_0 = (0,0,0)$, $\beta_0 = (1,1)$ and $\lambda_0 = 1$.
+
+\subsubsection{Linear-Gaussian SSM for one-dimensional systems [1D-LG]}
+
+\label{sec:1d_lg}
+
+To match the conditions of \cref{ass:identification_ass} (H=1 and R = 0), we consider a 1D system where $n=m=1$,
+\begin{equation}
+    X_k = \alpha X_{k-1} + \epsilon_{k,\beta}^m, \; \epsilon_{k,\beta}^m \sim \mathcal{N}(0,\beta^2), \quad
+    Y_k =  X_k,
+    \label{eq:1D_system}
+\end{equation}
+with $\alpha \in  (-1, 1)$ and $\beta \in \R_+^*$. In this SSM, we set $(\alphastar,\betastar) = (0.3,0.5)$ and $p_0(x_0) \sim \mathcal{N}(0,10^{-4})$. The initial values of the parameters are given by $(\alpha_0$, $\beta_0$, $\lambda_0) = (0,1,1)$.
+
+\subsubsection{Lorenz 96 [L96]}
+
+\label{sec:lorenz_def}
+
+We consider the Lorenz 96 model \cite{Lorenz1996} to study the behavior of our approach in non-linear and chaotic dynamical systems. The forecast operator $M_{\alpha}$ in the SSM in \cref{sec:SSM} is obtained by integrating the following flow rate\footnote{We integrate $m_{\alpha}$ using a fourth-order Runge-Kutta (RK4) method with step size $\Delta_s = 0.01$ with adjoint methods.},
+\begin{align}
+    m_{\alpha}^{(i)}(x) &= [1, x^{(i-2)}, x^{(i-1)}, x^{(i)}, x^{(i+1)}, x^{(i+2)},\notag \\
+    &(x^{(i-2)})^2, (x^{(i-1)})^2, (x^{(i)})^2, (x^{(i+1)})^2, (x^{(i+2)})^2, \\
+    &x^{(i-2)}x^{(i-1)}, x^{(i-1)}x^{(i)}, x^{(i)}x^{(i+1)}, x^{(i+1)}x^{(i+2)},\notag \\
+    &x^{(i-2)}x^{(i)}, x^{(i-1)}x^{(i+1)}, x^{(i)}x^{(i+2)}]^T \alpha, \notag
+    \label{eq:lorenz96}
+\end{align}
+where  $0 \leq i \leq n - 1$ and $\alpha \in \mathbb{R}^{18}$. We set $n=40$ and the model error is a diagonal matrix $Q_\beta = \mbox{diag}(\beta)$ where $\beta  \in (\R_+)^n$ is ensured to be positive (see \cref{sec:beta_param}). In addition, we set the true parameters to $\alpha_0^* = 8$, $\alpha_3^* = -1$, $\alpha_{11}^* = -1$, $\alpha_{16}^* = 1$ and zero elsewhere, and $\betastar = 0$ as in \cite{Chen2022}. As in \cref{sec:linear_gaussian}, we set $H = R = I_n$ and the initial distribution is Gaussian, i.e. $p_0(x_0) \sim \mathcal{N}(0,I_n)$. Since the dynamical system is chaotic, the initial state $\xtrue{0}$ is obtained after a burn-in step from a realization of $p_0(x_0)$.
+Finally the initial parameters are set to $\alpha_0 = (0,\dots,0)$, $\beta_0 = (1,\cdots,1)$ and $\lambda_0=1$.
+
+\subsection{Performance improvement in the small ensemble regime}
+
+\label{sec:small_ensemble}
+
+We study in small ensemble regime (i.e. $N \ll n$), the performance of AD-EnKF with adaptive inflation compared to the AD-EnKF with hand-tuned inflation in terms of their state-estimation accuracies and computational time.
+
+\subsubsection{Setup of experiments}
+
+Across all experiments, we choose $N=10$ to ensure $N \ll n$, which makes localization necessary. Indeed, \cite{Bocquet2011} shows that for $N \leq 15$, EnKF-type filters such as ETKF-N \cite{Bocquet2011} or ETKF \cite{Hunt2007}, when used without localization, diverge for [L96].
+
+To evaluate state estimation accuracies, 
+we generate a joint test sequence of states and observations
+$(\mathbf{x}_{1:\Ttest}^{\text{test}},\mathbf{y}_{1:\Ttest}^{\text{test}})$ using the SSM with $\thetastar$ independently from the training sequence of observations $\ytrue{1:T}$,
+and then evaluate 
+the quality of the learned filter by evaluating the estimation of $\xtrue{k}^{\text{test}}$ via the first-order moments of $q_{\htheta,\hlambda}^N(x_k | \ytrue{1:k-1}^{\text{test}})$ and
+$q_{\htheta,\hlambda}^N(x_k | \ytrue{1:k}^{\text{test}})$ with
+\begin{equation}
+    \mbox{RMSE}_{\text{test}}^{\bullet} = \sqrt{ \frac{1}{nT_{\text{test}}} \sum_{k=1}^{T_{\text{test}}} ||\mathbf{x}_k^{\text{test}}  - \frac{1}{N} \sum_{j=1}^{N} x_k^{\bullet, j} (\htheta,\hlambda)||^2 },  \quad \bullet \in \{ i, a\},
+    \label{eq:rmses_N}
+\end{equation}
+where $x_k^{\bullet, 1:N} (\htheta,\hlambda)$ is computed using \cref{alg:enkf} with $\mathbf{y}_{1:\Ttest}^{\text{test}}$. Note that the test sequence length $T_{\text{test}} = 3000$ is chosen to be 10 times larger than the training sequence length $T=300$, allowing us to evaluate the generalized performance in future times. In this paper, we evaluate $\mbox{RMSE}_{\text{test}}^{\bullet}$ over a range of localization radii centered around $r=5$, i.e. $r \in \{1, 3 , 5 , 7, 9\}$, as $r=5$ is the value used in \cite{Chen2022}.
+ 
+As \Cref{alg:enkf} is stochastic, the gradients computed can vary across each training. To measure this variability, we compute $\mbox{RMSE}_{\text{test}}^{\bullet}$  over 10 independent runs for each value of the localization radius $r$. Each run takes the same training sequence $\ytrue{1:T}$ to compute $(\htheta,\hlambda)$ from
+ an independent realization of the noises and initial particles in \cref{alg:enkf}.
+Then we report the mean and standard deviation of $\mbox{RMSE}_{\text{test}}^{\bullet}$ across these 10 optimal parameters for each value of $r$
+ using the same test sequence and different realizations of \cref{alg:enkf} as for the training phase.
+
+We describe how $(\htheta,\hlambda)$ is obtained using the truncated gradient algorithm \break \cref{alg:inflated_adenkf} (for computational efficiency) across the following approaches:
+\begin{itemize}
+    \item \textit{No inflation:}  
+     The inflation parameter in \cref{alg:enkf} is fixed to $\lambda_0 = \hlambda = 1$, hence no inflation is applied.  Thus the estimated parameters used in \cref{eq:rmses_N}
+    are $(\htheta,1)$ where $\htheta$ is the last-epoch output obtained by maximizing $\LN (\theta,1)$ with respect to $\theta$ only.
+    \item \textit{Grid search over inflation:} For each fixed $\lambda_0  \in \{0.8, 0.9, 1., 1.1, 1.2\}$, we maximize $\LN (\theta,\lambda_0)$ with respect to $\theta$ and evaluate $\mbox{RMSE}^{\bullet}(\theta,\lambda_0)$ defined in \cref{eq:rmses_N_train} using the last-epoch $\theta$ and the training sequence $\ytrue{1:T}$. We select the pair $(\htheta,\hlambda)$ which yields the lowest $\mbox{RMSE}^{\bullet}$.
+    \item \textit{Adaptive inflation:} $(\htheta,\hlambda)$ is the last-epoch solution obtained by maximizing $\LN (\theta,\lambda)$ where the initial inflation parameter is $\lambda_0= 1$.
+    \item \textit{$\thetastar$-Kalman Filter}: for the Linear Gaussian setting [80D-LG], we use the Kalman Filter (KF) to compute exactly $p_{\thetastar}(\forecasttrue)$ (resp. $p_{\thetastar}(\analysistrue)$), and 
+     then use their first order moments to evaluate $\mbox{RMSE}_{\text{test}}^{\bullet}$ instead of using $x_k^{\bullet, 1:N} (\htheta,\hlambda)$.
+\end{itemize}
+
+\subsubsection{Results on [80D-LG] and [L96]}
+In \cref{fig:small_ensemble/linear/rmse_loc_linear}, Adaptive inflation consistently achieves the lowest $\mbox{RMSE}_{\text{test}}^{\bullet}$, across all localization radii $r \in \{1, 3, 5, 7, 9\}$ in [80D-LG].
+Nevertheless, a significant gap remains with $\thetastar$-Kalman Filter, highlighting the limitations of the EnKF due to its limited ensemble size. We also observe that Adaptive inflation achieves higher $\LN (\htheta,\hlambda)$ for each $r \in \{1, 3, 5, 7, 9\}$ compared to No inflation and Grid search over inflation. These results suggest a strong link between maximizing $\LN \thetalambda$ and minimizing $\mbox{RMSE}_{\text{test}}^{\bullet}$, even if the localization also plays a crucial role. Similarly, in \cref{fig:small_ensemble/non_linear/rmse_loc_non_linear}, Adaptive inflation also reduces the $\mbox{RMSE}_{\text{test}}^{\bullet}$ in [L96] compared to No inflation.
+
+We note that the inflation parameter yielding the lowest $\mbox{RMSE}_{\text{test}}^{\bullet}$ across the different localization radii in Grid search over inflation is generally $\lambda=1.2$ in [80D-LG]. However, Adaptive inflation, which achieves a lower $\mbox{RMSE}_{\text{test}}^{\bullet}$, identifies an  inflation parameter that typically exceeds $\lambda=1.2$ (see \cref{tab:lambda_1D}). Extending the grid to include larger $\lambda$ values in [80D-LG] results in similar $\mbox{RMSE}_{\text{test}}^{\bullet}$ for Grid search over inflation compared to Adaptive inflation, but this further increases its computational time. On the other side, for [L96], Adaptive inflation yields an optimal inflation parameter around $1.2$. Because this value lies within the grid, Grid search over inflation is able to achieve comparable performance.
+
+In terms of computational time, \cref{tab:running_time_loc} shows that Adaptive inflation is five times faster than Grid search over inflation to reach similar or better $\mbox{RMSE}_{\text{test}}^{\bullet}$ in both [80D-LG] and [L96]. For Grid search over inflation, the computational time scales linearly with the grid size. On the other hand, Adaptive inflation has a speed comparable to No inflation while achieving a notably lower $\mbox{RMSE}_{\text{test}}^{\bullet}$. These highlight the practical benefits of learning inflation for data-driven state estimation. 
+\begin{figure}[]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figs/rmse_loc/linear/rmse_i_variance_kf.png}     
+        \label{fig:rmse_i}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figs/rmse_loc/linear/rmse_a_variance_kf.png}
+        \label{fig:rmse_a}
+    \end{subfigure}
+    \caption{Average $\mbox{RMSE}_{\text{test}}^i$ (left) and $\mbox{RMSE}_{\text{test}}^a$ (right)  computed for the three approaches in [80D-LG] as a function of the localization radius $r \in \{ 1, 3, 5, 7 , 9\}$.
+    The shaded area corresponds to $\pm$ standard deviation over ten repeated runs. Black dashed lines represent $\mbox{RMSE}_{\text{test}}^\bullet$ computed using the $\thetastar$-Kalman Filter.}
+    \label{fig:small_ensemble/linear/rmse_loc_linear} 
+\end{figure}
+
+
+\begin{figure}[]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figs/rmse_loc/non_linear/rmse_i_variance.png}
+        \label{fig:rmse_i}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figs/rmse_loc/non_linear/rmse_a_variance.png}
+        \label{fig:rmse_a}
+    \end{subfigure}
+    \caption{Same as \cref{fig:small_ensemble/linear/rmse_loc_linear}, with results shown for [L96].}
+    \label{fig:small_ensemble/non_linear/rmse_loc_non_linear}
+\end{figure}
+
+\begin{table}[htbp]
+\footnotesize
+\caption{Mean and standard deviation of experiment running times for results in \cref{fig:small_ensemble/linear/rmse_loc_linear} [80D-LG] and \cref{fig:small_ensemble/non_linear/rmse_loc_non_linear} [L96], computed across ten repeated runs.}\label{tab:running_time_loc}
+\begin{center}
+  \begin{tabular}{|c|c|c|c|c|} \hline
+    & \multicolumn{2}{|c|}{\bf 80D-LG} & \multicolumn{2}{|c|}{\bf L96}\\ \hline
+    & \bf Mean & \bf Std. Dev. & \bf Mean & \bf Std. Dev. \\ \hline
+    No inflation & 2175s & 3s & 11533s & 5s\\
+    Grid search over inflation & 11416s & 10s & 57080s & 66s\\
+    Adaptive inflation & 2151s & 4s & 11238s & 6s\\ \hline
+  \end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Coupling effect in asymptotic regimes for the [1D-LG] system}
+
+\label{sec:infinite_ensemble}
+
+We investigate whether the optimal solutions of $\LL \thetalambda$  exhibit similar properties as those of $\mathcal{L}^{\infty}(\theta,\lambda)$ in \cref{thm:asympoptim} as $T$ grows under the setting of [1D-LG]. We further study whether the coupling effect between $\beta$ and $\lambda$ persists in $\LL_N(\theta,\lambda)$ for large $N$ as $T$ grows. This extends our understanding of the mean-field convergence of $\LN \thetalambda$ to $\LL \thetalambda$ to the case with degenerate covariance $R$.
+
+
+\subsubsection{Setup of the experiment}
+
+To approach the ergodic regime, we progressively increase the time window length, i.e. $T \in \{200, 2000, 20000\}$. We maximize $\LL \thetalambda$ (resp. $\LN \thetalambda$ when $N= 1000$) without the truncated gradient using the \textit{LBFGS} algorithm \cite{Liu1989} to improve the solution precision. 
+We denote by $(\hat{\alpha}, \hat{\beta},\hlambda)$ (resp. $(\hat{\alpha}^N,\hat{\beta}^N,\hat{\lambda}^N)$) the last iteration of LBFGS and set $q_a(x_0)=p_0(x_0)$ to be consistent with \cref{thm:asympoptim}.
+
+Since $q_a(x_0)$ is Gaussian, we show in \cref{sec:l_theta_lambda_computation} that, $\forall k \geq 1$, $q_{\htheta,\hlambda}^i(x_k|\ytrue{1:k-1})$ (resp. $q_{\htheta,\hlambda}^a(x_k|\ytrue{1:k})$) is also Gaussian. We denote its first and second order moments by $(\bar{m}_k^i,\bar{C}_k^i)$ (resp. $(\bar{m}_k^a,\bar{C}_k^a)$) \footnote{
+We compute $\LL \thetalambda$ by recursively propagating $(\bar{m}_k^a(\theta,\lambda),\bar{C}_k^a(\theta,\lambda))$ to $(\bar{m}_{k+1}^i(\theta,\lambda),\bar{C}_{k+1}^i(\theta,\lambda))$ and $(\bar{m}_{k+1}^i(\theta,\lambda),\bar{C}_{k+1}^i(\theta,\lambda))$ to $(\bar{m}_{k+1}^a(\theta,\lambda),\bar{C}_{k+1}^a(\theta,\lambda))$ as detailed in \cref{sec:l_theta_lambda_computation}.
+} . Likewise, the true conditional distribution $p_{\thetastar}(x_k|\ytrue{1:k-1})$ (resp. \break $p_{\thetastar}(x_k|\ytrue{1:k})$) is also Gaussian \cite{Carrassi2018, Legland2009} with first and second order moments $(\mu_k^b,\Sigma_k^b)$ (resp. $(\mu_k^a,\Sigma_k^a)$) obtained using the KF \cite{Asch2016,Carrassi2018}. Since $H=1$ and $R=0$, as in \cref{app:proofasympoptim}, the Gaussians are degenerate and $q_{\htheta,\hlambda}^a(x_k|\ytrue{1:k})$ = $p_{\thetastar}(x_k|\ytrue{1:k}) = \delta_{\ytrue{k}}$. In order to evaluate the distance between $q_{\htheta,\hlambda}^i(x_k|\ytrue{1:k-1})$ and $p_{\thetastar}(x_k|\ytrue{1:k-1})$, we introduce the following quantities which measure the distance between their first and second order moments,
+\begin{equation}
+    \delta^b = \frac{1}{\bar{\mu}^b} \sqrt{\frac{1}{(T-1)}\sum_{k=2}^T |\bar{m}_k^i - \mu_k^b|^2},
+    \quad \phi^b = \frac{1}{\bar{\Sigma}^b} \sqrt{\frac{1}{(T-1)}\sum_{k=2}^T |\bar{C}_k^i - \Sigma_k^b|^2},
+    \label{eq:moments_diff}
+\end{equation}
+where $\bar{\mu}^b = \frac{1}{T-1} \sum_{k=2}^T |\mu_k^b|$ and $\bar{\Sigma}^b = \frac{1}{T-1} \sum_{k=2}^T \Sigma_k^b$.
+
+\subsubsection{Results on [1D-LG]}
+
+In \cref{tab:scalar_linear_Gaussian_dist}, we observe that, $\delta^b$ and $\phi^b$ decrease as $T$ increases, numerically supporting that $q_{\htheta,\hlambda}^i(x_k|\ytrue{1:k-1})$ coincide with $p_{\thetastar}(x_k|\ytrue{1:k-1})$ as $T \to \infty$.
+Although $\hat{\beta}$ does not generally converge to $\betastar$ as T increases, \cref{tab:scalar_linear_Gaussian_dist} shows that $\hat{\alpha}$ and $\hlambda \hat{\beta}$, rather than $\hat{\beta}$ itself, converge to $\alphastar$ and $\betastar$, respectively. These observations complement the result in \cref{thm:asympoptim} where the optimal parameters $(\alpha_{\infty},\beta_{\infty},\lambda_{\infty})$ of $\mathcal{L}^{\infty} \thetalambda$ verifies $\alpha_{\infty} = \alphastar$ and $\lambda_{\infty} \beta_{\infty} = \betastar$. Likewise, we observe similar behavior for $(\hat{\alpha}^N,\hat{\beta}^N,\hat{\lambda}^N)$, indicating that the optimal parameters of $\LN \thetalambda$, for large and finite values of $T$ and $N$, exhibit the same asymptotic properties as those of $\mathcal{L}^{\infty} \thetalambda$. Finally we numerically observe that, depending on the initial parameters, $(\hat{\beta},\hlambda)$ (resp. $(\hat{\beta}^N,\hat{\lambda}^N)$) may converge to values different from those of \cref{tab:scalar_linear_Gaussian_dist}. However their product $\hlambda \hat{\beta}$ (resp. ($\hat{\lambda}^N\hat{\beta}^N$) consistently converges to $\betastar$, in agreement with the condition satisfied by the optimal solutions of $\mathcal{L}^{\infty} \thetalambda$ in \cref{thm:asympoptim}.
+
+
+\begin{table}[htbp]
+    \footnotesize
+    \caption{Mean and standard deviation of $\delta^b$, $\phi^b$, $\hat{\lambda}$, $\hat{\beta}$, $\hat{\lambda}^N$, $\hat{\beta}^N$ and relative difference of $\alpha^*$ with $\hat{\alpha}$ (resp. $\hat{\alpha}^N$) and $\beta^*$ with $\hat{\lambda} \hat{\beta}$ (resp. $\hat{\lambda}^N \hat{\beta}^N$) and across $T \in \{200, 2000, 20000\}$.    
+    }
+    \label{tab:scalar_linear_Gaussian_dist}
+    \begin{center}
+      \begin{tabular}{|c|c|c|c|} \hline
+        & T = 200 & T = 2000 & T = 20000\\ \hline
+        $\delta^b$ & 0.2043  $\pm$ 0.1407 & 0.0765  $\pm$ 0.0701 & 0.0167  $\pm$ 0.0144\\
+        $\phi^b$ & 0.1017 $\pm$ 0.0848 & 0.0272 $\pm$ 0.0166 & 0.0081 $\pm$ 0.0054\\
+        $\frac{|\hat{\alpha} - \alphastar|}{|\alphastar|}$ &  0.1646 $\pm$  0.1138 & 0.0610 $\pm$  0.0557 & 0.0133$ \pm$  0.0015\\        $\frac{|\hat{\lambda}\hat{\beta} - \betastar|}{|\betastar|}$ &  0.0517 $\pm$ 0.0457 &  0.0136 $\pm$ 0.0083 & 0.0040 $\pm$ 0.0027\\
+        $\hat{\lambda}$ &  0.5929 $\pm$ 0.0361 &  0.5884 $\pm$ 0.0079 & 0.5898 $\pm$ 0.0024\\
+        $\hat{\beta}$ &  0.8508 $\pm$ 0.0066 &  0.8471 $\pm$ 0.0022 & 0.8476 $\pm$ 0.0007\\
+        \hline
+        \hline
+        $\frac{|\hat{\alpha}^N - \alphastar|}{|\alphastar|}$ &  0.4406 $\pm$ 0.1581 & 0.2334 $\pm$ 0.1116 & 0.1323 $\pm$ 0.0497\\
+        $\frac{|\hat{\lambda}^N\hat{\beta}^N - \betastar|}{|\betastar|}$ &  0.0659 $\pm$ 0.0590 &  0.0165 $\pm$ 0.0103 & 0.0067 $\pm$ 0.0032\\
+        $\hat{\lambda}^N$ &  0.5867 $\pm$ 0.0403 & 0.5735 $\pm$ 0.0146 & 0.5850 $\pm$ 0.0086\\
+        $\hat{\beta}^N$ &  0.8660 $\pm$ 0.0206 &  0.8706 $\pm$ 0.0158 & 0.8546 $\pm$ 0.0121\\
+      \hline
+      \end{tabular}
+    \end{center}
+\end{table}
+
+
+
+
+\section{Conclusion}
+
+
+In this paper, we extend the AD-EnKF framework by jointly estimating both the dynamics and the inflation parameter of the EnKF algorithm from a sequence of noisy observations. This is achieved by maximizing an objective function based on the log likelihood of the observations, which depends on samples generated by the EnKF. We study the limit of this objective function as the number of samples tends to infinity. In a particular regime where the observations time window is infinite, we show that the optimal solutions of the limit function allow to answer the state estimation problem. This result motivates maximizing the objective function when both the number of samples and the observation time window are finite and large. Numerical experiments validate and extend the theoretical results on the conditional probability distribution estimation and coupling effect, indicating the challenge to jointly estimate the dynamics and the inflation parameter under the AD-EnKF framework. Since our approach also learns the inflation parameter used in the EnKF to mitigate errors arising from a small number of samples, we also provide numerical results on the objective function in this particular regime. They show that the optimal parameters yield distributions whose first-order moments are better approximation of the states than the estimates of the AD-EnKF with hand-tuned inflation, while requiring significantly less computational time.
+
+
+\appendix
+
+\section{Prerequisites}
+\label{app:appendix_prerequisites}
+In this section, we introduce the notations, propositions and lemmas that are required to prove \cref{prop:variable_difference} and \cref{thm:moments_convergence}. From now on, we assume that $\bullet \in \{b,i,a\}$, $j \in \llbracket 1,N \rrbracket$, i.e. $1 \leq j \leq N$, $k \in  \llbracket 1 , T\rrbracket$ and $p \geq 1$. Let $\bar{\mu}_k^{\bullet}$ denote the probability distribution of $\bar{x}_k^{\bullet,j}$. The moments of $\bar{x}_k^{\bullet,j}$ are defined by $\bar{G}_k^{p,\bullet} \coloneqq (\mathbb{E}||\bar{x}_k^{\bullet,j}||^p)^{1/p}
+    = \Big (\int ||x||^p \, \bar{\mu}_k^{\bullet}(dx) \Big )^{1/p}.$ The moments of the perturbed residuals are defined as
+\begin{equation}
+    \bar{P}_k^{p} \coloneqq (\mathbb{E}||\ytrue{k} - H \bar{x}_k^{i,j} + \epsilon_k^{o,j} ||^p)^{1/p}.
+    \label{def:moment_pertres}
+\end{equation} 
+We also define its empirical version such as $\bar{P}_k^{N,p} \coloneqq (\frac{1}{N} \sum_{j=1}^N ||\ytrue{k} - H \bar{x}_k^{i,j} + \epsilon_k^{o,j}||^p)^{1/p}$. Finally, the empirical mean and covariance matrix of $\bar{x}_k^{\bullet,j}$ are defined respectively by
+\begin{equation}
+    \bar{m}_k^{N,\bullet} \coloneqq \frac{1}{N}\sum_{j=1}^N \bar{x}_k^{\bullet,j}, \quad
+    \bar{C}_k^{N,\bullet} \coloneqq
+    \frac{1}{N-1}\sum_{j=1}^N
+    (\bar{x}_k^{\bullet,j} - \bar{m}_k^{N,\bullet})
+    (\bar{x}_k^{\bullet,j} - \bar{m}_k^{N,\bullet})^{T}.
+\end{equation}
+We first extend the result of \cite[Proposition 2.3]{Legland2009} on the existence of moments of $\bar{x}_k^{\bullet,j}$, characterized by the equations in the right column of \cref{tab:empirical_vs_theoretical} which include an inflation step.
+\begin{proposition}
+    \label{prop:moment_any_order}
+    If \Cref{ass:linearssm} holds, then for any $k \geq 1$ and $p \geq 1$, the i.i.d random variables $\bar{x}_k^{\bullet,j}$ with $\bullet \in \{b,i,a\}$ have finite moments of order $p$.
+    \label{prop:moment}
+\end{proposition}
+The proof is given in \cref{sec:proof_propa1}. The two following lemmas describe important properties of the empirical covariance matrices.
+\begin{lemma}
+    Let $\bar{C}_k^{N,\bullet}$ and $C_k^{N,\bullet}$ be respectively the empirical covariance matrices of $\bar{x}_k^{\bullet,j}$ and $x_k^{\bullet,j}$ for $j \in \llbracket 1,N \rrbracket$ and $\bullet \in \{b,i,a\}$, then $$||\bar{C}_k^{N,\bullet} - C_k^{N,\bullet}|| \leq 2|\Delta_k^{N,2,\bullet}|^2 + 4 \bar{G}_k^{N,2,\bullet} \Delta_k^{N,2,\bullet}$$
+    where $\Delta_k^{N,2,\bullet}$ is defined in \cref{eq:variable_difference} and~ $\bar{G}_k^{N,2,\bullet} = (\frac{1}{N} \sum_{j=1}^N ||\bar{x}_k^{\bullet,j}||^2)^{1/2}$.
+    \label{prop:empirical_covariance_difference}
+\end{lemma}
+
+\begin{proof}
+    The proof proceeds along the same lines as the proof of \cite[Lemma 3.2]{Legland2009}.
+\end{proof}
+
+\begin{lemma}
+    Let $\bar{C}_k^{N,\bullet}$ and $\bar{C}_k^{\bullet}$ respectively be the empirical covariance matrix and the covariance matrix of $\bar{x}_k^{\bullet,j}$ for $j \in \llbracket 1,N \rrbracket$ and $\bullet \in \{b,i,a\}$, then
+    $$
+    ||\bar{C}_k^{N,\bullet} - \bar{C}_k^{\bullet}|| \xrightarrow[N \to \infty]{a.s.} 0.
+    $$
+    \label{prop:covariance_difference}
+\end{lemma}
+
+\begin{proof}
+    The proof proceeds along the same lines as the proof of \cite[Lemma 3.3]{Legland2009}.
+\end{proof}
+
+\begin{lemma}
+    \label{prop:residual_convergence}
+    If \Cref{ass:linearssm} holds, then for any $k \in \llbracket1,T\rrbracket$ and  $p \geq 1$,
+    \[
+        \bar{P}_k^{N,p} \xrightarrow[N \rightarrow \infty]{a.s.} \bar{P}_k^p.
+    \]
+\end{lemma}
+\begin{proof}
+    See \cref{sec:proof_lemmaa4}.
+\end{proof}
+
+\section{Proof of \Cref{prop:variable_difference}}
+
+\label{app:variable_difference_proof}
+The proof proceeds by induction. In \Cref{tab:empirical_vs_theoretical}, we assume that $\forall j \in \llbracket 1,N \rrbracket$, $x_0^{a,j} = \bar{x}_0^{a,j} \sim \mathcal{N}(\mu_0,\Sigma_0)$. Then, for any $p \geq 1$, both $x_0^{a,j}$ and $\bar{x}_0^{a,j}$ have finite moments of order $p$.
+From now on, we assume $ j \in \llbracket1,N\rrbracket$.
+It follows that 
+$\Delta_0^{N,p,a} = \Big ( \frac{1}{N}\sum_{j=1}^N ||x_0^{a,j} - \bar{x}_0^{a,j}||^p \Big )^{1/p} = 0$ for any $p\geq1$. Assume now that, for some $k \geq 1$,
+\begin{equation}
+    \label{eq:induction_k}
+    \Delta_{k-1}^{N,p,a} \xrightarrow[N \rightarrow \infty]{a.s.} 0 ,\quad \forall p \geq 1.
+\end{equation}
+We will show that this implies $\Delta_k^{N,p,b} \xrightarrow[N \to \infty]{\text{a.s.}} 0, \;
+\Delta_k^{N,p,i} \xrightarrow[N \to \infty]{\text{a.s.}} 0, \; \text{and} \;
+\Delta_k^{N,p,a} \xrightarrow[N \to \infty]{\text{a.s.}} 0, \forall p \geq 1$.
+From \Cref{tab:empirical_vs_theoretical}, $x_k^{b,j} - \bar{x}_k^{b,j} = M_{\alpha} (x_{k-1}^{a,j} - \bar{x}_{k-1}^{a,j})$, since the i.i.d. model error terms $(\epsilon_{k,\beta}^{m,j})_{j \in \llbracket 1 , N \rrbracket}$ are the same for both $(x_k^{b,j})_{j \in \llbracket 1 , N \rrbracket}$
+and $(\bar{x}_k^{b,j})_{j \in \llbracket 1 , N \rrbracket}$. Therefore, 
+$||x_k^{b,j} - \bar{x}_k^{b,j}||^p \leq ||M_{\alpha}||^p \, ||x_{k-1}^{a,j} - \bar{x}_{k-1}^{a,j}||^p,$
+and thus $\Big( \frac{1}{N}\sum_{j=1}^N ||x_k^{b,j} - \bar{x}_k^{b,j}||^p\Big)^{1/p} \leq ||M_{\alpha}|| \Big(\frac{1}{N}\sum_{j=1}^N ||x_{k-1}^{a,j} - \bar{x}_{k-1}^{a,j}||^p \Big )^{1/p},$ or equivalently, 
+%$\forall p \geq 1$, 
+$\Delta_k^{N,p,b} \leq ||M_{\alpha}||  \Delta_{k-1}^{N,p,a}$. By the hypothesis (\ref{eq:induction_k}), we obtain
+\begin{equation}
+    \label{eq:forecast_k}
+    \Delta_k^{N,p,b} \xrightarrow[N \rightarrow \infty]{a.s.} 0 ,\quad \forall p \geq 1.
+\end{equation}
+Likewise, from \Cref{tab:empirical_vs_theoretical}, $x_k^{i,j} 
+- \bar{x}_k^{i,j} = \lambda (x_k^{b,j} - \bar{x}_k^{b,j}) + (1-\lambda) (m_k^{N,b} - \bar{m}_k^b).$
+Taking norms and averaging, we obtain  
+$\Big (\frac{1}{N}\sum_{j=1}^N||x_k^{i,j} - \bar{x}_k^{i,j}||^p \Big )^{1/p} \leq \Big ( \frac{1}{N} \sum_{j=1}^N (|\lambda| ||x_k^{b,j} - \bar{x}_k^{b,j}|| + |1-\lambda| \, ||m_k^{N,b} - \bar{m}_k^b||)^p \Big )^{1/p}.$ The Minkowski inequality yields,
+\begin{equation}
+    \label{eq:inflated_difference}
+    \Delta_k^{N,p,i} \leq |\lambda| \Delta_k^{N,p,b} + |1-\lambda| \, ||m_k^{N,b} - \bar{m}_k^b||.
+\end{equation}
+We obtain that 
+\begin{align}
+    ||m_k^{N,b} - \bar{m}_k^b|| &= ||\frac{1}{N} \sum_{j=1}^N x_k^{b,j} - \int x \, \bar{\mu}_k^b(dx)|| \nonumber\\
+    &= ||\frac{1}{N} \sum_{j=1}^N x_k^{b,j} - \frac{1}{N} \sum_{j=1}^N \bar{x}_k^{b,j} + \frac{1}{N} \sum_{j=1}^N \bar{x}_k^{b,j} - \int x \, \bar{\mu}_k^b(dx)|| \nonumber\\
+    &\leq \Delta_k^{N,1,b} + ||\frac{1}{N} \sum_{j=1}^N \bar{x}_k^{b,j} - \int x \, \bar{\mu}_k^b(dx)||.
+    \label{ineq:meanconv}
+\end{align}
+The first term satisfies $\Delta_k^{N,1,b} \xrightarrow{a.s.} 0$ by (\ref{eq:forecast_k}) with $p=1$. The second term converges almost surely to zero by the law of large numbers, since the substitute particles $(\bar{x}_k^{b,j})_{j \in \llbracket1,N\rrbracket}$ are i.i.d. with finite first order moment, i.e. $\bar{G}_k^{1,b} < \infty$ according to \Cref{prop:moment_any_order}. Therefore, $||m_k^{N,b} - \bar{m}_k^b|| \xrightarrow[N \to \infty]{a.s.} 0$. Using this result together with~(\ref{eq:forecast_k}), 
+from inequality~(\ref{eq:inflated_difference}), we obtain that
+\begin{equation}
+    \label{eq:inflated_k}
+    \Delta_k^{N,p,i} \xrightarrow[N \rightarrow \infty]{a.s.} 0 ,\quad \forall p \geq 1.
+\end{equation}
+Finally, for the analysis step, adapting Lemma 4.1 in \cite{Legland2009} for the inflated EnKF samples and substitute particles, we have
+\begin{equation*}
+    ||x_k^{a,j} - \bar{x}_k^{a,j}|| \leq A_k( ||x_k^{i,j} - \bar{x}_k^{i,j}|| +  ||C_k^{N,i} - \bar{C}_k^i|| \, ||x_k^{i,j} - \bar{x}_k^{i,j}|| + ||C_k^{N,i} - \bar{C}_k^i|| \, ||\ytrue{k} - H \bar{x}_k^{i,j} + \epsilon_k^{o,j}||),
+\end{equation*}
+where 
+\begin{equation}
+\label{bound:ak}
+A_k \coloneqq ||I - K(\bar{C}_k^i)H|| \max \Big (1, \frac{||H||}{\lambda_{min}(R)}, \frac{||H||^2}{\lambda_{min}(R)} \Big ) < \infty.
+\end{equation}
+By averaging and applying the Minkowski inequality, we obtain,
+\begin{equation}
+    \label{eq:analysis_difference}
+    \Delta_k^{N,p,a} \leq A_k (\Delta_k^{N,p,i} + ||C_k^{N,i} - \bar{C}_k^i|| \, \Delta_k^{N,p,i} + ||C_k^{N,i} - \bar{C}_k^i|| \, \bar{P}_k^{N,p}).
+\end{equation}
+In addition, $||C_k^{N,i} - \bar{C}_k^i|| = ||C_k^{N,i} - \bar{C}_k^{N,i} + \bar{C}_k^{N,i} - \bar{C}_k^i|| \leq ||C_k^{N,i} - \bar{C}_k^{N,i} || + ||\bar{C}_k^{N,i} - \bar{C}_k^i||.$
+Using \Cref{prop:empirical_covariance_difference}, we have
+\begin{equation}
+    ||C_k^{N,i} - \bar{C}_k^i|| \leq 2 |\Delta_k^{N,2,i}|^2 + 4 \bar{G}_k^{N,2,i} \Delta_k^{N,2,i} + ||\bar{C}_k^{N,i} - \bar{C}_k^i||.
+    \label{bound:covariance_convergence}
+\end{equation}
+
+
+\Cref{prop:moment} ensures that $\bar{G}_k^{2,i}$ is finite. Therefore, since $x_k^{i,j}$ are i.i.d. with finite second order moments, by the law of large numbers, $\bar{G}_k^{N,2,i} \xrightarrow[N \rightarrow \infty]{a.s.} \bar{G}_k^{2,i}$. In addition, using the convergence result in (\ref{eq:inflated_k}) with $p=2$ yields $\Delta_k^{N,2,i} \xrightarrow[N \rightarrow \infty]{a.s.} 0$. Finally, using these results and \cref{prop:covariance_difference} in \cref{bound:covariance_convergence}, we obtain 
+\begin{equation}
+\label{eq:consistency_covariance_substpart}
+||C_k^{N,i} - \bar{C}_k^i|| \xrightarrow[N \rightarrow \infty]{a.s.} 0.
+\end{equation}
+\Cref{prop:residual_convergence} shows that $\bar{P}_k^{N,p} \xrightarrow[N \to \infty]{a.s.} \bar{P}_k^p$. Using the results (\ref{eq:inflated_k}), (\ref{eq:consistency_covariance_substpart}) and~(\ref{bound:ak}), from (\ref{eq:analysis_difference}), we conclude
+\begin{equation}
+    \label{eq:analysis_k}
+     \Delta_k^{N,p,a} \xrightarrow[N \rightarrow \infty]{a.s.} 0 \quad \forall p \geq 1.
+\end{equation}
+
+\section{Proof of \cref{thm:moments_convergence}}
+\label{app:thm1_proof}
+We have already proved that $\forall k \in \llbracket 1 , T \rrbracket$, $
+||C_k^{N,i} - \bar{C}_k^i||\xrightarrow[N \to \infty]{a.s.} 0
+$ (see (\ref{eq:consistency_covariance_substpart})).
+We now focus on proving the following convergence,
+$$
+m_k^{N,b} \xrightarrow[N \to \infty]{a.s.} \bar{m}_k^b.
+$$
+$\forall k \in \llbracket1,T \rrbracket$,
+\begin{equation}
+    ||m_k^{N,b} - \bar{m}_k^b|| = ||m_k^{N,b} - \bar{m}_k^{N,b} + \bar{m}_k^{N,b} - \bar{m}_k^b|| \leq ||m_k^{N,b} - \bar{m}_k^{N,b}|| + ||\bar{m}_k^{N,b} - \bar{m}_k^b||.
+    \label{bound:mean_bound}
+\end{equation}
+Since $(\bar{x}_k^{b,j})_{1 \leq j \leq N}$ are i.i.d and have finite first order moments (See \Cref{prop:moment}), the law of large numbers implies that
+\begin{equation}
+\label{eq:mean_convergence}
+    \bar{m}_k^{N,b} \xrightarrow[N \to \infty]{a.s.} \bar{m}_k^b.
+\end{equation}
+Moreover, $||m_k^{N,b} - \bar{m}_k^{N,b}|| \leq \frac{1}{N} \sum_{j=1}^N ||x_k^{b,j} - \bar{x}_k^{b,j}|| = \Delta_k^{N,1,b},$
+where $\Delta_k^{N,1,b} \xrightarrow[N \to \infty]{a.s.} 0$ following \cref{prop:variable_difference}. Using this result together with 
+(\ref{eq:mean_convergence}), from inequality (\ref{bound:mean_bound}), we conclude that  
+$$m_k^{N,b} \xrightarrow[N \to \infty]{a.s.} \bar{m}_k^b.$$
+
+\section{Stochastic EnKF review}
+
+\label{sec:enkf_review}
+In this section, we review the stochastic EnKF \cite{Burgers1998} described in \cref{alg:enkf}. The algorithm also includes the inflation and localization steps which aim to mitigate the sampling errors. In the following, we consider the variables $x_k^{\bullet,1:N}$ with $\bullet \in \{b,i,a\}$ as random for any $k \in \llbracket 0,T \rrbracket $.  
+
+\paragraph{Inflation and localization in EnKF}
+The performance of the AD-EnKF depends on the quality of the EnKF. When $N$ is small, the EnKF requires regularization techniques such as inflation and localization to handle errors associated with rank-deficient covariance matrices~\cite{Asch2016, Carrassi2018,Evensen2009}. To understand this point, we next explain \cref{alg:enkf} in detail.
+
+At time step $k$,  this algorithm propagates the previous analysis ensemble $x_{k-1}^{a,1:N}$ by using \cref{eq:propagation_equation} to obtain the forecast ensemble
+$x_{k}^{b,1:N}$. In particular, it requires additive i.i.d. model error noises $\epsilon_{k,\beta}^{m,1:N}$ aimed at compensating for the underestimation of the errors \cite{Asch2016}. The empirical forecast error covariance matrix
+$C_k^{N,b}$ is then computed from the forecast ensemble $x_{k} ^{b,1:N}$. When $N$ is small, $C_k^{N,b}$ can be rank-deficient and its diagonal elements, the variances, can be underestimated. The forecast ensemble $x_k^{b,1:N}$ is artificially inflated in line \ref{line:inflation} of \cref{alg:enkf} in order to mitigate the underestimation of the ensemble variance and prevent the ensemble collapse. Then the covariance matrix $C_k^{N,i}$ is computed from $x_k^{i,1:N}$, however this empirical estimation is rank deficient if $N < n$ and becomes a poor approximation of the true error covariance matrix. The covariance localization (line \ref{line:alg1_cov_step2} of \cref{alg:enkf}) computes the empirical covariance filtered through a Schur matrix product with a localization matrix $\rho_r \in \R^{n \times n}$ \cite{Asch2016}~\footnote{Note that, in practice, the localization matrix does not need to be constructed explicitly; it is applied as an operator.}.
+The modified empirical covariance matrix $C_k^{N,\ell}$ is then used to compute the Kalman gain, which is afterward used in the computation of the analysis ensemble $x_k^{a,1:N}$. In this step,
+the observation $\ytrue{k}$ is perturbed by an observation error noise $\epsilon_{k}^{o,1:N}$. This is specific to the stochastic EnKF as this operation avoids covariance underestimation and allows the analysis error covariance matrix $C_k^{N,a}$ to be statistically consistent with that of the Kalman filter \cite{Asch2016}.
+
+\subsection{Localization matrix}
+\label{sec:gaspari}
+The correlation function $g$ defined in \cite{Gaspari1999} is used to build the localization matrix $\rho_r$ employed in the localization step (line \ref{line:alg1_cov_step2} of \ref{alg:enkf}), such as $[\rho_r]_{i,j} = g(\frac{|i-j|}{r})$ where $r >0$ is a hyperparameter and 
+
+\[
+g(x) = 
+\begin{cases}
+1 - \frac{5}{3} x^2 + \frac{5}{8} x^3 + \frac{1}{2} x^4 - \frac{1}{4} x^5 & \text{if } 0 \leq x < 1 \\
+4 - 5 x + \frac{5}{3} x^2 + \frac{5}{8} x^3 - \frac{1}{2} x^4 + \frac{1}{12} x^5 - \frac{2}{3x}&  \text{if } 1 \leq x < 2 \\
+0 & \text{if } x \geq 2
+\end{cases}
+\]
+
+We also define the limit localization matrix $\rho_\infty$ derived from  the correlation function $g$ in the limiting case where $r \to \infty$. In this scenario, $g$ returns always the value $1$. It follows then
+\[
+   \rho_\infty = J_n,
+\]
+where $J_n$ is the ones matrix.
+
+\section{Truncated gradient-ascent for AD-EnKF with adaptive inflation}
+
+\label{sec:inflated_enkf}
+
+We extend \cite[Algorithm 4.2]{Chen2022}, which employs the Truncated BackPropagation Through Time \break (TBPTT) \cite{Williams1995}, by accounting for the inflation parameter in the gradient ascent to maximize the loss function $\LN(\theta,\lambda)$. This method allows for an efficient and stable training when $T$ is large because the gradient is computed from intervals of a fixed size $L$ in-between $1,\dots,T$. It limits the computational cost of each gradient computed at line \ref{line:parameter_update} of \cref{alg:inflated_adenkf} which then does not grow with $T$. It also avoids exploding or vanishing gradients issue occurring with large observation window $T$ \cite{Bengio1994}. To make the stochastic EnKF differentiable, we follow \cite{Chen2022} and compute the forecast step (line \ref{line:model_forecast} of \cref{alg:enkf}) as follows,
+\[
+x_k^{b,j} = M_{\alpha}(x_{k-1}^{a,j}) + W_{\beta}
+\epsilon_k^{m,j}, \quad \epsilon_k^{m,j} \sim \mathcal{N}(0,I_n), \quad
+W_{\beta} W_{\beta}^T = Q_{\beta},
+\]
+where $W_{\beta}$ is an invertible 
+lower-triangular matrix which is the Cholesky factorization of $Q_\beta$. 
+This is named as the reparametrization trick \cite{Kingma2022,Rezende2014}  which allows to have a fully differentiable cost function $\LN \thetalambda$, defined in \cref{eq:likelihood_approx}, with respect to the parameter $\theta$. It is then possible to use automatic differentiation libraries such as \cite{Paszke2019} for gradient computation. The proposed method is summarized in \cref{alg:inflated_adenkf} which returns a list of parameter pairs $\thetalambda$ aimed to provide an approximation $q_{\theta,\lambda}^N(x_k|\ytrue{1:k})$ (resp. $q_{\theta,\lambda}^N(x_k|\ytrue{1:k-1})$) of $p_\thetastar(x_k|\ytrue{1:k})$ (resp. $p_\thetastar(x_k|\ytrue{1:k-1})$). 
+
+Note that, in lines \ref{line:gradients_computation} and \ref{line:parameter_update} of \cref{alg:inflated_adenkf}, the gradient computation and update of the parameter $\lambda$ are not performed for the \textit{no inflation} and \textit{grid search over inflation} approaches described in \cref{sec:small_ensemble}; instead, $\lambda$ is fixed at its initial value. In the experimental setting, we set $h_{max} = 100$ (see \cref{sec:numerical_stability}), $L=20$ and $\eta_0 = 0.1$. The learning rate $\eta_0$ is progressively updated using \textit{torch.optim.lr\_scheduler.LambdaLR} of PyTorch \cite{Paszke2019} where 
+\begin{equation}
+    f(h) = 
+    \begin{cases}
+    \frac{1}{\sqrt{h-9}} & \text{if } h \geq 10 \\
+    1&  \text{otherwise} 
+    \end{cases}
+    \label{eq:scheduler}
+\end{equation}
+is the function in the parameter \textit{lr\_lambda}. Finally the initial ensemble follows the initial SSM distribution, i.e. $x_0^{a,1:N} \sim p(x_0)$.
+\begin{algorithm}[htb]
+\caption{Truncated AD-EnKF with adaptive inflation (implemented in Pytorch \cite{Paszke2019})}
+\label{alg:inflated_adenkf}
+    \begin{algorithmic}[1]
+    \STATE \textbf{Input:} Parameter $(\theta_0,\lambda_0) \in \Theta \times \R_+^*$, $\rho_r \in \R^{n \times n}$, observations $\ytrue{1:T}$, initial i.i.d. samples  $x_0^{a,1:N}$, learning rate $\eta_0$, subsequence length L (where T is divisible by L) and maximum iteration $h_{max}$.
+        \STATE Set $h = 0$, $m=0$
+        \WHILE{$h \leq h_{max}$}
+            \FOR{$j=0,\cdots,\frac{T}{L} - 1$}
+                \STATE Set $k_1 = jL + 1$ and $k_2 = (j+1)L$
+                \STATE Compute $x_{k_1:k_2}^{i,1:N}(\theta_h,\lambda_h), \, x_{k_1:k_2}^{a,1:N}(\theta_h,\lambda_h)$ = EnKF($(\theta_h,\lambda_h), \rho_r, y_{k_1:k_2}, x_{k_1 - 1}^{a,1:N}$) \hfill \# \cref{alg:enkf}
+                \STATE Compute $\mathcal{L}_N^{k_1:k_2}(\theta_h,\lambda_h) = \sum_{k=k_1}^{k_2} \log \mathcal{N}(\ytrue{k}, H m_k^{N,b}(\theta_h,\lambda_h), H C_k^{N,\ell}(\theta_h,\lambda_h) H^T + R)$
+                \STATE Compute the gradients ($\nabla_\theta\mathcal{L}_N^{k_1:k_2}(\theta_h,\lambda_h),\nabla_\lambda\mathcal{L}_N^{k_1:k_2}(\theta_h,\lambda_h))$ \label{line:gradients_computation}
+                \STATE $(\theta_h,\lambda_h) \leftarrow \mbox{Adam}(\theta_h,\lambda_h,\nabla_\theta\mathcal{L}_N^{k_1:k_2}(\theta_h,\lambda_h),\nabla_\lambda\mathcal{L}_N^{k_1:k_2}(\theta_h,\lambda_h),\eta_h)$ \label{line:parameter_update}
+            \ENDFOR
+            \STATE Update $\eta_h$ with \cref{eq:scheduler} 
+            \STATE Set $h = h + 1$
+        \ENDWHILE
+    \RETURN{} $\{(\theta_{h},\lambda_{h}) | 1 \leq h \leq h_{max}\}$
+    \end{algorithmic}
+\end{algorithm}
+
+\section{Proof of \cref{prop:arlimit}}
+
+\label{sec:ergodicity_proof}
+
+According to \cref{eq:ar1}, we introduce $\forall k \geq 0$, $Z_k = (Y_{k+1},Y_k)$ which leads to,
+\begin{equation}
+    Z_{k+1} = A Z_k + E_{k+1},
+    \label{eq:ARz}
+\end{equation}
+with 
+$A =
+\begin{pmatrix}
+\alpha & 0 \\
+1 & 0
+\end{pmatrix}$ and $E_{k+1} = \begin{pmatrix}
+\epsilon_{k+2,\beta}^m \\
+0
+\end{pmatrix}$. In the following, we show that $(Z_k)_{k\geq0}$ is positive Harris recurrent using Theorem 11.3.4 of \cite{Meyn2012}.
+
+\begin{itemize}
+    \item $\psi$-irreducibility
+    
+    We show in this section that $(Z_k)_{k\geq0}$ is $\psi$-irreducible. Let $x \in \R^2$ and $B \in \mathcal{B}(\R^2)$, $P^2(x,B) = P(Z_2 \in B|Z_0=x)$. Using \cref{eq:ARz}, we have,
+    \[
+    [Z_2|Z_0=x] = A^2x + A E_1 + E_2.
+    \]
+    Since $E_1$ and $E_2$ are Gaussian $Z_2|Z_0=x$ is also Gaussian with mean $\mu_2 = A^2x$ and covariance $\Sigma_2 =
+    \begin{pmatrix}
+    (1+\alpha^2)\beta^2 & \alpha \beta^2 \\
+    \alpha \beta^2 & \beta^2
+    \end{pmatrix}$. By studying its eigenvalues, we verify that $\Sigma_2 > 0$. Let $\lambda$ be the Lebesgue measure and $B \in \mathcal{B}(\R^2)$ such as $\lambda(B) > 0$. 
+    Hence 
+    \[
+    P^2(x,B) = \int_{B} \mathcal{N}(z;A^2x,\Sigma_2)\, \lambda(dz) >0
+    \]
+    since $z \mapsto \mathcal{N}(z, A^2x,\Sigma_2)$ is positive on $\R^2$. Therefore $L(x,B) > 0$ (which is the probability that $(Z_k)_{k\geq0}$ ever enters $B$ with initial point $x$). Therefore $(Z_k)_{k\geq0}$ is $\lambda$-irreducible [\cite{Meyn2012},4.2.1] and following Proposition 4.2.2 of \cite{Meyn2012}, we conclude that $(Z_k)_{k\geq0}$ is $\psi$-irreducible.
+    \item Positive Harris Recurrence
+    
+    To do so, we will introduce a function $V$ which satisfies the condition $(V2)$, i.e. $\Delta V(x) \leq -1 + b \mathbf{1}_C(x)$ where $x\in \mathbb{R}^2$, $b < \infty$ and $C \in \mathcal{B}(\mathbb{R}^2)$ petite and we will show that $V$ is everywhere finite and bounded on $C$. 
+    Let $C=[-M,M]\times[-D,D] \in \mathcal{B}(\mathbb{R}^2)$ with $M > 0$ and $D > 0$, we will show later that $C$ is petite following the definition in [\cite{Meyn2012},5.5.2]. We define the following function,
+    \[
+    V : \mathbb{R}^2 \to \mathbb{R}_+, \qquad (y,x) \mapsto dy^2+x^2,
+    \]
+    where $d>0$. Let $d$ be such that,
+    \begin{align*}
+        d\alpha^2+1-d < 0 &\Leftrightarrow d(\alpha^2-1) < -1,\\
+        &\Leftrightarrow d > \frac{1}{1-\alpha^2} > 0,
+    \end{align*}
+    since $\alpha \in (-1,1)$. We show that $V$ satisfies the property $(V2)$ in [\cite{Meyn2012},11.3.1]. Let $z = (y_1,y_0) \in \mathbb{R}^2$, 
+    \begin{align*}
+        \Delta V(z) &\coloneqq \mathbb{E}_z(V(Z_1) - V(Z_0))\\
+        &= \mathbb{E}(d (\alpha Y_1 + \epsilon_{2,\beta}^m)^2 + Y_1^2 | Z_0 = (y_1,y_0)) -  \mathbb{E}(d Y_1^2 +Y_0^2| Z_0 = (y_1,y_0))\\
+        &= d \alpha^2 y_1^2 + d\beta^2 + y_1^2 - dy_1^2 -y_0^2\\
+        &= (d \alpha^2 + 1 -d)y_1^2 - y_0^2 + d \beta^2.
+    \end{align*}
+    Let $z \notin C$, then $|y_1| > M$ or $|y_0| > D$. Let $M = \sqrt{\frac{1 + d\beta^2}{d - 1 - d\alpha^2}}$ and $D = \sqrt{1+d\beta^2}$. If $|y_1| > M$, we have,
+    \begin{align*}
+        y_1^2 \geq M^2 &\Leftrightarrow y_1^2 \geq \frac{1 + d\beta^2}{d - 1 - d\alpha^2}\\
+        &\Leftrightarrow (d\alpha^2 + 1 -d) y_1^2 + d\beta^2 \leq -1 .
+    \end{align*}
+    Thus $\Delta V(z) = (d\alpha^2 + 1 -d) y_1^2 + d\beta^2 - y_0^2 \leq (d\alpha^2 + 1 -d) y_1^2 + d\beta^2 \leq -1$. If $|y_0| > D$,
+    
+    \begin{align*}
+        y_0^2 \geq D^2 &\Leftrightarrow y_0^2 \geq 1 + d\beta^2\\
+        &\Leftrightarrow -y_0^2 + d\beta^2 \leq -1 .
+    \end{align*}
+    
+    Likewise $\Delta V(z) = (d\alpha^2 + 1 -d) y_1^2 + d\beta^2 - y_0^2 \leq -y_0^2 + d\beta^2 \leq -1$ since $(d\alpha^2 + 1 -d) < 0$.  We obtain the same result when $|y_1| > M$ and $|y_0| > D$. Let $z \in C$ and $b = 1 + d\beta^2 < \infty$, it results in,
+    \begin{align*}
+        (d\alpha^2 + 1 -d) y_1^2 - y_0^2 \leq 0 \leq -1 - d\beta^2 + b,
+    \end{align*}
+    which leads to $\Delta V(z) \leq -1 + b$. Thus $V$ satisfies $(V2)$. In addition, V is everywhere finite and bounded on $C$ as $V$ is continuous on a compact $C$. Theorem 11.3.4 of \cite{Meyn2012} ensures that $(Z_k)_{k\geq0}$ is positive Harris recurrent.
+    \item Petiteness
+    
+    Next we show that C is petite according to [\cite{Meyn2012},5.5.2]. We define the following function, $\forall x \in \mathbb{R}^2$, $\forall B \in \mathcal{B}(\mathbb{R}^2)$,
+    \[
+        K_a(x,B) \coloneqq \sum_{n=0}^\infty P^n(x,B) a(n),
+    \]
+    where $a$ is distribution on $\mathbb{N}$ and $P^n(x,B) = P(Z_n \in B | Z_0 = x)$. We exhibit in the following a non trivial measure $\nu$ which satisfies $K_a(x,B) \geq \nu(B)$ where $x \in C$ and $B \in \mathcal{B}(\mathbb{R}^2)$.
+    
+    Let
+    \[
+    a : \mathcal{P}(\mathbb{N}) \to \mathbb{R}_+, \qquad B \mapsto 
+    \begin{cases}
+    1  & \text{if} \; 2 \in B, \\
+    0 & \text{otherwise}.
+    \end{cases}
+    \]
+    It results in $K_a(x,B) = P(Z_2 \in B | Z_0 = x)$ with $x \in \mathbb{R}^2$ and $B \in \mathcal{B}(\mathbb{R}^2)$. In addition,  $(z,x) \mapsto \mathcal{N}(z;A^2x,\Sigma_2)$ is continuous on $\mathbb{R}^2 \times C$, thus 
+    $\forall z \in \mathbb{R}^2$, $x \mapsto \mathcal{N}(z;A^2x,\Sigma_2)$ is continuous and bounded on $C$ as $C$ is compact. $\forall z \in \mathbb{R}^2$, let
+    \[
+        h(z) = \min_{x \in C} \mathcal{N}(z;A^2x,\Sigma_2) > 0.
+    \]
+    Since $h$ is continuous, it is also measurable. The following measure on $\mathcal{B}(\mathbb{R}^2)$ is then well defined, $\forall B \in \mathcal{B}(\mathbb{R}^2)$,
+    \[
+        \nu(B) = \int_B h(z)\lambda(dz).
+    \]
+     Since $h$ is positive and $\lambda(\mathbb{R}^2) > 0$ then $\nu(\mathbb{R}^2) > 0$ and $\nu$ is non trivial.
+     By definition, we have $K_a(x,B) = P(Z_2 \in B | Z_0 = x) \geq \nu(B)$ with $x \in C$ and $B \in \mathcal{B}(\mathbb{R}^2)$, hence $C$ is petite. 
+    \item Invariant probability measure
+    
+    In this paragraph, we show the existence of an invariant probability measure $\bar{\nu}$ which is $\sigma$-finite and satisfies $\bar{\nu}(B) = \int_{\mathbb{R}^2} \bar{\nu}(dx)P(x,B)$ with $B \in \mathcal{B}(\mathbb{R}^2)$ following the definition 10.1 in \cite{Meyn2012}.
+    Let
+    \[
+    \bar{\nu} : \mathcal{B}(\mathbb{R}^2) \to \mathbb{R}_+, \qquad B \mapsto \int_B \mathcal{N}(x;0,\bar{\Sigma}) \lambda(dx),
+    \]
+    where $\bar{\Sigma} = \frac{\beta^2}{1-\alpha^2}
+    \begin{pmatrix}
+    1 & \alpha \\
+    \alpha & 1
+    \end{pmatrix}$ be a $\sigma$-finite measure on $\mathcal{B}(\mathbb{R}^2)$. Let $X \sim \mathcal{N}(0,\bar{\Sigma})$,
+    $\forall B \in \mathcal{B}(\mathbb{R}^2)$, 
+    \begin{align*}
+        \int_{\mathbb{R}^2} \bar{\nu}(dx)P(x,B) &= P(AX+E_1 \in B) \; \text{since } P(x,B) = P(Z_1 \in B | Z_0=x)\\
+        &= \int_B \mathcal{N}(x;0,A \bar{\Sigma} A^T + E_1)\; dx\\
+        &= \int_B \mathcal{N}(x;0,\bar{\Sigma}) \; dx \text{ since } A \bar{\Sigma} A^T + \Sigma_1 = \bar{\Sigma}\\
+        &= \bar{\nu}(B).
+    \end{align*}
+    \item Ergodic theorem
+    
+    Finally we use Theorem 17.1.7 of \cite{Meyn2012} to prove the convergence result in \cref{prop:arlimit}.
+     Since $(Z_k)_{k\geq0}$ is positive Harris and $\bar{\nu}$ is an invariant probability measure, we have $\forall f \in L_1(\mathbb{R}^2,\mathcal{B}(\mathbb{R}^2),\bar{\nu})$,
+     \begin{equation}
+        \frac{1}{T-1}\sum_{k=2}^T f(Z_k) \xrightarrow[T \to \infty]{a.s.} \int_{\mathbb{R}^2} f \;d\bar{\nu}
+         \label{eq:theorem}
+     \end{equation}
+     for any initial point $z \in \mathbb{R}^2$.
+     We introduce the two following functions,
+    \[
+    f_1 : (x,y) \mapsto y^2, \qquad f_2 : (x,y) \mapsto xy,
+    \]
+    where $(f_1,f_2) \in L_1(\mathbb{R}^2,\mathcal{B}(\mathbb{R}^2),\bar{\nu})^2$. For any initial point $z \in \mathbb{R}^2$, Theorem 17.1.7 states that
+    \begin{equation}
+        \frac{1}{T-1}\sum_{k=2}^T f_1(Z_k) \xrightarrow[T \to \infty]{a.s.} \int_{\mathbb{R}^2} f_1 \; d\bar{\nu} \Leftrightarrow \frac{1}{T-1}\sum_{k=2}^T Y_k^2 \xrightarrow[T \to \infty]{a.s.} \int_{\mathbb{R}^2} x^2 \mathcal{N}((x,y);0,\bar{\Sigma}) \; dxdy,
+        \label{eq:f1_ergodicity}
+    \end{equation}   
+    and
+    \begin{align}
+        \frac{1}{T-1}\sum_{k=2}^T f_2(Z_k) \xrightarrow[T \to \infty]{a.s.} \int_{\mathbb{R}^2} f_2 \; d\bar{\nu} &\Leftrightarrow \nonumber \\
+        &\frac{1}{T-1}\sum_{k=2}^T Y_k Y_{k+1} \xrightarrow[T \to \infty]{a.s.}  \int_{\mathbb{R}^2} xy \mathcal{N}((x,y);0,\bar{\Sigma}) \; dxdy.
+        \label{eq:f2_ergodicity}
+    \end{align}
+    We calculate the integral of the right member of \cref{eq:f1_ergodicity},
+    \begin{align}
+        \int_{\mathbb{R}^2} x^2 \mathcal{N}((x,y);0,\bar{\Sigma}) \; dxdy &= \frac{1}{\sqrt{(2\pi)^2\frac{(\beta^2)^2}{1-\alpha^2}}}\int_{\mathbb{R}^2} x^2 \exp{-\frac{1}{2\beta^2}(x^2-2\alpha x y + y^2)} \; dxdy \nonumber \\ 
+        &= \frac{1}{\sqrt{(2\pi)^2\frac{(\beta^2)^2}{1-\alpha^2}}}\int_{\mathbb{R}}x^2\exp{-\frac{1}{2\beta^2}(1-\alpha^2)x^2} \nonumber \\ 
+        &\int_{\mathbb{R}} \exp{-\frac{1}{2\beta^2}(y-\alpha x)^2} \; dydx \nonumber \\ 
+        &= \sqrt{\frac{1-\alpha^2}{2\pi\beta^2}} \int_{\mathbb{R}}x^2\exp{-\frac{1}{2\beta^2}(1-\alpha^2)x^2} \; dx \nonumber \\ 
+        &= \sqrt{\frac{1-\alpha^2}{2\pi\beta^2}}( [-x \frac{\beta^2}{1-\alpha^2}\exp{-\frac{1}{2\beta^2}(1-\alpha^2)x^2}]_{-\infty}^{+\infty} \nonumber \\ 
+        &+ \frac{\beta^2}{(1-\alpha^2)}\int_{\mathbb{R}}\exp{-\frac{1}{2\beta^2}(1-\alpha^2)x^2} \; dx)\nonumber\\ 
+        &= \sqrt{\frac{1-\alpha^2}{2\pi\beta^2}}\frac{\beta^2}{1-\alpha^2}\sqrt{\frac{2\pi\beta^2}{1-\alpha^2}} = \frac{\beta^2}{1-\alpha^2}.
+        \label{eq:integral_f1}
+    \end{align}
+    Using the convergence of \cref{eq:f1_ergodicity}, we have
+    \[
+    \frac{1}{T-1}\sum_{k=2}^T Y_k^2  \xrightarrow[T \to \infty]{a.s.}  \frac{\beta^2}{1-\alpha^2}.
+    \]
+    Likewise
+    \begin{align*}
+        \int_{\mathbb{R}^2} xy \mathcal{N}((x,y);0,\bar{\Sigma}) \; dxdy &= \frac{1}{\sqrt{(2\pi)^2\frac{(\beta^2)^2}{1-\alpha^2}}}\int_{\mathbb{R}^2} xy \exp{-\frac{1}{2\beta^2}(x^2-2\alpha x y + y^2)} \; dxdy\\
+        &= \frac{1}{\sqrt{(2\pi)^2\frac{(\beta^2)^2}{1-\alpha^2}}} \\
+        &\int_{\mathbb{R}} -\beta^2y ( \int_{\mathbb{R}} (-\frac{1}{\beta^2}x+\frac{\alpha}{\beta^2}y) \exp{-\frac{1}{2\beta^2}(x^2-2\alpha x y + y^2) \;dx}\\ 
+        &- \frac{\alpha}{\beta^2}y\int_{\mathbb{R}}\exp{-\frac{1}{2\beta^2}(x^2-2\alpha x y + y^2)}\;dx) \; dy\\
+        &= \frac{\alpha}{\sqrt{(2\pi)^2\frac{(\beta^2)^2}{1-\alpha^2}}} \int_{\mathbb{R}}y^2\exp{-\frac{1}{2\beta^2}(x^2-2\alpha x y + y^2)}) dxdy\\
+        &= \frac{\alpha\beta^2}{1-\alpha^2}, \; \text{using the equality in \cref{eq:integral_f1}.}
+    \end{align*}
+    Combining this result with \cref{eq:f2_ergodicity}, we have,
+    \[
+    \frac{1}{T-1}\sum_{k=2}^T Y_kY_{k+1}  \xrightarrow[T \to \infty]{a.s.}  \frac{\alpha\beta^2}{1-\alpha^2}.
+    \]
+\end{itemize}
+
+\section{Derivation of $\mathcal{L}^{\infty}(\theta,\lambda)$}
+
+\label{app:devLinf}
+
+Using \cref{ass:identification_ass}, the following proposition gives a simpler form of $\LL \thetalambda$ which facilitates its analysis in the asymptotic regime where $T \to \infty$.
+\begin{proposition}
+    \label{prop:identification}
+    If \cref{ass:identification_ass} holds, for any $\lambda \in \R_+^*$ and $k \geq 2$,
+    $$\bar{m}_k^b\thetalambda = \alpha \ytrue{k-1} \quad \text{and} \quad \bar{C}_k^\ell\thetalambda = \lambda^2 \beta^2$$
+    leading to
+    $$\mathcal{L}^{1:T}(\theta,\lambda) = \log \mathcal{N}(\ytrue{1},\bar{m}_1^b(\theta,\lambda), \bar{C}_1^\ell(\theta,\lambda)) + \sum_{k=2}^{T} \log \mathcal{N}(\ytrue{k};\alpha \ytrue{k-1},\lambda^2 \beta^2).$$
+\end{proposition}
+\begin{proof}
+    We omit to write the dependence on $(\theta,\lambda)$  for simplicity and we assume that $j \in \llbracket1,N\rrbracket$. 
+    Following \cref{tab:empirical_vs_theoretical}, $\forall k \geq 2$, 
+    $\bar{C}_k^\ell = \rho_r \circ \bar{C}_k^i =\bar{C}_k^i$
+    since $\rho_r = 1$. In addition, $\bar{C}_k^i = \mathbb{E}[(\bar{x}_k^{i,j} - \bar{m}_k^b)(\bar{x}_k^{i,j} - \bar{m}_k^b)^T]$ as the particles $x_k^{i,1:N}$ follow the same distribution. Since $\bar{x}_k^{i,j} = \lambda (\bar{x}_k^{b,j} - \bar{m}_k^b) + \bar{m}_k^b$, we have $\bar{C}_k^i = \lambda^2 \mathbb{E}[(\bar{x}_k^{b,j} - \bar{m}_k^b)(\bar{x}_k^{b,j} - \bar{m}_k^b)^T]$. It results that,
+    \begin{equation}
+        \label{eq:inflation_covariance}
+        \bar{C}_k^i = \lambda^2 \bar{C}_k^b
+    \end{equation}
+    Likewise, the forecast covariance matrix is given by $\bar{C}_k^b = \mathbb{E}[(\bar{x}_k^{b,j} - \bar{m}_k^b)(\bar{x}_k^{b,j} - \bar{m}_k^b)^T]$ where $\bar{x}_k^{b,j} = \alpha \bar{x}_{k-1}^{a,j} + \epsilon_{k,\beta}^{m,j}$. It can then be expressed using the previous analysis covariance matrix such as 
+    \begin{equation}
+        \label{eq:forecast_covariance}
+        \bar{C}_{k}^b = \alpha^2 \bar{C}_{k-1}^a + \beta^2
+    \end{equation}
+    where
+    \begin{equation}
+        \label{eq:analysis_covariance}
+        \bar{C}_{k-1}^a = (I - K(\bar{C}_{k-1}^\ell) H) \bar{C}_{k-1}^\ell.
+    \end{equation}
+    The Kalman gain is defined as,
+    \begin{equation}
+    \label{eq:kalman_gain_1}
+        K(\bar{C}_{k-1}^\ell) = \bar{C}_{k-1}^\ell H^T (H \bar{C}_{k-1}^\ell H^T + R)^{-1} = \bar{C}_{k-1}^\ell (\bar{C}_{k-1}^\ell)^{-1} =1
+    \end{equation}
+    since $R=0$ and $H =1$. We use this result in \cref{eq:analysis_covariance} to show that $\bar{C}_{k-1}^a = 0$, which is substituted in \cref{eq:forecast_covariance} to obtain $\bar{C}_{k}^b =\beta^2$. Injecting the previous result into \cref{eq:inflation_covariance} finally gives
+    $$\bar{C}_{k}^\ell = \bar{C}_{k}^i = \lambda^2 \beta^2.$$
+    Moreover, the forecast mean is
+    $\bar{m}_k^b = \mathbb{E}(\bar{x}_k^{b,j})$. Since $\epsilon_{k,\beta}^{m,j} \sim \mathcal{N}(0,\beta^2)$, we have $\bar{m}_k^b = \alpha \mathbb{E}(\bar{x}_{k-1}^{a,j})$. In addition, $\bar{x}_{k-1}^{a, j} = \bar{x}_{k-1}^{i, j} + K(\bar{C}_{k-1}^\ell) (\ytrue{k-1} + \epsilon_{k-1}^o - H \bar{x}_{k-1}^{i, j})$.
+    Likewise, the result in \cref{eq:kalman_gain_1} gives $\bar{x}_{k-1}^{a,j} = \ytrue{k-1} + \epsilon_{k-1}^{o,j},$ which results in
+     $$\bar{m}_k^b = \alpha \ytrue{k-1},$$
+    as the previous expectations are computed recursively from the previous random noises \break $\{ (\epsilon_{s,\beta}^{m,j})_{1 \leq s \leq k}, (\epsilon_s^{o,j})_{1 \leq s \leq k-1} \}$ and the initial substitute particles $\bar{x}_0^{a,j}$ and as $
+    \ytrue{k-1}$ is seen to be deterministic for them.
+\end{proof}
+Using the form in \cref{eq:random_y_k}, \cref{prop:identification} provides, $\forall (\theta,\lambda) \in \Theta \times \R_+^*$,
+\begin{align}
+    \frac{1}{T-1} \LL \thetalambda
+    &= \frac{1}{T-1} \log \mathcal{N}(\mathbf{Y_1},\bar{m}_1^b(\theta,\lambda), \bar{C}_1^\ell(\theta,\lambda)) + \frac{1}{T-1} \sum_{k=2}^{T} \log \mathcal{N}(\mathbf{Y_k};\alpha \mathbf{Y_{k-1}},\lambda^2 \beta^2) \nonumber \\
+    &= \frac{1}{T-1} \log \mathcal{N}(\mathbf{Y_1}; \bar{m}_1^b \thetalambda, \bar{C}_1^\ell \thetalambda) - \frac{1}{2}  \log(2 \pi \lambda^2 \beta^2)  \nonumber \\ 
+    &- \frac{1}{2 \lambda^2 \beta^2} \frac{1}{T-1} \sum_{k=2}^T \mathbf{Y_k}^2 + \frac{\alpha}{\lambda^2 \beta^2} \frac{1}{T-1} \sum_{k=2}^T \mathbf{Y_k} \mathbf{Y_{k-1}} - \frac{\alpha^2}{2\lambda^2 \beta^2} \frac{1}{T-1} \sum_{k=2}^T \mathbf{Y_{k-1}}^2.
+    \label{eq:simpler_form}
+\end{align}
+We remind that $(\mathbf{Y_k})_{1 \leq k \leq T}$ is given by \cref{eq:ar1} with $(\alpha,\beta) = (\alphastar,\betastar)$. Using the convergence result in \cref{prop:arlimit}, we derive the limit of $\frac{1}{T-1} \LL \thetalambda$,
+\begin{equation*}
+    \frac{1}{T-1} \LL\thetalambda \xrightarrow[T \to \infty]{a.s.}  \mathcal{L}^{\infty}\thetalambda,  
+\end{equation*}
+where $\mathcal{L}^{\infty}\thetalambda = - \frac{1}{2} \log(2 \pi \lambda^2 \beta^2)  - \frac{1}{2 \lambda^2 \beta^2} \frac{(\beta^*)^2}{1 - (\alpha^*)^2} + \frac{\alpha}{\lambda^2 \beta^2} \frac{ \alpha^* (\beta^*)^2}{1 - (\alpha^*)^2} - \frac{\alpha^2}{2\lambda^2 \beta^2} \frac{(\beta^*)^2}{1 - (\alpha^*)^2}$.
+
+\section{Proof of \cref{thm:asympoptim}}
+
+\label{app:proofasympoptim}
+
+We first show that $\mathcal{L}^\infty \thetalambda$ admits global maxima. Let $a = \frac{(\betastar)^2}{1 - (\alphastar)^2}$ and $b = \alphastar$ where $\alphastar \in (-1,1)$ and $\betastar > 0$. Maximizing $\mathcal{L}^{\infty}\thetalambda$ is equivalent to minimizing the function,
+\[
+    f(\alpha,u) = \frac{1}{2} \log (2 \pi u^2) + \frac{a}{2u^2} - \frac{\alpha}{u^2}ab + \frac{\alpha^2}{2u^2}a.
+\]
+for any $\alpha \in (-1,1)$ and $u \in \R_+^*$. Let $u \in \R_+^*$, $\alpha \mapsto f(\alpha,u)$ is quadratic with $\frac{a}{2u^2} > 0$, it admits then a global minimum $\hat{\alpha}$ on $\R$ which verifies $\frac{\partial f}{\partial \alpha} (\hat{\alpha},u) = 0  
+    \implies \hat{\alpha} = b $.
+In addition, $b = \alphastar \in ]-1,1[$ which means that $\hat{\alpha}$ is a global minimizer of $\alpha \mapsto f(\alpha,u)$ over $]-1,1[$. We define for any $u \in \R_+^*$,
+\begin{equation*}
+    g(u) = \min_{\alpha \in (-1,1)} f(\alpha,u) = f(b,u)
+         = \frac{1}{2}(\log(2 \pi u^2) + \frac{a}{u^2}(1-b^2)).
+\end{equation*}
+Let $z = \log u$, minimizing g over $\R_+^*$ is equivalent to minimize $h(z) = z + \frac{a(1-b^2)}{2}e^{-2z}$ over $\R$. Let $\hat{z}$ be a critical point of h, we have then $\frac{\partial h}{\partial z}(\hat{z}) = 0 \implies \hat{z} = \log \sqrt{a(1-b^2)}$. In addition, $\forall z \in \R, \frac{\partial^2h}{\partial z^2}(z) > 0$ and therefore h is strictly convex. In particular $\frac{\partial^2h}{\partial z^2}(\hat{z}) > 0$, it results that $\hat{z}$ is a global minimizer of h. Consequently, $\hat{u} = \sqrt{a(1-b^2)}$ is a global minimizer of $g$. Finally we have,
+\[
+    \min_{u \in \R_+^*} \min_{\alpha \in (-1,1)} f(\alpha,u) = f(b,\sqrt{a(1-b^2)})
+\]
+where $(b=\alpha^\ast,\sqrt{a(1-b^2}) = \beta^\ast)$ is a global minimizer of f, which is also its only critical point. Hence $(\alpha^\ast,\beta^\ast)$ is the only unique solution to the minimization problem.
+Therefore the optimal solutions $(\hat{\alpha},\hat{\beta},\hlambda)$ of $\mathcal{L}^\infty \thetalambda$, which are global maxima, satisfy,
+\begin{equation}
+    \hat{\alpha} = \alpha^\ast \text{ and } \hlambda \hat{\beta} = \beta^\ast.
+    \label{eq:parameter_recovering}
+\end{equation}
+\newline
+Let $(\hat{\alpha},\hat{\beta},\hlambda)$ be a global maximum of $\mathcal{L}^\infty \thetalambda$. We show, in the following, that for any $k \geq 2$ and $\forall (x_k,y_{1:k}) \in \R \times \R^k$, $q_{\htheta,\hlambda}^i(x_k|y_{1:k-1}) =   p_{\thetastar}(x_k|y_{1:k-1}) \quad$ and $\quad q_{\htheta,\hlambda}^a(x_k|y_{1:k}) = p_{\thetastar}(x_k|y_{1:k})$. By assumption, we have $p(x_0) = q_0^a(x_0) \sim \mathcal{N}(\mu_0,\sigma_0^2)$. The true forecast distribution at $k=1$ is,
+\begin{align*}
+    p_{\thetastar}(x_1) &= \int p_{\thetastar}(x_1|x_0) p(x_0) \, dx_0\\
+    &= \int \mathcal{N}(x_1;\alphastar x_0,(\betastar)^2) \mathcal{N}(x_0; \mu_0,\sigma_0^2) \, dx_0\\
+    &= \mathcal{N}(x_1;\mu_1^b, (\sigma_1^b)^2)
+\end{align*}
+where $\mu_1^b = \alphastar \mu_0$ and $(\sigma_1^b)^2 = (\alphastar)^2 \sigma_0^2 + (\betastar)^2$.
+In addition, the conditional probability $q_{\htheta,\hlambda}^b(x_1)$ is characterized by $\bar{x}_1^{b,j} = \hat{\alpha} \bar{x}_0^{a,j} + \epsilon_{1,\hat{\beta}}^{m,j}$ for any $j \in \llbracket 1 , N \rrbracket$ where $\bar{x}_0^{a,j} \sim q_0^a(x_0)$. Since $\epsilon_{1,\hat{\beta}}^{m,j}$ is Gaussian, $\bar{x}_1^{b,j}$ is also Gaussian by linear combination of Gaussian random variables. We therefore write $\bar{x}_1^{b,j} \sim \mathcal{N}(\bar{m}_1^b,\bar{C}_1^b)$.
+
+Moreover, following \Cref{tab:empirical_vs_theoretical}, $\bar{x}_1^{i, j} = \hlambda (\bar{x}_1^{b, j} - \bar{m}_1^b) + \bar{m}_1^b$. Likewise, the distribution of $\bar{x}_1^{i,j}$ is Gaussian and $q_{\htheta,\hlambda}^i(x_1) \sim \mathcal{N}(\bar{m}_1^i, \bar{C}_1^i)$.
+
+Finally, the Bayesian filter gives the true analysis distribution, $p_{\thetastar}(x_1|y_{1}) \sim \mathcal{N}(\mu_1^a,(\sigma_1^a)^2)$ where $$\mu_1^a = \mu_1^b + K((\sigma_1^b)^2)(y_1 - H \mu_1^b),$$
+Like \cref{eq:kalman_gain_1}, we show that $K((\sigma_1^b)^2) = 1$. Since $H = 1$, then $\mu_1^a = y_1$. Moreover, $$(\sigma_1^a)^2 =  (1 - K((\sigma_1^b)^2) H) (\sigma_1^b)^2 = 0.$$ 
+From \cref{tab:empirical_vs_theoretical}, we have $\bar{x}_1^{a,j} = \bar{x}_1^{i, j} + K(\bar{C}_1^\ell) (y_1 + \epsilon_1^{o,j} - H \bar{x}_1^{i, j})$ for $j \in \llbracket1,N\rrbracket$. Since $\epsilon_1^{o,j}$ is Gaussian, the distribution of $\bar{x}_1^{a,j}$ is $q_{\htheta,\hlambda}^a(x_1|y_{1}) \sim \mathcal{N}(\bar{m}_1^a,\bar{C}_1^a)$ where
+\begin{align*}
+    \bar{m}_1^a &= \bar{m}_1^i + K(\bar{C}_1^\ell) (y_1 - H \bar{m}_1^i) = y_1,
+\end{align*}
+which leads to $\bar{m}_1^a = \mu_1^a$. Moreover,
+\begin{align*}
+    \bar{C}_1^a &= (I - K(\bar{C}_1^\ell) H) \bar{C}_1^\ell = 0.
+\end{align*}
+Finally 
+\begin{equation}
+   p_{\thetastar}(x_1|y_{1}) = q_{\htheta,\hlambda}^a(x_1|y_{1}) = \delta_{y_1}.
+   \label{eq:cas_k=1}
+\end{equation}
+We assume then that for any $k \geq 2$,
+\begin{equation}
+    \label{eq:hr}
+    p_{\thetastar}(x_{k-1}|y_{1:k-1}) = q_{\htheta,\hlambda}^a(x_{k-1}|y_{1:k-1}) = \delta_{y_{k-1}}.
+\end{equation}
+We will show then that
+$$q_{\htheta,\hlambda}^i(x_k|y_{k-1}) =   p_{\thetastar}(x_k|y_{k-1}), \quad         q_{\htheta,\hlambda}^a(x_k|y_{1:k}) = p_{\thetastar}(x_k|y_{1:k}) = \delta_{y_k}.$$
+Following \Cref{sec:bayesian}, the true forecast distribution is,
+$$p_{\thetastar}(x_k|y_{k-1}) = \int p_{\thetastar}(x_k|x_{k-1}) p_{\thetastar}(x_{k-1}|y_{1:k-1}) \, dx_{k-1}.$$
+Using \cref{eq:hr},
+\begin{equation*}
+    p_{\thetastar}(x_k|y_{1:k-1}) = \int \mathcal{N}(x_k; \alpha^* x_{k-1}, (\beta^*)^2) \delta_{y_{k-1}}(x_{k-1}) \, dx_{k-1} = \mathcal{N}(x_k; \mu_k^b, (\sigma_k^b)^2)).
+\end{equation*}
+where $\mu_k^b = \alpha^* y_{k-1}$ and $(\sigma_k^b)^2 =  (\beta^*)^2$. Moreover, $\bar{x}_k^{b,j} = \hat{\alpha} \bar{x}_{k-1}^{a,j} + \epsilon_{k,\hat{\beta}}^{m,j}$ from \cref{tab:empirical_vs_theoretical}. As $\epsilon_{k,\hat{\beta}}^{m,j} \sim \mathcal{N}(0,\hat{\beta}^2)$, this distribution of $\bar{x}_k^{b,j}$ is also Gaussian and $q_{\htheta,\hlambda}^b(x_k|y_{1:k-1}) \sim \mathcal{N}(\bar{m}_k^b,\bar{C}_k^b)$ where $\bar{m}_k^b = \hat{\alpha} y_{k-1}$ and $\bar{C}_k^b = \hat{\beta}^2$.\\
+As above, we also have $\bar{x}_k^{i,j} \sim q_{\htheta,\hlambda}^i(x_k|y_{1:k-1}) = \mathcal{N}(\bar{m}_k^i,\bar{C}_k^i)$ where $\bar{m}_k^i = \hat{\alpha} y_{k-1}$ and $\bar{C}_k^i = \hlambda^2 \hat{\beta}^2$. In addition, \cref{eq:parameter_recovering} gives $\alphastar = \hat{\alpha}$ and $\betastar = \hlambda \hat{\beta}$ which results in
+\[
+    q_{\htheta,\hlambda}^i(x_k|y_{1:k-1}) = p_{\thetastar}(x_k|y_{1:k-1}) = \mathcal{N}(x_k;\alphastar y_{k-1}, (\betastar)^2).
+\]
+Finally we use the previous result to show that, as we did for $k=1$ in \cref{eq:cas_k=1},
+\[ q_{\htheta,\hlambda}^a(x_k|y_{1:k}) = p_{\thetastar}(x_k|y_{1:k}) = \delta_{y_k}.
+\]
+
+\section{Parametrization of $\beta$}
+
+\label{sec:beta_param}
+The error covariance matrix $Q_\beta$ in \cref{eq:linear_model} requires $\beta_1 > 0$ and $\beta_2 > 0$. To ensure the positiveness of $\beta$, we define the parameter to learn as $\beta^{'} \in \R^2$ and we construct the covariance matrix as $[Q_\beta]_{i,j} = \log(1+e^{\beta_1^{'}}) \exp(-|i-j| \log(1+e^{\beta_2^{'}}))$. Indeed, $\forall x \in \R$, $\log(1 + e^x) > 0$. We initialize $\beta_{init}^{'} = \log ( -1 + e^{\beta_{init}})$ as we assume that $\beta_{init} > 0$. Particularly, this initialization verifies $\log(1+e^{\beta_1^{'}}) = \beta_1$ and $\log(1+e^{\beta_2^{'}}) = \beta_2$. Likewise the variance $\beta$ in the model error in \eqref{eq:1D_system} is configured such as $\beta = \log (1+e^{\beta^{'}})$ where $\beta^{'} \in \R$.
+We proceed similarly for the definition of $Q_\beta$ in \cref{sec:lorenz_def} such as $[Q_\beta]_{i,i} = \log (1+e^{\beta_i^{'}})$ with $\beta_i^{'} \in \R$ for any $i \in \llbracket 1 , n \rrbracket$.
+
+\section{Last epoch inflation parameter $\lambda$ in [80D-LG]}
+
+\label{sec:lambda_evolution}
+
+We report the last epoch $\lambda$ returned by \cref{alg:inflated_adenkf} for each localization radius $r \in \{1, 3, 5, 7, 9\}$ for the adaptive inflation approach in the [80D-LG] experiment described in  \cref{sec:small_ensemble}. 
+\begin{table}[htbp]
+\footnotesize
+\caption{Mean and standard deviation of the last epoch output $\lambda$ for the adaptive inflation approach results in \cref{fig:small_ensemble/linear/rmse_loc_linear} computed across ten repeated runs.}\label{tab:lambda_1D}
+\begin{center}
+  \begin{tabular}{|c|c|c|c|c|c|} \hline
+    $r$ & 1 & 3 & 5 & 7 & 9\\ \hline
+    $\lambda$ & $1.7414 \pm 0.0110$ & $1.8035 \pm 0.0141$ & $1.7864 \pm 0.0200$ & $1.8252 \pm 0.0189$ &  $1.8742 \pm 0.0192$\\ \hline
+  \end{tabular}
+\end{center}
+\end{table}
+\cref{tab:lambda_1D} shows that the learned value of $\lambda$ exceeds 1.2, for all localization radii, which is the upper bound of $\lambda$ for the grid search inflation approach. Since it cannot explore the range of inflation values identified by the adaptive inflation approach, the grid search over inflation approach does not achieve comparable performance with the adaptive inflation approach which yields the lowest $\mbox{RMSE}_{\text{test}}^{\bullet}$. 
+
+
+\section{Calculation of $\LL \thetalambda$ in Gaussian-Linear setting}
+
+\label{sec:l_theta_lambda_computation}
+
+In \cref{sec:LNconvergence}, we define the limit function,
+\[
+\mathcal{L}^{1:T}(\theta,\lambda) = \sum_{k=1}^{T} \log \mathcal{N}(\ytrue{k}; H \bar{m}_k^b(\theta,\lambda), H \bar{C}_k^i(\theta,\lambda) H^T + R),
+\]
+where $\bar{m}_k^b(\theta,\lambda)$ and $\bar{C}_k^i(\theta,\lambda)$ are the first and second order moment in \Cref{tab:empirical_vs_theoretical}. Note that, $\bar{C}_k^i(\theta,\lambda) = \bar{C}_k^\ell(\thetalambda$ as we are in \Cref{ass:linearssm}. From now on, we have $j \in \llbracket1,N\rrbracket$. and we omit to write the dependence on $\thetalambda$. We assume that the initial substitute particle is $\bar{x}_0^{a,j} \sim \mathcal{N}(\bar{m}_0^a,\bar{C}_0^a)$ and we recursively compute $(\bar{m}_k^b,\bar{C}_k^i)$ for any $k \in \llbracket 1 , T \rrbracket$.
+\begin{proposition}
+    If $\bar{x}_{k-1}^{a,j} \sim \mathcal{N}(\bar{m}_{k-1}^{a},\bar{C}_{k-1}^a)$, then $\bar{m}_k^b = M_{\alpha} \bar{m}_{k-1}^a$ and $\bar{C}_k^b = M_{\alpha} \bar{C}_{k-1}^a M_{\alpha}^T  \break + Q_{\beta}$.
+\end{proposition}
+\begin{proof}
+    Following \cref{tab:empirical_vs_theoretical}, $\bar{x}_k^{b,j} = M_{\alpha} \bar{x}_{k-1}^{a,j} + \epsilon_{k,\beta}^{m,j}$ where $\epsilon_{k,\beta}^{m,j} \sim \mathcal{N}(0,\Qb)$.
+    As a linear combination of Gaussian random variables, $\bar{x}_k^{b,j}$ is also Gaussian with first and second order moment,
+    \[
+    \bar{m}_k^b = \mathbb{E}(\bar{x}_k^{b,j}) = M_{\alpha} \bar{m}_{k-1}^{a} \text{ and } \bar{C}_k^b = \mathbb{E}(\bar{x}_k^{b,j} - \mathbb{E}(\bar{x}_k^{b,j}))(\bar{x}_k^{b,j} - \mathbb{E}(\bar{x}_k^{b,j}))^T = M_{\alpha} \bar{C}_{k-1}^a M_{\alpha}^T + Q_{\beta}.
+    \]
+\end{proof}
+\begin{proposition}
+    If $\bar{x}_k^{b,j} \sim \mathcal{N}(\bar{m}_k^b,\bar{C}_k^b)$, then $\bar{m}_k^i = \bar{m}_k^b$ and $\bar{C}_k^i = \lambda^2 \bar{C}_k^b$.
+\end{proposition}
+\begin{proof}
+    Likewise, we have from \Cref{tab:empirical_vs_theoretical}, $\bar{x}_k^{i,j} = \lambda (\bar{x}_k^{b,j} - \bar{m}_k^b) + \bar{m}_k^b$.
+    As above, $\bar{x}_k^{i,j}$ is Gaussian where
+    $
+    \mathbb{E}(\bar{x}_k^{i,j}) = \lambda (\mathbb{E}(\bar{x}_k^{b,j}) - \bar{m}_k^b) + \bar{m}_k^b
+    $
+    as $\bar{m}_k^b$ is deterministic. Since $\mathbb{E}(\bar{x}_k^{b,j}) = \bar{m}_k^b$ by definition, we obtain $$\bar{m}_k^i = \bar{m}_k^b.$$
+    In addition,
+    \begin{equation*}
+        \bar{C}_k^i = \lambda^2 \mathbb{E}(\bar{x}_k^{b,j} - \mathbb{E}(\bar{x}_k^{b,j}))(\bar{x}_k^{b,j} - \mathbb{E}(\bar{x}_k^{b,j}))^T = \lambda^2 \bar{C}_k^b.
+    \end{equation*}
+\end{proof}
+\begin{proposition}
+    If $\bar{x}_k^{i,j} \sim \mathcal{N}(\bar{m}_k^i,\bar{C}_k^i)$, then $\bar{m}_k^a = \bar{m}_k^i + K(\bar{C}_k^i)(\ytrue{k} - H \bar{m}_k^i)$ and $\bar{C}_k^a = (I-K(\bar{C}_k^i)H)\bar{C}_k^i$.
+\end{proposition}
+\begin{proof}
+    Following \Cref{tab:empirical_vs_theoretical}, $
+        \bar{x}_k^{a, j} = \bar{x}_k^{i, j} + K(\bar{C}_k^i) (\ytrue{k} + \epsilon_k^{o,j} - H \bar{x}_k^{i, j})$ as $\bar{C}_k^l = \bar{C}_k^i$. Since $\epsilon_k^{o,j} \sim \mathcal{N}(0,R)$, we have
+    \begin{align*}
+        \bar{m}_k^a
+        &= \mathbb{E}(\bar{x}_k^{i, j}) + K(C_k^i)(\ytrue{k} - H \mathbb{E}(\bar{x}_k^{i, j}))\\
+        &= \bar{m}_k^i + K(C_k^i)(\ytrue{k} - H \bar{m}_k^i).
+    \end{align*}
+    In addition,
+    \begin{align*}
+        \bar{C}_k^a
+        &= (I - K(\bar{C}_k^i)H) \bar{C}_k^i (I - K(\bar{C}_k^i)H)^T + K(\bar{C}_k^i) R K(\bar{C}_k^i)^T\\
+        &= (I - K(\bar{C}_k^i) H) \bar{C}_k^i.
+    \end{align*}
+\end{proof}
+
+Note that, in \cref{sec:infinite_ensemble}, $\LL \thetalambda$ is maximized using \textit{torch.optim.LBFGS} of PyTorch \cite{Paszke2019}. The algorithm stops when reaching one of the following criteria:
+\begin{itemize}
+    \item Gradient norm tolerance, tolerance\_grad = $\mbox{1e-7}$
+    \item Parameter change tolerance, tolerance\_change = $\mbox{1e-9}$
+    \item Maximum number of iterations, max\_iter = $\mbox{30}$
+    \item Maximum number of iterations, max\_eval = max\_iter $\times 1.25$
+    \item Line search termination, line\_search\_fn = strong\_wolfe
+    \item Update history size, history\_size = 100
+\end{itemize}
+
+
+
+\section{Proof of \cref{prop:moment_any_order}}
+
+\label{sec:proof_propa1}
+
+The proof proceeds by induction on $k$. At $k=0$, we assume that $\bar{x}_0^{a,j} \sim \mathcal{N}(\mu_0,\Sigma_0)$ for all $j \in \llbracket 1,N \rrbracket$, which implies that $\bar{x}_0^{a,j}$ admits finite moments of any order $p \geq 1$, i.e. $\bar{G}_0^{p,a} < \infty$.
+Assume now that for any $k \geq 1$ and $p \geq 1$, $\bar{G}_{k-1}^{p,a} < \infty$. We show that $\bar{G}_k^{p,b}$, $\bar{G}_k^{p,i}$, and $\bar{G}_k^{p,a}$ are finite.
+From \Cref{tab:empirical_vs_theoretical}, $
+\bar{x}_k^{b,j} = \Ma \bar{x}_{k-1}^{a,j} + \epsilon_{k,\beta}^{m,j}
+$ and by applying  the Minkowski inequality, 
+\begin{align}
+    (\mathbb{E}||\bar{x}_k^{b,j}||^p)^{1/p} \leq ||\Ma|| (\mathbb{E}||\bar{x}_{k-1}^{a,j}||^p)^{1/p} + (\mathbb{E}||\epsilon_{k,\beta}^{m,j}||^p)^{1/p} .
+    \label{bound:minkovski1}
+\end{align}
+Since $\epsilon_{k,\beta}^{m,j} \sim \mathcal{N}(0,\Qb)$ and $\bar{G}_{k-1}^{p,a} < \infty$, 
+\begin{align*}
+    \bar{G}_{k}^{p,b} &\leq ||\Ma|| \bar{G}_{k-1}^{p,a} + c_p \lambda_{max}(\Qb)^{1/2} < \infty, \quad \forall p \geq 1,
+\end{align*}
+where $c_p > 0$ is a constant defined in \Cref{sec:upper_bound}.    
+Likewise from \Cref{tab:empirical_vs_theoretical},
+$
+\bar{x}_k^{i, j} = \lambda (\bar{x}_k^{b, j} - \bar{m}_k^b) + \bar{m}_k^b,
+$
+with $\lambda \in \R_+^*$. We obtain
+\begin{align*}       
+\bar{G}_k^{p,i} &\leq |\lambda|(\mathbb{E}||\bar{x}_k^{b,j}||^p)^{1/p} + |1-\lambda| \, |\bar{m}_k^b|\\
+    &= |\lambda| \bar{G}_k^{p,b} + |1-\lambda| \, |\bar{m}_k^b| < \infty, \quad \forall p \geq 1,
+\end{align*}
+where the finiteness of $|\bar{m}_k^b|$ follows from the fact that $\bar{G}_k^{p,b} < \infty$ at $p=1$. Finally, from \Cref{tab:empirical_vs_theoretical}, 
+$
+\bar{x}_k^{a, j} = \bar{x}_k^{i, j} + K(\bar{C}_k^\ell) (\ytrue{k} + \epsilon_k^{o,j} - H \bar{x}_k^{i, j}),
+$
+where
+$K(\bar{C}_k^\ell) = \bar{C}_k^\ell H^T (H \bar{C}_k^\ell H^T + R)^{-1}$  
+with $\bar{C}_k^\ell = \bar{C}_k^{i}$ since $\rho_r = J_n$ following \cref{ass:linearssm} (b). In addition, the moments of the perturbed residuals in \cref{def:moment_pertres} can be bounded using the Minkowski inequality,
+\begin{equation}
+    \bar{P}_k^{p} \leq ||\ytrue{k}|| + ||H|| \bar{G}_k^{p,i} + \mathbb{E}(||\epsilon_k^{o,j}||^p)^{1/p} \leq ||\ytrue{k}|| + ||H|| \bar{G}_k^{p,i} + c_p \lambda_{max}(R)^{1/2},
+\label{ineq:boundmoment_pertres}
+\end{equation}
+where $\lambda_{max}(R)$ denotes the largest eigenvalue of the observation noise covariance matrix $R$, and $c_p >0$ is a constant depending on $p$ and $n$ as shown in \cref{sec:upper_bound}. As $\bar{G}_k^{p,i} < \infty$, the norm of $ \bar{C}_k^{i}$ is bounded ($p=2$). In addition $R \succ 0$, \cite[Proposition 3.1]{Legland2009} implies that $\| K(\bar{C}_k^{i}) \| < \infty.$ Using again the Minkowski inequality and inequality (\ref{ineq:boundmoment_pertres}),
+\begin{align*}
+   \bar{G}_k^{p,a} &\leq \bar{G}_k^{p,i} + ||K(\bar{C}_k^i)|| (||\ytrue{k}|| + ||H|| \bar{G}_k^{p,i} + c_p \lambda_{max}(R)^{1/2}) < \infty, \quad \forall p \geq 1,
+\end{align*}    
+since $\ytrue{k}$ is deterministic with $||\ytrue{k}|| < \infty $. This concludes the proof.
+
+\section{Proof of \cref{prop:residual_convergence}}
+
+\label{sec:proof_lemmaa4}
+
+$||\ytrue{k}|| < \infty$ as $\ytrue{k}$ is deterministic. Following \Cref{prop:moment_any_order}, $\bar{G}_k^{p,i}$ is finite. In addition, $c_p \lambda_{max}(R)^{1/2} < \infty$. Thus, $\bar{P}_k^p < \infty$ by inequality (\ref{ineq:boundmoment_pertres}). Since $(\ytrue{k} - H x_k^{i,j} - \epsilon_k^{o,j})_{1 \leq j \leq N}$ are i.i.d., the law of large numbers implies the result.   
+
+\section{Upper bound of Gaussian noise}
+
+\label{sec:upper_bound}
+
+\begin{proposition}
+    Let $X \sim \mathcal{N}(0,R)$ where $R \in \R^{n \times n}$ is symmetric positive definite. Let $||.||$ be a norm on $\R^n$, we have then for any $p \geq 1$,
+    \[
+        \mathbb{E}(||X||^p)^{1/p} \leq c_p \lambda_{max}(R)^{1/2}
+    \]
+    where $\lambda_{max}(R)$ is the largest eigenvalue of $R$ and $c_p >0$.
+\end{proposition}
+\begin{proof}
+    For simplicity, we use the $||.||_p$-norm and invoke the norm equivalence in finite dimensions to obtain the result. We denote $X = (X_1,\cdots,X_n) \in \R^n$ with $X_i \sim \mathcal{N}(0,R_i)$ where $R_i$ is the ith element of the diagonal of R. Using the linearity of the expectation, we have $[\mathbb{E}(||X||_p^p)]^{1/p} = [\mathbb{E} (\sum_{i=1}^n |X_i|^p)]^{1/p} = (\sum_{i=1}^n \mathbb{E} |X_i|^p)^{1/p}$. Let's denote, $\forall i \in \llbracket1,n\rrbracket$, $a_i = \mathbb{E} |X_i|^p$ and $b_i = a_i^{1/p}$. Since $p \geq 1$ and $\forall i \in \llbracket1,n\rrbracket$, $b_i \geq 0$, we have
+
+    \begin{align}
+        &||b||_{p} \leq ||b||_{1}\nonumber\\
+        \implies & \Big ( \sum_{i=1}^n a_i \Big )^{1/p} \leq \sum_{i=1}^n a_i^{1/p}\nonumber\\
+        \implies & \Big ( \sum_{i=1}^n \mathbb{E} |X_i|^p \Big )^{1/p} \leq \sum_{i=1}^n (\mathbb{E} |X_i|^p)^{1/p}.
+        \label{bound:expectation}
+    \end{align}
+    
+    In addition, for any $i \in \llbracket 1 , n \rrbracket$, we have $X_i = R_i^{1/2}U_i$ with $U_i \sim \mathcal{N}(0,1)$. Hence $\mathbb{E}|X_i|^p = R_i^{p/2} \mathbb{E} |U_i|^p = k_p R_i^{p/2}$ where $k_p = \mathbb{E}|U_i|^p$. Using this equality in (\ref{bound:expectation}) leads to
+    \begin{equation}
+        \mathbb{E}(||X||_p^p)^{1/p} \leq k_p^{1/p} \sum_{i=1}^n R_i^{1/2}
+        \label{bound:expectation_2}
+    \end{equation}
+    Moreover, for any $i \in \llbracket 1 , n \rrbracket$, $R_i = e_i^T R e_i$ where $e_i$ is the ith canonical element. But $e_i^T R e_i \leq \sup_{||x|| = 1} ||x^T R x||_2 = \lambda_{max}(R)$ which results in $R_i \leq \lambda_{max}(R)$. We inject this inequality in (\ref{bound:expectation_2}) which gives 
+    $$\mathbb{E}(||X||_p^p)^{1/p}\leq c_p \lambda_{max}(R)^{1/2},$$
+    where $c_p = k_p^{1/p} n$.
+\end{proof}
+
+
+\section{Empirical convergence rate of $\mathcal{L}_{N}^{1:T}(\theta,\lambda)$ to $\mathcal{L}^{1:T}(\theta,\lambda)$}
+
+\label{app:num_ln_convergence}
+
+\cref{thm:Llimit} states that $\mathcal{L}_N^{1:T}(\theta,\lambda)$ converges almost surely to $\mathcal{L}^{1:T}(\theta,\lambda)$ when $N \to \infty$ suggesting that $\mathcal{L}_N^{1:T}(\theta,\lambda)$ provides a good approximation of $\LL \thetalambda$ in large ensemble regime. In this section, we estimate the relative $L^2$ error between $\mathcal{L}_N^{1:T}(\theta,\lambda)$ and $\mathcal{L}^{1:T}(\theta,\lambda)$,
+\begin{equation}
+    \frac{\mathbb{E}((\LN \thetalambda - \LL \thetalambda)^2)^{1/2}}{\mathbb{E}|\LL \thetalambda|},
+    \label{eq:l2}
+\end{equation}
+for increasing ensemble sizes $N$. We simulate 50 independent sequences of $\ytrue{1:T}$ from the SSM in \cref{sec:linear_gaussian} with $\alpha^* \in (0.3,0.6,0.1)$, $\beta^* \in (0.5,1.)$ and $T=10$. We then compute a Monte Carlo estimate of the relative $L^2$ error in \cref{eq:l2} for different state dimensions $n \in \{20, 40, 80\}$.
+
+\begin{figure}[]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figs/l_estimation/l2thetastar.png}
+        \label{fig:l2_thetastar}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figs/l_estimation/l2theta.png}
+        \label{fig:l2_theta}
+    \end{subfigure}
+    \caption{Relative $L^2$ error between  $\LL(\theta,\lambda)$ and $\LN(\theta,\lambda)$ at a function of $N$ with $\theta = \thetastar$ (left) and $\theta \neq \thetastar$ (right)}
+    \label{fig:small_ensemble/linear/differenceL_LN} 
+\end{figure}
+In \cref{fig:small_ensemble/linear/differenceL_LN}, the relative $L^2$ error is shown as a function of $N$, with $N$ ranging from $10$ to $10^4$. For both figures in \cref{fig:small_ensemble/linear/differenceL_LN}, the relative $L^2$ error is estimated with $\theta = \theta^*$ (resp. $\alpha = (0.2,0.5,0.2)$ and $\beta = (0.3,0.7)$) and $\lambda = 1.05$ (resp. $\lambda =1.1$). Both figures show the relative $L^2$ error converge to zero as N increases , regardless of the state dimension. Particularly, the rate of convergence is at least $O(N^{-\frac{1}{2}})$. Although the relative $L^2$ error is greater with higher dimensions in small ensemble regime, this particularity vanishes when $N$ increases. This result is consistent with the behavior shown in \cite[Figure 2]{Chen2022}, which reports the same convergence pattern when $\lambda = 1$. To conclude, we provide numerical evidence supporting \cref{thm:Llimit}, indicating that $\LN \thetalambda$ accurately approximates $\LL \thetalambda$ as $N$ increases.
+
+
+
+
+
+
+\section{Numerical stability}
+
+\label{sec:numerical_stability}
+
+In this section, we assess the stability of the output of \cref{alg:inflated_adenkf} used to maximize $\LN \thetalambda$ in both [80D-LG] and [L96]. To do so, we compute
+\begin{equation}
+    \mbox{RMSE}^{\bullet}(\theta,\lambda) \nonumber = \sqrt{ \frac{1}{nT} \sum_{k=1}^{T} ||\xtrue{k}  - \frac{1}{N} \sum_{j=1}^{N} x_k^{\bullet, j} (\theta,\lambda)||^2 },
+    \label{eq:rmses_N_train}
+\end{equation}
+for each pair returned $\thetalambda$ by \cref{alg:inflated_adenkf} and for the three approaches introduced in \cref{sec:small_ensemble} where $x_k^{\bullet, 1:N} (\theta,\lambda)$ are computed using \cref{alg:enkf} with $\mathbf{y}_{1:T}$, $(\theta,\lambda) \in \Theta \times \R_+^*$ and for $\bullet \in \{ i, a\}$. Following the results in \cref{sec:small_ensemble}, we choose $r=3$ as it is the localization radius that gives the lowest RMSEs for the three approaches in both [80D-LG] and [L96].
+
+In both \cref{fig:small_ensemble/linear/rmse_train} and \cref{fig:small_ensemble/non_linear/rmse_train}, the RMSEs decrease and stabilize at values comparable to those reported in \cref{fig:small_ensemble/linear/rmse_loc_linear} and \cref{fig:small_ensemble/non_linear/rmse_loc_non_linear} for all three approaches. These results justify selecting the parameters $(\htheta,\hlambda)$ at iteration $h_{max}=100$ in 
+\cref{alg:inflated_adenkf} for the experiments in \cref{sec:small_ensemble}. In addition, the results are consistent with \cref{fig:small_ensemble/linear/rmse_loc_linear} and \cref{fig:small_ensemble/non_linear/rmse_loc_non_linear} as it is the adaptive inflation approach which leads to the lowest RMSEs compared to the two other approaches. 
+
+\begin{figure}[]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figs/chen_results/linear/rmse_i_train_variance.png}
+        \label{fig:rmse_b}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figs/chen_results/linear/rmse_a_train_variance.png}
+        \label{fig:rmse_b}
+    \end{subfigure}
+    \caption{
+    Average $\mbox{RMSE}^i$ (left) and $\mbox{RMSE}^a$ (right)  computed for the three approaches in [80D-LG] 
+    evaluated at the $(\theta_h,\lambda_h)$ returned by \cref{alg:inflated_adenkf} as a function of the epoch $h$.
+    The shaded area corresponds to $\pm$ standard deviation over ten repeated runs.} 
+    \label{fig:small_ensemble/linear/rmse_train}
+\end{figure}
+
+
+\begin{figure}[]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figs/chen_results/non_linear/rmse_i_train_variance.png}
+        \label{fig:rmse_b}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figs/chen_results/non_linear/rmse_a_train_variance.png}
+        \label{fig:rmse_b}
+    \end{subfigure}
+    \caption{Same as \cref{fig:small_ensemble/linear/rmse_train} with results shown for [L96].} 
+    \label{fig:small_ensemble/non_linear/rmse_train}
+\end{figure}
+
+
+\section*{Acknowledgments}
+This work was supported by the École Doctorale Mathématiques, Informatique et Télécommunications de Toulouse (EDMITT – ED 475), Université de Toulouse and was granted access to the computing cluster of OCCIDATA from the research laboratory IRIT. JR was supported by Toulouse INP and the doctoral school EDMITT. We thank Laurent Miclo for helpful discussions. The proof of \cref{prop:arlimit} in \cref{sec:ergodicity_proof} has been reviewed by Anthropic. (2026). Claude Sonnet 5.5. ChatGPT (OpenAI, 2026) was used to assist with grammatical corrections. 
+
+\bibliographystyle{siamplain}
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,155 @@
+{
+  "generated": "2026-12-02",
+  "buildCommand": "docker run --rm --network none --read-only ... paperweave-tex timeout -s KILL 300 latexmk -norc -cd -pdf -no-shell-escape -bibtex-cond -interaction=nonstopmode -e LATEXMK_RULES -file-line-error -synctex=1 ./<root>",
+  "papers": [
+    {
+      "dir": "research/pdf-edit/corpus2/iclr-main",
+      "rootFile": "research/pdf-edit/corpus2/iclr-main/main.tex",
+      "engine": "pdflatex",
+      "columns": 1,
+      "pages": 107,
+      "cites": 190,
+      "inlineMath": 5629,
+      "displayEnvs": 99,
+      "displayEnvDetail": {
+        "envs": 56,
+        "bracket": 43,
+        "dollars": 0
+      },
+      "userMacros": 16,
+      "floats": 110,
+      "heldOut": false,
+      "license": "CC BY 4.0",
+      "arxivId": "2611.40569v1",
+      "title": "Probabilistic Output-Space Multimodal Alignment for Biological Foundation Models",
+      "buildSeconds": 6.7,
+      "buildExit": 0,
+      "sizeKB": 4660
+    },
+    {
+      "dir": "research/pdf-edit/corpus2/amortized-evidence",
+      "rootFile": "research/pdf-edit/corpus2/amortized-evidence/manuscript.tex",
+      "engine": "pdflatex",
+      "columns": 1,
+      "pages": 68,
+      "cites": 60,
+      "inlineMath": 1884,
+      "displayEnvs": 189,
+      "displayEnvDetail": {
+        "envs": 134,
+        "bracket": 55,
+        "dollars": 0
+      },
+      "userMacros": 10,
+      "floats": 11,
+      "heldOut": false,
+      "license": "CC BY 4.0",
+      "arxivId": "2612.02128v1",
+      "title": "Coherent Amortized Evidence Synthesis for Hierarchical Bayesian Models",
+      "buildSeconds": 4.1,
+      "buildExit": 0,
+      "sizeKB": 428
+    },
+    {
+      "dir": "research/pdf-edit/corpus2/copied-perturbed",
+      "rootFile": "research/pdf-edit/corpus2/copied-perturbed/main.tex",
+      "engine": "pdflatex",
+      "columns": 2,
+      "pages": 28,
+      "cites": 95,
+      "inlineMath": 2075,
+      "displayEnvs": 24,
+      "displayEnvDetail": {
+        "envs": 22,
+        "bracket": 2,
+        "dollars": 0
+      },
+      "userMacros": 19,
+      "floats": 30,
+      "heldOut": false,
+      "license": "CC BY 4.0",
+      "arxivId": "2612.02259v1",
+      "title": "Copied and Perturbed: A String-Based Likelihood-Ratio Membership Inference Attack on LLM In-Context Table Synthesis",
+      "buildSeconds": 7.1,
+      "buildExit": 0,
+      "sizeKB": 1172
+    },
+    {
+      "dir": "research/pdf-edit/corpus2/lind-jepa",
+      "rootFile": "research/pdf-edit/corpus2/lind-jepa/arxiv.tex",
+      "engine": "pdflatex",
+      "columns": 2,
+      "pages": 18,
+      "cites": 57,
+      "inlineMath": 717,
+      "displayEnvs": 36,
+      "displayEnvDetail": {
+        "envs": 22,
+        "bracket": 14,
+        "dollars": 0
+      },
+      "userMacros": 18,
+      "floats": 17,
+      "heldOut": false,
+      "license": "CC BY 4.0",
+      "arxivId": "2611.40543v1",
+      "title": "LiND-JEPA: Structured Linear-Nonlinear Dynamics for Latent World Models",
+      "buildSeconds": 5.5,
+      "buildExit": 0,
+      "sizeKB": 1620
+    },
+    {
+      "dir": "research/pdf-edit/corpus2/heldout/dawn-thermal",
+      "rootFile": "research/pdf-edit/corpus2/heldout/dawn-thermal/main.tex",
+      "engine": "pdflatex",
+      "columns": 2,
+      "pages": 16,
+      "cites": 68,
+      "inlineMath": 299,
+      "displayEnvs": 14,
+      "displayEnvDetail": {
+        "envs": 11,
+        "bracket": 3,
+        "dollars": 0
+      },
+      "userMacros": 15,
+      "floats": 19,
+      "heldOut": true,
+      "license": "CC BY 4.0",
+      "arxivId": "2611.40261v1",
+      "title": "DAWN: Regression and Flow Matching on LoRA-Tuned DINOv3 for Thermal-to-Visible Drone Imagery",
+      "buildSeconds": 3.8,
+      "buildExit": 0,
+      "sizeKB": 6152
+    },
+    {
+      "dir": "research/pdf-edit/corpus2/heldout/adenkf",
+      "rootFile": "research/pdf-edit/corpus2/heldout/adenkf/main.tex",
+      "engine": "pdflatex",
+      "columns": 1,
+      "pages": 39,
+      "cites": 108,
+      "inlineMath": 1198,
+      "displayEnvs": 122,
+      "displayEnvDetail": {
+        "envs": 80,
+        "bracket": 26,
+        "dollars": 16
+      },
+      "userMacros": 71,
+      "floats": 9,
+      "heldOut": true,
+      "license": "CC BY 4.0",
+      "arxivId": "2612.01935v1",
+      "title": "AD-EnKF with Adaptive Inflation for Data-Driven State Estimation",
+      "buildSeconds": 7.7,
+      "buildExit": 0,
+      "sizeKB": 1244
+    }
+  ],
+  "totals": {
+    "cites": 578,
+    "inlineMath": 11802,
+    "displayEnvs": 484
+  }
+}

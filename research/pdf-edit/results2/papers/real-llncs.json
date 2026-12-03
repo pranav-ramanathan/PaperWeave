@@ -1,0 +1,1190 @@
+{
+  "paper": "real-llncs",
+  "corpus2": false,
+  "builds": {
+    "plain": {
+      "ok": true,
+      "pages": 1,
+      "timingsMs": {
+        "dockerStart": 110.74970800000301,
+        "latexmk": 1094.7359589999978,
+        "synctexParse": 0.31362499999522697,
+        "pdfjsTextExtraction": 10.784541999993962
+      },
+      "passes": 3,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'pdflatex' forced or previously required\n\n------------\nRun number 1 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/llncs/llncs.cls\nDocument Class: llncs 2022/09/05 v2.22 \n LaTeX document class for Lecture Notes in Computer Science\n(/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/tools/multicol.sty) (/usr/share/texlive/texmf-dist/tex/latex/oberdiek/aliascnt.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)\n\nPackage amsmath Warning: Unable to redefine math accent \\vec.\n\n) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n\nLaTeX Warning: Citation `brandt18' on page 1 undefined on input line 21.\n\nNo file main.bbl.\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) ){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt9.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm0900.pfb>\nOutput written on main.pdf (1 page, 104690 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nCategory 'other':\n  Rerun of 'bibtex main' forced or previously required\n\n------------\nRun number 1 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: splncs04.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.bbl\n\n------------\nRun number 2 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/llncs/llncs.cls\nDocument Class: llncs 2022/09/05 v2.22 \n LaTeX document class for Lecture Notes in Computer Science\n(/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/tools/multicol.sty) (/usr/share/texlive/texmf-dist/tex/latex/oberdiek/aliascnt.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)\n\nPackage amsmath Warning: Unable to redefine math accent \\vec.\n\n) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n\nLaTeX Warning: Citation `brandt18' on page 1 undefined on input line 21.\n\n(./main.bbl) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux)\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n ){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt9.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm0900.pfb>\nOutput written on main.pdf (1 page, 108832 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 2 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: splncs04.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 3 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/llncs/llncs.cls\nDocument Class: llncs 2022/09/05 v2.22 \n LaTeX document class for Lecture Notes in Computer Science\n(/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/tools/multicol.sty) (/usr/share/texlive/texmf-dist/tex/latex/oberdiek/aliascnt.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)\n\nPackage amsmath Warning: Unable to redefine math accent \\vec.\n\n) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux) (./main.bbl) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) ){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt9.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm0900.pfb>\nOutput written on main.pdf (1 page, 108734 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: All targets () are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-llncs/plain:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-pdf",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    },
+    "marked": {
+      "ok": true,
+      "pages": 1,
+      "timingsMs": {
+        "dockerStart": 107.44545899999503,
+        "latexmk": 1404.2195420000062,
+        "synctexParse": 0.33129200000257697,
+        "pdfjsTextExtraction": 7.595000000001164
+      },
+      "passes": 4,
+      "log": "Rc files read:\n  NONE\nLatexmk: This is Latexmk, John Collins, 7 Jan. 2023. Version 4.79.\nLatexmk: Changing directory to './'\nNo existing .aux file, so I'll make a simple one, and require run of *latex.\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nCategory 'other':\n  Rerun of 'pdflatex' forced or previously required\n\n------------\nRun number 1 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/llncs/llncs.cls\nDocument Class: llncs 2022/09/05 v2.22 \n LaTeX document class for Lecture Notes in Computer Science\n(/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/tools/multicol.sty) (/usr/share/texlive/texmf-dist/tex/latex/oberdiek/aliascnt.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)\n\nPackage amsmath Warning: Unable to redefine math accent \\vec.\n\n) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n\nLaTeX Warning: Citation `brandt18' on page 1 undefined on input line 78.\n\nNo file main.bbl.\n[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) ){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt9.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm0900.pfb>\nOutput written on main.pdf (1 page, 104690 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nCategory 'other':\n  Rerun of 'bibtex main' forced or previously required\n\n------------\nRun number 1 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: splncs04.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n  main.bbl\n\n------------\nRun number 2 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/llncs/llncs.cls\nDocument Class: llncs 2022/09/05 v2.22 \n LaTeX document class for Lecture Notes in Computer Science\n(/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/tools/multicol.sty) (/usr/share/texlive/texmf-dist/tex/latex/oberdiek/aliascnt.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)\n\nPackage amsmath Warning: Unable to redefine math accent \\vec.\n\n) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)\n\nLaTeX Warning: Citation `brandt18' on page 1 undefined on input line 78.\n\n(./main.bbl) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux)\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n ){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt9.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm0900.pfb>\nOutput written on main.pdf (1 page, 108832 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: References changed.\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 2 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: splncs04.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 3 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/llncs/llncs.cls\nDocument Class: llncs 2022/09/05 v2.22 \n LaTeX document class for Lecture Notes in Computer Science\n(/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/tools/multicol.sty) (/usr/share/texlive/texmf-dist/tex/latex/oberdiek/aliascnt.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)\n\nPackage amsmath Warning: Unable to redefine math accent \\vec.\n\n) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux) (./main.bbl) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) ){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt9.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm0900.pfb>\nOutput written on main.pdf (1 page, 108734 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: applying rule 'bibtex main'...\nRule 'bibtex main':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 3 of rule 'bibtex main'\n------------\n------------\nRunning 'bibtex  \"main.aux\"'\n------------\nThis is BibTeX, Version 0.99d (TeX Live 2022/Debian)\nThe top-level auxiliary file: main.aux\nThe style file: splncs04.bst\nDatabase file #1: refs.bib\nLatexmk: applying rule 'pdflatex'...\nRule 'pdflatex':  Reasons for rerun\nChanged files or newly in use/created:\n  main.aux\n\n------------\nRun number 4 of rule 'pdflatex'\n------------\n------------\nRunning 'pdflatex  -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1 -recorder  \"main.tex\"'\n------------\nThis is pdfTeX, Version 3.141592653-2.6-1.40.24 (TeX Live 2022/Debian) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2022-11-01> patch level 1\nL3 programming layer <2023-01-16> (/usr/share/texlive/texmf-dist/tex/latex/llncs/llncs.cls\nDocument Class: llncs 2022/09/05 v2.22 \n LaTeX document class for Lecture Notes in Computer Science\n(/usr/share/texlive/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2022/07/02 v1.4n Standard LaTeX document class\n(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo)) (/usr/share/texlive/texmf-dist/tex/latex/tools/multicol.sty) (/usr/share/texlive/texmf-dist/tex/latex/oberdiek/aliascnt.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty)\n\nPackage amsmath Warning: Unable to redefine math accent \\vec.\n\n) (/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux) (./main.bbl) [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) ){/usr/share/texmf/fonts/enc/dvips/cm-super/cm-super-ts1.enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmti10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt9.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm0900.pfb>\nOutput written on main.pdf (1 page, 108734 bytes).\nSyncTeX written on main.synctex.gz.\nTranscript written on main.log.\nLatexmk: Getting log file 'main.log'\nLatexmk: Examining 'main.fls'\nLatexmk: Examining 'main.log'\nLatexmk: Found input bbl file 'main.bbl'\nLatexmk: Log file says output to 'main.pdf'\nLatexmk: Found bibliography file(s):\n  ./refs.bib\nLatexmk: All targets () are up-to-date\nLatexmk: Undoing directory change\n\n",
+      "command": {
+        "create": [
+          "docker",
+          "create",
+          "--network",
+          "none",
+          "--read-only",
+          "--tmpfs",
+          "/tmp:rw,size=64m",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "256",
+          "--memory",
+          "1g",
+          "--cpus",
+          "1",
+          "--user",
+          "501:20",
+          "-v",
+          "/Users/pranavr/Developer/Projects/PaperWeave/research/pdf-edit/results2/builds/real-llncs/marked:/work",
+          "-w",
+          "/work",
+          "-e",
+          "HOME=/tmp",
+          "-e",
+          "TEXMFVAR=/tmp/texmf-var",
+          "-e",
+          "max_print_line=10000",
+          "paperweave-tex",
+          "timeout",
+          "-s",
+          "KILL",
+          "180",
+          "latexmk",
+          "-norc",
+          "-cd",
+          "-pdf",
+          "-no-shell-escape",
+          "-bibtex-cond",
+          "-interaction=nonstopmode",
+          "-file-line-error",
+          "-synctex=1",
+          "./main.tex"
+        ]
+      }
+    }
+  },
+  "clicks": [],
+  "resolverClicks": [
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 252.8,
+        "y": 611.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 304,
+          "to": 365,
+          "kind": "prose"
+        },
+        "clicked": "We count cycles that"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 304,
+        "to": 365,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 304,
+        "to": 365,
+        "kind": "sentence",
+        "text": "We count cycles that never share an edge with a longer cycle."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6682499999878928
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 412.2,
+        "y": 611.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 304,
+          "to": 365,
+          "kind": "prose"
+        },
+        "clicked": "with a longer cycle"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 304,
+        "to": 365,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 304,
+        "to": 365,
+        "kind": "sentence",
+        "text": "We count cycles that never share an edge with a longer cycle."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5725000000093132
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 400,
+        "y": 600.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 366,
+          "to": 442,
+          "kind": "prose"
+        },
+        "clicked": "a small program confirms"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 366,
+        "to": 442,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 366,
+        "to": 442,
+        "kind": "sentence",
+        "text": "A short\nargument bounds their number and a small program confirms the bound."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5396249999903375
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 169.4,
+        "y": 510.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 526,
+          "to": 583,
+          "kind": "prose"
+        },
+        "clicked": "Cycles in sparse"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 526,
+        "to": 583,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 526,
+        "to": 583,
+        "kind": "sentence",
+        "text": "Cycles in sparse graphs are well studied \\cite{brandt18}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5420000000012806
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 273.3,
+        "y": 510.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 526,
+          "to": 583,
+          "kind": "prose"
+        },
+        "clicked": "are well studied"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 526,
+        "to": 583,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 526,
+        "to": 583,
+        "kind": "sentence",
+        "text": "Cycles in sparse graphs are well studied \\cite{brandt18}."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6221670000086306
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 440,
+        "y": 510.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 584,
+          "to": 635,
+          "kind": "prose"
+        },
+        "clicked": "a new kind and we"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 584,
+        "to": 635,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 584,
+        "to": 635,
+        "kind": "sentence",
+        "text": "Quiet cycles are\na new kind and we bound them here."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5731659999873955
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 274.5,
+        "y": 442.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 667,
+          "to": 720,
+          "kind": "prose"
+        },
+        "clicked": "vertices has at most"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 667,
+        "to": 720,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 667,
+        "to": 720,
+        "kind": "sentence",
+        "text": "A graph on $n$ vertices has at most $n$ quiet cycles."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 1.223666999998386
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 357.3,
+        "y": 442.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 667,
+          "to": 720,
+          "kind": "prose"
+        },
+        "clicked": "quiet cycles."
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 667,
+        "to": 720,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 667,
+        "to": 720,
+        "kind": "sentence",
+        "text": "A graph on $n$ vertices has at most $n$ quiet cycles."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.8082080000021961
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 216.7,
+        "y": 421.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 747,
+          "to": 794,
+          "kind": "prose"
+        },
+        "clicked": "Charge each quiet cycle"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 747,
+        "to": 794,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 747,
+        "to": 794,
+        "kind": "sentence",
+        "text": "Charge each quiet cycle to its smallest vertex."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6551659999968251
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 408.9,
+        "y": 421.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 795,
+          "to": 822,
+          "kind": "prose"
+        },
+        "clicked": "No vertex is charged"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 795,
+        "to": 822,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 795,
+        "to": 822,
+        "kind": "sentence",
+        "text": "No vertex is charged twice."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.6017920000012964
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 335.6,
+        "y": 400.6,
+        "expected": {
+          "file": "main.tex",
+          "from": 850,
+          "to": 895,
+          "kind": "prose"
+        },
+        "clicked": "vertex of degree two"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 850,
+        "to": 895,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 850,
+        "to": 895,
+        "kind": "sentence",
+        "text": "Every quiet cycle has a vertex of degree two."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5660829999978887
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 351.2,
+        "y": 370.7,
+        "expected": {
+          "file": "main.tex",
+          "from": 944,
+          "to": 998,
+          "kind": "prose"
+        },
+        "clicked": "reading group for many"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 944,
+        "to": 998,
+        "kind": "sentence"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 944,
+        "to": 998,
+        "kind": "sentence",
+        "text": "We thank the reading group for many careful questions."
+      },
+      "kind": "sentence",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5774579999997513
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 224.6,
+        "y": 442.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 678,
+          "to": 681,
+          "kind": "math-inline"
+        },
+        "clicked": "n"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 678,
+        "to": 681,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 678,
+        "to": 681,
+        "kind": "math",
+        "text": "$n$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5524999999906868
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 226.1,
+        "y": 442.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 678,
+          "to": 681,
+          "kind": "math-inline"
+        },
+        "clicked": "n"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 678,
+        "to": 681,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 678,
+        "to": 681,
+        "kind": "math",
+        "text": "$n$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.587375000002794
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 324.4,
+        "y": 442.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 703,
+          "to": 706,
+          "kind": "math-inline"
+        },
+        "clicked": "n"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 703,
+        "to": 706,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 703,
+        "to": 706,
+        "kind": "math",
+        "text": "$n$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.5936669999937294
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 322.9,
+        "y": 442.5,
+        "expected": {
+          "file": "main.tex",
+          "from": 703,
+          "to": 706,
+          "kind": "math-inline"
+        },
+        "clicked": "n"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 703,
+        "to": 706,
+        "kind": "math"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 703,
+        "to": 706,
+        "kind": "math",
+        "text": "$n$"
+      },
+      "kind": "math",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.44170799999847077
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 311.5,
+        "y": 510.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 567,
+          "to": 582,
+          "kind": "cite"
+        },
+        "clicked": "studied [1]"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 567,
+        "to": 582,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 567,
+        "to": 582,
+        "kind": "cite",
+        "text": "\\cite{brandt18}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4334579999995185
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 314.5,
+        "y": 510.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 567,
+          "to": 582,
+          "kind": "cite"
+        },
+        "clicked": "studied [1]"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 567,
+        "to": 582,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 567,
+        "to": 582,
+        "kind": "cite",
+        "text": "\\cite{brandt18}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.4139580000046408
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 317.5,
+        "y": 510.2,
+        "expected": {
+          "file": "main.tex",
+          "from": 567,
+          "to": 582,
+          "kind": "cite"
+        },
+        "clicked": "studied [1]"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 567,
+        "to": 582,
+        "kind": "cite"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 567,
+        "to": 582,
+        "kind": "cite",
+        "text": "\\cite{brandt18}"
+      },
+      "kind": "cite",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.3610830000106944
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 191.9,
+        "y": 534.7,
+        "expected": {
+          "file": "main.tex",
+          "from": 503,
+          "to": 525,
+          "kind": "heading"
+        },
+        "clicked": "Introduction"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 503,
+        "to": 525,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 512,
+        "to": 524,
+        "kind": "heading",
+        "text": "Introduction"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.3627919999998994
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 174.3,
+        "y": 467,
+        "expected": {
+          "file": "main.tex",
+          "from": 637,
+          "to": 652,
+          "kind": "heading"
+        },
+        "clicked": "Bound"
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 637,
+        "to": 652,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 646,
+        "to": 651,
+        "kind": "heading",
+        "text": "Bound"
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.3602499999979045
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 183.9,
+        "y": 370.7,
+        "expected": {
+          "file": "main.tex",
+          "from": 909,
+          "to": 943,
+          "kind": "heading"
+        },
+        "clicked": "Acknowledgements."
+      },
+      "expected": {
+        "file": "main.tex",
+        "from": 909,
+        "to": 943,
+        "kind": "heading"
+      },
+      "actual": {
+        "file": "main.tex",
+        "from": 925,
+        "to": 942,
+        "kind": "heading",
+        "text": "Acknowledgements."
+      },
+      "kind": "heading",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.3508329999895068
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 138.1,
+        "y": 534.7,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "1",
+        "why": "generated section number"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "number or label rendering (\\ref or \\cite output, or a section or equation number)",
+        "file": "main.tex",
+        "line": 20
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.3609579999902053
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 159.5,
+        "y": 400.6,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Lemma 1.",
+        "why": "generated \"Lemma 1.\" label"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 33
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.39704100000381004
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 149.3,
+        "y": 442.5,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "Claim.",
+        "why": "generated \"Claim.\" label"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "word not on its source line (macro output)",
+        "file": "main.tex",
+        "line": 26
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.3882080000039423
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 166.2,
+        "y": 339.5,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "References",
+        "why": "generated References heading"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "generated: bibliography",
+        "file": "main.bbl",
+        "line": 1
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.008208999992348254
+    },
+    {
+      "point": {
+        "paper": "real-llncs",
+        "page": 1,
+        "x": 302.2,
+        "y": 315.7,
+        "expected": {
+          "refused": true
+        },
+        "clicked": "1. Brandt, K., Silva, R.: Short cycles in sparse graphs. Journal of Example Graphs",
+        "why": "bibliography entry"
+      },
+      "expected": {
+        "refused": true
+      },
+      "actual": {
+        "refused": true,
+        "why": "generated: bibliography",
+        "file": "main.bbl",
+        "line": 7
+      },
+      "kind": "refusal",
+      "score": "correct",
+      "samePiece": "correct",
+      "latencyMs": 0.01591599998937454
+    }
+  ],
+  "pageMatch": {
+    "pages": [
+      {
+        "page": 1,
+        "matches": true,
+        "items": 68,
+        "maxShift": 0
+      }
+    ],
+    "matched": 1,
+    "largestUnmatchedShift": 0
+  },
+  "labelCount": 27,
+  "perKind": {
+    "cite": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "math": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "display": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "refusal": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  },
+  "resolverPerKind": {
+    "cite": {
+      "n": 3,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "correctLower95": 0.4385029682449546,
+      "wrongUpper95": 0.5614970317550454,
+      "pieces": 1,
+      "piecesCovered": 1,
+      "gate": false
+    },
+    "math": {
+      "n": 4,
+      "correct": 4,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.5101091635454027,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.4898908364545973
+        }
+      },
+      "correctLower95": 0.5101091635454027,
+      "wrongUpper95": 0.4898908364545973,
+      "pieces": 2,
+      "piecesCovered": 2,
+      "gate": false
+    },
+    "display": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "ref": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "heading": {
+      "n": 3,
+      "correct": 3,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.4385029682449546,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 5.551115123125783e-17,
+          "upper": 0.5614970317550454
+        }
+      },
+      "correctLower95": 0.4385029682449546,
+      "wrongUpper95": 0.5614970317550454,
+      "pieces": 3,
+      "piecesCovered": 3,
+      "gate": false
+    },
+    "caption": {
+      "n": 0,
+      "correct": 0,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": null,
+        "wrong": null
+      },
+      "correctLower95": null,
+      "wrongUpper95": null,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    },
+    "sentence": {
+      "n": 12,
+      "correct": 12,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.7575059933447592,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 2.7755575615628914e-17,
+          "upper": 0.24249400665524085
+        }
+      },
+      "correctLower95": 0.7575059933447592,
+      "wrongUpper95": 0.24249400665524085,
+      "pieces": 9,
+      "piecesCovered": 9,
+      "gate": false
+    },
+    "refusal": {
+      "n": 5,
+      "correct": 5,
+      "wrong": 0,
+      "refused": 0,
+      "wilson95": {
+        "correct": {
+          "lower": 0.5655175352168251,
+          "upper": 1
+        },
+        "wrong": {
+          "lower": 0,
+          "upper": 0.43448246478317476
+        }
+      },
+      "correctLower95": 0.5655175352168251,
+      "wrongUpper95": 0.43448246478317476,
+      "pieces": 0,
+      "piecesCovered": 0,
+      "gate": false
+    }
+  }
+}

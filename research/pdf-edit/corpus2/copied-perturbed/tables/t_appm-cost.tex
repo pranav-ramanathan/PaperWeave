@@ -1,0 +1,40 @@
+\begin{table}[t]
+\caption{Attack cost: CPU seconds per release (one core; median over five datasets; Gemma-4-31B, seed 0), on the benchmark tables (top) and on the widest table, with 82 columns (bottom).}
+\label{tab:app-cost}
+\footnotesize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrr}
+\toprule
+\multicolumn{4}{l}{\emph{benchmark tables}} \\
+Attack & n = 16 & n = 64 & n = 128 \\
+\midrule
+LevAtt & 0.000 & 0.004 & 0.013 \\
+DCR & 0.000 & 0.000 & 0.000 \\
+DCR-diff & 0.001 & 0.001 & 0.002 \\
+MC & 0.000 & 0.001 & 0.003 \\
+Density & 0.000 & 0.000 & 0.000 \\
+DOMIAS & 0.000 & 0.001 & 0.013 \\
+LocalNeighborhood & 0.000 & 0.001 & 0.001 \\
+DPI & 0.003 & 0.004 & 0.008 \\
+Gen-LRA & 0.027 & 0.109 & 0.249 \\
+LOGAN & 0.066 & 0.250 & 0.489 \\
+Classifier & 0.197 & 0.223 & 0.373 \\
+\textsc{String-LRA} & 0.063 & 0.072 & 0.101 \\
+\midrule
+\multicolumn{4}{l}{\emph{widest table (82 columns)}} \\
+LevAtt & 0.01 & 0.16 & 0.59 \\
+DCR & 0.00 & 0.00 & 0.00 \\
+DCR-diff & 0.00 & 0.01 & 0.01 \\
+MC & 0.00 & 0.00 & 0.00 \\
+Density & 0.00 & 0.00 & 0.00 \\
+DOMIAS & 0.00 & 0.00 & 0.06 \\
+LocalNeighborhood & 0.00 & 0.00 & 0.00 \\
+DPI & 0.01 & 0.02 & 0.04 \\
+Gen-LRA & 0.32 & 1.37 & 2.56 \\
+LOGAN & 0.07 & 0.26 & 0.51 \\
+Classifier & 0.69 & 1.33 & 1.49 \\
+\textsc{String-LRA} & 0.52 & 0.56 & 0.65 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

@@ -1,0 +1,23 @@
+\begin{table*}[t]
+\caption{TPR at 10\% FPR, mean $\pm$ standard deviation over releases.}
+\label{tab:app-tpr10}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Generator & \textsc{String-LRA} & LevAtt & DCR & DCR-diff & Gen-LRA & DOMIAS & Classifier & Best of all 10 baselines \\
+\midrule
+Llama-3.3-70B\textsuperscript{\dag} & \textbf{0.389}{\,\scriptsize$\pm$0.267} & 0.328{\,\scriptsize$\pm$0.259} & 0.334{\,\scriptsize$\pm$0.254} & 0.338{\,\scriptsize$\pm$0.244} & 0.305{\,\scriptsize$\pm$0.246} & 0.279{\,\scriptsize$\pm$0.229} & 0.343{\,\scriptsize$\pm$0.247} & 0.343{\,\scriptsize$\pm$0.247 (Classifier)} (Classifier) \\
+GPT-4o-mini\textsuperscript{\dag} & \textbf{0.190}{\,\scriptsize$\pm$0.143} & 0.166{\,\scriptsize$\pm$0.129} & 0.174{\,\scriptsize$\pm$0.128} & 0.171{\,\scriptsize$\pm$0.131} & 0.162{\,\scriptsize$\pm$0.120} & 0.162{\,\scriptsize$\pm$0.105} & 0.150{\,\scriptsize$\pm$0.108} & 0.174{\,\scriptsize$\pm$0.128 (DCR)} (DCR) \\
+TabPFN-v2\textsuperscript{\dag} & \textbf{0.253}{\,\scriptsize$\pm$0.174} & 0.173{\,\scriptsize$\pm$0.139} & 0.231{\,\scriptsize$\pm$0.164} & 0.233{\,\scriptsize$\pm$0.151} & 0.205{\,\scriptsize$\pm$0.132} & 0.206{\,\scriptsize$\pm$0.114} & 0.182{\,\scriptsize$\pm$0.119} & 0.233{\,\scriptsize$\pm$0.151 (DCR-diff)} (DCR-diff) \\
+Gemma-4-E4B & \textbf{0.499}{\,\scriptsize$\pm$0.240} & 0.416{\,\scriptsize$\pm$0.231} & 0.470{\,\scriptsize$\pm$0.242} & 0.458{\,\scriptsize$\pm$0.238} & 0.429{\,\scriptsize$\pm$0.250} & 0.414{\,\scriptsize$\pm$0.238} & 0.416{\,\scriptsize$\pm$0.236} & 0.470{\,\scriptsize$\pm$0.242 (DCR)} (DCR) \\
+Qwen3.6-27B & \textbf{0.355}{\,\scriptsize$\pm$0.264} & 0.272{\,\scriptsize$\pm$0.222} & 0.344{\,\scriptsize$\pm$0.269} & 0.338{\,\scriptsize$\pm$0.257} & 0.345{\,\scriptsize$\pm$0.255} & 0.295{\,\scriptsize$\pm$0.240} & 0.324{\,\scriptsize$\pm$0.239} & 0.345{\,\scriptsize$\pm$0.255 (Gen-LRA)} (Gen-LRA) \\
+Gemma-4-31B & 0.488{\,\scriptsize$\pm$0.298} & 0.373{\,\scriptsize$\pm$0.256} & 0.490{\,\scriptsize$\pm$0.301} & \textbf{0.496}{\,\scriptsize$\pm$0.293} & 0.479{\,\scriptsize$\pm$0.295} & 0.429{\,\scriptsize$\pm$0.280} & 0.426{\,\scriptsize$\pm$0.259} & 0.496{\,\scriptsize$\pm$0.293 (DCR-diff)} (DCR-diff) \\
+OLMo-3.1-32B & \textbf{0.246}{\,\scriptsize$\pm$0.176} & 0.182{\,\scriptsize$\pm$0.136} & 0.203{\,\scriptsize$\pm$0.155} & 0.210{\,\scriptsize$\pm$0.154} & 0.201{\,\scriptsize$\pm$0.143} & 0.184{\,\scriptsize$\pm$0.115} & 0.219{\,\scriptsize$\pm$0.163} & 0.219{\,\scriptsize$\pm$0.163 (Classifier)} (Classifier) \\
+gpt-oss-120b & \textbf{0.411}{\,\scriptsize$\pm$0.274} & 0.335{\,\scriptsize$\pm$0.234} & 0.387{\,\scriptsize$\pm$0.286} & 0.385{\,\scriptsize$\pm$0.276} & 0.368{\,\scriptsize$\pm$0.264} & 0.310{\,\scriptsize$\pm$0.223} & 0.362{\,\scriptsize$\pm$0.251} & 0.387{\,\scriptsize$\pm$0.286 (DCR)} (DCR) \\
+Llama-4-Scout & \textbf{0.318}{\,\scriptsize$\pm$0.231} & 0.268{\,\scriptsize$\pm$0.221} & 0.300{\,\scriptsize$\pm$0.231} & 0.304{\,\scriptsize$\pm$0.227} & 0.282{\,\scriptsize$\pm$0.224} & 0.247{\,\scriptsize$\pm$0.193} & 0.285{\,\scriptsize$\pm$0.216} & 0.304{\,\scriptsize$\pm$0.227 (DCR-diff)} (DCR-diff) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}
