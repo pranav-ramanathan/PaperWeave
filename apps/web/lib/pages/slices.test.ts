@@ -1,0 +1,165 @@
+// The pure parts of the Pages view: line breaking (lines.ts) and the grid of slices (slices.ts).
+import type { Block } from '@paperweave/layout';
+import { expect, test } from 'vitest';
+import { breakLines, keepLines, type Measure, type Para, widthOf } from './lines';
+import { ARTICLE, type Frame, q } from './sheets';
+import { offset, place, rowBox, sliceOfRow, target } from './slices';
+
+// A font where every character is 7 px wide and a space 3 px: widths are easy to check.
+const measure: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 3 : 7), 0);
+const para = (text: string): Para => ({ text, runs: [{ from: 0, to: text.length, font: 'f' }] });
+
+function seeded(seed: number) {
+  let s = seed >>> 0;
+  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+}
+const words = (rnd: () => number, n: number) =>
+  Array.from({ length: n }, () => 'abcdefghij'.slice(0, 1 + Math.floor(rnd() * 9))).join(' ');
+
+test('every character of a paragraph is on exactly one line, in order, and no line is too wide', () => {
+  const rnd = seeded(7);
+  for (let t = 0; t < 200; t++) {
+    const text = words(rnd, 1 + Math.floor(rnd() * 80));
+    const p = para(text);
+    const set = {
+      width: 200 + Math.floor(rnd() * 200),
+      indent: rnd() < 0.5 ? 15 : 0,
+      justify: true,
+    };
+    const lines = breakLines(p, set, measure);
+    expect(lines[0].from).toBe(0);
+    expect(lines.at(-1)!.to).toBe(text.length);
+    lines.forEach((line, i) => {
+      if (i > 0) expect(line.from).toBe(lines[i - 1].to);
+      const avail = set.width - (i === 0 ? set.indent : 0);
+      const shown = text.slice(line.from, line.to - line.trail);
+      expect(line.natural).toBeCloseTo(widthOf(p, line.from, line.to - line.trail, measure), 6);
+      // Only a word longer than the line overflows it, alone.
+      if (line.natural > avail) expect(shown).not.toContain(' ');
+      if (i < lines.length - 1 && shown.includes(' ')) {
+        // Justified: the word spaces take up the rest, less a hair.
+        const gaps = shown.split(' ').length - 1;
+        expect(line.natural + gaps * line.space).toBeCloseTo(
+          Math.max(line.natural, avail - 0.02),
+          6,
+        );
+        // First fit: the next word would not have fitted.
+        const next = text.slice(line.to).split(' ')[0];
+        expect(line.natural + line.trail * 3 + measure(next, 'f')).toBeGreaterThan(avail);
+      }
+      if (i === lines.length - 1) expect(line.space).toBe(0);
+    });
+  }
+});
+
+test('lines kept through a composition keep their ends, moved with the text', () => {
+  const text = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu';
+  const set = { width: 150, indent: 0, justify: true };
+  const old = breakLines(para(text), set, measure);
+  // Three letters typed at offset 2, in the first line.
+  const now = text.slice(0, 2) + 'xyz' + text.slice(2);
+  const kept = keepLines(para(now), old, (o) => (o >= 2 ? o + 3 : o), set, measure)!;
+  expect(kept.map((l) => l.to)).toEqual(
+    old.map((l, i) => (i === old.length - 1 ? now.length : l.to + 3)),
+  );
+  expect(kept[0].natural).toBe(old[0].natural + 21);
+});
+
+/** Blocks of a generated paper: paragraphs, and a heading now and then. */
+function paper(n: number, seed: number, f: Frame): Block[] {
+  const rnd = seeded(seed);
+  return Array.from({ length: n }, (_, i): Block => {
+    if (i > 0 && rnd() < 0.12)
+      return {
+        id: `h${i}`,
+        kind: 'heading',
+        lines: 1,
+        lineHeight: q(f.lineH * 1.3),
+        space: q(f.lineH * 1.5),
+      };
+    if (rnd() < 0.05)
+      return {
+        id: `x${i}`,
+        kind: 'box',
+        height: q(f.lineH * (2 + rnd() * 6)),
+        space: q(f.lineH / 2),
+      };
+    return { id: `p${i}`, kind: 'text', lines: 1 + Math.floor(rnd() * 14), lineHeight: f.lineH };
+  });
+}
+
+const rules = { leading: ARTICLE.lineH, club: 150, widow: 150 };
+
+test('every slice starts a whole number of columns down the galley', () => {
+  const f = ARTICLE;
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const blocks = paper(300, seed, f);
+    const { pag, blocks: placed, slices } = place(blocks, rules, f);
+    expect(slices).toBe(pag.slices.length);
+    // The galley is the blocks' boxes one after another.
+    placed.forEach((p, b) => {
+      if (b > 0) expect(p.top).toBe(placed[b - 1].top + placed[b - 1].height);
+    });
+    for (const [k, col] of pag.columns.entries()) {
+      const p = placed[col.block];
+      const lh = blocks[col.block].lineHeight ?? rules.leading;
+      // The galley y of the slice's first row, as the browser lays it out: a split block's
+      // later rows come after the room left in each column before them.
+      let extra = 0;
+      for (const [i, s] of p.splits.entries()) {
+        if (s.row > col.line) break;
+        extra += f.colH - (p.top + p.pad + s.row * lh + extra - (p.slice + i) * f.colH);
+      }
+      const y = p.top + p.pad + col.line * lh + extra;
+      expect(y).toBeCloseTo(k * f.colH, 6);
+      // No slice holds more than a column.
+      const next = pag.columns[k + 1];
+      if (next) expect(pag.slices[k].bottom - pag.slices[k].top).toBeLessThanOrEqual(f.colH + 1e-6);
+    }
+  }
+});
+
+test('the rows of a split block are shown at the head of the slice they are in', () => {
+  const f = ARTICLE;
+  const blocks = paper(400, 11, f);
+  const { blocks: placed } = place(blocks, rules, f);
+  let seen = 0;
+  placed.forEach((p, b) => {
+    const lh = blocks[b].lineHeight ?? rules.leading;
+    // Shown y of row r inside the block's box, the jumps before it in the flow.
+    const flow = (row: number) =>
+      p.top +
+      offset(p.slice, f).y +
+      p.pad +
+      row * lh +
+      p.splits.filter((s) => s.row <= row).reduce((a, s) => a + s.jump, 0);
+    for (const s of p.splits) {
+      seen++;
+      expect(flow(s.row)).toBeCloseTo(target(s.slice, f).y, 6);
+      expect(rowBox(p, s.row, lh, f).y).toBeCloseTo(target(s.slice, f).y, 6);
+      expect(sliceOfRow(p, s.row).slice).toBe(s.slice);
+    }
+    // And every row is where rowBox says, in its slice's column.
+    for (let row = 0; row < (blocks[b].kind === 'box' ? 1 : blocks[b].lines!); row++) {
+      const box = rowBox(p, row, lh, f);
+      expect(flow(row)).toBeCloseTo(box.y, 6);
+      expect(box.y).toBeGreaterThanOrEqual(target(box.slice, f).y - 1e-6);
+      expect(box.y + lh).toBeLessThanOrEqual(target(box.slice, f).y + f.colH + 1e-6);
+    }
+  });
+  expect(seen).toBeGreaterThan(5);
+});
+
+test('an edit re-places only from its block, and gives what placing afresh gives', () => {
+  const f = ARTICLE;
+  const blocks = paper(300, 3, f);
+  const before = place(blocks, rules, f);
+  const edited = blocks.slice();
+  edited[150] = { ...blocks[150], id: 'edited', kind: 'text', lines: (blocks[150].lines ?? 1) + 1 };
+  const again = place(edited, rules, f, before);
+  const fresh = place(edited, rules, f);
+  expect(again.blocks).toEqual(fresh.blocks);
+  expect(again.pag.stats.from).toBeGreaterThan(0);
+  // Blocks before the change keep their place.
+  for (let b = 0; b < 140; b++) expect(again.blocks[b]).toEqual(before.blocks[b]);
+});

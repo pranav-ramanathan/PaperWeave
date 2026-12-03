@@ -1,0 +1,211 @@
+// Pages: the shape of a page, and the layer behind the text that draws the sheets (DESIGN 4.2:
+// "Sheets, column rules, page numbers and running heads are a layer behind the text,
+// `aria-hidden`"). Nothing here is in the document or the accessibility tree.
+import type { Look } from '@paperweave/layout';
+
+/** Points to CSS pixels. */
+const PX = 96 / 72;
+
+/** A length the browser keeps exactly: layout works in 1/64 px, so heights that are multiples
+ * of it add up in the galley as they do here, and slices land where they are computed to. */
+export const q = (px: number) => Math.round(px * 64) / 64;
+
+/** How a heading of one level is set, in CSS pixels. */
+export type HeadShape = { size: number; lineH: number; above: number; below: number };
+
+/**
+ * A paper's page, in CSS pixels, as the view lays it out. Learned from the paper's build in time
+ * (P07, P18); until then the checked-in look of its class.
+ */
+export type Frame = {
+  pageW: number;
+  pageH: number;
+  /** Between two sheets on the screen. */
+  gap: number;
+  /** The text block's top left corner, from the sheet's. */
+  x: number;
+  y: number;
+  colW: number;
+  colGap: number;
+  cols: number;
+  /** A column's height in the galley: a whole number of body lines. */
+  colH: number;
+  /** The body's line height (`\baselineskip`), its size, and the paragraph indent. */
+  lineH: number;
+  size: number;
+  indent: number;
+  /** By level: 1 is `\section`. */
+  heads: Record<number, HeadShape>;
+  /** The baseline of the page number, from the sheet's top, or null for none. */
+  folio: number | null;
+  /** `\clubpenalty`, `\widowpenalty`. */
+  club: number;
+  widow: number;
+};
+
+/** What of a look the frame is made from. */
+export type LookNumbers = Pick<
+  Look,
+  | 'page'
+  | 'body'
+  | 'leading'
+  | 'columns'
+  | 'columnSep'
+  | 'margins'
+  | 'textBlock'
+  | 'parIndent'
+  | 'folio'
+  | 'headings'
+>;
+
+/** The page of a paper whose look is `look` (pdf.js measurements and TeX's own numbers). */
+export function frameFromLook(file: {
+  look: LookNumbers;
+  report?: { what: string; tex: number | null }[];
+}): Frame {
+  const { look } = file;
+  const tex = (what: string) => file.report?.find((r) => r.what === what)?.tex ?? null;
+  const leading = tex('line spacing (\\baselineskip)') ?? look.leading.value ?? 12;
+  const size = tex('body size (\\f@size, nominal)') ?? look.body.size;
+  const lineH = q(leading * PX);
+  const sizePx = size * PX;
+  const lines = look.textBlock.linesPerColumn ?? 40;
+  // TeX's top of page to first baseline, where it said (the PDF's first page may have a title).
+  const baseline =
+    tex('top of page to first baseline') ?? look.margins.topToFirstBaseline ?? 72 + leading;
+  const col = look.columns[0];
+  const head = (level: number, fallback: number): HeadShape => {
+    const kind = (['section', 'subsection', 'paragraph'] as const)[Math.min(level, 3) - 1];
+    const found = look.headings[kind];
+    const s = (level <= 2 ? found?.size : undefined) ?? fallback;
+    // LaTeX's article: 3.5ex and 2.3ex around a section, 3.25ex and 1.5ex below it (an ex is
+    // about 0.43 of the body size).
+    const ex = 0.43 * size;
+    const [above, below] = level === 1 ? [3.5 * ex, 2.3 * ex] : [3.25 * ex, 1.5 * ex];
+    return {
+      size: s * PX,
+      lineH: q(1.2 * s * PX),
+      above: q(above * PX),
+      below: q(below * PX),
+    };
+  };
+  return {
+    pageW: look.page.width * PX,
+    pageH: look.page.height * PX,
+    gap: 24,
+    x: (col?.left ?? look.margins.left) * PX,
+    // The line box's top: the baseline sits about half a line and a third of the size below it.
+    y: baseline * PX - (lineH / 2 + 0.3 * sizePx),
+    colW: (col?.width ?? look.textBlock.width) * PX,
+    colGap: look.columnSep * PX,
+    cols: 1, // the paginator is one column until P15b
+    colH: lines * lineH,
+    lineH,
+    size: sizePx,
+    indent: q((tex('paragraph indent (\\parindent)') ?? look.parIndent.value ?? 15) * PX),
+    heads: { 1: head(1, size * 1.44), 2: head(2, size * 1.2), 3: head(3, size) },
+    folio: look.folio ? look.folio.y * PX : null,
+    club: 150,
+    widow: 150,
+  };
+}
+
+/**
+ * `article` at 11pt on A4, as the probe measured the template's build
+ * (`packages/layout/src/fixtures/article-basic.look.json`), until the paper's own look is served
+ * (P07) or the class's checked-in one (P59).
+ */
+export const ARTICLE: Frame = frameFromLook({
+  look: {
+    page: { width: 595.28, height: 841.89, name: 'A4', rotate: 0 },
+    body: {
+      font: 'CMR10',
+      type: 'Type1',
+      size: 10.91,
+      shareOfChars: 1,
+      ascent: 0.694,
+      descent: -0.194,
+    },
+    leading: { value: 13.55, agree: 1, n: 1 },
+    columns: [{ left: 125.75, right: 484.45, width: 358.7, lines: 40 }],
+    columnSep: 0,
+    margins: {
+      left: 125.75,
+      right: 110.83,
+      topToFirstBaseline: 165.09,
+      bottomFromLastBaseline: 142.84,
+    },
+    textBlock: { width: 358.7, firstToLastBaseline: 533.95, linesPerColumn: 40 },
+    parIndent: { value: 17, agree: 1, n: 1 },
+    folio: { y: 701.1, x: 297.64, n: 1 },
+    headings: {
+      section: {
+        found: 1,
+        font: 'CMBX12',
+        size: 14.35,
+        caps: false,
+        smallCaps: false,
+        align: 'left',
+        runIn: false,
+        numberSample: [],
+      },
+      subsection: {
+        found: 1,
+        font: 'CMBX12',
+        size: 11.96,
+        caps: false,
+        smallCaps: false,
+        align: 'left',
+        runIn: false,
+        numberSample: [],
+      },
+    },
+  },
+  report: [
+    { what: 'top of page to first baseline', tex: 140.74 },
+    { what: 'line spacing (\\baselineskip)', tex: 13.6 },
+    { what: 'paragraph indent (\\parindent)', tex: 17 },
+    { what: 'body size (\\f@size, nominal)', tex: 10.95 },
+  ],
+});
+
+/** The heading shape of a level, the deepest given standing for those below it. */
+export const headOf = (f: Frame, level: number) =>
+  f.heads[Math.max(1, Math.min(level, 3))] ?? f.heads[1];
+
+/** The sheets behind the text: one white page per page of the layout, with its number. */
+export function drawSheets(root: HTMLElement) {
+  const layer = document.createElement('div');
+  layer.className = 'pg-sheets';
+  layer.setAttribute('aria-hidden', 'true');
+  root.prepend(layer);
+  let drawn = '';
+  return {
+    update(pages: number, f: Frame) {
+      const key = `${pages}|${f.pageW}|${f.pageH}|${f.gap}|${f.folio}`;
+      if (key === drawn) return;
+      drawn = key;
+      root.style.height = `${pages * (f.pageH + f.gap)}px`;
+      root.style.width = `${f.pageW}px`;
+      layer.replaceChildren(
+        ...Array.from({ length: pages }, (_, p) => {
+          const sheet = document.createElement('div');
+          sheet.className = 'pg-sheet';
+          sheet.dataset.page = String(p + 1);
+          sheet.style.top = `${p * (f.pageH + f.gap)}px`;
+          sheet.style.width = `${f.pageW}px`;
+          sheet.style.height = `${f.pageH}px`;
+          if (f.folio !== null) {
+            const no = document.createElement('span');
+            no.className = 'pg-folio';
+            no.style.top = `${f.folio}px`;
+            no.textContent = String(p + 1);
+            sheet.append(no);
+          }
+          return sheet;
+        }),
+      );
+    },
+    destroy: () => layer.remove(),
+  };
+}

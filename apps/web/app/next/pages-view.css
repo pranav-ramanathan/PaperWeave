@@ -7,6 +7,9 @@
   min-width: 0;
   background: var(--desk);
   border-radius: 6px;
+  /* A sheet wider than the pane scrolls sideways inside it (zoom to fit comes later). */
+  overflow-x: auto;
+  padding: 24px 0 0;
 }
 /* In Pages the text takes the whole width: the PDF pane and its handle are not shown (they stay
    mounted, so that the build goes on). The library gives the panels inline sizes; with the others
@@ -18,4 +21,181 @@
 .panes[data-view='pages'] > [data-panel]:not(:has(.build)) {
   flex: 1 1 100% !important;
   max-width: none !important;
+}
+
+/*
+ * The view (lib/pages/view.ts; why it is shaped so: docs/pages-spike-view.md). The root is as
+ * wide as a sheet and as tall as all of them; the sheets are a layer behind the galley; the
+ * galley is one column of real text whose blocks are moved onto the sheets by one rule per slice
+ * (`.s<k>`, written by slices.ts). Lengths come from the paper's frame as variables on the root.
+ */
+.pg-root {
+  position: relative;
+  margin: 0 auto;
+  overflow: clip;
+}
+.pg-sheets {
+  position: absolute;
+  inset: 0;
+}
+/* White in the dark theme too (D10): the page is paper. */
+.pg-sheet {
+  position: absolute;
+  left: 0;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+}
+.pg-folio {
+  position: absolute;
+  left: 0;
+  right: 0;
+  translate: 0 -80%;
+  text-align: center;
+  color: #111;
+  font:
+    400 var(--pg-size) / 1 var(--pages-font-body, var(--pw-font-serif)),
+    serif;
+}
+.pg-galley {
+  position: relative;
+  z-index: 0;
+  width: var(--pg-col);
+  margin: 0;
+  padding: 0;
+  outline: none;
+  color: #111;
+  caret-color: #111;
+  text-align: left;
+  font:
+    400 var(--pg-size) / var(--pg-line) var(--pages-font-body, var(--pw-font-serif)),
+    serif;
+  font-kerning: normal;
+  font-variant-ligatures: normal;
+  /* Lines are elements that do not wrap, in blocks that do (lines.ts): the browser wraps only
+     where two lines cannot share a row, and never chooses a line end itself. */
+  white-space: pre-wrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+/* The editor's style sheet turns ligatures off; TeX sets them, and the canvas that measures the
+   lines does too, so here they are on again (a line measured with "fl" as one glyph and drawn as
+   two is wider than its column). */
+.pg-galley.ProseMirror {
+  font-variant-ligatures: normal;
+  font-feature-settings: normal;
+}
+.pg-galley ::selection {
+  background: rgb(20 110 220 / 28%);
+  color: #111;
+}
+.pg-probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+.pg-galley p,
+.pg-galley li {
+  margin: 0;
+  padding: 0;
+  white-space: pre-wrap;
+}
+.pg-galley p {
+  text-indent: var(--pg-indent);
+}
+.pg-galley p.pg-ni {
+  text-indent: 0;
+}
+.pg-galley :is(h2, h3, h4, h5, h6) {
+  margin: 0;
+  font-weight: 700;
+  white-space: pre-wrap;
+}
+.pg-galley h2 {
+  font-size: var(--pg-h2-size);
+  line-height: var(--pg-h2-line);
+}
+.pg-galley h3 {
+  font-size: var(--pg-h3-size);
+  line-height: var(--pg-h3-line);
+}
+.pg-galley h4 {
+  font-size: var(--pg-h4-size);
+  line-height: var(--pg-h4-line);
+}
+.pg-galley h5 {
+  font-size: var(--pg-h5-size);
+  line-height: var(--pg-h5-line);
+}
+.pg-galley h6 {
+  font-size: var(--pg-h6-size);
+  line-height: var(--pg-h6-line);
+}
+.pg-galley :is(ul, ol) {
+  margin: 0;
+  padding: 0 0 0 var(--pg-list);
+}
+.pg-galley ul {
+  list-style: disc;
+}
+.pg-galley ol {
+  list-style: decimal;
+}
+.pg-galley em,
+.pg-galley i {
+  font-style: italic;
+}
+.pg-galley strong {
+  font-weight: 700;
+}
+.pg-galley code {
+  font-family: var(--pw-font-mono), monospace;
+  font-size: inherit;
+}
+/* What the page cannot draw yet is its LaTeX (P22, P25 draw it): measured in this face, so it
+   takes no word spacing and no padding. */
+.pg-galley .pw-atom {
+  font:
+    400 var(--pg-size) / var(--pg-line) var(--pw-font-mono),
+    monospace;
+  font-style: normal;
+  word-spacing: 0 !important;
+  white-space: pre;
+  color: #2f4f7f;
+}
+.pg-galley div.pw-atom {
+  white-space: pre-wrap;
+  overflow: hidden;
+  color: #555;
+}
+.pg-galley .ProseMirror-selectednode {
+  outline: 2px solid rgb(20 110 220 / 60%);
+}
+.pg-l {
+  white-space: pre;
+}
+/* A hyphen drawn by the style sheet, so that it is in no text: not found, copied or read. */
+.pg-hy::before {
+  content: '-';
+}
+/* A line end whose next line is in another slice: its margin moves the flow there. */
+.pg-jump {
+  display: block;
+}
+/* Every block knows its height from the layout: off the screen it is neither laid out nor
+   painted, and still takes its room. A split block shows lines outside its box, so it cannot. */
+.pg-b {
+  position: relative;
+  box-sizing: border-box;
+  content-visibility: auto;
+}
+.pg-galley .pg-b.pg-x {
+  content-visibility: visible;
+  /* As wide as the text block, from its first column; each line is set in to its own. (One
+     column until P15b: the same box.) */
+  left: var(--pg-x0);
+  width: var(--pg-block);
+}
+.pg-x .c1 {
+  margin-left: var(--pg-c1);
 }
