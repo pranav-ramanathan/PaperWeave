@@ -1,0 +1,2013 @@
+{
+  "paper": "dawn-thermal",
+  "heldOut": true,
+  "population": {
+    "text": 510,
+    "hyphen": 60,
+    "after-atom": 29,
+    "before-atom": 22,
+    "end": 51
+  },
+  "rows": [
+    {
+      "id": "dawn-thermal:1",
+      "file": "main.tex",
+      "block": [
+        7630,
+        8184
+      ],
+      "line": 3,
+      "of": 10,
+      "page": 2,
+      "y": 535.14,
+      "x": 58.5,
+      "how": "hyphen",
+      "to": 7861,
+      "next": 7861,
+      "sourceBefore": "the validation pairs and the⏎evaluation of \\dawnf{} (seed 42) on a sec",
+      "sourceBetween": "",
+      "sourceAfter": "ond machine (RTX 5060 Ti), and repeated that evaluation⏎on a",
+      "pdfLine": "pairs and the evaluation of DAWN-Flow (seed 42) on a sec-",
+      "pdfNext": "ond machine (RTX 5060 Ti), and repeated that evaluation",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:2",
+      "file": "main.tex",
+      "block": [
+        37822,
+        39162
+      ],
+      "line": 0,
+      "of": 22,
+      "page": 7,
+      "y": 643.17,
+      "x": 58.5,
+      "how": "hyphen",
+      "to": 37868,
+      "next": 37868,
+      "sourceBefore": "We train pix2pix with its reference implementa",
+      "sourceBetween": "",
+      "sourceAfter": "tion and default settings (an⏎$L_1$ weight of 100, batch siz",
+      "pdfLine": "pix2pix. We train pix2pix with its reference implementa-",
+      "pdfNext": "tion and default settings (an L weight of 100, batch size 1,",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:3",
+      "file": "main.tex",
+      "block": [
+        47536,
+        48007
+      ],
+      "line": 3,
+      "of": 9,
+      "page": 11,
+      "y": 445.48,
+      "x": 58.5,
+      "how": "hyphen",
+      "to": 47757,
+      "next": 47757,
+      "sourceBefore": " 2.23 with 32 samples),⏎and their mean scores almost the same as a sin",
+      "sourceBetween": "",
+      "sourceAfter": "gle sample (20.28\\,dB and 8.04 vs.\\ 20.05\\,dB and 8.31).⏎The",
+      "pdfLine": "samples), and their mean scores almost the same as a sin-",
+      "pdfNext": "gle sample (20.28 dB and 8.04 vs. 20.05 dB and 8.31). The",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:4",
+      "file": "main.tex",
+      "block": [
+        1879,
+        3474
+      ],
+      "line": 9,
+      "of": 28,
+      "page": 1,
+      "y": 408.24,
+      "x": 58.5,
+      "how": "hyphen",
+      "to": 2459,
+      "next": 2459,
+      "sourceBefore": "y to the photographs reaches⏎24.45\\,dB $\\Ls$ PSNR, an approximate ceil",
+      "sourceBetween": "",
+      "sourceAfter": "ing for this representation. Training the same network by di",
+      "pdfLine": "tographs reaches 24.45 dB L∗ PSNR, an approximate ceil-",
+      "pdfNext": "ing for this representation. Training the same network by",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:5",
+      "file": "main.tex",
+      "block": [
+        49033,
+        50806
+      ],
+      "line": 20,
+      "of": 29,
+      "page": 11,
+      "y": 129.78,
+      "x": 317.25,
+      "how": "hyphen",
+      "to": 50332,
+      "next": 50332,
+      "sourceBefore": "o 0.37, but the vehicle CIEDE2000 rises⏎from 12.54 to 14.07, as commit",
+      "sourceBetween": "",
+      "sourceAfter": "ting to a specific colour costs more where colour cannot be ",
+      "pdfLine": "vehicle CIEDE2000 rises from 12.54 to 14.07, as commit-",
+      "pdfNext": "ting to a specific colour costs more where colour cannot be",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:6",
+      "file": "main.tex",
+      "block": [
+        61350,
+        62875
+      ],
+      "line": 15,
+      "of": 27,
+      "page": 14,
+      "y": 326.51,
+      "x": 58.5,
+      "how": "hyphen",
+      "to": 62290,
+      "next": 62290,
+      "sourceBefore": "ecibel in $\\Ls$ PSNR, while additional sampling steps trade further ac",
+      "sourceBetween": "",
+      "sourceAfter": "curacy for⏎colourfulness and spread calibration. Ablations s",
+      "pdfLine": "L∗ PSNR, while additional sampling steps trade further ac-",
+      "pdfNext": "curacy for colourfulness and spread calibration. Ablations",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:7",
+      "file": "main.tex",
+      "block": [
+        47536,
+        48007
+      ],
+      "line": 0,
+      "of": 9,
+      "page": 11,
+      "y": 409.62,
+      "x": 58.5,
+      "how": "hyphen",
+      "to": 47575,
+      "next": 47575,
+      "sourceBefore": "At the default setting, several measure",
+      "sourceBetween": "",
+      "sourceAfter": "ments indicate a collapse toward⏎the conditional mean. The e",
+      "pdfLine": "Colour collapse. At the default setting, several measure-",
+      "pdfNext": "ments indicate a collapse toward the conditional mean. The",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:8",
+      "file": "main.tex",
+      "block": [
+        10149,
+        11104
+      ],
+      "line": 10,
+      "of": 14,
+      "page": 3,
+      "y": 81.96,
+      "x": 58.5,
+      "how": "hyphen",
+      "to": 10963,
+      "next": 10963,
+      "sourceBefore": "d bilateral guided upsampling (BGU)~\\cite{chen2016bgu} fits them to up",
+      "sourceBetween": "",
+      "sourceAfter": "sample an operator. We use such a grid across modalities, as",
+      "pdfLine": "and bilateral guided upsampling (BGU) [7] fits them to up-",
+      "pdfNext": "sample an operator. We use such a grid across modalities, as",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:9",
+      "file": "main.tex",
+      "block": [
+        1879,
+        3474
+      ],
+      "line": 7,
+      "of": 28,
+      "page": 1,
+      "y": 384.33,
+      "x": 58.5,
+      "how": "hyphen",
+      "to": 2339,
+      "next": 2339,
+      "sourceBefore": " on a LoRA-tuned DINOv3 encoder. On 781 held-out⏎box-aligned DroneVehi",
+      "sourceBetween": "",
+      "sourceAfter": "cle test pairs, fitting the lightness grid directly to the p",
+      "pdfLine": "DINOv3 encoder. On 781 held-out box-aligned DroneVehi-",
+      "pdfNext": "cle test pairs, fitting the lightness grid directly to the pho-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:10",
+      "file": "main.tex",
+      "block": [
+        14584,
+        15631
+      ],
+      "line": 10,
+      "of": 16,
+      "page": 3,
+      "y": 313.07,
+      "x": 317.25,
+      "how": "hyphen",
+      "to": 15349,
+      "next": 15349,
+      "sourceBefore": "r conditional flow matching~\\cite{lipman2023flow}), trained without re",
+      "sourceBetween": "",
+      "sourceAfter": "flow. At inference it⏎takes two Euler steps of size $\\tfrac1",
+      "pdfLine": "linear conditional flow matching [25]), trained without re-",
+      "pdfNext": "flow. At inference it takes two Euler steps of size 1 from",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:11",
+      "file": "main.tex",
+      "block": [
+        15659,
+        16785
+      ],
+      "line": 16,
+      "of": 19,
+      "page": 3,
+      "y": 589.76,
+      "x": 317.25,
+      "how": "hyphen",
+      "to": 16695,
+      "next": 16695,
+      "sourceBefore": "n is also zero-initialised. Every block⏎$\\ell$ adds DINOv3's log atten",
+      "sourceBetween": "",
+      "sourceAfter": "tion to its own attention logits, scaled by a learned scalar",
+      "pdfLine": "zero-initialised. Every block ℓ adds DINOv3’s log atten-",
+      "pdfNext": "tion to its own attention logits, scaled by a learned scalar g",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:12",
+      "file": "main.tex",
+      "block": [
+        14584,
+        15631
+      ],
+      "line": 2,
+      "of": 16,
+      "page": 3,
+      "y": 217.43,
+      "x": 317.25,
+      "how": "hyphen",
+      "to": 14786,
+      "next": 14786,
+      "sourceBefore": "ne denotes the mean over a part. The weights $\\omega$⏎give each bright",
+      "sourceBetween": "",
+      "sourceAfter": "ness node its trilinearly weighted count of valid pixels and",
+      "pdfLine": "notes the mean over a part. The weights ω give each bright-",
+      "pdfNext": "ness node its trilinearly weighted count of valid pixels and",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:13",
+      "file": "main.tex",
+      "block": [
+        20637,
+        21793
+      ],
+      "line": 11,
+      "of": 19,
+      "page": 4,
+      "y": 353.95,
+      "x": 317.25,
+      "how": "hyphen",
+      "to": 21366,
+      "next": 21366,
+      "sourceBefore": "the pair is aligned by a global⏎translation from the same edge correla",
+      "sourceBetween": "",
+      "sourceAfter": "tion and kept when the correlation has a single clear peak a",
+      "pdfLine": "is aligned by a global translation from the same edge correla-",
+      "pdfNext": "tion and kept when the correlation has a single clear peak and",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:14",
+      "file": "main.tex",
+      "block": [
+        9252,
+        10093
+      ],
+      "line": 4,
+      "of": 13,
+      "page": 2,
+      "y": 471.88,
+      "x": 317.25,
+      "how": "hyphen",
+      "to": 9554,
+      "next": 9554,
+      "sourceBefore": "lourisation cannot be⏎applied directly because visible luminance is un",
+      "sourceBetween": "",
+      "sourceAfter": "known as well, and train a CNN to predict CIELAB images. Lat",
+      "pdfLine": "cannot be applied directly because visible luminance is un-",
+      "pdfNext": "known as well, and train a CNN to predict CIELAB images.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:15",
+      "file": "main.tex",
+      "block": [
+        14584,
+        15631
+      ],
+      "line": 1,
+      "of": 16,
+      "page": 3,
+      "y": 205.47,
+      "x": 317.25,
+      "how": "hyphen",
+      "to": 14721,
+      "next": 14721,
+      "sourceBefore": " $D_{\\text{bri}}=16$,⏎$D_{\\text{col}}=32$, $D=48$, and the overline de",
+      "sourceBetween": "",
+      "sourceAfter": "notes the mean over a part. The weights $\\omega$⏎give each b",
+      "pdfLine": "token, D = 16, D = 32, D = 48, and the overline de-",
+      "pdfNext": "notes the mean over a part. The weights ω give each bright-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:16",
+      "file": "main.tex",
+      "block": [
+        14584,
+        15631
+      ],
+      "line": 8,
+      "of": 16,
+      "page": 3,
+      "y": 289.16,
+      "x": 317.25,
+      "how": "hyphen",
+      "to": 15190,
+      "next": 15190,
+      "sourceBefore": "hcal N(0,I)$ and $t\\sim\\mathcal U[0,1]$, which makes $f_\\theta$ the⏎ve",
+      "sourceBetween": "",
+      "sourceAfter": "locity field of a conditional rectified flow~\\cite{liu2023re",
+      "pdfLine": "draws z ∼ N (0, I) and t ∼ U[0, 1], which makes f the ve-",
+      "pdfNext": "locity field of a conditional rectified flow [26] (equivalently,",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:17",
+      "file": "main.tex",
+      "block": [
+        58035,
+        59785
+      ],
+      "line": 0,
+      "of": 29,
+      "page": 12,
+      "y": 585.75,
+      "x": 317.25,
+      "how": "after-atom",
+      "to": 58132,
+      "next": 58133,
+      "sourceBefore": "b.~\\ref{tab:gates} show the six attention gates of Eq.~\\eqref{eq:gate}",
+      "sourceBetween": " ",
+      "sourceAfter": "in⏎\\dawnf{} (seed 42). They start at zero and nothing in the",
+      "pdfLine": "Fig. 12 and Tab. 6 show the six attention gates of Eq. (4)",
+      "pdfNext": "in DAWN-Flow (seed 42). They start at zero and nothing",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:18",
+      "file": "main.tex",
+      "block": [
+        58035,
+        59785
+      ],
+      "line": 14,
+      "of": 29,
+      "page": 13,
+      "y": 510.97,
+      "x": 58.5,
+      "how": "after-atom",
+      "to": 58970,
+      "next": 58971,
+      "sourceBefore": "s with two nearly open gates, but which two depends on the seed, $g_2$",
+      "sourceBetween": " ",
+      "sourceAfter": "and⏎$g_3$ for seeds 43 and 44 (in seed 44, $g_3$ ends at 1.0",
+      "pdfLine": "two nearly open gates, but which two depends on the seed, g",
+      "pdfNext": "and g for seeds 43 and 44 (in seed 44, g ends at 1.01, just",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:19",
+      "file": "main.tex",
+      "block": [
+        14584,
+        15631
+      ],
+      "line": 5,
+      "of": 16,
+      "page": 3,
+      "y": 253.29,
+      "x": 317.25,
+      "how": "after-atom",
+      "to": 14964,
+      "next": 14965,
+      "sourceBefore": "pixel, normalised to mean one per part and sample. \\dawn{} fixes $t=0$",
+      "sourceBetween": " ",
+      "sourceAfter": "and $z_0=0$, so that⏎$f_\\theta$ regresses the target tokens ",
+      "pdfLine": "malised to mean one per part and sample. DAWN fixes t = 0",
+      "pdfNext": "and z = 0, so that f regresses the target tokens directly,",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:20",
+      "file": "main.tex",
+      "block": [
+        35529,
+        37316
+      ],
+      "line": 1,
+      "of": 29,
+      "page": 5,
+      "y": 507.33,
+      "x": 317.25,
+      "how": "after-atom",
+      "to": 35684,
+      "next": 35685,
+      "sourceBefore": " two global⏎baselines, and Fig.~\\ref{fig:qual} shows examples. \\dawn{}",
+      "sourceBetween": " ",
+      "sourceAfter": "reaches 20.48\\,dB $\\Ls$ PSNR and a⏎CIEDE2000 of 7.84. The gr",
+      "pdfLine": "two global baselines, and Fig. 3 shows examples. DAWN",
+      "pdfNext": "reaches 20.48 dB L∗ PSNR and a CIEDE2000 of 7.84. The",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:21",
+      "file": "main.tex",
+      "block": [
+        45743,
+        47505
+      ],
+      "line": 14,
+      "of": 27,
+      "page": 10,
+      "y": 694.6,
+      "x": 58.5,
+      "how": "after-atom",
+      "to": 46727,
+      "next": 46728,
+      "sourceBefore": "te{levi2022evaluating}, reduces the binned calibration error for⏎$\\Ls$",
+      "sourceBetween": " ",
+      "sourceAfter": "(the pixel-weighted mean over the bins of $|\\overline{|\\Delt",
+      "pdfLine": "calibration [23], reduces the binned calibration error for L∗",
+      "pdfNext": "(the pixel-weighted mean over the bins of ||∆L∗ | − a σ ∗ |)",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:22",
+      "file": "main.tex",
+      "block": [
+        15659,
+        16785
+      ],
+      "line": 17,
+      "of": 19,
+      "page": 3,
+      "y": 601.72,
+      "x": 317.25,
+      "how": "after-atom",
+      "to": 16764,
+      "next": 16765,
+      "sourceBefore": "ntion to its own attention logits, scaled by a learned scalar $g_\\ell$",
+      "sourceBetween": "⏎",
+      "sourceAfter": "initialised to zero:⏎\\begin{equation}⏎\\operatorname{Attn}_\\e",
+      "pdfLine": "tion to its own attention logits, scaled by a learned scalar g",
+      "pdfNext": "initialised to zero:",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:23",
+      "file": "main.tex",
+      "block": [
+        43126,
+        43858
+      ],
+      "line": 10,
+      "of": 13,
+      "page": 9,
+      "y": 646.77,
+      "x": 58.5,
+      "how": "after-atom",
+      "to": 43785,
+      "next": 43786,
+      "sourceBefore": "wn{} seed lie between $-0.13$ and 0.06 and those of the three \\dawnf{}",
+      "sourceBetween": " ",
+      "sourceAfter": "seeds between⏎0.25 and 0.99. The regressor relies on the pri",
+      "pdfLine": "between −0.13 and 0.06 and those of the three DAWN-Flow",
+      "pdfNext": "seeds between 0.25 and 0.99. The regressor relies on the",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:24",
+      "file": "main.tex",
+      "block": [
+        23327,
+        25560
+      ],
+      "line": 33,
+      "of": 35,
+      "page": 5,
+      "y": 534.41,
+      "x": 58.5,
+      "how": "after-atom",
+      "to": 25493,
+      "next": 25494,
+      "sourceBefore": "GB output. Scoring⏎$\\hat y$ instead changes the test scores of \\dawn{}",
+      "sourceBetween": " ",
+      "sourceAfter": "(seed 42) and of \\dawnf{} (seed 42) by less than⏎$3\\times10^",
+      "pdfLine": "output. Scoring ŷ instead changes the test scores of DAWN",
+      "pdfNext": "(seed 42) and of DAWN-Flow (seed 42) by less than 3×10−4 .",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:25",
+      "file": "main.tex",
+      "block": [
+        23327,
+        25560
+      ],
+      "line": 28,
+      "of": 35,
+      "page": 5,
+      "y": 474.63,
+      "x": 58.5,
+      "how": "after-atom",
+      "to": 25146,
+      "next": 25147,
+      "sourceBefore": ":mask}, together with full-frame LPIPS (AlexNet)~\\cite{zhang2018lpips}",
+      "sourceBetween": " ",
+      "sourceAfter": "and⏎colourfulness~\\cite{hasler2003colourfulness}, all evalua",
+      "pdfLine": "of Eq. (10), together with full-frame LPIPS (AlexNet) [45]",
+      "pdfNext": "and colourfulness [13], all evaluated on a single sample per",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:26",
+      "file": "main.tex",
+      "block": [
+        41673,
+        42358
+      ],
+      "line": 10,
+      "of": 12,
+      "page": 8,
+      "y": 575.9,
+      "x": 317.25,
+      "how": "after-atom",
+      "to": 42336,
+      "next": 42337,
+      "sourceBefore": "configuration in this paper and helps most on vehicles ($11.77\\pm0.14$",
+      "sourceBetween": "⏎",
+      "sourceAfter": "vs.\\ $12.09\\pm0.04$).⏎⏎\\paragraph{Training and rendering.} F",
+      "pdfLine": "tion in this paper and helps most on vehicles (11.77 ± 0.14",
+      "pdfNext": "vs. 12.09 ± 0.04).",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:27",
+      "file": "main.tex",
+      "block": [
+        10149,
+        11104
+      ],
+      "line": 8,
+      "of": 14,
+      "page": 2,
+      "y": 689.69,
+      "x": 317.25,
+      "how": "after-atom",
+      "to": 10830,
+      "next": 10831,
+      "sourceBefore": "al} enables fast edge-aware processing. HDRNet~\\cite{gharbi2017hdrnet}",
+      "sourceBetween": " ",
+      "sourceAfter": "predicts local affine transforms in such a grid with a CNN, ",
+      "pdfLine": "grid [6] enables fast edge-aware processing. HDRNet [12]",
+      "pdfNext": "predicts local affine transforms in such a grid with a CNN,",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:28",
+      "file": "main.tex",
+      "block": [
+        59787,
+        61303
+      ],
+      "line": 19,
+      "of": 25,
+      "page": 13,
+      "y": 678.34,
+      "x": 317.25,
+      "how": "after-atom",
+      "to": 61012,
+      "next": 61013,
+      "sourceBefore": " the same seed, the schedule also⏎changes which gates open most ($g_1$",
+      "sourceBetween": " ",
+      "sourceAfter": "to $g_3$ instead of $g_1$ and $g_4$). In the overfitting run",
+      "pdfLine": "seed, the schedule also changes which gates open most (g",
+      "pdfNext": "to g instead of g and g ). In the overfitting run the gates",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:29",
+      "file": "main.tex",
+      "block": [
+        57145,
+        58033
+      ],
+      "line": 2,
+      "of": 15,
+      "page": 12,
+      "y": 430.34,
+      "x": 317.25,
+      "how": "before-atom",
+      "to": 57328,
+      "next": 57329,
+      "sourceBefore": "wnf. By⏎step 5,000 its validation CIEDE2000 is below the best that any",
+      "sourceBetween": " ",
+      "sourceAfter": "\\dawnf{} seed reaches, and it stays⏎there. It is lowest betw",
+      "pdfLine": "5,000 its validation CIEDE2000 is below the best that any",
+      "pdfNext": "DAWN-Flow seed reaches, and it stays there. It is lowest",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:30",
+      "file": "main.tex",
+      "block": [
+        17499,
+        17889
+      ],
+      "line": 1,
+      "of": 6,
+      "page": 4,
+      "y": 136.2,
+      "x": 58.5,
+      "how": "before-atom",
+      "to": 17636,
+      "next": 17637,
+      "sourceBefore": "t Y$ and $Y$ denote the $256\\times320$⏎render of the one-step estimate",
+      "sourceBetween": " ",
+      "sourceAfter": "$\\hat z_1=z_t+(1-t)\\,f_\\theta$ (for \\dawn, its direct predic",
+      "pdfLine": "Y denote the 256 × 320 render of the one-step estimate",
+      "pdfNext": "ẑ = z + (1 − t) f (for DAWN, its direct prediction) and",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:31",
+      "file": "main.tex",
+      "block": [
+        58035,
+        59785
+      ],
+      "line": 21,
+      "of": 29,
+      "page": 13,
+      "y": 594.66,
+      "x": 58.5,
+      "how": "before-atom",
+      "to": 59401,
+      "next": 59402,
+      "sourceBefore": ".47. Zeroing $g_1$ has a smaller effect on⏎CIEDE2000 (8.34) but lowers",
+      "sourceBetween": " ",
+      "sourceAfter": "$\\Ls$ PSNR by 0.09\\,dB, more than zeroing any of the other f",
+      "pdfLine": "g has a smaller effect on CIEDE2000 (8.34) but lowers",
+      "pdfNext": "L∗ PSNR by 0.09 dB, more than zeroing any of the other",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:32",
+      "file": "main.tex",
+      "block": [
+        17499,
+        17889
+      ],
+      "line": 0,
+      "of": 6,
+      "page": 4,
+      "y": 124.24,
+      "x": 58.5,
+      "how": "before-atom",
+      "to": 17574,
+      "next": 17575,
+      "sourceBefore": "all terms masked as described in Sec.~\\ref{sec:data}. Let $\\hat Y$ and",
+      "sourceBetween": " ",
+      "sourceAfter": "$Y$ denote the $256\\times320$⏎render of the one-step estimat",
+      "pdfLine": "with all terms masked as described in Sec. 4. Let Ŷ and",
+      "pdfNext": "Y denote the 256 × 320 render of the one-step estimate",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:33",
+      "file": "main.tex",
+      "block": [
+        19323,
+        19608
+      ],
+      "line": 2,
+      "of": 6,
+      "page": 4,
+      "y": 566.27,
+      "x": 58.5,
+      "how": "before-atom",
+      "to": 19476,
+      "next": 19477,
+      "sourceBefore": "ens, training LoRA with $\\Lalign$ and $\\Lcolor$ alone. The gradient of",
+      "sourceBetween": " ",
+      "sourceAfter": "$\\Ltok$ and⏎$\\Lrender$ into the encoder is then scaled linea",
+      "pdfLine": "training LoRA with L and L alone. The gradient of",
+      "pdfNext": "L and L into the encoder is then scaled linearly from",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:34",
+      "file": "main.tex",
+      "block": [
+        1879,
+        3474
+      ],
+      "line": 2,
+      "of": 28,
+      "page": 1,
+      "y": 324.55,
+      "x": 58.5,
+      "how": "before-atom",
+      "to": 2053,
+      "next": 2054,
+      "sourceBefore": "ermal intensity, whereas colour is ambiguous. Based on this structure,",
+      "sourceBetween": " ",
+      "sourceAfter": "\\dawn{} represents lightness as an⏎affine bilateral grid ove",
+      "pdfLine": "whereas colour is ambiguous. Based on this structure,",
+      "pdfNext": "DAWN represents lightness as an affine bilateral grid over",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:35",
+      "file": "main.tex",
+      "block": [
+        37348,
+        37799
+      ],
+      "line": 3,
+      "of": 8,
+      "page": 6,
+      "y": 630.31,
+      "x": 317.25,
+      "how": "before-atom",
+      "to": 37573,
+      "next": 37574,
+      "sourceBefore": "rve that maps each⏎8-bit thermal value to the mean $\\Ls$, $a^\\ast$ and",
+      "sourceBetween": " ",
+      "sourceAfter": "$b^\\ast$ of the training pixels with that value.⏎\\dawn{} imp",
+      "pdfLine": "that maps each 8-bit thermal value to the mean L∗ , a∗ and",
+      "pdfNext": "b∗ of the training pixels with that value. DAWN improves on",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:36",
+      "file": "main.tex",
+      "block": [
+        40968,
+        41637
+      ],
+      "line": 4,
+      "of": 12,
+      "page": 8,
+      "y": 696.45,
+      "x": 58.5,
+      "how": "before-atom",
+      "to": 41242,
+      "next": 41243,
+      "sourceBefore": "2.4M-parameter CNN trained from scratch, mapping the input to the same",
+      "sourceBetween": " ",
+      "sourceAfter": "$32\\times40$ token⏎grid over four stride-2 stages, costs 0.6",
+      "pdfLine": "CNN trained from scratch, mapping the input to the same",
+      "pdfNext": "32 × 40 token grid over four stride-2 stages, costs 0.61 dB",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:37",
+      "file": "main.tex",
+      "block": [
+        18021,
+        18357
+      ],
+      "line": 0,
+      "of": 6,
+      "page": 4,
+      "y": 240.02,
+      "x": 58.5,
+      "how": "before-atom",
+      "to": 18089,
+      "next": 18090,
+      "sourceBefore": "with pair weight $w_{\\text{pair}}=0.5$ on fallback-aligned pairs and",
+      "sourceBetween": " ",
+      "sourceAfter": "$1$ otherwise. Feature alignment⏎compares the adapted encode",
+      "pdfLine": "with pair weight w = 0.5 on fallback-aligned pairs and",
+      "pdfNext": "1 otherwise. Feature alignment compares the adapted en-",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:38",
+      "file": "main.tex",
+      "block": [
+        45743,
+        47505
+      ],
+      "line": 9,
+      "of": 27,
+      "page": 9,
+      "y": 699.04,
+      "x": 317.25,
+      "how": "before-atom",
+      "to": 46386,
+      "next": 46387,
+      "sourceBefore": "en⏎$\\sigma_{\\Ls}$ and $|\\Delta\\Ls|$ and 0.57 between $\\sigma_{ab}$ and",
+      "sourceBetween": " ",
+      "sourceAfter": "$|\\Delta\\abs|$. Binned into 20⏎quantiles of the spread, howe",
+      "pdfLine": "of 0.33 between σ ∗ and |∆L∗ | and 0.57 between σ and",
+      "pdfNext": "|∆a∗ b∗ |. Binned into 20 quantiles of the spread, however,",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:39",
+      "file": "main.tex",
+      "block": [
+        7630,
+        8184
+      ],
+      "line": 6,
+      "of": 10,
+      "page": 2,
+      "y": 571.01,
+      "x": 58.5,
+      "how": "before-atom",
+      "to": 8059,
+      "next": 8060,
+      "sourceBefore": "nnel}, the validation⏎columns of Tab.~\\ref{tab:oracle} and the seed-42",
+      "sourceBetween": " ",
+      "sourceAfter": "\\dawnf{} test scores, with per-frame metric⏎differences of a",
+      "pdfLine": "Tab. 1, the validation columns of Tab. 2 and the seed-42",
+      "pdfNext": "DAWN-Flow test scores, with per-frame metric differences",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:40",
+      "file": "main.tex",
+      "block": [
+        35529,
+        37316
+      ],
+      "line": 9,
+      "of": 29,
+      "page": 5,
+      "y": 602.97,
+      "x": 317.25,
+      "how": "before-atom",
+      "to": 36173,
+      "next": 36174,
+      "sourceBefore": " over frames, each⏎\\dawn{} seed is 0.37 to 0.46\\,dB more accurate than",
+      "sourceBetween": " ",
+      "sourceAfter": "\\dawnf{} (seed 42), and all three⏎95\\% bootstrap intervals e",
+      "pdfLine": "each DAWN seed is 0.37 to 0.46 dB more accurate than",
+      "pdfNext": "DAWN-Flow (seed 42), and all three 95% bootstrap intervals",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:41",
+      "file": "main.tex",
+      "block": [
+        58035,
+        59785
+      ],
+      "line": 28,
+      "of": 29,
+      "page": 13,
+      "y": 678.34,
+      "x": 58.5,
+      "how": "end",
+      "to": 59785,
+      "next": null,
+      "sourceBefore": "{} scores within the spread of three seeds (Sec.~\\ref{sec:ablations}).",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎The last gate, $g_5$, rose to 0.51 at step 3,900, 400 step",
+      "pdfLine": "seeds (Sec. 5.4).",
+      "pdfNext": null,
+      "auto": {
+        "before": "not plain",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "dawn-thermal:42",
+      "file": "main.tex",
+      "block": [
+        13122,
+        13371
+      ],
+      "line": 3,
+      "of": 4,
+      "page": 3,
+      "y": 563.35,
+      "x": 58.5,
+      "how": "end",
+      "to": 13371,
+      "next": null,
+      "sourceBefore": "d an image-level fit, followed by one⏎refinement pass on the residual.",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎\\paragraph{Chroma.} The model also predicts an $\\abs$ map ",
+      "pdfLine": "fit, followed by one refinement pass on the residual.",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "dawn-thermal:43",
+      "file": "main.tex",
+      "block": [
+        43126,
+        43858
+      ],
+      "line": 12,
+      "of": 13,
+      "page": 9,
+      "y": 670.68,
+      "x": 58.5,
+      "how": "end",
+      "to": 43858,
+      "next": null,
+      "sourceBefore": "eds between⏎0.25 and 0.99. The regressor relies on the prior far less.",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎\\begin{figure*}[t]⏎\\centering⏎\\includegraphics[width=\\text",
+      "pdfLine": "prior far less.",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "dawn-thermal:44",
+      "file": "main.tex",
+      "block": [
+        16952,
+        17342
+      ],
+      "line": 5,
+      "of": 6,
+      "page": 3,
+      "y": 711,
+      "x": 317.25,
+      "how": "end",
+      "to": 17342,
+      "next": null,
+      "sourceBefore": "gradients from the attention output and is excluded from weight decay.",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎\\paragraph{Training objective.} We minimise⏎\\begin{equatio",
+      "pdfLine": "the attention output and is excluded from weight decay.",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "dawn-thermal:45",
+      "file": "main.tex",
+      "block": [
+        20286,
+        20612
+      ],
+      "line": 4,
+      "of": 5,
+      "page": 4,
+      "y": 196.11,
+      "x": 317.25,
+      "how": "end",
+      "to": 20612,
+      "next": null,
+      "sourceBefore": "time if the⏎median linear luminance of its RGB frame is at least 0.20.",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎\\paragraph{Alignment.} Matched box centres provide cross-m",
+      "pdfLine": "median linear luminance of its RGB frame is at least 0.20.",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "dawn-thermal:46",
+      "file": "main.tex",
+      "block": [
+        47536,
+        48007
+      ],
+      "line": 8,
+      "of": 9,
+      "page": 11,
+      "y": 505.26,
+      "x": 58.5,
+      "how": "end",
+      "to": 48007,
+      "next": null,
+      "sourceBefore": "s relatively largest for dull scenes (10th percentile 4.08 vs.\\ 8.84).",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎\\begin{figure}[t]⏎\\centering⏎\\includegraphics[width=\\linew",
+      "pdfLine": "8.84).",
+      "pdfNext": null,
+      "auto": {
+        "before": "not plain",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "dawn-thermal:47",
+      "file": "main.tex",
+      "block": [
+        55661,
+        56464
+      ],
+      "line": 12,
+      "of": 13,
+      "page": 12,
+      "y": 694.37,
+      "x": 58.5,
+      "how": "end",
+      "to": 56464,
+      "next": null,
+      "sourceBefore": "ion. We have not timed the model on hardware that a drone could carry.",
+      "sourceBetween": "",
+      "sourceAfter": "⏎⏎\\subsection{Training dynamics and attention gates}⏎\\label{",
+      "pdfLine": "timed the model on hardware that a drone could carry.",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "dawn-thermal:48",
+      "file": "main.tex",
+      "block": [
+        18495,
+        18850
+      ],
+      "line": 5,
+      "of": 6,
+      "page": 4,
+      "y": 413.57,
+      "x": 58.5,
+      "how": "end",
+      "to": 18850,
+      "next": null,
+      "sourceBefore": "redicts class⏎probabilities $\\hat p_n$, trained with the cross-entropy",
+      "sourceBetween": "",
+      "sourceAfter": "⏎\\begin{equation}⏎\\Lcolor=-\\frac{\\sum_{n\\in\\mathcal P}\\alpha",
+      "pdfLine": "the cross-entropy",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "dawn-thermal:49",
+      "file": "main.tex",
+      "block": [
+        25562,
+        25986
+      ],
+      "line": 2,
+      "of": 8,
+      "page": 5,
+      "y": 582.23,
+      "x": 58.5,
+      "how": "text",
+      "to": 25731,
+      "next": 25732,
+      "sourceBefore": "ext. For instance,⏎the oracle had to reach 24\\,dB (it scored 25.08\\,dB",
+      "sourceBetween": " ",
+      "sourceAfter": "on all 345 validation pairs) and an overfitting⏎test 85\\% of",
+      "pdfLine": "instance, the oracle had to reach 24 dB (it scored 25.08 dB",
+      "pdfNext": "on all 345 validation pairs) and an overfitting test 85% of",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:50",
+      "file": "main.tex",
+      "block": [
+        11163,
+        12032
+      ],
+      "line": 0,
+      "of": 11,
+      "page": 3,
+      "y": 144.35,
+      "x": 58.5,
+      "how": "text",
+      "to": 11171,
+      "next": 11172,
+      "sourceBefore": "We adapt",
+      "sourceBetween": " ",
+      "sourceAfter": "DINOv3 ViT-S+/16~\\cite{simeoni2025dinov3}, a⏎ViT~\\cite{dosov",
+      "pdfLine": "Foundation features, gating and uncertainty. We adapt",
+      "pdfNext": "DINOv3 ViT-S+/16 [37], a ViT [9] with register tokens [8],",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:51",
+      "file": "main.tex",
+      "block": [
+        28086,
+        29110
+      ],
+      "line": 12,
+      "of": 17,
+      "page": 5,
+      "y": 410.69,
+      "x": 317.25,
+      "how": "text",
+      "to": 28883,
+      "next": 28884,
+      "sourceBefore": "dB on validation, 24.45 vs.\\ 24.81\\,dB on test), although the fallback",
+      "sourceBetween": "⏎",
+      "sourceAfter": "figures leave out all vehicles (Eq.~\\eqref{eq:mask}), and bi",
+      "pdfLine": "validation, 24.45 vs. 24.81 dB on test), although the fallback",
+      "pdfNext": "figures leave out all vehicles (Eq. (10)), and bilinear chroma",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:52",
+      "file": "main.tex",
+      "block": [
+        55661,
+        56464
+      ],
+      "line": 6,
+      "of": 13,
+      "page": 12,
+      "y": 622.64,
+      "x": 58.5,
+      "how": "text",
+      "to": 56105,
+      "next": 56106,
+      "sourceBefore": "s the speed. The same holds⏎on the Core i7-14700 alone (last column of",
+      "sourceBetween": " ",
+      "sourceAfter": "Tab.~\\ref{tab:speed}), where \\dawn{} takes 252\\,ms per frame",
+      "pdfLine": "same holds on the Core i7-14700 alone (last column of",
+      "pdfNext": "Tab. 5), where DAWN takes 252 ms per frame, 79% of it",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:53",
+      "file": "main.tex",
+      "block": [
+        20637,
+        21793
+      ],
+      "line": 13,
+      "of": 19,
+      "page": 4,
+      "y": 377.86,
+      "x": 317.25,
+      "how": "text",
+      "to": 21489,
+      "next": 21490,
+      "sourceBefore": " peak and⏎the image quadrants agree (2,374 fallback pairs in the final",
+      "sourceBetween": " ",
+      "sourceAfter": "set). Applied to the 3,011 box-aligned pairs, the fallback a",
+      "pdfLine": "the image quadrants agree (2,374 fallback pairs in the final",
+      "pdfNext": "set). Applied to the 3,011 box-aligned pairs, the fallback",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:54",
+      "file": "main.tex",
+      "block": [
+        9252,
+        10093
+      ],
+      "line": 7,
+      "of": 13,
+      "page": 2,
+      "y": 507.75,
+      "x": 317.25,
+      "how": "text",
+      "to": 9765,
+      "next": 9766,
+      "sourceBefore": "al images into daytime colour images~\\cite{luo2024foalgan}, or applies",
+      "sourceBetween": "⏎",
+      "sourceAfter": "diffusion models to faces~\\cite{nair2023t2v}. Like general i",
+      "pdfLine": "thermal images into daytime colour images [29], or applies",
+      "pdfNext": "diffusion models to faces [31]. Like general image-to-image",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:55",
+      "file": "main.tex",
+      "block": [
+        51689,
+        53195
+      ],
+      "line": 1,
+      "of": 26,
+      "page": 11,
+      "y": 459.94,
+      "x": 317.25,
+      "how": "text",
+      "to": 51804,
+      "next": 51805,
+      "sourceBefore": "6. A component time is the median of 20 timed runs, the⏎default of our",
+      "sourceBetween": " ",
+      "sourceAfter": "benchmark script, and the time of a model is the sum of its ",
+      "pdfLine": "nent time is the median of 20 timed runs, the default of our",
+      "pdfNext": "benchmark script, and the time of a model is the sum of its",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:56",
+      "file": "main.tex",
+      "block": [
+        28086,
+        29110
+      ],
+      "line": 15,
+      "of": 17,
+      "page": 5,
+      "y": 446.56,
+      "x": 317.25,
+      "how": "text",
+      "to": 29095,
+      "next": 29096,
+      "sourceBefore": "6bgu} fitted with our node-wise ridge solver from lightness to $\\abs$,",
+      "sourceBetween": " ",
+      "sourceAfter": "also⏎at edges. ⏎⏎\\begin{table*}[t]⏎\\centering⏎\\caption{Compa",
+      "pdfLine": "fitted with our node-wise ridge solver from lightness to a∗ b∗ ,",
+      "pdfNext": "also at edges.",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:57",
+      "file": "main.tex",
+      "block": [
+        55661,
+        56464
+      ],
+      "line": 5,
+      "of": 13,
+      "page": 12,
+      "y": 610.68,
+      "x": 58.5,
+      "how": "text",
+      "to": 56051,
+      "next": 56052,
+      "sourceBefore": "tic model on this hardware, the pretrained encoder sets the speed. The",
+      "sourceBetween": " ",
+      "sourceAfter": "same holds⏎on the Core i7-14700 alone (last column of Tab.~\\",
+      "pdfLine": "on this hardware, the pretrained encoder sets the speed. The",
+      "pdfNext": "same holds on the Core i7-14700 alone (last column of",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:58",
+      "file": "main.tex",
+      "block": [
+        16952,
+        17342
+      ],
+      "line": 3,
+      "of": 6,
+      "page": 3,
+      "y": 687.09,
+      "x": 317.25,
+      "how": "text",
+      "to": 17217,
+      "next": 17218,
+      "sourceBefore": "aching $A$ blocks gradients from flowing back into the encoder through",
+      "sourceBetween": " ",
+      "sourceAfter": "the attention bias. Each gate⏎$g_\\ell$ still receives gradie",
+      "pdfLine": "blocks gradients from flowing back into the encoder through",
+      "pdfNext": "the attention bias. Each gate g still receives gradients from",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:59",
+      "file": "main.tex",
+      "block": [
+        23327,
+        25560
+      ],
+      "line": 17,
+      "of": 35,
+      "page": 5,
+      "y": 343.12,
+      "x": 58.5,
+      "how": "text",
+      "to": 24432,
+      "next": 24433,
+      "sourceBefore": "d its best⏎checkpoint is at step 18,000. All other runs of our models,",
+      "sourceBetween": " ",
+      "sourceAfter": "including the three \\dawn{} seeds,⏎use the configuration abo",
+      "pdfLine": "checkpoint is at step 18,000. All other runs of our models,",
+      "pdfNext": "including the three DAWN seeds, use the configuration above",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:60",
+      "file": "main.tex",
+      "block": [
+        9252,
+        10093
+      ],
+      "line": 5,
+      "of": 13,
+      "page": 2,
+      "y": 483.83,
+      "x": 317.25,
+      "how": "text",
+      "to": 9610,
+      "next": 9611,
+      "sourceBefore": "uminance is unknown as well, and train a CNN to predict CIELAB images.",
+      "sourceBetween": " ",
+      "sourceAfter": "Later work uses conditional GANs~\\cite{kuang2020thermal},⏎tr",
+      "pdfLine": "known as well, and train a CNN to predict CIELAB images.",
+      "pdfNext": "Later work uses conditional GANs [20], translates nighttime",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:61",
+      "file": "main.tex",
+      "block": [
+        61350,
+        62875
+      ],
+      "line": 22,
+      "of": 27,
+      "page": 14,
+      "y": 410.19,
+      "x": 58.5,
+      "how": "text",
+      "to": 62696,
+      "next": 62697,
+      "sourceBefore": "ampling make no measurable difference. Code, training logs and weights",
+      "sourceBetween": " ",
+      "sourceAfter": "for \\dawn{} and \\dawnf{} are⏎available at the links below th",
+      "pdfLine": "no measurable difference. Code, training logs and weights",
+      "pdfNext": "for DAWN and DAWN-Flow are available at the links below",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:62",
+      "file": "main.tex",
+      "block": [
+        23327,
+        25560
+      ],
+      "line": 27,
+      "of": 35,
+      "page": 5,
+      "y": 462.68,
+      "x": 58.5,
+      "how": "text",
+      "to": 25059,
+      "next": 25060,
+      "sourceBefore": " CIEDE2000~\\cite{luo2001ciede2000,sharma2005ciede2000}⏎within the mask",
+      "sourceBetween": " ",
+      "sourceAfter": "of Eq.~\\eqref{eq:mask}, together with full-frame LPIPS (Alex",
+      "pdfLine": "L∗ SSIM [42] and CIEDE2000 [30, 35] within the mask",
+      "pdfNext": "of Eq. (10), together with full-frame LPIPS (AlexNet) [45]",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:63",
+      "file": "main.tex",
+      "block": [
+        1879,
+        3474
+      ],
+      "line": 5,
+      "of": 28,
+      "page": 1,
+      "y": 360.42,
+      "x": 58.5,
+      "how": "text",
+      "to": 2227,
+      "next": 2228,
+      "sourceBefore": "ion chroma map, and predicts both⏎in a single pass of a 7.8M-parameter",
+      "sourceBetween": " ",
+      "sourceAfter": "transformer of six DiT blocks conditioned on a LoRA-tuned DI",
+      "pdfLine": "and predicts both in a single pass of a 7.8M-parameter",
+      "pdfNext": "transformer of six DiT blocks conditioned on a LoRA-tuned",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:64",
+      "file": "main.tex",
+      "block": [
+        37822,
+        39162
+      ],
+      "line": 5,
+      "of": 22,
+      "page": 7,
+      "y": 702.94,
+      "x": 58.5,
+      "how": "text",
+      "to": 38176,
+      "next": 38177,
+      "sourceBefore": "ping. Since 640 is not divisible by $2^8$, it uses the reference U-Net",
+      "sourceBetween": " ",
+      "sourceAfter": "with seven downsampling⏎levels. We test its final epoch in t",
+      "pdfLine": "Since 640 is not divisible by 28 , it uses the reference U-Net",
+      "pdfNext": "with seven downsampling levels. We test its final epoch in",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:65",
+      "file": "main.tex",
+      "block": [
+        35529,
+        37316
+      ],
+      "line": 5,
+      "of": 29,
+      "page": 5,
+      "y": 555.15,
+      "x": 317.25,
+      "how": "text",
+      "to": 35934,
+      "next": 35935,
+      "sourceBefore": " most accurate method on every distortion measure, also in the vehicle",
+      "sourceBetween": "⏎",
+      "sourceAfter": "regions. Retraining with another seed hardly moves either mo",
+      "pdfLine": "rate method on every distortion measure, also in the vehicle",
+      "pdfNext": "regions. Retraining with another seed hardly moves either",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:66",
+      "file": "main.tex",
+      "block": [
+        59787,
+        61303
+      ],
+      "line": 22,
+      "of": 25,
+      "page": 14,
+      "y": 81.96,
+      "x": 58.5,
+      "how": "text",
+      "to": 61205,
+      "next": 61206,
+      "sourceBefore": "With that run's own short schedule this comparison is qualitative, but",
+      "sourceBetween": " ",
+      "sourceAfter": "it is⏎consistent with the prior being most useful when the m",
+      "pdfLine": "run’s own short schedule this comparison is qualitative, but",
+      "pdfNext": "it is consistent with the prior being most useful when the",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:67",
+      "file": "main.tex",
+      "block": [
+        6108,
+        6755
+      ],
+      "line": 9,
+      "of": 12,
+      "page": 2,
+      "y": 296.04,
+      "x": 58.5,
+      "how": "text",
+      "to": 6690,
+      "next": 6691,
+      "sourceBefore": "averages such alternatives toward grey, whereas a generative model can",
+      "sourceBetween": " ",
+      "sourceAfter": "commit⏎to one of them and, by sampling, show where it is uns",
+      "pdfLine": "alternatives toward grey, whereas a generative model can",
+      "pdfNext": "commit to one of them and, by sampling, show where it is",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:68",
+      "file": "main.tex",
+      "block": [
+        11163,
+        12032
+      ],
+      "line": 5,
+      "of": 11,
+      "page": 3,
+      "y": 204.13,
+      "x": 58.5,
+      "how": "text",
+      "to": 11642,
+      "next": 11643,
+      "sourceBefore": "s on residual branches to keep each block an identity map at the start",
+      "sourceBetween": " ",
+      "sourceAfter": "of training. Disagreement among ensemble members~\\cite{laksh",
+      "pdfLine": "ual branches to keep each block an identity map at the start",
+      "pdfNext": "of training. Disagreement among ensemble members [21],",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:69",
+      "file": "main.tex",
+      "block": [
+        62902,
+        64111
+      ],
+      "line": 3,
+      "of": 20,
+      "page": 14,
+      "y": 519.72,
+      "x": 58.5,
+      "how": "text",
+      "to": 63112,
+      "next": 63113,
+      "sourceBefore": "h moving vehicles masked rather than registered,⏎and nighttime scenes,",
+      "sourceBetween": " ",
+      "sourceAfter": "other thermal cameras and embedded drone hardware are not te",
+      "pdfLine": "vehicles masked rather than registered, and nighttime scenes,",
+      "pdfNext": "other thermal cameras and embedded drone hardware are",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:70",
+      "file": "main.tex",
+      "block": [
+        41673,
+        42358
+      ],
+      "line": 1,
+      "of": 12,
+      "page": 8,
+      "y": 468.3,
+      "x": 317.25,
+      "how": "text",
+      "to": 41784,
+      "next": 41785,
+      "sourceBefore": "ef{tab:oracle} adds 16⏎values per token that form a lightness residual",
+      "sourceBetween": " ",
+      "sourceAfter": "at the resolution of the chroma map. Relative to seed⏎42 it ",
+      "pdfLine": "Tab. 2 adds 16 values per token that form a lightness residual",
+      "pdfNext": "at the resolution of the chroma map. Relative to seed 42",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:71",
+      "file": "main.tex",
+      "block": [
+        37822,
+        39162
+      ],
+      "line": 17,
+      "of": 22,
+      "page": 8,
+      "y": 429.82,
+      "x": 58.5,
+      "how": "text",
+      "to": 38913,
+      "next": 38914,
+      "sourceBefore": " while ours stay close to the conditional mean. The two approaches sit",
+      "sourceBetween": "⏎",
+      "sourceAfter": "at opposite ends of the perception--distortion trade-off~\\ci",
+      "pdfLine": "stay close to the conditional mean. The two approaches sit",
+      "pdfNext": "at opposite ends of the perception–distortion trade-off [5]",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:72",
+      "file": "main.tex",
+      "block": [
+        58035,
+        59785
+      ],
+      "line": 11,
+      "of": 29,
+      "page": 13,
+      "y": 475.1,
+      "x": 58.5,
+      "how": "text",
+      "to": 58787,
+      "next": 58788,
+      "sourceBefore": "3,000. By the end of training, two blocks had opened⏎almost completely",
+      "sourceBetween": " ",
+      "sourceAfter": "($g_4=0.94$, $g_1=0.85$). Their attention is then close to t",
+      "pdfLine": "end of training, two blocks had opened almost completely",
+      "pdfNext": "(g = 0.94, g = 0.85). Their attention is then close to the",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:73",
+      "file": "main.tex",
+      "block": [
+        20637,
+        21793
+      ],
+      "line": 3,
+      "of": 19,
+      "page": 4,
+      "y": 258.31,
+      "x": 317.25,
+      "how": "text",
+      "to": 20874,
+      "next": 20875,
+      "sourceBefore": " and fit a similarity transform with⏎RANSAC~\\cite{fischler1981ransac},",
+      "sourceBetween": " ",
+      "sourceAfter": "or a homography if the similarity fails only on its residual",
+      "pdfLine": "neighbours and fit a similarity transform with RANSAC [10],",
+      "pdfNext": "or a homography if the similarity fails only on its residual.",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:74",
+      "file": "main.tex",
+      "block": [
+        14584,
+        15631
+      ],
+      "line": 9,
+      "of": 16,
+      "page": 3,
+      "y": 301.11,
+      "x": 317.25,
+      "how": "text",
+      "to": 15273,
+      "next": 15274,
+      "sourceBefore": "of a conditional rectified flow~\\cite{liu2023rectified} (equivalently,",
+      "sourceBetween": " ",
+      "sourceAfter": "linear conditional flow matching~\\cite{lipman2023flow}), tra",
+      "pdfLine": "locity field of a conditional rectified flow [26] (equivalently,",
+      "pdfNext": "linear conditional flow matching [25]), trained without re-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:75",
+      "file": "main.tex",
+      "block": [
+        58035,
+        59785
+      ],
+      "line": 9,
+      "of": 29,
+      "page": 12,
+      "y": 693.35,
+      "x": 317.25,
+      "how": "text",
+      "to": 58671,
+      "next": 58672,
+      "sourceBefore": "eds 43 and 44 the gates also open early,⏎and over the three seeds five",
+      "sourceBetween": " ",
+      "sourceAfter": "of the six lie between 0.27 and 0.57 at step 3,000. By the e",
+      "pdfLine": "44 the gates also open early, and over the three seeds five",
+      "pdfNext": "of the six lie between 0.27 and 0.57 at step 3,000. By the",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:76",
+      "file": "main.tex",
+      "block": [
+        45743,
+        47505
+      ],
+      "line": 1,
+      "of": 27,
+      "page": 9,
+      "y": 603.4,
+      "x": 317.25,
+      "how": "text",
+      "to": 45867,
+      "next": 45868,
+      "sourceBefore": "{\\Ls}$ and the $\\Ls$⏎RMSE have a Spearman correlation of 0.77, and the",
+      "sourceBetween": " ",
+      "sourceAfter": "mean $\\sigma_{ab}$ and CIEDE2000 one of 0.76 (0.77⏎and 0.67 ",
+      "pdfLine": "L∗ RMSE have a Spearman correlation of 0.77, and the",
+      "pdfNext": "mean σ and CIEDE2000 one of 0.76 (0.77 and 0.67 on",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "dawn-thermal:77",
+      "file": "main.tex",
+      "block": [
+        6108,
+        6755
+      ],
+      "line": 8,
+      "of": 12,
+      "page": 2,
+      "y": 284.08,
+      "x": 58.5,
+      "how": "text",
+      "to": 6633,
+      "next": 6634,
+      "sourceBefore": "tinguishes a red car from a blue⏎one. A regression model averages such",
+      "sourceBetween": " ",
+      "sourceAfter": "alternatives toward grey, whereas a generative model can com",
+      "pdfLine": "red car from a blue one. A regression model averages such",
+      "pdfNext": "alternatives toward grey, whereas a generative model can",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:78",
+      "file": "main.tex",
+      "block": [
+        35529,
+        37316
+      ],
+      "line": 2,
+      "of": 29,
+      "page": 5,
+      "y": 519.28,
+      "x": 317.25,
+      "how": "text",
+      "to": 35742,
+      "next": 35743,
+      "sourceBefore": "les. \\dawn{} reaches 20.48\\,dB $\\Ls$ PSNR and a⏎CIEDE2000 of 7.84. The",
+      "sourceBetween": " ",
+      "sourceAfter": "grid and chroma map fitted to the same test photographs reac",
+      "pdfLine": "reaches 20.48 dB L∗ PSNR and a CIEDE2000 of 7.84. The",
+      "pdfNext": "grid and chroma map fitted to the same test photographs",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:79",
+      "file": "main.tex",
+      "block": [
+        51525,
+        51647
+      ],
+      "line": 0,
+      "of": 3,
+      "page": 11,
+      "y": 387.9,
+      "x": 317.25,
+      "how": "text",
+      "to": 51583,
+      "next": 51584,
+      "sourceBefore": "Because the two gaps are measured in decibels on different",
+      "sourceBetween": " ",
+      "sourceAfter": "frame subsets and schedules, this decomposition⏎is approxima",
+      "pdfLine": "Because the two gaps are measured in decibels on different",
+      "pdfNext": "frame subsets and schedules, this decomposition is approxi-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "dawn-thermal:80",
+      "file": "main.tex",
+      "block": [
+        19635,
+        19778
+      ],
+      "line": 1,
+      "of": 3,
+      "page": 4,
+      "y": 640.35,
+      "x": 58.5,
+      "how": "text",
+      "to": 19733,
+      "next": 19734,
+      "sourceBefore": "s yield $K$ renders from a single encoder pass.⏎We use their spread in",
+      "sourceBetween": " ",
+      "sourceAfter": "the rendered $\\Ls\\abs$ image as uncertainty,⏎\\begin{equation",
+      "pdfLine": "renders from a single encoder pass. We use their spread in",
+      "pdfNext": "the rendered L∗ a∗ b∗ image as uncertainty,",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    }
+  ]
+}

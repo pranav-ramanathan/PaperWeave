@@ -1,0 +1,2013 @@
+{
+  "paper": "adenkf",
+  "heldOut": true,
+  "population": {
+    "text": 306,
+    "hyphen": 26,
+    "after-atom": 24,
+    "before-atom": 66,
+    "end": 147
+  },
+  "rows": [
+    {
+      "id": "adenkf:1",
+      "file": "main.tex",
+      "block": [
+        26423,
+        26665
+      ],
+      "line": 0,
+      "of": 2,
+      "page": 7,
+      "y": 107.2,
+      "x": 72,
+      "how": "hyphen",
+      "to": 26533,
+      "next": 26533,
+      "sourceBefore": " ⏎$(m_k^{N,b}(\\theta),C_k^{N,\\ell}(\\theta))$ are computed from EnKF de",
+      "sourceBetween": "",
+      "sourceAfter": "scribed in \\cref{alg:enkf}. Using \\cref{eq:forecast_approx} ",
+      "pdfLine": "where the first and second-order moments (mN,b (θ), C N,ℓ (θ)) are computed from EnKF de-",
+      "pdfNext": "scribed in Algorithm 2.1. Using (2.7) in (2.6), the objective function can be written as",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:2",
+      "file": "main.tex",
+      "block": [
+        62307,
+        62823
+      ],
+      "line": 0,
+      "of": 5,
+      "page": 16,
+      "y": 277.55,
+      "x": 72,
+      "how": "hyphen",
+      "to": 62358,
+      "next": 62358,
+      "sourceBefore": "To approach the ergodic regime, we progressively in",
+      "sourceBetween": "",
+      "sourceAfter": "crease the time window length, i.e. $T \\in \\{200, 2000, 2000",
+      "pdfLine": "4.3.1. Setup of the experiment. To approach the ergodic regime, we progressively in-",
+      "pdfNext": "crease the time window length, i.e. T ∈ {200, 2000, 20000}. We maximize L1:T (θ, λ) (resp.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:3",
+      "file": "main.tex",
+      "block": [
+        85446,
+        86226
+      ],
+      "line": 1,
+      "of": 7,
+      "page": 22,
+      "y": 218.25,
+      "x": 72,
+      "how": "hyphen",
+      "to": 85670,
+      "next": 85670,
+      "sourceBefore": "k \\cite{Kingma2022,Rezende2014}  which allows to have a fully differen",
+      "sourceBetween": "",
+      "sourceAfter": "tiable cost function $\\LN \\thetalambda$, defined in \\cref{eq",
+      "pdfLine": "This is named as the reparametrization trick [36, 51] which allows to have a fully differen-",
+      "pdfNext": "tiable cost function L1:T (θ, λ), defined in (2.6), with respect to the parameter θ. It is then",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:4",
+      "file": "main.tex",
+      "block": [
+        45433,
+        45745
+      ],
+      "line": 0,
+      "of": 3,
+      "page": 11,
+      "y": 537.7,
+      "x": 72,
+      "how": "hyphen",
+      "to": 45561,
+      "next": 45561,
+      "sourceBefore": "bda$ and $\\beta$ in $\\mathcal{L}^{\\infty}(\\theta,\\lambda)$. As a conse",
+      "sourceBetween": "",
+      "sourceAfter": "quence, the optimal solution of $\\mathcal{L}^{\\infty}(\\theta",
+      "pdfLine": "Note that there is a multiplicative coupling between λ and β in L∞ (θ, λ). As a conse-",
+      "pdfNext": "quence, the optimal solution of L∞ (θ, λ) is not unique, but we have the following identification",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:5",
+      "file": "main.tex",
+      "block": [
+        22736,
+        22927
+      ],
+      "line": 0,
+      "of": 3,
+      "page": 6,
+      "y": 106.33,
+      "x": 72,
+      "how": "hyphen",
+      "to": 22748,
+      "next": 22748,
+      "sourceBefore": "Based on Mar",
+      "sourceBetween": "",
+      "sourceAfter": "kovian properties in SSM \\cite{Bishop2006}, the joint probab",
+      "pdfLine": "2.2. Bayesian data assimilation and maximum log-likelihood estimation. Based on Mar-",
+      "pdfNext": "kovian properties in SSM [12], the joint probability density p (x ,y ) can be written as a",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:6",
+      "file": "main.tex",
+      "block": [
+        1699,
+        3346
+      ],
+      "line": 2,
+      "of": 18,
+      "page": 1,
+      "y": 200.56,
+      "x": 114.19,
+      "how": "hyphen",
+      "to": 1982,
+      "next": 1982,
+      "sourceBefore": "s. In this context, Chen, Sanz-Alonso and Willet [SIAM Journal on Math",
+      "sourceBetween": "",
+      "sourceAfter": "ematics of Data Science, 9 (2022) pp. 801-833] propose the A",
+      "pdfLine": "sequence of observations. In this context, Chen, Sanz-Alonso and Willet [SIAM Journal on Math-",
+      "pdfNext": "ematics of Data Science, 9 (2022) pp. 801-833] propose the AD-EnKF framework based on the",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:7",
+      "file": "main.tex",
+      "block": [
+        1699,
+        3346
+      ],
+      "line": 13,
+      "of": 18,
+      "page": 1,
+      "y": 321.1,
+      "x": 114.19,
+      "how": "hyphen",
+      "to": 3032,
+      "next": 3032,
+      "sourceBefore": "r-Gaussian and non-linear Lorenz 96 systems, while significantly reduc",
+      "sourceBetween": "",
+      "sourceAfter": "ing the computational time. Finally, we conduct additional n",
+      "pdfLine": "both high-dimensional Linear-Gaussian and non-linear Lorenz 96 systems, while significantly reduc-",
+      "pdfNext": "ing the computational time. Finally, we conduct additional numerical experiments to complement",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:8",
+      "file": "main.tex",
+      "block": [
+        124623,
+        125046
+      ],
+      "line": 0,
+      "of": 3,
+      "page": 34,
+      "y": 532.42,
+      "x": 72,
+      "how": "hyphen",
+      "to": 124777,
+      "next": 124777,
+      "sourceBefore": " surely to $\\mathcal{L}^{1:T}(\\theta,\\lambda)$ when $N \\to \\infty$ sug",
+      "sourceBetween": "",
+      "sourceAfter": "gesting that $\\mathcal{L}_N^{1:T}(\\theta,\\lambda)$ provides ",
+      "pdfLine": "Theorem 3.3 states that L1:T (θ, λ) converges almost surely to L1:T (θ, λ) when N → ∞ sug-",
+      "pdfNext": "gesting that L1:T (θ, λ) provides a good approximation of L1:T (θ, λ) in large ensemble regime.",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:9",
+      "file": "main.tex",
+      "block": [
+        31835,
+        32255
+      ],
+      "line": 0,
+      "of": 5,
+      "page": 8,
+      "y": 271.63,
+      "x": 72,
+      "how": "hyphen",
+      "to": 31853,
+      "next": 31853,
+      "sourceBefore": "\\cref{alg:enkf} re",
+      "sourceBetween": "",
+      "sourceAfter": "quires the inflation parameter $\\lambda$ to compute the infl",
+      "pdfLine": "3.1. New objective function for AD-EnKF with adaptive inflation. Algorithm 2.1 re-",
+      "pdfNext": "quires the inflation parameter λ to compute the inflated samples xi,1:N , from which the em-",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:10",
+      "file": "main.tex",
+      "block": [
+        1699,
+        3346
+      ],
+      "line": 0,
+      "of": 18,
+      "page": 1,
+      "y": 178.64,
+      "x": 72,
+      "how": "hyphen",
+      "to": 1794,
+      "next": 1794,
+      "sourceBefore": "ategies have recently been integrated with Data Assimilation (DA) meth",
+      "sourceBetween": "",
+      "sourceAfter": "ods to jointly estimate the states and dynamics of a paramet",
+      "pdfLine": "Abstract. Machine Learning (ML) strategies have recently been integrated with Data Assimilation (DA) meth-",
+      "pdfNext": "ods to jointly estimate the states and dynamics of a parametric State-Space Model (SSM) from a",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:11",
+      "file": "main.tex",
+      "block": [
+        19378,
+        19897
+      ],
+      "line": 0,
+      "of": 6,
+      "page": 5,
+      "y": 260.75,
+      "x": 72,
+      "how": "hyphen",
+      "to": 19438,
+      "next": 19438,
+      "sourceBefore": "We define the parametric SSM characterizing the joint distri",
+      "sourceBetween": "",
+      "sourceAfter": "bution of $(X_{0:T},Y_{1:T})$ in \\cref{sec:SSM}. To recover ",
+      "pdfLine": "2. Problem Formulation. We define the parametric SSM characterizing the joint distri-",
+      "pdfNext": "bution of (X ,Y ) in subsection 2.1. To recover the true states x from a sequence of",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:12",
+      "file": "main.tex",
+      "block": [
+        20688,
+        21392
+      ],
+      "line": 0,
+      "of": 6,
+      "page": 5,
+      "y": 461.02,
+      "x": 72,
+      "how": "hyphen",
+      "to": 20793,
+      "next": 20793,
+      "sourceBefore": "the matrix $H \\in \\R^{ m \\times n}$ are assumed to be known. The obser",
+      "sourceBetween": "",
+      "sourceAfter": "vation error $\\epsilon_{k}^o$ is assumed to be a Gaussian ra",
+      "pdfLine": "The initial distribution p and the matrix H ∈ Rm×n are assumed to be known. The obser-",
+      "pdfNext": "vation error ϵo is assumed to be a Gaussian random variable with known covariance matrix",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:13",
+      "file": "main.tex",
+      "block": [
+        37976,
+        38526
+      ],
+      "line": 3,
+      "of": 5,
+      "page": 9,
+      "y": 634.74,
+      "x": 72,
+      "how": "hyphen",
+      "to": 38436,
+      "next": 38436,
+      "sourceBefore": "ation is applied. Consequently, the localized and non-localized covari",
+      "sourceBetween": "",
+      "sourceAfter": "ance matrices coincide, i.e $C_k^{N,\\ell} = C_k^{N,i}$ and $",
+      "pdfLine": "In addition, no localization is applied. Consequently, the localized and non-localized covari-",
+      "pdfNext": "ance matrices coincide, i.e C N,ℓ = C N,i and C̄ ℓ = C̄ i .",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:14",
+      "file": "main.tex",
+      "block": [
+        6453,
+        6614
+      ],
+      "line": 0,
+      "of": 2,
+      "page": 2,
+      "y": 255.37,
+      "x": 72,
+      "how": "hyphen",
+      "to": 6543,
+      "next": 6543,
+      "sourceBefore": "}, we review the AD-EnKF framework which is designed to maximize an ap",
+      "sourceBetween": "",
+      "sourceAfter": "proximation of the exact log-likelihood $\\log p_{\\theta}(\\yt",
+      "pdfLine": "In section 2, we review the AD-EnKF framework which is designed to maximize an ap-",
+      "pdfNext": "proximation of the exact log-likelihood log p (y ),",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:15",
+      "file": "main.tex",
+      "block": [
+        70975,
+        71219
+      ],
+      "line": 0,
+      "of": 2,
+      "page": 18,
+      "y": 195.28,
+      "x": 72,
+      "how": "hyphen",
+      "to": 71101,
+      "next": 71101,
+      "sourceBefore": "land2009} on the existence of moments of $\\bar{x}_k^{\\bullet,j}$, char",
+      "sourceBetween": "",
+      "sourceAfter": "acterized by the equations in the right column of \\cref{tab:",
+      "pdfLine": "We first extend the result of [39, Proposition 2.3] on the existence of moments of x̄•,j , char-",
+      "pdfNext": "acterized by the equations in the right column of Table 1 which include an inflation step.",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:16",
+      "file": "main.tex",
+      "block": [
+        46516,
+        46754
+      ],
+      "line": 0,
+      "of": 2,
+      "page": 12,
+      "y": 106.33,
+      "x": 72,
+      "how": "hyphen",
+      "to": 46654,
+      "next": 46654,
+      "sourceBefore": "|.)$) is the conditional probability of the independent substitute par",
+      "sourceBetween": "",
+      "sourceAfter": "ticles $\\bar{x}_k^{i,j}$ (resp. $\\bar{x}_k^{a,j}$) described",
+      "pdfLine": "where q i (.|.) (resp. q a (.|.)) is the conditional probability of the independent substitute par-",
+      "pdfNext": "ticles x̄i,j (resp. x̄a,j ) described in Table 1.",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:17",
+      "file": "main.tex",
+      "block": [
+        43841,
+        43976
+      ],
+      "line": 0,
+      "of": 2,
+      "page": 11,
+      "y": 257.81,
+      "x": 72,
+      "how": "after-atom",
+      "to": 43953,
+      "next": 43954,
+      "sourceBefore": "en for any initial distribution $ p_0 = \\mathcal{N}(\\mu_0,\\sigma_0^2)$",
+      "sourceBetween": " ",
+      "sourceAfter": "with $\\sigma_0^2 > 0$, ⏎    \\begin{equation}⏎    \\frac{1}{T-",
+      "pdfLine": "Proposition 3.4. If Assumption 2 holds, then for any initial distribution p = N (µ , σ 2 )",
+      "pdfNext": "with σ 2 > 0,",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:18",
+      "file": "main.tex",
+      "block": [
+        6734,
+        7861
+      ],
+      "line": 0,
+      "of": 10,
+      "page": 2,
+      "y": 335.66,
+      "x": 72,
+      "how": "after-atom",
+      "to": 6860,
+      "next": 6861,
+      "sourceBefore": "oximation of the forecast distribution $p_{\\theta}(x_k|\\ytrue{1:k-1})$",
+      "sourceBetween": " ",
+      "sourceAfter": "obtained using an ensemble of $N$ samples in the EnKF.⏎\\cite",
+      "pdfLine": "where q N (x |y ) is a Gaussian approximation of the forecast distribution p (x |y )",
+      "pdfNext": "obtained using an ensemble of N samples in the EnKF. [22] analyzes a standard stochastic",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:19",
+      "file": "main.tex",
+      "block": [
+        34255,
+        34603
+      ],
+      "line": 0,
+      "of": 4,
+      "page": 8,
+      "y": 614.92,
+      "x": 72,
+      "how": "after-atom",
+      "to": 34390,
+      "next": 34391,
+      "sourceBefore": "eta)$ converges to a limit $\\LL (\\theta)$, for any $\\theta \\in \\Theta$",
+      "sourceBetween": " ",
+      "sourceAfter": "as $N \\to \\infty$. We extend these results to analyze the li",
+      "pdfLine": "Based on this result, [22] shows further that L1:T (θ) converges to a limit L1:T (θ), for any θ ∈ Θ",
+      "pdfNext": "as N → ∞. We extend these results to analyze the limit of L1:T (θ, λ) as N → ∞. We next",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:20",
+      "file": "main.tex",
+      "block": [
+        85446,
+        86226
+      ],
+      "line": 5,
+      "of": 7,
+      "page": 22,
+      "y": 272.44,
+      "x": 72,
+      "how": "after-atom",
+      "to": 86183,
+      "next": 86184,
+      "sourceBefore": "eta,\\lambda}^N(x_k|\\ytrue{1:k-1})$) of $p_\\thetastar(x_k|\\ytrue{1:k})$",
+      "sourceBetween": " ",
+      "sourceAfter": "(resp. $p_\\thetastar(x_k|\\ytrue{1:k-1})$). ⏎⏎Note that, in l",
+      "pdfLine": "(θ, λ) aimed to provide an approximation q N (x |y ) (resp. q N (x |y )) of p∗ (x |y )",
+      "pdfNext": "(resp. p∗ (x |y )).",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:21",
+      "file": "main.tex",
+      "block": [
+        5108,
+        6451
+      ],
+      "line": 9,
+      "of": 12,
+      "page": 2,
+      "y": 214.72,
+      "x": 72,
+      "how": "after-atom",
+      "to": 6232,
+      "next": 6233,
+      "sourceBefore": "m represented by the learning of $p_{\\thetastar}(x_{k}|\\ytrue{1:k-1})$",
+      "sourceBetween": " ",
+      "sourceAfter": "and $p_{\\thetastar}(x_k|\\ytrue{1:k})$ instead of the dynamic",
+      "pdfLine": "therefore focus on the state estimation problem represented by the learning of p ∗ (x |y )",
+      "pdfNext": "and p ∗ (x |y ) instead of the dynamics estimation problem represented by the learning of",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:22",
+      "file": "main.tex",
+      "block": [
+        107337,
+        107819
+      ],
+      "line": 0,
+      "of": 4,
+      "page": 29,
+      "y": 410.22,
+      "x": 72,
+      "how": "after-atom",
+      "to": 107487,
+      "next": 107488,
+      "sourceBefore": "nfty \\thetalambda$. We show, in the following, that for any $k \\geq 2$",
+      "sourceBetween": " ",
+      "sourceAfter": "and $\\forall (x_k,y_{1:k}) \\in \\R \\times \\R^k$, $q_{\\htheta,",
+      "pdfLine": "Let (α̂, β̂, λ̂) be a global maximum of L∞ (θ, λ). We show, in the following, that for any k ≥ 2",
+      "pdfNext": "and ∀(x , y ) ∈ R × Rk , q i (x |y ) = p ∗ (x |y ) and q a (x |y ) = p ∗ (x |y ).",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:23",
+      "file": "main.tex",
+      "block": [
+        37318,
+        37766
+      ],
+      "line": 2,
+      "of": 5,
+      "page": 9,
+      "y": 515.45,
+      "x": 72,
+      "how": "after-atom",
+      "to": 37629,
+      "next": 37630,
+      "sourceBefore": "es, which depend on the empirical moments $ m_k^{N,b}(\\theta,\\lambda)$",
+      "sourceBetween": " ",
+      "sourceAfter": "and $ C_k^{N,i}(\\theta,\\lambda)$, substitute particles  requ",
+      "pdfLine": "particles. Contrary to the EnKF samples, which depend on the empirical moments mN,b (θ, λ)",
+      "pdfNext": "and C N,i (θ, λ), substitute particles require the exact computation of first and second order",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:24",
+      "file": "main.tex",
+      "block": [
+        122325,
+        122482
+      ],
+      "line": 0,
+      "of": 2,
+      "page": 33,
+      "y": 449.13,
+      "x": 72,
+      "how": "after-atom",
+      "to": 122428,
+      "next": 122429,
+      "sourceBefore": "re $R \\in \\R^{n \\times n}$ is symmetric positive definite. Let $||.||$",
+      "sourceBetween": " ",
+      "sourceAfter": "be a norm on $\\R^n$, we have then for any $p \\geq 1$,⏎    \\[",
+      "pdfLine": "Proposition N.1. Let X ∼ N (0, R) where R ∈ Rn×n is symmetric positive definite. Let ||.||",
+      "pdfNext": "be a norm on Rn , we have then for any p ≥ 1,",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:25",
+      "file": "main.tex",
+      "block": [
+        126206,
+        127224
+      ],
+      "line": 8,
+      "of": 10,
+      "page": 35,
+      "y": 187.62,
+      "x": 72,
+      "how": "after-atom",
+      "to": 127213,
+      "next": 127214,
+      "sourceBefore": "t $\\LN \\thetalambda$ accurately approximates $\\LL \\thetalambda$ as $N$",
+      "sourceBetween": " ",
+      "sourceAfter": "increases.⏎⏎⏎⏎⏎⏎⏎\\section{Numerical stability}⏎⏎\\label{sec:n",
+      "pdfLine": "supporting Theorem 3.3, indicating that L1:T (θ, λ) accurately approximates L1:T (θ, λ) as N",
+      "pdfNext": "increases.",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:26",
+      "file": "main.tex",
+      "block": [
+        83476,
+        83753
+      ],
+      "line": 1,
+      "of": 3,
+      "page": 21,
+      "y": 426.67,
+      "x": 72,
+      "how": "after-atom",
+      "to": 83716,
+      "next": 83717,
+      "sourceBefore": "ep2} of \\ref{alg:enkf}), such as $[\\rho_r]_{i,j} = g(\\frac{|i-j|}{r})$",
+      "sourceBetween": " ",
+      "sourceAfter": "where $r >0$ is a hyperparameter and ⏎⏎\\[⏎g(x) = ⏎\\begin{cas",
+      "pdfLine": "localization matrix ρ employed in the localization step (line 8 of 2.1), such as [ρ ] = g( |i−j| )",
+      "pdfNext": "where r > 0 is a hyperparameter and",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:27",
+      "file": "main.tex",
+      "block": [
+        56482,
+        56667
+      ],
+      "line": 0,
+      "of": 2,
+      "page": 14,
+      "y": 364.89,
+      "x": 108,
+      "how": "after-atom",
+      "to": 56610,
+      "next": 56611,
+      "sourceBefore": " the last-epoch solution obtained by maximizing $\\LN (\\theta,\\lambda)$",
+      "sourceBetween": " ",
+      "sourceAfter": "where the initial inflation parameter is $\\lambda_0= 1$.⏎   ",
+      "pdfLine": "• Adaptive inflation: (θ̂, λ̂) is the last-epoch solution obtained by maximizing L1:T (θ, λ)",
+      "pdfNext": "where the initial inflation parameter is λ = 1.",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:28",
+      "file": "main.tex",
+      "block": [
+        54847,
+        55510
+      ],
+      "line": 2,
+      "of": 7,
+      "page": 14,
+      "y": 174.07,
+      "x": 72,
+      "how": "after-atom",
+      "to": 55173,
+      "next": 55174,
+      "sourceBefore": "e same training sequence $\\ytrue{1:T}$ to compute $(\\htheta,\\hlambda)$",
+      "sourceBetween": " ",
+      "sourceAfter": "from⏎ an independent realization of the noises and initial p",
+      "pdfLine": "the localization radius r. Each run takes the same training sequence y to compute (θ̂, λ̂)",
+      "pdfNext": "from an independent realization of the noises and initial particles in Algorithm 2.1. Then we",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:29",
+      "file": "main.tex",
+      "block": [
+        23133,
+        23568
+      ],
+      "line": 0,
+      "of": 4,
+      "page": 6,
+      "y": 202.17,
+      "x": 72,
+      "how": "before-atom",
+      "to": 23234,
+      "next": 23235,
+      "sourceBefore": "n DA computes an approximate⏎$\\dotr{q_{\\theta}}(x_{k-1}|y_{1:k-1})$ of",
+      "sourceBetween": " ",
+      "sourceAfter": "\\break $p_{\\theta}(x_{k-1}|y_{1:k-1})$ during the analysis s",
+      "pdfLine": "Based on this property, Bayesian DA computes an approximate q • (x |y ) of",
+      "pdfNext": "p (x |y ) during the analysis step of DA [7, 29], which is then used to compute an",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:30",
+      "file": "main.tex",
+      "block": [
+        78321,
+        78827
+      ],
+      "line": 2,
+      "of": 4,
+      "page": 20,
+      "y": 210.78,
+      "x": 72,
+      "how": "before-atom",
+      "to": 78743,
+      "next": 78744,
+      "sourceBefore": "arrow[N \\rightarrow \\infty]{a.s.} 0$. Finally, using these results and",
+      "sourceBetween": " ",
+      "sourceAfter": "\\cref{prop:covariance_difference} in \\cref{bound:covariance_",
+      "pdfLine": "a.s. convergence result in (B.5) with p = 2 yields ∆N,2,i −−−−→ 0. Finally, using these results and",
+      "pdfNext": "Lemma A.3 in (B.8), we obtain",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:31",
+      "file": "main.tex",
+      "block": [
+        73291,
+        73817
+      ],
+      "line": 2,
+      "of": 4,
+      "page": 18,
+      "y": 590.31,
+      "x": 72,
+      "how": "before-atom",
+      "to": 73657,
+      "next": 73659,
+      "sourceBefore": "om now on, we assume $ j \\in \\llbracket1,N\\rrbracket$.⏎It follows that",
+      "sourceBetween": " ⏎",
+      "sourceAfter": "$\\Delta_0^{N,p,a} = \\Big ( \\frac{1}{N}\\sum_{j=1}^N ||x_0^{a,",
+      "pdfLine": "x̄a,j have finite moments of order p. From now on, we assume j ∈ J1, N K. It follows that",
+      "pdfNext": "∆N,p,a = 1 N ||xa,j − x̄a,j ||p = 0 for any p ≥ 1. Assume now that, for some k ≥ 1,",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:32",
+      "file": "main.tex",
+      "block": [
+        18296,
+        19326
+      ],
+      "line": 4,
+      "of": 9,
+      "page": 5,
+      "y": 180.86,
+      "x": 72,
+      "how": "before-atom",
+      "to": 18834,
+      "next": 18835,
+      "sourceBefore": "re $C_{i,j}= A_{i,j} \\times B_{i,j}$ for any $1 \\leq i,j \\leq n$. ⏎Let",
+      "sourceBetween": " ",
+      "sourceAfter": "$(X_k)_{k \\geq 0}$ be a sequence of random variables and $Y$",
+      "pdfLine": "product, i.e if A, B ∈ Rn×n , then A ◦ B = C where C =A ×B for any 1 ≤ i, j ≤ n. Let",
+      "pdfNext": "(X ) be a sequence of random variables and Y be another random variable defined on the",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:33",
+      "file": "main.tex",
+      "block": [
+        64729,
+        66292
+      ],
+      "line": 2,
+      "of": 11,
+      "page": 16,
+      "y": 585.63,
+      "x": 72,
+      "how": "before-atom",
+      "to": 65167,
+      "next": 65168,
+      "sourceBefore": "ist} shows that $\\hat{\\alpha}$ and $\\hlambda \\hat{\\beta}$, rather than",
+      "sourceBetween": " ",
+      "sourceAfter": "$\\hat{\\beta}$ itself, converge to $\\alphastar$ and $\\betasta",
+      "pdfLine": "β̂ does not generally converge to β ∗ as T increases, Table 3 shows that α̂ and λ̂β̂, rather than",
+      "pdfNext": "β̂ itself, converge to α∗ and β ∗ , respectively. These observations complement the result in",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:34",
+      "file": "main.tex",
+      "block": [
+        64729,
+        66292
+      ],
+      "line": 1,
+      "of": 11,
+      "page": 16,
+      "y": 567.2,
+      "x": 72,
+      "how": "before-atom",
+      "to": 64989,
+      "next": 64990,
+      "sourceBefore": "e with $p_{\\thetastar}(x_k|\\ytrue{1:k-1})$ as $T \\to \\infty$.⏎Although",
+      "sourceBetween": " ",
+      "sourceAfter": "$\\hat{\\beta}$ does not generally converge to $\\betastar$ as ",
+      "pdfLine": "numerically supporting that q i (x |y ) coincide with p ∗ (x |y ) as T → ∞. Although",
+      "pdfNext": "β̂ does not generally converge to β ∗ as T increases, Table 3 shows that α̂ and λ̂β̂, rather than",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:35",
+      "file": "main.tex",
+      "block": [
+        80791,
+        81141
+      ],
+      "line": 2,
+      "of": 4,
+      "page": 20,
+      "y": 675.39,
+      "x": 72,
+      "how": "before-atom",
+      "to": 81038,
+      "next": 81039,
+      "sourceBefore": "igate the sampling errors. In the following, we consider the variables",
+      "sourceBetween": " ",
+      "sourceAfter": "$x_k^{\\bullet,1:N}$ with $\\bullet \\in \\{b,i,a\\}$ as random f",
+      "pdfLine": "steps which aim to mitigate the sampling errors. In the following, we consider the variables",
+      "pdfNext": "x•,1:N with • ∈ {b, i, a} as random for any k ∈ J0, T K.",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:36",
+      "file": "main.tex",
+      "block": [
+        57093,
+        57987
+      ],
+      "line": 3,
+      "of": 8,
+      "page": 14,
+      "y": 485.7,
+      "x": 72,
+      "how": "before-atom",
+      "to": 57509,
+      "next": 57510,
+      "sourceBefore": "ensemble size. We also observe that Adaptive inflation achieves higher",
+      "sourceBetween": " ",
+      "sourceAfter": "$\\LN (\\htheta,\\hlambda)$ for each $r \\in \\{1, 3, 5, 7, 9\\}$ ",
+      "pdfLine": "EnKF due to its limited ensemble size. We also observe that Adaptive inflation achieves higher",
+      "pdfNext": "L1:T (θ̂, λ̂) for each r ∈ {1, 3, 5, 7, 9} compared to No inflation and Grid search over inflation.",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:37",
+      "file": "main.tex",
+      "block": [
+        80320,
+        80669
+      ],
+      "line": 0,
+      "of": 2,
+      "page": 20,
+      "y": 573.18,
+      "x": 72,
+      "how": "before-atom",
+      "to": 80515,
+      "next": 80516,
+      "sourceBefore": "⏎where $\\Delta_k^{N,1,b} \\xrightarrow[N \\to \\infty]{a.s.} 0$ following",
+      "sourceBetween": " ",
+      "sourceAfter": "\\cref{prop:variable_difference}. Using this result together ",
+      "pdfLine": "Moreover, ||mN,b − m̄N,b || ≤ 1 N a.s. ||xb,j − x̄b,j || = ∆N,1,b , where ∆N,1,b −−−−→ 0 following",
+      "pdfNext": "Proposition 3.1. Using this result together with (C.2), from inequality (C.1), we conclude that",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:38",
+      "file": "main.tex",
+      "block": [
+        106164,
+        106738
+      ],
+      "line": 2,
+      "of": 5,
+      "page": 29,
+      "y": 244.49,
+      "x": 72,
+      "how": "before-atom",
+      "to": 106611,
+      "next": 106612,
+      "sourceBefore": "cular $\\frac{\\partial^2h}{\\partial z^2}(\\hat{z}) > 0$, it results that",
+      "sourceBetween": " ",
+      "sourceAfter": "$\\hat{z}$ is a global minimizer of h. Consequently, $\\hat{u}",
+      "pdfLine": "2 2 ∀z ∈ R, ∂ h (z) > 0 and therefore h is strictly convex. In particular ∂ h (ẑ) > 0, it results that",
+      "pdfNext": "ẑ is a global minimizer of h. Consequently, û = a(1 − b2 ) is a global minimizer of g. Finally",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:39",
+      "file": "main.tex",
+      "block": [
+        37976,
+        38526
+      ],
+      "line": 0,
+      "of": 5,
+      "page": 9,
+      "y": 594.1,
+      "x": 72,
+      "how": "before-atom",
+      "to": 38055,
+      "next": 38056,
+      "sourceBefore": " expectations are computed recursively from the previous random noises",
+      "sourceBetween": " ",
+      "sourceAfter": "\\break $\\{ (\\epsilon_{s,\\beta}^{m,j})_{1 \\leq s \\leq k}, (\\e",
+      "pdfLine": "where the expectations are computed recursively from the previous random noises",
+      "pdfNext": "{(ϵm,j ) , (ϵo,j ) } and the initial substitute particles x̄a,j . Note that the observation",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:40",
+      "file": "main.tex",
+      "block": [
+        25045,
+        25475
+      ],
+      "line": 1,
+      "of": 5,
+      "page": 6,
+      "y": 487.64,
+      "x": 72,
+      "how": "before-atom",
+      "to": 25162,
+      "next": 25163,
+      "sourceBefore": "O, the AD-EnKF framework \\cite{Chen2022} maximizes an approximation of",
+      "sourceBetween": " ",
+      "sourceAfter": "$\\log p_{\\theta}(\\ytrue{1:T})$. Based on an EnKF algorithm i",
+      "pdfLine": "lower bound such as ELBO, the AD-EnKF framework [22] maximizes an approximation of",
+      "pdfNext": "log p (y ). Based on an EnKF algorithm in DA [27, 28], it computes an approximate forecast",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:41",
+      "file": "main.tex",
+      "block": [
+        128199,
+        128956
+      ],
+      "line": 5,
+      "of": 6,
+      "page": 35,
+      "y": 457.92,
+      "x": 72,
+      "how": "end",
+      "to": 128956,
+      "next": null,
+      "sourceBefore": " which leads to the lowest RMSEs compared to the two other approaches.",
+      "sourceBetween": "",
+      "sourceAfter": " ⏎⏎\\begin{figure}[]⏎    \\centering⏎    \\begin{subfigure}[b]{",
+      "pdfLine": "approaches.",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "adenkf:42",
+      "file": "main.tex",
+      "block": [
+        119478,
+        119570
+      ],
+      "line": 0,
+      "of": 1,
+      "page": 32,
+      "y": 657.14,
+      "x": 72,
+      "how": "end",
+      "to": 119570,
+      "next": null,
+      "sourceBefore": "ta}^{m,j} \\sim \\mathcal{N}(0,\\Qb)$ and $\\bar{G}_{k-1}^{p,a} < \\infty$,",
+      "sourceBetween": "",
+      "sourceAfter": " ⏎\\begin{align*}⏎    \\bar{G}_{k}^{p,b} &\\leq ||\\Ma|| \\bar{G}",
+      "pdfLine": "Since ϵm,j ∼ N (0, Q ) and Ḡp,a < ∞,",
+      "pdfNext": null,
+      "auto": {
+        "before": "not plain",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "adenkf:43",
+      "file": "main.tex",
+      "block": [
+        72020,
+        72238
+      ],
+      "line": 0,
+      "of": 1,
+      "page": 18,
+      "y": 355.88,
+      "x": 72,
+      "how": "end",
+      "to": 72238,
+      "next": null,
+      "sourceBefore": "ullet,j}||^2)^{1/2}$.⏎    \\label{prop:empirical_covariance_difference}",
+      "sourceBetween": "",
+      "sourceAfter": "⏎\\end{lemma}⏎⏎\\begin{proof}⏎    The proof proceeds along the",
+      "pdfLine": "where ∆N,2,• is defined in (3.4) and ḠN,2,• = ( 1 N ||x̄•,j ||2 )1/2 .",
+      "pdfNext": null,
+      "auto": {
+        "before": "not plain",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "adenkf:44",
+      "file": "main.tex",
+      "block": [
+        84049,
+        84261
+      ],
+      "line": 1,
+      "of": 2,
+      "page": 21,
+      "y": 533.97,
+      "x": 72,
+      "how": "end",
+      "to": 84261,
+      "next": null,
+      "sourceBefore": "$. In this scenario, $g$ returns always the value $1$. It follows then",
+      "sourceBetween": "",
+      "sourceAfter": "⏎\\[⏎   \\rho_\\infty = J_n,⏎\\]⏎where $J_n$ is the ones matrix.",
+      "pdfLine": "the limiting case where r → ∞. In this scenario, g returns always the value 1. It follows then",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "adenkf:45",
+      "file": "main.tex",
+      "block": [
+        118666,
+        119267
+      ],
+      "line": 3,
+      "of": 4,
+      "page": 32,
+      "y": 602.5,
+      "x": 72,
+      "how": "end",
+      "to": 119267,
+      "next": null,
+      "sourceBefore": " \\epsilon_{k,\\beta}^{m,j}⏎$ and by applying  the Minkowski inequality,",
+      "sourceBetween": "",
+      "sourceAfter": " ⏎\\begin{align}⏎    (\\mathbb{E}||\\bar{x}_k^{b,j}||^p)^{1/p} ",
+      "pdfLine": "finite. From Table 1, x̄b,j = M x̄a,j + ϵm,j and by applying the Minkowski inequality,",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "adenkf:46",
+      "file": "main.tex",
+      "block": [
+        37318,
+        37766
+      ],
+      "line": 4,
+      "of": 5,
+      "page": 9,
+      "y": 544.27,
+      "x": 72,
+      "how": "end",
+      "to": 37766,
+      "next": null,
+      "sourceBefore": "e exact computation of first and second order moments. More precisely,",
+      "sourceBetween": "",
+      "sourceAfter": "⏎$$⏎ \\bar{m}_k^b = \\bar{m}_k^b(\\theta,\\lambda) = \\mathbb{E}(",
+      "pdfLine": "moments. More precisely,",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "adenkf:47",
+      "file": "main.tex",
+      "block": [
+        127295,
+        127464
+      ],
+      "line": 1,
+      "of": 2,
+      "page": 35,
+      "y": 247.97,
+      "x": 72,
+      "how": "end",
+      "to": 127464,
+      "next": null,
+      "sourceBefore": "ze $\\LN \\thetalambda$ in both [80D-LG] and [L96]. To do so, we compute",
+      "sourceBetween": "",
+      "sourceAfter": "⏎\\begin{equation}⏎    \\mbox{RMSE}^{\\bullet}(\\theta,\\lambda) ",
+      "pdfLine": "L1:T (θ, λ) in both [80D-LG] and [L96]. To do so, we compute",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "adenkf:48",
+      "file": "main.tex",
+      "block": [
+        70412,
+        70678
+      ],
+      "line": 1,
+      "of": 2,
+      "page": 18,
+      "y": 123.46,
+      "x": 72,
+      "how": "end",
+      "to": 70678,
+      "next": null,
+      "sourceBefore": "variance matrix of $\\bar{x}_k^{\\bullet,j}$ are defined respectively by",
+      "sourceBetween": "",
+      "sourceAfter": "⏎\\begin{equation}⏎    \\bar{m}_k^{N,\\bullet} \\coloneqq \\frac{",
+      "pdfLine": "the empirical mean and covariance matrix of x̄•,j are defined respectively by",
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
+    },
+    {
+      "id": "adenkf:49",
+      "file": "main.tex",
+      "block": [
+        15890,
+        17053
+      ],
+      "line": 0,
+      "of": 12,
+      "page": 4,
+      "y": 370.53,
+      "x": 72,
+      "how": "text",
+      "to": 15998,
+      "next": 15999,
+      "sourceBefore": " approach by treating $\\theta$ as a random variable and maximizing the",
+      "sourceBetween": " ",
+      "sourceAfter": "posterior probability density of the parameters and states c",
+      "pdfLine": "[23] adopts the Bayesian approach by treating θ as a random variable and maximizing the",
+      "pdfNext": "posterior probability density of the parameters and states conditioned on the observations.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:50",
+      "file": "main.tex",
+      "block": [
+        61762,
+        62263
+      ],
+      "line": 3,
+      "of": 6,
+      "page": 16,
+      "y": 230.18,
+      "x": 72,
+      "how": "text",
+      "to": 62127,
+      "next": 62128,
+      "sourceBefore": "ts in $\\LL_N(\\theta,\\lambda)$ for large $N$ as $T$ grows. This extends",
+      "sourceBetween": " ",
+      "sourceAfter": "our understanding of the mean-field convergence of $\\LN \\the",
+      "pdfLine": "coupling effect between β and λ persists in L1:T (θ, λ) for large N as T grows. This extends",
+      "pdfNext": "our understanding of the mean-field convergence of L1:T (θ, λ) to L1:T (θ, λ) to the case with",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:51",
+      "file": "main.tex",
+      "block": [
+        57989,
+        58833
+      ],
+      "line": 3,
+      "of": 8,
+      "page": 14,
+      "y": 594.1,
+      "x": 72,
+      "how": "text",
+      "to": 58447,
+      "next": 58447,
+      "sourceBefore": "a_1D}). Extending the grid to include larger $\\lambda$ values in [80D-",
+      "sourceBetween": "",
+      "sourceAfter": "LG] results in similar $\\mbox{RMSE}_{\\text{test}}^{\\bullet}$",
+      "pdfLine": "typically exceeds λ = 1.2 (see Table 4). Extending the grid to include larger λ values in [80D-",
+      "pdfNext": "LG] results in similar RMSE• for Grid search over inflation compared to Adaptive inflation,",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:52",
+      "file": "main.tex",
+      "block": [
+        68051,
+        69496
+      ],
+      "line": 10,
+      "of": 16,
+      "page": 17,
+      "y": 506.94,
+      "x": 72,
+      "how": "text",
+      "to": 69039,
+      "next": 69040,
+      "sourceBefore": " the dynamics and the inflation parameter under the AD-EnKF framework.",
+      "sourceBetween": " ",
+      "sourceAfter": "Since our approach also learns the inflation parameter used ",
+      "pdfLine": "jointly estimate the dynamics and the inflation parameter under the AD-EnKF framework.",
+      "pdfNext": "Since our approach also learns the inflation parameter used in the EnKF to mitigate errors",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:53",
+      "file": "main.tex",
+      "block": [
+        18296,
+        19326
+      ],
+      "line": 6,
+      "of": 9,
+      "page": 5,
+      "y": 209.23,
+      "x": 72,
+      "how": "text",
+      "to": 19085,
+      "next": 19086,
+      "sourceBefore": "a.s.} Y$ means $X_k$ converges almost surely to $Y$ as $k \\to \\infty$.",
+      "sourceBetween": "⏎",
+      "sourceAfter": "In addition, we denote by $p_{\\thetastar}(x_k|\\ytrue{1:k-1})",
+      "pdfLine": "a.s. probability space (Ω, A, P ), X −−−→ Y means X converges almost surely to Y as k → ∞.",
+      "pdfNext": "In addition, we denote by p ∗ (x |y ) (resp. p ∗ (x |y )) the prior density of X given",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:54",
+      "file": "main.tex",
+      "block": [
+        30208,
+        30634
+      ],
+      "line": 2,
+      "of": 4,
+      "page": 7,
+      "y": 688.94,
+      "x": 72,
+      "how": "text",
+      "to": 30496,
+      "next": 30497,
+      "sourceBefore": "As previously, this objective function depends on only one observation",
+      "sourceBetween": " ",
+      "sourceAfter": "sequence $\\ytrue{1:T}$. Our goal is to ⏎find an optimal solu",
+      "pdfLine": "parameter θ ∈ Θ. As previously, this objective function depends on only one observation",
+      "pdfNext": "sequence y . Our goal is to find an optimal solution (θ̂, λ̂) of L1:T (θ, λ) such that",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:55",
+      "file": "main.tex",
+      "block": [
+        12510,
+        14400
+      ],
+      "line": 15,
+      "of": 20,
+      "page": 4,
+      "y": 119.87,
+      "x": 72,
+      "how": "text",
+      "to": 14105,
+      "next": 14106,
+      "sourceBefore": "rly, \\cite{Bach2025_two} also resorts to ensemble filters in which the",
+      "sourceBetween": " ",
+      "sourceAfter": "analysis step is performed using parametric map characterize",
+      "pdfLine": "find the optimal hyperparameters. Similarly, [8] also resorts to ensemble filters in which the",
+      "pdfNext": "analysis step is performed using parametric map characterized by a neural operator. Since",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:56",
+      "file": "main.tex",
+      "block": [
+        113883,
+        114345
+      ],
+      "line": 2,
+      "of": 5,
+      "page": 31,
+      "y": 394.09,
+      "x": 72,
+      "how": "text",
+      "to": 114181,
+      "next": 114182,
+      "sourceBefore": " values identified by the adaptive inflation approach, the grid search",
+      "sourceBetween": " ",
+      "sourceAfter": "over inflation approach does not achieve comparable performa",
+      "pdfLine": "the range of inflation values identified by the adaptive inflation approach, the grid search",
+      "pdfNext": "over inflation approach does not achieve comparable performance with the adaptive inflation",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:57",
+      "file": "main.tex",
+      "block": [
+        113883,
+        114345
+      ],
+      "line": 0,
+      "of": 5,
+      "page": 31,
+      "y": 272.91,
+      "x": 72,
+      "how": "text",
+      "to": 113986,
+      "next": 113987,
+      "sourceBefore": "he learned value of $\\lambda$ exceeds 1.2, for all localization radii,",
+      "sourceBetween": " ",
+      "sourceAfter": "which is the upper bound of $\\lambda$ for the grid search in",
+      "pdfLine": "subsection 4.2. Table 4 shows that the learned value of λ exceeds 1.2, for all localization radii,",
+      "pdfNext": "which is the upper bound of λ for the grid search inflation approach. Since it cannot explore",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:58",
+      "file": "main.tex",
+      "block": [
+        104370,
+        104603
+      ],
+      "line": 0,
+      "of": 2,
+      "page": 28,
+      "y": 530.03,
+      "x": 72,
+      "how": "text",
+      "to": 104515,
+      "next": 104516,
+      "sourceBefore": " with $(\\alpha,\\beta) = (\\alphastar,\\betastar)$. Using the convergence",
+      "sourceBetween": " ",
+      "sourceAfter": "result in \\cref{prop:arlimit}, we derive the limit of $\\frac",
+      "pdfLine": "We remind that (Y ) is given by (3.7) with (α, β) = (α∗ , β ∗ ). Using the convergence",
+      "pdfNext": "result in Proposition 3.4, we derive the limit of 1 L1:T (θ, λ),",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:59",
+      "file": "main.tex",
+      "block": [
+        18296,
+        19326
+      ],
+      "line": 1,
+      "of": 9,
+      "page": 5,
+      "y": 140.21,
+      "x": 72,
+      "how": "text",
+      "to": 18486,
+      "next": 18487,
+      "sourceBefore": "$Q$, $Q \\succ 0$  (resp. $Q \\succeq 0$) indicates that $Q$ is positive",
+      "sourceBetween": " ",
+      "sourceAfter": "definite (resp. semi-definite). ⏎The matrix $J_n \\in \\R^{n \\",
+      "pdfLine": "matrix Q. For a symmetric matrix Q, Q ≻ 0 (resp. Q ⪰ 0) indicates that Q is positive",
+      "pdfNext": "definite (resp. semi-definite). The matrix J ∈ Rn×n is the ones matrix, i.e. the matrix filled",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:60",
+      "file": "main.tex",
+      "block": [
+        40362,
+        40548
+      ],
+      "line": 0,
+      "of": 2,
+      "page": 10,
+      "y": 340.7,
+      "x": 72,
+      "how": "text",
+      "to": 40473,
+      "next": 40474,
+      "sourceBefore": "is of \\cite{Legland2009} which considers $\\lambda=1$ to the stochastic",
+      "sourceBetween": " ",
+      "sourceAfter": "EnKF (\\Cref{alg:enkf}) with a variable inflation parameter. ",
+      "pdfLine": "This result extends the mean-field analysis of [39] which considers λ = 1 to the stochastic",
+      "pdfNext": "EnKF (Algorithm 2.1) with a variable inflation parameter. Let us define,",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:61",
+      "file": "main.tex",
+      "block": [
+        25658,
+        26263
+      ],
+      "line": 4,
+      "of": 6,
+      "page": 6,
+      "y": 651.44,
+      "x": 72,
+      "how": "text",
+      "to": 26240,
+      "next": 26241,
+      "sourceBefore": "one to obtain the following Gaussian distribution approximation of the",
+      "sourceBetween": " ",
+      "sourceAfter": "forecast distribution,⏎\\begin{equation}⏎    q_{\\theta}^N(x_k",
+      "pdfLine": "use of EnKF allows one to obtain the following Gaussian distribution approximation of the",
+      "pdfNext": "forecast distribution,",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:62",
+      "file": "main.tex",
+      "block": [
+        6734,
+        7861
+      ],
+      "line": 1,
+      "of": 10,
+      "page": 2,
+      "y": 349.21,
+      "x": 72,
+      "how": "text",
+      "to": 6962,
+      "next": 6963,
+      "sourceBefore": "N$ samples in the EnKF.⏎\\cite{Chen2022} analyzes a standard stochastic",
+      "sourceBetween": " ",
+      "sourceAfter": "EnKF algorithm in SSMs with Linear-Gaussian settings, ⏎and p",
+      "pdfLine": "obtained using an ensemble of N samples in the EnKF. [22] analyzes a standard stochastic",
+      "pdfNext": "EnKF algorithm in SSMs with Linear-Gaussian settings, and proves that when N → ∞ the",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:63",
+      "file": "main.tex",
+      "block": [
+        1699,
+        3346
+      ],
+      "line": 6,
+      "of": 18,
+      "page": 1,
+      "y": 244.39,
+      "x": 114.19,
+      "how": "text",
+      "to": 2350,
+      "next": 2351,
+      "sourceBefore": "sensitive and computationally expensive to tune in practice. We extend",
+      "sourceBetween": " ",
+      "sourceAfter": "the AD-EnKF objective function to jointly estimate the param",
+      "pdfLine": "hyper-parameter which is sensitive and computationally expensive to tune in practice. We extend",
+      "pdfNext": "the AD-EnKF objective function to jointly estimate the parameters of the dynamical system and",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:64",
+      "file": "main.tex",
+      "block": [
+        3611,
+        5106
+      ],
+      "line": 2,
+      "of": 16,
+      "page": 1,
+      "y": 441.56,
+      "x": 72,
+      "how": "text",
+      "to": 3888,
+      "next": 3889,
+      "sourceBefore": ", is an important problem in ML and DA, with wide-ranging applications",
+      "sourceBetween": " ",
+      "sourceAfter": "in geosciences and engineering \\cite{Boukabara2021, Schneide",
+      "pdfLine": "noisy observations, is an important problem in ML and DA, with wide-ranging applications",
+      "pdfNext": "in geosciences and engineering [17, 52]. A common approach to these inference problems",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:65",
+      "file": "main.tex",
+      "block": [
+        11371,
+        12508
+      ],
+      "line": 2,
+      "of": 12,
+      "page": 3,
+      "y": 377.31,
+      "x": 72,
+      "how": "text",
+      "to": 11608,
+      "next": 11609,
+      "sourceBefore": "stems. Some approaches propose using the observations $\\ytrue{1:k}$ to",
+      "sourceBetween": " ",
+      "sourceAfter": "adaptively estimate $\\lambda$. For example, \\cite{Anderson20",
+      "pdfLine": "for large-scale dynamical systems. Some approaches propose using the observations y to",
+      "pdfNext": "adaptively estimate λ. For example, [3] develops a Bayesian approach to derive a conditional",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:66",
+      "file": "main.tex",
+      "block": [
+        20688,
+        21392
+      ],
+      "line": 3,
+      "of": 6,
+      "page": 5,
+      "y": 501.67,
+      "x": 72,
+      "how": "text",
+      "to": 21157,
+      "next": 21158,
+      "sourceBefore": "ables $X_0$, $\\epsilon_{k,\\beta}^m $, $\\epsilon_k^o$ are assumed to be",
+      "sourceBetween": " ",
+      "sourceAfter": "independent. When $R \\succ 0$ and $Q_{\\beta} \\succ 0$, the S",
+      "pdfLine": "ϵm with covariance matrix Q ⪰ 0. All the random variables X , ϵm , ϵo are assumed to be",
+      "pdfNext": "independent. When R ≻ 0 and Q ≻ 0, the SSM at θ ∈ Θ admits a joint probability density",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:67",
+      "file": "main.tex",
+      "block": [
+        10318,
+        11282
+      ],
+      "line": 5,
+      "of": 10,
+      "page": 3,
+      "y": 272.54,
+      "x": 72,
+      "how": "text",
+      "to": 10905,
+      "next": 10906,
+      "sourceBefore": ".⏎Finally, we present numerical experiments to validate and complement",
+      "sourceBetween": " ",
+      "sourceAfter": "the theoretical results in both infinite and large ensemble ",
+      "pdfLine": "computational time. Finally, we present numerical experiments to validate and complement",
+      "pdfNext": "the theoretical results in both infinite and large ensemble regimes using a scalar linear test case.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:68",
+      "file": "main.tex",
+      "block": [
+        3611,
+        5106
+      ],
+      "line": 9,
+      "of": 16,
+      "page": 1,
+      "y": 536.4,
+      "x": 72,
+      "how": "text",
+      "to": 4583,
+      "next": 4584,
+      "sourceBefore": "A methods based on Ensemble Kalman Smoother or Filter, used to produce",
+      "sourceBetween": " ",
+      "sourceAfter": "state estimates, show promising results in improving the lea",
+      "pdfLine": "advanced ML-DA methods based on Ensemble Kalman Smoother or Filter, used to produce",
+      "pdfNext": "state estimates, show promising results in improving the learning of both linear and non-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:69",
+      "file": "main.tex",
+      "block": [
+        64729,
+        66292
+      ],
+      "line": 9,
+      "of": 11,
+      "page": 17,
+      "y": 120.37,
+      "x": 72,
+      "how": "text",
+      "to": 66173,
+      "next": 66174,
+      "sourceBefore": "}^N\\hat{\\beta}^N$) consistently converges to $\\betastar$, in agreement",
+      "sourceBetween": " ",
+      "sourceAfter": "with the condition satisfied by the optimal solutions of $\\m",
+      "pdfLine": "Table 3. However their product λ̂β̂ (resp. (λ̂N β̂ N ) consistently converges to β ∗ , in agreement",
+      "pdfNext": "with the condition satisfied by the optimal solutions of L∞ (θ, λ) in Theorem 3.5.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:70",
+      "file": "main.tex",
+      "block": [
+        18296,
+        19326
+      ],
+      "line": 3,
+      "of": 9,
+      "page": 5,
+      "y": 167.31,
+      "x": 72,
+      "how": "text",
+      "to": 18696,
+      "next": 18697,
+      "sourceBefore": "perator in the Schur product by $\\circ$ which is the entry wise matrix",
+      "sourceBetween": " ",
+      "sourceAfter": "product, i.e if $A,B \\in \\R^{n \\times n}$, then $A \\circ B =",
+      "pdfLine": "with ones. We denote the operator in the Schur product by ◦ which is the entry wise matrix",
+      "pdfNext": "product, i.e if A, B ∈ Rn×n , then A ◦ B = C where C =A ×B for any 1 ≤ i, j ≤ n. Let",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:71",
+      "file": "main.tex",
+      "block": [
+        12510,
+        14400
+      ],
+      "line": 9,
+      "of": 20,
+      "page": 3,
+      "y": 634.74,
+      "x": 72,
+      "how": "text",
+      "to": 13518,
+      "next": 13519,
+      "sourceBefore": "c dynamical model characterized by the conditional probability density",
+      "sourceBetween": " ",
+      "sourceAfter": "between the states $x_{k+1}$ and $x_k$.⏎More recently, \\cite",
+      "pdfLine": "deal with a stochastic dynamical model characterized by the conditional probability density",
+      "pdfNext": "between the states x and x . More recently, [9] uses the variational principle in statistics",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:72",
+      "file": "main.tex",
+      "block": [
+        101445,
+        101750
+      ],
+      "line": 1,
+      "of": 3,
+      "page": 27,
+      "y": 653.29,
+      "x": 72,
+      "how": "text",
+      "to": 101742,
+      "next": 101743,
+      "sourceBefore": "It can then be expressed using the previous analysis covariance matrix",
+      "sourceBetween": " ",
+      "sourceAfter": "such as ⏎    \\begin{equation}⏎        \\label{eq:forecast_cov",
+      "pdfLine": "x̄b,j = αx̄a,j + ϵm,j . It can then be expressed using the previous analysis covariance matrix",
+      "pdfNext": "such as",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:73",
+      "file": "main.tex",
+      "block": [
+        1699,
+        3346
+      ],
+      "line": 14,
+      "of": 18,
+      "page": 1,
+      "y": 332.06,
+      "x": 114.19,
+      "how": "text",
+      "to": 3126,
+      "next": 3127,
+      "sourceBefore": "me. Finally, we conduct additional numerical experiments to complement",
+      "sourceBetween": " ",
+      "sourceAfter": "the theoretical results in asymptotic regimes. These results",
+      "pdfLine": "ing the computational time. Finally, we conduct additional numerical experiments to complement",
+      "pdfNext": "the theoretical results in asymptotic regimes. These results indicate the potential of including the",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:74",
+      "file": "main.tex",
+      "block": [
+        68051,
+        69496
+      ],
+      "line": 6,
+      "of": 16,
+      "page": 17,
+      "y": 452.75,
+      "x": 72,
+      "how": "text",
+      "to": 68677,
+      "next": 68678,
+      "sourceBefore": "wer the state estimation problem. This result motivates maximizing the",
+      "sourceBetween": " ",
+      "sourceAfter": "objective function when both the number of samples and the o",
+      "pdfLine": "function allow to answer the state estimation problem. This result motivates maximizing the",
+      "pdfNext": "objective function when both the number of samples and the observation time window are",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:75",
+      "file": "main.tex",
+      "block": [
+        34255,
+        34603
+      ],
+      "line": 2,
+      "of": 4,
+      "page": 8,
+      "y": 642.01,
+      "x": 72,
+      "how": "text",
+      "to": 34593,
+      "next": 34594,
+      "sourceBefore": "r-Gaussian SSM assumption used in the following mean-field convergence",
+      "sourceBetween": " ",
+      "sourceAfter": "analysis.⏎⏎\\begin{assumption} ⏎\\label{ass:linearssm}⏎The SSM",
+      "pdfLine": "introduce the Linear-Gaussian SSM assumption used in the following mean-field convergence",
+      "pdfNext": "analysis.",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:76",
+      "file": "main.tex",
+      "block": [
+        68051,
+        69496
+      ],
+      "line": 0,
+      "of": 16,
+      "page": 17,
+      "y": 371.45,
+      "x": 72,
+      "how": "text",
+      "to": 68119,
+      "next": 68120,
+      "sourceBefore": "In this paper, we extend the AD-EnKF framework by jointly estimating",
+      "sourceBetween": " ",
+      "sourceAfter": "both the dynamics and the inflation parameter of the EnKF al",
+      "pdfLine": "5. Conclusion. In this paper, we extend the AD-EnKF framework by jointly estimating",
+      "pdfNext": "both the dynamics and the inflation parameter of the EnKF algorithm from a sequence of noisy",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:77",
+      "file": "main.tex",
+      "block": [
+        18296,
+        19326
+      ],
+      "line": 0,
+      "of": 9,
+      "page": 5,
+      "y": 126.66,
+      "x": 72,
+      "how": "text",
+      "to": 18380,
+      "next": 18381,
+      "sourceBefore": "mu,Q) $ denotes a Gaussian distribution with mean $\\mu$ and covariance",
+      "sourceBetween": " ",
+      "sourceAfter": "matrix $Q$. For a symmetric matrix $Q$, $Q \\succ 0$  (resp. ",
+      "pdfLine": "1.4. Notations. N (µ, Q) denotes a Gaussian distribution with mean µ and covariance",
+      "pdfNext": "matrix Q. For a symmetric matrix Q, Q ≻ 0 (resp. Q ⪰ 0) indicates that Q is positive",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
+    },
+    {
+      "id": "adenkf:78",
+      "file": "main.tex",
+      "block": [
+        1699,
+        3346
+      ],
+      "line": 4,
+      "of": 18,
+      "page": 1,
+      "y": 222.47,
+      "x": 114.19,
+      "how": "text",
+      "to": 2160,
+      "next": 2161,
+      "sourceBefore": "lter (EnKF) algorithm in DA with better empirical performance than the",
+      "sourceBetween": " ",
+      "sourceAfter": "Expectation-Maximization (EM) algorithm. ⏎ However, the EnKF",
+      "pdfLine": "Ensemble Kalman Filter (EnKF) algorithm in DA with better empirical performance than the",
+      "pdfNext": "Expectation-Maximization (EM) algorithm. However, the EnKF algorithm relies on an inflation",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:79",
+      "file": "main.tex",
+      "block": [
+        53469,
+        54020
+      ],
+      "line": 1,
+      "of": 4,
+      "page": 13,
+      "y": 538.74,
+      "x": 72,
+      "how": "text",
+      "to": 53720,
+      "next": 53721,
+      "sourceBefore": "ing the SSM with $\\thetastar$ independently from the training sequence",
+      "sourceBetween": " ",
+      "sourceAfter": "of observations $\\ytrue{1:T}$,⏎and then evaluate ⏎the qualit",
+      "pdfLine": "observations (xtest , ytest ) using the SSM with θ∗ independently from the training sequence",
+      "pdfNext": "of observations y , and then evaluate the quality of the learned filter by evaluating the",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    },
+    {
+      "id": "adenkf:80",
+      "file": "main.tex",
+      "block": [
+        113883,
+        114345
+      ],
+      "line": 3,
+      "of": 5,
+      "page": 31,
+      "y": 407.64,
+      "x": 72,
+      "how": "text",
+      "to": 114273,
+      "next": 114274,
+      "sourceBefore": "ch does not achieve comparable performance with the adaptive inflation",
+      "sourceBetween": " ",
+      "sourceAfter": "approach which yields the lowest $\\mbox{RMSE}_{\\text{test}}^",
+      "pdfLine": "over inflation approach does not achieve comparable performance with the adaptive inflation",
+      "pdfNext": "approach which yields the lowest RMSE• .",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
+    }
+  ]
+}
