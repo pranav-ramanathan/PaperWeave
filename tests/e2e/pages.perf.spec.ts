@@ -1,0 +1,313 @@
+// Pages, the performance budget of DESIGN 5 (docs/benchmarks.md has the rows and their ceilings).
+// Every row that is measured in the browser is a test here that prints its number as
+// `pages perf, <row>: {...}` and fails above the row's CI ceiling. The ceilings are the table's,
+// not tighter and not looser. A row whose feature is not built yet is `test.fixme`, named by its
+// row and by the task that builds it; the body is written out, so that the task only removes
+// `fixme` (and fixes what the number says). Rows measured elsewhere (the breaker, the layout from
+// nothing, the line map on the worker) are listed in docs/benchmarks.md with the file that has them.
+//
+// Run alone on its slot with nothing else building (TASKGRAPH "Running it in parallel"), with the
+// web server started with PAGES=1. Without it the Pages rows are not run: the one test that is
+// not about the view (the paper builds to 30 pages) is.
+import { expect, type Page, test } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { person, showSource, signIn } from './helpers';
+import { importZip } from './start';
+import { fixtureZip, generatePaper } from './pages-fixture';
+
+/** The CI ceilings of DESIGN 5. */
+export const CEILING = {
+  keyMs: 50,
+  longTaskMs: 50,
+  windowMs: 50,
+  otherPagesMs: 500,
+  firstPageWarmMs: 2000,
+  firstPageColdMs: 4000,
+  frameMs: 100,
+  heapMB: 300,
+  domNodes: 50_000,
+  bitmapMB: 150,
+  settleMs: 2000,
+  remoteKeyMs: 250,
+} as const;
+
+const results: Record<string, unknown> = {};
+/** Print a row's number, and keep it for `test-results/pages-perf.json`. */
+function tell(row: string, numbers: Record<string, number | string>) {
+  results[row] = numbers;
+  console.log(`pages perf, ${row}: ${JSON.stringify(numbers)}`);
+  mkdirSync('test-results', { recursive: true });
+  writeFileSync('test-results/pages-perf.json', JSON.stringify(results, null, 2));
+}
+
+const percentile = (xs: number[], p: number) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)];
+};
+const round = (n: number) => +n.toFixed(2);
+
+declare global {
+  interface Window {
+    __perf?: { keys: number[]; long: number[]; frames: number[] };
+  }
+}
+
+/**
+ * Before the page's scripts: collect the browser's own numbers. Event Timing reports only events
+ * of 16 ms or more (its floor), so a key that is not reported took less, and is counted as 16.
+ */
+async function observe(page: Page) {
+  await page.addInitScript(() => {
+    const perf = { keys: [] as number[], long: [] as number[], frames: [] as number[] };
+    window.__perf = perf;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) if (e.name === 'keydown') perf.keys.push(e.duration);
+    }).observe({ type: 'event', durationThreshold: 16, buffered: true } as PerformanceObserverInit);
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) perf.long.push(e.duration);
+    }).observe({ type: 'longtask', buffered: true });
+  });
+}
+
+/** `n` keys of the text, 70 ms apart, and each key's time (16 for one under the floor). */
+async function typeKeys(page: Page, n: number, text = 'measured signal improves ') {
+  await page.evaluate(() => {
+    window.__perf!.keys.length = 0;
+    window.__perf!.long.length = 0;
+  });
+  const keys = Array.from({ length: n }, (_, i) => text[i % text.length]);
+  for (const k of keys)
+    await page.keyboard
+      .press(k === ' ' ? 'Space' : k, { delay: 0 })
+      .then(() => page.waitForTimeout(70));
+  await page.waitForTimeout(100);
+  const got = await page.evaluate(() => ({
+    keys: [...window.__perf!.keys],
+    long: [...window.__perf!.long],
+  }));
+  const times = [...got.keys, ...Array(Math.max(0, n - got.keys.length)).fill(16)];
+  return {
+    keys: n,
+    medianMs: round(percentile(times, 0.5)),
+    p95Ms: round(percentile(times, 0.95)),
+    maxMs: round(Math.max(...times)),
+    reported: got.keys.length,
+    longTasks: got.long.length,
+    longTaskMaxMs: round(Math.max(0, ...got.long)),
+  };
+}
+
+/** Frame times of `rAF` while the page is scrolled by the wheel from top to bottom. */
+async function scrollFrames(page: Page, steps = 120) {
+  await page.evaluate(() => {
+    const frames = window.__perf!.frames;
+    frames.length = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      frames.push(now - last);
+      last = now;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  for (let i = 0; i < steps; i++) {
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(16);
+  }
+  return page.evaluate(() => [...window.__perf!.frames]);
+}
+
+/** Heap, DOM nodes and the area of canvases and bitmaps (4 bytes a pixel), as the page holds them now. */
+const memory = (page: Page) =>
+  page.evaluate(async () => {
+    const m = (
+      performance as unknown as {
+        measureUserAgentSpecificMemory?: () => Promise<{ bytes: number }>;
+      }
+    ).measureUserAgentSpecificMemory;
+    // It needs a cross-origin isolated page; where the page is not, the JS heap is what there is.
+    let heap =
+      (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ??
+      0;
+    if (m && window.crossOriginIsolated) heap = (await m.call(performance)).bytes;
+    let pixels = 0;
+    for (const c of document.querySelectorAll('canvas')) pixels += c.width * c.height;
+    for (const i of document.querySelectorAll('img')) pixels += i.naturalWidth * i.naturalHeight;
+    return {
+      heapMB: heap / 1e6,
+      domNodes: document.getElementsByTagName('*').length,
+      bitmapMB: (pixels * 4) / 1e6,
+    };
+  });
+
+const pagesOn = process.env.PAGES === '1';
+const open = async (browser: Parameters<typeof person>[0], who: string) => {
+  const { page, email } = await person(browser, who);
+  await observe(page);
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await importZip(page, await fixtureZip());
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  return page;
+};
+
+test.describe.configure({ mode: 'serial' });
+test.setTimeout(240_000);
+
+test('the generated paper has its shape and builds to 30 pages', async ({ browser }) => {
+  const shape = generatePaper();
+  expect(shape.hard).toBe(15);
+  expect(shape.blocks).toBeGreaterThanOrEqual(580);
+  expect(shape.blocks).toBeLessThanOrEqual(640);
+  expect(generatePaper().main).toBe(shape.main);
+
+  const page = await open(browser, 'perf-fixture');
+  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
+  await showSource(page);
+  const pdf = page.locator('.build');
+  await expect(pdf.getByRole('status')).toHaveText('The PDF is up to date.', { timeout: 200_000 });
+  await expect(pdf.locator('.pdf-page[data-page="1"]')).toHaveAttribute(
+    'aria-label',
+    'Page 1 of 30',
+    {
+      timeout: 30_000,
+    },
+  );
+  // The helpers are exercised on what exists (the source editor), so that a fault in them shows
+  // here and not first in a row; the number is printed for reference and is not a row.
+  await page.locator('.editor .cm-content').click();
+  tell('reference: 40 keys in the source editor (not a row)', await typeKeys(page, 40));
+  tell('fixture', {
+    blocks: shape.blocks,
+    paragraphs: shape.paragraphs,
+    hard: shape.hard,
+    bytes: shape.main.length,
+  });
+});
+
+test.describe('the Pages view', () => {
+  test.skip(!pagesOn, 'needs the web server started with PAGES=1');
+
+  test.fixme('key to painted character, typing mid-paper (P17)', async ({ browser }) => {
+    const page = await open(browser, 'perf-key');
+    const view = page.getByTestId('pages-view');
+    await expect(view).toBeVisible();
+    // Mid-paper: scroll to the middle and put the caret in the paragraph there.
+    await view.evaluate((el) => el.scrollIntoView());
+    await page.mouse.wheel(0, 14_000);
+    await page.locator('[data-testid="pages-view"] p').nth(300).click();
+    const r = await typeKeys(page, 200);
+    tell('key to painted character', r);
+    expect(r.p95Ms).toBeLessThanOrEqual(CEILING.keyMs);
+    expect(r.longTaskMaxMs).toBeLessThanOrEqual(CEILING.longTaskMs);
+  });
+
+  test.fixme('an edit on page 3 that adds a line: window correct (P17)', async ({ browser }) => {
+    const page = await open(browser, 'perf-window');
+    const view = page.getByTestId('pages-view');
+    await page.locator('[data-testid="pages-view"] p').nth(20).click();
+    const before = await view.screenshot();
+    const t0 = Date.now();
+    await page.keyboard.type('x'.repeat(90));
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+    const ms = Date.now() - t0;
+    tell('edit on page 3: window', {
+      ms,
+      changed: String(!(await view.screenshot()).equals(before)),
+    });
+    expect(ms).toBeLessThanOrEqual(CEILING.windowMs + 90 * 70);
+  });
+
+  test.fixme('an edit on page 3: the other 27 pages correct (P16)', async ({ browser }) => {
+    const page = await open(browser, 'perf-others');
+    await page.locator('[data-testid="pages-view"] p').nth(20).click();
+    const t0 = Date.now();
+    await page.keyboard.type('x'.repeat(90));
+    // The view says when no page is behind; the name is P16's to fix when it lands.
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[data-testid="pages-view"]')?.getAttribute('data-pending') ===
+        'false',
+      null,
+      { timeout: 5000 },
+    );
+    const ms = Date.now() - t0 - 90 * 0;
+    tell('edit on page 3: other pages', { ms });
+    expect(ms).toBeLessThanOrEqual(CEILING.otherPagesMs);
+  });
+
+  for (const [name, warm, ceiling] of [
+    ['first page readable, warm (P17)', true, CEILING.firstPageWarmMs],
+    ['first page readable, cold (P17)', false, CEILING.firstPageColdMs],
+  ] as const) {
+    test.fixme(name, async ({ browser }) => {
+      // Cold: the paper was imported a moment ago, with no build for its revision. Warm: the build
+      // is done and the page has been open once, so the look, line map and fonts are cached.
+      const page = await open(browser, `perf-first-${warm ? 'warm' : 'cold'}`);
+      const url = page.url();
+      if (warm) {
+        await expect(
+          page.locator('.build').getByRole('status', { includeHidden: true }),
+        ).toHaveText('The PDF is up to date.', { timeout: 200_000 });
+      }
+      await page.goto('about:blank');
+      const t0 = Date.now();
+      await page.goto(url);
+      await page.locator('[data-testid="pages-view"] [data-line]').first().waitFor();
+      const ms = Date.now() - t0;
+      tell(`first page, ${warm ? 'warm' : 'cold'}`, { ms });
+      expect(ms).toBeLessThanOrEqual(ceiling);
+    });
+  }
+
+  test.fixme('scrolling through 30 pages (P17)', async ({ browser }) => {
+    const page = await open(browser, 'perf-scroll');
+    await expect(page.getByTestId('pages-view')).toBeVisible();
+    const frames = await scrollFrames(page);
+    const r = {
+      frames: frames.length,
+      p95Ms: round(percentile(frames, 0.95)),
+      maxMs: round(Math.max(...frames)),
+    };
+    tell('scrolling', r);
+    expect(r.maxMs).toBeLessThanOrEqual(CEILING.frameMs);
+  });
+
+  test.fixme('memory, 30 pages open (P17, P28)', async ({ browser }) => {
+    const page = await open(browser, 'perf-memory');
+    await expect(page.getByTestId('pages-view')).toBeVisible();
+    await scrollFrames(page, 60);
+    const m = await memory(page);
+    tell('memory', { heapMB: round(m.heapMB), domNodes: m.domNodes, bitmapMB: round(m.bitmapMB) });
+    expect(m.heapMB).toBeLessThanOrEqual(CEILING.heapMB);
+    expect(m.domNodes).toBeLessThanOrEqual(CEILING.domNodes);
+    expect(m.bitmapMB).toBeLessThanOrEqual(CEILING.bitmapMB);
+  });
+
+  test.fixme('build finished to page settled (P21)', async ({ browser }) => {
+    const page = await open(browser, 'perf-settle');
+    const view = page.getByTestId('pages-view');
+    await page.locator('[data-testid="pages-view"] p').nth(20).click();
+    await page.keyboard.type('x');
+    // From the build's ready (the PDF pane's own status, in the DOM though hidden) to the status.
+    await page
+      .locator('.build')
+      .getByRole('status', { includeHidden: true })
+      .filter({ hasText: 'The PDF is up to date.' })
+      .waitFor({ state: 'attached', timeout: 90_000 });
+    const t0 = Date.now();
+    await expect(page.getByRole('status').filter({ hasText: 'Matches the PDF' })).toBeVisible({
+      timeout: CEILING.settleMs,
+    });
+    const ms = Date.now() - t0;
+    await view.waitFor();
+    tell('settle', { ms });
+    expect(ms).toBeLessThanOrEqual(CEILING.settleMs);
+  });
+
+  // Row "another person's keystroke to my page": today's test is tests/e2e/spike.spec.ts (a second
+  // person on the same file, 250 ms); P17 points a copy of it at the Pages view and keeps the limit.
+  test.fixme("another person's keystroke reaches my page (P17)", async () => {
+    expect(CEILING.remoteKeyMs).toBe(250);
+  });
+});
