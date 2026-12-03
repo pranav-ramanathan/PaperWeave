@@ -8091,3 +8091,26 @@ pointing to the new page).
   or version number.
 - **Not checked.** The diagram and the badges were not rendered on github.com, only written to
   its Markdown. The README's feature text follows the docs; it was not re-run against the app.
+
+## README brought up to date with the workspace and edit in the PDF
+
+- **What.** `README.md` now describes the two product changes that landed since it was last
+  written: the Overleaf-style workspace (#333) and edit in the PDF (#335). Its structure is
+  unchanged.
+- **Features.** Write gained opening straight in the editor (the old project page is at
+  `/projects/<id>/overview` and in the Menu), the frame (Menu, rename, Share, History, Review,
+  Assistant), the foldable sidebar with an outline, the PDF toolbar, source completion, error
+  markers and Mod+S, and the visual view's find and replace, shortcuts, `/` menu and More tools
+  menu. Review mentions the shared drawer. A short Assistant section says it is off for every
+  paper until the owner turns it on, and that every edit is a proposed change. Edit in the PDF
+  sits under Build and submit, marked as behind a flag, with the click rates and the pdfLaTeX
+  limit from `docs/pdf-edit-mvp.md`. Import and export names the Menu's downloads.
+- **Quick start.** A new "Optional settings" part lists `PAPERWEAVE_PDF_EDIT`,
+  `NEXT_PUBLIC_PDF_EDIT` and `MODEL_PROVIDER`, as in `docs/settings.md`. No command changed.
+- **Documentation table.** Added `docs/pdf-edit-mvp.md` and the three spike notes.
+- **Screenshots.** The four images in `docs/images/` were looked at. The editor's alt text now
+  names the app bar, sidebar, PDF toolbar and Review drawer; the papers list's names the filters,
+  search and table. The images themselves are unchanged.
+- **Not checked.** The feature text was read against the components and docs, not run in the
+  app. The click rates are the ones in the docs, not re-measured. `Mod+\` was checked only in
+  `tests/e2e/editor-shell.spec.ts`.

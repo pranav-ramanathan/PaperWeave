@@ -5,7 +5,8 @@
 **Write the paper together. Keep the LaTeX.**
 
 A collaborative writing workspace for small research teams: a visual editor over your LaTeX
-source, a source editor, and the compiled PDF, side by side.
+source, a source editor, and the compiled PDF, side by side, with review and an optional
+assistant in a drawer beside them.
 
 [![CI](https://github.com/pranav-ramanathan/PaperWeave/actions/workflows/ci.yml/badge.svg)](https://github.com/pranav-ramanathan/PaperWeave/actions/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/node-%E2%89%A5%2022.18-5fa04e?logo=nodedotjs&logoColor=white)
@@ -17,7 +18,7 @@ source, a source editor, and the compiled PDF, side by side.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.png">
-  <img src="docs/images/editor-visual-light.png" alt="The PaperWeave editor: the file tree, the visual editor, the review panel with a proposed change and a comment, and the compiled PDF" width="100%">
+  <img src="docs/images/editor-visual-light.png" alt="The PaperWeave editor: the app bar with Menu, the paper's title, Share, History, Review and Assistant; the file sidebar with an outline; the visual editor; the compiled PDF with its toolbar; and the Review drawer with a proposed change and a comment" width="100%">
 </picture>
 
 </div>
@@ -42,13 +43,25 @@ a separate thread of emails.
 
 ### Write
 
+- **Opens in the editor.** Opening a paper takes you straight to its root `.tex` file. The page
+  that used to open first, with the paper's files, revisions and settings, is now at
+  `/projects/<id>/overview`, and in the editor's **Menu**.
+- **A workspace frame.** The app bar has the **Menu**, the paper's title (click to rename it),
+  **Share**, **History**, **Review** and the **Assistant**. The file sidebar folds away
+  (<kbd>Mod</kbd>+<kbd>\</kbd>) and has an outline of the headings; switching files keeps the
+  frame and the PDF where they are.
 - **Visual editor, source editor, PDF.** Switch between the visual and source views of the same
-  file; the PDF rebuilds as you write, or on demand, and you can jump from a place in the PDF to
-  its line in the text.
+  file. The PDF has its own toolbar: Recompile with options, a badge for the build's diagnostics,
+  Logs, download, and zoom. It says when the PDF on screen is older than your latest edits, and
+  you can jump from a place in the PDF to its line in the text.
+- **In the source view:** completion for `\cite{`, `\ref{` and `\begin{` (which adds the
+  matching `\end`), error markers from the build, and <kbd>Mod</kbd>+<kbd>S</kbd> to compile.
+- **In the visual view:** find and replace, Markdown-like shortcuts (`#`, `-`, `1.`) and a `/`
+  menu to insert things. Tools that do not fit the toolbar's one row go into a **More tools** menu.
 - **Equations, citations, references, figures, tables.** Inserted from the toolbar, the keyboard
   or a menu at the caret. Maths is drawn with KaTeX.
 - **Live co-editing.** Everyone on a paper edits the same files at once, with presence, and a
-  line saying when your edits are saved.
+  line saying when your edits are saved. **Share** invites people by email and sets their role.
 - **Resizable panes.** From 60rem wide, drag (or use the arrow keys on) the handle between the
   text and the PDF. The sizes are kept in your browser.
 - **Light and dark**, with self-hosted Literata and Atkinson Hyperlegible fonts.
@@ -65,15 +78,34 @@ a separate thread of emails.
   suggests is applied without a person.
 - **Spelling and grammar** from LanguageTool, run on your own machine.
 
+The Review and Assistant tabs share a drawer on the right; the app bar shows how many reviews
+are open.
+
+### Assistant
+
+A chat in the drawer that knows the manuscript, for proofreading, tightening prose, checking
+claims and citations, fixing a compile error, or drafting an equation or table. It is **off for
+every paper** until the paper's owner turns it on in Settings, and until then no text, outline
+or bibliography is sent to any model. Every edit it suggests arrives as a **proposed change**,
+flagged when it changes a claim, and waits for a person to accept it. A deployment must also
+name a provider (see [Quick start](#optional-settings)).
+
 ### Build and submit
 
 - **Sandboxed builds.** Every compile runs in a Docker container with no network, in the
   `paperweave-tex` image (TeX Live and latexmk), with BibTeX or Biber found for you.
+- **Edit in the PDF (behind a flag).** Click a `\cite`, an inline formula or a display formula
+  in the compiled PDF to edit exactly that source in a small window; applying it changes only
+  that piece and rebuilds. It answers about 90% of clicks on citations, 68% on inline maths and
+  60% on display maths, and refuses the rest with a reason. It works with pdfLaTeX only, and is
+  off unless it is [switched on](#optional-settings). Details and limits:
+  [`docs/pdf-edit-mvp.md`](docs/pdf-edit-mvp.md).
 - **CSV charts.** Describe a data file, pick a chart, and it is drawn for the paper with Vega-Lite.
 - **Check before submitting.** Missing files, undefined labels, unresolved citations, compiler
   warnings and stale charts, in one place.
 - **Import and export.** Start from a template (article, IEEE conference paper, AMS article) or
-  import a ZIP, `.tar.gz`, `.tgz` or `.tar` of a LaTeX project. Download a revision's files and PDF.
+  import a ZIP, `.tar.gz`, `.tgz` or `.tar` of a LaTeX project. The **Menu** downloads the source
+  as a ZIP (with or without the review data) and the PDF, and opens the check before submitting.
 
 ### Versions
 
@@ -98,11 +130,11 @@ from the papers themselves, so it cannot drift.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/papers-list-light.png" alt="The list of papers, with a form to start a new paper from a template and a place to import a project"></td>
-    <td width="50%"><img src="docs/images/chart-light.png" alt="A line chart drawn from a CSV file, with the controls for its kind and axes below it"></td>
+    <td width="50%"><img src="docs/images/papers-list-light.png" alt="The papers dashboard: a New Paper button, the filters All Papers, Your Papers, Shared with You and Needs Review, a search box, a sort menu, and a table of papers with owner and last modified"></td>
+    <td width="50%"><img src="docs/images/chart-light.png" alt="The chart page: a line chart of latency drawn from a CSV file, with the controls for its kind and axes below it"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Your papers, a template or an import to start</sub></td>
+    <td align="center"><sub>Your papers: search, filter, sort, start a new one</sub></td>
     <td align="center"><sub>A chart drawn from a CSV file in the paper</sub></td>
   </tr>
 </table>
@@ -140,6 +172,8 @@ pnpm dev
 > [!NOTE]
 > Sign-in links are emailed. Locally they arrive at http://localhost:8025.
 
+Signed in, the papers dashboard is the home page. Opening a paper goes straight to its editor.
+
 ### Live editing and the PDF
 
 Live editing needs the sync server too, in a second terminal:
@@ -157,6 +191,18 @@ docker build -t paperweave-tex infra/tex
 ```bash
 pnpm --filter @paperweave/workers start
 ```
+
+### Optional settings
+
+Two things are off until you decide otherwise. Every setting is listed in
+[`docs/settings.md`](docs/settings.md).
+
+- **Edit in the PDF.** Set `PAPERWEAVE_PDF_EDIT=1` for the web app and the build worker, and
+  `NEXT_PUBLIC_PDF_EDIT=1` when the web app is built. All three places are needed; the worker makes
+  an extra build with position markers after each successful pdfLaTeX build.
+- **The Assistant and model reviews.** `MODEL_PROVIDER` (with its key) only makes them possible.
+  Leave it unset until the owner has decided what the provider may keep; even then each paper's
+  owner has to turn it on for that paper.
 
 > [!WARNING]
 > The editor workbench from Phase B is at `/spike` when the server is started with `SPIKE=1`. It
@@ -254,21 +300,23 @@ to pass on slots B and C.
 
 ## Documentation
 
-| Read                                                                                   | For                                                             |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| [`docs/spec.md`](docs/spec.md)                                                         | The specification                                               |
-| [`docs/plan.md`](docs/plan.md)                                                         | The plan                                                        |
-| [`docs/status.md`](docs/status.md)                                                     | Where things stand and what is next                             |
-| [`docs/settings.md`](docs/settings.md)                                                 | What each service reads from its environment                    |
-| [`docs/import-matrix.md`](docs/import-matrix.md)                                       | What happens to each kind of paper on import                    |
-| [`docs/grammar-benchmark.md`](docs/grammar-benchmark.md)                               | How the spelling and grammar checker does on labelled sentences |
-| [`docs/accessibility.md`](docs/accessibility.md)                                       | Accessibility, and what has not been checked                    |
-| [`docs/restore-drill.md`](docs/restore-drill.md)                                       | Backing up and restoring, and what a drill showed               |
-| [`docs/benchmarks.md`](docs/benchmarks.md)                                             | How long things take                                            |
-| [`docs/security-review.md`](docs/security-review.md)                                   | Security: what was reviewed, fixed and left open                |
-| [`docs/tectonic-comparison.md`](docs/tectonic-comparison.md)                           | Tectonic compared with the TeX Live toolchain                   |
-| [`docs/deploy.md`](docs/deploy.md), [`docs/deploy-railway.md`](docs/deploy-railway.md) | Deploying on Vercel, or on Railway                              |
-| [`docs/upstream.md`](docs/upstream.md)                                                 | Faults in the sync library that are worked around here          |
+| Read                                                                                   | For                                                                                                                                                     |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`docs/spec.md`](docs/spec.md)                                                         | The specification                                                                                                                                       |
+| [`docs/plan.md`](docs/plan.md)                                                         | The plan                                                                                                                                                |
+| [`docs/status.md`](docs/status.md)                                                     | Where things stand and what is next                                                                                                                     |
+| [`docs/pdf-edit-mvp.md`](docs/pdf-edit-mvp.md)                                         | Edit in the PDF: what ships, how to turn it on, its limits                                                                                              |
+| [`docs/pdf-edit-spike3.md`](docs/pdf-edit-spike3.md)                                   | Why its marker map is trusted; the earlier spikes are [`pdf-edit-spike.md`](docs/pdf-edit-spike.md) and [`pdf-edit-spike2.md`](docs/pdf-edit-spike2.md) |
+| [`docs/settings.md`](docs/settings.md)                                                 | What each service reads from its environment                                                                                                            |
+| [`docs/import-matrix.md`](docs/import-matrix.md)                                       | What happens to each kind of paper on import                                                                                                            |
+| [`docs/grammar-benchmark.md`](docs/grammar-benchmark.md)                               | How the spelling and grammar checker does on labelled sentences                                                                                         |
+| [`docs/accessibility.md`](docs/accessibility.md)                                       | Accessibility, and what has not been checked                                                                                                            |
+| [`docs/restore-drill.md`](docs/restore-drill.md)                                       | Backing up and restoring, and what a drill showed                                                                                                       |
+| [`docs/benchmarks.md`](docs/benchmarks.md)                                             | How long things take                                                                                                                                    |
+| [`docs/security-review.md`](docs/security-review.md)                                   | Security: what was reviewed, fixed and left open                                                                                                        |
+| [`docs/tectonic-comparison.md`](docs/tectonic-comparison.md)                           | Tectonic compared with the TeX Live toolchain                                                                                                           |
+| [`docs/deploy.md`](docs/deploy.md), [`docs/deploy-railway.md`](docs/deploy-railway.md) | Deploying on Vercel, or on Railway                                                                                                                      |
+| [`docs/upstream.md`](docs/upstream.md)                                                 | Faults in the sync library that are worked around here                                                                                                  |
 
 > [!IMPORTANT]
 > Accessibility has been checked with an automated audit and by keyboard. Nobody has yet listened
