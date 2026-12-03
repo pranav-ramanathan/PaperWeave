@@ -1,0 +1,275 @@
+{
+ "look": {
+  "pdf": "ams-multifile/main.pdf",
+  "pages": 1,
+  "page": {
+   "width": 595.28,
+   "height": 841.89,
+   "name": "A4",
+   "rotate": 0
+  },
+  "body": {
+   "font": "CMR10",
+   "type": "Type1",
+   "size": 9.96,
+   "shareOfChars": 0.49,
+   "ascent": 0.694,
+   "descent": -0.194
+  },
+  "leading": {
+   "value": 11.950000000000001,
+   "agree": 0.56,
+   "n": 9
+  },
+  "columns": [
+   {
+    "left": 126.75,
+    "right": 485.35,
+    "width": 358.6,
+    "lines": 5
+   }
+  ],
+  "columnSep": 0,
+  "margins": {
+   "left": 126.75,
+   "right": 109.93,
+   "topToFirstBaseline": null,
+   "bottomFromLastBaseline": 283.29
+  },
+  "textBlock": {
+   "width": 358.6,
+   "firstToLastBaseline": null,
+   "linesPerColumn": null
+  },
+  "parIndent": {
+   "value": 11.9,
+   "agree": 0.75,
+   "n": 4
+  },
+  "folio": {
+   "y": 132.1,
+   "x": 306,
+   "n": 1
+  },
+  "headings": {
+   "section": {
+    "found": 2,
+    "font": "CMCSC10",
+    "size": 9.96,
+    "caps": false,
+    "smallCaps": false,
+    "align": "centre",
+    "runIn": false,
+    "above": 45.5,
+    "aboveAgree": 0.5,
+    "below": 17.900000000000002,
+    "numberSample": [
+     "1.",
+     "2."
+    ]
+   }
+  },
+  "fonts": [
+   {
+    "name": "CMR10",
+    "type": "Type1",
+    "chars": 647,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "CMTI10",
+    "type": "Type1",
+    "chars": 200,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "CMR8",
+    "type": "Type1",
+    "chars": 165,
+    "sizes": [
+     7.97
+    ]
+   },
+   {
+    "name": "CMCSC10",
+    "type": "Type1",
+    "chars": 85,
+    "sizes": [
+     7.97,
+     9.96
+    ]
+   },
+   {
+    "name": "CMTI8",
+    "type": "Type1",
+    "chars": 70,
+    "sizes": [
+     7.97
+    ]
+   },
+   {
+    "name": "CMBX10",
+    "type": "Type1",
+    "chars": 68,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "CMMI10",
+    "type": "Type1",
+    "chars": 37,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "CMTT8",
+    "type": "Type1",
+    "chars": 27,
+    "sizes": [
+     7.97
+    ]
+   },
+   {
+    "name": "CMR7",
+    "type": "Type1",
+    "chars": 16,
+    "sizes": [
+     6.97
+    ]
+   },
+   {
+    "name": "CMSY10",
+    "type": "Type1",
+    "chars": 13,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "MSAM10",
+    "type": "Type1",
+    "chars": 2,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "CMSY7",
+    "type": "Type1",
+    "chars": 1,
+    "sizes": [
+     6.97
+    ]
+   }
+  ],
+  "ms": 295
+ },
+ "report": [
+  {
+   "what": "page width",
+   "tex": 595.28,
+   "pdf": 595.28,
+   "err": 0
+  },
+  {
+   "what": "page height",
+   "tex": 841.89,
+   "pdf": 841.89,
+   "err": 0
+  },
+  {
+   "what": "left margin (1in + \\oddsidemargin)",
+   "tex": 126.67,
+   "pdf": 126.75,
+   "err": 0.08
+  },
+  {
+   "what": "text width",
+   "tex": 358.66,
+   "pdf": 358.6,
+   "err": -0.06
+  },
+  {
+   "what": "column width",
+   "tex": 358.66,
+   "pdf": 358.6,
+   "err": -0.06
+  },
+  {
+   "what": "column gap (\\columnsep)",
+   "tex": 0,
+   "pdf": 0,
+   "err": 0
+  },
+  {
+   "what": "top of page to first baseline",
+   "tex": 126.01,
+   "pdf": null,
+   "err": null
+  },
+  {
+   "what": "first to last baseline (\\textheight - \\topskip)",
+   "tex": 571.86,
+   "pdf": null,
+   "err": null
+  },
+  {
+   "what": "line spacing (\\baselineskip)",
+   "tex": 11.96,
+   "pdf": 11.950000000000001,
+   "err": -0.01
+  },
+  {
+   "what": "paragraph indent (\\parindent)",
+   "tex": 11.96,
+   "pdf": 11.9,
+   "err": -0.06
+  },
+  {
+   "what": "body size (\\f@size, nominal)",
+   "tex": 10,
+   "pdf": 9.96,
+   "err": -0.04
+  },
+  {
+   "what": "columns (class flag at \\begin{document})",
+   "tex": 1,
+   "pdf": 1,
+   "err": 0
+  }
+ ],
+ "headings": [
+  {
+   "cmd": "section",
+   "text": "1. Preliminaries",
+   "font": "CMCSC10",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "1.",
+   "align": "centre",
+   "runIn": false,
+   "above": 45.5,
+   "below": 17.900000000000002
+  },
+  {
+   "cmd": "section",
+   "text": "2. Main result",
+   "font": "CMCSC10",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "2.",
+   "align": "centre",
+   "runIn": false,
+   "above": 20.3,
+   "below": 17.900000000000002
+  }
+ ]
+}

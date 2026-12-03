@@ -1,0 +1,314 @@
+{
+ "look": {
+  "pdf": "ieee-multifile/main.pdf",
+  "pages": 1,
+  "page": {
+   "width": 612,
+   "height": 792,
+   "name": "Letter",
+   "rotate": 0
+  },
+  "body": {
+   "font": "NimbusRomNo9L-Regu",
+   "type": "Type1",
+   "size": 9.96,
+   "shareOfChars": 0.6900000000000001,
+   "ascent": 0.678,
+   "descent": -0.216
+  },
+  "leading": {
+   "value": 11.950000000000001,
+   "agree": 0.8,
+   "n": 20
+  },
+  "columns": [
+   {
+    "left": 49,
+    "right": 300,
+    "width": 251,
+    "lines": 14
+   },
+   {
+    "left": 312,
+    "right": 563.0500000000001,
+    "width": 251.05,
+    "lines": 5
+   }
+  ],
+  "columnSep": 12,
+  "margins": {
+   "left": 49,
+   "right": 48.95,
+   "topToFirstBaseline": null,
+   "bottomFromLastBaseline": 75.56
+  },
+  "textBlock": {
+   "width": 514.05,
+   "firstToLastBaseline": null,
+   "linesPerColumn": null
+  },
+  "parIndent": {
+   "value": 9.9,
+   "agree": 0.92,
+   "n": 12
+  },
+  "folio": null,
+  "headings": {
+   "section": {
+    "found": 4,
+    "font": "NimbusRomNo9L-Regu",
+    "size": 7.97,
+    "sizeAgree": 0.75,
+    "caps": true,
+    "smallCaps": true,
+    "smallCapsAgree": 0.75,
+    "align": "centre",
+    "runIn": false,
+    "above": 24.900000000000002,
+    "aboveAgree": 0.25,
+    "below": 17.6,
+    "belowAgree": 0.5,
+    "numberSample": [
+     "I.",
+     "II.",
+     "III."
+    ]
+   },
+   "subsection": {
+    "found": 2,
+    "font": "NimbusRomNo9L-ReguItal",
+    "size": 9.96,
+    "caps": false,
+    "smallCaps": false,
+    "align": "left",
+    "runIn": false,
+    "above": 17.6,
+    "aboveAgree": 0.5,
+    "below": 16.5,
+    "numberSample": [
+     "A.",
+     "B."
+    ]
+   }
+  },
+  "fonts": [
+   {
+    "name": "NimbusRomNo9L-Regu",
+    "type": "Type1",
+    "chars": 1945,
+    "sizes": [
+     9.96,
+     7.97,
+     23.91,
+     10.96
+    ]
+   },
+   {
+    "name": "NimbusRomNo9L-Medi",
+    "type": "Type1",
+    "chars": 308,
+    "sizes": [
+     8.97,
+     9.96,
+     7.17
+    ]
+   },
+   {
+    "name": "NimbusRomNo9L-ReguItal",
+    "type": "Type1",
+    "chars": 59,
+    "sizes": [
+     9.96,
+     7.97
+    ]
+   },
+   {
+    "name": "NimbusRomNo9L-MediItal",
+    "type": "Type1",
+    "chars": 24,
+    "sizes": [
+     8.97
+    ]
+   },
+   {
+    "name": "CMMI10",
+    "type": "Type1",
+    "chars": 19,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "CMR10",
+    "type": "Type1",
+    "chars": 19,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "CMSY10",
+    "type": "Type1",
+    "chars": 7,
+    "sizes": [
+     9.96
+    ]
+   }
+  ],
+  "ms": 268
+ },
+ "report": [
+  {
+   "what": "page width",
+   "tex": 612,
+   "pdf": 612,
+   "err": 0
+  },
+  {
+   "what": "page height",
+   "tex": 792,
+   "pdf": 792,
+   "err": 0
+  },
+  {
+   "what": "left margin (1in + \\oddsidemargin)",
+   "tex": 48.96,
+   "pdf": 49,
+   "err": 0.04
+  },
+  {
+   "what": "text width",
+   "tex": 514.07,
+   "pdf": 514.05,
+   "err": -0.02
+  },
+  {
+   "what": "column width",
+   "tex": 251.06,
+   "pdf": 251,
+   "err": -0.06
+  },
+  {
+   "what": "column gap (\\columnsep)",
+   "tex": 11.96,
+   "pdf": 12,
+   "err": 0.04
+  },
+  {
+   "what": "top of page to first baseline",
+   "tex": 58.910000000000004,
+   "pdf": null,
+   "err": null
+  },
+  {
+   "what": "first to last baseline (\\textheight - \\topskip)",
+   "tex": 657.53,
+   "pdf": null,
+   "err": null
+  },
+  {
+   "what": "line spacing (\\baselineskip)",
+   "tex": 11.96,
+   "pdf": 11.950000000000001,
+   "err": -0.01
+  },
+  {
+   "what": "paragraph indent (\\parindent)",
+   "tex": 9.96,
+   "pdf": 9.9,
+   "err": -0.06
+  },
+  {
+   "what": "body size (\\f@size, nominal)",
+   "tex": 10,
+   "pdf": 9.96,
+   "err": -0.04
+  },
+  {
+   "what": "columns (class flag at \\begin{document})",
+   "tex": 2,
+   "pdf": 2,
+   "err": 0
+  }
+ ],
+ "headings": [
+  {
+   "cmd": "section",
+   "text": "I. I NTRODUCTION",
+   "font": "NimbusRomNo9L-Regu",
+   "size": 7.97,
+   "smallCaps": false,
+   "caps": true,
+   "number": "I.",
+   "align": "centre",
+   "runIn": false,
+   "above": 24.900000000000002,
+   "below": 17.6
+  },
+  {
+   "cmd": "section",
+   "text": "II. D ESIGN",
+   "font": "NimbusRomNo9L-Regu",
+   "size": 9.96,
+   "smallCaps": true,
+   "caps": true,
+   "number": "II.",
+   "align": "centre",
+   "runIn": false,
+   "above": 22.200000000000003,
+   "below": 17.6
+  },
+  {
+   "cmd": "subsection",
+   "text": "A. Lossless parsing",
+   "font": "NimbusRomNo9L-ReguItal",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "A.",
+   "align": "left",
+   "runIn": false,
+   "above": 17.6,
+   "below": 16.5
+  },
+  {
+   "cmd": "subsection",
+   "text": "B. Concurrent edits",
+   "font": "NimbusRomNo9L-ReguItal",
+   "size": 9.96,
+   "smallCaps": false,
+   "caps": false,
+   "number": "B.",
+   "align": "left",
+   "runIn": false,
+   "above": 22.200000000000003,
+   "below": 16.5
+  },
+  {
+   "cmd": "section",
+   "text": "III. E VALUATION",
+   "font": "NimbusRomNo9L-Regu",
+   "size": 7.97,
+   "smallCaps": true,
+   "caps": true,
+   "number": "III.",
+   "align": "centre",
+   "runIn": false,
+   "above": 32.2,
+   "below": 15.100000000000001
+  },
+  {
+   "cmd": "section",
+   "text": "IV. C ONCLUSION",
+   "font": "NimbusRomNo9L-Regu",
+   "size": 7.97,
+   "smallCaps": true,
+   "caps": true,
+   "number": "IV.",
+   "align": "centre",
+   "runIn": false,
+   "above": 18.7,
+   "below": 15.100000000000001
+  }
+ ]
+}

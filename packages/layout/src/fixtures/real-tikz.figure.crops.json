@@ -1,0 +1,32 @@
+[
+ {
+  "env": "figure",
+  "n": 1,
+  "lines": [
+   25,
+   35
+  ],
+  "page": 1,
+  "x": 133.8,
+  "y": 294.1,
+  "w": 425.4,
+  "h": 37.5,
+  "records": 111,
+  "png": "build/real-tikz/main.figure1.png"
+ },
+ {
+  "env": "figure",
+  "n": 2,
+  "lines": [
+   40,
+   48
+  ],
+  "page": 1,
+  "x": 133.8,
+  "y": 412.2,
+  "w": 426.3,
+  "h": 213,
+  "records": 447,
+  "png": "build/real-tikz/main.figure2.png"
+ }
+]

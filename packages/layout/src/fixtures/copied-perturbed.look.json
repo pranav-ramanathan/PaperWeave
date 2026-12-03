@@ -1,0 +1,1354 @@
+{
+ "look": {
+  "pdf": "copied-perturbed/main.pdf",
+  "pages": 29,
+  "page": {
+   "width": 612,
+   "height": 792,
+   "name": "Letter",
+   "rotate": 0
+  },
+  "body": {
+   "font": "CMR9",
+   "type": "Type1",
+   "size": 8.97,
+   "shareOfChars": 0.59,
+   "ascent": 0.694,
+   "descent": -0.194
+  },
+  "leading": {
+   "value": 10.950000000000001,
+   "agree": 0.96,
+   "n": 1053
+  },
+  "columns": [
+   {
+    "left": 53.75,
+    "right": 294.05,
+    "width": 240.3,
+    "lines": 595
+   },
+   {
+    "left": 318,
+    "right": 558.2,
+    "width": 240.20000000000002,
+    "lines": 564
+   }
+  ],
+  "columnSep": 23.95,
+  "margins": {
+   "left": 53.75,
+   "right": 53.800000000000004,
+   "topToFirstBaseline": 93.65,
+   "bottomFromLastBaseline": 84.65
+  },
+  "textBlock": {
+   "width": 504.45,
+   "firstToLastBaseline": 613.7,
+   "linesPerColumn": 57
+  },
+  "parIndent": {
+   "value": 10,
+   "agree": 0.52,
+   "n": 63
+  },
+  "folio": {
+   "y": 72.7,
+   "x": 306,
+   "n": 29
+  },
+  "headings": {
+   "section": {
+    "found": 11,
+    "font": "CMBX10",
+    "fontAgree": 0.91,
+    "size": 10.91,
+    "sizeAgree": 0.91,
+    "caps": false,
+    "smallCaps": false,
+    "align": "left",
+    "runIn": false,
+    "runInAgree": 0.91,
+    "above": 32.2,
+    "aboveAgree": 0.09,
+    "below": 13.700000000000001,
+    "belowAgree": 0.73,
+    "numberSample": []
+   },
+   "subsection": {
+    "found": 9,
+    "font": "CMBX10",
+    "size": 10.91,
+    "caps": false,
+    "smallCaps": false,
+    "align": "left",
+    "alignAgree": 0.89,
+    "runIn": false,
+    "above": 15.700000000000001,
+    "aboveAgree": 0.22,
+    "below": 13.700000000000001,
+    "belowAgree": 0.89,
+    "numberSample": []
+   },
+   "paragraph": {
+    "found": 32,
+    "font": "CMR9",
+    "fontAgree": 0.63,
+    "size": 8.97,
+    "caps": false,
+    "smallCaps": false,
+    "align": "left",
+    "runIn": true,
+    "runInAgree": 0.81,
+    "above": 11,
+    "aboveAgree": 0.13,
+    "below": null,
+    "belowAgree": 0.81,
+    "numberSample": []
+   }
+  },
+  "fonts": [
+   {
+    "name": "CMR9",
+    "type": "Type1",
+    "chars": 88260,
+    "sizes": [
+     8.97
+    ]
+   },
+   {
+    "name": "CMR7",
+    "type": "Type1",
+    "chars": 21504,
+    "sizes": [
+     6.97,
+     4.2700000000000005,
+     6.640000000000001,
+     6
+    ]
+   },
+   {
+    "name": "CMR6",
+    "type": "Type1",
+    "chars": 10266,
+    "sizes": [
+     4.03,
+     4.07,
+     4.86,
+     5.69
+    ]
+   },
+   {
+    "name": "CMBX9",
+    "type": "Type1",
+    "chars": 7923,
+    "sizes": [
+     8.97
+    ]
+   },
+   {
+    "name": "CMMI9",
+    "type": "Type1",
+    "chars": 2331,
+    "sizes": [
+     8.97
+    ]
+   },
+   {
+    "name": "CMR5",
+    "type": "Type1",
+    "chars": 2201,
+    "sizes": [
+     2.65,
+     4.05,
+     4.98,
+     4.14
+    ]
+   },
+   {
+    "name": "CMTI7",
+    "type": "Type1",
+    "chars": 2129,
+    "sizes": [
+     6.97,
+     4.2700000000000005,
+     6.640000000000001,
+     4.03
+    ]
+   },
+   {
+    "name": "CMTI9",
+    "type": "Type1",
+    "chars": 1941,
+    "sizes": [
+     8.97
+    ]
+   },
+   {
+    "name": "CMSY5",
+    "type": "Type1",
+    "chars": 1929,
+    "sizes": [
+     3.39,
+     4.05,
+     3.36,
+     4.98
+    ]
+   },
+   {
+    "name": "CMCSC10",
+    "type": "Type1",
+    "chars": 1396,
+    "sizes": [
+     8.97,
+     6.97,
+     2.65,
+     6
+    ]
+   },
+   {
+    "name": "CMBX10",
+    "type": "Type1",
+    "chars": 1255,
+    "sizes": [
+     10.91
+    ]
+   },
+   {
+    "name": "CMSS8",
+    "type": "Type1",
+    "chars": 1078,
+    "sizes": [
+     6.97
+    ]
+   },
+   {
+    "name": "CMMI6",
+    "type": "Type1",
+    "chars": 873,
+    "sizes": [
+     5.98,
+     4.86,
+     4.96
+    ]
+   },
+   {
+    "name": "CMSY6",
+    "type": "Type1",
+    "chars": 777,
+    "sizes": [
+     5.98,
+     5.69,
+     4.07,
+     4.86
+    ]
+   },
+   {
+    "name": "CMTT8",
+    "type": "Type1",
+    "chars": 581,
+    "sizes": [
+     6.97
+    ]
+   },
+   {
+    "name": "CMSY9",
+    "type": "Type1",
+    "chars": 469,
+    "sizes": [
+     8.97
+    ]
+   },
+   {
+    "name": "DejaVuSans",
+    "type": "Type3",
+    "chars": 431,
+    "sizes": [
+     7.2700000000000005,
+     4.8500000000000005
+    ]
+   },
+   {
+    "name": "DejaVuSans",
+    "type": "Type3",
+    "chars": 341,
+    "sizes": [
+     5.3500000000000005,
+     6.17,
+     7.41,
+     4.32
+    ]
+   },
+   {
+    "name": "DejaVuSans",
+    "type": "Type3",
+    "chars": 341,
+    "sizes": [
+     4.98,
+     5.74,
+     6.890000000000001,
+     4.0200000000000005
+    ]
+   },
+   {
+    "name": "DejaVuSans",
+    "type": "Type3",
+    "chars": 332,
+    "sizes": [
+     8.57,
+     7.140000000000001,
+     8.09
+    ]
+   },
+   {
+    "name": "DejaVuSans",
+    "type": "Type3",
+    "chars": 294,
+    "sizes": [
+     4.44,
+     6.890000000000001
+    ]
+   },
+   {
+    "name": "CMR7",
+    "type": "Type1",
+    "chars": 240,
+    "sizes": [
+     7.45
+    ]
+   },
+   {
+    "name": "CMBX7",
+    "type": "Type1",
+    "chars": 230,
+    "sizes": [
+     6,
+     6.640000000000001,
+     6.97
+    ]
+   },
+   {
+    "name": "CMR10",
+    "type": "Type1",
+    "chars": 215,
+    "sizes": [
+     9.96
+    ]
+   },
+   {
+    "name": "DejaVuSans",
+    "type": "Type3",
+    "chars": 213,
+    "sizes": [
+     4.55,
+     6.3,
+     6.65
+    ]
+   },
+   {
+    "name": "DejaVuSans",
+    "type": "Type3",
+    "chars": 196,
+    "sizes": [
+     4.47,
+     6.2
+    ]
+   },
+   {
+    "name": "DejaVuSans",
+    "type": "Type3",
+    "chars": 191,
+    "sizes": [
+     7.4,
+     5.3500000000000005
+    ]
+   },
+   {
+    "name": "CMSY7",
+    "type": "Type1",
+    "chars": 185,
+    "sizes": [
+     6.97,
+     4.2700000000000005,
+     6.36,
+     6
+    ]
+   },
+   {
+    "name": "CMMI7",
+    "type": "Type1",
+    "chars": 153,
+    "sizes": [
+     6.97
+    ]
+   },
+   {
+    "name": "DejaVuSans",
+    "type": "Type3",
+    "chars": 142,
+    "sizes": [
+     7.08,
+     5.11
+    ]
+   },
+   {
+    "name": "CMEX9",
+    "type": "Type1",
+    "chars": 115,
+    "sizes": [
+     8.97
+    ]
+   },
+   {
+    "name": "CMSSBX10",
+    "type": "Type1",
+    "chars": 113,
+    "sizes": [
+     17.22
+    ]
+   },
+   {
+    "name": "CMTT9",
+    "type": "Type1",
+    "chars": 102,
+    "sizes": [
+     8.97
+    ]
+   },
+   {
+    "name": "CMTT8",
+    "type": "Type1",
+    "chars": 74,
+    "sizes": [
+     7.45,
+     8.51,
+     5.32
+    ]
+   },
+   {
+    "name": "CMBX8",
+    "type": "Type1",
+    "chars": 71,
+    "sizes": [
+     8.51
+    ]
+   },
+   {
+    "name": "CMMI5",
+    "type": "Type1",
+    "chars": 46,
+    "sizes": [
+     4.98
+    ]
+   },
+   {
+    "name": "CMR5",
+    "type": "Type1",
+    "chars": 46,
+    "sizes": [
+     5.32
+    ]
+   },
+   {
+    "name": "Type3",
+    "type": "Type3",
+    "chars": 45,
+    "sizes": [
+     4.98,
+     4.74,
+     3.36,
+     3.0500000000000003
+    ]
+   },
+   {
+    "name": "CMR12",
+    "type": "Type1",
+    "chars": 44,
+    "sizes": [
+     11.96
+    ]
+   },
+   {
+    "name": "CMR8",
+    "type": "Type1",
+    "chars": 37,
+    "sizes": [
+     8.51
+    ]
+   },
+   {
+    "name": "CMMI7",
+    "type": "Type1",
+    "chars": 20,
+    "sizes": [
+     7.45
+    ]
+   },
+   {
+    "name": "CMMI5",
+    "type": "Type1",
+    "chars": 10,
+    "sizes": [
+     5.32
+    ]
+   },
+   {
+    "name": "CMMI8",
+    "type": "Type1",
+    "chars": 7,
+    "sizes": [
+     8.51
+    ]
+   },
+   {
+    "name": "Dingbats",
+    "type": "Type1",
+    "chars": 7,
+    "sizes": [
+     7.45
+    ]
+   },
+   {
+    "name": "CMSY7",
+    "type": "Type1",
+    "chars": 6,
+    "sizes": [
+     7.45
+    ]
+   },
+   {
+    "name": "CMMI6",
+    "type": "Type1",
+    "chars": 3,
+    "sizes": [
+     6.390000000000001
+    ]
+   },
+   {
+    "name": "MSBM10",
+    "type": "Type1",
+    "chars": 2,
+    "sizes": [
+     8.97
+    ]
+   },
+   {
+    "name": "DejaVuSans-Oblique",
+    "type": "Type3",
+    "chars": 2,
+    "sizes": [
+     6.2
+    ]
+   },
+   {
+    "name": "CMEX7",
+    "type": "Type1",
+    "chars": 2,
+    "sizes": [
+     6.97
+    ]
+   },
+   {
+    "name": "DejaVuSans-Oblique",
+    "type": "Type3",
+    "chars": 2,
+    "sizes": [
+     7.08
+    ]
+   },
+   {
+    "name": "CMSY8",
+    "type": "Type1",
+    "chars": 1,
+    "sizes": [
+     8.51
+    ]
+   },
+   {
+    "name": "CMSY5",
+    "type": "Type1",
+    "chars": 1,
+    "sizes": [
+     5.32
+    ]
+   },
+   {
+    "name": "CMR6",
+    "type": "Type1",
+    "chars": 1,
+    "sizes": [
+     6.390000000000001
+    ]
+   },
+   {
+    "name": "CMEX7",
+    "type": "Type1",
+    "chars": 1,
+    "sizes": [
+     7.45
+    ]
+   },
+   {
+    "name": "Type3",
+    "type": "Type3",
+    "chars": 1,
+    "sizes": [
+     5.98
+    ]
+   }
+  ],
+  "ms": 1562
+ },
+ "report": [
+  {
+   "what": "page width",
+   "tex": 612,
+   "pdf": 612,
+   "err": 0
+  },
+  {
+   "what": "page height",
+   "tex": 792,
+   "pdf": 792,
+   "err": 0
+  },
+  {
+   "what": "left margin (1in + \\oddsidemargin)",
+   "tex": 53.800000000000004,
+   "pdf": 53.75,
+   "err": -0.05
+  },
+  {
+   "what": "text width",
+   "tex": 504.40000000000003,
+   "pdf": 504.45,
+   "err": 0.05
+  },
+  {
+   "what": "column width",
+   "tex": 240.25,
+   "pdf": 240.3,
+   "err": 0.05
+  },
+  {
+   "what": "column gap (\\columnsep)",
+   "tex": 23.91,
+   "pdf": 23.95,
+   "err": 0.04
+  },
+  {
+   "what": "top of page to first baseline",
+   "tex": 93.65,
+   "pdf": 93.65,
+   "err": 0
+  },
+  {
+   "what": "first to last baseline (\\textheight - \\topskip)",
+   "tex": 613.7,
+   "pdf": 613.7,
+   "err": 0
+  },
+  {
+   "what": "line spacing (\\baselineskip)",
+   "tex": 10.96,
+   "pdf": 10.950000000000001,
+   "err": -0.01
+  },
+  {
+   "what": "paragraph indent (\\parindent)",
+   "tex": 9.96,
+   "pdf": 10,
+   "err": 0.04
+  },
+  {
+   "what": "body size (\\f@size, nominal)",
+   "tex": 9,
+   "pdf": 8.97,
+   "err": -0.03
+  },
+  {
+   "what": "columns (class flag at \\begin{document})",
+   "tex": 1,
+   "pdf": 2,
+   "err": 1
+  }
+ ],
+ "headings": [
+  {
+   "cmd": "section",
+   "text": "Introduction",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 32.2,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "section",
+   "text": "Background and Related Work",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 50.300000000000004,
+   "below": 15.700000000000001
+  },
+  {
+   "cmd": "subsection",
+   "text": "LLM-Based Tabular Synthesis",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 15.700000000000001,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "section",
+   "text": "Audit Setting and Threat Model",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 22.200000000000003,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Membership inference game. In our setting, a chall",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 13.700000000000001,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "No-box attacker. Our primary attacker observes onl",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 17.5,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Shadow-model attacker. A stronger Shadow-box threa",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 25.5,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Privacy objective. Membership is privacy-sensitive",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 25.5,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Evaluation protocol. For each release, we construc",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 22.400000000000002,
+   "below": null
+  },
+  {
+   "cmd": "section",
+   "text": "Method",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 30.3,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "subsection",
+   "text": "The String-LRA Score",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 18.7,
+   "below": 7.5
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Interpretation. In Λ( 𝑥 ; 𝑆, 𝑅 ) the factors of",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 3.8000000000000003,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Decision threshold. Because 𝐿 is a log-likelihood",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 16.8,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Text cells. We fit an interpolated Witten–Bell cha",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 19,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Numeric cells. We align numeric strings in fixed p",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 16.8,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Settings and ablations. We use 𝑞 = 0 . 5 for nume",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 17.1,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "computationally inaccessible to practioners. We th",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 11,
+   "below": null
+  },
+  {
+   "cmd": "section",
+   "text": "Experimental Setup",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 21.900000000000002,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "paragraph",
+   "text": "data. Instead of using a distance-to-closest-recor",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 11,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "generators are difficult to fit or there is limite",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 11,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Attack ( String-LRA ), a no-box MIA for released t",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 11,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Metrics and statistics. For each release, we repor",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 27.200000000000003,
+   "below": null
+  },
+  {
+   "cmd": "section",
+   "text": "Attack Effectiveness",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 25.400000000000002,
+   "below": 15.700000000000001
+  },
+  {
+   "cmd": "subsection",
+   "text": "No-Box Comparison Across Generators",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 15.700000000000001,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Sensitivity to reference set size. We ablate Strin",
+   "font": "CMTI9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 13.700000000000001,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Generator access. Shadow-model attacks are known t",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 19.3,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "computes a score 𝑓 ( 𝑆, 𝑅, 𝑥 ) and predicts",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 3.8000000000000003,
+   "below": null
+  },
+  {
+   "cmd": "subsection",
+   "text": "Ablating String-LRA",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 27.200000000000003,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Copy probability and synthetic scoring. The primar",
+   "font": "CMTI9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 18.5,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Tolerance for perturbed numbers is most of the gai",
+   "font": "CMTI9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 18.5,
+   "below": 11
+  },
+  {
+   "cmd": "section",
+   "text": "Explaining Privacy Leakage Signal",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 23.200000000000003,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Generators differ in the effect of neighborhood ra",
+   "font": "CMTI9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 17.6,
+   "below": 11
+  },
+  {
+   "cmd": "paragraph",
+   "text": "The useful range of radii is narrow. The curves of",
+   "font": "CMTI9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 17.6,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "The attacker need not know the radius. An attacker",
+   "font": "CMTI9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 16.6,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Perturbed sampling behavior explains up to half of",
+   "font": "CMTI9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 16.7,
+   "below": 11
+  },
+  {
+   "cmd": "section",
+   "text": "defenses that perturb the released synthetic data ",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 11,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Experiment design. For each defense, we produce a ",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 16.7,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Defenses. We first consider the two defenses that ",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 19.900000000000002,
+   "below": null
+  },
+  {
+   "cmd": "subsection",
+   "text": "Post-Hoc Defenses",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": null,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Perturbing the released values offers little prote",
+   "font": "CMTI9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 16.6,
+   "below": 11
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Shuffling the columns does not remove the signal. ",
+   "font": "CMTI9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 16.6,
+   "below": 11
+  },
+  {
+   "cmd": "subsection",
+   "text": "Generation-Time Protections",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 21.400000000000002,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Clipping is effective, and its cost depends on the",
+   "font": "CMTI9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 19.400000000000002,
+   "below": 11
+  },
+  {
+   "cmd": "section",
+   "text": "Discussion",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 24.200000000000003,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Existing defenses offer limited protection. We fin",
+   "font": "CMTI9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 18.3,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Generators memorize in different ways. String-LRA ",
+   "font": "CMTI9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 18.3,
+   "below": null
+  },
+  {
+   "cmd": "paragraph",
+   "text": "Limitations. We note several limitations of our st",
+   "font": "CMR9",
+   "size": 8.97,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": true,
+   "above": 18.3,
+   "below": null
+  },
+  {
+   "cmd": "section",
+   "text": "Conclusion",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 30.1,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "section",
+   "text": "Additional Results",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 37.5,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "subsection",
+   "text": "Coverage and Main Comparison",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "centre",
+   "runIn": false,
+   "above": 25.200000000000003,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "subsection",
+   "text": "Reference Size",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 48.900000000000006,
+   "below": 13.700000000000001
+  },
+  {
+   "cmd": "subsection",
+   "text": "Data Quality",
+   "font": "CMBX10",
+   "size": 10.91,
+   "smallCaps": false,
+   "caps": false,
+   "number": "",
+   "align": "left",
+   "runIn": false,
+   "above": 28.200000000000003,
+   "below": 13.700000000000001
+  }
+ ]
+}

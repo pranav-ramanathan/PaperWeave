@@ -218,6 +218,8 @@ importers:
 
   packages/latex: {}
 
+  packages/layout: {}
+
   packages/server:
     dependencies:
       '@anthropic-ai/sdk':
