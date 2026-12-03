@@ -20,6 +20,7 @@ export * from './outline.ts';
 export * from './pdfword.ts';
 export * from './resolve.ts';
 export * from './sentences.ts';
+export * from './prelude.ts';
 export {
   MARKER_PREAMBLE,
   markSource,
