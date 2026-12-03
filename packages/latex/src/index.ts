@@ -34,6 +34,23 @@ export {
 export * from './sentences.ts';
 export * from './prelude.ts';
 export {
+  learnLook,
+  LOOK_VERSION,
+  sourceHeadings,
+  type ColumnBox as LookColumn,
+  type HeadingCmd,
+  type HeadingStyle as LookHeadingStyle,
+  type LookFont,
+  type LookFrom,
+  type LookInput,
+  type LookItem,
+  type LookPage,
+  type LookReason,
+  type Measured as LookMeasured,
+  type PaperLook,
+  type SourceHeading,
+} from './look.ts';
+export {
   MARKER_PREAMBLE,
   markSource,
   preambleFiles,
