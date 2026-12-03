@@ -1,0 +1,25 @@
+{
+  "paper": "amortized-evidence",
+  "stats": {
+    "pages": 68,
+    "pagesSameLines": 68,
+    "pagesNothingMoved": 67,
+    "marks": 18978,
+    "marksPlaced": 18978,
+    "exactBlocks": 334,
+    "exactBlocksChecked": 334,
+    "lineEnds": 1014,
+    "lineEndsChecked": 1014,
+    "lineEndsTight": 983,
+    "lineEndsWrong": 0,
+    "lastLines": 334,
+    "lastLinesChecked": 334,
+    "lastLinesWrong": 0,
+    "otherBlocksLineEnds": 141,
+    "otherBlocksLineEndsChecked": 90,
+    "otherBlocksLineEndsWrong": 0,
+    "marksOffInside": 0
+  },
+  "wrong": [],
+  "pagesDiffer": []
+}
