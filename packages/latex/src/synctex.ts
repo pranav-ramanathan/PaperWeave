@@ -27,11 +27,39 @@ export type SyncRecord = {
    * record of another file or line is stale, and so are its records tagged as it is.
    */
   stale: boolean;
+  /**
+   * The box the record is directly inside, as an index into `boxes`; -1 for one at the page's
+   * top. (For a box's own record, the box around that box.) Left out by hand-made SyncTeX.
+   */
+  in?: number;
+};
+/**
+ * A box TeX made, the paper's or a class file's: a line of text, a column, a page's frame, a
+ * sub- or superscript inside a line. Kept so that what is inside what is known: a line of text is
+ * not the smallest box around a word (a script has its own) nor the largest (a column holds
+ * lines), but the outermost horizontal box that has text set directly in it.
+ */
+export type SyncBox = {
+  page: number;
+  /** `(` a horizontal box, `[` a vertical one. A box whose record cannot be read counts as `[`. */
+  kind: '(' | '[';
+  /** PDF points from the page's top-left corner; `y` is the baseline. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  d: number;
+  /** The box this one is in, as an index into `boxes`; -1 at the page's top. */
+  up: number;
+  /** Text of the paper's own files was set directly in it (it holds an `x` record of them). */
+  text: boolean;
 };
 export type SyncTeX = {
   /** The paper's own files, as paths in the project. Class and package files are left out. */
   inputs: string[];
   records: SyncRecord[];
+  /** Every box, in the order of the file. Left out by hand-made SyncTeX. */
+  boxes?: SyncBox[];
 };
 
 /** Scaled points in a PDF point. */
@@ -46,11 +74,13 @@ export function parseSyncTeX(text: string, base = '/work/'): SyncTeX {
   const inputs: string[] = [];
   const tags = new Map<number, number>();
   const records: SyncRecord[] = [];
+  const boxes: SyncBox[] = [];
   let unit = 1;
   let offset = 0;
   let page = 0;
-  // The boxes open now: what is directly inside each, to tell at its close if it is mixed.
-  let open: { box: SyncRecord | null; kids: SyncRecord[] }[] = [];
+  // The boxes open now: what is directly inside each, to tell at its close if it is mixed, and
+  // where it is in `boxes`.
+  let open: { box: SyncRecord | null; kids: SyncRecord[]; at: number }[] = [];
   for (const line of text.split('\n')) {
     const c = line[0];
     if (c === 'I' && line.startsWith('Input:')) {
@@ -85,12 +115,30 @@ export function parseSyncTeX(text: string, base = '/work/'): SyncTeX {
       }
       const m = RECORD.exec(line);
       const file = m ? tags.get(Number(m[2])) : undefined;
+      const pt = (v?: string) => (Number(v ?? 0) * unit) / SP;
+      const up = open.at(-1)?.at ?? -1;
+      // Every box, whoever made it, to know what is inside what.
+      let at = -1;
+      if (c === '(' || c === '[') {
+        at = boxes.length;
+        boxes.push({
+          page,
+          kind: m ? c : '[',
+          x: m ? pt(m[4]) + offset : 0,
+          y: m ? pt(m[5]) + offset : 0,
+          w: pt(m?.[6]),
+          h: pt(m?.[7]),
+          d: pt(m?.[8]),
+          up,
+          text: false,
+        });
+      }
       if (!m || file === undefined) {
         // A box of a class file or the like: its inside is nobody's, but it still closes.
-        if (c === '(' || c === '[') open.push({ box: null, kids: [] });
+        if (at >= 0) open.push({ box: null, kids: [], at });
         continue;
       }
-      const pt = (v?: string) => (Number(v ?? 0) * unit) / SP;
+      if (c === 'x' && up >= 0) boxes[up].text = true;
       const record: SyncRecord = {
         page,
         file,
@@ -103,14 +151,15 @@ export function parseSyncTeX(text: string, base = '/work/'): SyncTeX {
         box: m[1] === '(',
         kind: m[1],
         stale: false,
+        in: up,
       };
       records.push(record);
-      if (c === '(') open.push({ box: record, kids: [] });
-      else if (c === '[') open.push({ box: null, kids: [] });
+      if (c === '(') open.push({ box: record, kids: [], at });
+      else if (c === '[') open.push({ box: null, kids: [], at });
       else open.at(-1)?.kids.push(record);
     }
   }
-  return { inputs, records };
+  return { inputs, records, boxes };
 }
 
 /**

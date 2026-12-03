@@ -19,6 +19,18 @@ export * from './spelling.ts';
 export * from './outline.ts';
 export * from './pdfword.ts';
 export * from './resolve.ts';
+export {
+  blockHash,
+  lineMap,
+  lineMapCounts,
+  type BlockLines,
+  type LineMap,
+  type LineMapItem,
+  type LineMapPage,
+  type LineMapPageBox,
+  type LineProof,
+  type MapLine,
+} from './linemap.ts';
 export * from './sentences.ts';
 export {
   MARKER_PREAMBLE,
