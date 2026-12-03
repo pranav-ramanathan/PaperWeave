@@ -456,7 +456,11 @@ export function learnLook(input: LookInput): PaperLook {
       if (!shaped[n - 1]) continue;
       const ls = lines.filter((l) => l.page === n && l.body && l.text.length > 20);
       if (ls.length < 8) continue;
-      const fit = ls.filter((l) => inCol(l, pdfCols) >= 0).length;
+      // An even page of a two-sided paper sits `evenShift` to the right of an odd one.
+      const dx = twoSided && n % 2 === 0 ? evenShift : 0;
+      const fit = ls.filter(
+        (l) => inCol({ ...l, x0: l.x0 - dx, x1: l.x1 - dx }, pdfCols) >= 0,
+      ).length;
       if (fit < 0.5 * ls.length) columnChanges.push(n);
     }
   if (columnChanges.length) reasons.add('columns-change');

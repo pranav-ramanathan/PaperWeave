@@ -209,12 +209,19 @@ export async function lookNext(pool: pg.Pool, store: BlobStore): Promise<boolean
           const rootFile = files.find((f) => f.path === job.root);
           const rootBytes = rootFile && (await store.get(rootFile.digest));
           if (!rootBytes) throw new Error('missing revision blob');
+          const rootText = decodeFile(rootBytes);
+          // A root file that is not text the editors can read has no headings or preamble to
+          // read either: such a paper gets no look.
+          if (!rootText.editable) {
+            await finish('skipped', null);
+            return true;
+          }
           const key = lookKey(
             job.image ?? '',
             job.compiler ?? job.revision_compiler ?? '',
             job.root,
             files,
-            decodeFile(rootBytes).text,
+            rootText.text,
           );
           // An earlier build of this paper with the same key: the same look.
           const hit = (
