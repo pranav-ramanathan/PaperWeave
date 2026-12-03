@@ -60,7 +60,23 @@ async function openPaper(page: Page, name: string, main: string) {
   await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
-  await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeAttached();
+  await settled(page, 'Quince.');
+}
+
+/** The file's text is in, the faces are loaded and no page is behind. */
+async function settled(page: Page, text: string) {
+  await expect(page.locator(GALLEY)).toContainText(text, { timeout: 30_000 });
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+}
+
+/** Turn a policy on with the switch, from the keyboard, the caret in the text. */
+async function switchTo(page: Page, policy: 'tex' | 'first-fit') {
+  if ((await page.locator(ROOT).getAttribute('data-breaker')) === policy) return;
+  if (!(await page.locator(GALLEY).evaluate((g) => g.contains(document.activeElement))))
+    await clickAfter(page, GALLEY, 'Part 1');
+  await page.keyboard.press(SWITCH);
+  await expect(page.locator(ROOT)).toHaveAttribute('data-breaker', policy);
 }
 
 type Shown = { text: string; left: number; top: number; right: number };
@@ -128,9 +144,7 @@ for (const policy of ['tex', 'first-fit'] as const) {
     await page.goto('/sign-in');
     await signIn(page, email);
     await openPaper(page, `Typing ${policy}`, article(3));
-    const url = page.url();
-    await page.goto(`${url}${url.includes('?') ? '&' : '?'}breaker=${policy}`);
-    await expect(page.locator(ROOT)).toHaveAttribute('data-breaker', policy);
+    await switchTo(page, policy);
 
     await clickAfter(page, GALLEY, 'Quince.');
     const typed = ` ${prose(97, 60)}`.slice(0, 300).padEnd(300, ' x');
@@ -166,8 +180,8 @@ for (const policy of ['tex', 'first-fit'] as const) {
     const left = (await linesOf(page, 'Quince'))!.lines.map((l) => l.text);
     await typingSaved(page);
     await page.reload();
-    await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeAttached();
-    await expect(page.locator(GALLEY)).toContainText(typed.slice(-20).trim());
+    await settled(page, typed.slice(-20).trim());
+    await expect(page.locator(ROOT)).toHaveAttribute('data-breaker', policy);
     const fresh = (await linesOf(page, 'Quince'))!.lines.map((l) => l.text);
     expect(left).toEqual(fresh);
     const whileTyping = typedLines.map((l) => l.text);
@@ -184,42 +198,48 @@ test('the switch changes the policy without a reload, and back', async ({ browse
   await signIn(page, email);
   await openPaper(page, 'Pages switch', article(3));
   const root = page.locator(ROOT);
-  // D1: TeX's own breaker by default.
-  await expect(root).toHaveAttribute('data-breaker', 'tex');
-  const tex = await allLines(page);
+  // First fit until gate G1 (policy.ts says why).
+  await expect(root).toHaveAttribute('data-breaker', 'first-fit');
+  const firstFit = await allLines(page);
   const url = page.url();
 
   await page.evaluate(() => ((window as unknown as { __here: boolean }).__here = true));
   await clickAfter(page, GALLEY, 'Quince.');
   const t0 = Date.now();
   await page.keyboard.press(SWITCH);
-  await expect(root).toHaveAttribute('data-breaker', 'first-fit');
+  await expect(root).toHaveAttribute('data-breaker', 'tex');
   const switchMs = Date.now() - t0;
-  await expect(page.getByText('Line breaking: first fit')).toBeVisible();
-  const firstFit = await allLines(page);
-  // Not reloaded: the page's own state is still there, and so is the URL.
+  await expect(page.getByText('Line breaking: TeX')).toBeVisible();
+  const tex = await allLines(page);
+  // Not reloaded: the page's own state is still there, and so is the address.
   expect(await page.evaluate(() => (window as unknown as { __here?: boolean }).__here)).toBe(true);
   expect(page.url()).toBe(url);
-  const c = compare(tex, firstFit);
-  console.log(`pages switch, tex against first-fit: ${JSON.stringify({ ...c, switchMs })}`);
+  const hyphens = await page.locator(`${GALLEY} .pg-hy`).count();
+  const c = compare(firstFit, tex);
+  console.log(
+    `pages switch, first-fit against tex: ${JSON.stringify({ ...c, hyphens, switchMs })}`,
+  );
   expect(c.differ).toBeGreaterThan(0);
   // The text is the same; only where its lines end is not.
-  expect(firstFit.map((p) => p.join(' ').replace(/\s+/g, ' '))).toEqual(
-    tex.map((p) => p.join(' ').replace(/\s+/g, ' ')),
+  expect(tex.map((p) => p.join(' ').replace(/\s+/g, ' '))).toEqual(
+    firstFit.map((p) => p.join(' ').replace(/\s+/g, ' ')),
   );
 
   // And back: exactly the lines there were.
   await page.keyboard.press(SWITCH);
+  await expect(root).toHaveAttribute('data-breaker', 'first-fit');
+  await expect(page.getByText('Line breaking: first fit')).toBeVisible();
+  expect(await allLines(page)).toEqual(firstFit);
+
+  // What the switch drew is what a page opened with TeX's breaker draws.
+  await page.goto(`${url}${url.includes('?') ? '&' : '?'}breaker=tex`);
+  await settled(page, 'Quince.');
   await expect(root).toHaveAttribute('data-breaker', 'tex');
   expect(await allLines(page)).toEqual(tex);
-
-  // What the switch drew is what a page opened with first fit draws.
-  await page.goto(`${url}${url.includes('?') ? '&' : '?'}breaker=first-fit`);
-  await expect(page.locator(ROOT)).toHaveAttribute('data-breaker', 'first-fit');
-  expect(await allLines(page)).toEqual(firstFit);
   // Remembered in this browser.
   await page.goto(url);
-  await expect(page.locator(ROOT)).toHaveAttribute('data-breaker', 'first-fit');
+  await settled(page, 'Quince.');
+  await expect(root).toHaveAttribute('data-breaker', 'tex');
 });
 
 /** Event Timing: each keydown's duration from the press to the next paint (16 ms and more). */
@@ -283,13 +303,10 @@ test('key to painted character, typing mid-paper: within the budget with either 
   await observeKeys(page);
   const rows: Record<string, Awaited<ReturnType<typeof typeTimed>>> = {};
   for (const [policy, nth] of [
-    ['tex', 65],
-    ['first-fit', 70],
+    ['first-fit', 65],
+    ['tex', 70],
   ] as const) {
-    if ((await page.locator(ROOT).getAttribute('data-breaker')) !== policy) {
-      await page.keyboard.press(SWITCH);
-      await expect(page.locator(ROOT)).toHaveAttribute('data-breaker', policy);
-    }
+    await switchTo(page, policy);
     // Mid-paper: a paragraph half way down.
     const para = page.locator(`${GALLEY} p`).nth(nth);
     await para.scrollIntoViewIfNeeded();
