@@ -177,7 +177,15 @@ export type BlockRect = {
 export type Item =
   | { kind: 'box'; width: number; text?: string; from?: number; to?: number }
   | { kind: 'glue'; width: number; stretch: number; shrink: number }
-  | { kind: 'penalty'; width: number; penalty: number; flagged: boolean };
+  | {
+      kind: 'penalty';
+      width: number;
+      penalty: number;
+      flagged: boolean;
+      /** A hyphenation point found by the patterns. TeX tries these only from its second pass,
+       * after a first pass without them; a hyphen the author typed is tried in both. */
+      auto?: boolean;
+    };
 
 /** Penalty value that forbids a break (TeX's infinity) and that forces one. */
 export const INF_PENALTY = 10000;
