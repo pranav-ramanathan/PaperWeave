@@ -2,7 +2,7 @@
 
 import type { Proposal } from '@paperweave/server';
 import { diffWords } from '@paperweave/server/textdiff';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { whenMarked } from '../../../../../lib/builds';
 import { MOST_AT_ONCE, plain } from '../../../../../lib/proposals';
 import {
@@ -216,8 +216,10 @@ export default function Proposals(props: {
   const [moved, setMoved] = useState(0);
   const section = useRef<HTMLElement>(null);
   const wasRevising = useRef<string | null>(null);
-  // "Change the proposal" is replaced by its form, and comes back when the form closes.
-  useEffect(() => {
+  // "Change the proposal" is replaced by its form, and comes back when the form closes. These
+  // focus moves are layout effects, as in Threads: in the same commit as what had the keyboard
+  // going, so that the keyboard is never left on the page's body for a key press to be lost in.
+  useLayoutEffect(() => {
     const before = wasRevising.current;
     wasRevising.current = revising;
     if (!revising && before && document.activeElement === document.body)
@@ -226,13 +228,13 @@ export default function Proposals(props: {
       )?.focus();
   }, [revising]);
   // A proposal that was decided has moved to the other list, and the button the keyboard was on with it.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (moved && document.activeElement === document.body) heading.current?.focus();
   }, [moved]);
   const bulk = useRef(false);
   const [accepting, setAccepting] = useState(false);
   // The form for a new proposal takes the button's place, and the button comes back when it closes.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (wasStarting.current && !starting) opener.current?.focus();
     wasStarting.current = !!starting;
   }, [starting]);

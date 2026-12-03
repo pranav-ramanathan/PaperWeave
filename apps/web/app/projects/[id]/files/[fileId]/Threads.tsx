@@ -1,7 +1,7 @@
 'use client';
 
 import type { Thread } from '@paperweave/server';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { whenMarked } from '../../../../../lib/builds';
 import {
   CardKindMark,
@@ -11,6 +11,7 @@ import {
   cardForm,
   Person,
   quoteClass,
+  scrollIntoViewWhenDrawn,
   shortName,
   useReviewCount,
   useReviewFocus,
@@ -180,7 +181,10 @@ export default function Threads(props: {
   });
   // Change and Delete are replaced by what they open. The keyboard goes to the question, and
   // back to the button when the form or the question closes (or to the heading, if the comment is gone).
-  useEffect(() => {
+  // Each of these focus moves is a layout effect: it runs in the commit that took away what had
+  // the keyboard, so no key press (or screen reader) ever finds the keyboard on the page's body.
+  // As a passive effect it ran a task or more later, and a key pressed in between was lost.
+  useLayoutEffect(() => {
     const before = was.current;
     was.current = { editing: editing?.comment ?? null, removing };
     const go = (selector: string) =>
@@ -192,11 +196,11 @@ export default function Threads(props: {
       go(`[data-change="${before.editing}"]`);
   }, [editing, removing]);
   // A thread that was decided has moved to the other list, and the button the keyboard was on with it.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (moved && document.activeElement === document.body) heading.current?.focus();
   }, [moved]);
   // The form for a new thread takes the button's place, and the button comes back when it closes.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (wasStarting.current && !starting) opener.current?.focus();
     wasStarting.current = !!starting;
   }, [starting]);
@@ -268,7 +272,12 @@ export default function Threads(props: {
   };
 
   // Once the threads are read: the one the address names is opened (if resolved), scrolled
-  // into view and marked, or the person is told it is gone. Done once.
+  // into view and marked, or the person is told it is gone. Done once. The scroll waits until the
+  // card is drawn: the drawer may be closed when the list arrives (a click on Review while the
+  // page comes to life closes the drawer the page had just put back), and a card scrolled to
+  // while it has no box stays where it is.
+  const stopScrolling = useRef(() => {});
+  useEffect(() => () => stopScrolling.current(), []);
   useEffect(() => {
     if (!named || !threads || found.current) return;
     const t = threads.find((x) => x.id === named);
@@ -278,7 +287,8 @@ export default function Threads(props: {
     } else if (t.status === 'resolved' && !resolvedOpen) setResolvedOpen(true);
     else {
       found.current = true;
-      document.getElementById(`thread-${named}`)?.scrollIntoView({ block: 'center' });
+      const card = document.getElementById(`thread-${named}`);
+      if (card) stopScrolling.current = scrollIntoViewWhenDrawn(card, { block: 'center' });
     }
   }, [named, threads, resolvedOpen]);
 
@@ -304,7 +314,7 @@ export default function Threads(props: {
     // Given back once the form has gone and the Reply button is drawn again (an effect below).
     if (inForm) giveBack.current = id;
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     const id = giveBack.current;
     if (id === null || replying.includes(id) || drafts.includes(id)) return;
     giveBack.current = null;
