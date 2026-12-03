@@ -37,13 +37,13 @@ afterEach(() => {
 });
 
 test('without the Pages switch there is no such route', async () => {
-  vi.stubEnv('PAPERWEAVE_PAGES', undefined);
+  vi.stubEnv('PAGES', undefined);
   expect((await get('b')).status).toBe(404);
   expect(state.asked).toEqual([]);
 });
 
 test('only a member of the paper is given the map; anyone else is asked to sign in or told no', async () => {
-  vi.stubEnv('PAPERWEAVE_PAGES', '1');
+  vi.stubEnv('PAGES', '1');
   const ok = await get('b');
   expect(ok.status).toBe(200);
   expect(ok.headers.get('content-type')).toBe('application/json');
@@ -63,7 +63,7 @@ test('only a member of the paper is given the map; anyone else is asked to sign 
 });
 
 test('a map still being made, and a build without one', async () => {
-  vi.stubEnv('PAPERWEAVE_PAGES', '1');
+  vi.stubEnv('PAGES', '1');
   const pending = await get('pending');
   expect(pending.status).toBe(202);
   expect(await pending.json()).toEqual({ pending: true });

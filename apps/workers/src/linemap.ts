@@ -3,7 +3,7 @@
 // revision's source files, runs lineMap() of @paperweave/latex, and stores the map gzipped
 // beside the build. No second build: the map needs nothing TeX has not already written down.
 //
-// Behind PAPERWEAVE_PAGES=1, like everything of Pages on the server.
+// Behind PAGES=1, like everything of Pages on the server.
 import { gunzipSync, gzipSync } from 'node:zlib';
 import {
   decodeFile,
@@ -13,7 +13,7 @@ import {
   parseSyncTeX,
   texText,
 } from '@paperweave/latex';
-import { type BlobStore, type Db, TEXT_FILE, transaction } from '@paperweave/server';
+import { type BlobStore, type Db, pagesEnabled, TEXT_FILE, transaction } from '@paperweave/server';
 import type pg from 'pg';
 
 /** The text of every page of a PDF, as pdf.js reads it. */
@@ -86,7 +86,7 @@ async function mapBuild(db: Db, store: BlobStore, job: Record<string, string>) {
  * there was one to do. Runs when nothing else waits, as the edit map does.
  */
 export async function lineMapNext(pool: pg.Pool, store: BlobStore): Promise<boolean> {
-  if (process.env.PAPERWEAVE_PAGES !== '1') return false;
+  if (!pagesEnabled()) return false;
   try {
     return await transaction(
       pool,

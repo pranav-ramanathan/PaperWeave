@@ -37,6 +37,7 @@ export * from './limits.ts';
 export * from './presence.ts';
 export * from './download.ts';
 export * from './uploads.ts';
+export * from './pages-switch.ts';
 export * from './versions.ts';
 export {
   compareAcross,

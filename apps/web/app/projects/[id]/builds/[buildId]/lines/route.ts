@@ -1,16 +1,15 @@
 // Pages: the line map of a build, the lines TeX made of each prose block (DESIGN 4.5), as JSON.
 // 200 with the map; 202 while the worker is still making it; 404 when there is none, or the
-// build is not of a paper the person is on. Behind PAPERWEAVE_PAGES=1, the same switch as the
+// build is not of a paper the person is on. Behind PAGES=1, the same switch as the
 // worker that makes the maps.
-import { AppError, buildLines } from '@paperweave/server';
+import { AppError, buildLines, pagesEnabled } from '@paperweave/server';
 import { askedForEachTime, blobs, currentUser, db } from '../../../../../../lib/server';
 
 type Params = { params: Promise<{ id: string; buildId: string }> };
-const enabled = () => process.env.PAPERWEAVE_PAGES === '1';
 const NONE = 'This build has no line map.';
 
 export async function GET(request: Request, { params }: Params) {
-  if (!enabled()) return new Response('Not found', { status: 404 });
+  if (!pagesEnabled()) return new Response('Not found', { status: 404 });
   const user = await currentUser();
   if (!user) return Response.json({ error: 'Sign in first.' }, { status: 401 });
   const { id, buildId } = await params;

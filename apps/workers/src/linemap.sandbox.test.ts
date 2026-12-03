@@ -197,12 +197,12 @@ test.skipIf(sandbox)('a build gets its line map within the time of the design', 
       ).rows[0];
     expect((await state()).status).toBe('succeeded');
 
-    vi.stubEnv('PAPERWEAVE_PAGES', undefined);
+    vi.stubEnv('PAGES', undefined);
     expect(await lineMapNext(t.pool, store)).toBe(false);
     expect(await buildLines(t.pool, store, owner.id, project.id, id)).toEqual({
       state: 'pending',
     });
-    vi.stubEnv('PAPERWEAVE_PAGES', '1');
+    vi.stubEnv('PAGES', '1');
     const start = performance.now();
     expect(await lineMapNext(t.pool, store)).toBe(true);
     const ms = performance.now() - start;
