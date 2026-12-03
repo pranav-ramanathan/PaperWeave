@@ -97,14 +97,26 @@ const linesOf = (page: Page, marker: string) =>
       const spans = [...p.querySelectorAll<HTMLElement>('[data-line]')];
       const focus = document.getSelection()?.focusNode ?? null;
       const at = spans.findIndex((s) => focus && s.contains(focus));
+      // A line as it is seen: its text without the spaces it ends in (which the element of a line
+      // in a block split between pages holds, and another line's does not), and that text's box.
       const lines = spans.map((s) => {
-        const b = s.getBoundingClientRect();
-        return {
-          text: s.textContent!,
-          left: b.left - o.left,
-          top: b.top - o.top,
-          right: b.right - o.left,
-        };
+        const text = s.textContent!.trimEnd();
+        const nodes: Text[] = [];
+        const walk = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) nodes.push(n as Text);
+        const range = document.createRange();
+        if (!nodes.length) return { text, left: 0, top: 0, right: 0 };
+        range.setStart(nodes[0], 0);
+        let left = text.length;
+        for (const n of nodes) {
+          if (left <= n.data.length) {
+            range.setEnd(n, left);
+            break;
+          }
+          left -= n.data.length;
+        }
+        const b = range.getBoundingClientRect();
+        return { text, left: b.left - o.left, top: b.top - o.top, right: b.right - o.left };
       });
       return { lines, caret: at < 0 ? spans.length - 1 : at };
     },
@@ -177,6 +189,13 @@ for (const policy of ['tex', 'first-fit'] as const) {
 
     // The caret leaves: the paragraph is broken whole, as a fresh layout breaks the same text.
     await clickAfter(page, GALLEY, 'Part 1');
+    // The editor hears of the click's caret from the browser a moment later; then a frame.
+    await page.waitForFunction(
+      () => !!document.getSelection()?.focusNode?.parentElement?.closest('h2'),
+    );
+    await page.evaluate(
+      () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+    );
     const left = (await linesOf(page, 'Quince'))!.lines.map((l) => l.text);
     await typingSaved(page);
     await page.reload();
