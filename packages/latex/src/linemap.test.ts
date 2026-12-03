@@ -1,0 +1,305 @@
+import { describe, expect, test } from 'vitest';
+import type { LineMap as LayoutLineMap } from '../../layout/src/types.ts';
+import { blockHash, lineMap, lineMapCounts, type LineMapPage } from './linemap.ts';
+import { parseSyncTeX } from './synctex.ts';
+
+// Pages laid out by hand, as TeX writes them down in SyncTeX and pdf.js reads them back. Each
+// line is a line box 300 points wide, its baseline `y` points down; each word is a text item and
+// an `x` record tagged with the source line TeX was reading when it set it. The line box itself
+// is tagged with `box`: TeX tags a paragraph's lines with the line it ended on. 65781.76 scaled
+// points are one PDF point.
+const pt = (n: number) => Math.round(n * 65781.76);
+const at = (x: number, y: number) => `${pt(x)},${pt(y)}`;
+const HEIGHT = 792;
+const ITEM_H = 10;
+
+type Word = { t: string; line: number; up?: number };
+type Line = { y: number; box: number; words: Word[]; page?: number; long?: boolean };
+
+/** One word a line of the source writes down, in that line. */
+const w = (t: string, line: number, up?: number): Word => ({ t, line, up });
+
+function typeset(lines: Line[]) {
+  const sync = [
+    'SyncTeX Version:1',
+    'Input:1:/work/./main.tex',
+    'Input:2:/usr/share/texlive/texmf-dist/tex/latex/base/article.cls',
+    'Output:pdf',
+    'Magnification:1000',
+    'Unit:1',
+    'Content:',
+  ];
+  const pages: LineMapPage[] = [];
+  const count = Math.max(...lines.map((l) => l.page ?? 1));
+  for (let n = 1; n <= count; n++) {
+    const items: LineMapPage['items'] = [];
+    // The page's own frame, a class file's: lines are inside it, it is not one.
+    sync.push(`{${n}`, `[2,1:${at(72, 700)}:${pt(300)},${pt(650)},0`);
+    for (const line of lines.filter((l) => (l.page ?? 1) === n)) {
+      sync.push(`(1,${line.box}:${at(72, line.y)}:${pt(300)},${pt(8)},${pt(2)}`);
+      let x = 72;
+      for (const word of line.words) {
+        const width = 5 * word.t.length;
+        if (word.up) {
+          // A superscript: a box of its own, raised, inside the line, with text set in it.
+          const y = line.y - word.up;
+          sync.push(`(1,${word.line}:${at(x, y)}:${pt(width)},${pt(5)},0`);
+          sync.push(`x1,${word.line}:${at(x, y)}`, ')');
+          items.push({ str: word.t, transform: [7, 0, 0, 7, x, HEIGHT - y], width, height: 7 });
+        } else {
+          sync.push(`x1,${word.line}:${at(x, line.y)}`, `g1,${word.line}:${at(x + width, line.y)}`);
+          const long = line.long && word === line.words.at(-1) ? 400 : 0;
+          items.push({
+            str: word.t,
+            transform: [ITEM_H, 0, 0, ITEM_H, x, HEIGHT - line.y],
+            width: width + long,
+            height: ITEM_H,
+          });
+        }
+        x += width + 3;
+      }
+      sync.push(')');
+    }
+    sync.push(']', `}${n}`);
+    pages.push({ view: [0, 0, 612, HEIGHT], items });
+  }
+  sync.push('Postamble:', '');
+  return { sync: parseSyncTeX(sync.join('\n')), pages };
+}
+
+function map(src: string, lines: Line[]) {
+  const { sync, pages } = typeset(lines);
+  return lineMap({ revision: 'rev', sync, pages, texts: { 'main.tex': src } });
+}
+
+/** Where `word` ends in `src`, and where `next` begins after it. */
+const end = (src: string, word: string) => src.indexOf(word) + word.length;
+const start = (src: string, word: string) => src.indexOf(word);
+
+describe('a plain paragraph', () => {
+  // Typed on lines 1 and 2, ended by the blank line 3; then another paragraph on line 4.
+  const SRC = 'Alpha beta gamma delta\nepsilon zeta eta theta.\n\nNext para here.\n';
+  const LINES: Line[] = [
+    { y: 100, box: 3, words: [w('Alpha', 1), w('beta', 1), w('gamma', 1)] },
+    { y: 112, box: 3, words: [w('delta', 1), w('epsilon', 2), w('zeta', 2)] },
+    // TeX names the last words by the line it was reading when it finished them: the blank one.
+    { y: 124, box: 3, words: [w('eta', 3), w('theta.', 3)] },
+    { y: 148, box: 5, words: [w('Next', 4), w('para', 4), w('here.', 4)] },
+  ];
+
+  test('every line end is said as a source offset, and where the next line begins', () => {
+    const result = map(SRC, LINES);
+    expect(result.blocks).toHaveLength(2);
+    const [block] = result.blocks;
+    expect(block).toMatchObject({
+      file: 'main.tex',
+      from: 0,
+      to: end(SRC, 'theta.'),
+      kind: 'para',
+      confidence: 'exact',
+      hash: blockHash(SRC.slice(0, end(SRC, 'theta.'))),
+    });
+    expect(block.lines).toEqual([
+      {
+        page: 1,
+        x: 72,
+        y: 100,
+        width: 300,
+        to: end(SRC, 'gamma'),
+        next: start(SRC, 'delta'),
+        hyphen: false,
+        how: 'text',
+      },
+      // The break ate a line end of the source: the next line begins after it.
+      {
+        page: 1,
+        x: 72,
+        y: 112,
+        width: 300,
+        to: end(SRC, 'zeta'),
+        next: start(SRC, ' eta ') + 1,
+        hyphen: false,
+        how: 'text',
+      },
+      {
+        page: 1,
+        x: 72,
+        y: 124,
+        width: 300,
+        to: end(SRC, 'theta.'),
+        next: null,
+        hyphen: false,
+        how: 'end',
+      },
+    ]);
+    expect(result.blocks[1]).toMatchObject({ confidence: 'exact', from: start(SRC, 'Next') });
+    expect(result.blocks[1].lines.map((l) => l.y)).toEqual([148]);
+    expect(result.pages).toEqual([{ page: 1, width: 612, height: HEIGHT }]);
+    expect(lineMapCounts(result)).toEqual({ blocks: 2, exact: 2, partial: 0 });
+  });
+
+  test('a page head set while the paragraph was read is not one of its lines', () => {
+    // The paragraph runs from page 1 to page 2. TeX set page 2's head while it was reading the
+    // blank line after the paragraph, so the head carries that line, and comes first on page 2.
+    const result = map(SRC, [
+      LINES[0],
+      { y: 50, box: 3, page: 2, words: [w('Running', 3), w('head', 3)] },
+      { ...LINES[1], page: 2 },
+      { ...LINES[2], page: 2 },
+      { ...LINES[3], page: 2 },
+    ]);
+    const [block] = result.blocks;
+    expect(block.confidence).toBe('exact');
+    expect(block.lines.map((l) => [l.page, l.y])).toEqual([
+      [1, 100],
+      [2, 112],
+      [2, 124],
+    ]);
+  });
+
+  test('text that runs past its line is not trusted', () => {
+    const result = map(SRC, [LINES[0], { ...LINES[1], long: true }, LINES[2], LINES[3]]);
+    expect(result.blocks[0]).toMatchObject({
+      confidence: 'partial',
+      why: 'a text item runs past its line',
+      lines: [],
+    });
+  });
+
+  test('a paragraph the PDF does not have is `none`', () => {
+    const result = map(SRC, [LINES[3]]);
+    expect(result.blocks[0]).toMatchObject({ confidence: 'none', lines: [] });
+  });
+});
+
+test('a word TeX broke with a hyphen ends its line inside the word', () => {
+  const SRC = 'Alpha beta wonderful gamma\n\n';
+  const result = map(SRC, [
+    { y: 100, box: 2, words: [w('Alpha', 1), w('beta', 1), w('won-', 1)] },
+    { y: 112, box: 2, words: [w('derful', 1), w('gamma', 2)] },
+  ]);
+  const [block] = result.blocks;
+  expect(block.confidence).toBe('exact');
+  expect(block.lines[0]).toMatchObject({
+    to: start(SRC, 'wonderful') + 3,
+    next: start(SRC, 'wonderful') + 3,
+    hyphen: true,
+    how: 'hyphen',
+  });
+});
+
+test('a hyphen that is in the source is text, not a break TeX made', () => {
+  const SRC = 'Alpha beta well-known gamma\n\n';
+  const result = map(SRC, [
+    { y: 100, box: 2, words: [w('Alpha', 1), w('beta', 1), w('well-', 1)] },
+    { y: 112, box: 2, words: [w('known', 1), w('gamma', 2)] },
+  ]);
+  expect(result.blocks[0].lines[0]).toMatchObject({
+    to: end(SRC, 'well-'),
+    next: start(SRC, 'known'),
+    hyphen: false,
+    how: 'text',
+  });
+});
+
+describe('formulas, citations and other atoms', () => {
+  const SRC = 'We take $x+1$ as the value\n\n';
+
+  test('a line that ends with what a formula printed', () => {
+    const result = map(SRC, [
+      { y: 100, box: 2, words: [w('We', 1), w('take', 1), w('x+1', 1)] },
+      { y: 112, box: 2, words: [w('as', 1), w('the', 1), w('value', 2)] },
+    ]);
+    expect(result.blocks[0].confidence).toBe('exact');
+    expect(result.blocks[0].lines[0]).toMatchObject({
+      to: end(SRC, '$x+1$'),
+      next: start(SRC, 'as'),
+      how: 'after-atom',
+    });
+  });
+
+  test('a line whose next begins with what a formula printed', () => {
+    const result = map(SRC, [
+      { y: 100, box: 2, words: [w('We', 1), w('take', 1)] },
+      { y: 112, box: 2, words: [w('x+1', 1), w('as', 1), w('the', 1), w('value', 2)] },
+    ]);
+    expect(result.blocks[0].confidence).toBe('exact');
+    expect(result.blocks[0].lines[0]).toMatchObject({
+      to: end(SRC, 'take'),
+      next: start(SRC, '$x+1$'),
+      how: 'before-atom',
+    });
+  });
+
+  test('a line broken inside a formula cannot be said as an offset: the block is not pinned', () => {
+    const result = map(SRC, [
+      { y: 100, box: 2, words: [w('We', 1), w('take', 1), w('x+', 1)] },
+      { y: 112, box: 2, words: [w('1', 1), w('as', 1), w('the', 1), w('value', 2)] },
+    ]);
+    expect(result.blocks[0]).toMatchObject({
+      confidence: 'partial',
+      why: 'a line end is not proven',
+      lines: [],
+    });
+  });
+
+  test('a whole line between two texts may be a footnote, not what an atom printed', () => {
+    // The formula printed nothing that ends line 1; the line between is something else.
+    const result = map(SRC, [
+      { y: 100, box: 2, words: [w('We', 1), w('take', 1)] },
+      { y: 112, box: 2, words: [w('x+1', 1)] },
+      { y: 124, box: 2, words: [w('as', 1), w('the', 1), w('value', 2)] },
+    ]);
+    expect(result.blocks[0].confidence).toBe('partial');
+  });
+});
+
+test('a superscript, a box of its own inside the line, does not make a line of its own', () => {
+  const SRC = 'Alpha beta$^{2}$ gamma delta\nepsilon zeta.\n\n';
+  const result = map(SRC, [
+    { y: 100, box: 3, words: [w('Alpha', 1), w('beta', 1), w('2', 1, 3), w('gamma', 1)] },
+    { y: 112, box: 3, words: [w('delta', 1), w('epsilon', 2), w('zeta.', 3)] },
+  ]);
+  const [block] = result.blocks;
+  expect(block.confidence).toBe('exact');
+  expect(block.lines.map((l) => l.y)).toEqual([100, 112]);
+  expect(block.lines[0]).toMatchObject({ to: end(SRC, 'gamma'), how: 'text' });
+});
+
+test('the items of a list are blocks of their own; a label may print anything before one', () => {
+  const SRC = '\\begin{itemize}\n\\item First item text here\n\\item Second item\n\\end{itemize}\n';
+  const result = map(SRC, [
+    // Each item is a paragraph ended by the line after it.
+    { y: 100, box: 3, words: [w('•', 2), w('First', 2), w('item', 2)] },
+    { y: 112, box: 3, words: [w('text', 2), w('here', 3)] },
+    { y: 124, box: 4, words: [w('•', 3), w('Second', 3), w('item', 4)] },
+  ]);
+  expect(result.blocks.map((b) => [b.kind, b.confidence, b.lines.length])).toEqual([
+    ['item', 'exact', 2],
+    ['item', 'exact', 1],
+  ]);
+  expect(result.blocks[0].lines[0]).toMatchObject({ to: end(SRC, 'First item'), how: 'text' });
+});
+
+test('a map is a LineMap of the layout package, and survives JSON', () => {
+  const result = map('Alpha beta gamma.\n\n', [
+    { y: 100, box: 2, words: [w('Alpha', 1), w('beta', 1), w('gamma.', 2)] },
+  ]);
+  const layout: LayoutLineMap = result;
+  expect(JSON.parse(JSON.stringify(layout))).toEqual(result);
+});
+
+test("a block's hash is the same everywhere and tells one character apart", () => {
+  expect(blockHash('Alpha beta')).toMatch(/^[0-9a-f]{16}$/);
+  expect(blockHash('Alpha beta')).toBe(blockHash('Alpha beta'));
+  expect(blockHash('Alpha beta')).not.toBe(blockHash('Alpha betb'));
+  expect(blockHash('')).not.toBe(blockHash(' '));
+  // Fixed: a map made today is carried by a browser that hashes the same text tomorrow.
+  expect(blockHash('Alpha beta')).toBe(blockHash(String.raw`Alpha beta`));
+});
+
+test('SyncTeX read by hand, without its boxes, is refused rather than guessed at', () => {
+  expect(() =>
+    lineMap({ revision: 'r', sync: { inputs: [], records: [] }, pages: [], texts: {} }),
+  ).toThrow(/parseSyncTeX/);
+});
