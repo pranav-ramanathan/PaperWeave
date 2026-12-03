@@ -28,7 +28,11 @@
       "sourceBetween": "",
       "sourceAfter": "ing such models by predicting future representations from ob",
       "pdfLine": "tive architectures (JEPAs) provide a framework for learn-",
-      "pdfNext": "ing such models by predicting future representations from"
+      "pdfNext": "ing such models by predicting future representations from",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:2",
@@ -49,7 +53,11 @@
       "sourceBetween": "",
       "sourceAfter": "ganizes latent representations into two subspaces capturing ",
       "pdfLine": "We introduce LiND-JEPA, a latent world model that or-",
-      "pdfNext": "ganizes latent representations into two subspaces captur-"
+      "pdfNext": "ganizes latent representations into two subspaces captur-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:3",
@@ -70,7 +78,11 @@
       "sourceBetween": "",
       "sourceAfter": "ing complementary linear and nonlinear dynamics, with detail",
       "pdfLine": "ganizes latent representations into two subspaces captur-",
-      "pdfNext": "ing complementary linear and nonlinear dynamics, with de-"
+      "pdfNext": "ing complementary linear and nonlinear dynamics, with de-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:4",
@@ -91,7 +103,11 @@
       "sourceBetween": "",
       "sourceAfter": "strate higher average planning success than the evaluated ba",
       "pdfLine": "iments on four image-goal control environments demon-",
-      "pdfNext": "strate higher average planning success than the evaluated"
+      "pdfNext": "strate higher average planning success than the evaluated",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:5",
@@ -112,7 +128,11 @@
       "sourceBetween": "",
       "sourceAfter": "tents~\\cite{assran2023ijepa,bardes2024vjepa}. For action-con",
       "pdfLine": "tures learn representations by predicting the target la-",
-      "pdfNext": "tents [1, 5]. For action-conditioned world modeling, an"
+      "pdfNext": "tents [1, 5]. For action-conditioned world modeling, an",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:6",
@@ -133,7 +153,11 @@
       "sourceBetween": "",
       "sourceAfter": "ent physical distances receive similar latent⏎goal distances",
       "pdfLine": "rated. In these regions with saturation, states at differ-",
-      "pdfNext": "ent physical distances receive similar latent goal distances,"
+      "pdfNext": "ent physical distances receive similar latent goal distances,",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:7",
@@ -154,7 +178,11 @@
       "sourceBetween": "",
       "sourceAfter": "tion and incomplete optimization.⏎Theorem~1 specializes this",
       "pdfLine": "tion fit in J and may reflect both representation regulariza-",
-      "pdfNext": "tion and incomplete optimization. Theorem 1 specializes"
+      "pdfNext": "tion and incomplete optimization. Theorem 1 specializes",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:8",
@@ -175,7 +203,11 @@
       "sourceBetween": "",
       "sourceAfter": "monly used solver of cross-entropy method (CEM)~\\cite{rubins",
       "pdfLine": "spaces. For this optimization problem, we take the com-",
-      "pdfNext": "monly used solver of cross-entropy method (CEM) [30]."
+      "pdfNext": "monly used solver of cross-entropy method (CEM) [30].",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:9",
@@ -196,7 +228,11 @@
       "sourceBetween": "",
       "sourceAfter": "tails presented as follows. \\cref{fig:framework} illustrates",
       "pdfLine": "ing complementary linear and nonlinear dynamics, with de-",
-      "pdfNext": "tails presented as follows. Fig. 1 illustrates the architecture."
+      "pdfNext": "tails presented as follows. Fig. 1 illustrates the architecture.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:10",
@@ -217,7 +253,11 @@
       "sourceBetween": "",
       "sourceAfter": "ing both branches to capture the temporal evolution within t",
       "pdfLine": "get latent representation at the next time step, encourag-",
-      "pdfNext": "ing both branches to capture the temporal evolution within"
+      "pdfNext": "ing both branches to capture the temporal evolution within",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:11",
@@ -238,7 +278,11 @@
       "sourceBetween": "",
       "sourceAfter": "sentations in both subspaces, we complement this loss with s",
       "pdfLine": "their respective subspaces. To maintain informative repre-",
-      "pdfNext": "sentations in both subspaces, we complement this loss with"
+      "pdfNext": "sentations in both subspaces, we complement this loss with",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:12",
@@ -259,7 +303,11 @@
       "sourceBetween": "",
       "sourceAfter": "old of standard deviation and set to 1,⏎and $\\epsilon = 10^{",
       "pdfLine": "where [·] applies max(·, 0) element-wisely, γ is the thresh-",
-      "pdfNext": "old of standard deviation and set to 1, and ϵ = 10−4 is for"
+      "pdfNext": "old of standard deviation and set to 1, and ϵ = 10−4 is for",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:13",
@@ -280,7 +328,11 @@
       "sourceBetween": "",
       "sourceAfter": "vides a more informative measure of goal proximity, as evalu",
       "pdfLine": "observation suggests that our learned representation pro-",
-      "pdfNext": "vides a more informative measure of goal proximity, as"
+      "pdfNext": "vides a more informative measure of goal proximity, as",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:14",
@@ -301,7 +353,11 @@
       "sourceBetween": "",
       "sourceAfter": "tion fit in $\\mathcal J_q$ and may reflect both representati",
       "pdfLine": "sures empirical prediction excess relative to the best predic-",
-      "pdfNext": "tion fit in J and may reflect both representation regulariza-"
+      "pdfNext": "tion fit in J and may reflect both representation regulariza-",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:15",
@@ -322,7 +378,11 @@
       "sourceBetween": "",
       "sourceAfter": "els, which is consistent with the accumulation of open-loop ",
       "pdfLine": "The correlation decreases with H for all four mod-",
-      "pdfNext": "els, which is consistent with the accumulation of open-loop"
+      "pdfNext": "els, which is consistent with the accumulation of open-loop",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:16",
@@ -343,7 +403,11 @@
       "sourceBetween": "",
       "sourceAfter": "linear coordinates. This improves the short-range success ra",
       "pdfLine": "LinReg to the linear coordinates and SIGReg to the non-",
-      "pdfNext": "linear coordinates. This improves the short-range success"
+      "pdfNext": "linear coordinates. This improves the short-range success",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:17",
@@ -364,7 +428,11 @@
       "sourceBetween": " ",
       "sourceAfter": "provides representations for a compact controller, and the D",
       "pdfLine": "The world model proposed by Ha and Schmidhuber [11]",
-      "pdfNext": "provides representations for a compact controller, and the"
+      "pdfNext": "provides representations for a compact controller, and the",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:18",
@@ -385,7 +453,11 @@
       "sourceBetween": " ",
       "sourceAfter": "yields an encoder--predictor pair in $\\mathcal J_u$.⏎Each co",
       "pdfLine": "any nonlinear-coordinate predictor at the same encoder g",
-      "pdfNext": "yields an encoder–predictor pair in J . Each component"
+      "pdfNext": "yields an encoder–predictor pair in J . Each component",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:19",
@@ -406,7 +478,11 @@
       "sourceBetween": " ",
       "sourceAfter": "to real-world robotic tasks and more diverse visual conditio",
       "pdfLine": "Future work will examine the generalization of LiND-JEPA",
-      "pdfNext": "to real-world robotic tasks and more diverse visual condi-"
+      "pdfNext": "to real-world robotic tasks and more diverse visual condi-",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:20",
@@ -427,7 +503,11 @@
       "sourceBetween": " ",
       "sourceAfter": "and $\\lambda_{\\rm corr}=0.01$, respectively.⏎For planning, w",
       "pdfLine": "variance and correlation losses are weighted by λ = 0.10",
-      "pdfNext": "and λ = 0.01, respectively. For planning, we take the"
+      "pdfNext": "and λ = 0.01, respectively. For planning, we take the",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:21",
@@ -448,7 +528,11 @@
       "sourceBetween": " ",
       "sourceAfter": "selected sequences.⏎Assume that there are prescribed loss le",
       "pdfLine": "Simultaneous realizability. Let I ⊆ {1, . . . , N } contain k",
-      "pdfNext": "selected sequences. Assume that there are prescribed loss"
+      "pdfNext": "selected sequences. Assume that there are prescribed loss",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:22",
@@ -469,7 +553,11 @@
       "sourceBetween": "⏎",
       "sourceAfter": "predicts an increment from recent latent states and actions.",
       "pdfLine": "For the nonlinear subspace, a causal Transformer r(·)",
-      "pdfNext": "predicts an increment from recent latent states and actions."
+      "pdfNext": "predicts an increment from recent latent states and actions.",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:23",
@@ -490,7 +578,11 @@
       "sourceBetween": " ",
       "sourceAfter": "denote the difference between⏎the losses of the same model $",
       "pdfLine": "b ′ (e)]. Let D (e) = ℓ(e; X ′ ) − ℓ(e; X ) R (e) = E ′ [R",
-      "pdfNext": "denote the difference between the losses of the same model"
+      "pdfNext": "denote the difference between the losses of the same model",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:24",
@@ -511,7 +603,11 @@
       "sourceBetween": " ",
       "sourceAfter": "and⏎$\\bm z_{i,+}^{\\mathrm{lin}}$ be the current and next lin",
       "pdfLine": "with a fixed encoder g, we firstly bound dim V . Let z lin",
-      "pdfNext": "and z lin be the current and next linear latents in X , and let"
+      "pdfNext": "and z lin be the current and next linear latents in X , and let",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:25",
@@ -532,7 +628,11 @@
       "sourceBetween": " ",
       "sourceAfter": "in the structured model. The⏎comparator uses a nonlinear pre",
       "pdfLine": "to the coordinates predicted by the linear update in Eq. (3)",
-      "pdfNext": "in the structured model. The comparator uses a nonlinear"
+      "pdfNext": "in the structured model. The comparator uses a nonlinear",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:26",
@@ -553,7 +653,11 @@
       "sourceBetween": "  ",
       "sourceAfter": "extends this approach to multitask control. In JEPAs, it con",
       "pdfLine": "rollouts and a terminal value function, and TD-MPC2 [16]",
-      "pdfNext": "extends this approach to multitask control. In JEPAs, it"
+      "pdfNext": "extends this approach to multitask control. In JEPAs, it",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:27",
@@ -574,7 +678,11 @@
       "sourceBetween": " ",
       "sourceAfter": "with $\\lambda_{\\mathrm{var}} = 0.10$.⏎As shown in \\cref{fig:",
       "pdfLine": "λ = 0.01, and λ ∈ {0.001, 0.005, 0.01, 0.05, 0.1}",
-      "pdfNext": "with λ = 0.10. As shown in Fig. S9, the default weights"
+      "pdfNext": "with λ = 0.10. As shown in Fig. S9, the default weights",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:28",
@@ -595,7 +703,11 @@
       "sourceBetween": " ",
       "sourceAfter": "denotes the⏎chi-square distribution with $r$ degrees of free",
       "pdfLine": "2 Here we use cosh v ≤ ev /2 and ∥P w∥2 ∼ χ2 , where χ2",
-      "pdfNext": "denotes the chi-square distribution with r degrees of free-"
+      "pdfNext": "denotes the chi-square distribution with r degrees of free-",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:29",
@@ -616,7 +728,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$H=3$ model steps using three random seeds \\(0,42,3072\\) and",
       "pdfLine": "and train LiND-JEPA for 10 epochs with history length",
-      "pdfNext": "H = 3 model steps using three random seeds 0, 42, 3072"
+      "pdfNext": "H = 3 model steps using three random seeds 0, 42, 3072",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:30",
@@ -637,7 +753,11 @@
       "sourceBetween": "⏎",
       "sourceAfter": "$\\widehat{\\mathfrak R}_{\\mathrm{nlin}}-\\widehat{\\mathfrak R}",
       "pdfLine": "tives, yielding a small covering number C (ε). Finally,",
-      "pdfNext": "b R b −R (g) accounts for the additional nonlinear-loss"
+      "pdfNext": "b R b −R (g) accounts for the additional nonlinear-loss",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:31",
@@ -658,7 +778,11 @@
       "sourceBetween": "⏎",
       "sourceAfter": "$\\|\\bm\\sigma\\|_2=\\sqrt N$, the triangle inequality gives⏎\\[⏎",
       "pdfLine": "choose a representative P with ∥P − P ∥ ≤ ε. Since",
-      "pdfNext": "∥σ∥ = N , the triangle inequality gives"
+      "pdfNext": "∥σ∥ = N , the triangle inequality gives",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:32",
@@ -679,7 +803,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$\\lambda_{\\mathrm{corr}} = 0.01$, and $\\lambda_{\\mathrm{corr",
       "pdfLine": "ues. We sweep λ ∈ {0.01, 0.05, 0.10, 0.5, 1.0} with",
-      "pdfNext": "λ = 0.01, and λ ∈ {0.001, 0.005, 0.01, 0.05, 0.1}"
+      "pdfNext": "λ = 0.01, and λ ∈ {0.001, 0.005, 0.01, 0.05, 0.1}",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:33",
@@ -700,7 +828,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$e$ on the $i$th sequences of $S'$ and⏎$S$. With $S$ fixed, ",
       "pdfLine": "denote the difference between the losses of the same model",
-      "pdfNext": "e on the ith sequences of S ′ and S. With S fixed, the av-"
+      "pdfNext": "e on the ith sequences of S ′ and S. With S fixed, the av-",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:34",
@@ -721,7 +853,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$\\zref$, the comparator remains using a nonlinear predictor,",
       "pdfLine": "the nonlinear space z nlin in Eq. (4). For the linear subspace",
-      "pdfNext": "z lin , the comparator remains using a nonlinear predictor,"
+      "pdfNext": "z lin , the comparator remains using a nonlinear predictor,",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:35",
@@ -742,7 +878,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$X$ in the support of $P_X$.⏎This uniform bound is imposed o",
       "pdfLine": "that 0 ≤ ℓ(e; X) ≤ M for every e ∈ J ∪ J and every",
-      "pdfNext": "X in the support of P . This uniform bound is imposed on"
+      "pdfNext": "X in the support of P . This uniform bound is imposed on",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:36",
@@ -763,7 +903,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$i\\in I$, the signed loss is⏎$\\ell_i^+$ or $-\\ell_i^-$ with ",
       "pdfLine": "on the linear coordinates of X for each i = 1, . . . , N . For",
-      "pdfNext": "i ∈ I, the signed loss is ℓ+ or −ℓ− with equal probability."
+      "pdfNext": "i ∈ I, the signed loss is ℓ+ or −ℓ− with equal probability.",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:37",
@@ -784,7 +928,11 @@
       "sourceBetween": " ⏎",
       "sourceAfter": "$\\widehat{\\mathfrak R}_s$ of the structured \\ours satisfies⏎",
       "pdfLine": "Lemma 2 For any covering radius ε > 0, the complexity",
-      "pdfNext": "b of the structured LiND-JEPA satisfies R"
+      "pdfNext": "b of the structured LiND-JEPA satisfies R",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:38",
@@ -805,7 +953,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$10^{-3}$.⏎We partition the 192-dimensional latent represent",
       "pdfLine": "optimizer with a batch size of 128 and a weight decay of",
-      "pdfNext": "10−3 . We partition the 192-dimensional latent represen-"
+      "pdfNext": "10−3 . We partition the 192-dimensional latent represen-",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:39",
@@ -826,7 +978,11 @@
       "sourceBetween": "⏎",
       "sourceAfter": "$\\Delta_{\\mathrm{app}}=\\mathcal R_s^\\star-\\mathcal R_u^\\star",
       "pdfLine": "cel upon subtraction because N , M , and δ are shared. Let",
-      "pdfNext": "∆ = R⋆ − R⋆ . By Eq. (S15), we have"
+      "pdfNext": "∆ = R⋆ − R⋆ . By Eq. (S15), we have",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:40",
@@ -847,7 +1003,11 @@
       "sourceBetween": "⏎",
       "sourceAfter": "$\\mathcal J_q$.⏎In order to  bound $\\mathbb E_S F_q^b(S)$, ⏎",
       "pdfLine": "quantities controls the absolute deviation uniformly over",
-      "pdfNext": "J . In order to bound E F b (S), an independent sample"
+      "pdfNext": "J . In order to bound E F b (S), an independent sample",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:41",
@@ -868,7 +1028,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎⏎\\subsection{Modeling of Linear and Nonlinear Dynamics}⏎\\l",
       "pdfLine": "trol. Algorithm 1 summarizes the training procedures.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "lind-jepa:42",
@@ -889,7 +1053,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎⏎⏎⏎⏎\\paragraph{Nonlinear Update Formulation.}⏎In \\cref{tab",
       "pdfLine": "the coordinates in the linear subspace.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "lind-jepa:43",
@@ -910,7 +1078,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎⏎\\section*{LLM Usage Statement}⏎During the preparation of ",
       "pdfLine": "tions in tasks.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "lind-jepa:44",
@@ -931,7 +1103,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎     ⏎%%%%%%%%%%%%%% Experiments %%%%%%%%%%%%⏎⏎⏎\\section{E",
       "pdfLine": "Appendix A.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "not plain",
+        "after": "no next line"
+      }
     },
     {
       "id": "lind-jepa:45",
@@ -952,7 +1128,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎⏎⏎⏎⏎⏎⏎⏎⏎⏎⏎⏎⏎⏎⏎\\subsection{Contributions of Model Component",
       "pdfLine": "ison alone does not isolate the effect of either factor.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "lind-jepa:46",
@@ -973,7 +1153,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎\\end{lemma}⏎⏎⏎\\begin{corollary}⏎For the $k$ selected sample",
       "pdfLine": "spans for approximation within ε in operator norm [6].",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "not plain",
+        "after": "no next line"
+      }
     },
     {
       "id": "lind-jepa:47",
@@ -994,7 +1178,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎⏎\\subsection{Theorem 1: One-Step Generalization}⏎⏎⏎Let $S=",
       "pdfLine": "intermediate steps to further clarify the theoretical results.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "lind-jepa:48",
@@ -1015,7 +1203,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎\\noindent \\emph{Independent branch pairing.}⏎Assume furthe",
       "pdfLine": "chosen independently for individual sequences.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "lind-jepa:49",
@@ -1036,7 +1228,11 @@
       "sourceBetween": " ",
       "sourceAfter": "let $\\ell_i^{\\mathrm{lin}}(e)$⏎and $\\ell_i^{\\mathrm{nlin}}(e",
       "pdfLine": "Loss decomposition. Given with dataset S, for e ∈ J ,",
-      "pdfNext": "let ℓlin (e) and ℓnlin (e) denote the one-step prediction errors"
+      "pdfNext": "let ℓlin (e) and ℓnlin (e) denote the one-step prediction errors",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:50",
@@ -1057,7 +1253,11 @@
       "sourceBetween": " ",
       "sourceAfter": "that a comparator predictor $h_b$ for the coordinates denote",
       "pdfLine": "every i ∈ I. For every assignment b ∈ {−, +}I , assume",
-      "pdfNext": "that a comparator predictor h for the coordinates denoted"
+      "pdfNext": "that a comparator predictor h for the coordinates denoted",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:51",
@@ -1078,7 +1278,11 @@
       "sourceBetween": " ",
       "sourceAfter": "their respective subspaces. To maintain informative represen",
       "pdfLine": "ing both branches to capture the temporal evolution within",
-      "pdfNext": "their respective subspaces. To maintain informative repre-"
+      "pdfNext": "their respective subspaces. To maintain informative repre-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:52",
@@ -1099,7 +1303,11 @@
       "sourceBetween": " ",
       "sourceAfter": "experience. PlaNet~\\cite{hafner2019planet} evaluates action ",
       "pdfLine": "includes online planning and policy learning from imagined",
-      "pdfNext": "experience. PlaNet [12] evaluates action sequences through"
+      "pdfNext": "experience. PlaNet [12] evaluates action sequences through",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:53",
@@ -1120,7 +1328,11 @@
       "sourceBetween": " ",
       "sourceAfter": "protocols, while the dimension⏎study covers all four environ",
       "pdfLine": "ularization ablations are conducted on Cube under both goal",
-      "pdfNext": "protocols, while the dimension study covers all four envi-"
+      "pdfNext": "protocols, while the dimension study covers all four envi-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:54",
@@ -1141,7 +1353,11 @@
       "sourceBetween": " ",
       "sourceAfter": "short-range, with a distance of 25 steps, and distant-goal, ",
       "pdfLine": "the start and goal states along demonstration trajectories:",
-      "pdfNext": "short-range, with a distance of 25 steps, and distant-goal,"
+      "pdfNext": "short-range, with a distance of 25 steps, and distant-goal,",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:55",
@@ -1162,7 +1378,11 @@
       "sourceBetween": " ",
       "sourceAfter": "The two branches are trained jointly with subspace-specific ",
       "pdfLine": "linear predictor produces an additive update for the other.",
-      "pdfNext": "The two branches are trained jointly with subspace-specific"
+      "pdfNext": "The two branches are trained jointly with subspace-specific",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:56",
@@ -1183,7 +1403,11 @@
       "sourceBetween": " ",
       "sourceAfter": "representations from observed frames and visualize their tra",
       "pdfLine": "task. We use the frozen LiND-JEPA encoder to extract both",
-      "pdfNext": "representations from observed frames and visualize their"
+      "pdfNext": "representations from observed frames and visualize their",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:57",
@@ -1204,7 +1428,11 @@
       "sourceBetween": " ",
       "sourceAfter": "as needed, and take full responsibility for  this article.⏎⏎",
       "pdfLine": "the whole manuscript and checked through the coding script",
-      "pdfNext": "as needed, and take full responsibility for this article."
+      "pdfNext": "as needed, and take full responsibility for this article.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:58",
@@ -1225,7 +1453,11 @@
       "sourceBetween": "⏎",
       "sourceAfter": "and the predictor for $\\bm z_t^{\\mathrm{nlin}}$ fixed, which",
       "pdfLine": "alize every admissible update in Eq. (3) with the encoder",
-      "pdfNext": "and the predictor for z nlin fixed, which gives J ⊆ J ."
+      "pdfNext": "and the predictor for z nlin fixed, which gives J ⊆ J .",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:59",
@@ -1246,7 +1478,11 @@
       "sourceBetween": " ",
       "sourceAfter": "evolution. Note that our  variant   \\texttt{w/o Residual} st",
       "pdfLine": "nonlinear state as a reference when predicting its temporal",
-      "pdfNext": "evolution. Note that our variant w/o Residual still out-"
+      "pdfNext": "evolution. Note that our variant w/o Residual still out-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:60",
@@ -1267,7 +1503,11 @@
       "sourceBetween": "",
       "sourceAfter": "predictor pairs $e=(g,f)$ for the structured model and the u",
       "pdfLine": "Let J and J be nonempty joint classes of encoder–",
-      "pdfNext": "predictor pairs e = (g, f ) for the structured model and"
+      "pdfNext": "predictor pairs e = (g, f ) for the structured model and",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:61",
@@ -1288,7 +1528,11 @@
       "sourceBetween": " ",
       "sourceAfter": "every $i\\in I$.⏎For every assignment $b\\in\\{-,+\\}^{I}$, assu",
       "pdfLine": "levels 0 ≤ ℓ− < ℓ+ ≤ M with ℓ+ − ℓ− ≥ β > 0 for",
-      "pdfNext": "every i ∈ I. For every assignment b ∈ {−, +}I , assume"
+      "pdfNext": "every i ∈ I. For every assignment b ∈ {−, +}I , assume",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:62",
@@ -1309,7 +1553,11 @@
       "sourceBetween": " ",
       "sourceAfter": "regularization, and their outputs are concatenated to form t",
       "pdfLine": "The two branches are trained jointly with subspace-specific",
-      "pdfNext": "regularization, and their outputs are concatenated to form"
+      "pdfNext": "regularization, and their outputs are concatenated to form",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:63",
@@ -1330,7 +1578,11 @@
       "sourceBetween": " ",
       "sourceAfter": "spans for approximation within $\\varepsilon$ in⏎operator nor",
       "pdfLine": "is the covering number of orthogonal projectors onto these",
-      "pdfNext": "spans for approximation within ε in operator norm [6]."
+      "pdfNext": "spans for approximation within ε in operator norm [6].",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:64",
@@ -1351,7 +1603,11 @@
       "sourceBetween": " ",
       "sourceAfter": "These patterns are consistent with the intended role of the ",
       "pdfLine": "it bends as the agent reaches the doorway at marker D.",
-      "pdfNext": "These patterns are consistent with the intended role of the"
+      "pdfNext": "These patterns are consistent with the intended role of the",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:65",
@@ -1372,7 +1628,11 @@
       "sourceBetween": " ",
       "sourceAfter": "and the⏎loss decomposition yields Eq.~\\eqref{eq:theory-split",
       "pdfLine": "Combining this estimate with the linear complexity bound",
-      "pdfNext": "and the loss decomposition yields Eq. (11) of Lemma 2,"
+      "pdfNext": "and the loss decomposition yields Eq. (11) of Lemma 2,",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:66",
@@ -1393,7 +1653,11 @@
       "sourceBetween": " ",
       "sourceAfter": "of $H_{p}=5$ model steps, sampling 300 candidates per CEM it",
       "pdfLine": "ning step, we optimize an action sequences over horizon",
-      "pdfNext": "of H = 5 model steps, sampling 300 candidates per CEM"
+      "pdfNext": "of H = 5 model steps, sampling 300 candidates per CEM",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:67",
@@ -1414,7 +1678,11 @@
       "sourceBetween": "⏎",
       "sourceAfter": "The results show improvements in average planning success,⏎w",
       "pdfLine": "ing SD-JEPA and slightly falling below LeWM’s 95.33%.",
-      "pdfNext": "The results show improvements in average planning suc-"
+      "pdfNext": "The results show improvements in average planning suc-",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:68",
@@ -1435,7 +1703,11 @@
       "sourceBetween": " ",
       "sourceAfter": "2.11.0 built upon CUDA 12.8, and torchvision 0.26.0. ⏎⏎⏎\\sub",
       "pdfLine": "periments are implemented using Python 3.12.14, PyTorch",
-      "pdfNext": "2.11.0 built upon CUDA 12.8, and torchvision 0.26.0."
+      "pdfNext": "2.11.0 built upon CUDA 12.8, and torchvision 0.26.0.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:69",
@@ -1456,7 +1728,11 @@
       "sourceBetween": " ",
       "sourceAfter": "of the sum by the sum of the two suprema gives⏎\\[⏎\\widehat{\\",
       "pdfLine": "responding branch loss over J . Bounding the supremum",
-      "pdfNext": "of the sum by the sum of the two suprema gives"
+      "pdfNext": "of the sum by the sum of the two suprema gives",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:70",
@@ -1477,7 +1753,11 @@
       "sourceBetween": " ",
       "sourceAfter": "compare our \\textit{s}tructured model \\ours using subscript ",
       "pdfLine": "our structured latent dynamics, given finite N samples . We",
-      "pdfNext": "compare our structured model LiND-JEPA using subscript"
+      "pdfNext": "compare our structured model LiND-JEPA using subscript",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:71",
@@ -1498,7 +1778,11 @@
       "sourceBetween": " ",
       "sourceAfter": "81.50\\% for DINO-WM.⏎The largest improvement occurs on the O",
       "pdfLine": "forming the 82.50% for LeWM, 81.67% for SD-JEPA, and",
-      "pdfNext": "81.50% for DINO-WM. The largest improvement occurs"
+      "pdfNext": "81.50% for DINO-WM. The largest improvement occurs",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:72",
@@ -1519,7 +1803,11 @@
       "sourceBetween": " ",
       "sourceAfter": "linear subspace dimension for each environment based on the ",
       "pdfLine": "tation into linear and nonlinear subspaces. We select the",
-      "pdfNext": "linear subspace dimension for each environment based on"
+      "pdfNext": "linear subspace dimension for each environment based on",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:73",
@@ -1540,7 +1828,11 @@
       "sourceBetween": " ",
       "sourceAfter": "terminal representation is close to the goal representation:",
       "pdfLine": "The planner seeks an action sequence whose predicted",
-      "pdfNext": "terminal representation is close to the goal representation:"
+      "pdfNext": "terminal representation is close to the goal representation:",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:74",
@@ -1561,7 +1853,11 @@
       "sourceBetween": " ",
       "sourceAfter": "image \\cite{assran2025vjepa2}. This supports image-goal plan",
       "pdfLine": "states and comparing them with the representation of a goal",
-      "pdfNext": "image [2]. This supports image-goal planning from offline"
+      "pdfNext": "image [2]. This supports image-goal planning from offline",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:75",
@@ -1582,7 +1878,11 @@
       "sourceBetween": " ",
       "sourceAfter": "($\\lambda_{\\mathrm{var}} = 0.1$, $\\lambda_{\\mathrm{corr}} = ",
       "pdfLine": "with λ = 0.10. As shown in Fig. S9, the default weights",
-      "pdfNext": "(λvar = 0.1, λcorr = 0.01) yield a planning success rate"
+      "pdfNext": "(λvar = 0.1, λcorr = 0.01) yield a planning success rate",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "lind-jepa:76",
@@ -1603,7 +1903,11 @@
       "sourceBetween": " ",
       "sourceAfter": "which nonlinear dynamics  of observable are mapped to be des",
       "pdfLine": "Other approaches can deploy Koopman representations, in",
-      "pdfNext": "which nonlinear dynamics of observable are mapped to"
+      "pdfNext": "which nonlinear dynamics of observable are mapped to",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:77",
@@ -1624,7 +1928,11 @@
       "sourceBetween": " ",
       "sourceAfter": "a larger execution budget, while keeping the MPC horizon⏎fix",
       "pdfLine": "Distant Goals. Tab. 2 evaluates more distant goals with",
-      "pdfNext": "a larger execution budget, while keeping the MPC horizon"
+      "pdfNext": "a larger execution budget, while keeping the MPC horizon",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:78",
@@ -1645,7 +1953,11 @@
       "sourceBetween": " ",
       "sourceAfter": "the predicted next state.⏎⏎Let $\\boldsymbol{z}_t = g(\\bm o_t",
       "pdfLine": "regularization, and their outputs are concatenated to form",
-      "pdfNext": "the predicted next state."
+      "pdfNext": "the predicted next state.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:79",
@@ -1666,7 +1978,11 @@
       "sourceBetween": " ",
       "sourceAfter": "by the all-ones vector $\\bm{1}$ and the loss vectors on $S$ ",
       "pdfLine": "where ρ is the maximum dimension of the spaces spanned",
-      "pdfNext": "by the all-ones vector 1 and the loss vectors on S from all"
+      "pdfNext": "by the all-ones vector 1 and the loss vectors on S from all",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "lind-jepa:80",
@@ -1687,7 +2003,11 @@
       "sourceBetween": " ",
       "sourceAfter": "object manipulation task, and TwoRoom, a 2D navigation task.",
       "pdfLine": "ferent tasks, we visualize their trajectories in Cube, a 3D",
-      "pdfNext": "object manipulation task, and TwoRoom, a 2D navigation"
+      "pdfNext": "object manipulation task, and TwoRoom, a 2D navigation",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     }
   ]
 }

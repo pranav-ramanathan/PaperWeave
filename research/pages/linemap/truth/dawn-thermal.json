@@ -1,0 +1,25 @@
+{
+  "paper": "dawn-thermal",
+  "stats": {
+    "pages": 16,
+    "pagesSameLines": 16,
+    "pagesNothingMoved": 16,
+    "marks": 6354,
+    "marksPlaced": 6354,
+    "exactBlocks": 51,
+    "exactBlocksChecked": 51,
+    "lineEnds": 621,
+    "lineEndsChecked": 621,
+    "lineEndsTight": 599,
+    "lineEndsWrong": 0,
+    "lastLines": 51,
+    "lastLinesChecked": 51,
+    "lastLinesWrong": 0,
+    "otherBlocksLineEnds": 6,
+    "otherBlocksLineEndsChecked": 4,
+    "otherBlocksLineEndsWrong": 0,
+    "marksOffInside": 0
+  },
+  "wrong": [],
+  "pagesDiffer": []
+}

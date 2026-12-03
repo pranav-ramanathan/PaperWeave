@@ -1,0 +1,494 @@
+{
+  "paper": "lind-jepa",
+  "checked": "2026-12-03",
+  "labels": [
+    {
+      "id": "lind-jepa:1",
+      "to": 3978,
+      "next": 3978,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:2",
+      "to": 36022,
+      "next": 36022,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:3",
+      "to": 36078,
+      "next": 36078,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:4",
+      "to": 79111,
+      "next": 79111,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:5",
+      "to": 18201,
+      "next": 18201,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:6",
+      "to": 76709,
+      "next": 76709,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:7",
+      "to": 87275,
+      "next": 87275,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:8",
+      "to": 55346,
+      "next": 55346,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:9",
+      "to": 36134,
+      "next": 36134,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:10",
+      "to": 45292,
+      "next": 45292,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:11",
+      "to": 45408,
+      "next": 45408,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:12",
+      "to": 46793,
+      "next": 46793,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:13",
+      "to": 77004,
+      "next": 77004,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:14",
+      "to": 87202,
+      "next": 87202,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:15",
+      "to": 111305,
+      "next": 111305,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:16",
+      "to": 71973,
+      "next": 71973,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:17",
+      "to": 15561,
+      "next": 15562,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:18",
+      "to": 96055,
+      "next": 96056,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:19",
+      "to": 79570,
+      "next": 79571,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:20",
+      "to": 103136,
+      "next": 103137,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:21",
+      "to": 95342,
+      "next": 95343,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:22",
+      "to": 39613,
+      "next": 39614,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:23",
+      "to": 83752,
+      "next": 83753,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "lind-jepa:24",
+      "to": 90183,
+      "next": 90184,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "lind-jepa:25",
+      "to": 95012,
+      "next": 95013,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:26",
+      "to": 15959,
+      "next": 15961,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:27",
+      "to": 119153,
+      "next": 119154,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:28",
+      "to": 92891,
+      "next": 92892,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "lind-jepa:29",
+      "to": 102274,
+      "next": 102275,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:30",
+      "to": 101076,
+      "next": 101077,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "lind-jepa:31",
+      "to": 91324,
+      "next": 91325,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "lind-jepa:32",
+      "to": 119051,
+      "next": 119052,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:33",
+      "to": 83811,
+      "next": 83812,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:34",
+      "to": 56056,
+      "next": 56057,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:35",
+      "to": 82165,
+      "next": 82166,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:36",
+      "to": 96661,
+      "next": 96662,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:37",
+      "to": 59074,
+      "next": 59076,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "lind-jepa:38",
+      "to": 102531,
+      "next": 102532,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:39",
+      "to": 98389,
+      "next": 98390,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "lind-jepa:40",
+      "to": 83475,
+      "next": 83476,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:41",
+      "to": 36613,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:42",
+      "to": 70893,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:43",
+      "to": 79643,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:44",
+      "to": 61389,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:45",
+      "to": 67848,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:46",
+      "to": 59889,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:47",
+      "to": 80721,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:48",
+      "to": 95856,
+      "next": null,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:49",
+      "to": 87535,
+      "next": 87536,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:50",
+      "to": 95546,
+      "next": 95547,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:51",
+      "to": 45350,
+      "next": 45351,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:52",
+      "to": 15267,
+      "next": 15268,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:53",
+      "to": 68163,
+      "next": 68164,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:54",
+      "to": 101922,
+      "next": 101923,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:55",
+      "to": 37900,
+      "next": 37901,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:56",
+      "to": 109245,
+      "next": 109246,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:57",
+      "to": 79908,
+      "next": 79909,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:58",
+      "to": 56240,
+      "next": 56241,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:59",
+      "to": 71469,
+      "next": 71470,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:60",
+      "to": 81089,
+      "next": 81089,
+      "verdict": "right",
+      "image": true
+    },
+    {
+      "id": "lind-jepa:61",
+      "to": 95483,
+      "next": 95484,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:62",
+      "to": 37960,
+      "next": 37961,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:63",
+      "to": 59796,
+      "next": 59797,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:64",
+      "to": 109746,
+      "next": 109747,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:65",
+      "to": 93883,
+      "next": 93884,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:66",
+      "to": 103327,
+      "next": 103328,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:67",
+      "to": 66627,
+      "next": 66628,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:68",
+      "to": 104942,
+      "next": 104943,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:69",
+      "to": 88153,
+      "next": 88154,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:70",
+      "to": 55620,
+      "next": 55621,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:71",
+      "to": 66204,
+      "next": 66205,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:72",
+      "to": 102649,
+      "next": 102650,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:73",
+      "to": 54680,
+      "next": 54681,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:74",
+      "to": 4286,
+      "next": 4287,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:75",
+      "to": 119257,
+      "next": 119258,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:76",
+      "to": 20162,
+      "next": 20163,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:77",
+      "to": 66820,
+      "next": 66821,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:78",
+      "to": 38019,
+      "next": 38020,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:79",
+      "to": 59582,
+      "next": 59583,
+      "verdict": "right"
+    },
+    {
+      "id": "lind-jepa:80",
+      "to": 109136,
+      "next": 109137,
+      "verdict": "right"
+    }
+  ]
+}

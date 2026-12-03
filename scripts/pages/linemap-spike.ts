@@ -11,7 +11,9 @@
 //
 //   build   [--marked]   compile in the TeX image (PAPERWEAVE_TEX_IMAGE, default paperweave-tex)
 //   map                  write research/pages/linemap/maps/<paper>.json and print coverage
-//   truth                compare the map with TeX's own positions (needs build --marked)
+//   truth                compare the map with TeX's own positions (needs build --marked);
+//                        with LINEMAP_SABOTAGE=1 every proven line end is first moved one word
+//                        on, to show that the comparison catches a wrong one
 //   sample  [--n 80]     draw the lines to check by hand, with the PDF's words as poppler reads them
 //   score                labels + maps + truth -> research/pages/linemap/summary.json
 //
@@ -434,16 +436,7 @@ function mapBlock(
     lines: [],
     confidence: 'none',
   };
-  let note = '';
-  let shown: LineBox[] = [];
   const fail = (why: string, confidence: BlockLines['confidence'] = 'partial') => {
-    if (process.env.LINEMAP_DEBUG && why.includes(process.env.LINEMAP_DEBUG))
-      console.log(
-        `-- ${file}:${lineOf(from)} ${why} ${note}\n   src ${JSON.stringify(src.slice(from, to).slice(0, 400))}\n   pdf ${shown
-          .map((b) => b.chars)
-          .join(' | ')
-          .slice(0, 600)}\n   ends ${block.lines.map((l) => l.how ?? '?').join(' ')}`,
-      );
     block.why ??= why;
     block.confidence = confidence;
     return block;
@@ -468,7 +461,6 @@ function mapBlock(
       for (const c of b.chars) P.push({ c, line: i });
     });
     lineStart.push(P.length);
-    shown = lines;
   };
   read();
   const lineEnd = (p: number) => p === P.length || P[p].line !== P[p - 1].line;
@@ -535,10 +527,6 @@ function mapBlock(
     hyphen: false,
     how: null,
   }));
-  const seg = (s: Seg) =>
-    U.slice(s.lo, s.hi)
-      .map((u) => u.c)
-      .join('');
   // Leftmost reading: each segment as early as it can be after the one before.
   let pos = 0;
   for (const [i, s] of segs.entries()) {
@@ -551,22 +539,7 @@ function mapBlock(
         break;
       }
     }
-    if (s.left < 0) {
-      // Where the longest reading stops, for the report.
-      let best = { p: pos, n: 0 };
-      for (let p = pos; p < P.length; p++) {
-        let n = 0;
-        while (n < s.hi - s.lo && matchAt(U, s.lo, s.lo + n + 1, P, p)) n++;
-        if (n > best.n) best = { p, n };
-      }
-      const stop = matchAt(U, s.lo, s.lo + best.n, P, best.p)?.end ?? pos;
-      const text = (a: number, b: number) =>
-        P.slice(Math.max(0, a), b)
-          .map((c, k) => (k && c.line !== P[Math.max(0, a) + k - 1].line ? '|' : '') + c.c)
-          .join('');
-      note = `segment ${i} of ${segs.length} stops after ${best.n} of ${s.hi - s.lo}: source ${JSON.stringify(seg(s).slice(Math.max(0, best.n - 25), best.n + 25))} pdf ${JSON.stringify(text(stop - 25, stop))} then ${JSON.stringify(text(stop, stop + 40))}`;
-      return fail(i === 0 ? 'start not found' : 'text not found in the PDF');
-    }
+    if (s.left < 0) return fail(i === 0 ? 'start not found' : 'text not found in the PDF');
     pos = s.end;
   }
   // Rightmost reading: each segment as late as it can be before the one after.
@@ -596,11 +569,6 @@ function mapBlock(
   const pinned = (s: Seg | undefined) => !!s && s.left === s.right;
   const lead = head.lo === 0 ? head.left : 0;
   if (lead) block.lead = lead;
-  note = `tail ${JSON.stringify(seg(tail).slice(-30))} left ${tail.left} right ${tail.right} of ${P.length}, ${lines.length} lines; after: ${JSON.stringify(
-    P.slice(tail.end, tail.end + 60)
-      .map((c) => c.c)
-      .join(''),
-  )}`;
   // The end: the block's last text ends on the last line, or an atom ends the block there.
   if (!pinned(tail) || P[tail.end - 1].line !== lines.length - 1)
     return fail(
@@ -673,25 +641,7 @@ function mapBlock(
   });
   Object.assign(block.lines.at(-1)!, { to, next: null, how: 'end' });
   if (lines.some((b) => b.dirty)) return fail('a text item runs past its line');
-  if (proven < lines.length - 1) {
-    note = block.lines
-      .slice(0, -1)
-      .flatMap((l, j) => {
-        if (l.how) return [];
-        const p = lineStart[j + 1];
-        const show = (lo: number, hi: number) =>
-          P.slice(Math.max(0, lo), hi)
-            .map((c, k) => (unit[Math.max(0, lo) + k] >= 0 ? c.c : `\u00b7${c.c}`))
-            .join('');
-        const near = [unit[p - 1], unit[p]].find((u) => u >= 0);
-        const where = near === undefined ? '' : src.slice(U[near].from - 30, U[near].to + 30);
-        return [
-          `\n   end ${j}: ${show(p - 14, p)} | ${show(p, p + 14)}   src ${JSON.stringify(where)}`,
-        ];
-      })
-      .join('');
-    return fail('a line end is not proven');
-  }
+  if (proven < lines.length - 1) return fail('a line end is not proven');
   // SyncTeX's own word on each line: the source lines it names must be the ones the map says.
   let odd = 0;
   block.lines.forEach((l, j) => {
@@ -1039,6 +989,25 @@ async function cmdSample(list: Paper[], n: number) {
     const rows = drawn.map(({ b, l, j }, i) => {
       const src = build.texts[b.file];
       const next = b.lines[j + 1];
+      const pdfLine = poppler(build.pdf, l);
+      const pdfNext = next ? poppler(build.pdf, next) : null;
+      // A first pass for the reader: do the 10 characters of plain source text on each side of
+      // the line end read the same in poppler's line? 'not plain' if a command is among them.
+      const plain = (t: string) => (/[\\{}$%]/.test(t) ? null : canon(t.replace(/~/g, ' ')));
+      const before = plain(src.slice(Math.max(b.from, l.to! - 14), l.to!))?.slice(-10);
+      const after = l.next === null ? null : plain(src.slice(l.next, l.next + 14))?.slice(0, 10);
+      const printed = canon(pdfLine).replace(l.hyphen ? /-$/ : /$^/, '');
+      const auto = {
+        before: !before ? 'not plain' : printed.endsWith(before) ? 'same' : 'differs',
+        after:
+          pdfNext === null
+            ? 'no next line'
+            : !after
+              ? 'not plain'
+              : canon(pdfNext).startsWith(after)
+                ? 'same'
+                : 'differs',
+      };
       const show = (t: string) => t.replace(/\n/g, '⏎');
       return {
         id: `${p.name}:${i + 1}`,
@@ -1057,8 +1026,9 @@ async function cmdSample(list: Paper[], n: number) {
         sourceBetween: show(src.slice(l.to!, l.next ?? l.to!)),
         sourceAfter: show(src.slice(l.next ?? l.to!, (l.next ?? l.to!) + 60)),
         // What the page says: this line and the next one of the block, read by poppler.
-        pdfLine: poppler(build.pdf, l),
-        pdfNext: next ? poppler(build.pdf, next) : null,
+        pdfLine,
+        pdfNext,
+        auto,
       };
     });
     json(join(OUT, 'sample', `${p.name}.json`), {

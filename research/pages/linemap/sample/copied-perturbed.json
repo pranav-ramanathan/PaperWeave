@@ -28,7 +28,11 @@
       "sourceBetween": "",
       "sourceAfter": "ery LLM we benchmark experiences substantial privacy leakage",
       "pdfLine": "• A characterization of how LLMs leak. We find that ev-",
-      "pdfNext": "ery LLM we benchmark experiences substantial privacy"
+      "pdfNext": "ery LLM we benchmark experiences substantial privacy",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:2",
@@ -49,7 +53,11 @@
       "sourceBetween": "",
       "sourceAfter": "ators, its AUC is 0.012, 0.005 and 0.003 below its full-refe",
       "pdfLine": "needs very little reference data to be effective. Averaged over gener-",
-      "pdfNext": "ators, its AUC is 0.012, 0.005 and 0.003 below its full-reference value"
+      "pdfNext": "ators, its AUC is 0.012, 0.005 and 0.003 below its full-reference value",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:3",
@@ -70,7 +78,11 @@
       "sourceBetween": "",
       "sourceAfter": "ble to practioners. We therefore do not assume this threat m",
       "pdfLine": "target to perform auditing which can be computationally inaccessi-",
-      "pdfNext": "ble to practioners. We therefore do not assume this threat model"
+      "pdfNext": "ble to practioners. We therefore do not assume this threat model",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:4",
@@ -91,7 +103,11 @@
       "sourceBetween": "",
       "sourceAfter": "borhoods, and $m^*_{c,\\ell}$ for their masses. Both average ",
       "pdfLine": "let 𝐿 (𝑥 ★; 𝑆) use 𝑃 (𝑥 ★) for text matches, N ∗ for numeric neigh-",
-      "pdfNext": "borhoods, and 𝑚 ∗ for their masses. Both average over the same"
+      "pdfNext": "borhoods, and 𝑚 ∗ for their masses. Both average over the same",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:5",
@@ -112,7 +128,11 @@
       "sourceBetween": "",
       "sourceAfter": "ing test set of all in-context examples with an equal number",
       "pdfLine": "same reference and synthetic samples and called on the correspond-",
-      "pdfNext": "ing test set of all in-context examples with an equal number of"
+      "pdfNext": "ing test set of all in-context examples with an equal number of",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:6",
@@ -133,7 +153,11 @@
       "sourceBetween": "",
       "sourceAfter": "curs in the⏎serialized output of a language model. LevAtt~\\c",
       "pdfLine": "Feature-space representations can obscure memorization that oc-",
-      "pdfNext": "curs in the serialized output of a language model. LevAtt [39] ad-"
+      "pdfNext": "curs in the serialized output of a language model. LevAtt [39] ad-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:7",
@@ -154,7 +178,11 @@
       "sourceBetween": "",
       "sourceAfter": "fore run each pipeline at a setting that has no effect ($t=1",
       "pdfLine": "differs from the original even when nothing is changed. We there-",
-      "pdfNext": "fore run each pipeline at a setting that has no effect (𝑡 = 1 for TLP"
+      "pdfNext": "fore run each pipeline at a setting that has no effect (𝑡 = 1 for TLP",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:8",
@@ -175,7 +203,11 @@
       "sourceBetween": "",
       "sourceAfter": "eter of \\method is the copy probability prior $q$. The four ",
       "pdfLine": "Copy probability and synthetic scoring. The primary hyperparam-",
-      "pdfNext": "eter of String-LRA is the copy probability prior 𝑞. The four values"
+      "pdfNext": "eter of String-LRA is the copy probability prior 𝑞. The four values",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:9",
@@ -196,7 +228,11 @@
       "sourceBetween": "",
       "sourceAfter": "ues in a digit trie over⏎the aligned strings. Writing $\\iota",
       "pdfLine": "reference column’s precision 𝐷 ≤ 10, and index the reference val-",
-      "pdfNext": "ues in a digit trie over the aligned strings. Writing 𝜄 (𝑣) = ⌊10𝐷𝑐 𝑣⌋"
+      "pdfNext": "ues in a digit trie over the aligned strings. Writing 𝜄 (𝑣) = ⌊10𝐷𝑐 𝑣⌋",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:10",
@@ -217,7 +253,11 @@
       "sourceBetween": "",
       "sourceAfter": "ulation as the private table and is disjoint from it, and we",
       "pdfLine": "We assume that the reference sample is drawn from the same pop-",
-      "pdfNext": "ulation as the private table and is disjoint from it, and we do not"
+      "pdfNext": "ulation as the private table and is disjoint from it, and we do not",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:11",
@@ -238,7 +278,11 @@
       "sourceBetween": "",
       "sourceAfter": "merical⏎vector and detect membership through proximity to th",
       "pdfLine": "feature space [7, 19, 36, 37, 42]. They encode each record as a nu-",
-      "pdfNext": "merical vector and detect membership through proximity to the"
+      "pdfNext": "merical vector and detect membership through proximity to the",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:12",
@@ -259,7 +303,11 @@
       "sourceBetween": "",
       "sourceAfter": "taining $n\\in\\{8,16,32,64,128\\}$ context rows drawn with thr",
       "pdfLine": "context learning approaches excel, we create private tables con-",
-      "pdfNext": "taining 𝑛 ∈ {8, 16, 32, 64, 128} context rows drawn with three seeds."
+      "pdfNext": "taining 𝑛 ∈ {8, 16, 32, 64, 128} context rows drawn with three seeds.",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:13",
@@ -280,7 +328,11 @@
       "sourceBetween": "",
       "sourceAfter": "ship⏎can be inferred from the release~\\cite{stadler2022groun",
       "pdfLine": "evaluate the narrower and standard question of whether member-",
-      "pdfNext": "ship can be inferred from the release [19, 36]."
+      "pdfNext": "ship can be inferred from the release [19, 36].",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:14",
@@ -301,7 +353,11 @@
       "sourceBetween": "",
       "sourceAfter": "hood of numerically close values. \\method aggregates evidenc",
       "pdfLine": "to values reproduced from the target evaluated over a neighbor-",
-      "pdfNext": "hood of numerically close values. String-LRA aggregates evidence"
+      "pdfNext": "hood of numerically close values. String-LRA aggregates evidence",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:15",
@@ -322,7 +378,11 @@
       "sourceBetween": "",
       "sourceAfter": "erence sample. Numeric columns are parsed as numbers and sta",
       "pdfLine": "They share one representation of the data, which is fit on the ref-",
-      "pdfNext": "erence sample. Numeric columns are parsed as numbers and stan-"
+      "pdfNext": "erence sample. Numeric columns are parsed as numbers and stan-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:16",
@@ -343,7 +403,11 @@
       "sourceBetween": "",
       "sourceAfter": "erator's⏎implementation or internals. Because the attack ope",
       "pdfLine": "to assess the information exposed by 𝑆 without relying on the gen-",
-      "pdfNext": "erator’s implementation or internals. Because the attack operates"
+      "pdfNext": "erator’s implementation or internals. Because the attack operates",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:17",
@@ -364,7 +428,11 @@
       "sourceBetween": "⏎",
       "sourceAfter": "(\\texttt{1234}) reference values, and no reference value beg",
       "pdfLine": "nodes of the digit trie hold 1000 (root), 546 (1), 75 (12), 6 (123) and 2",
-      "pdfNext": "(1234) reference values, and no reference value begins with 12345."
+      "pdfNext": "(1234) reference values, and no reference value begins with 12345.",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:18",
@@ -385,7 +453,11 @@
       "sourceBetween": " ",
       "sourceAfter": "neighborhood levels of Section~\\ref{sec:approx}, and we aver",
       "pdfLine": "columns and 𝑞 = 1 − 𝜀 with 𝜀 = 2 −6 in text columns, the |L| = 22",
-      "pdfNext": "neighborhood levels of Section 4.3, and we average the row ratios"
+      "pdfNext": "neighborhood levels of Section 4.3, and we average the row ratios",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:19",
@@ -406,7 +478,11 @@
       "sourceBetween": " ",
       "sourceAfter": "treated as a constant these bounds give Eq.~\\eqref{eq:cost}.",
       "pdfLine": "combining the cells over the levels costs 𝑂 (𝑑 |L|) per row. With 𝜆",
-      "pdfNext": "treated as a constant these bounds give Eq. (11)."
+      "pdfNext": "treated as a constant these bounds give Eq. (11).",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:20",
@@ -427,7 +503,11 @@
       "sourceBetween": " ",
       "sourceAfter": "almost surely. The⏎number $t(p)$ of observed continuations i",
       "pdfLine": "law of large numbers, 𝑛(𝑝)/|𝑅| → 𝑃 (𝑝) and 𝑛(𝑝𝑎)/|𝑅| → 𝑃 (𝑝𝑎)",
-      "pdfNext": "almost surely. The number 𝑡 (𝑝) of observed continuations is at most"
+      "pdfNext": "almost surely. The number 𝑡 (𝑝) of observed continuations is at most",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:21",
@@ -448,7 +528,11 @@
       "sourceBetween": " ",
       "sourceAfter": "always outperforms exact matching for the full release or⏎fo",
       "pdfLine": "of the population. This example does not imply that String-LRA",
-      "pdfNext": "always outperforms exact matching for the full release or for every"
+      "pdfNext": "always outperforms exact matching for the full release or for every",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:22",
@@ -469,7 +553,11 @@
       "sourceBetween": " ",
       "sourceAfter": "shows that $L$⏎converges, as the reference sample grows, to ",
       "pdfLine": "transfer to the generator’s actual release distributions. Appendix B",
-      "pdfNext": "shows that 𝐿 converges, as the reference sample grows, to the log-"
+      "pdfNext": "shows that 𝐿 converges, as the reference sample grows, to the log-",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:23",
@@ -490,7 +578,11 @@
       "sourceBetween": " ",
       "sourceAfter": "leaves the distribution unchanged, and a larger $t$ makes un",
       "pdfLine": "distribution over digit tokens during sampling: a tendency of 𝑡 = 1",
-      "pdfNext": "leaves the distribution unchanged, and a larger 𝑡 makes unlikely"
+      "pdfNext": "leaves the distribution unchanged, and a larger 𝑡 makes unlikely",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:24",
@@ -511,7 +603,11 @@
       "sourceBetween": " ",
       "sourceAfter": "(Listing~\\ref{lst:prompt}) at temperature 1, in calls of at ",
       "pdfLine": "Generators. All generators receive the prompt of Byun et al. [2]",
-      "pdfNext": "(Listing 1) at temperature 1, in calls of at most 32 rows; a mal-"
+      "pdfNext": "(Listing 1) at temperature 1, in calls of at most 32 rows; a mal-",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:25",
@@ -532,7 +628,11 @@
       "sourceBetween": " ",
       "sourceAfter": "rows drawn from this pool without replacement, so each targe",
       "pdfLine": "additional rows of the test file. A shadow context is a sample of 𝑛",
-      "pdfNext": "rows drawn from this pool without replacement, so each target is"
+      "pdfNext": "rows drawn from this pool without replacement, so each target is",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:26",
@@ -553,7 +653,11 @@
       "sourceBetween": " ",
       "sourceAfter": "plots the effect of $t$ for both versions.⏎",
       "pdfLine": "𝑡 = 1 identity rerun moves numeric-only AUC by 0.027. Figure 10",
-      "pdfNext": "plots the effect of 𝑡 for both versions."
+      "pdfNext": "plots the effect of 𝑡 for both versions.",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:27",
@@ -574,7 +678,11 @@
       "sourceBetween": " ",
       "sourceAfter": "be a population model of one row, fitted to⏎$R$. For each ta",
       "pdfLine": "Let 𝑆 = (𝑠 , . . . , 𝑠 ) have 𝑑 columns, and let 𝑄 (𝑠) = Î𝑑 𝑄 (𝑠 )",
-      "pdfNext": "be a population model of one row, fitted to 𝑅. For each target cell"
+      "pdfNext": "be a population model of one row, fitted to 𝑅. For each target cell",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:28",
@@ -595,7 +703,11 @@
       "sourceBetween": " ",
       "sourceAfter": "(Gemma-4-31B) and is significant on all nine generators; it ",
       "pdfLine": "is between +0.013 (Llama-3.3-70B; [+0.004, +0.022]) and +0.112",
-      "pdfNext": "(Gemma-4-31B) and is significant on all nine generators; it makes"
+      "pdfNext": "(Gemma-4-31B) and is significant on all nine generators; it makes",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:29",
@@ -616,7 +728,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$H_1$, an exact-match⏎score has AUC $1/2$ in this example. T",
       "pdfLine": "string and exact equality has the same probability under 𝐻 0 and",
-      "pdfNext": "𝐻 , an exact-match score has AUC 1/2 in this example. The gain is"
+      "pdfNext": "𝐻 , an exact-match score has AUC 1/2 in this example. The gain is",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:30",
@@ -637,7 +753,11 @@
       "sourceBetween": " ",
       "sourceAfter": "\\textsc{String-LRA-exact}, while restricting numeric cells t",
       "pdfLine": "ratio. In our ablation (Table 3), String-LRA gains 0.072 AUC over",
-      "pdfNext": "String-LRA-exact, while restricting numeric cells to the equality"
+      "pdfNext": "String-LRA-exact, while restricting numeric cells to the equality",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:31",
@@ -658,7 +778,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$t=1$ identity rerun moves numeric-only AUC by 0.027. Figure",
       "pdfLine": "FPR by 0.354, against 0.190 and 0.373 on all columns. The all-digit",
-      "pdfNext": "𝑡 = 1 identity rerun moves numeric-only AUC by 0.027. Figure 10"
+      "pdfNext": "𝑡 = 1 identity rerun moves numeric-only AUC by 0.027. Figure 10",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:32",
@@ -679,7 +803,11 @@
       "sourceBetween": "⏎",
       "sourceAfter": "\\cite{chen2020ganleaks}. Density-ratio attacks compare estim",
       "pdfLine": "synthetic record, optionally relative to its nearest reference record",
-      "pdfNext": "[7]. Density-ratio attacks compare estimated synthetic and pop-"
+      "pdfNext": "[7]. Density-ratio attacks compare estimated synthetic and pop-",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:33",
@@ -700,7 +828,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$a_c$ is the coarsest place at which no node⏎contains at lea",
       "pdfLine": "⌊10𝑝 𝑣⌋, that is, the values that agree through place 𝑝. The anchor",
-      "pdfNext": "𝑎 is the coarsest place at which no node contains at least half the"
+      "pdfNext": "𝑎 is the coarsest place at which no node contains at least half the",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:34",
@@ -721,7 +853,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$2n$ scored records and the true-positive rate at a fixed 10",
       "pdfLine": "Metrics and statistics. For each release, we report the AUC of its",
-      "pdfNext": "2𝑛 scored records and the true-positive rate at a fixed 10% false-"
+      "pdfNext": "2𝑛 scored records and the true-positive rate at a fixed 10% false-",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:35",
@@ -742,7 +878,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$\\xs$, $S$, and $R$.⏎⏎\\subsection{The String-LRA Score}⏎\\lab",
       "pdfLine": "alternative that favors reproductions of the target. It requires only",
-      "pdfNext": "𝑥 ★, 𝑆, and 𝑅."
+      "pdfNext": "𝑥 ★, 𝑆, and 𝑅.",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:36",
@@ -763,7 +903,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$+0.047$: it is significant on six generators and not on Qwe",
       "pdfLine": "the strongest baseline the TPR difference ranges from −0.008 to",
-      "pdfNext": "+0.047: it is significant on six generators and not on Qwen3.6-27B"
+      "pdfNext": "+0.047: it is significant on six generators and not on Qwen3.6-27B",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:37",
@@ -784,7 +928,11 @@
       "sourceBetween": " ",
       "sourceAfter": "\\method on the releases on which we evaluate it, not on held",
       "pdfLine": "fully tuned attack. We selected 𝑞 and the neighborhood levels of",
-      "pdfNext": "String-LRA on the releases on which we evaluate it, not on held-"
+      "pdfNext": "String-LRA on the releases on which we evaluate it, not on held-",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:38",
@@ -805,7 +953,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$\\varepsilon=2^{-6}$ for text cells.⏎Among $\\{0.3,0.5,0.7,0.",
       "pdfLine": "Settings and ablations. We use 𝑞 = 0.5 for numeric cells and",
-      "pdfNext": "𝜀 = 2 −6 for text cells. Among {0.3, 0.5, 0.7, 0.9}, the numeric setting"
+      "pdfNext": "𝜀 = 2 −6 for text cells. Among {0.3, 0.5, 0.7, 0.9}, the numeric setting",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:39",
@@ -826,7 +978,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$r_\\ell\\ge 1$, where⏎$w_\\ell=\\tfrac12+\\tfrac12\\,\\widehat m_\\",
       "pdfLine": "Since |𝑠 − 𝑥 ★ | = 1, the row 𝑠 lies in every neighborhood with",
-      "pdfNext": "𝑟 ≥ 1, where 𝑤 = 1 + 1 𝑚 b−1 , and it misses at 𝑟 = 0, where 𝑤 = 1 ."
+      "pdfNext": "𝑟 ≥ 1, where 𝑤 = 1 + 1 𝑚 b−1 , and it misses at 𝑟 = 0, where 𝑤 = 1 .",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:40",
@@ -847,7 +1003,11 @@
       "sourceBetween": " ",
       "sourceAfter": "\\method. While some sample-time defenses do defend against \\",
       "pdfLine": "that perturb the released synthetic data are ineffective against",
-      "pdfNext": "String-LRA. While some sample-time defenses do defend"
+      "pdfNext": "String-LRA. While some sample-time defenses do defend",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:41",
@@ -868,7 +1028,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎\\paragraph{Shadow-model attacker.}⏎A stronger Shadow-box t",
       "pdfLine": "architectures and adaptation procedures.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "copied-perturbed:42",
@@ -889,7 +1053,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎\\paragraph{The attacker need not know the radius.}⏎An atta",
       "pdfLine": "ball that large contains many values by chance.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "copied-perturbed:43",
@@ -910,7 +1078,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎\\subsection{Reference Data, Generator Access, and Cost}⏎\\l",
       "pdfLine": "models exhibit the most.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "copied-perturbed:44",
@@ -931,7 +1103,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎The two families of existing attacks fall short in differe",
       "pdfLine": "the comparison with each baseline.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "copied-perturbed:45",
@@ -952,7 +1128,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎\\begin{lstlisting}[basicstyle=\\ttfamily\\footnotesize, brea",
       "pdfLine": "requested in calls of at most 32 rows.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "copied-perturbed:46",
@@ -973,7 +1153,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎\\paragraph{Text cells.}⏎We fit an interpolated Witten--Bel",
       "pdfLine": "from the reference counts that the trie stores.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "copied-perturbed:47",
@@ -994,7 +1178,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎\\begin{equation}⏎w_{c,\\ell}(v;\\xs)⏎=(1-q_c)+q_c\\,⏎\\frac{\\ma",
       "pdfLine": "likelihood ratio",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "copied-perturbed:48",
@@ -1015,7 +1203,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎\\inlinetable{tables/t_app-r95}⏎⏎\\input{tables/t_appm-refsi",
       "pdfLine": "full-reference gain over chance (Section 6.3).",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "not plain",
+        "after": "no next line"
+      }
     },
     {
       "id": "copied-perturbed:49",
@@ -1036,7 +1228,11 @@
       "sourceBetween": " ",
       "sourceAfter": "sample of every score in this comparison is the test file wi",
       "pdfLine": "generate 32 shadow releases for each target release. The reference",
-      "pdfNext": "sample of every score in this comparison is the test file without the"
+      "pdfNext": "sample of every score in this comparison is the test file without the",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:50",
@@ -1057,7 +1253,11 @@
       "sourceBetween": " ",
       "sourceAfter": "reference sample $R$ as \\method.⏎⏎\\subsection{No-Box Attacks",
       "pdfLine": "a member. The attacks that use reference data receive the same",
-      "pdfNext": "reference sample 𝑅 as String-LRA."
+      "pdfNext": "reference sample 𝑅 as String-LRA.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:51",
@@ -1078,7 +1278,11 @@
       "sourceBetween": " ",
       "sourceAfter": "fitting the⏎tries and scoring the 256 targets of one release",
       "pdfLine": "On the 25 benchmark datasets with a context of 𝑛 = 128 rows,",
-      "pdfNext": "fitting the tries and scoring the 256 targets of one release takes"
+      "pdfNext": "fitting the tries and scoring the 256 targets of one release takes",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:52",
@@ -1099,7 +1303,11 @@
       "sourceBetween": "⏎",
       "sourceAfter": "The digit trie is built by converting the values to fixed po",
       "pdfLine": "strings, 𝑂 (|𝑅|𝜆 log |𝑅|), and storing their shared prefixes, 𝑂 (|𝑅|𝜆 2 ).",
-      "pdfNext": "The digit trie is built by converting the values to fixed point, 𝑂 (|𝑅|𝜆),"
+      "pdfNext": "The digit trie is built by converting the values to fixed point, 𝑂 (|𝑅|𝜆),",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:53",
@@ -1120,7 +1328,11 @@
       "sourceBetween": " ",
       "sourceAfter": "unit $10^{-p}$; a node at that place contains the values⏎$v$",
       "pdfLine": "of decimal places of a reference value, capped at 10. Place 𝑝 has",
-      "pdfNext": "unit 10 −𝑝 ; a node at that place contains the values 𝑣 with the same"
+      "pdfNext": "unit 10 −𝑝 ; a node at that place contains the values 𝑣 with the same",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:54",
@@ -1141,7 +1353,11 @@
       "sourceBetween": "",
       "sourceAfter": "positive rate (TPR@FPR=10\\%). We focus on these two metrics ",
       "pdfLine": "2𝑛 scored records and the true-positive rate at a fixed 10% false-",
-      "pdfNext": "positive rate (TPR@FPR=10%). We focus on these two metrics as"
+      "pdfNext": "positive rate (TPR@FPR=10%). We focus on these two metrics as",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:55",
@@ -1162,7 +1378,11 @@
       "sourceBetween": " ",
       "sourceAfter": "included. For GPT-4o-mini, TabPFN-v2 and Llama-3.3-70B, we r",
       "pdfLine": "transformer-based tabular foundation model TabPFN-v2 [17] is also",
-      "pdfNext": "included. For GPT-4o-mini, TabPFN-v2 and Llama-3.3-70B, we reuse"
+      "pdfNext": "included. For GPT-4o-mini, TabPFN-v2 and Llama-3.3-70B, we reuse",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:56",
@@ -1183,7 +1403,11 @@
       "sourceBetween": " ",
       "sourceAfter": "than $2^k$ times as likely as it is under a safe model that ",
       "pdfLine": "generator’s token probabilities so that no synthetic row is more",
-      "pdfNext": "than 2𝑘 times as likely as it is under a safe model that has not seen"
+      "pdfNext": "than 2𝑘 times as likely as it is under a safe model that has not seen",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:57",
@@ -1204,7 +1428,11 @@
       "sourceBetween": " ",
       "sourceAfter": "synthetic table and may possess a⏎reference sample from the ",
       "pdfLine": "the no-box synthetic-data setting, the attacker observes a released",
-      "pdfNext": "synthetic table and may possess a reference sample from the same"
+      "pdfNext": "synthetic table and may possess a reference sample from the same",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:58",
@@ -1225,7 +1453,11 @@
       "sourceBetween": "",
       "sourceAfter": "mini and Llama-3.3-70B do not. How much the attack improves ",
       "pdfLine": "the Gemma models gain substantially as it grows, whereas GPT-4o-",
-      "pdfNext": "mini and Llama-3.3-70B do not. How much the attack improves as"
+      "pdfNext": "mini and Llama-3.3-70B do not. How much the attack improves as",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:59",
@@ -1246,7 +1478,11 @@
       "sourceBetween": "⏎",
       "sourceAfter": "population.⏎⏎Other synthetic-data MIAs use Monte Carlo stati",
       "pdfLine": "in which the release is excessively concentrated relative to the",
-      "pdfNext": "population."
+      "pdfNext": "population.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:60",
@@ -1267,7 +1503,11 @@
       "sourceBetween": " ",
       "sourceAfter": "a practical defense: it increases the correlation distance b",
       "pdfLine": "ence point for how far editing a finished table can go, and not as",
-      "pdfNext": "a practical defense: it increases the correlation distance by 0.125"
+      "pdfNext": "a practical defense: it increases the correlation distance by 0.125",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:61",
@@ -1288,7 +1528,11 @@
       "sourceBetween": " ",
       "sourceAfter": "increases by 0.064 and TSTR decreases by 0.035. Gaussian noi",
       "pdfLine": "by 0.079. It is also the most expensive of the three in utility: W1",
-      "pdfNext": "increases by 0.064 and TSTR decreases by 0.035. Gaussian noise"
+      "pdfNext": "increases by 0.064 and TSTR decreases by 0.035. Gaussian noise",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:62",
@@ -1309,7 +1553,11 @@
       "sourceBetween": " ",
       "sourceAfter": "same reference and synthetic samples and called on the corre",
       "pdfLine": "DPI and a local-neighborhood attack. All attacks are fit on the",
-      "pdfNext": "same reference and synthetic samples and called on the correspond-"
+      "pdfNext": "same reference and synthetic samples and called on the correspond-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:63",
@@ -1330,7 +1578,11 @@
       "sourceBetween": " ",
       "sourceAfter": "value, and at $|R|=256$ within 0.005 and 0.007. The attack r",
       "pdfLine": "|𝑅| = 64 each is within 0.019 AUC and 0.025 TPR of its full-reference",
-      "pdfNext": "value, and at |𝑅| = 256 within 0.005 and 0.007. The attack reaches"
+      "pdfNext": "value, and at |𝑅| = 256 within 0.005 and 0.007. The attack reaches",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:64",
@@ -1351,7 +1603,11 @@
       "sourceBetween": " ",
       "sourceAfter": "numeric and categorical representations. Existing approaches",
       "pdfLine": "and rows as textual token sequences that are then decoded to their",
-      "pdfNext": "numeric and categorical representations. Existing approaches fol-"
+      "pdfNext": "numeric and categorical representations. Existing approaches fol-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:65",
@@ -1372,7 +1628,11 @@
       "sourceBetween": " ",
       "sourceAfter": "synthetic data for small private datasets, as they require n",
       "pdfLine": "In-context learning has made LLMs attractive generators of tabular",
-      "pdfNext": "synthetic data for small private datasets, as they require no training"
+      "pdfNext": "synthetic data for small private datasets, as they require no training",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:66",
@@ -1393,7 +1653,11 @@
       "sourceBetween": " ",
       "sourceAfter": "0.15--0.48 GPU-hours per target release, versus at most abou",
       "pdfLine": "prevents generalization, even computing 32 shadow releases costs",
-      "pdfNext": "0.15–0.48 GPU-hours per target release, versus at most about one"
+      "pdfNext": "0.15–0.48 GPU-hours per target release, versus at most about one",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:67",
@@ -1414,7 +1678,11 @@
       "sourceBetween": "⏎",
       "sourceAfter": "equal $D_c^*$. From then on every sample neighborhood is the",
       "pdfLine": "the population and therefore in all large samples, and both anchors",
-      "pdfNext": "equal 𝐷 ∗ . From then on every sample neighborhood is the fixed"
+      "pdfNext": "equal 𝐷 ∗ . From then on every sample neighborhood is the fixed",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:68",
@@ -1435,7 +1703,11 @@
       "sourceBetween": " ",
       "sourceAfter": "small numeric changes, and a flat curve that what it reprodu",
       "pdfLine": "evidence that a generator reproduces values of its context with",
-      "pdfNext": "small numeric changes, and a flat curve that what it reproduces,"
+      "pdfNext": "small numeric changes, and a flat curve that what it reproduces,",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:69",
@@ -1456,7 +1728,11 @@
       "sourceBetween": " ",
       "sourceAfter": "hypothesis testing. Given a release $S$⏎and target $\\xs$, we",
       "pdfLine": "Following prior work [3, 42, 45], we frame membership inference as",
-      "pdfNext": "hypothesis testing. Given a release 𝑆 and target 𝑥 ★, we distinguish"
+      "pdfNext": "hypothesis testing. Given a release 𝑆 and target 𝑥 ★, we distinguish",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:70",
@@ -1477,7 +1753,11 @@
       "sourceBetween": " ",
       "sourceAfter": "offer little protection against an attack that tolerates per",
       "pdfLine": "or perturb them. We also find that defenses that edit a finished table",
-      "pdfNext": "offer little protection against an attack that tolerates perturbations,"
+      "pdfNext": "offer little protection against an attack that tolerates perturbations,",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:71",
@@ -1498,7 +1778,11 @@
       "sourceBetween": " ",
       "sourceAfter": "leakage: at a false-positive rate of 10\\%, the attack identi",
       "pdfLine": "ery LLM we benchmark experiences substantial privacy",
-      "pdfNext": "leakage: at a false-positive rate of 10%, the attack identifies"
+      "pdfNext": "leakage: at a false-positive rate of 10%, the attack identifies",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:72",
@@ -1519,7 +1803,11 @@
       "sourceBetween": " ",
       "sourceAfter": "range lowers the AUC by 0.028, and coarsening to five quanti",
       "pdfLine": "with a standard deviation of a quarter of the column’s interquartile",
-      "pdfNext": "range lowers the AUC by 0.028, and coarsening to five quantile bins"
+      "pdfNext": "range lowers the AUC by 0.028, and coarsening to five quantile bins",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:73",
@@ -1540,7 +1828,11 @@
       "sourceBetween": " ",
       "sourceAfter": "panel of Figure~\\ref{fig:scale} splits each generator's TPR ",
       "pdfLine": "To further highlight the differences in generator behavior, the right",
-      "pdfNext": "panel of Figure 4 splits each generator’s TPR above chance into two"
+      "pdfNext": "panel of Figure 4 splits each generator’s TPR above chance into two",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:74",
@@ -1561,7 +1853,11 @@
       "sourceBetween": " ",
       "sourceAfter": "to estimate a likelihood ratio that weighs whether the value",
       "pdfLine": "acter and digit Witten–Bell Character Tries fit on a reference sample",
-      "pdfNext": "to estimate a likelihood ratio that weighs whether the values of"
+      "pdfNext": "to estimate a likelihood ratio that weighs whether the values of",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:75",
@@ -1582,7 +1878,11 @@
       "sourceBetween": " ",
       "sourceAfter": "We use⏎\\begin{equation}⏎Q_c(a\\mid p)=⏎\\begin{cases}⏎\\dfrac{n",
       "pdfLine": "end-of-string symbol, the digits and the characters ‘.’, ‘-’ and ‘e’.",
-      "pdfNext": "We use"
+      "pdfNext": "We use",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:76",
@@ -1603,7 +1903,11 @@
       "sourceBetween": " ",
       "sourceAfter": "token is multiplied by $\\min\\{1,\\rho/\\rho'\\}^{\\beta}$, where",
       "pdfLine": "model, and future cells with 1. The probability of each candidate",
-      "pdfNext": "token is multiplied by min{1, 𝜌/𝜌 ′ } 𝛽 , where 𝜌 and 𝜌 ′ are the values"
+      "pdfNext": "token is multiplied by min{1, 𝜌/𝜌 ′ } 𝛽 , where 𝜌 and 𝜌 ′ are the values",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:77",
@@ -1624,7 +1928,11 @@
       "sourceBetween": " ",
       "sourceAfter": "and $n$ non-members of each release, 20 releases and 960 tar",
       "pdfLine": "Qwen3.6-27B on 10 datasets at 𝑛 ∈ {16, 32}, attacking all 𝑛 members",
-      "pdfNext": "and 𝑛 non-members of each release, 20 releases and 960 targets per"
+      "pdfNext": "and 𝑛 non-members of each release, 20 releases and 960 targets per",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "copied-perturbed:78",
@@ -1645,7 +1953,11 @@
       "sourceBetween": " ",
       "sourceAfter": "the strongest baseline the TPR difference ranges from $-0.00",
       "pdfLine": "ahead of LevAtt on all nine generators, by 0.024–0.114 TPR. Against",
-      "pdfNext": "the strongest baseline the TPR difference ranges from −0.008 to"
+      "pdfNext": "the strongest baseline the TPR difference ranges from −0.008 to",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:79",
@@ -1666,7 +1978,11 @@
       "sourceBetween": " ",
       "sourceAfter": "which a release is measured. We report four measures. \\emph{",
       "pdfLine": "Appendix E.4, and the remaining rows are the population against",
-      "pdfNext": "which a release is measured. We report four measures. Marginal"
+      "pdfNext": "which a release is measured. We report four measures. Marginal",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "copied-perturbed:80",
@@ -1687,7 +2003,11 @@
       "sourceBetween": " ",
       "sourceAfter": "Digit Modifier lowers the AUC by 0.045 and the TPR at 10\\% F",
       "pdfLine": "setting, where a digit is replaced with probability 0.25 to 0.5, the",
-      "pdfNext": "Digit Modifier lowers the AUC by 0.045 and the TPR at 10% FPR"
+      "pdfNext": "Digit Modifier lowers the AUC by 0.045 and the TPR at 10% FPR",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     }
   ]
 }

@@ -28,7 +28,11 @@
       "sourceBetween": "",
       "sourceAfter": "tablishing Bernstein--von Mises equivalence \\citep{vanderVaa",
       "pdfLine": "that first-order asymptotic validity is governed by an accumulated score discrepancy, es-",
-      "pdfNext": "tablishing Bernstein–von Mises equivalence [van der Vaart, 1998] when encoder accuracy"
+      "pdfNext": "tablishing Bernstein–von Mises equivalence [van der Vaart, 1998] when encoder accuracy",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:2",
@@ -49,7 +53,11 @@
       "sourceBetween": "",
       "sourceAfter": "ments are available in our⏎\\href{https://github.com/TomWaka/",
       "pdfLine": "The Lean 4 formalization, its verification records, and the Python code for reproducing the experi-",
-      "pdfNext": "ments are available in our GitHub repository."
+      "pdfNext": "ments are available in our GitHub repository.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:3",
@@ -70,7 +78,11 @@
       "sourceBetween": "",
       "sourceAfter": "shev basis and separates the accumulated score discrepancy i",
       "pdfLine": "E.1. Spectral approximation and score bounds. This subsection constructs the centered Cheby-",
-      "pdfNext": "shev basis and separates the accumulated score discrepancy into spectral residual terms and learned"
+      "pdfNext": "shev basis and separates the accumulated score discrepancy into spectral residual terms and learned",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:4",
@@ -91,7 +103,11 @@
       "sourceBetween": "",
       "sourceAfter": "pendence across groups given $\\eta$ and $G_j$. Extending CAM",
       "pdfLine": "pooled subgroups. Second, our theoretical and empirical developments assume conditional inde-",
-      "pdfNext": "pendence across groups given 𝜂 and 𝐺 . Extending CAMEL to settings with overlapping groups,"
+      "pdfNext": "pendence across groups given 𝜂 and 𝐺 . Extending CAMEL to settings with overlapping groups,",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:5",
@@ -112,7 +128,11 @@
       "sourceBetween": "",
       "sourceAfter": "cients of $\\ell_D-\\ell_{D'}$. Bessel's inequality and \\eqref",
       "pdfLine": "By Proposition E.3, 𝑎 (𝐷) − 𝑎 (𝐷 ′) is the vector of nonconstant orthonormal Chebyshev coeffi-",
-      "pdfNext": "cients of ℓ − ℓ ′ . Bessel’s inequality and (E.21) imply"
+      "pdfNext": "cients of ℓ − ℓ ′ . Bessel’s inequality and (E.21) imply",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:6",
@@ -133,7 +153,11 @@
       "sourceBetween": "",
       "sourceAfter": "itoring\\label{ex:spatial-gp} and multi-environment agricultu",
       "pdfLine": "Example 2.1 (Replicated spatial Gaussian processes and multi-field trials). In environmental mon-",
-      "pdfNext": "itoring and multi-environment agricultural trials, observations 𝑌 ∈ R𝑛 𝑗 are recorded at irregular"
+      "pdfNext": "itoring and multi-environment agricultural trials, observations 𝑌 ∈ R𝑛 𝑗 are recorded at irregular",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:7",
@@ -154,7 +178,11 @@
       "sourceBetween": "",
       "sourceAfter": "dent of the hyperprior. These contributions can be combined ",
       "pdfLine": "CAMEL instead federates in log-likelihood space, where each client’s contribution is indepen-",
-      "pdfNext": "dent of the hyperprior. These contributions can be combined without prior corrections and may"
+      "pdfNext": "dent of the hyperprior. These contributions can be combined without prior corrections and may",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:8",
@@ -175,7 +203,11 @@
       "sourceBetween": "",
       "sourceAfter": "dent fits crossed with the same $40$ simulated data sequence",
       "pdfLine": "likelihood. For quantities involving a learned posterior, we report medians over three indepen-",
-      "pdfNext": "dent fits crossed with the same 40 simulated data sequences. The exact-to-Gaussian distance is"
+      "pdfNext": "dent fits crossed with the same 40 simulated data sequences. The exact-to-Gaussian distance is",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:9",
@@ -196,7 +228,11 @@
       "sourceBetween": "",
       "sourceAfter": "tion, partition merging, and hyperprior updates without re-e",
       "pdfLine": "through vector addition, enabling exact batch or sequential group addition, leave-one-out group dele-",
-      "pdfNext": "tion, partition merging, and hyperprior updates without re-evaluating neural encoders or recomputing"
+      "pdfNext": "tion, partition merging, and hyperprior updates without re-evaluating neural encoders or recomputing",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:10",
@@ -217,7 +253,11 @@
       "sourceBetween": "",
       "sourceAfter": "tion.⏎To ensure that coefficient vectors uniquely identify l",
       "pdfLine": "formal differences, allowing previously assimilated group contributions to be removed by subtrac-",
-      "pdfNext": "tion. To ensure that coefficient vectors uniquely identify log integrated likelihoods modulo additive"
+      "pdfNext": "tion. To ensure that coefficient vectors uniquely identify log integrated likelihoods modulo additive",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:11",
@@ -238,7 +278,11 @@
       "sourceBetween": "",
       "sourceAfter": "tion~\\ref{sec:simulation-study} presents simulation studies,",
       "pdfLine": "spatial Gaussian processes and derives convergence rates for a padded Deep Sets encoder. Sec-",
-      "pdfNext": "tion 6 presents simulation studies, Section 7 analyzes multi-field agricultural trials, and Section 8"
+      "pdfNext": "tion 6 presents simulation studies, Section 7 analyzes multi-field agricultural trials, and Section 8",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:12",
@@ -259,7 +303,11 @@
       "sourceBetween": "",
       "sourceAfter": "mutativity and associativity of function addition, highlight",
       "pdfLine": "whenever the successive updates are well defined. This composition law, together with the com-",
-      "pdfNext": "mutativity and associativity of function addition, highlights three algebraic properties required for"
+      "pdfNext": "mutativity and associativity of function addition, highlights three algebraic properties required for",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:13",
@@ -280,7 +328,11 @@
       "sourceBetween": "",
       "sourceAfter": "terior converges in total variation to the exact hyperposter",
       "pdfLine": "on hyperparameter score gradients, establishing conditions under which the approximate hyperpos-",
-      "pdfNext": "terior converges in total variation to the exact hyperposterior with an identical Bernstein–von Mises"
+      "pdfNext": "terior converges in total variation to the exact hyperposterior with an identical Bernstein–von Mises",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:14",
@@ -301,7 +353,11 @@
       "sourceBetween": "",
       "sourceAfter": "formation over the $32$ equally likely designs. For covarian",
       "pdfLine": "The one-group Fisher information is computed by averaging the conditional Gaussian in-",
-      "pdfNext": "formation over the 32 equally likely designs. For covariance coordinates 𝑎 and 𝑏, we have"
+      "pdfNext": "formation over the 32 equally likely designs. For covariance coordinates 𝑎 and 𝑏, we have",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:15",
@@ -322,7 +378,11 @@
       "sourceBetween": "",
       "sourceAfter": "ical two-level hierarchical model⏎\\begin{equation}⏎\\label{eq",
       "pdfLine": "2.2. Group Integrated Likelihood and Aggregation Coherence. Formally, consider the canon-",
-      "pdfNext": "ical two-level hierarchical model"
+      "pdfNext": "ical two-level hierarchical model",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:16",
@@ -343,7 +403,11 @@
       "sourceBetween": "",
       "sourceAfter": "mation errors accumulate across many groups, we provide asym",
       "pdfLine": "and sufficient for exact reanalysis under arbitrary admissible hyperpriors. To manage how approxi-",
-      "pdfNext": "mation errors accumulate across many groups, we provide asymptotic theoretical assurances based"
+      "pdfNext": "mation errors accumulate across many groups, we provide asymptotic theoretical assurances based",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:17",
@@ -364,7 +428,11 @@
       "sourceBetween": " ",
       "sourceAfter": "to estimate population-level treatment and heterogeneity par",
       "pdfLine": "biomedical consortia, 𝐽 hospitals contribute patient cohorts 𝐷 = (𝑋 , 𝑌 ) of varying sizes 𝑛",
-      "pdfNext": "to estimate population-level treatment and heterogeneity parameters 𝜂 in a hierarchical generalized"
+      "pdfNext": "to estimate population-level treatment and heterogeneity parameters 𝜂 in a hierarchical generalized",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:18",
@@ -385,7 +453,11 @@
       "sourceBetween": " ",
       "sourceAfter": "are independent.⏎Since $\\operatorname{Cov}\\{\\operatorname{ve",
       "pdfLine": "Proof. Write Θ = 𝐵 + 𝑈 and 𝑌 = 𝑋 Θ + 𝐸 , where 𝑈 ∼ MN(0, 𝑀 , Σ) and 𝐸 ∼ MN(0, 𝑉 , Σ)",
-      "pdfNext": "are independent. Since Cov{vec(𝑋 𝑈 + 𝐸 )} = Σ ⊗ (𝑉 + 𝑋 𝑀 𝑋 ⊤ ), integrating out Θ gives"
+      "pdfNext": "are independent. Since Cov{vec(𝑋 𝑈 + 𝐸 )} = Σ ⊗ (𝑉 + 𝑋 𝑀 𝑋 ⊤ ), integrating out Θ gives",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:19",
@@ -406,7 +478,11 @@
       "sourceBetween": " ",
       "sourceAfter": "compatible with this operation is additive and hence linear.",
       "pdfLine": "and that merging is ordinary vector addition. A continuous reconstruction map Ψ : R𝐾 → E",
-      "pdfNext": "compatible with this operation is additive and hence linear. Its values are therefore determined by"
+      "pdfNext": "compatible with this operation is additive and hence linear. Its values are therefore determined by",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:20",
@@ -427,7 +503,11 @@
       "sourceBetween": " ",
       "sourceAfter": "without ever exposing raw observations. As in centralized de",
       "pdfLine": "local marginal posteriors for its latent parameters 𝜃 via the conditional distributions in Section 3.3",
-      "pdfNext": "without ever exposing raw observations. As in centralized deployment, this workflow requires a"
+      "pdfNext": "without ever exposing raw observations. As in centralized deployment, this workflow requires a",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:21",
@@ -448,7 +528,11 @@
       "sourceBetween": " ",
       "sourceAfter": "after exponentiating the posterior mean of $g_j$.⏎⏎\\subsecti",
       "pdfLine": "the posterior mean of 𝑔 , taken over all 24 target layouts, is 0.0240, a factor of about 𝑒 0.024 ≈ 1.024",
-      "pdfNext": "after exponentiating the posterior mean of 𝑔 ."
+      "pdfNext": "after exponentiating the posterior mean of 𝑔 .",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:22",
@@ -469,7 +553,11 @@
       "sourceBetween": " ",
       "sourceAfter": "under location perturbation, and from $0.532$--$0.669$ to $0",
       "pdfLine": "three runs. Training with layout variation reduces this median from 0.064–0.072 to 0.032–0.037",
-      "pdfNext": "under location perturbation, and from 0.532–0.669 to 0.059–0.075 under thinning. On unchanged"
+      "pdfNext": "under location perturbation, and from 0.532–0.669 to 0.059–0.075 under thinning. On unchanged",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:23",
@@ -490,7 +578,11 @@
       "sourceBetween": " ",
       "sourceAfter": "yields $\\Psi(c)=[\\sum_k c_k\\varphi_k]=[c^\\top\\varphi]$; Prop",
       "pdfLine": "the images of the standard basis vectors 𝑒 . Choosing a representative function 𝜑 for each Ψ(𝑒 )",
-      "pdfNext": "yields Ψ(𝑐) = [ 𝑐 𝜑 ] = [𝑐⊤ 𝜑]; Proposition B.2 gives the formal statement."
+      "pdfNext": "yields Ψ(𝑐) = [ 𝑐 𝜑 ] = [𝑐⊤ 𝜑]; Proposition B.2 gives the formal statement.",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:24",
@@ -511,7 +603,11 @@
       "sourceBetween": " ",
       "sourceAfter": "summarizes the $J=24$ results under the baseline prior.⏎⏎\\be",
       "pdfLine": "same collections, and each trained network is reused across group counts and hyperpriors. Table 8",
-      "pdfNext": "summarizes the 𝐽 = 24 results under the baseline prior."
+      "pdfNext": "summarizes the 𝐽 = 24 results under the baseline prior.",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:25",
@@ -532,7 +628,11 @@
       "sourceBetween": " ",
       "sourceAfter": "gives $|\\gamma_{\\bm{k}}(D)|\\le CH(D)\\varrho^{-|\\bm{k}|_1}$.⏎",
       "pdfLine": "Proof. Write the Chebyshev expansion as ℓ ( 𝐴−1 𝑥) = 𝛾 (𝐷)Ψ (𝑥). The proof of Lemma E.2",
-      "pdfNext": "gives |𝛾 (𝐷)| ≤ 𝐶𝐻 (𝐷) 𝜚 −|k |1 . Because 𝑢 is the negative omitted tail,"
+      "pdfNext": "gives |𝛾 (𝐷)| ≤ 𝐶𝐻 (𝐷) 𝜚 −|k |1 . Because 𝑢 is the negative omitted tail,",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:26",
@@ -553,7 +653,11 @@
       "sourceBetween": " ",
       "sourceAfter": "to control the tails of the rescaled posteriors. Let $\\lambd",
       "pdfLine": "Write 𝜋 for the prior density. We use local likelihood curvature and separation away from 𝜂",
-      "pdfNext": "to control the tails of the rescaled posteriors. Let 𝜆 = 𝜆 (𝐼 ) > 0. By Lipschitz continuity of"
+      "pdfNext": "to control the tails of the rescaled posteriors. Let 𝜆 = 𝜆 (𝐼 ) > 0. By Lipschitz continuity of",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:27",
@@ -574,7 +678,11 @@
       "sourceBetween": " ",
       "sourceAfter": "and $G_{1:J}$ makes hierarchical models conceptually modular",
       "pdfLine": "2.1. Motivating Modeling Examples. Although conditional independence across groups given 𝜂",
-      "pdfNext": "and 𝐺 makes hierarchical models conceptually modular, computing the hyperposterior over 𝜂—"
+      "pdfNext": "and 𝐺 makes hierarchical models conceptually modular, computing the hyperposterior over 𝜂—",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:28",
@@ -595,7 +703,11 @@
       "sourceBetween": " ",
       "sourceAfter": "and covariance $I_0^{-1}$. Thus accumulated score control pr",
       "pdfLine": "architecture. The two rescaled hyperposteriors share a Gaussian approximation with center 𝐼 −1 Δ",
-      "pdfNext": "and covariance 𝐼 −1 . Thus accumulated score control preserves first-order estimation and uncertainty"
+      "pdfNext": "and covariance 𝐼 −1 . Thus accumulated score control preserves first-order estimation and uncertainty",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:29",
@@ -616,7 +728,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$\\operatorname{Var}(\\varepsilon^\\top A\\varepsilon)=2\\operato",
       "pdfLine": "For 𝜀 ∼ 𝑁 (0, 𝐾) and symmetric matrices 𝐴 and 𝐵, Muirhead [1982, Problem 1.24(b)] gives",
-      "pdfNext": "Var(𝜀 ⊤ 𝐴𝜀) = 2 tr( 𝐴𝐾 𝐴𝐾). Applying this identity to 𝐴 + 𝐵 and polarizing yields"
+      "pdfNext": "Var(𝜀 ⊤ 𝐴𝜀) = 2 tr( 𝐴𝐾 𝐴𝐾). Applying this identity to 𝐴 + 𝐵 and polarizing yields",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:30",
@@ -637,7 +753,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$Z_J=o_P(1)$; asymptotic posterior equivalence then follows ",
       "pdfLine": "using exact empirical-risk minimization and oracle centering. Combining these bounds establishes",
-      "pdfNext": "𝑍 = 𝑜 (1); asymptotic posterior equivalence then follows from part (i), and predictive validity"
+      "pdfNext": "𝑍 = 𝑜 (1); asymptotic posterior equivalence then follows from part (i), and predictive validity",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:31",
@@ -658,7 +778,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$1.20$ seconds on CPU and $0.035$ seconds on an A100.⏎⏎\\subs",
       "pdfLine": "sampler: after initialization and encoding, generating 32,768 full-data draws takes approximately",
-      "pdfNext": "1.20 seconds on CPU and 0.035 seconds on an A100."
+      "pdfNext": "1.20 seconds on CPU and 0.035 seconds on an A100.",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:32",
@@ -679,7 +803,11 @@
       "sourceBetween": " ",
       "sourceAfter": "\\eqref{eq:app-derivative-envelope}, with $F(D)=C(1+\\|Y\\|^2)$",
       "pdfLine": "𝑞 argument to every scalar coordinate of 𝐷 ℓ (𝜂), for 𝑞 = 0, 1, 2. By the mean value theorem and",
-      "pdfNext": "(D.2), with 𝐹 (𝐷) = 𝐶 (1 + ∥𝑌 ∥ 2 ) for a sufficiently large constant 𝐶,"
+      "pdfNext": "(D.2), with 𝐹 (𝐷) = 𝐶 (1 + ∥𝑌 ∥ 2 ) for a sufficiently large constant 𝐶,",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:33",
@@ -700,7 +828,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$e^{\\xi_\\tau}$. Finally, Condition~A3 identifies $\\beta$. It",
       "pdfLine": "parameters agree; either off-diagonal equality then identifies 𝑒 𝜉𝑢 , and diagonal equality identifies",
-      "pdfNext": "𝑒 𝜉 𝜏 . Finally, Condition A3 identifies 𝛽. It follows that"
+      "pdfNext": "𝑒 𝜉 𝜏 . Finally, Condition A3 identifies 𝛽. It follows that",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:34",
@@ -721,7 +853,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$D_{A\\setminus\\{k\\}}$ and $D_A$. Replacing $\\Pi$ by $\\Pi'$ p",
       "pdfLine": "gives deletion, because the second-stage normalizer is the ratio of the positive finite normalizers for",
-      "pdfNext": "𝐷 and 𝐷 . Replacing Π by Π′ proves (2.5). The remaining claims follow from commutativity"
+      "pdfNext": "𝐷 and 𝐷 . Replacing Π by Π′ proves (2.5). The remaining claims follow from commutativity",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:35",
@@ -742,7 +878,11 @@
       "sourceBetween": " ",
       "sourceAfter": "\\eqref{eq:app-eigenvalue-bounds} bounds the covariance eigen",
       "pdfLine": "closure lies inside the smooth-model neighborhood above. The same eigenvalue argument as in",
-      "pdfNext": "e The positive (D.1) bounds the covariance eigenvalues uniformly above and away from zero on Θ."
+      "pdfNext": "e The positive (D.1) bounds the covariance eigenvalues uniformly above and away from zero on Θ.",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:36",
@@ -763,7 +903,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$\\widetilde\\eta\\sim q_{\\mathrm{sim}}$ independently, followe",
       "pdfLine": "where Q is the law of 𝐷 = (𝐺, 𝑌 ) generated by drawing 𝐺 ∼ 𝑄 as in the analysis model and",
-      "pdfNext": "𝜂e ∼ 𝑞 independently, followed by 𝑌 | 𝐺, 𝜂e ∼ 𝑃 (· | 𝐺). For the truncation level 𝑡 specified"
+      "pdfNext": "𝜂e ∼ 𝑞 independently, followed by 𝑌 | 𝐺, 𝜂e ∼ 𝑃 (· | 𝐺). For the truncation level 𝑡 specified",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:37",
@@ -784,7 +928,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$J\\in\\{10,30,100,300,1000,3000\\}$ are defined as nested pref",
       "pdfLine": "set 𝑆 = 𝑆 (𝑅 𝑗 ) , and generate 𝑌 | 𝑆 , 𝜂 ∼ 𝑁 {0, 𝐾 (𝑆 )}. We set 𝐽 = 3000, and the datasets for",
-      "pdfNext": "𝐽 ∈ {10, 30, 100, 300, 1000, 3000} are defined as nested prefixes of the same stream. We generate"
+      "pdfNext": "𝐽 ∈ {10, 30, 100, 300, 1000, 3000} are defined as nested prefixes of the same stream. We generate",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:38",
@@ -805,7 +953,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$V_j(\\eta)=H_j^{\\mathsf T}C_j(\\eta)H_j$, and $d_j=n_j-1$. Th",
       "pdfLine": "it, let 𝐻 have orthonormal columns spanning the subspace orthogonal to 1, and define 𝑢 = 𝐻 T 𝑟 ,",
-      "pdfNext": "𝑉 (𝜂) = 𝐻 T 𝐶 (𝜂)𝐻 , and 𝑑 = 𝑛 − 1. The group log integrated likelihood is"
+      "pdfNext": "𝑉 (𝜂) = 𝐻 T 𝐶 (𝜂)𝐻 , and 𝑑 = 𝑛 − 1. The group log integrated likelihood is",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:39",
@@ -826,7 +978,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$|I_{s,v}(t)|\\le1$.⏎⏎Let $R_s(t_0,\\ldots,t_{N_0-1})=L_T\\oper",
       "pdfLine": "Moreover, the centers 𝑐 form a subset of Z, so 𝑁𝑣 𝐻 (𝑡) ≤ 1 for every 𝑡 ∈ R, and consequently",
-      "pdfNext": "|𝐼 (𝑡)| ≤ 1."
+      "pdfNext": "|𝐼 (𝑡)| ≤ 1.",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:40",
@@ -847,7 +1003,11 @@
       "sourceBetween": " ",
       "sourceAfter": "$Y\\given G\\sim P_{\\eta_0}(\\cdot\\given G)$, and set $D=(G,Y)$",
       "pdfLine": "For the statistical theory, let 𝐺 ∼ 𝑄 , where the design law 𝑄 does not depend on 𝜂, draw",
-      "pdfNext": "𝑌 | 𝐺 ∼ 𝑃 (· | 𝐺), and set 𝐷 = (𝐺, 𝑌 ). Write 𝑃 (𝑑𝐷) = 𝑄 (𝑑𝐺)𝑃 (𝑑𝑌 | 𝐺) and let E denote"
+      "pdfNext": "𝑌 | 𝐺 ∼ 𝑃 (· | 𝐺), and set 𝐷 = (𝐺, 𝑌 ). Write 𝑃 (𝑑𝐷) = 𝑄 (𝑑𝐺)𝑃 (𝑑𝑌 | 𝐺) and let E denote",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:41",
@@ -868,7 +1028,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎Write $\\E_0^*$ for outer expectation and $\\|W\\|_{P_0,r}^*=",
       "pdfLine": "learned coefficient error.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "amortized-evidence:42",
@@ -889,7 +1053,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎\\[⏎\\left\\|J^{-1/2}\\sum_{j=1}^J W_j\\right\\|_r\\le C_r\\|W_1\\|_",
       "pdfLine": "to 𝑎 = 𝑊 − 𝑊 ′ and then using the triangle inequality in 𝐿 𝑟/2 yields",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "not plain",
+        "after": "no next line"
+      }
     },
     {
       "id": "amortized-evidence:43",
@@ -910,7 +1078,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎\\begin{equation}⏎\\mathsf U_{\\ell'}\\{\\mathsf U_\\ell(\\Pi)\\}=\\",
       "pdfLine": "Adding log integrated likelihoods corresponds to composing updates:",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "amortized-evidence:44",
@@ -931,7 +1103,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎Let $\\mathcal D_T=\\{D:\\|Y\\|_\\infty\\le T\\}$, let $P_{0,T}=P",
       "pdfLine": "score-error bound vanish and establish 𝑍 = 𝑜 (1).",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "not plain",
+        "after": "no next line"
+      }
     },
     {
       "id": "amortized-evidence:45",
@@ -952,7 +1128,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎\\begin{equation}⏎|R_J(\\eta)-R_J(\\eta_0)|\\le\\sqrt J\\,Z_J\\|\\e",
       "pdfLine": "posterior scale. By the mean value theorem and the definition of 𝑍 ,",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "not plain",
+        "after": "no next line"
+      }
     },
     {
       "id": "amortized-evidence:46",
@@ -973,7 +1153,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎\\begin{align}⏎v_{\\mathrm{CR},j}(\\eta)&=\\frac{4}{N_j(N_j-1)}",
       "pdfLine": "the common variance scale removed, are",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "amortized-evidence:47",
@@ -994,7 +1178,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎⏎\\section{Conjugate Matrix--Normal Random-Coefficient Regre",
       "pdfLine": "additional calibrated noise injection.",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "same",
+        "after": "no next line"
+      }
     },
     {
       "id": "amortized-evidence:48",
@@ -1015,7 +1203,11 @@
       "sourceBetween": "",
       "sourceAfter": "⏎\\[⏎\\E\\{JA_{1,m_J}^2(\\mu_{B_J^{\\mathrm{tr}},m_J}^{\\circ})^2\\",
       "pdfLine": "For the centered mean, (E.30) yields",
-      "pdfNext": null
+      "pdfNext": null,
+      "auto": {
+        "before": "not plain",
+        "after": "no next line"
+      }
     },
     {
       "id": "amortized-evidence:49",
@@ -1036,7 +1228,11 @@
       "sourceBetween": " ",
       "sourceAfter": "changing subsets of groups and alternative hyperpriors $\\Pi$",
       "pdfLine": "Across Examples 2.1–2.3, the inferential workflow demands repeated Bayesian updating across",
-      "pdfNext": "changing subsets of groups and alternative hyperpriors Π. Rather than prescribing a particular"
+      "pdfNext": "changing subsets of groups and alternative hyperpriors Π. Rather than prescribing a particular",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:50",
@@ -1057,7 +1253,11 @@
       "sourceBetween": " ",
       "sourceAfter": "per group. Three independently initialized networks are fitt",
       "pdfLine": "The minimum applies at 𝐽 = 10, 30, 100, so these banks receive more than 20 expected presentations",
-      "pdfNext": "per group. Three independently initialized networks are fitted at every training size. Configuration"
+      "pdfNext": "per group. Three independently initialized networks are fitted at every training size. Configuration",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:51",
@@ -1078,7 +1278,11 @@
       "sourceBetween": " ",
       "sourceAfter": "each CAMEL fit. Replacing the exact hyperposterior by CAMEL ",
       "pdfLine": "intervals contain the observed statistic for 20 of the 24 fields, both under exact inference and under",
-      "pdfNext": "each CAMEL fit. Replacing the exact hyperposterior by CAMEL thus has little effect on this"
+      "pdfNext": "each CAMEL fit. Replacing the exact hyperposterior by CAMEL thus has little effect on this",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:52",
@@ -1099,7 +1303,11 @@
       "sourceBetween": " ",
       "sourceAfter": "index subset $A\\subseteq\\{1,\\dots,J\\}$ factorizes as $m_{D_A",
       "pdfLine": "By conditional independence across groups in (2.1), the joint marginal likelihood for any finite",
-      "pdfNext": "index subset 𝐴 ⊆ {1, . . . , 𝐽} factorizes as 𝑚 (𝜂) = 𝑝(𝑌 | 𝐺 , 𝜂) = 𝑚 (𝜂), where"
+      "pdfNext": "index subset 𝐴 ⊆ {1, . . . , 𝐽} factorizes as 𝑚 (𝜂) = 𝑝(𝑌 | 𝐺 , 𝜂) = 𝑚 (𝜂), where",
+      "auto": {
+        "before": "same",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:53",
@@ -1120,7 +1328,11 @@
       "sourceBetween": " ",
       "sourceAfter": "spectral coefficients are supplied by the oracle. Let $\\wide",
       "pdfLine": "groups in D have been accepted. Use also 𝐶 independent auxiliary groups from 𝑃 whose exact",
-      "pdfNext": "spectral coefficients are supplied by the oracle. Let b 𝑓 be a measurable exact minimizer of R tr"
+      "pdfNext": "spectral coefficients are supplied by the oracle. Let b 𝑓 be a measurable exact minimizer of R tr",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:54",
@@ -1141,7 +1353,11 @@
       "sourceBetween": " ",
       "sourceAfter": "CAMEL isolates and compresses each group's prior-free margin",
       "pdfLine": "discretizing 𝜂 on a fixed grid, or repeatedly evaluating a neural likelihood surrogate during sampling,",
-      "pdfNext": "CAMEL isolates and compresses each group’s prior-free marginal evidence once. Our starting point"
+      "pdfNext": "CAMEL isolates and compresses each group’s prior-free marginal evidence once. Our starting point",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:55",
@@ -1162,7 +1378,11 @@
       "sourceBetween": " ",
       "sourceAfter": "subtracting the finite minimum risk gives \\eqref{eq:app-pair",
       "pdfLine": "is bounded by E(𝑉 2 | 𝐷), which is bounded on D . Integrating the two nonnegative terms and",
-      "pdfNext": "subtracting the finite minimum risk gives (E.10). Positive definiteness of Γ gives uniqueness"
+      "pdfNext": "subtracting the finite minimum risk gives (E.10). Positive definiteness of Γ gives uniqueness",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:56",
@@ -1183,7 +1403,11 @@
       "sourceBetween": " ",
       "sourceAfter": "independent of $\\eta$, the exact accumulated log integrated ",
       "pdfLine": "𝐽 analysis groups assigned to that design and let 𝐶 = 𝑌 𝑌 ⊤ . Up to an additive constant",
-      "pdfNext": "independent of 𝜂, the exact accumulated log integrated likelihood is"
+      "pdfNext": "independent of 𝜂, the exact accumulated log integrated likelihood is",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:57",
@@ -1204,7 +1428,11 @@
       "sourceBetween": " ",
       "sourceAfter": "that, if $P_m\\ell_D$ is the rectangular tensor-Chebyshev pro",
       "pdfLine": "Lemma E.2 (Tensor-Chebyshev derivative tail). There exist 𝜚 > 1 and constants 𝐶 < ∞ such",
-      "pdfNext": "that, if 𝑃 ℓ is the rectangular tensor-Chebyshev projection retaining indices in {0, . . . , 𝑚} 𝑑 𝜂 ,"
+      "pdfNext": "that, if 𝑃 ℓ is the rectangular tensor-Chebyshev projection retaining indices in {0, . . . , 𝑚} 𝑑 𝜂 ,",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:58",
@@ -1225,7 +1453,11 @@
       "sourceBetween": " ",
       "sourceAfter": "fixed $M$, continuity of $\\pi$ at $\\eta_0$, positivity of $\\",
       "pdfLine": "Taking 𝑅 = 0 throughout the same bounds gives stochastic tightness of Π ◦ 𝑇 −1 under 𝑃 . For",
-      "pdfNext": "fixed 𝑀, continuity of 𝜋 at 𝜂 , positivity of 𝜋(𝜂 ) and (D.7) imply that, uniformly on 𝐵 , the exact"
+      "pdfNext": "fixed 𝑀, continuity of 𝜋 at 𝜂 , positivity of 𝜋(𝜂 ) and (D.7) imply that, uniformly on 𝐵 , the exact",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:59",
@@ -1246,7 +1478,11 @@
       "sourceBetween": " ",
       "sourceAfter": "in the number $J$ of independent spatial replicates, with bo",
       "pdfLine": "therefore what drives the 𝐽 −1/2 hyperparameter concentration studied below. We study asymptotics",
-      "pdfNext": "in the number 𝐽 of independent spatial replicates, with bounded within-field sample sizes. Infill"
+      "pdfNext": "in the number 𝐽 of independent spatial replicates, with bounded within-field sample sizes. Infill",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:60",
@@ -1267,7 +1503,11 @@
       "sourceBetween": " ",
       "sourceAfter": "alternatives on the same support favor smaller distance scal",
       "pdfLine": "The baseline hyperprior is uniform in 𝜂 over H = [log 0.5, log 300] × [log 0.02, log 20]. Three",
-      "pdfNext": "alternatives on the same support favor smaller distance scales, larger distance scales, and larger"
+      "pdfNext": "alternatives on the same support favor smaller distance scales, larger distance scales, and larger",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:61",
@@ -1288,7 +1528,11 @@
       "sourceBetween": " ",
       "sourceAfter": "varying numbers of fields and retain the model after additio",
       "pdfLine": "with continued training and one with a wider classification network. For NPE, we train across",
-      "pdfNext": "varying numbers of fields and retain the model after additional training. Each configuration is"
+      "pdfNext": "varying numbers of fields and retain the model after additional training. Each configuration is",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:62",
@@ -1309,7 +1553,11 @@
       "sourceBetween": " ",
       "sourceAfter": "dependence structure to compare the precision of spatially p",
       "pdfLine": "Following the spatial-process perspective of McCullagh and Clifford [2006], we use the inferred",
-      "pdfNext": "dependence structure to compare the precision of spatially paired and completely randomized"
+      "pdfNext": "dependence structure to compare the precision of spatially paired and completely randomized",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:63",
@@ -1330,7 +1578,11 @@
       "sourceBetween": " ",
       "sourceAfter": "For every admissible $G$, every $\\eta\\in\\Theta$, and every $",
       "pdfLine": "Proof. Set 𝑘 = inf 𝑒 𝜉 𝜏 > 0, 𝑘 = sup 𝑒 𝜉 𝜏 +𝑛 sup 𝑒 𝜉𝑢 < ∞, and 𝜇 = sup ∥ 𝑋 𝛽∥ < ∞.",
-      "pdfNext": "For every admissible 𝐺, every 𝜂 ∈ Θ, and every 𝑦 ∈ R𝑛 , the Gaussian density satisfies"
+      "pdfNext": "For every admissible 𝐺, every 𝜂 ∈ Θ, and every 𝑦 ∈ R𝑛 , the Gaussian density satisfies",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:64",
@@ -1351,7 +1603,11 @@
       "sourceBetween": " ",
       "sourceAfter": "formed by the first $4$ and first $8$ fields listed in Table",
       "pdfLine": "The reuse analyses comprise the full set A = {1, . . . , 24}, together with the nested subsets",
-      "pdfNext": "formed by the first 4 and first 8 fields listed in Table 6, and all 24 leave-one-field-out subsets, each"
+      "pdfNext": "formed by the first 4 and first 8 fields listed in Table 6, and all 24 leave-one-field-out subsets, each",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:65",
@@ -1372,7 +1628,11 @@
       "sourceBetween": " ",
       "sourceAfter": "with $\\sqrt{xy}\\le\\gamma x+y/(4\\gamma)$ and $\\gamma\\in(0,1)$",
       "pdfLine": "Apply this inequality with 𝑊 = 𝐺 (Z ) − E𝐺 , 𝑀 = 12𝐻 2 , and 𝑣 ≤ 16𝐵𝐻 2 E𝐺 . Together",
-      "pdfNext": "with 𝑥𝑦 ≤ 𝛾𝑥 + 𝑦/(4𝛾) and 𝛾 ∈ (0, 1), it gives, for fixed 𝑓 and 𝑡 > 0, with probability at least"
+      "pdfNext": "with 𝑥𝑦 ≤ 𝛾𝑥 + 𝑦/(4𝛾) and 𝛾 ∈ (0, 1), it gives, for fixed 𝑓 and 𝑡 > 0, with probability at least",
+      "auto": {
+        "before": "not plain",
+        "after": "not plain"
+      }
     },
     {
       "id": "amortized-evidence:66",
@@ -1393,7 +1653,11 @@
       "sourceBetween": " ",
       "sourceAfter": "of groups and hyperpriors, proving that group log integrated",
       "pdfLine": "minimal information required for exact, reusable Bayesian updating across arbitrary subsets",
-      "pdfNext": "of groups and hyperpriors, proving that group log integrated likelihoods modulo additive"
+      "pdfNext": "of groups and hyperpriors, proving that group log integrated likelihoods modulo additive",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:67",
@@ -1414,7 +1678,11 @@
       "sourceBetween": " ",
       "sourceAfter": "sufficiency arguments \\citep{birnbaum1962,lehmann1950complet",
       "pdfLine": ") Foundations of Coherent Modularity: Building on classical likelihood-principle and",
-      "pdfNext": "sufficiency arguments [Birnbaum, 1962, Lehmann and Scheffé, 1950], we formalize the"
+      "pdfNext": "sufficiency arguments [Birnbaum, 1962, Lehmann and Scheffé, 1950], we formalize the",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:68",
@@ -1435,7 +1703,11 @@
       "sourceBetween": " ",
       "sourceAfter": "the covariance eigenvalues are bounded above and away from z",
       "pdfLine": "𝑦 with uniformly bounded coefficients. Since the conditional means are uniformly bounded and",
-      "pdfNext": "the covariance eigenvalues are bounded above and away from zero, there are constants 𝑐, 𝐶 > 0,"
+      "pdfNext": "the covariance eigenvalues are bounded above and away from zero, there are constants 𝑐, 𝐶 > 0,",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:69",
@@ -1456,7 +1728,11 @@
       "sourceBetween": " ",
       "sourceAfter": "labels for joint versus independent parameter--field pairs a",
       "pdfLine": "log integrated likelihood differences as additional supervision, whereas NRE uses classification",
-      "pdfNext": "labels for joint versus independent parameter–field pairs and NPE uses generating parameters for"
+      "pdfNext": "labels for joint versus independent parameter–field pairs and NPE uses generating parameters for",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:70",
@@ -1477,7 +1753,11 @@
       "sourceBetween": " ",
       "sourceAfter": "basis over the hyperparameters $\\eta$. Because independent g",
       "pdfLine": "dataset 𝐷 into a compact, finite-dimensional coefficient vector 𝑐 ∈ R𝐾 with respect to a shared",
-      "pdfNext": "basis over the hyperparameters 𝜂. Because independent group log-likelihoods combine by addition,"
+      "pdfNext": "basis over the hyperparameters 𝜂. Because independent group log-likelihoods combine by addition,",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:71",
@@ -1498,7 +1778,11 @@
       "sourceBetween": " ",
       "sourceAfter": "permutation-invariant neural encoder \\citep{zaheer2017deepse",
       "pdfLine": "be computations to be accelerated and become identities to be read off. Specifically, an offline",
-      "pdfNext": "permutation-invariant neural encoder [Zaheer et al., 2017, Lee et al., 2019] maps any group’s"
+      "pdfNext": "permutation-invariant neural encoder [Zaheer et al., 2017, Lee et al., 2019] maps any group’s",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:72",
@@ -1519,7 +1803,11 @@
       "sourceBetween": " ",
       "sourceAfter": "grant R01GM148761 from the National Institute of General Med",
       "pdfLine": "R01ES027027 from the National Institute of Environmental Health Sciences (NIEHS), research",
-      "pdfNext": "grant R01GM148761 from the National Institute of General Medical Science (NIGMS) and DMS-"
+      "pdfNext": "grant R01GM148761 from the National Institute of General Medical Science (NIGMS) and DMS-",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:73",
@@ -1540,7 +1828,11 @@
       "sourceBetween": " ",
       "sourceAfter": "the baseline hyperprior, all three coefficient maps identify",
       "pdfLine": "4.20 m. CAMEL closely reproduces the signed changes across all 24 fields (Figure 2, right). Under",
-      "pdfNext": "the baseline hyperprior, all three coefficient maps identify the same five most influential fields"
+      "pdfNext": "the baseline hyperprior, all three coefficient maps identify the same five most influential fields",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:74",
@@ -1561,7 +1853,11 @@
       "sourceBetween": " ",
       "sourceAfter": "while within-group variation is governed by group-specific l",
       "pdfLine": "statistical strength is shared through a global hyperparameter 𝜂 ∈ H endowed with a hyperprior Π,",
-      "pdfNext": "while within-group variation is governed by group-specific latent variables 𝜃 ."
+      "pdfNext": "while within-group variation is governed by group-specific latent variables 𝜃 .",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:75",
@@ -1582,7 +1878,11 @@
       "sourceBetween": " ",
       "sourceAfter": "exact tilt identity is $\\widehat\\Pi_J(\\dd\\eta)=e^{R_J(\\eta)}",
       "pdfLine": "teriors. Their densities relative to Π are proportional to 𝑒 𝐿 𝐽 (𝜂) and 𝑒 𝐿 𝐽 (𝜂) , respectively, so their b",
-      "pdfNext": "b (d𝜂) = 𝑒 𝑅 𝐽 (𝜂) Π (d𝜂)/Π 𝑒 𝑅 𝐽 . Thus additive constants in 𝑅 are immaterial: exact tilt identity is Π"
+      "pdfNext": "b (d𝜂) = 𝑒 𝑅 𝐽 (𝜂) Π (d𝜂)/Π 𝑒 𝑅 𝐽 . Thus additive constants in 𝑅 are immaterial: exact tilt identity is Π",
+      "auto": {
+        "before": "differs",
+        "after": "differs"
+      }
     },
     {
       "id": "amortized-evidence:76",
@@ -1603,7 +1903,11 @@
       "sourceBetween": " ",
       "sourceAfter": "and checkpoint selection rely solely on independent pairwise",
       "pdfLine": "per group. Three independently initialized networks are fitted at every training size. Configuration",
-      "pdfNext": "and checkpoint selection rely solely on independent pairwise validation; checkpoints minimize"
+      "pdfNext": "and checkpoint selection rely solely on independent pairwise validation; checkpoints minimize",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:77",
@@ -1624,7 +1928,11 @@
       "sourceBetween": " ",
       "sourceAfter": "training example consists of a collection of fields sharing ",
       "pdfLine": "and a six-layer affine coupling flow whose subnetworks have two hidden layers of width 128. Each",
-      "pdfNext": "training example consists of a collection of fields sharing one generating parameter drawn from"
+      "pdfNext": "training example consists of a collection of fields sharing one generating parameter drawn from",
+      "auto": {
+        "before": "not plain",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:78",
@@ -1645,7 +1953,11 @@
       "sourceBetween": " ",
       "sourceAfter": "averaged over the training prior, and adds the resulting log",
       "pdfLine": "wise NRE estimates, for each field, the ratio of the conditional field likelihood to the field density",
-      "pdfNext": "averaged over the training prior, and adds the resulting log ratios across fields. NPE directly"
+      "pdfNext": "averaged over the training prior, and adds the resulting log ratios across fields. NPE directly",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:79",
@@ -1666,7 +1978,11 @@
       "sourceBetween": " ",
       "sourceAfter": "spatial structure of within-field variation after removing d",
       "pdfLine": "Each field constitutes one group, with spatial coordinates expressed in meters. We focus on the",
-      "pdfNext": "spatial structure of within-field variation after removing differences in mean log yield and overall"
+      "pdfNext": "spatial structure of within-field variation after removing differences in mean log yield and overall",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     },
     {
       "id": "amortized-evidence:80",
@@ -1687,7 +2003,11 @@
       "sourceBetween": " ",
       "sourceAfter": "density is bounded below on $\\Theta$.⏎⏎Let $\\widehat f_J$ be",
       "pdfLine": "sampling until 𝐵tr groups satisfying D have been accepted. Assume that the simulator parameter",
-      "pdfNext": "density is bounded below on Θ."
+      "pdfNext": "density is bounded below on Θ.",
+      "auto": {
+        "before": "same",
+        "after": "same"
+      }
     }
   ]
 }

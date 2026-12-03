@@ -1,0 +1,569 @@
+{
+  "generated": "2026-12-03",
+  "papers": [
+    {
+      "paper": "iclr-main",
+      "heldOut": false,
+      "columns": 1,
+      "ms": {
+        "read": 4862,
+        "map": 1862
+      },
+      "blocks": 426,
+      "exact": 359,
+      "partial": 67,
+      "none": 0,
+      "share": 0.8427,
+      "lines": 2555,
+      "exactLines": 2055,
+      "how": {
+        "hyphen": 83,
+        "text": 1524,
+        "end": 359,
+        "before-atom": 51,
+        "after-atom": 38
+      },
+      "unproven": {
+        "math": 46,
+        "ref": 5,
+        "raw": 12,
+        "cite": 1,
+        "math+text": 10,
+        "raw+text": 1
+      },
+      "why": {
+        "a line end is not proven": 54,
+        "start not found": 7,
+        "text not found in the PDF": 3,
+        "an atom ends the block on another line": 3
+      },
+      "truth": {
+        "pages": 107,
+        "pagesSameLines": 107,
+        "pagesNothingMoved": 104,
+        "marks": 29376,
+        "marksPlaced": 29376,
+        "exactBlocks": 359,
+        "exactBlocksChecked": 359,
+        "lineEnds": 1696,
+        "lineEndsChecked": 1696,
+        "lineEndsTight": 1669,
+        "lineEndsWrong": 0,
+        "lastLines": 359,
+        "lastLinesChecked": 359,
+        "lastLinesWrong": 0,
+        "otherBlocksLineEnds": 262,
+        "otherBlocksLineEndsChecked": 163,
+        "otherBlocksLineEndsWrong": 0,
+        "marksOffInside": 0
+      },
+      "hand": {
+        "sampled": 80,
+        "checked": 80,
+        "right": 80,
+        "wrong": 0,
+        "byKind": {
+          "text": {
+            "checked": 32,
+            "wrong": 0
+          },
+          "hyphen": {
+            "checked": 16,
+            "wrong": 0
+          },
+          "after-atom": {
+            "checked": 12,
+            "wrong": 0
+          },
+          "before-atom": {
+            "checked": 12,
+            "wrong": 0
+          },
+          "end": {
+            "checked": 8,
+            "wrong": 0
+          }
+        }
+      }
+    },
+    {
+      "paper": "amortized-evidence",
+      "heldOut": false,
+      "columns": 1,
+      "ms": {
+        "read": 2474,
+        "map": 502
+      },
+      "blocks": 377,
+      "exact": 334,
+      "partial": 41,
+      "none": 2,
+      "share": 0.8859,
+      "lines": 1590,
+      "exactLines": 1348,
+      "how": {
+        "text": 820,
+        "hyphen": 48,
+        "end": 334,
+        "after-atom": 47,
+        "before-atom": 99
+      },
+      "unproven": {
+        "cite": 12,
+        "math": 20,
+        "math+text": 5
+      },
+      "why": {
+        "a line end is not proven": 33,
+        "end of the block is not on its last line": 7,
+        "no line in the PDF": 2,
+        "start not found": 1
+      },
+      "truth": {
+        "pages": 68,
+        "pagesSameLines": 68,
+        "pagesNothingMoved": 67,
+        "marks": 18978,
+        "marksPlaced": 18978,
+        "exactBlocks": 334,
+        "exactBlocksChecked": 334,
+        "lineEnds": 1014,
+        "lineEndsChecked": 1014,
+        "lineEndsTight": 983,
+        "lineEndsWrong": 0,
+        "lastLines": 334,
+        "lastLinesChecked": 334,
+        "lastLinesWrong": 0,
+        "otherBlocksLineEnds": 141,
+        "otherBlocksLineEndsChecked": 90,
+        "otherBlocksLineEndsWrong": 0,
+        "marksOffInside": 0
+      },
+      "hand": {
+        "sampled": 80,
+        "checked": 80,
+        "right": 80,
+        "wrong": 0,
+        "byKind": {
+          "text": {
+            "checked": 32,
+            "wrong": 0
+          },
+          "hyphen": {
+            "checked": 16,
+            "wrong": 0
+          },
+          "after-atom": {
+            "checked": 12,
+            "wrong": 0
+          },
+          "before-atom": {
+            "checked": 12,
+            "wrong": 0
+          },
+          "end": {
+            "checked": 8,
+            "wrong": 0
+          }
+        }
+      }
+    },
+    {
+      "paper": "copied-perturbed",
+      "heldOut": false,
+      "columns": 2,
+      "ms": {
+        "read": 2099,
+        "map": 777
+      },
+      "blocks": 166,
+      "exact": 147,
+      "partial": 18,
+      "none": 1,
+      "share": 0.8855,
+      "lines": 1481,
+      "exactLines": 1303,
+      "how": {
+        "text": 966,
+        "hyphen": 110,
+        "before-atom": 45,
+        "end": 147,
+        "after-atom": 35
+      },
+      "unproven": {
+        "math": 13,
+        "raw": 8
+      },
+      "why": {
+        "a line end is not proven": 16,
+        "no line in the PDF": 1,
+        "an atom starts the block on another line": 1,
+        "a text item runs past its line": 1
+      },
+      "truth": {
+        "pages": 28,
+        "pagesSameLines": 28,
+        "pagesNothingMoved": 15,
+        "marks": 14746,
+        "marksPlaced": 14746,
+        "exactBlocks": 147,
+        "exactBlocksChecked": 147,
+        "lineEnds": 1156,
+        "lineEndsChecked": 1156,
+        "lineEndsTight": 1130,
+        "lineEndsWrong": 0,
+        "lastLines": 147,
+        "lastLinesChecked": 147,
+        "lastLinesWrong": 0,
+        "otherBlocksLineEnds": 121,
+        "otherBlocksLineEndsChecked": 90,
+        "otherBlocksLineEndsWrong": 0,
+        "marksOffInside": 0
+      },
+      "hand": {
+        "sampled": 80,
+        "checked": 80,
+        "right": 80,
+        "wrong": 0,
+        "byKind": {
+          "text": {
+            "checked": 32,
+            "wrong": 0
+          },
+          "hyphen": {
+            "checked": 16,
+            "wrong": 0
+          },
+          "after-atom": {
+            "checked": 12,
+            "wrong": 0
+          },
+          "before-atom": {
+            "checked": 12,
+            "wrong": 0
+          },
+          "end": {
+            "checked": 8,
+            "wrong": 0
+          }
+        }
+      }
+    },
+    {
+      "paper": "lind-jepa",
+      "heldOut": false,
+      "columns": 2,
+      "ms": {
+        "read": 1625,
+        "map": 661
+      },
+      "blocks": 106,
+      "exact": 83,
+      "partial": 23,
+      "none": 0,
+      "share": 0.783,
+      "lines": 912,
+      "exactLines": 647,
+      "how": {
+        "hyphen": 154,
+        "text": 362,
+        "end": 83,
+        "after-atom": 21,
+        "before-atom": 27
+      },
+      "unproven": {
+        "raw": 7,
+        "math+raw+text": 3,
+        "math+raw": 1,
+        "math": 11,
+        "math+ref+text": 1
+      },
+      "why": {
+        "a line end is not proven": 18,
+        "an atom ends the block on another line": 4,
+        "an atom starts the block on another line": 1
+      },
+      "truth": {
+        "pages": 18,
+        "pagesSameLines": 18,
+        "pagesNothingMoved": 18,
+        "marks": 7207,
+        "marksPlaced": 7207,
+        "exactBlocks": 83,
+        "exactBlocksChecked": 83,
+        "lineEnds": 564,
+        "lineEndsChecked": 564,
+        "lineEndsTight": 539,
+        "lineEndsWrong": 0,
+        "lastLines": 83,
+        "lastLinesChecked": 83,
+        "lastLinesWrong": 0,
+        "otherBlocksLineEnds": 144,
+        "otherBlocksLineEndsChecked": 112,
+        "otherBlocksLineEndsWrong": 0,
+        "marksOffInside": 0
+      },
+      "hand": {
+        "sampled": 80,
+        "checked": 80,
+        "right": 80,
+        "wrong": 0,
+        "byKind": {
+          "text": {
+            "checked": 32,
+            "wrong": 0
+          },
+          "hyphen": {
+            "checked": 16,
+            "wrong": 0
+          },
+          "after-atom": {
+            "checked": 12,
+            "wrong": 0
+          },
+          "before-atom": {
+            "checked": 12,
+            "wrong": 0
+          },
+          "end": {
+            "checked": 8,
+            "wrong": 0
+          }
+        }
+      }
+    },
+    {
+      "paper": "dawn-thermal",
+      "heldOut": true,
+      "columns": 2,
+      "ms": {
+        "read": 3172,
+        "map": 367
+      },
+      "blocks": 57,
+      "exact": 51,
+      "partial": 6,
+      "none": 0,
+      "share": 0.8947,
+      "lines": 708,
+      "exactLines": 672,
+      "how": {
+        "text": 510,
+        "before-atom": 22,
+        "hyphen": 60,
+        "end": 51,
+        "after-atom": 29
+      },
+      "unproven": {
+        "math+text": 1,
+        "math": 1
+      },
+      "why": {
+        "start not found": 4,
+        "a line end is not proven": 2
+      },
+      "truth": {
+        "pages": 16,
+        "pagesSameLines": 16,
+        "pagesNothingMoved": 16,
+        "marks": 6354,
+        "marksPlaced": 6354,
+        "exactBlocks": 51,
+        "exactBlocksChecked": 51,
+        "lineEnds": 621,
+        "lineEndsChecked": 621,
+        "lineEndsTight": 599,
+        "lineEndsWrong": 0,
+        "lastLines": 51,
+        "lastLinesChecked": 51,
+        "lastLinesWrong": 0,
+        "otherBlocksLineEnds": 6,
+        "otherBlocksLineEndsChecked": 4,
+        "otherBlocksLineEndsWrong": 0,
+        "marksOffInside": 0
+      },
+      "hand": {
+        "sampled": 80,
+        "checked": 80,
+        "right": 80,
+        "wrong": 0,
+        "byKind": {
+          "text": {
+            "checked": 32,
+            "wrong": 0
+          },
+          "hyphen": {
+            "checked": 16,
+            "wrong": 0
+          },
+          "after-atom": {
+            "checked": 12,
+            "wrong": 0
+          },
+          "before-atom": {
+            "checked": 12,
+            "wrong": 0
+          },
+          "end": {
+            "checked": 8,
+            "wrong": 0
+          }
+        }
+      }
+    },
+    {
+      "paper": "adenkf",
+      "heldOut": true,
+      "columns": 1,
+      "ms": {
+        "read": 2232,
+        "map": 438
+      },
+      "blocks": 199,
+      "exact": 147,
+      "partial": 48,
+      "none": 4,
+      "share": 0.7387,
+      "lines": 794,
+      "exactLines": 569,
+      "how": {
+        "hyphen": 26,
+        "text": 306,
+        "end": 147,
+        "before-atom": 66,
+        "after-atom": 24
+      },
+      "unproven": {
+        "math": 16,
+        "ref": 3,
+        "math+text": 4,
+        "cite": 3,
+        "raw": 2,
+        "math+ref+text": 2
+      },
+      "why": {
+        "a line end is not proven": 27,
+        "end of the block is not on its last line": 8,
+        "start not found": 7,
+        "an atom ends the block on another line": 4,
+        "no line in the PDF": 4,
+        "an atom starts the block on another line": 1,
+        "text not found in the PDF": 1
+      },
+      "truth": {
+        "pages": 39,
+        "pagesSameLines": 39,
+        "pagesNothingMoved": 30,
+        "marks": 9181,
+        "marksPlaced": 9181,
+        "exactBlocks": 147,
+        "exactBlocksChecked": 147,
+        "lineEnds": 422,
+        "lineEndsChecked": 422,
+        "lineEndsTight": 384,
+        "lineEndsWrong": 0,
+        "lastLines": 147,
+        "lastLinesChecked": 147,
+        "lastLinesWrong": 0,
+        "otherBlocksLineEnds": 83,
+        "otherBlocksLineEndsChecked": 50,
+        "otherBlocksLineEndsWrong": 0,
+        "marksOffInside": 0
+      },
+      "hand": {
+        "sampled": 80,
+        "checked": 80,
+        "right": 80,
+        "wrong": 0,
+        "byKind": {
+          "text": {
+            "checked": 32,
+            "wrong": 0
+          },
+          "hyphen": {
+            "checked": 16,
+            "wrong": 0
+          },
+          "after-atom": {
+            "checked": 12,
+            "wrong": 0
+          },
+          "before-atom": {
+            "checked": 12,
+            "wrong": 0
+          },
+          "end": {
+            "checked": 8,
+            "wrong": 0
+          }
+        }
+      }
+    }
+  ],
+  "tuning": {
+    "papers": 4,
+    "blocks": 1075,
+    "exact": 923,
+    "share": 0.8586,
+    "shareInterval": {
+      "lower": 0.8364971985147633,
+      "upper": 0.8781583180083015
+    },
+    "lines": 6538,
+    "exactLines": 5353,
+    "hand": {
+      "checked": 320,
+      "wrong": 0,
+      "wrongUpper95": 0.011862158831309737
+    },
+    "markers": {
+      "checked": 5353,
+      "wrong": 0,
+      "wrongUpper95": 0.0007171126586859675
+    }
+  },
+  "heldOut": {
+    "papers": 2,
+    "blocks": 256,
+    "exact": 198,
+    "share": 0.7734,
+    "shareInterval": {
+      "lower": 0.7183367858970815,
+      "upper": 0.8204532926200201
+    },
+    "lines": 1502,
+    "exactLines": 1241,
+    "hand": {
+      "checked": 160,
+      "wrong": 0,
+      "wrongUpper95": 0.02344619517150519
+    },
+    "markers": {
+      "checked": 1241,
+      "wrong": 0,
+      "wrongUpper95": 0.003085902058831932
+    }
+  },
+  "all": {
+    "papers": 6,
+    "blocks": 1331,
+    "exact": 1121,
+    "share": 0.8422,
+    "shareInterval": {
+      "lower": 0.8216587995881925,
+      "upper": 0.8608192535019854
+    },
+    "lines": 8040,
+    "exactLines": 6594,
+    "hand": {
+      "checked": 480,
+      "wrong": 0,
+      "wrongUpper95": 0.007939499087277936
+    },
+    "markers": {
+      "checked": 6594,
+      "wrong": 0,
+      "wrongUpper95": 0.0005822296344448313
+    }
+  }
+}
