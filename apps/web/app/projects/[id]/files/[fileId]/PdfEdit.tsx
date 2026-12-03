@@ -167,7 +167,8 @@ export function usePdfEdit(projectId: string, buildId: string | null) {
 
   const view: ReactNode = (
     <>
-      <p className="pdf-edit-said" role="status" aria-live="polite">
+      {/* A live region, not role="status": the build pane's status stays its only one. */}
+      <p className="pdf-edit-said" aria-live="polite" aria-atomic="true">
         {said}
       </p>
       <FormulaBox request={request} macros={NO_MACROS} onDone={done} />
