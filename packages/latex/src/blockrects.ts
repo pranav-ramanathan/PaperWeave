@@ -73,7 +73,7 @@ export function blockRects(input: {
   const { sync, texts } = input;
   if (!sync.boxes) throw new Error('block rectangles need SyncTeX read by parseSyncTeX()');
   const boxes = input.synctex === undefined ? sync.boxes : sized(input.synctex, sync.boxes);
-  const tree = boxTree(sync, boxes);
+  const tree = boxTree(sync, boxes, quiet(sync, texts));
   const pages = pagesOf(boxes);
   const out: BlockRect[] = [];
   let n = 0;
@@ -112,9 +112,9 @@ type Hard = {
   first: number;
   last: number;
   /**
-   * The last line whose records are its: its last line, and the blank or comment lines after it.
-   * TeX may read on to the next line before it sets what a line asked for (\maketitle looks for
-   * a following argument), and tags what it sets with that line.
+   * The last line whose records are its: its last line, and the quiet lines after it (see QUIET).
+   * TeX may read on before it sets what a line asked for (\maketitle looks for what follows), and
+   * tags what it sets with the line it has reached.
    */
   tail: number;
   /** Files it reads whole (an \input inside it, the bibliography's .bbl), as input indexes. */
@@ -170,15 +170,8 @@ function hardBlocks(sync: SyncTeX, texts: Record<string, string>): Hard[] {
       const from = b.start;
       const to = b.start + text.length;
       const last = lineOf(to - 1);
-      // A comment line is skipped as TeX reads on; a blank line is where it stops.
       let tail = last;
-      for (let n = last; n < rows.length; n++) {
-        if (/^[ \t]*%/.test(rows[n])) tail = n + 1;
-        else {
-          if (/^[ \t]*$/.test(rows[n])) tail = n + 1;
-          break;
-        }
-      }
+      while (tail < rows.length && QUIET.test(rows[tail])) tail++;
       out.push({ path, file, from, to, env: label, first: lineOf(from), last, tail, whole });
     }
   });
@@ -246,12 +239,48 @@ function sized(text: string, boxes: SyncBox[]): SyncBox[] {
 }
 
 /**
+ * A line that prints nothing and belongs to no block that prints: blank, a comment, or commands
+ * that only move things (\clearpage, \label{...}, \centering, \begin{center}). TeX may tag what
+ * it sets with such a line when it reads on past a block to see what follows (a table's cells
+ * have been seen tagged with a \clearpage five lines after the table): what is tagged with it is
+ * no other block's ink, so it does not make a box someone else's.
+ */
+const QUIET = new RegExp(
+  String.raw`^\s*(?:(?:\\(?:clearpage|cleardoublepage|newpage|pagebreak|FloatBarrier|centering|noindent|par|smallskip|medskip|bigskip)(?![a-zA-Z])|\\(?:label|vspace\*?)\{[^{}]*\}|\\(?:begin|end)\{(?:center|flushleft|flushright)\})\s*)*(?:%.*)?$`,
+);
+
+/** Files of the paper that hold no block: its own class and style files, what LaTeX writes. */
+const SUPPORT = /\.(?:sty|cls|clo|cfg|def|aux|out|toc|lof|lot)$/;
+
+/** Whether a line of an input is quiet: it holds no ink of any block. */
+type Quiet = (file: number, line: number) => boolean;
+
+function quiet(sync: SyncTeX, texts: Record<string, string>): Quiet {
+  const lines = new Map<number, Set<number>>();
+  const all = new Set<number>();
+  sync.inputs.forEach((path, file) => {
+    if (SUPPORT.test(path)) all.add(file);
+    else if (Object.hasOwn(texts, path)) {
+      const set = new Set<number>();
+      texts[path].split('\n').forEach((row, i) => QUIET.test(row) && set.add(i + 1));
+      lines.set(file, set);
+    }
+  });
+  return (file, line) => all.has(file) || !!lines.get(file)?.has(line);
+}
+
+/**
  * For every box: the source lines inside it at any depth, as [file, lowest, highest] per file.
  * For every record: the box it is (for a box's own record) or is directly inside.
  */
-type Tree = { inside: [number, number, number][][]; home: number[] };
+type Tree = {
+  inside: [number, number, number][][];
+  home: number[];
+  /** For a box with a record of its own: the record's index. */
+  own: Map<number, number>;
+};
 
-function boxTree(sync: SyncTeX, boxes: SyncBox[]): Tree {
+function boxTree(sync: SyncTeX, boxes: SyncBox[], quiet: Quiet): Tree {
   const inside: [number, number, number][][] = boxes.map(() => []);
   const add = (at: number, file: number, lo: number, hi: number) => {
     const span = inside[at].find((s) => s[0] === file);
@@ -264,6 +293,7 @@ function boxTree(sync: SyncTeX, boxes: SyncBox[]): Tree {
   // A box's own record says which box it is only by where it is. Boxes and records are both in
   // the order of the file, so it is the next horizontal box at that place, inside the same box.
   const home: number[] = [];
+  const own = new Map<number, number>();
   let j = 0;
   for (const r of sync.records) {
     let at = r.in ?? -1;
@@ -274,17 +304,20 @@ function boxTree(sync: SyncTeX, boxes: SyncBox[]): Tree {
         !(b(j).kind === '(' && b(j).page === r.page && b(j).up === r.in && b(j).x === r.x && b(j).y === r.y)
       )
         j++;
-      if (j < boxes.length) at = j++;
+      if (j < boxes.length) {
+        at = j++;
+        own.set(at, home.length);
+      }
     }
     home.push(at);
-    if (at >= 0) add(at, r.file, r.line, r.line);
+    if (at >= 0 && !quiet(r.file, r.line)) add(at, r.file, r.line, r.line);
   }
   // A box comes after the box it is in: from the last back, each is whole before it is added up.
   for (let i = boxes.length - 1; i >= 0; i--) {
     const up = boxes[i].up;
     if (up >= 0) for (const [file, lo, hi] of inside[i]) add(up, file, lo, hi);
   }
-  return { inside, home };
+  return { inside, home, own };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -401,7 +434,16 @@ const covers = (b: Box, l: Box) =>
 function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pages): Rect[] {
   const owns = (file: number, lo: number, hi: number) =>
     block.whole.has(file) || (file === block.file && lo >= block.first && hi <= block.tail);
-  const pure = (at: number) => tree.inside[at].every(([file, lo, hi]) => owns(file, lo, hi));
+  // A box TeX made while reading the block (its own record is the block's) holds what TeX read
+  // before it made it: lines of the block, or later ones it read on to (a tabularx cell's words
+  // have been seen tagged 50 lines on). Lines before the block in it are another block's.
+  const pure = (at: number) => {
+    const r = tree.own.get(at);
+    const made = r !== undefined && owns(sync.records[r].file, sync.records[r].line, sync.records[r].line);
+    return tree.inside[at].every(
+      ([file, lo, hi]) => owns(file, lo, hi) || (made && file === block.file && lo >= block.first),
+    );
+  };
   // Every box around one of the block's records that holds nothing but the block.
   const taken = new Set<number>();
   const seen = new Set<number>();
@@ -446,6 +488,7 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
     if (list) list.push(b);
     else byPage.set(b.page, [b]);
   }
+  if (process.env.P10DBG && block.first === Number(process.env.P10DBG)) for (const [page] of byPage) for (const i of pages.lines.get(page) ?? []) if (!pure(i)) console.log('foreign', page, boxes[i].x.toFixed(1), boxes[i].y.toFixed(1), boxes[i].w.toFixed(1), JSON.stringify(tree.inside[i]), sync.inputs[tree.inside[i][0]?.[0]]);
   const out: Rect[] = [];
   for (const [page, list] of [...byPage].sort((a, b) => a[0] - b[0])) {
     const cols = page % 2 ? pages.odd : pages.even;
