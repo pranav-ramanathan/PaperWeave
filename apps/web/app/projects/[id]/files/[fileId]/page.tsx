@@ -12,6 +12,7 @@ import {
 } from '@paperweave/server';
 import { notFound } from 'next/navigation';
 import { blobs, db, filesOf, forTitle, paperOf, requireUser } from '../../../../../lib/server';
+import { pagesEnabled } from '../../../../../lib/pages';
 import FileEditor from './FileEditor';
 
 export const dynamic = 'force-dynamic';
@@ -57,6 +58,7 @@ async function FilePage({
       projectId={id}
       fileId={fileId}
       visual={/\.(tex|ltx)$/i.test(file.path)}
+      pages={pagesEnabled()}
       macros={macros}
       prose={prose}
       words={words}

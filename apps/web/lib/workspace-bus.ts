@@ -70,18 +70,27 @@ export const DEFAULT_PANEL_STATE: PanelState = {
 
 const PANEL_STATE_STORAGE_KEY = 'pw.workspace.panelState';
 
+/**
+ * Which view of the file is showing: the visual view (`visual`), Pages in its place when `PAGES` is
+ * on (`pages`), or the source with the PDF beside it (`source`). The workspace shows the PDF pane
+ * and its divider in every view but Pages.
+ */
+export type WorkspaceView = 'visual' | 'pages' | 'source';
+
 const compileListeners = new Set<() => void>();
 const diagnosticsListeners = new Set<(diags: WorkspaceDiagnostic[]) => void>();
 const openDrawerListeners = new Set<(req: DrawerRequest) => void>();
 const outlineListeners = new Set<(headings: WorkspaceOutlineItem[]) => void>();
 const wordCountListeners = new Set<(count: number | null) => void>();
 const activeEditorListeners = new Set<(api: ActiveEditorBridge | null) => void>();
+const viewListeners = new Set<(view: WorkspaceView) => void>();
 
 let currentDiagnostics: WorkspaceDiagnostic[] = [];
 let lastDrawerRequest: DrawerRequest | null = null;
 let currentOutline: WorkspaceOutlineItem[] = [];
 let currentWordCount: number | null = null;
 let currentActiveEditor: ActiveEditorBridge | null = null;
+let currentView: WorkspaceView = 'visual';
 
 function subscribe<T>(set: Set<T>, fn: T): () => void {
   set.add(fn);
@@ -213,6 +222,23 @@ export function onActiveEditor(fn: (api: ActiveEditorBridge | null) => void): ()
   return subscribe(activeEditorListeners, fn);
 }
 
+/** Say which view of the file is showing (the editor does, whenever it changes). */
+export function publishView(view: WorkspaceView): void {
+  if (view === currentView) return;
+  currentView = view;
+  emit(viewListeners, view);
+}
+
+/** Subscribe to the view showing. Returns an unsubscribe callback. */
+export function onView(fn: (view: WorkspaceView) => void): () => void {
+  return subscribe(viewListeners, fn);
+}
+
+/** The view showing now. */
+export function getView(): WorkspaceView {
+  return currentView;
+}
+
 function getStorage(): Storage | null {
   try {
     if (typeof window === 'undefined') return null;
@@ -280,9 +306,11 @@ export function resetWorkspaceBusForTest(): void {
   outlineListeners.clear();
   wordCountListeners.clear();
   activeEditorListeners.clear();
+  viewListeners.clear();
   currentDiagnostics = [];
   lastDrawerRequest = null;
   currentOutline = [];
   currentWordCount = null;
   currentActiveEditor = null;
+  currentView = 'visual';
 }
