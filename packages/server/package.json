@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./textdiff": "./src/textdiff.ts"
+    "./textdiff": "./src/textdiff.ts",
+    "./pages-switch": "./src/pages-switch.ts"
   },
   "scripts": {
     "migrate": "node --env-file-if-exists=../../apps/web/.env.local src/migrate-cli.ts",

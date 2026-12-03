@@ -3,7 +3,9 @@
 // the rest of the view is built in the files beside it by the tasks named in their stubs.
 import { createElement, type ReactElement } from 'react';
 
-export { pagesEnabled } from '@paperweave/server';
+// The switch comes from its own entry point, not the package's index: this file is also loaded in
+// the browser (FileEditor), and the index brings in the database driver.
+export { pagesEnabled } from '@paperweave/server/pages-switch';
 
 /**
  * The Pages view, as wide as the workspace. Stub: P17 fills in the galley, the sheets and the
