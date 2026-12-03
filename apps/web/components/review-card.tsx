@@ -194,6 +194,40 @@ export function useReviewRequest(handle: (req: ReviewRequest) => void) {
   }, [request]);
 }
 
+/**
+ * Scroll an element into view as soon as it is drawn, and return a function that stops waiting.
+ *
+ * A card can be in the page and not drawn: in a drawer that is closed (or closed and opened again
+ * by a click while the page comes to life), in a list the filter hides, or in a `<details>` not
+ * yet open. Scrolled then, it does not move, and nothing tries again. So when the element has no
+ * box yet, this waits for the browser to lay it out (a ResizeObserver reports it once it has a
+ * size, and a `toggle` on its `<details>` once that opens) and scrolls it then, once.
+ */
+export function scrollIntoViewWhenDrawn(el: Element, options: ScrollIntoViewOptions): () => void {
+  const drawn = () =>
+    typeof el.checkVisibility === 'function'
+      ? el.checkVisibility()
+      : el.getClientRects().length > 0 && !el.closest('details:not([open])');
+  if (drawn()) {
+    el.scrollIntoView(options);
+    return () => {};
+  }
+  const details = el.closest('details');
+  const watch = new ResizeObserver(() => attempt());
+  const stop = () => {
+    watch.disconnect();
+    details?.removeEventListener('toggle', attempt);
+  };
+  const attempt = () => {
+    if (!drawn()) return;
+    stop();
+    el.scrollIntoView(options);
+  };
+  watch.observe(el);
+  details?.addEventListener('toggle', attempt);
+  return stop;
+}
+
 /** The card a `focusId` names: by id, by `data-review-id`, or by a place of a finding. */
 function findCard(root: HTMLElement, focusId: string): HTMLElement | null {
   const bare = focusId.replace(/^(thread|proposal|finding)[-:]/, '');
@@ -261,20 +295,27 @@ export function ReviewPanel({ children }: { children: ReactNode }) {
     [],
   );
 
-  // The card asked for is scrolled to once it is drawn, and marked for a few seconds.
+  // The card asked for is scrolled to once it is drawn (the drawer it is in may still be closed),
+  // and marked for a few seconds.
   useEffect(() => {
     if (!focus) return;
+    let stopWaiting = () => {};
     const frame = requestAnimationFrame(() => {
       const card = root.current?.querySelector<HTMLElement>(
         `[data-review-id="${CSS.escape(focus.id)}"]`,
       );
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      card?.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+      if (card)
+        stopWaiting = scrollIntoViewWhenDrawn(card, {
+          block: 'center',
+          behavior: reduced ? 'auto' : 'smooth',
+        });
     });
     const timer = setTimeout(() => setFocus((now) => (now === focus ? null : now)), 4000);
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
+      stopWaiting();
     };
   }, [focus]);
 
