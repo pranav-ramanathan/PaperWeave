@@ -467,10 +467,16 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
   // Per page: the boxes with an area, outside the head and foot, inside the columns' span, and
   // over no other block's line (a box TeX made for the page, empty but as large as it). Not a box
   // taller or wider than one around it: that is a picture the PDF draws scaled, and its own size
-  // is not where its ink is. (A smaller one may stick out of the box around it: an item's label.)
+  // is not where its ink is. (A smaller one may stick out of the box around it.) Each goes with
+  // the outermost box around it, so that all of a float is in the column the float is in.
   const sizedBox = (b: Box) => b.w > 0 && b.h + b.d > 0;
-  // Each box goes with the outermost box around it: a label goes in the column its item is in.
   const byPage = new Map<number, { b: Box; root: Box }[]>();
+  const kept = new Map<number, Box>();
+  const keep = (b: Box, root: Box) => {
+    const list = byPage.get(b.page);
+    if (list) list.push({ b, root });
+    else byPage.set(b.page, [{ b, root }]);
+  };
   for (const at of taken) {
     const b = boxes[at];
     if (!sizedBox(b)) continue;
@@ -487,10 +493,22 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
     const cols = b.page % 2 ? pages.odd : pages.even;
     if (cols.length && (b.x + b.w <= cols[0].left || b.x >= cols.at(-1)!.right)) continue;
     if (others(b.page).some((l) => covers(b, l))) continue;
-    const list = byPage.get(b.page);
-    if (list) list.push({ b, root });
-    else byPage.set(b.page, [{ b, root }]);
+    kept.set(at, root);
+    keep(b, root);
   }
+  // What is set in a box of no width, as an item's label is (\llap), sticks out of it: the
+  // block's characters and kerns, on the line of the box with an area they are in. A kern's
+  // record is where it ends, so it runs back from there by its width.
+  sync.records.forEach((r, i) => {
+    if ((r.kind !== 'x' && r.kind !== 'k') || !owns(r.file, r.line, r.line)) return;
+    let line = tree.home[i];
+    while (line >= 0 && taken.has(line) && !kept.has(line)) line = boxes[line].up;
+    const root = kept.get(line);
+    if (!root) return;
+    const l = boxes[line];
+    const [x0, x1] = r.kind === 'k' ? [Math.min(r.x, r.x - r.w), Math.max(r.x, r.x - r.w)] : [r.x, r.x];
+    keep({ ...l, x: x0, w: x1 - x0 }, root);
+  });
   const out: Rect[] = [];
   for (const [page, list] of [...byPage].sort((a, b) => a[0] - b[0])) {
     const cols = page % 2 ? pages.odd : pages.even;
