@@ -1,0 +1,25 @@
+{
+  "paper": "iclr-main",
+  "stats": {
+    "pages": 107,
+    "pagesSameLines": 107,
+    "pagesNothingMoved": 104,
+    "marks": 29376,
+    "marksPlaced": 29376,
+    "exactBlocks": 359,
+    "exactBlocksChecked": 359,
+    "lineEnds": 1696,
+    "lineEndsChecked": 1696,
+    "lineEndsTight": 1669,
+    "lineEndsWrong": 0,
+    "lastLines": 359,
+    "lastLinesChecked": 359,
+    "lastLinesWrong": 0,
+    "otherBlocksLineEnds": 262,
+    "otherBlocksLineEndsChecked": 163,
+    "otherBlocksLineEndsWrong": 0,
+    "marksOffInside": 0
+  },
+  "wrong": [],
+  "pagesDiffer": []
+}

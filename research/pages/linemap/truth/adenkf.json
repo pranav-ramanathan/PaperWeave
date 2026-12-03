@@ -1,0 +1,25 @@
+{
+  "paper": "adenkf",
+  "stats": {
+    "pages": 39,
+    "pagesSameLines": 39,
+    "pagesNothingMoved": 30,
+    "marks": 9181,
+    "marksPlaced": 9181,
+    "exactBlocks": 147,
+    "exactBlocksChecked": 147,
+    "lineEnds": 422,
+    "lineEndsChecked": 422,
+    "lineEndsTight": 384,
+    "lineEndsWrong": 0,
+    "lastLines": 147,
+    "lastLinesChecked": 147,
+    "lastLinesWrong": 0,
+    "otherBlocksLineEnds": 83,
+    "otherBlocksLineEndsChecked": 50,
+    "otherBlocksLineEndsWrong": 0,
+    "marksOffInside": 0
+  },
+  "wrong": [],
+  "pagesDiffer": []
+}
