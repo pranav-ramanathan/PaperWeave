@@ -513,7 +513,8 @@ function catchUp(view: EditorView) {
     const { doc } = view.state;
     const at = (pos: number) => doc.resolve(Math.max(0, Math.min(pos, doc.content.size)));
     const next = TextSelection.between(at(a), at(b), 1);
-    if (next.anchor !== anchor || next.head !== head) view.dispatch(view.state.tr.setSelection(next));
+    if (next.anchor !== anchor || next.head !== head)
+      view.dispatch(view.state.tr.setSelection(next));
   } catch {
     // A selection the editor cannot place: its own stands.
   }
@@ -697,7 +698,8 @@ export function mountPages(
     if (!(selection instanceof TextSelection) || !selection.empty) return false;
     const { parent } = selection.$from;
     if (!parent.isTextblock || parent.content.size) return false;
-    if (event.ctrlKey || event.metaKey || [...event.key].length !== 1 || event.key < ' ') return false;
+    if (event.ctrlKey || event.metaKey || [...event.key].length !== 1 || event.key < ' ')
+      return false;
     view.dispatch(view.state.tr.insertText(event.key).scrollIntoView());
     return true;
   };

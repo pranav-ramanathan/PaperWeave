@@ -234,9 +234,7 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
   for (const p of [0, 1, 2])
     expect(found.lines.filter((l) => l.page === p).length).toBeGreaterThan(10);
   const firstRow = [1, 2].map((p) => {
-    const first = found.lines
-      .filter((l) => l.page === p)
-      .reduce((a, l) => (l.top < a.top ? l : a));
+    const first = found.lines.filter((l) => l.page === p).reduce((a, l) => (l.top < a.top ? l : a));
     expect(first.row).not.toBeNull();
     return first.row! - found.sheets[p].top;
   });
