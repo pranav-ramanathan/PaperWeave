@@ -47,6 +47,39 @@ const focused = (page: Page) =>
     };
   });
 
+/**
+ * What has the keyboard at the end of the task that first draws this text in a thread: what a key
+ * pressed then, or a screen reader, would find. Asking afterwards (focused) can miss a moment the
+ * keyboard was on the page's body. Call before what draws the text; call what it returns after.
+ */
+async function keyboardWhenDrawn(page: Page, text: string) {
+  await page.evaluate((text) => {
+    const w = window as unknown as { drawn?: Promise<{ name: string; region: string }> };
+    w.drawn = new Promise((resolve) => {
+      // Told at the end of the task that changed the page, before any other task runs.
+      const watch = new MutationObserver(() => {
+        // In a comment's paragraph: the reply box holds the same words until it goes.
+        const comments = document.querySelectorAll('article li p');
+        if (![...comments].some((p) => p.textContent?.includes(text))) return;
+        watch.disconnect();
+        const el = document.activeElement as HTMLElement | null;
+        if (!el || el === document.body)
+          resolve({ name: '(nothing has the keyboard)', region: '' });
+        else
+          resolve({
+            name: (el.getAttribute('aria-label') ?? el.textContent ?? '').trim(),
+            region: el.closest('section[aria-label]')?.getAttribute('aria-label') ?? '',
+          });
+      });
+      watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+  }, text);
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { drawn: Promise<{ name: string; region: string }> }).drawn,
+    );
+}
+
 /** Press Tab until the thing with this name has the keyboard, and say how many presses it took. */
 async function tabTo(page: Page, name: string | RegExp) {
   for (let i = 1; i <= 80; i++) {
@@ -453,9 +486,13 @@ test('a comment is changed, replied to and deleted, and a proposal changed, with
   await expect.poll(async () => (await focused(page)).name).toMatch(/^Reply about/);
   await page.keyboard.type('A reply.');
   await tabTo(page, 'Reply');
+  const drawn = await keyboardWhenDrawn(page, 'A reply.');
   await page.keyboard.press('Enter');
   await expect(comments.getByText('Reply sent.')).toBeVisible();
   await expect(page.getByRole('article', { name: /^Thread on/ })).toContainText('A reply.');
+  // The form goes as the reply is drawn, and its Reply button has the keyboard in that same
+  // moment: not a task later, when a key pressed in between would have been lost.
+  expect(await drawn()).toMatchObject({ name: 'Reply', region: 'Comments' });
   expect((await focused(page)).region).toBe('Comments');
 
   // Delete, kept and then done.
