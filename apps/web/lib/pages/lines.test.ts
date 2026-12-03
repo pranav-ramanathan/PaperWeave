@@ -1,0 +1,177 @@
+// The line policies of the Pages view (lines.ts, P17b): TeX's total fit read through the page's own
+// measure, and the lines above the caret kept frozen while a block is typed in.
+import { expect, test } from 'vitest';
+import { breakText, type Kept, type Line, type Measure, type Para, type Setting } from './lines';
+
+// A font where every character is 7 px wide and a space 3 px: widths are easy to check.
+const measure: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 3 : 7), 0);
+const para = (text: string): Para => ({ text, runs: [{ from: 0, to: text.length, font: 'f' }] });
+const set: Setting = { width: 420, indent: 21, justify: true };
+/** The most a space is shrunk: half of one (3 px). */
+const LEAST = -1.5 + 1e-9;
+
+function seeded(seed: number) {
+  let s = seed >>> 0;
+  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+}
+const VOCABULARY = (
+  'the a measured signal of each run improves when its window is held steady and every sample ' +
+  'is weighed against the noise floor that the instrument reports so that a reader can follow ' +
+  'how one change in the method moves the result through the table below while the second ' +
+  'experiment repeats it with fresh data from another site'
+).split(' ');
+const prose = (rnd: () => number, n: number) =>
+  Array.from({ length: n }, () => VOCABULARY[Math.floor(rnd() * VOCABULARY.length)]).join(' ');
+
+/** Every character on exactly one line, in order; the drawn lines fill the measure. */
+function wellFormed(p: Para, lines: Line[], s: Setting) {
+  expect(lines[0].from).toBe(0);
+  expect(lines.at(-1)!.to).toBe(p.text.length);
+  lines.forEach((l, i) => {
+    if (i > 0) expect(l.from).toBe(lines[i - 1].to);
+    if (i === lines.length - 1) return expect(l.space).toBe(0);
+    expect(l.to).toBeGreaterThan(l.from);
+    // No line but the first starts with a space; a hyphen ends inside a word.
+    expect(p.text[l.to]).not.toBe(' ');
+    if (l.hyphen) expect(l.trail).toBe(0);
+    else expect(l.trail).toBeGreaterThan(0);
+    const gaps = [...p.text.slice(l.from, l.to - l.trail)].filter((c) => c === ' ').length;
+    const avail = s.width - (i === 0 ? s.indent : 0);
+    // Justified: the natural width and the spaces' share fill the line, short of 0.02 px. A line
+    // TeX had to leave overfull shrinks its spaces by half a space at most, and stands out.
+    // A line of one word has no space to stretch.
+    if (!gaps) return expect(l.space).toBe(0);
+    // First fit only stretches: a line that already fits to the 0.02 px is left as it is.
+    if (l.space === 0) {
+      expect(l.natural).toBeGreaterThanOrEqual(avail - 0.02);
+      return expect(l.natural).toBeLessThanOrEqual(avail + 0.01);
+    }
+    if (l.space > LEAST) expect(l.natural + gaps * l.space).toBeCloseTo(avail - 0.02, 6);
+    else expect(l.natural + gaps * l.space).toBeGreaterThan(avail);
+  });
+}
+
+const ends = (lines: Line[]) => lines.map((l) => `${l.to}${l.hyphen ? '-' : ''}`);
+
+test('tex: every character on one line, justified lines filled, shrinking as TeX does', () => {
+  const rnd = seeded(3);
+  let shrunk = 0;
+  let hyphens = 0;
+  for (let k = 0; k < 60; k++) {
+    const p = para(prose(rnd, 40 + Math.floor(rnd() * 80)));
+    const { lines, frozen } = breakText(p, set, measure, { policy: 'tex' });
+    expect(frozen).toBe(0);
+    wellFormed(p, lines, set);
+    shrunk += lines.filter((l) => l.space < 0).length;
+    hyphens += lines.filter((l) => l.hyphen).length;
+  }
+  // TeX shrinks spaces where first fit only stretches, and hyphenates where it must.
+  expect(shrunk).toBeGreaterThan(0);
+  expect(hyphens).toBeGreaterThan(0);
+});
+
+test('tex and first-fit are different policies', () => {
+  const rnd = seeded(11);
+  let differ = 0;
+  for (let k = 0; k < 30; k++) {
+    const p = para(prose(rnd, 90));
+    const a = breakText(p, set, measure, { policy: 'tex' }).lines;
+    const b = breakText(p, set, measure, { policy: 'first-fit' }).lines;
+    wellFormed(p, b, set);
+    if (ends(a).join() !== ends(b).join()) differ++;
+  }
+  expect(differ).toBeGreaterThan(10);
+});
+
+test('a tie is never a line end', () => {
+  const rnd = seeded(5);
+  for (let k = 0; k < 30; k++) {
+    const words = prose(rnd, 80).split(' ');
+    const text = words
+      .map((w, i) => (i % 3 === 2 ? `${w} ` : `${w} `))
+      .join('')
+      .trimEnd();
+    for (const policy of ['tex', 'first-fit'] as const) {
+      const { lines } = breakText(para(text), set, measure, { policy });
+      for (const l of lines.slice(0, -1)) expect(text[l.to - 1]).not.toBe(' ');
+    }
+  }
+});
+
+/**
+ * Type `typed` at the end of a paragraph a key at a time, each time breaking again with the lines
+ * above the caret's line frozen (as the view does), and say whether any line above the caret ever
+ * changed from what was on the screen before the key.
+ */
+function typeAtEnd(text: string, typed: string, policy: 'tex' | 'first-fit', freeze: boolean) {
+  let p = para(text);
+  let lines = breakText(p, set, measure, { policy }).lines;
+  let moved = 0;
+  for (const ch of typed) {
+    p = para(p.text + ch);
+    const caret = p.text.length;
+    // The lines above the caret's: all that end at or before it, the last line apart.
+    const frozen: Kept[] = freeze ? lines.slice(0, -1).filter((l) => l.to <= caret) : [];
+    const next = breakText(p, set, measure, { policy, frozen });
+    const caretLine = next.lines.findIndex((l) => l.to >= caret);
+    for (let i = 0; i < caretLine && i < lines.length - 1; i++)
+      if (next.lines[i].to !== lines[i].to || next.lines[i].hyphen !== lines[i].hyphen) moved++;
+    wellFormed(p, next.lines, set);
+    lines = next.lines;
+  }
+  return moved;
+}
+
+test('frozen: typing at a paragraph’s end never moves a line above the caret (both policies)', () => {
+  const rnd = seeded(17);
+  let movedWithout = 0;
+  for (let k = 0; k < 12; k++) {
+    const text = prose(rnd, 70);
+    const typed = ` ${prose(rnd, 60)}`;
+    for (const policy of ['tex', 'first-fit'] as const)
+      expect(typeAtEnd(text, typed, policy, true)).toBe(0);
+    movedWithout += typeAtEnd(text, typed, 'tex', false);
+  }
+  // Without the freeze, total fit does move lines above the caret as words are typed below.
+  expect(movedWithout).toBeGreaterThan(0);
+});
+
+test('frozen: a kept line that can no longer end where it did is broken again', () => {
+  const p = para(prose(seeded(23), 90));
+  const { lines } = breakText(p, set, measure, { policy: 'tex' });
+  const plain = lines.findIndex((l, i) => i > 0 && i < lines.length - 2 && !l.hyphen);
+  // Take away the spaces after line `plain`: its last word now runs into the next line's first.
+  const l = lines[plain];
+  const text = p.text.slice(0, l.to - l.trail) + p.text.slice(l.to);
+  const again = breakText(para(text), set, measure, { policy: 'tex', frozen: lines.slice(0, -1) });
+  expect(again.frozen).toBe(plain);
+  wellFormed(para(text), again.lines, set);
+  for (let i = 0; i < plain; i++) expect(again.lines[i].to).toBe(lines[i].to);
+});
+
+test('an empty block and a block of spaces have one empty line', () => {
+  for (const text of ['', '   '])
+    for (const policy of ['tex', 'first-fit'] as const) {
+      const { lines } = breakText(para(text), set, measure, { policy });
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({ from: 0, to: text.length, space: 0 });
+    }
+});
+
+test('an inline atom is a box of its own width inside its word', () => {
+  // `x￼y` with an atom 140 px wide: no break inside the word, and the width counts.
+  const text = `${prose(seeded(29), 30)} x￼y ${prose(seeded(31), 30)}`;
+  const at = text.indexOf('￼');
+  const p: Para = {
+    text,
+    runs: [
+      { from: 0, to: at, font: 'f' },
+      { from: at, to: at + 1, font: '', atom: 140 },
+      { from: at + 1, to: text.length, font: 'f' },
+    ],
+  };
+  const { lines } = breakText(p, set, measure, { policy: 'tex' });
+  for (const l of lines.slice(0, -1)) expect([at, at + 1]).not.toContain(l.to);
+  const holder = lines.find((l) => l.from <= at && at < l.to)!;
+  expect(holder.natural).toBeGreaterThan(140);
+});
