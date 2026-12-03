@@ -1,0 +1,114 @@
+ieee-multifile/main.pdf: 1 pages, Letter 612x792, body NimbusRomNo9L-Regu 9.96 (69% of characters), leading 11.950000000000001 (80% of 20 gaps), 2 column(s), 268 ms
+  \section: {"found":4,"font":"NimbusRomNo9L-Regu","size":7.97,"sizeAgree":0.75,"caps":true,"smallCaps":true,"smallCapsAgree":0.75,"align":"centre","runIn":false,"above":24.900000000000002,"aboveAgree":0.25,"below":17.6,"belowAgree":0.5,"numberSample":["I.","II.","III."]}
+  \subsection: {"found":2,"font":"NimbusRomNo9L-ReguItal","size":9.96,"caps":false,"smallCaps":false,"align":"left","runIn":false,"above":17.6,"aboveAgree":0.5,"below":16.5,"numberSample":["A.","B."]}
+┌─────────┬─────────────────────────────────────────────────────┬────────────────────┬────────────────────┬───────┐
+│ (index) │ what                                                │ tex                │ pdf                │ err   │
+├─────────┼─────────────────────────────────────────────────────┼────────────────────┼────────────────────┼───────┤
+│ 0       │ 'page width'                                        │ 612                │ 612                │ 0     │
+│ 1       │ 'page height'                                       │ 792                │ 792                │ 0     │
+│ 2       │ 'left margin (1in + \\oddsidemargin)'               │ 48.96              │ 49                 │ 0.04  │
+│ 3       │ 'text width'                                        │ 514.07             │ 514.05             │ -0.02 │
+│ 4       │ 'column width'                                      │ 251.06             │ 251                │ -0.06 │
+│ 5       │ 'column gap (\\columnsep)'                          │ 11.96              │ 12                 │ 0.04  │
+│ 6       │ 'top of page to first baseline'                     │ 58.910000000000004 │ null               │ null  │
+│ 7       │ 'first to last baseline (\\textheight - \\topskip)' │ 657.53             │ null               │ null  │
+│ 8       │ 'line spacing (\\baselineskip)'                     │ 11.96              │ 11.950000000000001 │ -0.01 │
+│ 9       │ 'paragraph indent (\\parindent)'                    │ 9.96               │ 9.9                │ -0.06 │
+│ 10      │ 'body size (\\f@size, nominal)'                     │ 10                 │ 9.96               │ -0.04 │
+│ 11      │ 'columns (class flag at \\begin{document})'         │ 2                  │ 2                  │ 0     │
+└─────────┴─────────────────────────────────────────────────────┴────────────────────┴────────────────────┴───────┘
+ams-multifile/main.pdf: 1 pages, A4 595.28x841.89, body CMR10 9.96 (49% of characters), leading 11.950000000000001 (56% of 9 gaps), 1 column(s), 295 ms
+  \section: {"found":2,"font":"CMCSC10","size":9.96,"caps":false,"smallCaps":false,"align":"centre","runIn":false,"above":45.5,"aboveAgree":0.5,"below":17.900000000000002,"numberSample":["1.","2."]}
+┌─────────┬─────────────────────────────────────────────────────┬────────┬────────────────────┬───────┐
+│ (index) │ what                                                │ tex    │ pdf                │ err   │
+├─────────┼─────────────────────────────────────────────────────┼────────┼────────────────────┼───────┤
+│ 0       │ 'page width'                                        │ 595.28 │ 595.28             │ 0     │
+│ 1       │ 'page height'                                       │ 841.89 │ 841.89             │ 0     │
+│ 2       │ 'left margin (1in + \\oddsidemargin)'               │ 126.67 │ 126.75             │ 0.08  │
+│ 3       │ 'text width'                                        │ 358.66 │ 358.6              │ -0.06 │
+│ 4       │ 'column width'                                      │ 358.66 │ 358.6              │ -0.06 │
+│ 5       │ 'column gap (\\columnsep)'                          │ 0      │ 0                  │ 0     │
+│ 6       │ 'top of page to first baseline'                     │ 126.01 │ null               │ null  │
+│ 7       │ 'first to last baseline (\\textheight - \\topskip)' │ 571.86 │ null               │ null  │
+│ 8       │ 'line spacing (\\baselineskip)'                     │ 11.96  │ 11.950000000000001 │ -0.01 │
+│ 9       │ 'paragraph indent (\\parindent)'                    │ 11.96  │ 11.9               │ -0.06 │
+│ 10      │ 'body size (\\f@size, nominal)'                     │ 10     │ 9.96               │ -0.04 │
+│ 11      │ 'columns (class flag at \\begin{document})'         │ 1      │ 1                  │ 0     │
+└─────────┴─────────────────────────────────────────────────────┴────────┴────────────────────┴───────┘
+article-basic/main.pdf: 2 pages, A4 595.28x841.89, body CMR10 10.91 (76% of characters), leading 13.55 (67% of 12 gaps), 1 column(s), 214 ms
+  \section: {"found":3,"font":"CMBX12","size":14.35,"caps":false,"smallCaps":false,"align":"left","runIn":false,"above":34.4,"aboveAgree":0.67,"below":24.400000000000002,"numberSample":[]}
+  \subsection: {"found":1,"font":"CMBX12","size":11.96,"caps":false,"smallCaps":false,"align":"left","runIn":false,"above":29.200000000000003,"below":20.6,"numberSample":[]}
+┌─────────┬─────────────────────────────────────────────────────┬────────────────────┬────────┬───────┐
+│ (index) │ what                                                │ tex                │ pdf    │ err   │
+├─────────┼─────────────────────────────────────────────────────┼────────────────────┼────────┼───────┤
+│ 0       │ 'page width'                                        │ 595.28             │ 595.28 │ 0     │
+│ 1       │ 'page height'                                       │ 841.89             │ 841.89 │ 0     │
+│ 2       │ 'left margin (1in + \\oddsidemargin)'               │ 125.8              │ 125.75 │ -0.05 │
+│ 3       │ 'text width'                                        │ 358.66             │ 358.7  │ 0.04  │
+│ 4       │ 'column width'                                      │ 358.66             │ 358.7  │ 0.04  │
+│ 5       │ 'column gap (\\columnsep)'                          │ 0                  │ 0      │ 0     │
+│ 6       │ 'top of page to first baseline'                     │ 140.74             │ 165.09 │ 24.35 │
+│ 7       │ 'first to last baseline (\\textheight - \\topskip)' │ 528.42             │ 533.95 │ 5.53  │
+│ 8       │ 'line spacing (\\baselineskip)'                     │ 13.55              │ 13.55  │ 0     │
+│ 9       │ 'paragraph indent (\\parindent)'                    │ 16.94              │ 17     │ 0.06  │
+│ 10      │ 'body size (\\f@size, nominal)'                     │ 10.950000000000001 │ 10.91  │ -0.04 │
+│ 11      │ 'columns (class flag at \\begin{document})'         │ 1                  │ 1      │ 0     │
+└─────────┴─────────────────────────────────────────────────────┴────────────────────┴────────┴───────┘
+lind-jepa/arxiv.pdf: 18 pages, Letter 612x792, body NimbusRomNo9L-Regu 9.96 (62% of characters), leading 11.950000000000001 (97% of 740 gaps), 2 column(s), 1330 ms
+  \section: {"found":9,"font":"NimbusRomNo9L-Medi","fontAgree":0.89,"size":11.96,"sizeAgree":0.89,"caps":false,"smallCaps":false,"align":"left","runIn":false,"runInAgree":0.89,"above":23.900000000000002,"aboveAgree":0.33,"below":18.900000000000002,"belowAgree":0.67,"numberSample":["1.","2.","3."]}
+  \subsection: {"found":11,"font":"NimbusRomNo9L-Medi","fontAgree":0.91,"size":10.96,"sizeAgree":0.8200000000000001,"caps":false,"smallCaps":false,"align":"left","runIn":false,"runInAgree":0.91,"above":null,"aboveAgree":0.27,"below":16.900000000000002,"belowAgree":0.64,"numberSample":["4.1.","4.2.","6.1."]}
+  \paragraph: {"found":22,"font":"NimbusRomNo9L-Medi","fontAgree":0.91,"size":9.96,"caps":false,"smallCaps":false,"align":"left","runIn":false,"runInAgree":0.9500000000000001,"above":26.5,"aboveAgree":0.23,"below":12,"belowAgree":0.91,"numberSample":[]}
+┌─────────┬─────────────────────────────────────────────────────┬───────────────────┬────────────────────┬───────┐
+│ (index) │ what                                                │ tex               │ pdf                │ err   │
+├─────────┼─────────────────────────────────────────────────────┼───────────────────┼────────────────────┼───────┤
+│ 0       │ 'page width'                                        │ 612               │ 612                │ 0     │
+│ 1       │ 'page height'                                       │ 792               │ 792                │ 0     │
+│ 2       │ 'left margin (1in + \\oddsidemargin)'               │ 58.5              │ 58.5               │ -0    │
+│ 3       │ 'text width'                                        │ 495               │ 495                │ -0    │
+│ 4       │ 'column width'                                      │ 236.25            │ 236.25             │ -0    │
+│ 5       │ 'column gap (\\columnsep)'                          │ 22.5              │ 22.5               │ 0     │
+│ 6       │ 'top of page to first baseline'                     │ 81.96000000000001 │ 81.65              │ -0.31 │
+│ 7       │ 'first to last baseline (\\textheight - \\topskip)' │ 629.04            │ 629.35             │ 0.31  │
+│ 8       │ 'line spacing (\\baselineskip)'                     │ 11.96             │ 11.950000000000001 │ -0.01 │
+│ 9       │ 'paragraph indent (\\parindent)'                    │ 11.96             │ 12                 │ 0.04  │
+│ 10      │ 'body size (\\f@size, nominal)'                     │ 10                │ 9.96               │ -0.04 │
+│ 11      │ 'columns (class flag at \\begin{document})'         │ 2                 │ 2                  │ 0     │
+└─────────┴─────────────────────────────────────────────────────┴───────────────────┴────────────────────┴───────┘
+copied-perturbed/main.pdf: 29 pages, Letter 612x792, body CMR9 8.97 (59% of characters), leading 10.950000000000001 (96% of 1053 gaps), 2 column(s), 1562 ms
+  \section: {"found":11,"font":"CMBX10","fontAgree":0.91,"size":10.91,"sizeAgree":0.91,"caps":false,"smallCaps":false,"align":"left","runIn":false,"runInAgree":0.91,"above":32.2,"aboveAgree":0.09,"below":13.700000000000001,"belowAgree":0.73,"numberSample":[]}
+  \subsection: {"found":9,"font":"CMBX10","size":10.91,"caps":false,"smallCaps":false,"align":"left","alignAgree":0.89,"runIn":false,"above":15.700000000000001,"aboveAgree":0.22,"below":13.700000000000001,"belowAgree":0.89,"numberSample":[]}
+  \paragraph: {"found":32,"font":"CMR9","fontAgree":0.63,"size":8.97,"caps":false,"smallCaps":false,"align":"left","runIn":true,"runInAgree":0.81,"above":11,"aboveAgree":0.13,"below":null,"belowAgree":0.81,"numberSample":[]}
+┌─────────┬─────────────────────────────────────────────────────┬────────────────────┬────────────────────┬───────┐
+│ (index) │ what                                                │ tex                │ pdf                │ err   │
+├─────────┼─────────────────────────────────────────────────────┼────────────────────┼────────────────────┼───────┤
+│ 0       │ 'page width'                                        │ 612                │ 612                │ 0     │
+│ 1       │ 'page height'                                       │ 792                │ 792                │ 0     │
+│ 2       │ 'left margin (1in + \\oddsidemargin)'               │ 53.800000000000004 │ 53.75              │ -0.05 │
+│ 3       │ 'text width'                                        │ 504.40000000000003 │ 504.45             │ 0.05  │
+│ 4       │ 'column width'                                      │ 240.25             │ 240.3              │ 0.05  │
+│ 5       │ 'column gap (\\columnsep)'                          │ 23.91              │ 23.95              │ 0.04  │
+│ 6       │ 'top of page to first baseline'                     │ 93.65              │ 93.65              │ 0     │
+│ 7       │ 'first to last baseline (\\textheight - \\topskip)' │ 613.7              │ 613.7              │ 0     │
+│ 8       │ 'line spacing (\\baselineskip)'                     │ 10.96              │ 10.950000000000001 │ -0.01 │
+│ 9       │ 'paragraph indent (\\parindent)'                    │ 9.96               │ 10                 │ 0.04  │
+│ 10      │ 'body size (\\f@size, nominal)'                     │ 9                  │ 8.97               │ -0.03 │
+│ 11      │ 'columns (class flag at \\begin{document})'         │ 1                  │ 2                  │ 1     │
+└─────────┴─────────────────────────────────────────────────────┴────────────────────┴────────────────────┴───────┘
+real-tikz/main.pdf: 2 pages, Letter 612x792, body Type3 9.96 (58% of characters), leading NaN (0% of 0 gaps), 3 column(s), 255 ms
+  \section: {"found":4,"font":"Type3","size":14.35,"caps":false,"smallCaps":false,"align":"left","runIn":false,"above":42.900000000000006,"aboveAgree":0.25,"below":21.8,"numberSample":[]}
+┌─────────┬─────────────────────────────────────────────────────┬────────┬─────────┬────────────────────┐
+│ (index) │ what                                                │ tex    │ pdf     │ err                │
+├─────────┼─────────────────────────────────────────────────────┼────────┼─────────┼────────────────────┤
+│ 0       │ 'page width'                                        │ 612    │ 612     │ 0                  │
+│ 1       │ 'page height'                                       │ 792    │ 792     │ 0                  │
+│ 2       │ 'left margin (1in + \\oddsidemargin)'               │ 133.77 │ 133.75  │ -0.02              │
+│ 3       │ 'text width'                                        │ 343.71 │ 262     │ -81.71000000000001 │
+│ 4       │ 'column width'                                      │ 166.87 │ 271.4   │ 104.53             │
+│ 5       │ 'column gap (\\columnsep)'                          │ 9.96   │ -241.15 │ -251.11            │
+│ 6       │ 'top of page to first baseline'                     │ 134.76 │ null    │ null               │
+│ 7       │ 'first to last baseline (\\textheight - \\topskip)' │ 537.98 │ null    │ null               │
+│ 8       │ 'line spacing (\\baselineskip)'                     │ 11.96  │ NaN     │ NaN                │
+│ 9       │ 'paragraph indent (\\parindent)'                    │ 14.94  │ NaN     │ NaN                │
+│ 10      │ 'body size (\\f@size, nominal)'                     │ 10     │ 9.96    │ -0.04              │
+│ 11      │ 'columns (class flag at \\begin{document})'         │ 1      │ 3       │ 2                  │
+└─────────┴─────────────────────────────────────────────────────┴────────┴─────────┴────────────────────┘
