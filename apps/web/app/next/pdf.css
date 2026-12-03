@@ -271,3 +271,46 @@
 .build .pdf .pdf-page canvas {
   filter: var(--pdf-page-dim);
 }
+
+/* Editing in the PDF (PdfEdit.tsx, behind NEXT_PUBLIC_PDF_EDIT). What a click on a piece said, in
+   quiet text above the pages; and, over a piece just edited, a dashed outline at the place clicked
+   until the rebuilt PDF replaces the page. The pages are white in both themes, so the outline is
+   the primary colour of the theme; it breathes slowly three times and then stays still, and is
+   still from the start where motion is reduced. */
+.build .pdf-edit-said {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+/* While empty it is out of the pane's flow (the flex gap would show it) but still in the
+   accessibility tree, so the live region is there before its text comes and the text is said. */
+.build .pdf-edit-said:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.build .pdf .pdf-pending {
+  position: absolute;
+  width: 5%;
+  min-width: 1.5rem;
+  aspect-ratio: 5 / 2;
+  transform: translate(-50%, -50%);
+  border: 2px dashed var(--primary);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  pointer-events: none;
+  animation: pw-pending 1.6s ease-in-out 6 alternate;
+}
+@keyframes pw-pending {
+  from {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .build .pdf .pdf-pending {
+    animation: none;
+  }
+}

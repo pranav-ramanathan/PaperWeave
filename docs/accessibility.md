@@ -124,6 +124,17 @@ Where this stands, what holds it there, and what nobody has checked yet.
   - It is coarser than a double-click, which picks a word: it picks what is nearest the middle
     of the pane. On a page with two columns it cannot say which column is meant.
     It now lands near that place in the line, not at the line's start.
+  - **Editing in the PDF is a pointer shortcut, not a second way in** (`pdf-edit.spec`; behind
+    `NEXT_PUBLIC_PDF_EDIT`, off by default). A single click on a citation or a formula in the PDF
+    opens the formula window on its LaTeX. There is no keyboard form of that click, and none is
+    needed: every piece it reaches is edited from the keyboard in the Source and Visual editors,
+    which are reached from the PDF with the button above. The window it opens is the same dialog
+    as elsewhere, and the audit runs with it open. What a click did or why it did nothing is
+    written above the pages in a status line; the outline on the place just edited is
+    `aria-hidden` and does not pulse where motion is reduced.
+    - Open (`docs/pdf-edit-mvp.md`, F5, F6, F16): the status line is `display: none` while empty,
+      so a screen reader may not speak it; the outline pulses until a build succeeds; a refusal
+      disappears after six seconds.
 
 - **The colours of a drawn chart** (`charts.test`). A chart is printed on white, and each of
   its eight colours is dark enough against white to be made out: at least 3 to 1.
@@ -402,6 +413,8 @@ client would. The paper was `fixtures/ieee-multifile`, a second person was invit
 - **A real screen reader.** Nothing here has been listened to with NVDA, JAWS or VoiceOver. The
   audit checks names and roles; it does not check that what is announced makes sense, or that
   live regions speak at the right moments. This is the largest gap.
+- **Editing in the PDF with a screen reader.** Its status line has not been listened to, and its
+  single click has not been tried with a switch, voice control or a screen magnifier.
 - **Browsers other than Chromium.** Firefox and Safari have not been run at all.
 - **Real input methods.** The composition test drives the browser's composition events; no
   Japanese, Chinese or Korean input method has been typed with.

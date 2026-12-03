@@ -16,6 +16,7 @@ import {
   type WorkspaceDiagnostic,
 } from '../../../../../lib/workspace-bus';
 import { useFiles } from './Files';
+import { PDF_EDIT, usePdfEdit } from './PdfEdit';
 import PdfView, { type Mark, usePdfZoom } from './PdfView';
 
 /** A build takes a minute at most once it starts. Waiting twice that, it has not started. */
@@ -102,6 +103,9 @@ export default function BuildPane({
   const { latest, lastGood } = builds ?? { latest: null, lastGood: null };
   // The visual editor shows, beside each reference, the number its label has in this PDF.
   const pdf = lastGood?.id;
+  // Editing in the PDF (PdfEdit.tsx), behind its flag: only on a PDF that was built.
+  const edit = usePdfEdit(projectId, pdf ?? null);
+  const editable = PDF_EDIT && lastGood?.status === 'succeeded';
   const behind = !!lastGood && (lastGood.id !== latest?.id || lastGood.stale);
   const [found, setFound] = useState<{ pdf: string; labels: Numbers['labels'] } | null>(null);
   useEffect(() => {
@@ -437,6 +441,7 @@ export default function BuildPane({
         )}
         {published.length === 0 && <p>The latest build said nothing to fix.</p>}
       </div>
+      {PDF_EDIT && edit.view}
       {lastGood ? (
         <PdfView
           src={`${url}/${lastGood.id}/pdf`}
@@ -444,6 +449,13 @@ export default function BuildPane({
           onPick={pick}
           middle={middle}
           zoom={zoom.zoom}
+          {...(editable
+            ? {
+                onEditAt: edit.onEditAt,
+                // If the edit broke the build no new PDF comes: stop marking the place then.
+                pending: latest?.status === 'failed' ? null : edit.pending,
+              }
+            : {})}
         />
       ) : (
         builds && !building && <p className="build-links">There is no PDF to show yet.</p>

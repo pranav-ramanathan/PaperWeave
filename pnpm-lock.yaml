@@ -175,6 +175,9 @@ importers:
       '@paperweave/server':
         specifier: workspace:*
         version: link:../../packages/server
+      pdfjs-dist:
+        specifier: ^6.5.438
+        version: 6.5.438
       pg:
         specifier: ^8.23.1
         version: 8.23.1

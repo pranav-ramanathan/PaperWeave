@@ -52,6 +52,8 @@ export type CompileResult = {
   /** Paths inside the output directory, when produced. */
   pdf?: string;
   synctex?: string;
+  /** Every .aux the build read, concatenated, as gathered for labels; for the edit map. */
+  aux?: string;
   /**
    * The .bbl the build ended with, when a PDF was produced and the file is not empty (never the
    * empty stand-in for a missing one). It may be a kept one TeX no longer reads: the caller
@@ -1522,6 +1524,7 @@ export async function compile(
       // Not the empty file LATEXMK_RULES' pw_bbl puts where a paper's .bbl is missing.
       bbl: pdf ? keep('.bbl', BBL_BYTES, true) : undefined,
       labels: pdf ? auxLabels(aux) : undefined,
+      aux: pdf ? aux : undefined,
     };
   } finally {
     rmSync(work, { recursive: true, force: true });

@@ -17,6 +17,14 @@ export type Mark = {
   width?: number;
 };
 
+/** A point on a page, in PDF points from its top-left corner, y downwards. */
+export type Spot = { page: number; x: number; y: number };
+
+/** How long a click waits to be sure it is not the first of a double-click. */
+const SINGLE_CLICK_MS = 250;
+/** A press and release further apart than this, in pixels, is a drag (a selection), not a click. */
+const DRAG_PX = 4;
+
 /** The sizes the pages can be shown at, as a share of the pane's width. */
 export const ZOOMS = [1, 1.25, 1.5, 2, 3];
 export const ZOOM_KEY = 'paperweave.pdfzoom';
@@ -113,8 +121,15 @@ export default function PdfView(props: {
   middle: { current: () => void };
   /** The size of the pages, as a share of the pane's width: one of `ZOOMS` (see `usePdfZoom`). */
   zoom: number;
+  /**
+   * Given only where editing in the PDF is on (PdfEdit.tsx): a single plain click on a page, once
+   * it is clear it is not a double-click, says where it was. Without it no listener is added.
+   */
+  onEditAt?(page: number, x: number, y: number): void;
+  /** A piece just edited, marked until a new PDF is shown. */
+  pending?: Spot | null;
 }) {
-  const { src, mark, zoom } = props;
+  const { src, mark, zoom, pending } = props;
   const host = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState(false);
   const [drawn, setDrawn] = useState('');
@@ -316,6 +331,81 @@ export default function PdfView(props: {
       close();
     };
   }, [src]);
+
+  // A single click on a page edits what is there (PdfEdit.tsx). Only a plain click counts: not a
+  // drag, not one that leaves text selected, not one with a modifier key, and not the first click
+  // of a double-click, which still goes to the source as before. This is a pointer shortcut only:
+  // from the keyboard the same pieces are edited in the Source or Visual view.
+  const editAt = useRef(props.onEditAt);
+  editAt.current = props.onEditAt;
+  const editing = !!props.onEditAt;
+  useEffect(() => {
+    const el = host.current;
+    if (!editing || !el || drawn !== src) return;
+    let down: { x: number; y: number } | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const cancel = () => {
+      clearTimeout(timer);
+      timer = undefined;
+    };
+    const selected = () => !!window.getSelection()?.toString().trim();
+    const press = (e: PointerEvent) => {
+      down = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+    };
+    const click = (e: MouseEvent) => {
+      cancel();
+      const from = down;
+      down = null;
+      if (e.button !== 0 || e.detail !== 1 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+        return;
+      if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) >= DRAG_PX) return;
+      const holder = (e.target as Element).closest<HTMLElement>('.pdf-page');
+      if (!holder || holder.dataset.sized !== 'yes' || selected()) return;
+      // Where the click was, as the double-click reckons it, taken now: the pane may scroll.
+      const box = holder.getBoundingClientRect();
+      const page = Number(holder.dataset.page);
+      const x = ((e.clientX - box.left) / box.width) * Number(holder.dataset.width);
+      const y = ((e.clientY - box.top) / box.height) * Number(holder.dataset.height);
+      timer = setTimeout(() => {
+        timer = undefined;
+        if (!selected()) editAt.current?.(page, x, y);
+      }, SINGLE_CLICK_MS);
+    };
+    el.addEventListener('pointerdown', press);
+    el.addEventListener('click', click);
+    el.addEventListener('dblclick', cancel);
+    return () => {
+      cancel();
+      el.removeEventListener('pointerdown', press);
+      el.removeEventListener('click', click);
+      el.removeEventListener('dblclick', cancel);
+    };
+  }, [editing, drawn, src]);
+
+  // A piece just edited: a quiet outline where it was clicked, until the new PDF replaces it.
+  useEffect(() => {
+    const el = host.current;
+    if (!el || !pending || drawn !== src) return;
+    const holder = el.querySelector<HTMLElement>(`[data-page="${pending.page}"]`);
+    if (!holder) return;
+    const spot = document.createElement('div');
+    let gone = false;
+    void measure
+      .current(pending.page)
+      .catch(() => {})
+      .then(() => {
+        if (gone) return;
+        spot.className = 'pdf-pending';
+        spot.setAttribute('aria-hidden', 'true');
+        spot.style.left = `${(100 * pending.x) / Number(holder.dataset.width)}%`;
+        spot.style.top = `${(100 * pending.y) / Number(holder.dataset.height)}%`;
+        holder.append(spot);
+      });
+    return () => {
+      gone = true;
+      spot.remove();
+    };
+  }, [pending, drawn, src]);
 
   // A new size: the pages take it, the place that was in the middle of the pane stays there,
   // and the words and pictures are put right for the new width.

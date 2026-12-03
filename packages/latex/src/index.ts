@@ -20,3 +20,34 @@ export * from './outline.ts';
 export * from './pdfword.ts';
 export * from './resolve.ts';
 export * from './sentences.ts';
+export {
+  MARKER_PREAMBLE,
+  markSource,
+  preambleFiles,
+  markProject,
+  spToBp,
+  MarkedBuildError,
+  readMarks,
+  type PieceKind,
+  type MarkedPiece,
+  type Point as MarkPoint,
+  type MarkBox,
+  type ProjectPiece,
+} from './markers.ts';
+export {
+  TOLERANCE,
+  comparePage,
+  pageMatches,
+  wordAt as markWordAt,
+  sectionNumber,
+  equationTag,
+  generatedNumber,
+  lookup,
+  type TextItem as MarkTextItem,
+  type Mark as MarkMark,
+  type EditKind,
+  type Hit as MarkHit,
+  type Refusal as MarkRefusal,
+  type PageComparison,
+  type EditMap,
+} from './markmap.ts';

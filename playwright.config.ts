@@ -24,6 +24,8 @@ const services = {
   GRAMMAR_URL: 'http://127.0.0.1:8010',
   // The editor workbench at /spike, which the spike tests use. Off anywhere people use.
   SPIKE: '1',
+  PAPERWEAVE_PDF_EDIT: '1',
+  NEXT_PUBLIC_PDF_EDIT: '1',
   ...(process.env as Record<string, string>),
 };
 
