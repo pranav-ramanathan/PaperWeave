@@ -151,7 +151,10 @@ const open = async (browser: Parameters<typeof person>[0], who: string) => {
   return page;
 };
 
-test.describe.configure({ mode: 'serial' });
+// In order, in one worker, and nothing else at the same time; but each row imports its own paper
+// and depends on no other, so a row over its ceiling does not stop the rows after it from being
+// measured (the job shows every row's number).
+test.describe.configure({ mode: 'default' });
 test.setTimeout(240_000);
 
 test('the generated paper has its shape and builds to 30 pages', async ({ browser }) => {
