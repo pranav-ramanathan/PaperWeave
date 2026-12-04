@@ -1,0 +1,88 @@
+# What a pull request runs, by the files it changes (.github/scripts/test-areas.py reads this).
+#
+# Each changed file is matched against the rules in order; the first rule that matches decides
+# what that file needs. What the PR runs is the union over its files. A file that matches no rule
+# needs everything: that is the safe default, so a rule is only ever a reason to run less.
+# Pushes to main, the nightly run, and a PR with the label `ci:full` always run everything.
+#
+# Each rule may say:
+#   e2e:     `all`, `none`, or a list of spec groups (below) that the browser shards run.
+#   sandbox: `all`, `none`, or a list of sandbox areas (below).
+# Unit tests are not mapped here: on a PR they are `vitest --changed` against the base, which
+# follows the import graph.
+
+groups:
+  pages:
+    - tests/e2e/pages-*.spec.ts
+    - tests/e2e/pages.spec.ts
+    - tests/e2e/pages.perf.spec.ts
+
+# Sandbox areas: the folders whose *.sandbox.test.ts files a change there runs.
+sandbox:
+  workers: apps/workers/
+  latex: packages/latex/
+  server: packages/server/
+  sync: apps/sync/
+  web: apps/web/
+
+rules:
+  # Words for people only.
+  - paths: ['docs/**', '**/*.md', 'research/**', 'LICENSE']
+    e2e: none
+    sandbox: none
+  # The CI's own settings. (A change to them is still run in full by the push to main.)
+  - paths:
+      ['.github/workflows/**', '.github/actions/**', '.github/test-areas.yml', '.github/scripts/**']
+    e2e: none
+    sandbox: none
+  # Pages modules that the editor loads with Pages off are shared: everything.
+  - paths:
+      [
+        'apps/web/lib/pages/index.ts',
+        'apps/web/lib/pages/settle.ts',
+        'apps/web/lib/pages/slices.ts',
+      ]
+    e2e: all
+    sandbox: none
+  # Pages: its code, components and styles, behind the PAGES switch. Its specs only. (Before the
+  # shared rule below, which takes the rest of the components.)
+  - paths:
+      - 'apps/web/lib/pages/**'
+      - 'apps/web/components/pages-*.tsx'
+      - 'apps/web/app/next/pages*.css'
+      - 'apps/web/app/spike/pages/**'
+      - 'scripts/pages/**'
+      - 'tests/e2e/pages-*.spec.ts'
+      - 'tests/e2e/pages.spec.ts'
+      - 'tests/e2e/pages.perf.spec.ts'
+    e2e: [pages]
+    sandbox: none
+  # Shared by every page of the web app (the editor, FileEditor among it; the layout; sign-in and
+  # auth; the components): everything.
+  - paths:
+      - 'apps/web/app/projects/[id]/files/**'
+      - 'apps/web/app/layout.tsx'
+      - 'apps/web/app/sign-in/**'
+      - 'apps/web/app/api/auth/**'
+      - 'apps/web/lib/server.ts'
+      - 'apps/web/components/**'
+    e2e: all
+    sandbox: all
+  # The rest of the web app: the browser tests, and its one sandbox file.
+  - paths: ['apps/web/**']
+    e2e: all
+    sandbox: [web]
+  # Shared code: everything.
+  - paths: ['packages/server/**', 'packages/latex/**', 'packages/bridge/**', 'packages/layout/**']
+    e2e: all
+    sandbox: all
+  # The build worker and its TeX image, and the sync server: the browser tests, and their own
+  # sandbox tests.
+  - paths: ['apps/workers/**', 'infra/tex/**']
+    e2e: all
+    sandbox: [workers]
+  - paths: ['apps/sync/**']
+    e2e: all
+    sandbox: [sync]
+  # Anything else (the playwright config, the test helpers, package.json and the lockfile, the
+  # rest of infra, a spec file): no rule, so everything.

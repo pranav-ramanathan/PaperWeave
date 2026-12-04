@@ -1,0 +1,47 @@
+# What this run has to test (ci.yml): every job asks this first, instead of waiting for a job that
+# works it out, which would put it at the back of the runners' queue. A push to main, the nightly
+# run, a run started by hand and a pull request with the label `ci:full` test everything. Any other
+# pull request tests what the files it changes need (.github/test-areas.yml, read by
+# .github/scripts/test-areas.py).
+name: What changed
+description: Which browser specs and sandbox tests this run needs, and the base for vitest --changed.
+outputs:
+  full:
+    description: '"true" when everything is to be tested.'
+    value: ${{ steps.what.outputs.full }}
+  base:
+    description: The commit the pull request is compared with ('' when everything is tested).
+    value: ${{ steps.what.outputs.base }}
+  e2e:
+    description: all, none, or the browser spec files to run.
+    value: ${{ steps.what.outputs.e2e }}
+  sandbox:
+    description: all, none, or the sandbox test files to run.
+    value: ${{ steps.what.outputs.sandbox }}
+runs:
+  using: composite
+  steps:
+    - id: what
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+        FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+        BASE: ${{ github.event.pull_request.base.sha }}
+      run: |
+        everything() {
+          printf 'full=true\nbase=\ne2e=all\nsandbox=all\n' >> "$GITHUB_OUTPUT"
+          echo "### Tests: everything ($1)" >> "$GITHUB_STEP_SUMMARY"
+        }
+        if [ "$EVENT" != pull_request ]; then everything "$EVENT"; exit 0; fi
+        if [ "$FULL_LABEL" = true ]; then everything "the label ci:full"; exit 0; fi
+        git fetch --no-tags --depth=1 origin "$BASE"
+        python3 -c 'import yaml' 2>/dev/null || pip install --quiet pyyaml
+        out=$(git diff --name-only "$BASE" HEAD | python3 -I .github/scripts/test-areas.py .github/test-areas.yml)
+        { echo "full=false"; echo "base=$BASE"; echo "$out"; } >> "$GITHUB_OUTPUT"
+        {
+          echo "### Tests for what this pull request changes"
+          echo "$out" | sed -n 's/^e2e=/- browser: /p; s/^sandbox=/- sandbox: /p'
+          echo '```'
+          echo "$out" | sed -n '/^why<<WHY$/,/^WHY$/p' | sed '1d;$d'
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
