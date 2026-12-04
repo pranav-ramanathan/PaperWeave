@@ -20,11 +20,25 @@ import { renderMath } from '../../../../../lib/visual';
 
 type Apply = (latex: string) => Promise<CommandResult | 'spills' | { problem: string }>;
 
-/** A native dialog that is open exactly while `open` is true. It holds the focus while open. */
+/**
+ * A native dialog that is open exactly while `open` is true. It holds the focus while open.
+ *
+ * It closes in the same task as the render that takes its request away. Closed from a passive
+ * effect, which React runs a task or more after the render, the window stood open for that long
+ * with its request gone: its title had already changed ("Insert an equation" read "Edit formula")
+ * and, modal, it still kept the keyboard from the text. The Insert button pressed had been
+ * disabled while the answer was awaited, which leaves the focus on the page's body: a key typed
+ * then went nowhere (insert.spec.ts, "an equation that would break the build...": the letter
+ * typed after Insert, lost with a 6x slower CPU in 14 runs of 30).
+ * It opens from a passive effect still, in the same one as a window's focus on its first field,
+ * so that what is typed straight after it opens goes into that field.
+ */
 function useDialog(open: boolean): RefObject<HTMLDialogElement | null> {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (open && !box.current?.open) box.current?.showModal();
+  }, [open]);
+  useLayoutEffect(() => {
     if (!open && box.current?.open) box.current.close();
   }, [open]);
   return box;
