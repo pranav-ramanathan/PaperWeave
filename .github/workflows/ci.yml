@@ -403,7 +403,9 @@ jobs:
 
   # The Pages browser tests skip themselves unless PAGES=1, so the browser shards above only see
   # them skip. This job runs every Pages spec except the timing rows (pages-perf has those), with
-  # the switch on, when the run tests everything or the pull request changes Pages.
+  # the switch on, when the run tests everything or the pull request changes Pages. Two workers
+  # share the runner; the tests that hold a key's time to a ceiling (@timing) run after the
+  # others, alone, one at a time (the `timing` project in playwright.config.ts).
   pages:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -432,7 +434,12 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts
+        # The timing tests after the others, alone; both run whatever the first gives.
+        run: |
+          status=0
+          pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts || status=1
+          pnpm e2e --project=timing tests/e2e/pages- tests/e2e/pages.spec.ts || status=1
+          exit $status
         env:
           PAGES: 1
           E2E_WORKERS: 2
@@ -440,6 +447,119 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pages-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Every browser spec a pull request adds or changes, five times over (--repeat-each 5), three
+  # tests at a time and no retries: a test that fails one time in five fails here, on the pull
+  # request, and not later on main. Beside the other jobs, not after them. The specs and the run
+  # each needs come from .github/scripts/test-areas.py --repeat: the Pages specs with PAGES=1, the
+  # others in the e2e project, and pdf-edit, mail-down and the VERSIONS=0 tests in the runs the
+  # browser parts give them. Timing tests are left out: pages.perf.spec.ts (pages-perf runs it
+  # alone), and the key-to-paint tests of pages.spec.ts and pages-typing.spec.ts, by their tag
+  # @timing (the `timing` project, which runs them one at a time) or, until they have it, by name.
+  # Beside two other workers they would time the other workers. A pull request that changes no
+  # spec, and a run that is not a pull request's, pass at once. Not a required check.
+  repeat:
+    runs-on: ubuntu-latest
+    # The longest spec (building.spec.ts, about 7 minutes) five times is about 35 minutes of
+    # test time, shared by three workers.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - id: specs
+        name: The specs this pull request adds or changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "any=false" >> "$GITHUB_OUTPUT"
+            echo "no changed specs: not a pull request ($EVENT)" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # As .github/actions/changes does: the base, and enough history for the merge base.
+          git fetch --no-tags --depth=50 origin "$BASE" "+$GITHUB_SHA" || echo "fetch failed"
+          git merge-base "$BASE" HEAD >/dev/null 2>&1 || git fetch --no-tags --unshallow origin || true
+          python3 -c 'import yaml' 2>/dev/null || pip install --quiet pyyaml || true
+          out=$(python3 -I .github/scripts/test-areas.py --repeat .github/test-areas.yml "$BASE") || true
+          echo "$out"
+          echo "$out" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Specs repeated five times"
+            echo '```'
+            echo "$out" | sed -n '/^why<<WHY$/,/^WHY$/p' | sed '1d;$d'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "$out" in
+            *ok=true*) ;;
+            *) echo "could not tell which specs changed" >&2; exit 1 ;;
+          esac
+          if [ "$(echo "$out" | sed -n 's/^any=//p')" != true ]; then
+            echo "no changed specs" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: steps.specs.outputs.any == 'true'
+        uses: pnpm/action-setup@v4
+      - if: steps.specs.outputs.any == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: steps.specs.outputs.any == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.specs.outputs.any == 'true'
+        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - if: steps.specs.outputs.any == 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
+      - id: tex
+        if: steps.specs.outputs.any == 'true'
+        uses: ./.github/actions/tex-image
+      # Each run below starts its own servers (PAGES, VERSIONS and PAPERWEAVE_PDF_EDIT are read
+      # when the web app is built). Once the setup is done, a run that fails does not stop the
+      # next: the job reports every one.
+      - if: ${{ !cancelled() && steps.tex.outcome == 'success' && steps.specs.outputs.pages != '' }}
+        name: Pages specs, five times (PAGES=1)
+        run: pnpm e2e --project=e2e --repeat-each=5 --retries=0 --pass-with-no-tests --grep-invert="$TIMING" $SPECS
+        env:
+          SPECS: ${{ steps.specs.outputs.pages }}
+          TIMING: '@timing|key to painted character'
+          PAGES: 1
+          E2E_WORKERS: 3
+          E2E_BUILD_WORKERS: 2
+      - if: ${{ !cancelled() && steps.tex.outcome == 'success' && steps.specs.outputs.e2e != '' }}
+        name: Specs, five times
+        run: pnpm e2e --project=e2e --repeat-each=5 --retries=0 --pass-with-no-tests --grep-invert="$TIMING" $SPECS
+        env:
+          SPECS: ${{ steps.specs.outputs.e2e }}
+          TIMING: '@timing|key to painted character'
+          E2E_WORKERS: 3
+          E2E_BUILD_WORKERS: 2
+      - if: ${{ !cancelled() && steps.tex.outcome == 'success' && steps.specs.outputs.versions0 != '' }}
+        name: Their VERSIONS=0 tests, five times
+        run: pnpm e2e --project=e2e --repeat-each=5 --retries=0 --pass-with-no-tests $SPECS
+        env:
+          SPECS: ${{ steps.specs.outputs.versions0 }}
+          VERSIONS: 0
+          E2E_WORKERS: 3
+          E2E_BUILD_WORKERS: 2
+      - if: ${{ !cancelled() && steps.tex.outcome == 'success' && steps.specs.outputs.pdf_edit != '' }}
+        name: pdf-edit, five times (PAPERWEAVE_PDF_EDIT=1)
+        run: pnpm e2e --project=e2e --repeat-each=5 --retries=0 --pass-with-no-tests $SPECS
+        env:
+          SPECS: ${{ steps.specs.outputs.pdf_edit }}
+          PAPERWEAVE_PDF_EDIT: 1
+          E2E_WORKERS: 3
+          E2E_BUILD_WORKERS: 2
+      # It pauses the mail container, so nothing else runs beside it: one worker.
+      - if: ${{ !cancelled() && steps.tex.outcome == 'success' && steps.specs.outputs.mail_down != '' }}
+        name: mail-down, five times
+        run: pnpm e2e --project=mail-down --no-deps --repeat-each=5 --retries=0 --pass-with-no-tests
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repeat-test-results
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7

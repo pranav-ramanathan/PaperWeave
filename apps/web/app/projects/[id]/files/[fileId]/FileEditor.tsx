@@ -7,6 +7,8 @@ import {
   findPrevious,
   openSearchPanel,
   search,
+  SearchQuery,
+  setSearchQuery,
 } from '@codemirror/search';
 import { Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state';
 import {
@@ -27,19 +29,12 @@ import {
   LATEX_TYPE,
   pasteable,
   watchSaved,
+  wholeSpans,
 } from '@paperweave/bridge';
 import { extractOutline } from '@paperweave/latex';
 import { TextSelection } from '@tiptap/pm/state';
 import { useRouter } from 'next/navigation';
-import {
-  startTransition,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
 import * as Y from 'yjs';
@@ -79,13 +74,22 @@ import {
   applyWords,
   whyGone,
 } from '../../../../../lib/restored';
-import { type PagesHandle, PagesView, type PagesSource } from '../../../../../lib/pages';
+import {
+  type PagesHandle,
+  type PagesPlace,
+  PagesView,
+  type PagesSource,
+} from '../../../../../lib/pages';
+import { type Held, type HeldEdits, heldEdits, notSavedWords } from '../../../../../lib/pages/held';
 import { PagesPdfButton } from '../../../../../components/pages-pdf';
 import { setTyping } from '../../../../../lib/typing';
+import { type Unsaved, unsavedFlag } from '../../../../../lib/unsaved';
+import { textChanged } from '../../../../../lib/pdfstate';
 import { createVisual, type Visual, VISUAL_SHORTCUTS } from '../../../../../lib/visual';
 import type { LanguageFinding, Proposal, RestoreNote, Thread } from '@paperweave/server';
 import { ReviewPanel } from '../../../../../components/review-card';
 import Language from './Language';
+import { type NoteStore, noteStore } from '../../../../../lib/note';
 import Proposals from './Proposals';
 import {
   Bold,
@@ -180,8 +184,6 @@ const colourFor = (name: string) =>
 type Sync = {
   connected: boolean;
   loaded: boolean;
-  /** This person has made changes that the server has not confirmed it holds. */
-  unsaved: boolean;
   refused: boolean;
   /** The paper was restored while this person was offline with edits of their own. */
   held: boolean;
@@ -447,7 +449,9 @@ export default function FileEditor(props: {
   const visualHost = useRef<HTMLDivElement>(null);
   const live = useRef<{ view: EditorView; visual: Visual | null; undo: Y.UndoManager }>(null);
   const [mode, setMode] = useState<Mode>(props.visual && !sourceOnly ? 'visual' : 'source');
-  const [note, setNote] = useState('');
+  // The toolbar's line of news: a store drawn by `Note` alone (lib/note.ts says why).
+  const [notes] = useState(noteStore);
+  const setNote = notes.set;
   /**
    * The source view's edits, set once the editors exist. `fix` holds on to the selection (or a
    * place) as it is now, and returns how to put LaTeX there later, wherever the text has moved it
@@ -493,8 +497,22 @@ export default function FileEditor(props: {
   }, [pagesOn]);
   /** What Pages edits (the shared text and the person's history), once the editors exist. */
   const [pagesSource, setPagesSource] = useState<PagesSource | null>(null);
+  /**
+   * Edits made on the page and refused (a co-author changed the same text first), held until the
+   * person chooses (lib/pages/held.ts). While there is one the status never says "saved".
+   */
+  const [heldList, setHeldList] = useState<readonly Held[]>([]);
+  const heldNow = useRef<{ board: HeldEdits | null; list: readonly Held[] }>({
+    board: null,
+    list: [],
+  });
   /** Where the caret is in Pages, and where to put it when Pages is drawn again (the toggle). */
-  const pagesHandle = useRef<PagesHandle>({ start: null, read: () => null });
+  const pagesHandle = useRef<PagesHandle>({
+    start: null,
+    read: () => null,
+    held: () => null,
+    land: () => {},
+  });
   /** The file is shut, as the editors are while it has not arrived. */
   const [locked, setLockedState] = useState(true);
   useEffect(() => {
@@ -568,24 +586,98 @@ export default function FileEditor(props: {
   } | null>(null);
   /** Start inserting something where the caret is. The place is fixed now, not when it is done. */
   const inSource = () => modeNow.current === 'source' || !live.current?.visual;
+  const inPages = () => pagesOn && modeNow.current === 'visual';
+  /**
+   * In Pages the tools act through the visual editor, made and hidden as the bridge to the text
+   * (G1-F6). Its own caret is not the person's: it stood where the file's text arrived (the
+   * start of the abstract), and every insert went there. So it is first put where Pages' caret
+   * is, or was when the keyboard left the text for the toolbar. False, and why said, where there
+   * is no such place: none chosen yet, the text it stood by deleted since, or an empty paragraph
+   * just opened with Enter, which the file does not have yet (none is guessed at).
+   */
+  const aim = (): boolean => {
+    if (!inPages()) return true;
+    const held = pagesHandle.current.held();
+    const visual = live.current?.visual;
+    if (held === 'gone') {
+      setNote(
+        'The text where the caret was has changed since. Nothing was changed: put the caret where it should go, then try again.',
+      );
+      return false;
+    }
+    if (held === 'new') {
+      setNote(
+        'The new paragraph is not in the paper until something is typed in it. Type in it first, then try again.',
+      );
+      return false;
+    }
+    if (!held || !visual) {
+      setNote('Put the caret in the text where it should go, then try again.');
+      return false;
+    }
+    visual.aim(held.anchor, held.head);
+    return true;
+  };
+  // The editors are made once; what they call must be what this render means.
+  const aimNow = useRef(aim);
+  aimNow.current = aim;
+  /** In Pages, where the caret goes once what a window inserts is in: just after it. */
+  const landing = useRef<PagesPlace | null>(null);
+  /**
+   * In Pages, an insert's `apply`, which once it is in also says so and leaves the caret for
+   * Pages just after it (the visual editor's caret is put there by the insert). One the server
+   * turned away, because the text there changed meanwhile, is said too: nothing was inserted.
+   */
+  const landed = <A extends unknown[], R>(name: string, apply: (...a: A) => Promise<R>) =>
+    !inPages()
+      ? apply
+      : async (...a: A) => {
+          const result = await apply(...a);
+          const visual = live.current?.visual;
+          if (result === 'conflict')
+            setNote(
+              `The text there changed before the ${name.toLowerCase()} went in. Nothing was inserted: try again.`,
+            );
+          else if ((result === 'applied' || result === 'duplicate') && visual) {
+            const { from, to } = visual.editor.state.selection;
+            landing.current = { anchor: visual.toSource(from, -1), head: visual.toSource(to, -1) };
+            setNote(`${name} inserted.`);
+          }
+          return result;
+        };
+  /** The keyboard back to the text, after a window or a tool: in Pages, just after what went in. */
+  const backToText = () => {
+    if (!inPages()) return live.current?.visual?.focus();
+    const at = landing.current;
+    landing.current = null;
+    pagesHandle.current.land(at);
+  };
   /** In the source view, the LaTeX goes in as it is, where the selection was when asked. */
   const sourceApply = (): FormulaRequest['apply'] | null => {
     const put = source.current?.fix();
     return put ? async (latex) => (put(latex) ? 'applied' : 'conflict') : null;
   };
   const insertHere = (
+    name: string,
     then: (apply: FormulaRequest['apply']) => void,
     block = false,
     formula = false,
   ) => {
+    if (!aim()) return;
     const apply = inSource() ? sourceApply() : live.current?.visual?.insertion({ block, formula });
-    if (apply) then(apply);
+    if (apply) then(landed(name, apply));
     else setNote('Put the caret in the text where it should go, then try again.');
   };
   /** Bold or emphasis: in the source view, the command round what is selected. */
   const wrap = (command: string) => {
-    if (!inSource())
-      return command === 'textbf' ? live.current?.visual?.bold() : live.current?.visual?.emph();
+    if (!inSource()) {
+      if (!aim()) return;
+      if (command === 'textbf') live.current?.visual?.bold();
+      else live.current?.visual?.emph();
+      // In Pages, the keyboard goes back to the text, on what was selected.
+      if (inPages()) backToText();
+      return;
+    }
     const words = source.current?.selected() ?? '';
     const put = source.current?.fix();
     const latex = `\\${command}{${words}}`;
@@ -593,9 +685,9 @@ export default function FileEditor(props: {
     if (put?.(latex, words ? latex.length : latex.length - 1)) source.current?.focus();
   };
   const askEquation = () =>
-    insertHere((apply) => setFormula({ src: '', place: 'inline', apply }), false, true);
-  const askReference = () => insertHere((apply) => setPicker({ apply }));
-  const askCitation = () => insertHere((apply) => setCiting({ apply }));
+    insertHere('Equation', (apply) => setFormula({ src: '', place: 'inline', apply }), false, true);
+  const askReference = () => insertHere('Reference', (apply) => setPicker({ apply }));
+  const askCitation = () => insertHere('Citation', (apply) => setCiting({ apply }));
   const askFootnote = () => {
     if (inSource()) {
       const put = source.current?.fix();
@@ -605,14 +697,16 @@ export default function FileEditor(props: {
         });
       return;
     }
+    if (!aim()) return;
     const apply = live.current?.visual?.footnote();
     if (apply === 'heading')
       setNote('A footnote in a heading stops the build. Put the caret in the text below it.');
-    else if (apply) setFootnote({ apply });
+    else if (apply) setFootnote({ apply: landed('Footnote', apply) });
     else setNote('Put the caret in the text where it should go, then try again.');
   };
-  const askFigure = () => insertHere((apply) => setFloat({ kind: 'figure', apply }), true);
-  const askTable = () => insertHere((apply) => setFloat({ kind: 'table', apply }), true);
+  const askFigure = () =>
+    insertHere('Figure', (apply) => setFloat({ kind: 'figure', apply }), true);
+  const askTable = () => insertHere('Table', (apply) => setFloat({ kind: 'table', apply }), true);
   const askHeading = () => {
     if (inSource()) {
       const put = source.current?.fix();
@@ -623,8 +717,9 @@ export default function FileEditor(props: {
         });
       return;
     }
+    if (!aim()) return;
     const apply = live.current?.visual?.heading();
-    if (apply) setHeading({ apply });
+    if (apply) setHeading({ apply: landed('Heading', apply) });
     else setNote('Put the caret in a paragraph to add a heading.');
   };
   const askList = (ordered: boolean) => {
@@ -635,13 +730,14 @@ export default function FileEditor(props: {
         source.current.focus();
       return;
     }
+    if (!aim()) return;
     const apply = live.current?.visual?.list(ordered);
     if (!apply) return setNote('Put the caret in a paragraph to add a list.');
     // Applied at once, with no window: the keyboard goes back to the text, in the new item.
-    apply().then(
+    landed(ordered ? 'Numbered list' : 'Bulleted list', apply)().then(
       (result) => {
         if (result === 'conflict') setNote('That text changed before the edit arrived. Try again.');
-        live.current?.visual?.focus();
+        backToText();
       },
       () => setNote('That edit could not be made. Check the connection and try again.'),
     );
@@ -671,7 +767,7 @@ export default function FileEditor(props: {
   const hadWindow = useRef(false);
   useLayoutEffect(() => {
     if (hadWindow.current && !windowOpen)
-      if (mode === 'visual') live.current?.visual?.focus();
+      if (mode === 'visual') backToText();
       else live.current?.view.focus();
     hadWindow.current = windowOpen;
   }, [windowOpen, mode]);
@@ -701,7 +797,6 @@ export default function FileEditor(props: {
   const [sync, setSync] = useState<Sync>({
     connected: false,
     loaded: false,
-    unsaved: false,
     refused: false,
     held: false,
     tooLarge: false,
@@ -710,6 +805,9 @@ export default function FileEditor(props: {
     signedOut: false,
     role: null,
   });
+  // Whether this person has edits the server has not confirmed: not in `sync`, so that saying it
+  // at a key draws the status line alone, in that key's task (lib/unsaved.ts).
+  const [unsaved] = useState(unsavedFlag);
   const keepEdits = useRef(() => {});
   const discardEdits = useRef(() => {});
   const [others, setOthers] = useState<string[]>([]);
@@ -751,8 +849,9 @@ export default function FileEditor(props: {
   useEffect(() => {
     const doc = new Y.Doc();
     const text = doc.getText(TEXT);
-    // The same state when nothing changes: the save status says "unsaved" at every key, and a new
-    // object each time drew this whole editor again in every keystroke's task.
+    // A new file's text: nothing of it is unsaved yet.
+    unsaved.set(false);
+    // The same state when nothing changes: a new object each time draws this whole editor again.
     const update = (change: Partial<Sync>) =>
       setSync((s) =>
         (Object.keys(change) as (keyof Sync)[]).every((k) => Object.is(s[k], change[k]))
@@ -826,7 +925,7 @@ export default function FileEditor(props: {
         restoreSeen = Math.max(restoreSeen ?? 0, restoreOffered ?? 0);
         // Synced with nothing unsent: a pause that was for the reconnect's own payload (what an
         // idle tab sends when it connects) is over. With edits unsent, the saved-check ends it.
-        setSync((s) => ({ ...s, loaded: true, paused: s.unsaved ? s.paused : false }));
+        setSync((s) => ({ ...s, loaded: true, paused: saving.unsaved ? s.paused : false }));
         synced.current.yes = true;
         // A moment later, once the editors have taken the text in: shown at once, the selection
         // is made over a view that has not caught up.
@@ -955,13 +1054,16 @@ export default function FileEditor(props: {
     const saving = watchSaved(doc, {
       send: (question) => provider.sendStateless(question),
       ready: () => provider.synced,
-      say: (unsaved) => {
-        if (unsaved) lastChange = Date.now();
-        // Everything is held by the server again: the pause, if there was one, is over. Said at
-        // every key and at every answer to it: drawn after the key has been, not in its task.
-        startTransition(() => update(unsaved ? { unsaved } : { unsaved, paused: false }));
+      say: (now) => {
+        if (now) lastChange = Date.now();
+        // Said at every key and at every answer to it. Only the status line reads it, and is
+        // drawn again, in this task: never a moment after (lib/unsaved.ts).
+        unsaved.set(now);
+        // Everything is held by the server again: the pause, if there was one, is over. (No
+        // change, and nothing drawn, when there was none.)
+        if (!now) update({ paused: false });
         // The build pane builds soon after this editor's edits are saved and it has gone quiet.
-        setTyping(unsaved);
+        setTyping(now);
       },
     });
     /** The paper's newest restore when this tab last connected, and one found since, if held. */
@@ -1067,8 +1169,10 @@ export default function FileEditor(props: {
     };
     window.addEventListener('scroll', reportSelection, true);
 
-    // One undo history per person, for both views: undo never takes back someone else's edit.
-    const undo = new Y.UndoManager(text);
+    // One undo history per person, for both views: undo never takes back someone else's edit,
+    // except what a co-author wrote inside an insertion being taken back, which goes with it
+    // rather than stay as a piece of a word (wholeSpans, packages/bridge/src/undo.ts).
+    const undo = wholeSpans(new Y.UndoManager(text));
     const writable = new Compartment();
     // Hidden behind the visual view or Pages, the source editor cannot measure what is in view:
     // it keeps every line of the file drawn, and its gutters and colours were redrawn over all of
@@ -1162,7 +1266,28 @@ export default function FileEditor(props: {
           writable.of(lock(true)),
           // Find and replace, drawn at the foot of the editor. Only these four keys, not the whole
           // searchKeymap, which also takes Ctrl+D, Ctrl+Alt+G and Ctrl+Shift+L.
-          search(),
+          search({ literal: true }),
+          // The panel builds its query without `literal`, so in plain mode CodeMirror reads `\n`,
+          // `\r` and `\t` as escapes: `\ref{` finds nothing and a replacement holding `\ref` writes
+          // a line break. Each plain query the panel sets is followed by the same one, literal.
+          EditorState.transactionExtender.of((tr) => {
+            for (const e of tr.effects) {
+              if (!e.is(setSearchQuery) || e.value.literal || e.value.regexp) continue;
+              const q = e.value;
+              return {
+                effects: setSearchQuery.of(
+                  new SearchQuery({
+                    search: q.search,
+                    replace: q.replace,
+                    caseSensitive: q.caseSensitive,
+                    wholeWord: q.wholeWord,
+                    literal: true,
+                  }),
+                ),
+              };
+            }
+            return null;
+          }),
           EditorState.phrases.of({
             Find: 'Find',
             Replace: 'Replace',
@@ -1243,6 +1368,20 @@ export default function FileEditor(props: {
         ],
       }),
     });
+    // The editor places a click, and Home or End, by the heights it last measured its lines at.
+    // It measures again on a resize only if its own last redraw was more than 75 ms before (and
+    // then 50 ms later). Shown from Pages it is drawn at the full width, and the PDF pane comes
+    // back a frame later: that narrowing was dropped, and until something else made it measure,
+    // a click or Home went by the heights of the full width, to a line further down (the heading
+    // of pages-headings:133 went in 11 lines below the line clicked). A new width is measured now:
+    // the next press reads the heights its lines have at that width.
+    let width = -1;
+    const resized = new ResizeObserver(([seen]) => {
+      if (!seen || seen.contentRect.width === width) return;
+      width = seen.contentRect.width;
+      view.requestMeasure();
+    });
+    resized.observe(view.scrollDOM);
 
     // A structural edit is checked and made by the server, against the text everyone shares.
     // It is asked for over the live connection, and the answer carries the edit.
@@ -1364,6 +1503,22 @@ export default function FileEditor(props: {
             }),
         })
       : null;
+    const held = heldEdits({
+      ytext: text,
+      run,
+      // Open in Source: the source view, with the held edit's place selected in it.
+      showSource(from, to) {
+        switchTo.current('source');
+        view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true });
+        view.focus();
+      },
+      say: setNote,
+      changed(list) {
+        heldNow.current.list = list;
+        setHeldList(list);
+      },
+    });
+    heldNow.current.board = held;
     // Like the source view, shut until the file has arrived.
     visual?.editor.setEditable(false);
     live.current = { view, visual, undo };
@@ -1374,8 +1529,11 @@ export default function FileEditor(props: {
         prose: prose.current,
         say: setNote,
         run,
+        held,
         macros: () => macros.current,
         path: props.path,
+        // The toolbar's shortcuts, pressed on the page.
+        tool: (what) => asks.current[what](),
       });
     visual?.editor.on('selectionUpdate', reportSelection);
     visual?.editor.on('focus', reportSelection);
@@ -1483,6 +1641,7 @@ export default function FileEditor(props: {
     };
     insertAt.current = (latex) => {
       if (visual && modeNow.current === 'visual') {
+        if (!aimNow.current()) return;
         const apply = visual.insertion();
         if (apply)
           void apply(latex).catch(() =>
@@ -1508,6 +1667,13 @@ export default function FileEditor(props: {
       counting = setTimeout(publish, 400);
     };
     text.observe(schedule);
+    // A change of the text, anyone's, once the file has arrived (its arrival is not a change):
+    // the PDF is behind it until the server can say so (lib/pdfstate.ts, which Source's status
+    // and Pages' read alike). Not an edit refused: that changes nothing here.
+    const edited = () => {
+      if (arrived) textChanged();
+    };
+    text.observe(edited);
 
     /** Switch views, carrying the selection across. */
     const show = (next: Mode, from?: number, to?: number) => {
@@ -1591,13 +1757,21 @@ export default function FileEditor(props: {
         );
       return { from: place(from, 0), to: place(to, -1), words: text.toString().slice(from, to) };
     };
-    const whereIs = (encoded: string) =>
-      Y.createAbsolutePositionFromRelativePosition(
-        Y.decodeRelativePosition(fromBase64(encoded)),
-        doc,
-      )?.index ?? -1;
+    // The stretches' places, decoded once: the checker's findings on a long paper are hundreds,
+    // and decoding them all again was most of marking them. Only those of the stretches marked
+    // last are kept (`markThreads`).
+    let decoded = new Map<string, Y.RelativePosition>();
+    const whereIs = (encoded: string, keep?: Map<string, Y.RelativePosition>) => {
+      let at = decoded.get(encoded);
+      if (!at) at = Y.decodeRelativePosition(fromBase64(encoded));
+      keep?.set(encoded, at);
+      return Y.createAbsolutePositionFromRelativePosition(at, doc)?.index ?? -1;
+    };
     let reviewCount = -1;
+    // Whether the text has changed since the stretches were last marked (`remark`).
+    let unmarked = false;
     markThreads.current = () => {
+      unmarked = false;
       // Each with the id the review drawer knows it by: a click on its mark opens it there.
       const open = [
         ...threadsNow.current.map((t) => ({ ...t, kind: 'thread' as const, mark: String(t.id) })),
@@ -1613,12 +1787,14 @@ export default function FileEditor(props: {
           mark: String(f.from),
         })),
       ];
+      const keep = new Map<string, Y.RelativePosition>();
       const ranges = open.flatMap((x) => {
-        const [from, to] = [whereIs(x.from), whereIs(x.to)];
+        const [from, to] = [whereIs(x.from, keep), whereIs(x.to, keep)];
         return x.status === 'open' && from >= 0 && to > from
           ? [{ from, to, kind: x.kind, id: x.mark }]
           : [];
       });
+      decoded = keep;
       const count = [...threadsNow.current, ...proposalsNow.current].filter(
         (x) => x.status === 'open',
       ).length;
@@ -1643,9 +1819,22 @@ export default function FileEditor(props: {
       }).catch(() => 'conflict' as const);
       return done !== 'conflict';
     };
-    // The stretches move as the text does. Marked again once every view has caught up with it.
-    const remark = () => queueMicrotask(() => markThreads.current());
+    // The stretches move as the text does. Marked again once every view has caught up with it;
+    // but only in an editor that is shown. In Pages both are hidden (the source parked, the visual
+    // editor behind the page), so the marks were placed nowhere, and placing them took 5 ms of a
+    // key on a long paper with the checker's findings. They are marked when either is shown again:
+    // the source by `parkSource`, the visual editor here.
+    const marksShown = () => !parked || (!!visual && !visualHost.current?.hidden);
+    const remark = () => {
+      if (!marksShown()) unmarked = true;
+      else queueMicrotask(() => markThreads.current());
+    };
     text.observe(remark);
+    const visualShown = new MutationObserver(() => {
+      if (unmarked && marksShown()) markThreads.current();
+    });
+    if (visualHost.current)
+      visualShown.observe(visualHost.current, { attributes: true, attributeFilter: ['hidden'] });
     showStretch.current = (a, b) => {
       const [from, to] = [whereIs(a), whereIs(b)];
       if (from < 0 || to < from) return false;
@@ -1787,7 +1976,8 @@ export default function FileEditor(props: {
     wentTo(went);
     const warn = (e: BeforeUnloadEvent) => {
       // Not again straight after the person has said to leave.
-      if (saving.unsaved && !discarding && Date.now() - agreed > 10_000) e.preventDefault();
+      const unsaved = saving.unsaved || heldNow.current.list.length > 0;
+      if (unsaved && !discarding && Date.now() - agreed > 10_000) e.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     // An open socket can sit silent for a long time after the network goes. When the browser
@@ -1809,6 +1999,7 @@ export default function FileEditor(props: {
     window.addEventListener('online', online);
     return () => {
       text.unobserve(schedule);
+      text.unobserve(edited);
       if (counting) clearTimeout(counting);
       publishOutline([]);
       publishWordCount(null);
@@ -1825,6 +2016,7 @@ export default function FileEditor(props: {
       mayLeave.current = () => true;
       // A stretch still waiting to be marked has no view to be marked in.
       markThreads.current = () => {};
+      visualShown.disconnect();
       for (const t of pending) {
         clearTimeout(t);
         clearInterval(t);
@@ -1834,17 +2026,20 @@ export default function FileEditor(props: {
       // The awareness listener reaches the editor through this; provider.destroy() below fires it.
       live.current = null;
       setPagesSource(null);
+      heldNow.current = { board: null, list: [] };
+      setHeldList([]);
       setLockedState(true);
       saving.destroy();
       visual?.destroy();
       parkSource.current = () => {};
+      resized.disconnect();
       view.destroy();
       undo.destroy();
       provider.destroy();
       doc.destroy();
     };
     // The editor is rebuilt only when a different file is opened.
-  }, [projectId, fileId, canWrite, user, syncUrl, props.visual, sourceOnly]);
+  }, [projectId, fileId, canWrite, user, syncUrl, props.visual, sourceOnly, unsaved]);
 
   /** Go to the place of the caret in the PDF. */
   const showHereInPdf = () =>
@@ -1933,29 +2128,6 @@ export default function FileEditor(props: {
   // The review lists go in the workspace's drawer when the page has one, and beside the text
   // when it does not. Read after hydration: the server draws them beside the text.
   const reviewDrawer = useSyncExternalStore(noWatch, reviewHost, noHost);
-  const status = sync.refused
-    ? `You no longer have access to this file, or it has been deleted.${sync.unsaved ? ' What you typed here was not saved. Copy what you need from it.' : ''}`
-    : sync.tooLarge
-      ? 'An edit of yours is too large to save, so your unsaved edits cannot be kept. Copy what you need from them, then discard them. To add a large file to the paper, upload it.'
-      : sync.held
-        ? heldWords(restore)
-        : sync.signedOut
-          ? `You are signed out. Sign in again in another tab and this page will carry on. ${sync.unsaved ? 'Your edits are kept here until then.' : ''}`.trim()
-          : sync.role
-            ? `You are now ${/^[aeiou]/.test(sync.role.now) ? 'an' : 'a'} ${sync.role.now} on this paper${sync.role.lost ? ` and can no longer edit. ${sync.unsaved ? 'What you typed last was not saved. ' : ''}` : '. '}Reload the page to carry on.`
-            : sync.crowded
-              ? 'This file is open in too many of your windows. Close one and this one will connect by itself.'
-              : sync.paused
-                ? 'Saving is paused for a moment: too many edits at once. Your edits are kept and will be saved.'
-                : !sync.loaded
-                  ? 'Opening…'
-                  : !sync.connected
-                    ? `Offline. ${sync.unsaved ? 'Your edits are waiting to be saved.' : 'Nothing is waiting to be saved.'}`
-                    : !canWrite
-                      ? 'Read only. You can read along but not edit.'
-                      : sync.unsaved
-                        ? 'Saving your edits…'
-                        : 'All edits saved.';
   // The restore a note is about: the one that took this file out, or the one made under it.
   const about = left ? (left.why === 'restore' ? left.restore : null) : restore;
   const changes = about && restoreChanges(projectId, about);
@@ -1998,7 +2170,8 @@ export default function FileEditor(props: {
           fileId={fileId}
           canWrite={canWrite && !sync.refused}
           canPropose={props.canComment}
-          unsaved={!sync.loaded || sync.unsaved}
+          loaded={sync.loaded}
+          unsaved={unsaved}
           change={(from, to, expected, replacement) =>
             changeText.current(from, to, expected, replacement)
           }
@@ -2027,7 +2200,8 @@ export default function FileEditor(props: {
           !e.shiftKey &&
           e.key.toLowerCase() === 'f' &&
           mode === 'visual' &&
-          visualHost.current?.contains(e.target as Node)
+          (visualHost.current?.contains(e.target as Node) ||
+            (pagesOn && e.target instanceof Element && !!e.target.closest('.pages-view')))
         ) {
           e.preventDefault();
           e.stopPropagation();
@@ -2036,9 +2210,31 @@ export default function FileEditor(props: {
       }}
     >
       <div className="editor-bar">
-        <span role="status" aria-live="polite" data-state={sync.connected ? 'online' : 'offline'}>
-          {status}
-        </span>
+        <SaveStatus
+          sync={sync}
+          unsaved={unsaved}
+          canWrite={canWrite}
+          restore={restore}
+          held={heldList}
+        />
+        {heldList.length > 0 && !sync.refused && (
+          <span role="group" aria-label="Your edit that is not saved">
+            <button
+              type="button"
+              onClick={() => void heldNow.current.board?.mine(heldList[0]!.key)}
+            >
+              Use mine
+            </button>
+            <button type="button" onClick={() => heldNow.current.board?.theirs(heldList[0]!.key)}>
+              {heldList[0]!.conflict ? 'Use theirs' : 'Drop mine'}
+            </button>
+            {mode !== 'source' && (
+              <button type="button" onClick={() => heldNow.current.board?.source(heldList[0]!.key)}>
+                Open in Source
+              </button>
+            )}
+          </span>
+        )}
         {sync.role && !sync.refused && !sync.tooLarge && !sync.held && (
           <button type="button" onClick={() => location.reload()}>
             Reload the page
@@ -2177,9 +2373,7 @@ export default function FileEditor(props: {
               shortcut={KEYS.showInPdf}
             />
           </span>
-          <span className="note" aria-live="polite">
-            {note}
-          </span>
+          <Note store={notes} />
         </Toolbar>
       )}
       {findOpen && mode === 'visual' && visualFind.current && (
@@ -2290,6 +2484,70 @@ export default function FileEditor(props: {
     </section>
   );
 }
+
+/**
+ * The editor's status line. It alone reads whether this person's edits are saved, and reads it
+ * as it is now: drawn in the task that changed it, so that it never says "All edits saved." over
+ * an edit the server does not have, nor "not saved" of one it has (lib/unsaved.ts).
+ */
+/** The toolbar's line of news (lib/note.ts), drawn again alone when it changes. */
+function Note({ store }: { store: NoteStore }) {
+  const note = useSyncExternalStore(store.subscribe, store.get, noNote);
+  return (
+    <span className="note" aria-live="polite">
+      {note}
+    </span>
+  );
+}
+const noNote = () => '';
+
+function SaveStatus({
+  sync,
+  unsaved,
+  canWrite,
+  restore,
+  held,
+}: {
+  sync: Sync;
+  unsaved: Unsaved;
+  canWrite: boolean;
+  restore: RestoreNote | null;
+  /** Edits refused on the page and held for their author: never "saved" while there are any. */
+  held: readonly Held[];
+}) {
+  const mine = useSyncExternalStore(unsaved.subscribe, unsaved.get, noEdits);
+  const status = sync.refused
+    ? `You no longer have access to this file, or it has been deleted.${mine ? ' What you typed here was not saved. Copy what you need from it.' : ''}`
+    : sync.tooLarge
+      ? 'An edit of yours is too large to save, so your unsaved edits cannot be kept. Copy what you need from them, then discard them. To add a large file to the paper, upload it.'
+      : sync.held
+        ? heldWords(restore)
+        : sync.signedOut
+          ? `You are signed out. Sign in again in another tab and this page will carry on. ${mine ? 'Your edits are kept here until then.' : ''}`.trim()
+          : sync.role
+            ? `You are now ${/^[aeiou]/.test(sync.role.now) ? 'an' : 'a'} ${sync.role.now} on this paper${sync.role.lost ? ` and can no longer edit. ${mine ? 'What you typed last was not saved. ' : ''}` : '. '}Reload the page to carry on.`
+            : sync.crowded
+              ? 'This file is open in too many of your windows. Close one and this one will connect by itself.'
+              : sync.paused
+                ? 'Saving is paused for a moment: too many edits at once. Your edits are kept and will be saved.'
+                : !sync.loaded
+                  ? 'Opening…'
+                  : held.length
+                    ? notSavedWords(held)
+                    : !sync.connected
+                      ? `Offline. ${mine ? 'Your edits are waiting to be saved.' : 'Nothing is waiting to be saved.'}`
+                      : !canWrite
+                        ? 'Read only. You can read along but not edit.'
+                        : mine
+                          ? 'Saving your edits…'
+                          : 'All edits saved.';
+  return (
+    <span role="status" aria-live="polite" data-state={sync.connected ? 'online' : 'offline'}>
+      {status}
+    </span>
+  );
+}
+const noEdits = () => false;
 
 /**
  * Find and replace in the visual view: a bar above the text. The keyboard stays in it; the match

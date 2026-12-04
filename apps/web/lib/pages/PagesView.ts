@@ -1,8 +1,16 @@
 'use client';
 // The Pages view's mount point in the editor: a frame as wide as the workspace, and in it the
 // view of lib/pages/view.ts, made once the file's text and the paper's faces are there.
-import { createElement, useEffect, useRef, useState } from 'react';
+//
+// Above the pages, a bar that stays on screen as they scroll (G1-F7): the status (written by the
+// settle feature, features/settle.ts) and the page's messages, such as an edit it refused. It is
+// kept from one view to the next, so that a view drawn again in a new look does not say again
+// what was said. Before, the status scrolled away with the pages and the messages were said in
+// the editor's toolbar, which had scrolled away too.
+import { createElement, useEffect, useMemo, useRef, useState } from 'react';
 import { pageNonce } from '../nonce';
+import { onBuilds } from './settle';
+import { lookShown } from './honest';
 import { type HardFeed, hardFeed } from './hardfeed';
 import { MINI_CLASS } from './mini-editor';
 import { type ClassFile, classLook, watchClass } from './classlooks';
@@ -18,27 +26,50 @@ import {
 } from './styles';
 import { type Mounted, mountPages, type PagesSource } from './view';
 
-/** What a paper's look makes of the view: its page, its type, and the note when it is poor. */
-type Learned = { frame: Frame; styles: PageStyles; note: string | null };
+/** Whether a field (a formula's or a hard block's LaTeX) is open in the view under `host`. */
+const fieldOpen = (host: HTMLElement) => !!host.querySelector(`.${MINI_CLASS}`);
+
+/**
+ * What a paper's look makes of the view: its page, its type, and the note when it is poor. `same`
+ * is the paper's setup as the look reads it (`setupOf`): two looks with the same setup are the
+ * same look, and the page is not drawn again for the second.
+ */
+type Learned = { frame: Frame; styles: PageStyles; note: string | null; same: string };
+
+/**
+ * The paper's own look as far as it is known: `build` is the build whose look was read last, and
+ * `learned` what it makes of the view (null: that build has no look that can be drawn as pages,
+ * D7: no usable columns).
+ */
+type Own = {
+  build: string;
+  learned: Learned | null;
+  /**
+   * The look of `build` never came (still being made after a minute): `learned` is the look of a
+   * build before it, kept so that nothing is drawn again, but not known to be this build's. The
+   * status does not say "Matches the PDF" over it (honest.ts).
+   */
+  unknown?: boolean;
+};
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** How often, and how many times, a look the worker is still making is asked for again. */
+const LOOK_AGAIN_MS = 500;
+const LOOK_TRIES = 120;
+
 /**
- * The look of the paper's latest build that has a PDF (P07's route), made into a frame and
- * styles. Null where there is no build, no look, or a look that cannot be drawn as pages (D7: no
- * usable columns); `pending` is true while the worker is still making one, so ask again.
+ * The look of a build (P07's route), made into a frame and styles. Null where it has none, or one
+ * that cannot be drawn as pages; `pending` while the worker is still making it, so ask again.
  */
 async function learn(
   projectId: string,
+  build: string,
   signal: AbortSignal,
 ): Promise<{ learned: Learned | null; pending: boolean }> {
   const none = { learned: null, pending: false };
   try {
-    const builds = await fetch(`/projects/${projectId}/builds`, { signal });
-    if (!builds.ok) return none;
-    const good = ((await builds.json()) as { lastGood: { id: string } | null }).lastGood;
-    if (!good) return { learned: null, pending: true };
-    const res = await fetch(`/projects/${projectId}/builds/${good.id}/look`, { signal });
+    const res = await fetch(`/projects/${projectId}/builds/${build}/look`, { signal });
     if (res.status === 202) return { learned: null, pending: true };
     if (!res.ok) return none;
     const look = (await res.json()) as ServedLook;
@@ -49,11 +80,64 @@ async function learn(
   }
 }
 
+/**
+ * The statistics of a look: how much of the text was in each font, how many headings were
+ * measured and how far apart they were, how many lines agreed. They move with the text, build
+ * to build (the generated 30-page paper: `shareOfChars` 0.76 then 0.73, a section's space above
+ * 34.4 then 33.8 pt), while the paper's setup does not.
+ */
+const STATISTICS = new Set([
+  'agree',
+  'n',
+  'found',
+  'shareOfChars',
+  'numberSample',
+  'aboveAgree',
+  'above',
+  'below',
+  'fonts',
+  'chars',
+  'ms',
+  'from',
+  'columnChanges',
+]);
+
+/**
+ * The paper's setup as a look reads it: its page, columns, margins, text block, type and TeX's
+ * own numbers, without the statistics that move with the text. A new build whose look has the
+ * same setup is drawn in the look the page has: drawing the page again for every build (it was,
+ * at first, here) took the view down under the person typing whenever a heading's measured
+ * space moved by half a point.
+ */
+const setupOf = (look: ServedLook) =>
+  JSON.stringify(look, (key, value) => (STATISTICS.has(key) ? undefined : value));
+
 /** A look made into a frame and styles, with the note when it is poor. */
 function from(look: ServedLook): Learned {
   const file = { look, report: reportOf(look) };
   const styles = stylesFromLook(file);
-  return { frame: frameFromLook(file), styles, note: approximateNote(look, styles) };
+  const frame = frameFromLook(file);
+  return {
+    frame,
+    styles,
+    note: approximateNote(look, styles),
+    same: setupOf(look),
+  };
+}
+
+/** The bar above the pages, made once for the frame: the status goes in it, then the messages. */
+function makeBar() {
+  const bar = document.createElement('div');
+  bar.className = 'pages-bar';
+  // Not a <p>: the paper's paragraphs are the only paragraphs of the view.
+  const said = document.createElement('div');
+  said.className = 'pg-said';
+  // What the page says to the person (an edit it refused, a field it opened): read out, and on
+  // screen until the text changes or the next thing is said.
+  said.setAttribute('aria-live', 'polite');
+  said.setAttribute('aria-atomic', 'true');
+  bar.append(said);
+  return { bar, said };
 }
 
 /**
@@ -109,9 +193,15 @@ export type PagesPlace = { anchor: number; head: number };
 /**
  * How the editor's frame reaches into the view: `start` is the place to put the caret on once
  * the view is drawn (taken, then cleared); `read` is where the caret is now, null while no view
- * is mounted.
+ * is mounted. `held` is where the toolbar's tools act (view.ts, G1-F6), null while no view is
+ * mounted; `land` gives the keyboard back to the text, with the caret at a place or where it was.
  */
-export type PagesHandle = { start: PagesPlace | null; read: () => PagesPlace | null };
+export type PagesHandle = {
+  start: PagesPlace | null;
+  read: () => PagesPlace | null;
+  held: () => PagesPlace | 'gone' | 'new' | null;
+  land: (at: PagesPlace | null) => void;
+};
 
 /**
  * The Pages view, as wide as the workspace. `source` is the file's shared text and the person's
@@ -145,21 +235,50 @@ export function PagesView({
   const now = useRef({ editable, label });
   now.current = { editable, label };
 
-  // The paper's own look (the build's): undefined until the first answer, null for none. A look
-  // still being made is asked again, and the page is drawn again in it when it comes.
-  const [own, setOwn] = useState<Learned | null | undefined>(projectId ? undefined : null);
+  // The paper's own look: the look of its latest build that has a PDF, read again for every new
+  // one as the build pane hears it (G1-F7: the status says "Matches the PDF" only over a page in
+  // the latest build's look). Undefined until a build has one. A look still being made is asked
+  // again. A build whose look has the same setup as the one drawn changes nothing on screen (its
+  // statistics move with the text: `setupOf`); a build whose setup changed (the class, its options,
+  // the page) has the page drawn again.
+  const [own, setOwn] = useState<Own | undefined>(undefined);
   useEffect(() => {
     if (!projectId) return;
     const stop = new AbortController();
-    void (async () => {
-      for (let tries = 0; tries < 20 && !stop.signal.aborted; tries++) {
-        const got = await learn(projectId, stop.signal);
-        if (stop.signal.aborted) return;
-        if (got.learned || !got.pending) return setOwn(got.learned);
-        await pause(3000);
+    let wanted: string | null = null;
+    const follow = async (build: string) => {
+      for (let tries = 0; tries < LOOK_TRIES; tries++) {
+        const got = await learn(projectId, build, stop.signal);
+        if (stop.signal.aborted || wanted !== build) return;
+        if (!got.pending)
+          return setOwn((was) => ({
+            build,
+            learned:
+              was?.learned && got.learned && was.learned.same === got.learned.same
+                ? was.learned
+                : got.learned,
+          }));
+        await pause(LOOK_AGAIN_MS);
+        if (stop.signal.aborted || wanted !== build) return;
       }
-    })();
-    return () => stop.abort();
+      // Still being made after a minute: the page is final in the look it has (pages-reflow waits
+      // on that), rather than pending for ever. The look of a build before stays (a paper's look
+      // rarely changes, and taking it away would draw the page again in the class's), but it is
+      // not known to be this build's: the status says the page is approximate, never "Matches".
+      if (!stop.signal.aborted && wanted === build)
+        setOwn((was) => ({ build, learned: was?.learned ?? null, unknown: true }));
+    };
+    const off = onBuilds((h) => {
+      const last = h?.lastGood;
+      const build = last?.status === 'succeeded' && last.hasPdf ? last.id : null;
+      if (!build || build === wanted) return;
+      wanted = build;
+      void follow(build);
+    });
+    return () => {
+      off();
+      stop.abort();
+    };
   }, [projectId]);
 
   // The class's checked-in look, for the page until the paper has a look of its own. The class
@@ -185,7 +304,7 @@ export function PagesView({
 
   // The look the page is drawn in: the paper's own when it has one, else the class's. Undefined,
   // and the page not yet drawn, while neither is known.
-  const learned = own ?? checked;
+  const learned = own?.learned ?? checked;
 
   // The builds of the paper, for the pictures of the blocks Pages cannot draw (P31): one feed for
   // as long as the paper is shown. A view drawn again (in a new look) starts from the pictures the
@@ -209,32 +328,86 @@ export function PagesView({
   useEffect(() => {
     if (learned === shown) return;
     const host = frame.current;
-    const open = () => !!host?.querySelector(`.${MINI_CLASS}`);
-    if (!host || !open()) return setShown(learned);
+    if (!host || !fieldOpen(host)) return setShown(learned);
     const watch = new MutationObserver(() => {
-      if (!open()) setShown(learned);
+      if (!fieldOpen(host)) setShown(learned);
     });
     watch.observe(host, { childList: true, subtree: true });
     return () => watch.disconnect();
   }, [learned, shown]);
+
+  // The bar above the pages and the box the sheets scroll sideways in: made once for the frame.
+  const parts = useRef<{ bar: HTMLElement; said: HTMLElement; scroll: HTMLElement } | null>(null);
+  const partsOf = (host: HTMLElement) => {
+    if (!parts.current) {
+      const { bar, said } = makeBar();
+      const scroll = document.createElement('div');
+      scroll.className = 'pages-scroll';
+      parts.current = { bar, said, scroll };
+    }
+    const p = parts.current;
+    if (p.bar.parentElement !== host) host.append(p.bar, p.scroll);
+    return p;
+  };
+  // What the view says goes in the bar, which stays on screen (G1-F7), not in the toolbar above,
+  // which scrolls away with the pages. Cleared when the text changes.
+  const said = useMemo(
+    () =>
+      source && {
+        ...source,
+        say(message: string) {
+          const el = parts.current?.said;
+          if (el && el.textContent !== message) el.textContent = message;
+        },
+      },
+    [source],
+  );
+  useEffect(() => {
+    if (!source) return;
+    const clear = () => {
+      const el = parts.current?.said;
+      if (el?.textContent) el.textContent = '';
+    };
+    source.ytext.observe(clear);
+    return () => source.ytext.unobserve(clear);
+  }, [source]);
+
+  // Which look the view is drawn in, against the latest build's (honest.ts): the status reads it.
+  // The look the view on screen was drawn in, and its note.
+  const drawnIn = useRef<{ look: Learned | null; note: string | null } | null>(null);
+  const tellLook = () =>
+    lookShown({
+      build: own?.build ?? null,
+      own: !!own?.learned && !own.unknown && drawnIn.current?.look === own.learned,
+      note: drawnIn.current?.note ?? null,
+    });
+  const tell = useRef(tellLook);
+  tell.current = tellLook;
+  useEffect(() => tell.current(), [own]);
+  useEffect(() => () => lookShown({ build: null, own: false, note: null }), []);
 
   // The view on screen. A redraw (a new look, a new file) leaves it there, taking clicks and keys,
   // until the new one is drawn, and takes it down in the same task. The new one waits for its
   // faces first; taken down before that, there was a moment with no view at all, and a click or a
   // key in it went nowhere.
   const onScreen = useRef<OnScreen | null>(null);
+  /** The look the view on screen was drawn in; undefined while there is none. */
+  const [drawn, setDrawn] = useState<Learned | null | undefined>(undefined);
   const clear = () => {
     if (onScreen.current) takeDown(onScreen.current);
     onScreen.current = null;
+    setDrawn(undefined);
     mounted.current = null;
-    if (handle?.current) handle.current.read = () => null;
+    if (handle?.current)
+      Object.assign(handle.current, { read: () => null, held: () => null, land: () => {} });
   };
 
   useEffect(() => {
     const host = frame.current;
     // Nothing to show: nothing shown.
-    if (!source || !host || shown === undefined) return clear();
+    if (!source || !said || !host || shown === undefined) return clear();
     let gone = false;
+    let watch: MutationObserver | null = null;
     const root = document.createElement('div');
     const note = document.createElement('p');
     note.className = 'pages-note';
@@ -248,75 +421,109 @@ export function PagesView({
         note.textContent = APPROXIMATE_FONTS;
         note.hidden = false;
       }
-      const was = onScreen.current;
-      // A redraw leaves the page where it was on screen. Before, the page moved under the pointer
-      // as the paper's look arrived: with the old view taken down the page was scrolled back as
-      // far as the new one's height then allowed (321 px in one run), and then to the caret, so
-      // a press meant for a line on page 2 put the caret on page 1.
-      const scrolled = was ? keepScroll(host) : null;
-      if (was) {
-        const old = was.mounted;
-        kept.current = { source: was.source, ...old.place(), focus: old.view.hasFocus() };
-        takeDown(was);
-      }
-      host.prepend(note);
-      host.append(root);
-      const m = (mounted.current = mountPages(root, source, {
-        frame: shown?.frame,
-        styles: shown?.styles,
-        label: now.current.label,
-        editable: now.current.editable,
-        nonce: pageNonce(),
-        marked: host,
-        feed,
-        path: path?.replace(/^\/+/, ''),
-      }));
-      onScreen.current = { mounted: m, root, note, source };
-      const at = handle?.current;
-      if (at) at.read = () => m.place();
-      // The toggle's place; or else, where this view replaces one drawn in another look (the
-      // paper's own look arrives after the class's), the caret where it was in that one, with the
-      // keyboard if it had it. Without it the caret, and the keyboard, were lost on the redraw.
-      const again = kept.current?.source === source ? kept.current : null;
-      kept.current = null;
-      const toggled = !!at?.start;
-      const start = at?.start ? { ...at.start, focus: true } : again;
-      if (at) at.start = null;
-      // The toggle's place is brought into view. The caret of a redraw is kept, and not scrolled
-      // to: the page stays where the person had it, whether the caret is on screen or not.
-      if (start && !toggled) m.select(start.anchor, start.head, start.focus, false);
-      scrolled?.();
-      if (start && toggled) {
-        m.select(start.anchor, start.head, start.focus);
-        // The sheets are laid out a moment after the first draw: the place is brought into
-        // view again once they are where they will stay. Only if nothing has moved it since: a
-        // key typed in those two frames (the view is drawn again as the paper's look arrives,
-        // often mid-word) was otherwise left behind, the caret put back before it, and the rest
-        // of the word typed in front of it.
-        const { doc, selection } = m.view.state;
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            const now = m.view.state;
-            if (gone || now.doc !== doc || !now.selection.eq(selection)) return;
-            m.select(start.anchor, start.head, start.focus);
-          }),
-        );
-      }
+      // A field opened in the view on screen while the faces loaded (the look had arrived with
+      // none open): it is taken down with the view, and what the person was doing in it with it
+      // (G1-F9: a formula clicked open in that moment closed under them). The redraw waits until
+      // it is closed, as the look's arrival does.
+      const swap = () => {
+        const was = onScreen.current;
+        // A redraw leaves the page where it was on screen. Before, the page moved under the pointer
+        // as the paper's look arrived: with the old view taken down the page was scrolled back as
+        // far as the new one's height then allowed (321 px in one run), and then to the caret, so
+        // a press meant for a line on page 2 put the caret on page 1.
+        const { bar, scroll } = partsOf(host);
+        const scrolled = was ? keepScroll(scroll) : null;
+        if (was) {
+          const old = was.mounted;
+          kept.current = { source: was.source, ...old.place(), focus: old.view.hasFocus() };
+          takeDown(was);
+        }
+        host.prepend(note);
+        scroll.append(root);
+        // The note of the look this view is drawn in, for the status (D7: a poor look is never
+        // "Matches the PDF").
+        drawnIn.current = { look: shown, note: note.hidden ? null : note.textContent };
+        tell.current();
+        const m = (mounted.current = mountPages(root, said, {
+          frame: shown?.frame,
+          styles: shown?.styles,
+          label: now.current.label,
+          editable: now.current.editable,
+          nonce: pageNonce(),
+          marked: host,
+          feed,
+          path: path?.replace(/^\/+/, ''),
+          bar,
+        }));
+        onScreen.current = { mounted: m, root, note, source };
+        setDrawn(shown);
+        const at = handle?.current;
+        if (at) {
+          at.read = () => m.place();
+          at.held = () => m.held();
+          at.land = (p) => (p ? m.select(p.anchor, p.head) : m.view.focus());
+        }
+        // The toggle's place; or else, where this view replaces one drawn in another look (the
+        // paper's own look arrives after the class's), the caret where it was in that one, with the
+        // keyboard if it had it. Without it the caret, and the keyboard, were lost on the redraw.
+        const again = kept.current?.source === source ? kept.current : null;
+        kept.current = null;
+        const toggled = !!at?.start;
+        const start = at?.start ? { ...at.start, focus: true } : again;
+        if (at) at.start = null;
+        // The toggle's place is brought into view. The caret of a redraw is kept, and not scrolled
+        // to: the page stays where the person had it, whether the caret is on screen or not.
+        if (start && !toggled) m.select(start.anchor, start.head, start.focus, false);
+        scrolled?.();
+        if (start && toggled) {
+          m.select(start.anchor, start.head, start.focus);
+          // The sheets are laid out a moment after the first draw: the place is brought into
+          // view again once they are where they will stay. Only if nothing has moved it since: a
+          // key typed in those two frames (the view is drawn again as the paper's look arrives,
+          // often mid-word) was otherwise left behind, the caret put back before it, and the rest
+          // of the word typed in front of it.
+          const { doc, selection } = m.view.state;
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              const now = m.view.state;
+              if (gone || now.doc !== doc || !now.selection.eq(selection)) return;
+              m.select(start.anchor, start.head, start.focus);
+            }),
+          );
+        }
+      };
+      if (!onScreen.current || !fieldOpen(host)) return swap();
+      watch = new MutationObserver(() => {
+        if (fieldOpen(host)) return;
+        watch?.disconnect();
+        watch = null;
+        if (!gone) swap();
+      });
+      watch.observe(host, { childList: true, subtree: true });
     });
     return () => {
       gone = true;
+      watch?.disconnect();
     };
-  }, [source, shown, feed]);
+  }, [source, said, shown, feed]);
 
   // The frame goes: the view on screen goes with it.
   useEffect(() => clear, []);
 
   useEffect(() => mounted.current?.setEditable(editable), [editable]);
 
+  // Whether the view on screen is in the look it keeps: `final` once the paper's own look is known
+  // (one, or none to be had) and the view is drawn in it; `pending` while a redraw in a new look is
+  // still to come. That redraw is a new view, which settles on the builds again and fades in the
+  // lines it moves (settle.ts): what is on screen before it is not the page as it stays. Tests
+  // wait on it to read the page at rest (pages-reflow's axe).
+  const look = own !== undefined && drawn !== undefined && drawn === learned ? 'final' : 'pending';
+
   return createElement('div', {
     ref: frame,
     className: 'pages-view',
     'data-testid': 'pages-view',
+    'data-look': look,
     role: 'group',
     'aria-label': 'Pages',
   });

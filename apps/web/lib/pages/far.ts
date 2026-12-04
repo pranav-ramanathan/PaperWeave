@@ -117,6 +117,15 @@ export function watchFar(opts: {
   // says little about the next).
   let perSlice = 1;
   let last = 0;
+  // How far a step that breaks estimated lines went past the time it gave the breaking, about (the
+  // last steps'). The budget a layout is given counts its line breaking only; its walk over every
+  // block, the decorations, the editor's update and what that sets off before the task ends come
+  // on top, and on a long paper they were more than the breaking (steps of 10 to 22 ms, and up to
+  // 41, against 8). The next step gives the breaking what is left of `BUDGET_MS` after them.
+  let over = 0;
+  /** When the step that began at `t0` is over: once the microtasks it queued have run. */
+  const after = (t0: number, done: (took: number) => void) =>
+    queueMicrotask(() => done(performance.now() - t0));
   const look = () => {
     near = nearOf(opts.root, opts.frame());
   };
@@ -133,14 +142,16 @@ export function watchFar(opts: {
     const t0 = performance.now();
     if (opts.rough()) {
       // The estimated lines first, in order: the places they give are what a step would draw.
-      opts.flush(near, BUDGET_MS);
+      // At least a millisecond: a layout given a budget always breaks one block more.
+      const given = Math.max(1, BUDGET_MS - over);
+      opts.flush(near, given);
+      after(t0, (took) => (over = 0.5 * over + 0.5 * Math.max(0, took - given)));
     } else {
       const cols = opts.frame().cols;
       const n = Math.max(cols, Math.min(Math.floor(BUDGET_MS / perSlice), 2 * last));
       last = n;
       opts.flush(Math.max(near, at + n), 0);
-      const took = performance.now() - t0;
-      perSlice = 0.5 * perSlice + 0.5 * (took / n);
+      after(t0, (took) => (perSlice = 0.5 * perSlice + 0.5 * (took / n)));
     }
     later();
   };
@@ -152,8 +163,13 @@ export function watchFar(opts: {
     waiting = window.setTimeout(step, since < STEP_DELAY ? STEP_DELAY - since : 1);
   };
   // Scrolled to: what comes into view is brought up to date before it is painted. Scroll events
-  // do not bubble; the view scrolls in the editor's pane or with the window, so all are heard.
-  const scrolled = () => {
+  // do not bubble; the view scrolls in the editor's pane or with the window, so all are heard,
+  // and those of a box the view is not in are let go: the PDF pane's (as a build's pages are put
+  // in), a list in a panel. Each read the layout and brought every slice before `near` up to date,
+  // in no budget (55 ms of one task as a build arrived mid-typing).
+  const scrolled = (event?: Event) => {
+    const box = event?.target;
+    if (box && box !== document && box instanceof Node && !box.contains(opts.root)) return;
     look();
     const at = opts.behind();
     if (at !== null && at < near && !opts.busy()) {

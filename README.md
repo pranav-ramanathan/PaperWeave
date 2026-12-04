@@ -272,7 +272,11 @@ out unless `SLOW=1` is set: CI runs them when what they guard changes, and every
 On a pull request CI runs what the change needs: the unit tests that import what changed
 (`vitest --changed`), and the browser specs and sandbox tests that
 [`.github/test-areas.yml`](.github/test-areas.yml) maps its files to. A file no rule names runs
-everything, and so do pushes to main, the nightly run and a pull request labelled `ci:full`.
+everything, and so do pushes to main, the nightly run and a pull request labelled `ci:full`. The
+core (the editor's files, the Pages view, the shared packages, the build worker and the sync
+server: the map's core rule) always runs everything. The `repeat` job runs every spec the pull
+request adds or changes five times over (`--repeat-each 5`, three workers, no retries), leaving out
+the timing tests, so that a test that fails one time in five fails on the pull request.
 
 Editing in the PDF is off in browser test runs unless you set `PAPERWEAVE_PDF_EDIT=1`, and
 `tests/e2e/pdf-edit.spec.ts` only runs with it:
@@ -296,7 +300,9 @@ tests at the same time as another run, use another slot: its own ports and its o
 | F    | 3600           | 4600            | `paperweave_f` |
 
 Start a slot with a fresh database (slot B shown), check that its two ports are free (`ss -ltn`),
-and use `--project=e2e` (the `mail-down` project pauses the shared mail container):
+and use `--project=e2e` (the `mail-down` project pauses the shared mail container). Tests tagged
+`@timing` hold a time to a ceiling and are in the `timing` project, one at a time: run them on
+their own, after the others, with `--project=timing`.
 
 ```bash
 docker exec infra-postgres-1 dropdb -U paperweave --if-exists paperweave_b

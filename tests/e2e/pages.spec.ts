@@ -462,54 +462,59 @@ async function observeKeys(page: Page) {
   });
 }
 
-test('key to painted character, typing mid-paper: within the budget', async ({ browser }) => {
-  test.setTimeout(240_000);
-  const { page, email } = await person(browser, 'pages-keys');
-  await unsettled(page);
-  await page.goto('/sign-in');
-  await signIn(page, email);
-  // In the paper's own look, with Latin Modern, 36 pages' worth of text set on 27 sheets, too few
-  // for the wait below; 38 set on 29 (about 33 with the wider stand-in face of a runner without
-  // the TeX fonts, under the 34 below).
-  await openPaper(page, await zipOf('Pages keys', article(38)));
-  // About 30 pages (DESIGN 5's paper is 30).
-  await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
-  const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
-  expect(sheets).toBeLessThanOrEqual(34);
-  // Mid-paper: a paragraph half way down.
-  const para = page.locator(`${GALLEY} p`).nth(65);
-  await para.scrollIntoViewIfNeeded();
-  await para.locator('[data-line]').first().click();
-  await observeKeys(page);
-  const n = 200;
-  const text = 'measured signal improves ';
-  for (let i = 0; i < n; i++) {
-    const k = text[i % text.length];
-    await page.keyboard.press(k === ' ' ? 'Space' : k);
-    await page.waitForTimeout(70);
-  }
-  await page.waitForTimeout(200);
-  const got = await page.evaluate(() => {
-    const w = window as unknown as { __keys: number[]; __long: number[] };
-    return { keys: w.__keys, long: w.__long };
-  });
-  // A key that is not reported took under 16 ms; it is counted as 16.
-  const times = [...got.keys, ...Array(Math.max(0, n - got.keys.length)).fill(16)].sort(
-    (a, b) => a - b,
-  );
-  const at = (p: number) => times[Math.min(n - 1, Math.ceil(p * n) - 1)];
-  const r = {
-    keys: n,
-    medianMs: at(0.5),
-    p95Ms: at(0.95),
-    maxMs: times[n - 1],
-    over16: got.keys.filter((d) => d > 16).length,
-    longTasks: got.long.length,
-    longTaskMaxMs: Math.max(0, ...got.long),
-  };
-  console.log(`pages, key to painted character (${sheets} pages): ${JSON.stringify(r)}`);
-  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
-  // DESIGN 5: the CI ceiling of the row (the target is one frame, 16 ms).
-  expect(r.p95Ms).toBeLessThanOrEqual(50);
-  expect(r.longTaskMaxMs).toBeLessThanOrEqual(50);
-});
+// Tagged @timing: it runs in the `timing` project, alone, after the others (playwright.config.ts).
+test(
+  'key to painted character, typing mid-paper: within the budget',
+  { tag: '@timing' },
+  async ({ browser }) => {
+    test.setTimeout(240_000);
+    const { page, email } = await person(browser, 'pages-keys');
+    await unsettled(page);
+    await page.goto('/sign-in');
+    await signIn(page, email);
+    // In the paper's own look, with Latin Modern, 36 pages' worth of text set on 27 sheets, too few
+    // for the wait below; 38 set on 29 (about 33 with the wider stand-in face of a runner without
+    // the TeX fonts, under the 34 below).
+    await openPaper(page, await zipOf('Pages keys', article(38)));
+    // About 30 pages (DESIGN 5's paper is 30).
+    await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
+    const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
+    expect(sheets).toBeLessThanOrEqual(34);
+    // Mid-paper: a paragraph half way down.
+    const para = page.locator(`${GALLEY} p`).nth(65);
+    await para.scrollIntoViewIfNeeded();
+    await para.locator('[data-line]').first().click();
+    await observeKeys(page);
+    const n = 200;
+    const text = 'measured signal improves ';
+    for (let i = 0; i < n; i++) {
+      const k = text[i % text.length];
+      await page.keyboard.press(k === ' ' ? 'Space' : k);
+      await page.waitForTimeout(70);
+    }
+    await page.waitForTimeout(200);
+    const got = await page.evaluate(() => {
+      const w = window as unknown as { __keys: number[]; __long: number[] };
+      return { keys: w.__keys, long: w.__long };
+    });
+    // A key that is not reported took under 16 ms; it is counted as 16.
+    const times = [...got.keys, ...Array(Math.max(0, n - got.keys.length)).fill(16)].sort(
+      (a, b) => a - b,
+    );
+    const at = (p: number) => times[Math.min(n - 1, Math.ceil(p * n) - 1)];
+    const r = {
+      keys: n,
+      medianMs: at(0.5),
+      p95Ms: at(0.95),
+      maxMs: times[n - 1],
+      over16: got.keys.filter((d) => d > 16).length,
+      longTasks: got.long.length,
+      longTaskMaxMs: Math.max(0, ...got.long),
+    };
+    console.log(`pages, key to painted character (${sheets} pages): ${JSON.stringify(r)}`);
+    await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+    // DESIGN 5: the CI ceiling of the row (the target is one frame, 16 ms).
+    expect(r.p95Ms).toBeLessThanOrEqual(50);
+    expect(r.longTaskMaxMs).toBeLessThanOrEqual(50);
+  },
+);

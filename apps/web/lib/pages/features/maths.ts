@@ -2,6 +2,7 @@
 // their LaTeX where they sit. The layout asks them for their sizes; they tell it when a size
 // changes, and the text block the formula is in is broken again (a display is a box, sized
 // afresh).
+import { mathMacros } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { PagesFeature } from '../feature';
 import { createMaths } from '../nodes/math';
@@ -20,6 +21,7 @@ export const maths: PagesFeature = {
       run: source.run,
       macros: source.macros,
       say: source.say,
+      held: source.held,
       source: env.sourceWidth,
       lineH: f.lineH,
       colW: f.colW,
@@ -29,9 +31,43 @@ export const maths: PagesFeature = {
         env.relayout('rebreak');
       },
     });
+    // The macros the formulas are drawn with are the paper's as they were when the page was made
+    // (FileEditor's `macros`). One the file's text defines differently now is drawn the old way,
+    // while the PDF has the new: such formulas are said not to be as in the PDF (G1-F7). Read
+    // again only after the text changed.
+    let older: Set<string> | null = null;
+    const dirty = () => void (older = null);
+    source.ytext.observe(dirty);
+    const olderMacros = () => {
+      if (older) return older;
+      older = new Set();
+      const drawn = source.macros?.() ?? {};
+      const path = source.path ?? 'main.tex';
+      const now = mathMacros({ [path]: source.ytext.toString() }, path);
+      for (const [name, body] of Object.entries(now)) if (drawn[name] !== body) older.add(name);
+      return older;
+    };
+    /** Why a formula is not drawn as the PDF has it, or null. */
+    const why = (src: string): string | null => {
+      if (m.raw(src)) return 'a formula is shown as its LaTeX';
+      for (const name of olderMacros())
+        if (new RegExp(`\\${name.slice(1)}(?![a-zA-Z])`).test(src))
+          return `a formula is drawn with an older ${name}`;
+      return null;
+    };
     return {
       plugins: [m.plugin],
       nodeViews: m.nodeViews,
+      unlike(node) {
+        if (node.type.name === 'math_block') return why(node.attrs.src as string);
+        let said: string | null = null;
+        node.descendants((child) => {
+          if (said) return false;
+          if (child.type.name === 'math_inline') said = why(child.attrs.src as string);
+          return true;
+        });
+        return said;
+      },
       layout: {
         begin(d) {
           doc = d;
@@ -48,7 +84,10 @@ export const maths: PagesFeature = {
         },
         inlineWidth: { math_inline: m.width },
       },
-      destroy: m.destroy,
+      destroy() {
+        source.ytext.unobserve(dirty);
+        m.destroy();
+      },
     };
   },
 };

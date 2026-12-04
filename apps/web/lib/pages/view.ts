@@ -68,10 +68,12 @@ import {
   POLICY_NAMES,
   setBreakPolicy,
 } from './policy';
-import { pxOf, type Settled, settledOf } from './anchors';
+import { NO_TEXT, pxOf, type Settled, settledFor, type SettledFrom } from './anchors';
 import { type Pin, pinnedLines, sameEnds } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
+import type { HeldEdits } from './held';
+import { altTool, type Held, hold, type PagesTool, TOOL_KEYS, whereHeld } from './tools';
 
 /** The file the view shows, and the person's history of it. */
 export type PagesSource = {
@@ -86,8 +88,12 @@ export type PagesSource = {
   path?: string;
   /** Carry out a structural edit on the server (a formula's new LaTeX, P25). */
   run?(command: Command): Promise<CommandResult>;
+  /** Where an edit made on the page and refused is held until the person chooses (held.ts). */
+  held?: HeldEdits;
   /** The paper's own macros, for drawing formulas that use them. */
   macros?(): Record<string, string> | undefined;
+  /** The person asked for a tool of the editor's toolbar by its shortcut (tools.ts, G1-F6). */
+  tool?(what: PagesTool): void;
 };
 
 /** A text block of a block: a paragraph or heading is one, a list one per item. */
@@ -210,6 +216,8 @@ type Ctx = {
   boxH: WeakMap<PMNode, { v: number; h: number }>;
   /** Changes when a feature may have changed a size: the faces, or a relayout it asked for. */
   sizes: number;
+  /** What `settledOf` last said of each block, and from what (`settledFor`). */
+  settled: WeakMap<PMNode, SettledFrom>;
 };
 
 /**
@@ -551,7 +559,7 @@ function lay(
           : name === 'heading'
             ? headOf(f, node.attrs.level).lineH
             : f.lineH;
-        const settled = settledOf(node, [part], ctx, {
+        const settled = settledFor(ctx.settled, node, [part], ctx, {
           f,
           text: name === 'paragraph',
           baseline: ctx.fonts.baseline(style?.tag ?? 'p'),
@@ -584,7 +592,7 @@ function lay(
           parts.push({ ...part, row });
           row += part.lines.length;
         });
-        const settled = settledOf(node, parts, ctx, {
+        const settled = settledFor(ctx.settled, node, parts, ctx, {
           f,
           text: true,
           baseline: ctx.fonts.baseline('li'),
@@ -621,7 +629,7 @@ function lay(
           h = had?.h ?? boxRows(node, ctx) * f.lineH;
           rough = true;
         }
-        const settled = settledOf(node, [], ctx, { f, text: false, baseline: 0, inset: 0 });
+        const settled = settledFor(ctx.settled, node, [], ctx, NO_TEXT(f));
         laid = {
           node,
           start,
@@ -973,6 +981,13 @@ export type Mounted = {
    * (the default) the view takes the keyboard too. With `scroll` false the view is not moved.
    */
   select(anchor: number, head: number, focus?: boolean, scroll?: boolean): void;
+  /**
+   * Where the toolbar's tools act (tools.ts, G1-F6): the selection as it is while the text has
+   * the keyboard, or else as it was when the keyboard left it, followed through the edits since.
+   * 'gone' if the text it stood by has been deleted since; 'new' in a paragraph just opened with
+   * Enter and empty, which is not in the file yet; null if no place was ever chosen.
+   */
+  held(): { anchor: number; head: number } | 'gone' | 'new' | null;
   destroy(): void;
 };
 
@@ -1021,6 +1036,17 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const pins = new WeakMap<PMNode, Pin>();
   const built = new WeakSet<PMNode>();
   const now = () => layoutKey.getState(view.state)!;
+  /**
+   * Lay the view out again: a transaction that changes nothing but what is drawn. Every
+   * transaction writes the editor's selection to the screen, and the browser may have moved the
+   * selection since the editor last heard of it (it says where Shift+Arrow took it in a task of
+   * its own). That move is read first; without it, a relayout landing between the keys put the
+   * screen's selection back where it was, and Mod+B made "G\\textbf{annet}" of "Gannet".
+   */
+  const layAgain = (told: Told) => {
+    if (!view.composing) readScreen(view);
+    view.dispatch(view.state.tr.setMeta(layoutKey, told));
+  };
   const env: FeatureEnv = {
     root,
     source,
@@ -1059,15 +1085,32 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       },
       slices: () => now().placement.slices,
       block: (b) => ({ start: now().blocks[b].start, node: now().blocks[b].node }),
+      placed(b) {
+        const l = now();
+        const laid = l.blocks[b];
+        return {
+          node: laid.node,
+          text: laid.kind === 'text',
+          pinned: laid.parts.length > 0 && laid.parts.every((part) => part.pinned),
+          fixed: l.placement.pag.places[b]?.fixed !== undefined,
+          changed: laid.settled.changed,
+          role: roleOf(parts, laid.node)?.kind,
+          rows: laid.rows,
+          lh: laid.lh,
+        };
+      },
+      rough: () => now().rough >= 0,
     },
+    unlike(node) {
+      for (const unlike of parts.unlike) {
+        const said = unlike(node);
+        if (said) return said;
+      }
+      return null;
+    },
+    caughtUp: (build) => parts.caughtUp.every((up) => up(build)),
     forget: (node) => void ctx.texts.delete(node),
-    relayout: (why) =>
-      view.dispatch(
-        view.state.tr.setMeta(
-          layoutKey,
-          (why === 'rebreak' ? { rebreak: true } : { settle: true }) satisfies Told,
-        ),
-      ),
+    relayout: (why) => layAgain(why === 'rebreak' ? { rebreak: true } : { settle: true }),
   };
   const parts = mountFeatures(FEATURES, env);
 
@@ -1093,6 +1136,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     charW: new Map(),
     boxH: new WeakMap(),
     sizes: 0,
+    settled: new WeakMap(),
   };
   root.dataset.breaker = ctx.policy;
 
@@ -1173,8 +1217,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           return at.length ? Math.min(...at) : null;
         },
         rough: () => layoutKey.getState(view.state)!.rough >= 0,
-        flush: (upTo, budget) =>
-          view.dispatch(view.state.tr.setMeta(layoutKey, { flush: upTo, budget } satisfies Told)),
+        flush: (upTo, budget) => layAgain({ flush: upTo, budget }),
         busy: () => view.composing || fontsDue !== null,
         lastKey: () => lastKey,
       });
@@ -1214,8 +1257,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       const composed = () => {
         clearTimeout(rebreak);
         rebreak = window.setTimeout(() => {
-          if (ctx.held.size && !view.isDestroyed)
-            view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told));
+          if (ctx.held.size && !view.isDestroyed) layAgain({ rebreak: true });
         }, 60);
       };
       // A face that arrives after the first layout changes the widths drawn in it: every width,
@@ -1240,8 +1282,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
             fontsFrame = 0;
             fontsDue = null;
             if (view.isDestroyed || !due) return;
-            if (due === 'all')
-              view.dispatch(view.state.tr.setMeta(layoutKey, { remeasure: true } satisfies Told));
+            if (due === 'all') layAgain({ remeasure: true });
             else facesOfMaths();
           });
         });
@@ -1256,13 +1297,13 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           if (maths) ctx.texts.delete(node);
           return false;
         });
-        view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told));
+        layAgain({ rebreak: true });
       };
       // The other line breaker, switched on here or anywhere else in this browser.
       const offPolicy = onBreakPolicy((policy) => {
         if (view.isDestroyed) return;
         root.dataset.breaker = policy;
-        view.dispatch(view.state.tr.setMeta(layoutKey, { policy } satisfies Told));
+        layAgain({ policy });
         source.say?.(`Line breaking: ${POLICY_NAMES[policy]}.`);
       });
       root.addEventListener('mousedown', press);
@@ -1352,6 +1393,20 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   };
   const redoKey = () => (undo.redo(), true);
   const compile = () => (requestCompile(), true);
+  /** A tool of the editor's toolbar, asked for by its shortcut: the editor's to do (tools.ts). */
+  const tool = (what: PagesTool) => {
+    if (!editable || !source.tool) return false;
+    source.tool(what);
+    return true;
+  };
+  const tools = new Plugin({
+    props: {
+      handleKeyDown(view, event) {
+        const what = view.composing ? null : altTool(event);
+        return what !== null && tool(what);
+      },
+    },
+  });
 
   const guard = new Plugin({
     filterTransaction(tr, state) {
@@ -1392,7 +1447,12 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           // the key's code is read as the lower case letter.
           'Mod-Alt-Shift-B': switchPolicy,
           'Mod-Alt-Shift-b': switchPolicy,
+          // The toolbar's shortcuts, which it advertises on the page too.
+          ...Object.fromEntries(
+            Object.entries(TOOL_KEYS).map(([key, what]) => [key, () => tool(what)]),
+          ),
         }),
+        tools,
         keymap(baseKeymap),
       ],
     }),
@@ -1434,6 +1494,47 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
 
   for (const start of parts.start) start(view);
 
+  /** The selection as two places in the file's text, as it is shown (`place`). */
+  const placeNow = () => {
+    // The caret as it is shown, which the editor may not have heard of yet (`readScreen`).
+    readScreen(view);
+    const { doc, selection } = view.state;
+    const head = toSrc(bridge.model, doc, selection.head, -1);
+    const anchor = selection.empty ? head : toSrc(bridge.model, doc, selection.anchor, -1);
+    return { anchor, head };
+  };
+  /**
+   * The caret is in a paragraph just opened with Enter, which is not in the file until something
+   * is typed in it (the bridge's phantom): its place in the file is the start of the next block.
+   */
+  const inNew = () => {
+    const { selection } = view.state;
+    const phantom = bridge.model.phantom;
+    return !!phantom && selection.$head.depth === 1 && selection.$head.index(0) === phantom.index;
+  };
+  /** Where the toolbar's tools act, now (`held`). */
+  const heldNow = () => (inNew() ? 'new' : placeNow());
+  /**
+   * Where the keyboard left the text from, kept as it went (tools.ts): the toolbar's tools act
+   * there. Not when it goes into a field of the text's own (a formula's LaTeX, opened in place).
+   */
+  let left: Held | 'new' | null = null;
+  const keep = () => {
+    const at = heldNow();
+    left = at === 'new' ? at : hold(source.ytext, at);
+  };
+  const leave = (e: FocusEvent) => {
+    if (e.relatedTarget instanceof Node && root.contains(e.relatedTarget)) return;
+    // The selection as the screen has it. The browser says where Shift+Arrow moved it in a task
+    // of its own (`selectionchange`), and Shift+Tab pressed straight after can take the keyboard
+    // away first; the editor, no longer focused, then ignores that word. The selection kept was
+    // the one from before the keys, and Emphasise found nothing selected (G1-F6, seen in CI).
+    // The screen's selection stays in the text as the keyboard leaves it, so it is read here.
+    catchUp(view);
+    keep();
+  };
+  root.addEventListener('focusout', leave);
+
   return {
     view,
     setEditable(on) {
@@ -1441,14 +1542,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       editable = on;
       view.setProps({});
     },
-    place() {
-      // The caret as it is shown, which the editor may not have heard of yet (`readScreen`).
-      readScreen(view);
-      const { doc, selection } = view.state;
-      const head = toSrc(bridge.model, doc, selection.head, -1);
-      const anchor = selection.empty ? head : toSrc(bridge.model, doc, selection.anchor, -1);
-      return { anchor, head };
-    },
+    place: placeNow,
     select(anchor, head, focus = true, scroll = true) {
       const { doc } = view.state;
       const at = (off: number) => Selection.near(doc.resolve(fromSrc(bridge.model, doc, off)));
@@ -1457,8 +1551,16 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       if (focus) view.focus();
       const tr = view.state.tr.setSelection(sel);
       view.dispatch(scroll ? tr.scrollIntoView() : tr);
+      // Put there without the keyboard (the view drawn again while the toolbar has it): that is
+      // where the keyboard left the text.
+      if (!view.hasFocus()) keep();
+    },
+    held() {
+      if (view.hasFocus()) return heldNow();
+      return left === 'new' ? left : left && whereHeld(source.ytext, left);
     },
     destroy() {
+      root.removeEventListener('focusout', leave);
       undo.removeTrackedOrigin(bridge);
       bridge.destroy();
       view.destroy();

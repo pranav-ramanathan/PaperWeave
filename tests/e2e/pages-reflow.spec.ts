@@ -3,7 +3,7 @@
 // window, still typed in. At 320 CSS pixels nothing scrolls sideways, and axe passes in light and
 // dark. Runs only where the web server was started with PAGES=1.
 import { expect, type Page, test } from '@playwright/test';
-import { audit, newPaper, person, signIn, sticksOut } from './helpers';
+import { atRest, audit, newPaper, person, signIn, sticksOut } from './helpers';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
@@ -14,6 +14,33 @@ async function reading(page: Page, on: boolean) {
   if (on) await expect(root(page)).toHaveAttribute('data-reading', '');
   else await expect(root(page)).not.toHaveAttribute('data-reading', '');
   await expect(page.locator('.pg-sheet').first())[on ? 'toBeHidden' : 'toBeVisible']();
+}
+
+/**
+ * The page as it stays, for axe to read (helpers.ts `atRest`, which `audit` also waits on), and
+ * the status honest about it: settled on the build of the text as it is, with its look, pictures
+ * and printed text in (G1-F7). In the reading layout the status says it is the reading layout
+ * (state `reading`) rather than "Matches the PDF"; on the pages, `matches` or `approximate`. Each
+ * of the three holds only once the page is settled on the latest build.
+ */
+async function atRestHere(page: Page) {
+  const view = page.getByTestId('pages-view');
+  // The paper has a PDF of the text as it is, and the page is settled on it (the first build of
+  // a new paper may not have finished yet: `atRest` alone finds nothing to wait for before it).
+  await expect(page.locator('.pg-status')).toHaveAttribute(
+    'data-state',
+    /^(matches|approximate|reading)$/,
+    { timeout: 120_000 },
+  );
+  await expect(view).toHaveAttribute('data-look', 'final', { timeout: 120_000 });
+  await atRest(page);
+  const settled = await view.locator('.pg-root').getAttribute('data-settled');
+  const id = /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1];
+  const { latest } = (await (await page.request.get(`/projects/${id}/builds`)).json()) as {
+    latest: { id: string; stale: boolean } | null;
+  };
+  expect(latest && !latest.stale ? latest.id : null).toBe(settled);
+  await expect(view).toHaveAttribute('data-pending', 'false');
 }
 
 /** The colours of the app, light or dark, and the desk behind the page proves they changed. */
@@ -74,7 +101,8 @@ test('slices are off at 320 px and at 400% zoom, and the text is still typed in'
   );
   expect(lines).toBeGreaterThan(1.5);
 
-  // axe at 320 px, light and dark.
+  // axe at 320 px, light and dark, on the page as it stays.
+  await atRestHere(page);
   await dark(page, false);
   await audit(page, 'pages reading layout, 320 px, light');
   await dark(page, true);
@@ -93,6 +121,7 @@ test('slices are off at 320 px and at 400% zoom, and the text is still typed in'
   expect(await page.evaluate(() => [innerWidth, devicePixelRatio])).toEqual([320, 4]);
   await reading(page, true);
   expect(await sticksOut(page)).toEqual([]);
+  await atRestHere(page);
   await dark(page, false);
   await audit(page, 'pages reading layout, 400% zoom, light');
   await dark(page, true);

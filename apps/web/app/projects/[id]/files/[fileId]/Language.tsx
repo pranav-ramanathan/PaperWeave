@@ -19,8 +19,17 @@ import {
   useReviewFocus,
   useReviewShown,
 } from '../../../../../components/review-card';
+import type { Unsaved } from '../../../../../lib/unsaved';
 
 const KIND = { spelling: 'Spelling', grammar: 'Grammar', style: 'Style' } as const;
+
+/**
+ * How many findings' cards are added to the list in one go. A long paper has hundreds; drawn all
+ * at once, as a check's answer came in, they were one commit of 50 to 100 ms on CI, and the answer
+ * comes whenever it comes, often while the person types (in Pages, with the drawer shut). They are
+ * added this many a frame instead, until all are there.
+ */
+const CARDS_A_FRAME = 25;
 
 /**
  * Spelling and grammar in a file's prose. Checked when the file opens and again each time what
@@ -33,15 +42,18 @@ export default function Language(props: {
   canWrite: boolean;
   /** May comment but not edit: a suggestion becomes a proposed change. */
   canPropose: boolean;
-  /** Whether something typed is still on its way to the server. */
-  unsaved: boolean;
+  /** Whether the file's text has arrived. */
+  loaded: boolean;
+  /** Whether something typed is still on its way to the server. Listened to, not drawn: a list
+   * of findings is not drawn again at every key that changes it. */
+  unsaved: Unsaved;
   /** Replace a stretch with other words, if it still says what it said. */
   change(from: string, to: string, expected: string, replacement: string): Promise<boolean>;
   show(from: string, to: string): Promise<boolean>;
   /** Told the findings each time they are read, so that the editor can mark them in the text. */
   onFindings(findings: LanguageFinding[]): void;
 }) {
-  const { projectId, fileId, canWrite, canPropose, unsaved } = props;
+  const { projectId, fileId, canWrite, canPropose, loaded, unsaved } = props;
   const [findings, setFindings] = useState<LanguageFinding[] | null>(null);
   const [note, setNote] = useState('');
   const [off, setOff] = useState('');
@@ -85,10 +97,19 @@ export default function Language(props: {
   }, [url, fileId]);
   // Once what was typed is saved and nothing more has come for a moment, look again.
   useEffect(() => {
-    if (unsaved) return;
-    const timer = setTimeout(check, 1500);
-    return () => clearTimeout(timer);
-  }, [unsaved, check]);
+    if (!loaded) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      clearTimeout(timer);
+      if (!unsaved.get()) timer = setTimeout(check, 1500);
+    };
+    look();
+    const stop = unsaved.subscribe(look);
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [loaded, unsaved, check]);
 
   /** Take a finding off the list at once; the next check will agree or put it back. */
   const drop = (gone: (f: LanguageFinding) => boolean) =>
@@ -157,6 +178,18 @@ export default function Language(props: {
   };
 
   useReviewCount('language', findings ? findings.length : null);
+  const all = lines(findings ?? []);
+  // The cards drawn so far (CARDS_A_FRAME): the rest a slice a frame, the one asked for at once.
+  const [drawn, setDrawn] = useState(CARDS_A_FRAME);
+  const wanted = focused ? all.findIndex((line) => line.key === focused) + 1 : 0;
+  const upTo = Math.max(drawn, wanted);
+  useEffect(() => {
+    if (upTo >= all.length) return;
+    const frame = requestAnimationFrame(() =>
+      startTransition(() => setDrawn(upTo + CARDS_A_FRAME)),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [upTo, all.length]);
   return (
     <section
       ref={section}
@@ -174,7 +207,7 @@ export default function Language(props: {
       </p>
       {findings && findings.length === 0 && <p>Nothing found in this file.</p>}
       <ul>
-        {lines(findings ?? []).map((line) => {
+        {all.slice(0, upTo).map((line) => {
           // A misspelt word is one line for all its places; the buttons act on the one it is at.
           const at = placeOf(line, standing[line.key]);
           const f = line.places[at];

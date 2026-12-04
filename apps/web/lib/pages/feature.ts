@@ -16,6 +16,8 @@
 // - a word once the editor has the file's text (`start`), and after every transaction (`applied`);
 // - whether the galley is shown as it is laid out (`asLaidOut`): the layout's own answers about
 //   places (a press beside the text, the keys that move by lines) are then off;
+// - where what they draw of a block is not as the latest build drew it (`unlike`), and whether
+//   what they take from the builds has caught up with one (`caughtUp`): the status (honest.ts);
 // - their teardown, run after the editor's, in the list's order.
 //
 // A feature never edits view.ts: it says what it needs through this file's `FeatureEnv`, and
@@ -67,7 +69,16 @@ export type FeatureEnv = {
    */
   built: WeakSet<PMNode>;
   /** The layout as it is now, by blocks and rows (keys.ts says what each answers). */
-  layout: Omit<KeyLayout, 'frame'>;
+  layout: Omit<KeyLayout, 'frame'> & {
+    /** How block `b` is placed, for the status (honest.ts). */
+    placed(b: number): Placed;
+    /** Some block is laid out on an estimate still (far.ts): the layout is not final. */
+    rough(): boolean;
+  };
+  /** The features' word on a block (`MountedFeature.unlike`): the first that has one, or null. */
+  unlike(node: PMNode): string | null;
+  /** Whether every feature has caught up with a build (`MountedFeature.caughtUp`). */
+  caughtUp(build: string): boolean;
   /** Forget a text block's lines: the next layout breaks it again. */
   forget(node: PMNode): void;
   /**
@@ -75,6 +86,24 @@ export type FeatureEnv = {
    * `settle` after the pins changed.
    */
   relayout(why: 'rebreak' | 'settle'): void;
+};
+
+/** How a block of the layout is placed: what the status reads of it (honest.ts). */
+export type Placed = {
+  node: PMNode;
+  /** A paragraph or a list: what a build's line map has. */
+  text: boolean;
+  /** Its text blocks are all on lines a build pinned. */
+  pinned: boolean;
+  /** Its rows are where the build set them (the paginator's `Place.fixed`). */
+  fixed: boolean;
+  /** It is not as the settled build saw it: edited, or new. */
+  changed: boolean;
+  /** How a feature has it set, where not as its type says (`BlockRole`). */
+  role?: BlockRole['kind'];
+  /** Its rows, and a row's height (a box's whole height; 0: it takes no room). */
+  rows: number;
+  lh: number;
 };
 
 /**
@@ -163,6 +192,18 @@ export type MountedFeature = {
    * places hold, and the layout's are off.
    */
   asLaidOut?(): boolean;
+  /**
+   * Where what the feature draws of a block is not as the latest build drew it (CORE, G1-F7: the
+   * status never says "Matches the PDF" over it): a short phrase ("a theorem is not drawn in Pages
+   * yet"), or null. Asked of every block of the layout once the page is settled on a build that
+   * read the text as it is now.
+   */
+  unlike?(node: PMNode): string | null;
+  /**
+   * Whether what the feature takes from the builds (pictures, printed text) has caught up with
+   * `build`: until every feature has, the status says the build is still on its way.
+   */
+  caughtUp?(build: string): boolean;
   destroy?(): void;
 };
 
@@ -191,6 +232,8 @@ export type Parts = {
   start: ((view: EditorView) => void)[];
   applied: ((tr: Transaction) => void)[];
   asLaidOut: (() => boolean)[];
+  unlike: ((node: PMNode) => string | null)[];
+  caughtUp: ((build: string) => boolean)[];
   destroy: (() => void)[];
 };
 
@@ -212,6 +255,8 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     start: [],
     applied: [],
     asLaidOut: [],
+    unlike: [],
+    caughtUp: [],
     destroy: [],
   };
   const owner = new Map<string, string>();
@@ -250,6 +295,8 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     if (m.start) parts.start.push(m.start);
     if (m.applied) parts.applied.push(m.applied);
     if (m.asLaidOut) parts.asLaidOut.push(m.asLaidOut);
+    if (m.unlike) parts.unlike.push(m.unlike);
+    if (m.caughtUp) parts.caughtUp.push(m.caughtUp);
     if (m.destroy) parts.destroy.push(m.destroy);
   }
   // A type some features draw only some of: they are asked in the list's order, then the owner.
