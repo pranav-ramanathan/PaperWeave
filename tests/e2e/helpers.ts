@@ -359,7 +359,12 @@ export async function typingSaved(page: Page) {
       { message: 'the database holds the text the editor holds', timeout: 15_000 },
     )
     .toBe(true);
-  const status = page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
+  // The save status in the editor's bar: Pages has a status of its own under it (a note on the
+  // paper's look, "Approximate layout: …"), shown or not as the look arrives.
+  const status = page
+    .getByRole('region', { name: /^Editor for/ })
+    .locator('.editor-bar')
+    .getByRole('status');
   await expect(status).toHaveText('All edits saved.', { timeout: 15_000 });
 }
 
