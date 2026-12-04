@@ -821,7 +821,7 @@ export function mountPages(
   const keyDown = (view: EditorView, event: KeyboardEvent) => {
     if (pressed && !view.composing) catchUp(view);
     pressed = false;
-    return keys(view, event);
+    return keys.down(view, event);
   };
 
   // The person's own undo history, shared with the source view (as the visual view does).
@@ -869,6 +869,7 @@ export function mountPages(
       plugins: [
         layout,
         guard,
+        new Plugin({ view: (v) => ({ destroy: keys.watch(v) }) }),
         keymap({
           [VISUAL_SHORTCUTS.undo]: undoKey,
           'Mod-y': redoKey,

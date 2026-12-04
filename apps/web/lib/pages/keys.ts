@@ -9,8 +9,8 @@
 // - Up and Down where the next line is in another slice (the foot of a column to the head of the
 //   next, a page to the next page): the line after in the text, at the nearest place to the same
 //   distance from its column's edge. Inside one slice the browser's own movement is kept.
-// - Page Up and Page Down: the line a screen above or below, at the same distance from the edge,
-//   with the view scrolled by as much as the caret moved, so it stays where it was on the screen.
+// - Page Up and Page Down: a screen of lines up or down, at the same distance from the edge, with
+//   the view scrolled by as much as the caret moved, so it stays where it was on the screen.
 // - Mod+Alt+Up and Down: the head of the page before or after (Up goes to the head of this page
 //   first, if the caret is not there yet).
 // - Home and End: the first and last place of the line as shown. End stops before the spaces the
@@ -18,6 +18,7 @@
 // - Mod+Home and Mod+End: the first and last place of the text, as in the visual view.
 //
 // With Shift each of them extends the selection from its anchor. Each brings the caret into view.
+// And tabbed into, the view puts its caret in the text, so that these keys have one to move.
 // A box (a display, a float, raw LaTeX) met by Up or Down is selected whole, as the editor does
 // with an atom; with Shift it is passed over. The place on a line is found by asking for every
 // place on it and taking the nearest: that holds in a line that runs right to left in part, where
@@ -73,17 +74,6 @@ export function step(L: Pick<KeyLayout, 'count' | 'rows'>, r: Row, dir: 1 | -1):
   return { b, row: dir > 0 ? 0 : L.rows(b) - 1 };
 }
 
-/** The slice a page and column are, from a point of the galley (the column nearest it). */
-export function sliceAt(f: Frame, slices: number, x: number, y: number) {
-  const pages = Math.ceil(slices / f.cols);
-  const page = Math.min(pages - 1, Math.max(0, Math.floor(y / (f.pageH + f.gap))));
-  const col = Math.min(
-    f.cols - 1,
-    Math.max(0, Math.floor((x - f.x + f.colGap / 2) / (f.colW + f.colGap))),
-  );
-  return Math.min(slices - 1, page * f.cols + col);
-}
-
 const isMac = () =>
   typeof navigator !== 'undefined' && /Mac|iP(hone|[oa]d)/.test(navigator.platform);
 
@@ -104,10 +94,7 @@ function band(scroller: HTMLElement) {
   return { top: Math.max(0, r.top), bottom: Math.min(window.innerHeight, r.bottom) };
 }
 
-/**
- * The keys of the view. `L` is the layout; the handler takes a key the layout answers and says
- * whether it did (the editor and the browser have the rest).
- */
+/** The keys of the view, over the layout `L`: `down` for a key, `watch` for the view's focus. */
 export function pagesKeys(L: KeyLayout) {
   const f = L.frame;
   // Up, Down, Page Up and Page Down keep to one distance from the column's edge while they follow
@@ -202,43 +189,41 @@ export function pagesKeys(L: KeyLayout) {
     return go(view, to, shift);
   };
 
-  /** The text row nearest a point of the galley: the column there, then the row in it. */
-  const rowNear = (x: number, y: number, dir: 1 | -1): Row | null => {
-    const k = sliceAt(f, L.slices(), x, y);
-    let r = L.head(k);
-    let found: Row | null = null;
-    while (r && L.shown(r.b, r.row).slice === k) {
-      if (L.line(r.b, r.row)) found = r;
-      const s = L.shown(r.b, r.row);
-      if (found && y < s.y + s.h) break;
-      r = step(L, r, 1);
-    }
-    return found ?? textRow(L.head(k), dir);
-  };
-
-  /** Page Up and Page Down: a screen up or down, the caret where it was on the screen. */
+  /**
+   * Page Up and Page Down: as many rows of text as fill a screen, less two that stay in sight, as
+   * a browser keeps some of what was there. Counted in rows, not in pixels, so that the room
+   * between two sheets is not counted as text and Page Up takes back what Page Down did. The
+   * view moves as far as the caret is shown to move, so the caret stays where it was on the
+   * screen.
+   */
   const screen = (view: EditorView, dir: 1 | -1, shift: boolean) => {
     const { selection, doc } = view.state;
     const here = caretRow(view);
     const x = caretX(view, here, selection.head);
-    const from = L.shown(here.b, here.row);
     const scroller = scrollerOf(view.dom);
     const { top, bottom } = band(scroller);
-    // A screen, less two lines that stay in sight, as a browser keeps some of what was there.
     const by = Math.max(f.lineH, bottom - top - 2 * f.lineH);
-    const r = rowNear(from.x + Math.max(0, x), from.y + from.h / 2 + dir * by, dir);
-    let to = r ? nearest(view, r, x) : selection.head;
-    if (to === selection.head) {
-      // Nothing further that way: to the edge of the text.
+    let to: Row | null = null;
+    let sum = 0;
+    for (let r = step(L, here, dir); r; r = step(L, r, dir)) {
+      const { h } = L.shown(r.b, r.row);
+      if (to && sum + h > by) break;
+      sum += h;
+      if (L.line(r.b, r.row)) to = r;
+    }
+    let pos: number;
+    if (to) {
+      pos = nearest(view, to, x);
+      goal = { x, at: pos };
+    } else {
+      // No row further that way: to the edge of the text.
       const edge = Selection.findFrom(doc.resolve(dir > 0 ? doc.content.size : 0), -dir, true);
-      if (!edge) return false;
-      to = edge.head;
-    } else goal = { x, at: to };
-    // The view moves by as much as the caret, so the caret stays where it was on the screen.
-    const before = view.coordsAtPos(selection.head).top;
-    const after = view.coordsAtPos(to).top;
-    scroller.scrollTop += after - before;
-    return go(view, to, shift);
+      if (!edge || edge.head === selection.head) return false;
+      pos = edge.head;
+      to = L.rowAt(pos);
+    }
+    scroller.scrollTop += L.shown(to.b, to.row).y - L.shown(here.b, here.row).y;
+    return go(view, pos, shift);
   };
 
   /** Mod+Alt+Up and Down: the head of the page before or after. */
@@ -291,7 +276,8 @@ export function pagesKeys(L: KeyLayout) {
     return go(view, edge.head, shift);
   };
 
-  return (view: EditorView, event: KeyboardEvent): boolean => {
+  /** Take a key the layout answers, and say whether it did (the editor and browser have the rest). */
+  const down = (view: EditorView, event: KeyboardEvent): boolean => {
     if (view.composing || !L.count()) return false;
     const mod = isMac() ? event.metaKey : event.ctrlKey;
     const other = isMac() ? event.ctrlKey : event.metaKey;
@@ -326,4 +312,33 @@ export function pagesKeys(L: KeyLayout) {
         return false;
     }
   };
+
+  /**
+   * Tabbed into, the view has the keyboard, but the browser may have nowhere to put a caret: a
+   * file begins with its preamble, which is not text. The editor then assumes there is nothing to
+   * do, and the arrow keys do nothing either. So the caret is put where the editor's own
+   * selection is, as the visual view does. Only when the keyboard brought the focus: a press puts
+   * the caret where it was, and is left alone. Returns what undoes it.
+   */
+  const watch = (view: EditorView) => {
+    let byPointer = 0;
+    const pointer = () => (byPointer = Date.now());
+    const focus = () => {
+      if (Date.now() - byPointer < 500) return;
+      requestAnimationFrame(() => {
+        if (view.isDestroyed || !view.hasFocus() || Date.now() - byPointer < 500) return;
+        const sel = view.dom.ownerDocument.getSelection();
+        if (sel?.anchorNode && view.dom.contains(sel.anchorNode)) return;
+        view.focus();
+      });
+    };
+    view.dom.addEventListener('pointerdown', pointer, true);
+    view.dom.addEventListener('focus', focus);
+    return () => {
+      view.dom.removeEventListener('pointerdown', pointer, true);
+      view.dom.removeEventListener('focus', focus);
+    };
+  };
+
+  return { down, watch };
 }
