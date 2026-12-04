@@ -146,6 +146,19 @@ jobs:
           echo "sandbox-part: ${{ needs.sandbox-part.result }}"
           test "${{ needs.sandbox-part.result }}" = success
 
+  # The name branch protection requires for the sandbox tests: it reports what both parts did (a
+  # skipped or cancelled part would otherwise leave it skipped, which counts as passing), and fails
+  # unless both succeeded.
+  sandbox:
+    needs: [sandbox-part]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "sandbox-part: ${{ needs.sandbox-part.result }}"
+          test "${{ needs.sandbox-part.result }}" = success
+
   # The browser tests, in three shards that run side
   # by side, each with its own containers.
   browser:
