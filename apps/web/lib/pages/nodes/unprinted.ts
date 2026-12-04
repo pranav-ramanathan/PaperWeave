@@ -66,7 +66,7 @@ const CSS = `
 .pg-galley p.pg-abs{font-size:var(--pg-abstract-size);line-height:var(--pg-abstract-line)}
 .pg-galley p.pg-b.pg-abs{margin:0 var(--pg-abstract-margin);text-indent:var(--pg-abstract-margin)}
 .pg-galley div.pw-atom.pg-abs-title{font:700 var(--pg-abstract-size)/var(--pg-line) var(--pages-font-body,var(--pw-font-serif)),serif;text-align:center;text-indent:0;white-space:normal;color:#111}
-.pg-setup{box-sizing:border-box;display:flex;gap:12px;align-items:baseline;width:fit-content;max-width:calc(100% - 2rem);margin:0 auto 12px;padding:4px 10px;border-radius:4px;background:var(--panel,rgb(0 0 0 / 6%));color:var(--ink-soft,#555);font:400 13px/1.4 var(--pw-font-sans,system-ui),sans-serif}
+.pg-setup{box-sizing:border-box;display:flex;gap:12px;align-items:baseline;width:fit-content;max-width:calc(100% - 2rem);margin:0 auto 12px;padding:4px 10px;border-radius:4px;border:1px solid var(--border);background:var(--secondary);color:var(--secondary-foreground);font:400 13px/1.4 var(--pw-font-sans,system-ui),sans-serif}
 .pg-setup[hidden]{display:none}
 .pg-setup-sum{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pg-setup button{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}

@@ -70,7 +70,8 @@ for (const [start, name] of [
         mark.remove();
         return y - sheet.top;
       };
-      const p = galley.querySelector('p');
+      // The body's: the abstract above it is set smaller and further in, as the build printed it.
+      const p = galley.querySelector('p:not(.pg-abs)');
       const h = galley.querySelector('h2');
       const rootStyle = (root as HTMLElement).style;
       return {
@@ -79,7 +80,8 @@ for (const [start, name] of [
         h2: px(h),
         h2Family: h ? getComputedStyle(h).fontFamily : '',
         h2Weight: h ? getComputedStyle(h).fontWeight : '',
-        left: (p?.querySelectorAll('.pg-l')[1] ?? galley).getBoundingClientRect().left - sheet.left,
+        // The text block's left edge: the body paragraph's box (the abstract above it is set in).
+        left: (p ?? galley).getBoundingClientRect().left - sheet.left,
         firstBodyBaseline: p ? baseline(p) : null,
         firstHeadBaseline: h ? baseline(h) : null,
         bodyVar: rootStyle.getPropertyValue('--pg-size'),
