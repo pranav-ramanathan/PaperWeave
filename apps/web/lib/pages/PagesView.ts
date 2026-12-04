@@ -31,7 +31,8 @@ const fieldOpen = (host: HTMLElement) => !!host.querySelector(`.${MINI_CLASS}`);
 
 /**
  * What a paper's look makes of the view: its page, its type, and the note when it is poor. `same`
- * is the page and type as one string: two looks that make the same are drawn the same.
+ * is the paper's setup as the look reads it (`setupOf`): two looks with the same setup are the
+ * same look, and the page is not drawn again for the second.
  */
 type Learned = { frame: Frame; styles: PageStyles; note: string | null; same: string };
 
@@ -79,6 +80,38 @@ async function learn(
   }
 }
 
+/**
+ * The statistics of a look: how much of the text was in each font, how many headings were
+ * measured and how far apart they were, how many lines agreed. They move with the text, build
+ * to build (the generated 30-page paper: `shareOfChars` 0.76 then 0.73, a section's space above
+ * 34.4 then 33.8 pt), while the paper's setup does not.
+ */
+const STATISTICS = new Set([
+  'agree',
+  'n',
+  'found',
+  'shareOfChars',
+  'numberSample',
+  'aboveAgree',
+  'above',
+  'below',
+  'fonts',
+  'chars',
+  'ms',
+  'from',
+  'columnChanges',
+]);
+
+/**
+ * The paper's setup as a look reads it: its page, columns, margins, text block, type and TeX's
+ * own numbers, without the statistics that move with the text. A new build whose look has the
+ * same setup is drawn in the look the page has: drawing the page again for every build (it was,
+ * at first, here) took the view down under the person typing whenever a heading's measured
+ * space moved by half a point.
+ */
+const setupOf = (look: ServedLook) =>
+  JSON.stringify(look, (key, value) => (STATISTICS.has(key) ? undefined : value));
+
 /** A look made into a frame and styles, with the note when it is poor. */
 function from(look: ServedLook): Learned {
   const file = { look, report: reportOf(look) };
@@ -88,7 +121,7 @@ function from(look: ServedLook): Learned {
     frame,
     styles,
     note: approximateNote(look, styles),
-    same: JSON.stringify({ frame, styles }),
+    same: setupOf(look),
   };
 }
 
@@ -205,8 +238,9 @@ export function PagesView({
   // The paper's own look: the look of its latest build that has a PDF, read again for every new
   // one as the build pane hears it (G1-F7: the status says "Matches the PDF" only over a page in
   // the latest build's look). Undefined until a build has one. A look still being made is asked
-  // again. A build whose look makes the same page as the one drawn changes nothing on screen; a
-  // build whose look makes another (the class or its options changed) has the page drawn again.
+  // again. A build whose look has the same setup as the one drawn changes nothing on screen (its
+  // statistics move with the text: `setupOf`); a build whose setup changed (the class, its options,
+  // the page) has the page drawn again.
   const [own, setOwn] = useState<Own | undefined>(undefined);
   useEffect(() => {
     if (!projectId) return;

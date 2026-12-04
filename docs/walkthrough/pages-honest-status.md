@@ -111,10 +111,23 @@ current it shows the chip's words (`pageSays`), never its own "Matches".
 
 ### Looks follow the builds
 
-PagesView read the paper's look once. It now reads the look of every new build with a PDF. A look
-that makes the same frame and styles (`same`) is kept as the same object, so nothing is drawn
-again; a different one draws the page again, as the first one always did. `lookShown` tells the
-status which build's look the view on screen is drawn in.
+PagesView read the paper's look once. It now reads the look of every new build with a PDF.
+
+Looks are compared by the paper's setup (`setupOf`): page, columns, margins, text block, type and
+TeX's own numbers. The statistics that move with the text are left out: how much of the text is in
+each font, and the measured space around headings. On the generated 30-page paper these moved from
+one build to the next (a section's space above went from 34.4 to 33.8 pt). Comparing the derived
+frame and styles, as a first version did, drew the view again after such builds, under the person
+typing. pages-perf's "edit on page 3" then never saw its line added.
+
+A look with the same setup is kept as the same object, so nothing is drawn again. A changed setup
+draws the page again, as the first look always did. A look that never arrives keeps the one drawn,
+but marks it as not known to be the latest build's look, so the status is "Approximate".
+`lookShown` tells the status which build's look the view on screen is drawn in.
+
+What breaks if this changes: comparing the statistics redraws the view after ordinary builds;
+comparing less than the setup leaves a page drawn in a class or option the paper no longer has,
+while the status says it matches.
 
 ### The hard block's label
 
