@@ -246,9 +246,10 @@ jobs:
           retention-days: 7
 
   # The names branch protection requires for the browser tests: `browser (1)`, `(2)` and `(3)`,
-  # from when there were three shards. The tests now run in six (browser-part), and each of these
-  # reports them: it fails unless every part succeeded (a skipped or cancelled part would otherwise
-  # leave it skipped, which counts as passing), as `sandbox` does for its parts.
+  # from when there were three shards. The tests now run in six (browser-part), and `browser (n)`
+  # reports parts 2n-1 and 2n: it reads this run's jobs and fails unless both of them succeeded, so
+  # one part's failure turns one check red, not three. (`needs` gives only one result for the whole
+  # matrix; a part skipped, cancelled or missing fails the check too.)
   browser-1:
     name: browser (1)
     needs: [browser-part]
@@ -256,9 +257,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: |
-          echo "browser-part: ${{ needs.browser-part.result }}"
-          test "${{ needs.browser-part.result }}" = success
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "browser-part (1)" or .name == "browser-part (2)") | "\(.name): \(.conclusion)"' > parts.txt
+          cat parts.txt
+          test "$(wc -l < parts.txt)" -eq 2 && ! grep -qv ': success$' parts.txt
 
   browser-2:
     name: browser (2)
@@ -267,9 +272,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: |
-          echo "browser-part: ${{ needs.browser-part.result }}"
-          test "${{ needs.browser-part.result }}" = success
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "browser-part (3)" or .name == "browser-part (4)") | "\(.name): \(.conclusion)"' > parts.txt
+          cat parts.txt
+          test "$(wc -l < parts.txt)" -eq 2 && ! grep -qv ': success$' parts.txt
 
   browser-3:
     name: browser (3)
@@ -278,9 +287,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: |
-          echo "browser-part: ${{ needs.browser-part.result }}"
-          test "${{ needs.browser-part.result }}" = success
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "browser-part (5)" or .name == "browser-part (6)") | "\(.name): \(.conclusion)"' > parts.txt
+          cat parts.txt
+          test "$(wc -l < parts.txt)" -eq 2 && ! grep -qv ': success$' parts.txt
 
   # The new look in dark: every person starts with the cookie `pw_theme=dark` (E2E_THEME,
   # tests/e2e/helpers.ts), so that `audit` (axe: contrast above all) runs on each of them in dark.
