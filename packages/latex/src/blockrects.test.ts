@@ -13,11 +13,15 @@ const size = (w: number, h: number, d: number) => `${pt(w)},${pt(h)},${pt(d)}`;
 
 type Lines = string[];
 /** A horizontal box tagged with a line of main.tex (or of the class, with `tag` 2). */
-const H = (line: number, x: number, y: number, w: number, h: number, d: number, ...kids: Lines[]) => [
-  `(1,${line}:${at(x, y)}:${size(w, h, d)}`,
-  ...kids.flat(),
-  ')',
-];
+const H = (
+  line: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  d: number,
+  ...kids: Lines[]
+) => [`(1,${line}:${at(x, y)}:${size(w, h, d)}`, ...kids.flat(), ')'];
 /** A vertical box made by the class: `y` is its bottom. */
 const V = (x: number, y: number, w: number, h: number, ...kids: Lines[]) => [
   `[2,1:${at(x, y)}:${size(w, h, 0)}`,
@@ -55,7 +59,11 @@ function synctex(pages: Lines[]) {
 
 function rects(src: string, pages: Lines[], extra: Record<string, string> = {}) {
   const text = synctex(pages);
-  return blockRects({ sync: parseSyncTeX(text), synctex: text, texts: { 'main.tex': src, ...extra } });
+  return blockRects({
+    sync: parseSyncTeX(text),
+    synctex: text,
+    texts: { 'main.tex': src, ...extra },
+  });
 }
 
 const box = (r: BlockRect) => ({ page: r.page, x: r.x, y: r.y, w: r.w, h: r.h });
@@ -81,7 +89,14 @@ const FIGURE = [
 /** The figure's float: a box of the class with the picture's line and the caption's in it, and
  * 4 points of skip below the caption. */
 const float = (top = 140, x = 72, w = 300) =>
-  V(x, top + 124, w, 124, H(7, x, top + 100, w, 100, 0, H(7, x + 50, top + 100, 200, 100, 0)), H(8, x, top + 118, w, 8, 2, X(8, x + 30, top + 118)));
+  V(
+    x,
+    top + 124,
+    w,
+    124,
+    H(7, x, top + 100, w, 100, 0, H(7, x + 50, top + 100, 200, 100, 0)),
+    H(8, x, top + 118, w, 8, 2, X(8, x + 30, top + 118)),
+  );
 
 describe('a figure', () => {
   // The paragraph before ends at \begin{figure}: TeX tags its line boxes with that line, the
@@ -101,7 +116,13 @@ describe('a figure', () => {
     const [r, ...more] = rects(FIGURE, [page]);
     expect(more).toEqual([]);
     expect(box(r)).toEqual({ page: 1, x: 72, y: 140, w: 300, h: 124 });
-    expect(r).toMatchObject({ env: 'figure', lines: [5, 9], fit: 'column', n: 1, file: 'main.tex' });
+    expect(r).toMatchObject({
+      env: 'figure',
+      lines: [5, 9],
+      fit: 'column',
+      n: 1,
+      file: 'main.tex',
+    });
     expect(FIGURE.slice(r.from, r.to)).toMatch(/^\\begin\{figure\}[\s\S]*\\end\{figure\}$/);
   });
 
@@ -117,7 +138,13 @@ describe('a figure', () => {
       700,
       300,
       600,
-      V(72, 242, 300, 102, H(7, 72, 240, 300, 100, 0, H(7, 122, 240, 200, 100, 0, H(7, 122, 240, 1600, 800, 0)))),
+      V(
+        72,
+        242,
+        300,
+        102,
+        H(7, 72, 240, 300, 100, 0, H(7, 122, 240, 200, 100, 0, H(7, 122, 240, 1600, 800, 0))),
+      ),
       filler(11, 300),
     );
     const [r] = rects(FIGURE, [scaled]);
@@ -125,15 +152,29 @@ describe('a figure', () => {
   });
 
   test('a box wider than its column is cut to the column', () => {
-    const wide = V(72, 700, 300, 600, H(7, 72, 240, 300, 100, 0, H(7, 72, 240, 381, 100, 0)), filler(11, 300));
+    const wide = V(
+      72,
+      700,
+      300,
+      600,
+      H(7, 72, 240, 300, 100, 0, H(7, 72, 240, 381, 100, 0)),
+      filler(11, 300),
+    );
     const [r] = rects(FIGURE, [wide]);
     expect(box(r)).toEqual({ page: 1, x: 72, y: 140, w: 300, h: 100 });
   });
 
-  test('the picture it \\inputs from another file is the figure\'s', () => {
+  test("the picture it \\inputs from another file is the figure's", () => {
     const src = FIGURE.replace('\\includegraphics{a}', '\\input{plot}');
     const text = synctex([
-      V(72, 700, 300, 600, H(7, 72, 240, 300, 100, 0, [`(3,4:${at(122, 240)}:${size(200, 100, 0)}`, ')']), filler(11, 300)),
+      V(
+        72,
+        700,
+        300,
+        600,
+        H(7, 72, 240, 300, 100, 0, [`(3,4:${at(122, 240)}:${size(200, 100, 0)}`, ')']),
+        filler(11, 300),
+      ),
     ]).replace('Output:pdf', 'Input:3:/work/./plot.tex\nOutput:pdf');
     const [r] = blockRects({
       sync: parseSyncTeX(text),
@@ -145,7 +186,7 @@ describe('a figure', () => {
 });
 
 describe('what TeX makes for the page while it reads the block', () => {
-  test('the head and foot of a page shipped out at the figure\'s line are not the figure', () => {
+  test("the head and foot of a page shipped out at the figure's line are not the figure", () => {
     // Page 1 is shipped out while TeX reads line 5: its head and foot are tagged 5. The figure
     // floats to page 2.
     const one = [...V(72, 700, 300, 600, filler(3, 110)), ...frame(5, 5)];
@@ -154,19 +195,24 @@ describe('what TeX makes for the page while it reads the block', () => {
     expect(out.map(box)).toEqual([{ page: 2, x: 72, y: 100, w: 300, h: 124 }]);
   });
 
-  test('a head made at the figure\'s line on a page of floats is not the figure', () => {
+  test("a head made at the figure's line on a page of floats is not the figure", () => {
     // The page holds only the figure, set lower in the column; nothing lies between it and the
     // head, which was made while TeX read the figure's first line. The column is the figure's
     // alone, but adds no more than 6 points of its white.
     const one = [...V(72, 700, 300, 600, filler(3, 110, 6)), ...frame(4, 4)];
     const two = [...V(72, 700, 300, 600, float(300)), ...frame(5, 12)];
     const three = [...V(72, 700, 300, 600, filler(11, 110)), ...frame(12, 12)];
-    expect(rects(FIGURE, [one, two, three]).map(box)).toEqual([{ page: 2, x: 72, y: 294, w: 300, h: 132 }]);
+    expect(rects(FIGURE, [one, two, three]).map(box)).toEqual([
+      { page: 2, x: 72, y: 294, w: 300, h: 132 },
+    ]);
   });
 
-  test('a box as large as the page over another block\'s lines is not the figure', () => {
+  test("a box as large as the page over another block's lines is not the figure", () => {
     // An empty box of the class's, tagged with the figure's line, the size of the page.
-    const page = [...V(72, 700, 300, 600, filler(3, 110), float(200), filler(11, 400)), ...H(5, 72, 700, 300, 600, 0)];
+    const page = [
+      ...V(72, 700, 300, 600, filler(3, 110), float(200), filler(11, 400)),
+      ...H(5, 72, 700, 300, 600, 0),
+    ];
     const out = rects(FIGURE, [page, [...V(72, 700, 300, 600, filler(12, 110))]]);
     expect(out.map(box)).toEqual([{ page: 1, x: 72, y: 200, w: 300, h: 124 }]);
   });
@@ -180,7 +226,10 @@ describe('two columns', () => {
   ];
 
   test('a figure in the right column is cut to it', () => {
-    const page = cols([filler(3, 110, 6, 72, 220)], [float(140, 316, 220), filler(11, 300, 3, 316, 220)]);
+    const page = cols(
+      [filler(3, 110, 6, 72, 220)],
+      [float(140, 316, 220), filler(11, 300, 3, 316, 220)],
+    );
     const [r] = rects(FIGURE, [page]);
     expect(r).toMatchObject({ page: 1, x: 316, y: 140, w: 220, h: 124, fit: 'column' });
   });
@@ -192,11 +241,27 @@ describe('two columns', () => {
       ...cols([filler(3, 300, 3, 72, 220)], [filler(11, 300, 3, 316, 220)]),
     ];
     const [r] = rects(src, [page]);
-    expect(r).toMatchObject({ page: 1, x: 72, y: 140, w: 464, h: 124, fit: 'text', env: 'figure*' });
+    expect(r).toMatchObject({
+      page: 1,
+      x: 72,
+      y: 140,
+      w: 464,
+      h: 124,
+      fit: 'text',
+      env: 'figure*',
+    });
   });
 
   test('a listing that goes on in the next column has a rectangle in each', () => {
-    const src = ['\\begin{lstlisting}', 'a = 1', 'b = 2', 'c = 3', '\\end{lstlisting}', '', 'After.'].join('\n');
+    const src = [
+      '\\begin{lstlisting}',
+      'a = 1',
+      'b = 2',
+      'c = 3',
+      '\\end{lstlisting}',
+      '',
+      'After.',
+    ].join('\n');
     const line = (n: number, x: number, y: number) => H(n, x, y, 220, 8, 2, X(n, x + 5, y));
     const page = cols(
       [filler(7, 110, 3, 72, 220), line(2, 72, 680), line(3, 72, 692)],
@@ -217,43 +282,77 @@ test("an item's label, set in a box of no width left of its line, is in the rect
     700,
     300,
     600,
-    H(2, 92, 200, 280, 8, 2, H(2, 92, 200, 0, 8, 2, K(2, 80, 200, -12), X(2, 80, 200)), X(2, 100, 200)),
+    H(
+      2,
+      92,
+      200,
+      280,
+      8,
+      2,
+      H(2, 92, 200, 0, 8, 2, K(2, 80, 200, -12), X(2, 80, 200)),
+      X(2, 100, 200),
+    ),
     filler(5, 300),
   );
   const [r] = rects(src, [page]);
   expect(box(r)).toEqual({ page: 1, x: 80, y: 192, w: 292, h: 10 });
 });
 
-test('the title, which TeX sets after reading on to the blank line, is \\maketitle\'s', () => {
+test("the title, which TeX sets after reading on to the blank line, is \\maketitle's", () => {
   const src = ['\\begin{document}', '\\maketitle', '', 'Text.'].join('\n');
   const page = V(72, 700, 300, 600, H(3, 72, 120, 300, 20, 4, X(3, 150, 120)), filler(4, 200));
   const [r] = rects(src, [page]);
   expect(r).toMatchObject({ env: 'maketitle', lines: [2, 2], y: 100, h: 24 });
 });
 
-test('a cell TeX tagged with a line it read on to after the table is still the table\'s', () => {
+test("a cell TeX tagged with a line it read on to after the table is still the table's", () => {
   // tabularx sets its X cells' words with the line of something well after the table.
-  const src = ['\\begin{tabularx}{\\linewidth}{X}', 'a cell \\\\', '\\end{tabularx}', '', 'Next paragraph.', ''].join('\n');
-  const page = V(72, 700, 300, 600, H(3, 72, 200, 300, 8, 2, H(3, 72, 200, 300, 8, 2, X(5, 80, 200))), filler(5, 300));
-  const [r] = rects(src, [page]);
-  expect(box(r)).toEqual({ page: 1, x: 72, y: 192, w: 300, h: 10 });
-});
-
-test('a line that prints nothing (a blank line, \\clearpage) tagged inside a float does not make it another block\'s', () => {
-  const src = FIGURE.replace('More text after it, on a line of its own.\n', 'More text after it, on a line of its own.\n\\clearpage');
+  const src = [
+    '\\begin{tabularx}{\\linewidth}{X}',
+    'a cell \\\\',
+    '\\end{tabularx}',
+    '',
+    'Next paragraph.',
+    '',
+  ].join('\n');
   const page = V(
     72,
     700,
     300,
     600,
-    V(72, 264, 300, 124, H(7, 72, 240, 300, 100, 0), H(8, 72, 258, 300, 8, 2, X(8, 102, 258)), X(12, 72, 260)),
+    H(3, 72, 200, 300, 8, 2, H(3, 72, 200, 300, 8, 2, X(5, 80, 200))),
+    filler(5, 300),
+  );
+  const [r] = rects(src, [page]);
+  expect(box(r)).toEqual({ page: 1, x: 72, y: 192, w: 300, h: 10 });
+});
+
+test("a line that prints nothing (a blank line, \\clearpage) tagged inside a float does not make it another block's", () => {
+  const src = FIGURE.replace(
+    'More text after it, on a line of its own.\n',
+    'More text after it, on a line of its own.\n\\clearpage',
+  );
+  const page = V(
+    72,
+    700,
+    300,
+    600,
+    V(
+      72,
+      264,
+      300,
+      124,
+      H(7, 72, 240, 300, 100, 0),
+      H(8, 72, 258, 300, 8, 2, X(8, 102, 258)),
+      X(12, 72, 260),
+    ),
     filler(11, 300),
   );
   const [r] = rects(src, [page]);
   expect(box(r)).toEqual({ page: 1, x: 72, y: 140, w: 300, h: 124 });
 });
 
-test('pieces with another block\'s lines between them are rectangles of their own', () => {
+test("pieces with another block's lines between them are rectangles of their own", () => {
   // \maketitle sets the title at the top and its footnote at the foot of the column.
   const src = ['\\begin{document}', '\\maketitle', '', 'Text.'].join('\n');
   const page = V(
@@ -277,7 +376,9 @@ test('blocks that print nothing of their own, and environments the parser looks 
 });
 
 test('SyncTeX read by hand, without its boxes, is refused rather than guessed at', () => {
-  expect(() => blockRects({ sync: { inputs: [], records: [] }, texts: {} })).toThrow(/parseSyncTeX/);
+  expect(() => blockRects({ sync: { inputs: [], records: [] }, texts: {} })).toThrow(
+    /parseSyncTeX/,
+  );
 });
 
 test('a rectangle is a BlockRect of the layout package, and survives JSON', () => {

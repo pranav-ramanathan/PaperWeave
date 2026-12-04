@@ -278,6 +278,17 @@ type Tree = {
   home: number[];
   /** For a box with a record of its own: the record's index. */
   own: Map<number, number>;
+  /** The records of each file, and of each line of a file (key: `at(file, line)`), by index. */
+  byFile: Map<number, number[]>;
+  byLine: Map<number, number[]>;
+};
+
+/** One number for a file and a line of it. */
+const at = (file: number, line: number) => file * 2 ** 24 + line;
+const push = <K>(map: Map<K, number[]>, key: K, i: number) => {
+  const list = map.get(key);
+  if (list) list.push(i);
+  else map.set(key, [i]);
 };
 
 function boxTree(sync: SyncTeX, boxes: SyncBox[], quiet: Quiet): Tree {
@@ -301,7 +312,13 @@ function boxTree(sync: SyncTeX, boxes: SyncBox[], quiet: Quiet): Tree {
       const b = (i: number) => boxes[i];
       while (
         j < boxes.length &&
-        !(b(j).kind === '(' && b(j).page === r.page && b(j).up === r.in && b(j).x === r.x && b(j).y === r.y)
+        !(
+          b(j).kind === '(' &&
+          b(j).page === r.page &&
+          b(j).up === r.in &&
+          b(j).x === r.x &&
+          b(j).y === r.y
+        )
       )
         j++;
       if (j < boxes.length) {
@@ -317,7 +334,13 @@ function boxTree(sync: SyncTeX, boxes: SyncBox[], quiet: Quiet): Tree {
     const up = boxes[i].up;
     if (up >= 0) for (const [file, lo, hi] of inside[i]) add(up, file, lo, hi);
   }
-  return { inside, home, own };
+  const byFile = new Map<number, number[]>();
+  const byLine = new Map<number, number[]>();
+  sync.records.forEach((r, i) => {
+    push(byFile, r.file, i);
+    push(byLine, at(r.file, r.line), i);
+  });
+  return { inside, home, own, byFile, byLine };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -330,7 +353,13 @@ type Span = { left: number; right: number };
  * `head` is where the running head ends and `foot` where the running foot begins, when the paper
  * has them.
  */
-type Pages = { lines: Map<number, number[]>; odd: Span[]; even: Span[]; head: number; foot: number };
+type Pages = {
+  lines: Map<number, number[]>;
+  odd: Span[];
+  even: Span[];
+  head: number;
+  foot: number;
+};
 
 /** How far left of a column a box may start and still be in it. */
 const SLACK = 6;
@@ -351,7 +380,8 @@ const SLACK = 6;
 function pagesOf(boxes: SyncBox[]): Pages {
   const isLine = boxes.map((b) => {
     if (b.kind !== '(' || !b.text || b.w <= 0) return false;
-    for (let n = b.up; n >= 0; n = boxes[n].up) if (boxes[n].kind === '(' && boxes[n].text) return false;
+    for (let n = b.up; n >= 0; n = boxes[n].up)
+      if (boxes[n].kind === '(' && boxes[n].text) return false;
     return true;
   });
   const lines = new Map<number, number[]>();
@@ -388,7 +418,12 @@ function pagesOf(boxes: SyncBox[]): Pages {
       const key = `${Math.round(p.left)}:${Math.round(p.right)}`;
       const g = groups.get(key);
       if (!g)
-        groups.set(key, { ...p, pages: new Set([p.page]), height: p.bottom - p.top, lines: p.lines });
+        groups.set(key, {
+          ...p,
+          pages: new Set([p.page]),
+          height: p.bottom - p.top,
+          lines: p.lines,
+        });
       else {
         g.pages.add(p.page);
         g.height = Math.max(g.height, p.bottom - p.top);
@@ -438,7 +473,8 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
   // have been seen tagged 50 lines on). Lines before the block in it are another block's.
   const pure = (at: number) => {
     const r = tree.own.get(at);
-    const made = r !== undefined && owns(sync.records[r].file, sync.records[r].line, sync.records[r].line);
+    const made =
+      r !== undefined && owns(sync.records[r].file, sync.records[r].line, sync.records[r].line);
     return tree.inside[at].every(
       ([file, lo, hi]) => owns(file, lo, hi) || (made && file === block.file && lo >= block.first),
     );
@@ -446,14 +482,17 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
   // Every box around one of the block's records that holds nothing but the block.
   const taken = new Set<number>();
   const seen = new Set<number>();
-  sync.records.forEach((r, i) => {
-    if (!owns(r.file, r.line, r.line)) return;
-    for (let at = tree.home[i]; at >= 0 && !seen.has(at); at = boxes[at].up) {
-      seen.add(at);
-      if (!pure(at)) break;
-      taken.add(at);
+  // The block's records, by index.
+  const mine: number[] = [];
+  for (let line = block.first; line <= block.tail; line++)
+    for (const i of tree.byLine.get(at(block.file, line)) ?? []) mine.push(i);
+  for (const file of block.whole) for (const i of tree.byFile.get(file) ?? []) mine.push(i);
+  for (const i of mine)
+    for (let n = tree.home[i]; n >= 0 && !seen.has(n); n = boxes[n].up) {
+      seen.add(n);
+      if (!pure(n)) break;
+      taken.add(n);
     }
-  });
   /** The lines of other blocks on a page. */
   const foreign = new Map<number, Box[]>();
   const others = (page: number) => {
@@ -499,16 +538,18 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
   // What is set in a box of no width, as an item's label is (\llap), sticks out of it: the
   // block's characters and kerns, on the line of the box with an area they are in. A kern's
   // record is where it ends, so it runs back from there by its width.
-  sync.records.forEach((r, i) => {
-    if ((r.kind !== 'x' && r.kind !== 'k') || !owns(r.file, r.line, r.line)) return;
+  for (const i of mine) {
+    const r = sync.records[i];
+    if (r.kind !== 'x' && r.kind !== 'k') continue;
     let line = tree.home[i];
     while (line >= 0 && taken.has(line) && !kept.has(line)) line = boxes[line].up;
     const root = kept.get(line);
-    if (!root) return;
+    if (!root) continue;
     const l = boxes[line];
-    const [x0, x1] = r.kind === 'k' ? [Math.min(r.x, r.x - r.w), Math.max(r.x, r.x - r.w)] : [r.x, r.x];
+    const [x0, x1] =
+      r.kind === 'k' ? [Math.min(r.x, r.x - r.w), Math.max(r.x, r.x - r.w)] : [r.x, r.x];
     keep({ ...l, x: x0, w: x1 - x0 }, root);
-  });
+  }
   const out: Rect[] = [];
   for (const [page, list] of [...byPage].sort((a, b) => a[0] - b[0])) {
     const cols = page % 2 ? pages.odd : pages.even;
@@ -516,10 +557,14 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
     // Each box in the column its left edge is in; across the columns if it reaches more than
     // halfway into another.
     const columnOf = (b: Box) => {
-      const c = Math.max(0, cols.findLastIndex((col) => b.x >= col.left - SLACK));
+      const c = Math.max(
+        0,
+        cols.findLastIndex((col) => b.x >= col.left - SLACK),
+      );
       const across = cols.some(
         (col, i) =>
-          i !== c && Math.min(b.x + b.w, col.right) - Math.max(b.x, col.left) > (col.right - col.left) / 2,
+          i !== c &&
+          Math.min(b.x + b.w, col.right) - Math.max(b.x, col.left) > (col.right - col.left) / 2,
       );
       return across ? -1 : c;
     };
@@ -547,11 +592,16 @@ function pieces(group: Box[], span: Span, others: Box[]): Box[][] {
   let bottom = -Infinity;
   for (const b of sorted) {
     const top = b.y - b.h;
-    const between = piece.length && others.some((l) => {
-      const [lt, lb] = [l.y - l.h, l.y + l.d];
-      return lb > bottom + 1 && lt < top - 1 && l.x >= span.left - 1 && l.x < span.right;
-    });
-    if (between) (out.push(piece), (piece = []), (bottom = -Infinity));
+    const between =
+      piece.length > 0 &&
+      others.some((l) => {
+        const [lt, lb] = [l.y - l.h, l.y + l.d];
+        return lb > bottom + 1 && lt < top - 1 && l.x >= span.left - 1 && l.x < span.right;
+      });
+    if (between) {
+      out.push(piece);
+      piece = [];
+    }
     piece.push(b);
     bottom = Math.max(bottom, b.y + b.d);
   }
