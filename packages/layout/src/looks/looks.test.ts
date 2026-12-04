@@ -1,4 +1,4 @@
-// The checked-in looks (DESIGN 4.4): article, IEEEtran, acmart and amsart, as scripts/pages/
+// The checked-in looks (DESIGN 4.4): article (10pt and 11pt), IEEEtran, acmart and amsart, as scripts/pages/
 // make-looks.ts writes them from a sample paper of each class built in the TeX image. These tests
 // hold, for each file, that the look is trusted, has the class's page and columns, and agrees
 // with TeX's own registers within the tolerances of look.test.ts (0.1 pt horizontally, 0.3 pt
@@ -44,6 +44,24 @@ const TEX: Record<string, Record<string, number>> = {
     topskip: 10,
     baselineskip: 12,
     parindent: 15,
+    twocolumn: 0,
+    pdfpagewidth: 597.50787,
+    pdfpageheight: 845.04684,
+    hoffset: 0,
+    voffset: 0,
+  },
+  // The same sample at 11pt (the app's article template), typed out the same way.
+  'article-11pt': {
+    textwidth: 360,
+    textheight: 541.40024,
+    columnsep: 10,
+    oddsidemargin: 54,
+    topmargin: 21,
+    headheight: 12,
+    headsep: 25,
+    topskip: 11,
+    baselineskip: 13.6,
+    parindent: 17,
     twocolumn: 0,
     pdfpagewidth: 597.50787,
     pdfpageheight: 845.04684,
@@ -141,6 +159,7 @@ function compare(name: string, look: Look) {
 
 const CLASSES: { name: string; page: string; columns: number }[] = [
   { name: 'article', page: 'A4', columns: 1 },
+  { name: 'article-11pt', page: 'A4', columns: 1 },
   { name: 'ieeetran', page: 'Letter', columns: 2 },
   { name: 'acmart', page: 'Letter', columns: 2 },
   { name: 'amsart', page: 'A4', columns: 1 },

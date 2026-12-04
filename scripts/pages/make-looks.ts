@@ -1,7 +1,7 @@
 // Pages P59: the checked-in looks of the four classes Pages knows before a paper's first build
-// (DESIGN.md 4.4): article, IEEEtran, acmart and amsart.
+// (DESIGN.md 4.4): article (at its default 10pt and at 11pt), IEEEtran, acmart and amsart.
 //
-//   node --experimental-strip-types scripts/pages/make-looks.ts          write the four files
+//   node --experimental-strip-types scripts/pages/make-looks.ts          write the five files
 //   node --experimental-strip-types scripts/pages/make-looks.ts --check  fail if they differ
 //
 // Each look is made the way the worker makes one (apps/workers/src/pagesjobs.ts makeLook): a
@@ -84,11 +84,8 @@ const ABSTRACT = paragraphs(10, 1);
 
 // ---------------------------------------------------------------- samples
 
-/** One paper per class, as the class's own front matter is written. */
-const SAMPLES: { name: string; source: string }[] = [
-  {
-    name: 'article',
-    source: `\\documentclass{article}
+/** The `article` sample, with the class options given (its default size, or the template's 11pt). */
+const article = (options: string) => `\\documentclass${options}{article}
 \\title{A sample paper}
 \\author{A. Author}
 \\date{}
@@ -101,8 +98,17 @@ ${ABSTRACT}
 ${BODY}
 
 \\end{document}
-`,
-  },
+`;
+
+/**
+ * One paper per class, as the class's own front matter is written. A look is the look of its
+ * sample's `\\documentclass` line, options and all (apps/web/lib/pages/classlooks.ts picks one
+ * only for a paper with the same options): `article` is also made at 11pt, the size of the
+ * app's article template (packages/server/src/templates.ts).
+ */
+const SAMPLES: { name: string; source: string }[] = [
+  { name: 'article', source: article('') },
+  { name: 'article-11pt', source: article('[11pt]') },
   {
     name: 'ieeetran',
     source: `\\documentclass[conference]{IEEEtran}
