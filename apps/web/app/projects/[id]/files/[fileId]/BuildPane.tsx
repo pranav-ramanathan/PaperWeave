@@ -127,7 +127,7 @@ export default function BuildPane({
   useEffect(() => () => setMarks(null), []);
   // The editor asks for a line to be shown in this PDF; a double-click on a page asks the
   // editor for the line that made what is there.
-  const [mark, setMark] = useState<(Mark & { pdf: string }) | null>(null);
+  const [mark, setMark] = useState<(Mark & { pdf: string; said: string }) | null>(null);
   const [said, setSaid] = useState('');
   const middle = useRef(() => {});
   const ask = useCallback(
@@ -146,8 +146,14 @@ export default function BuildPane({
         `file=${fileId}&line=${line}${along}`,
       );
       if (!place || place.error) return setSaid('The PDF does not say where that line is.');
-      setMark({ ...place, pdf });
-      setSaid(`Shown on page ${place.page} of the PDF.${place.moved ? NEAREST : ''}`);
+      // Said once it is so: the place is shown when its page exists in the pane, which on a
+      // PDF of tens of thousands of pages, just opened, can be seconds later (PdfView onMarked).
+      setSaid('');
+      setMark({
+        ...place,
+        pdf,
+        said: `Shown on page ${place.page} of the PDF.${place.moved ? NEAREST : ''}`,
+      });
     });
   }, [pdf, ask]);
   // The clicked word is looked for in the text by the editor, here in the browser: it is not
@@ -416,6 +422,7 @@ export default function BuildPane({
         <PdfView
           src={`${url}/${lastGood.id}/pdf`}
           mark={mark && mark.pdf === lastGood.id ? mark : null}
+          onMarked={() => mark && setSaid(mark.said)}
           onPick={pick}
           middle={middle}
           zoom={zoom.zoom}
