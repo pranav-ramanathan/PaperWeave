@@ -24,6 +24,7 @@ import { TooLong } from '../../mathlimit';
 import { numbers, onNumbers } from '../../numbers';
 import { renderMath } from '../../visual';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
+import { NEAR_MARGIN } from './hard';
 import { numberAt, type Numbered, provisional } from '../numbers';
 
 export type MathPiece = { readonly kind: 'math' };
@@ -68,6 +69,8 @@ export type Maths = {
    * alone costs the page a style and layout of its own (`height` would then find them known).
    */
   measureAll(nodes: readonly PMNode[]): void;
+  /** Whether a display formula's height is known for the faces there are now. */
+  measured(node: PMNode): boolean;
   destroy(): void;
 };
 
@@ -306,6 +309,19 @@ export function createMaths(env: MathEnv): Maths {
   };
 
   // ---- the formula's node view ---------------------------------------------------------------
+  // A formula is drawn once it comes near the screen (as a hard block's picture is, hard.ts):
+  // drawing every formula of a long paper in KaTeX when Pages opens was a good part of the task
+  // it opens in. Its size is measured apart (above), so the layout does not wait for the drawing.
+  const nearby = new IntersectionObserver(
+    (seen) => {
+      for (const entry of seen) {
+        if (!entry.isIntersecting) continue;
+        nearby.unobserve(entry.target);
+        byDom.get(entry.target)?.seen();
+      }
+    },
+    { rootMargin: NEAR_MARGIN, scrollMargin: NEAR_MARGIN } as IntersectionObserverInit,
+  );
   class MathView implements NodeView {
     dom: HTMLElement;
     node: PMNode;
@@ -313,6 +329,8 @@ export function createMaths(env: MathEnv): Maths {
     private dead = false;
     private readonly display: boolean;
     private offNumbers: (() => void) | null = null;
+    /** Near the screen once: drawn from then on. */
+    private near = false;
 
     private readonly view: EditorView;
     private readonly getPos: () => number | undefined;
@@ -325,18 +343,31 @@ export function createMaths(env: MathEnv): Maths {
       this.dom = document.createElement(this.display ? 'div' : 'span');
       byDom.set(this.dom, this);
       live.add(this);
-      this.show();
+      this.dom.className = `pw-m ${this.display ? 'pw-m-d' : 'pw-m-i'}`;
+      this.dom.setAttribute('role', 'group');
+      this.dom.setAttribute('aria-label', this.display ? 'equation' : 'formula');
+      nearby.observe(this.dom);
       if (this.display) this.offNumbers = onNumbers(() => this.open || this.show());
     }
 
-    /** The formula drawn. */
+    /** It came near the screen: drawn, now and whenever it changes. */
+    seen() {
+      if (this.near || this.dead) return;
+      this.near = true;
+      if (!this.open) this.show();
+    }
+
+    /** The formula drawn (once it has been near the screen). */
     private show() {
+      if (!this.near) return;
       const src: string = this.node.attrs.src;
       const dom = this.dom;
       // Only the formula's own classes: the editor puts its decorations' classes on this same
       // element (a display's `pg-b s<k>`, which place its box on the page), and sets them again
       // only when they change. Writing `className` here dropped them for good: the display was
-      // then drawn at the galley's corner, over what is there, and its room left empty.
+      // then drawn at the galley's corner, over what is there, and its room left empty. It is
+      // drawn after them more often than not: once near the screen, and again when the build's
+      // numbers arrive.
       dom.classList.remove('pw-open');
       dom.classList.add('pw-m', this.display ? 'pw-m-d' : 'pw-m-i');
       dom.replaceChildren();
@@ -419,6 +450,7 @@ export function createMaths(env: MathEnv): Maths {
     }
     destroy() {
       this.dead = true;
+      nearby.unobserve(this.dom);
       live.delete(this);
       this.offNumbers?.();
       if (current === this) current = null;
@@ -709,10 +741,12 @@ export function createMaths(env: MathEnv): Maths {
     width,
     height,
     measureAll,
+    measured: (node) => sized.has('h', node.attrs.src as string),
     destroy() {
       clearTimeout(renumber);
       offBuilt();
       for (const m of [...live]) m.destroy();
+      nearby.disconnect();
       style.remove();
       probe.remove();
     },

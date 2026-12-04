@@ -2,12 +2,14 @@
 // layout places a display by its block decoration's classes (`pg-b s<k>`, view.ts `decorate`),
 // which ProseMirror puts on the node view's own element and touches again only when they change
 // (prosemirror-view `patchAttributes` adds a class only if the last decoration lacked it). So when
-// a formula is drawn again (the build's numbers arrive, its LaTeX changes) it must keep them:
+// a formula is drawn after they are put on (first when it comes near the screen, again when the
+// build's numbers arrive or its LaTeX changes) it must keep them:
 // without them the display is drawn at the galley's corner, over the list above it, and its room
 // on the page is left empty (CI: pages-pageone.spec.ts, "the gap after block 8", 45 px).
 //
 // There is no DOM in these tests, so the elements are a stand-in with just what the node view
-// uses. KaTeX cannot draw into it, and the formula is drawn as its LaTeX: the same `show`.
+// uses, and the screen is a stand-in that says when a formula comes near it. KaTeX cannot draw
+// into the element, and the formula is drawn as its LaTeX: the same `show`.
 import { schema } from '@paperweave/bridge';
 import type { Bridge } from '@paperweave/bridge';
 import type { EditorView } from '@tiptap/pm/view';
@@ -63,7 +65,21 @@ class FakeElement {
 }
 
 const globals = globalThis as unknown as Record<string, unknown>;
-const saved = { document: globals.document, window: globals.window };
+const saved = {
+  document: globals.document,
+  window: globals.window,
+  IntersectionObserver: globals.IntersectionObserver,
+};
+
+/** The elements being watched for coming near the screen, and how each is told. */
+let watched: { target: FakeElement; tell: IntersectionObserverCallback }[] = [];
+/** Every watched element comes near the screen. */
+const nearScreen = () =>
+  watched
+    .splice(0)
+    .forEach(({ target, tell }) =>
+      tell([{ target, isIntersecting: true } as never], {} as IntersectionObserver),
+    );
 
 beforeEach(() => {
   globals.document = {
@@ -71,12 +87,27 @@ beforeEach(() => {
     head: new FakeElement('head'),
   };
   globals.window = globalThis;
+  watched = [];
+  globals.IntersectionObserver = class {
+    private readonly tell: IntersectionObserverCallback;
+    constructor(tell: IntersectionObserverCallback) {
+      this.tell = tell;
+    }
+    observe(target: FakeElement) {
+      watched.push({ target, tell: this.tell });
+    }
+    unobserve(target: FakeElement) {
+      watched = watched.filter((w) => w.target !== target);
+    }
+    disconnect() {}
+  };
 });
 
 afterEach(() => {
   setNumbers({ labels: {}, known: false, stale: false });
   globals.document = saved.document;
   globals.window = saved.window;
+  globals.IntersectionObserver = saved.IntersectionObserver;
 });
 
 function maths() {
@@ -106,6 +137,12 @@ test('a display drawn again keeps the classes the editor put on it', () => {
   dom.classList.add('pg-b', 's0');
   nv.selectNode?.();
 
+  // It comes near the screen: drawn for the first time, after the decoration was put on.
+  nearScreen();
+  expect(dom.textContent, 'it is drawn').toBe(SRC);
+  for (const name of ['pg-b', 's0', 'ProseMirror-selectednode', 'pw-m', 'pw-m-d'])
+    expect(dom.classList.contains(name), name).toBe(true);
+
   // The build's numbers arrive: the display is drawn again with its number.
   setNumbers({ labels: { 'eq:latency': { number: '1', page: '1' } }, known: true, stale: true });
   const kept = ['pg-b', 's0', 'ProseMirror-selectednode', 'pw-m', 'pw-m-d', 'pw-stale'];
@@ -113,6 +150,7 @@ test('a display drawn again keeps the classes the editor put on it', () => {
 
   // Its LaTeX changes (a co-author): drawn again, still in its place.
   nv.update!(schema.nodes.math_block.create({ src: 'x^2' }), [], {} as never);
+  expect(dom.textContent, 'it is drawn again').toBe('x^2');
   for (const name of ['pg-b', 's0', 'pw-m', 'pw-m-d'])
     expect(dom.classList.contains(name), name).toBe(true);
   m.destroy();
@@ -124,7 +162,9 @@ test('an inline formula drawn again keeps the classes the editor put on it', () 
   const nv = m.nodeViews.math_inline(node, {} as EditorView, () => undefined);
   const dom = nv.dom as unknown as FakeElement;
   dom.classList.add('pg-l');
+  nearScreen();
   nv.update!(schema.nodes.math_inline.create({ src: 'y^2' }), [], {} as never);
+  expect(dom.textContent, 'it is drawn again').toBe('y^2');
   for (const name of ['pg-l', 'pw-m', 'pw-m-i'])
     expect(dom.classList.contains(name), name).toBe(true);
   m.destroy();

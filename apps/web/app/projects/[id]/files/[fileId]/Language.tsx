@@ -1,7 +1,7 @@
 'use client';
 
 import type { LanguageFinding } from '@paperweave/server';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import {
   after,
   type Line,
@@ -79,7 +79,8 @@ export default function Language(props: {
     if (!res.ok) return;
     const found: LanguageFinding[] = await res.json();
     setOff('');
-    setFindings(found);
+    // A long paper has many findings: drawn a few at a time, between keys, not in one task.
+    startTransition(() => setFindings(found));
     told.current(found);
   }, [url, fileId]);
   // Once what was typed is saved and nothing more has come for a moment, look again.

@@ -477,8 +477,19 @@ export function WorkspaceShell({
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateDividerPosition) : null;
     resizeObserver?.observe(center);
 
+    // Not for what changes inside an editor: every key there changes styles and nodes, and
+    // measuring here then laid the whole page out in that key's task, again after each change
+    // Pages makes between keys. The panes' sizes are on the panels, outside the editors.
+    const inEditor = (node: Node) =>
+      !!(node instanceof Element ? node : node.parentElement)?.closest(
+        '.ProseMirror, .cm-editor, .pg-root',
+      );
     const mutationObserver =
-      typeof MutationObserver !== 'undefined' ? new MutationObserver(updateDividerPosition) : null;
+      typeof MutationObserver !== 'undefined'
+        ? new MutationObserver((records) => {
+            if (records.some((r) => !inEditor(r.target))) updateDividerPosition();
+          })
+        : null;
     mutationObserver?.observe(center, {
       childList: true,
       subtree: true,
