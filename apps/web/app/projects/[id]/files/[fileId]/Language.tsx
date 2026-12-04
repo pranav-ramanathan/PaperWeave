@@ -19,6 +19,7 @@ import {
   useReviewFocus,
   useReviewShown,
 } from '../../../../../components/review-card';
+import type { Unsaved } from '../../../../../lib/unsaved';
 
 const KIND = { spelling: 'Spelling', grammar: 'Grammar', style: 'Style' } as const;
 
@@ -33,15 +34,18 @@ export default function Language(props: {
   canWrite: boolean;
   /** May comment but not edit: a suggestion becomes a proposed change. */
   canPropose: boolean;
-  /** Whether something typed is still on its way to the server. */
-  unsaved: boolean;
+  /** Whether the file's text has arrived. */
+  loaded: boolean;
+  /** Whether something typed is still on its way to the server. Listened to, not drawn: a list
+   * of findings is not drawn again at every key that changes it. */
+  unsaved: Unsaved;
   /** Replace a stretch with other words, if it still says what it said. */
   change(from: string, to: string, expected: string, replacement: string): Promise<boolean>;
   show(from: string, to: string): Promise<boolean>;
   /** Told the findings each time they are read, so that the editor can mark them in the text. */
   onFindings(findings: LanguageFinding[]): void;
 }) {
-  const { projectId, fileId, canWrite, canPropose, unsaved } = props;
+  const { projectId, fileId, canWrite, canPropose, loaded, unsaved } = props;
   const [findings, setFindings] = useState<LanguageFinding[] | null>(null);
   const [note, setNote] = useState('');
   const [off, setOff] = useState('');
@@ -85,10 +89,19 @@ export default function Language(props: {
   }, [url, fileId]);
   // Once what was typed is saved and nothing more has come for a moment, look again.
   useEffect(() => {
-    if (unsaved) return;
-    const timer = setTimeout(check, 1500);
-    return () => clearTimeout(timer);
-  }, [unsaved, check]);
+    if (!loaded) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      clearTimeout(timer);
+      if (!unsaved.get()) timer = setTimeout(check, 1500);
+    };
+    look();
+    const stop = unsaved.subscribe(look);
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [loaded, unsaved, check]);
 
   /** Take a finding off the list at once; the next check will agree or put it back. */
   const drop = (gone: (f: LanguageFinding) => boolean) =>
