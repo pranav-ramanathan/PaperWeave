@@ -15,7 +15,7 @@
 //   an input method composes.
 //
 // Why each piece is shaped as it is: docs/pages-spike-view.md.
-import { Bridge, schema } from '@paperweave/bridge';
+import { Bridge, fromSrc, schema, toSrc } from '@paperweave/bridge';
 import type { Block, Rules } from '@paperweave/layout';
 import { DEFAULT_TRANSPARENT } from '@paperweave/latex';
 import { baseKeymap } from '@tiptap/pm/commands';
@@ -590,6 +590,10 @@ function catchUp(view: EditorView) {
 export type Mounted = {
   view: EditorView;
   setEditable(on: boolean): void;
+  /** The selection as two places in the file's text (for the toggle to Source, P23). */
+  place(): { anchor: number; head: number };
+  /** Select between two places in the file's text, and bring them into view (P23). */
+  select(anchor: number, head: number): void;
   destroy(): void;
 };
 
@@ -969,6 +973,20 @@ export function mountPages(
       if (on === editable) return;
       editable = on;
       view.setProps({});
+    },
+    place() {
+      const { doc, selection } = view.state;
+      const head = toSrc(bridge.model, doc, selection.head, -1);
+      const anchor = selection.empty ? head : toSrc(bridge.model, doc, selection.anchor, -1);
+      return { anchor, head };
+    },
+    select(anchor, head) {
+      const { doc } = view.state;
+      const at = (off: number) => Selection.near(doc.resolve(fromSrc(bridge.model, doc, off)));
+      const [a, h] = [at(anchor), at(head)];
+      const sel = a.eq(h) ? a : TextSelection.between(a.$anchor, h.$head);
+      view.focus();
+      view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
     },
     destroy() {
       undo.removeTrackedOrigin(bridge);

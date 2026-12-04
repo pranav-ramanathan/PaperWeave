@@ -22,6 +22,15 @@ async function facesReady() {
   );
 }
 
+/** A place in the file's text, as the toggle carries it between Pages and Source. */
+export type PagesPlace = { anchor: number; head: number };
+/**
+ * How the editor's frame reaches into the view: `start` is the place to put the caret on once
+ * the view is drawn (taken, then cleared); `read` is where the caret is now, null while no view
+ * is mounted.
+ */
+export type PagesHandle = { start: PagesPlace | null; read: () => PagesPlace | null };
+
 /**
  * The Pages view, as wide as the workspace. `source` is the file's shared text and the person's
  * history, null until the editor has them; `editable` is false while the file is shut (not yet
@@ -31,10 +40,12 @@ export function PagesView({
   source,
   editable = false,
   label = 'Pages',
+  handle,
 }: {
   source?: PagesSource | null;
   editable?: boolean;
   label?: string;
+  handle?: { current: PagesHandle };
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const mounted = useRef<Mounted | null>(null);
@@ -55,9 +66,25 @@ export function PagesView({
         nonce: pageNonce(),
         marked: host,
       });
+      const m = mounted.current;
+      const at = handle?.current;
+      if (at) {
+        at.read = () => m.place();
+        const start = at.start;
+        at.start = null;
+        if (start) {
+          m.select(start.anchor, start.head);
+          // The sheets are laid out a moment after the first draw: the place is brought into
+          // view again once they are where they will stay.
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => m.select(start.anchor, start.head)),
+          );
+        }
+      }
     });
     return () => {
       gone = true;
+      if (handle?.current) handle.current.read = () => null;
       mounted.current?.destroy();
       mounted.current = null;
       root.remove();

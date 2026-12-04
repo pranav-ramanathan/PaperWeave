@@ -69,7 +69,7 @@ import {
   applyWords,
   whyGone,
 } from '../../../../../lib/restored';
-import { PagesView, type PagesSource } from '../../../../../lib/pages';
+import { type PagesHandle, PagesView, type PagesSource } from '../../../../../lib/pages';
 import { PagesPdfButton } from '../../../../../components/pages-pdf';
 import { setTyping } from '../../../../../lib/typing';
 import { createVisual, type Visual, VISUAL_SHORTCUTS } from '../../../../../lib/visual';
@@ -457,8 +457,27 @@ export default function FileEditor(props: {
   // With PAGES on, the visual mode is Pages: the whole width, and no PDF pane (the workspace
   // hides it when told). The visual editor below stays made, hidden, as the bridge to the text.
   const pagesOn = props.pages && props.visual && !sourceOnly;
+  const apple = useApple();
+  // Mod+Shift+L swaps full-width Pages and Source at the same place, from wherever the focus is.
+  useEffect(() => {
+    if (!pagesOn) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.altKey || e.key.toLowerCase() !== 'l')
+        return;
+      e.preventDefault();
+      const next: Mode = modeNow.current === 'source' ? 'visual' : 'source';
+      rememberView(next);
+      setSelRect(null);
+      if (next === 'source') setFindOpen(null);
+      switchTo.current(next);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [pagesOn]);
   /** What Pages edits (the shared text and the person's history), once the editors exist. */
   const [pagesSource, setPagesSource] = useState<PagesSource | null>(null);
+  /** Where the caret is in Pages, and where to put it when Pages is drawn again (the toggle). */
+  const pagesHandle = useRef<PagesHandle>({ start: null, read: () => null });
   /** The file is shut, as the editors are while it has not arrived. */
   const [locked, setLockedState] = useState(true);
   useEffect(() => {
@@ -1418,8 +1437,13 @@ export default function FileEditor(props: {
       if (next === 'source') {
         const sel = visual.editor.state.selection;
         const [a, b] = [from ?? sel.from, to ?? sel.to];
-        const anchor = visual.toSource(a, a === b ? -1 : 1);
-        const head = visual.toSource(b, -1);
+        let anchor = visual.toSource(a, a === b ? -1 : 1);
+        let head = visual.toSource(b, -1);
+        // In Pages the caret is the page's own, already as places in the text.
+        const there = from === undefined ? pagesHandle.current.read() : null;
+        if (there) ({ anchor, head } = there);
+        const end = view.state.doc.length;
+        [anchor, head] = [Math.min(anchor, end), Math.min(head, end)];
         // The source view must be on screen before it can scroll to the selection.
         flushSync(() => setMode('source'));
         view.requestMeasure();
@@ -1427,8 +1451,10 @@ export default function FileEditor(props: {
         view.focus();
       } else {
         const sel = view.state.selection.main;
+        // Pages is drawn a moment after it is shown: it takes the place when it is there.
+        if (pagesOn) pagesHandle.current.start = { anchor: sel.anchor, head: sel.head };
         flushSync(() => setMode('visual'));
-        visual.select(sel.from, sel.to);
+        if (!pagesOn) visual.select(sel.from, sel.to);
       }
     };
     switchTo.current = show;
@@ -1971,6 +1997,12 @@ export default function FileEditor(props: {
                 key={m}
                 type="button"
                 aria-pressed={mode === m}
+                aria-keyshortcuts={pagesOn ? 'Control+Shift+L Meta+Shift+L' : undefined}
+                title={
+                  pagesOn
+                    ? `Swap Pages and Source (${shortcutLabel('Mod+Shift+L', apple)})`
+                    : undefined
+                }
                 onClick={() => {
                   rememberView(m);
                   setSelRect(null);
@@ -2114,7 +2146,12 @@ export default function FileEditor(props: {
       <div id="text" tabIndex={-1}>
         <div className="visual" ref={visualHost} hidden={mode !== 'visual' || pagesOn} />
         {pagesOn && mode === 'visual' && (
-          <PagesView source={pagesSource} editable={canWrite && !locked} label={`${path}, pages`} />
+          <PagesView
+            source={pagesSource}
+            editable={canWrite && !locked}
+            label={`${path}, pages`}
+            handle={pagesHandle}
+          />
         )}
         <FormulaBox request={formula} macros={macros.current} onDone={() => setFormula(null)} />
         <ReferencePicker request={picker} projectId={projectId} onDone={() => setPicker(null)} />
