@@ -3,6 +3,7 @@
 // view of lib/pages/view.ts, made once the file's text and the paper's faces are there.
 import { createElement, useEffect, useRef, useState } from 'react';
 import { pageNonce } from '../nonce';
+import { hardFeed } from './hardfeed';
 import { classFile, classLook } from './classlooks';
 import { frameFromLook, type Frame } from './sheets';
 import {
@@ -89,13 +90,19 @@ export function PagesView({
   label = 'Pages',
   handle,
   projectId,
+  path,
 }: {
   source?: PagesSource | null;
   editable?: boolean;
   label?: string;
   handle?: { current: PagesHandle };
-  /** The paper whose look draws the page; without it the class's checked-in page (`article`). */
+  /**
+   * The paper: its look draws the page (without it, the class's checked-in page, `article`), and
+   * its builds give the pictures of the blocks Pages cannot draw.
+   */
   projectId?: string;
+  /** The file shown, as the build names it: where the pictures of hard blocks are asked for. */
+  path?: string;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const mounted = useRef<Mounted | null>(null);
@@ -131,6 +138,8 @@ export function PagesView({
     let gone = false;
     const root = document.createElement('div');
     host.append(root);
+    // The builds of the paper, for the pictures of the blocks Pages cannot draw (P31).
+    const feed = projectId ? hardFeed({ url: `/projects/${projectId}/builds` }) : undefined;
     const note = document.createElement('p');
     note.className = 'pages-note';
     note.setAttribute('role', 'status');
@@ -146,6 +155,8 @@ export function PagesView({
         editable: now.current.editable,
         nonce: pageNonce(),
         marked: host,
+        feed,
+        path: path?.replace(/^\/+/, ''),
       });
       const m = mounted.current;
       const at = handle?.current;
@@ -165,6 +176,7 @@ export function PagesView({
     });
     return () => {
       gone = true;
+      feed?.stop();
       if (handle?.current) handle.current.read = () => null;
       mounted.current?.destroy();
       mounted.current = null;

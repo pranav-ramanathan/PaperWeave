@@ -43,7 +43,9 @@ import type * as Y from 'yjs';
 import { VISUAL_SHORTCUTS } from '../visual';
 import { requestCompile } from '../workspace-bus';
 import { watchFar } from './far';
+import { createHard, type Hards } from './nodes/hardview';
 import { createMaths, type Maths } from './nodes/math';
+import type { HardFeed } from './hardfeed';
 import {
   breakLines,
   breakText,
@@ -68,7 +70,15 @@ import type { Here } from './carry';
 import { type Pin, pinnedLines, sameEnds, settler } from './settle';
 import { applyStyles, type PageStyles } from './styles';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
-import { place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
+import {
+  place,
+  type Placement,
+  rowBox,
+  sliceOfRow,
+  sliceRules,
+  target,
+  watchReading,
+} from './slices';
 
 /** The file the view shows, and the person's history of it. */
 export type PagesSource = {
@@ -164,6 +174,8 @@ type Ctx = {
   moved: Set<PMNode>;
   /** Formulas as drawn: their widths and heights (nodes/math.ts). */
   maths: Maths | null;
+  /** Blocks drawn from the build's PDF (nodes/hardview.ts), where there is a paper to ask. */
+  hard: Hards | null;
 };
 
 /** A text block's lines as cached: `key` says what they were broken for, `pin` from what. */
@@ -356,6 +368,8 @@ function lay(
   typing: Typing | null = null,
 ): Layout {
   const { f } = ctx;
+  // The build's rectangles are matched to the blocks about to be laid out (P31).
+  ctx.hard?.begin(doc);
   // While composing, a text block keeps its line ends, moved with the text (spike finding 8).
   let hold: Hold | null = null;
   if (composing && before) {
@@ -410,7 +424,11 @@ function lay(
       // in it until P22 and P25 draw it. Never taller than a column.
       const lh = Math.min(
         f.colH,
-        name === 'math_block' && ctx.maths ? ctx.maths.height(node) : boxRows(node, ctx) * f.lineH,
+        name === 'math_block' && ctx.maths
+          ? ctx.maths.height(node)
+          : name === 'raw_block' && ctx.hard
+            ? ctx.hard.height(node)
+            : boxRows(node, ctx) * f.lineH,
       );
       laid = { node, start, kind: 'box', parts: [], rows: 1, lh, flush };
     }
@@ -564,6 +582,7 @@ function rowRect(view: EditorView, f: Frame, b: number, row: number) {
  * Null where the point is on a box (the editor's own answer is right there) or off the sheets.
  */
 function posAtPoint(view: EditorView, f: Frame, left: number, top: number) {
+  if (view.dom.closest('[data-reading]')) return null;
   const layout = layoutKey.getState(view.state)!;
   const { placement, blocks } = layout;
   if (!blocks.length) return null;
@@ -660,6 +679,9 @@ export function mountPages(
     /** The paper's type from its look (styles.ts); the class's defaults when absent. */
     styles?: PageStyles;
     marked?: HTMLElement;
+    /** Where the pictures of hard blocks come from, and the file's path as the build names it. */
+    feed?: HardFeed;
+    path?: string;
   },
 ): Mounted {
   const f = opts.frame ?? ARTICLE;
@@ -668,6 +690,8 @@ export function mountPages(
   root.classList.add('pg-root');
   setVariables(root, f);
   if (opts.styles) applyStyles(root, opts.styles);
+  // The reading layout (slices.ts): while it is on, the layout's own answers about places are off.
+  const reading = watchReading(root, opts.marked ?? root, opts.nonce);
   const host = document.createElement('div');
   root.append(host);
 
@@ -686,6 +710,7 @@ export function mountPages(
     pins: new WeakMap(),
     moved: new Set(),
     maths: null,
+    hard: null,
   };
   root.dataset.breaker = ctx.policy;
   let near = () => Infinity;
@@ -728,6 +753,27 @@ export function mountPages(
     },
   });
   ctx.maths = maths;
+
+  // Raw blocks (TikZ, algorithms, unknown environments) show their rectangle of the latest build
+  // and open into their source under it (P31). Without a paper to ask there are no pictures: the
+  // blocks show their source, as before.
+  const hard = createHard({
+    root,
+    nonce: opts.nonce,
+    bridge,
+    editable: () => editable,
+    run: source.run,
+    say: source.say,
+    feed: opts.feed ?? null,
+    path: opts.path ?? 'main.tex',
+    doc: () => view.state.doc,
+    lineH: f.lineH,
+    colW: f.colW,
+    x0: f.x,
+    rows: (node) => boxRows(node, ctx),
+    resize: () => view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told)),
+  });
+  ctx.hard = hard;
 
   const layout = new Plugin<Layout>({
     key: layoutKey,
@@ -901,6 +947,7 @@ export function mountPages(
 
   /** Up and Down across a slice's edge, and End: answered from the layout (spike finding 3). */
   const keyDown = (view: EditorView, event: KeyboardEvent) => {
+    if (reading.reading()) return false;
     if (pressed && !view.composing) catchUp(view);
     pressed = false;
     if (event.altKey || event.ctrlKey || event.metaKey) return false;
@@ -1013,6 +1060,7 @@ export function mountPages(
         layout,
         guard,
         maths.plugin,
+        hard.plugin,
         keymap({
           [VISUAL_SHORTCUTS.undo]: undoKey,
           'Mod-y': redoKey,
@@ -1028,7 +1076,7 @@ export function mountPages(
       ],
     }),
     editable: () => editable,
-    nodeViews: maths.nodeViews,
+    nodeViews: { ...maths.nodeViews, ...hard.nodeViews },
     attributes: () => ({
       class: 'pg-galley',
       role: 'textbox',
@@ -1122,7 +1170,9 @@ export function mountPages(
       undo.removeTrackedOrigin(bridge);
       bridge.destroy();
       view.destroy();
+      reading.destroy();
       maths.destroy();
+      hard.destroy();
       host.remove();
     },
   };
