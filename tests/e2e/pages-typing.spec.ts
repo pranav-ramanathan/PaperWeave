@@ -333,6 +333,11 @@ test(
     // for the wait below; 40 set on 30.
     await openPaper(page, 'Pages typing keys', article(40));
     await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
+    // The keys are timed in the view as it stays: once the paper's own look is in. Its arrival is
+    // not a key: it draws the whole view again (50 to 80 ms in one task on CI, then the first
+    // scroll of the new view brings the screen's pages up to date), and it came 20 to 30 s after
+    // the import, inside the second pass's window (#444 has the traces).
+    await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 120_000 });
     const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
     await observeKeys(page);
     const rows: Record<string, Awaited<ReturnType<typeof typeTimed>>> = {};
