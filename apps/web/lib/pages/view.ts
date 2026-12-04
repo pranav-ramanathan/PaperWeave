@@ -147,7 +147,13 @@ type Fonts = {
   of(tag: string, marks: readonly string[]): FontKey;
   /** Inline and block atoms (their LaTeX, until P25 and P22 draw them). */
   atom: FontKey;
+  /** Every family named in those fonts, as `familyName` writes it: a face that loads in one of
+   * them can change a width the layout measured. */
+  families: ReadonlySet<string>;
 };
+
+/** A font family's name, compared without quotes or case. */
+const familyName = (name: string) => name.trim().replace(/^["']|["']$/g, '').toLowerCase();
 
 type Ctx = {
   f: Frame;
@@ -155,6 +161,8 @@ type Ctx = {
   fonts: Fonts;
   /** Changes when the fonts do: every cached line is then stale. */
   version: number;
+  /** Changes when the formulas' faces (KaTeX's) arrive: their sizes are then stale. */
+  mathsVersion: number;
   /** Lines of each text block, kept for as long as the node is. */
   texts: WeakMap<PMNode, Cached>;
   /** Paginator blocks, kept for as long as their node is (the paginator knows them by identity). */
@@ -239,9 +247,13 @@ function readFonts(root: HTMLElement): Fonts {
   }
   const atom = fontOfStyle(read('.pw-atom'));
   probe.remove();
+  const families = new Set<string>();
+  for (const list of [...[...bases.values()].map((b) => b.fontFamily), mono, atom])
+    for (const name of list.split(',')) families.add(familyName(name));
   const cache = new Map<string, FontKey>();
   return {
     atom,
+    families,
     of(tag, marks) {
       const key = `${tag}|${marks.join(',')}`;
       let font = cache.get(key);
@@ -725,6 +737,7 @@ export function mountPages(
     measure: canvasMeasure(),
     fonts: readFonts(root),
     version: 0,
+    mathsVersion: 0,
     texts: new WeakMap(),
     units: new WeakMap(),
     ids: new WeakMap(),
@@ -770,7 +783,8 @@ export function mountPages(
     source: (text) => ctx.measure(text, ctx.fonts.atom),
     lineH: f.lineH,
     colW: f.colW,
-    version: () => ctx.version,
+    // Both only grow: the sum changes when either does.
+    version: () => ctx.version + ctx.mathsVersion,
     resize(pos) {
       // The text block the formula is in is broken again (a display is a box, sized afresh).
       ctx.texts.delete(view.state.doc.resolve(pos).parent);
@@ -907,10 +921,26 @@ export function mountPages(
             view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told));
         }, 60);
       };
-      // A face that arrives after the first layout changes every width.
-      const fontsChanged = () => {
-        if (!view.isDestroyed)
-          view.dispatch(view.state.tr.setMeta(layoutKey, { remeasure: true } satisfies Told));
+      // A face that arrives after the first layout changes the widths drawn in it: every width,
+      // if it is a face of the galley's text. KaTeX's faces change only the formulas: those and
+      // the blocks they are in are measured again. Any other (pdf.js's, for the pictures of hard
+      // blocks) changes nothing measured here, and is not a reason to lay the paper out again.
+      const fontsChanged = (event: Event) => {
+        if (view.isDestroyed) return;
+        const loaded = (event as FontFaceSetLoadEvent).fontfaces;
+        const names = loaded?.map((face) => familyName(face.family));
+        if (!names || names.some((name) => ctx.fonts.families.has(name)))
+          return view.dispatch(view.state.tr.setMeta(layoutKey, { remeasure: true } satisfies Told));
+        if (!names.some((name) => name.startsWith('katex_'))) return;
+        ctx.mathsVersion++;
+        view.state.doc.descendants((node) => {
+          if (!node.isTextblock) return true;
+          let maths = false;
+          node.forEach((child) => void (maths ||= child.type.name === 'math_inline'));
+          if (maths) ctx.texts.delete(node);
+          return false;
+        });
+        view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told));
       };
       // The other line breaker, switched on here or anywhere else in this browser.
       const offPolicy = onBreakPolicy((policy) => {
