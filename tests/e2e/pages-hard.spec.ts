@@ -62,7 +62,10 @@ const MAIN = [
   '',
 ].join('\n');
 
-/** The raw blocks that are the paper's setup, not hard blocks: the preamble and the end. */
+/**
+ * The raw blocks that are the paper's setup, not hard blocks: the preamble and the end. TeX prints
+ * nothing for them: they are in the document, and take no room and show no text on the page.
+ */
 const PLAIN = ['\\documentclass', '\\end{document}'];
 
 /** The whole text of the file open on a page, from the source editor bound to it (under Pages too). */
@@ -145,10 +148,13 @@ test('TikZ, an algorithm and an unknown environment: picture, Enter opens, edit,
   await expect(page.locator(HARD).first()).toContainText('\\draw[thick]');
   await expect(page.locator(HARD).first()).toContainText('Appears after the next build');
   await expect(page.locator(`${GALLEY} .pw-atom`)).toHaveCount(PLAIN.length);
-  // The grey atoms that are left are the paper's setup, and nothing else.
+  // The atoms that are left are the paper's setup, and nothing else: no text, and no room.
+  expect(await page.locator(`${GALLEY} .pw-atom`).allTextContents()).toEqual(PLAIN.map(() => ''));
   expect(
-    (await page.locator(`${GALLEY} .pw-atom`).allTextContents()).map((t) => t.trim().slice(0, 14)),
-  ).toEqual(PLAIN.map((t) => t.slice(0, 14)));
+    await page
+      .locator(`${GALLEY} .pw-atom`)
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)),
+  ).toEqual(PLAIN.map(() => 0));
   expect(await wrong(page)).toEqual([]);
 
   // Built: a picture each, at the size the build gave it.
