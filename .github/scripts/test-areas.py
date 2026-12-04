@@ -1,17 +1,26 @@
 """What a pull request runs, from the files it changes and .github/test-areas.yml.
 
-    git diff --name-only <base> HEAD | python3 .github/scripts/test-areas.py .github/test-areas.yml
+    python3 .github/scripts/test-areas.py .github/test-areas.yml <base commit>
 
-Run from the repository's root. Prints key=value lines for $GITHUB_OUTPUT:
+Run from the repository's root, with the base commit and HEAD fetched. Prints key=value lines for
+$GITHUB_OUTPUT:
+  full     true when everything is to run (also when what changed cannot be told)
   e2e      all | none | the spec files to run, space-separated
   sandbox  all | none | the sandbox test files to run, space-separated
-  why      (several lines) each changed file and the rule that decided it
+  why      (several lines) each changed file and the rule that decided it, or why everything runs
+
+Whatever goes wrong (no merge base in a shallow clone, a git error, a map that cannot be read), the
+answer is everything, never nothing, and `why` says what went wrong.
 """
 import os
 import re
+import subprocess
 import sys
 
-import yaml
+try:
+    import yaml
+except ImportError:  # answer() then says so, and everything runs
+    yaml = None
 
 
 def glob_re(glob: str) -> re.Pattern:
@@ -81,12 +90,26 @@ def repo_files(top: str) -> list[str]:
     return sorted(out)
 
 
+def changed_files(base: str) -> list[str]:
+    """The files that differ between the merge base of `base` and HEAD, and HEAD."""
+    git = lambda *a: subprocess.run(['git', *a], check=True, capture_output=True, text=True).stdout
+    since = git('merge-base', base, 'HEAD').strip()
+    return [f for f in git('diff', '--name-only', since, 'HEAD').splitlines() if f]
+
+
+def answer(map_path: str, base: str) -> list[str]:
+    """The lines for $GITHUB_OUTPUT."""
+    try:
+        spec = yaml.safe_load(open(map_path))
+        files = changed_files(base)
+        e2e, sandbox, why = decide(spec, files)
+        full = 'false'
+    except Exception as err:  # noqa: BLE001: any failure means test everything
+        what = getattr(err, 'stderr', '') or str(err)
+        e2e, sandbox, full = 'all', 'all', 'true'
+        why = [f'could not tell what changed, so everything: {type(err).__name__}: {what}'.strip()]
+    return [f'full={full}', f'e2e={e2e}', f'sandbox={sandbox}', 'why<<WHY', *why, 'WHY']
+
+
 if __name__ == '__main__':
-    spec = yaml.safe_load(open(sys.argv[1]))
-    files = [l.strip() for l in sys.stdin if l.strip()]
-    e2e, sandbox, why = decide(spec, files)
-    print(f'e2e={e2e}')
-    print(f'sandbox={sandbox}')
-    print('why<<WHY')
-    print('\n'.join(why))
-    print('WHY')
+    print('\n'.join(answer(sys.argv[1], sys.argv[2])))

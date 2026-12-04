@@ -33,6 +33,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      # The selector of what a pull request runs (.github/scripts/test-areas.py), and that it runs
+      # everything whenever it cannot tell.
+      - run: |
+          python3 -c 'import yaml' 2>/dev/null || pip install --quiet pyyaml
+          python3 -m unittest discover -s .github/scripts -p 'test_*.py'
       # Unit tests: on a pull request, those that import what it changes (vitest follows the
       # imports; vitest.config.ts names the files that run them all); otherwise all of them.
       - id: changes
