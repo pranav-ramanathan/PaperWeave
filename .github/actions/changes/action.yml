@@ -34,10 +34,19 @@ runs:
         }
         if [ "$EVENT" != pull_request ]; then everything "$EVENT"; exit 0; fi
         if [ "$FULL_LABEL" = true ]; then everything "the label ci:full"; exit 0; fi
-        git fetch --no-tags --depth=1 origin "$BASE"
-        python3 -c 'import yaml' 2>/dev/null || pip install --quiet pyyaml
-        out=$(git diff --name-only "$BASE" HEAD | python3 -I .github/scripts/test-areas.py .github/test-areas.yml)
-        { echo "full=false"; echo "base=$BASE"; echo "$out"; } >> "$GITHUB_OUTPUT"
+        # The base and this run's commit with enough history for their merge base, which the
+        # selector and `vitest --changed` both need. A shallow fetch that falls short is not an
+        # error here: the selector then cannot find the merge base, and says everything runs.
+        git fetch --no-tags --depth=50 origin "$BASE" "+$GITHUB_SHA" || echo "fetch failed; the selector will run everything"
+        git merge-base "$BASE" HEAD >/dev/null 2>&1 || git fetch --no-tags --unshallow origin || true
+        python3 -c 'import yaml' 2>/dev/null || pip install --quiet pyyaml || true
+        out=$(python3 -I .github/scripts/test-areas.py .github/test-areas.yml "$BASE") || true
+        echo "$out"
+        case "$out" in
+          *full=*) ;;
+          *) everything "the selector gave no answer"; exit 0 ;;
+        esac
+        { echo "base=$BASE"; echo "$out"; } >> "$GITHUB_OUTPUT"
         {
           echo "### Tests for what this pull request changes"
           echo "$out" | sed -n 's/^e2e=/- browser: /p; s/^sandbox=/- sandbox: /p'
