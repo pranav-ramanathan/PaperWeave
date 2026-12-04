@@ -196,11 +196,16 @@ const placesOn = (page: Page, index: number) =>
 
 /** The pairs of lines, one at a column's foot and the next at the next column's head. */
 async function columnEnds(page: Page) {
-  const { lines } = await measure(page);
-  const out: number[] = [];
-  for (let i = 0; i + 1 < lines.length; i++)
-    if (lines[i].sheet >= 0 && lines[i + 1].sheet === lines[i].sheet + 1) out.push(i);
-  return out;
+  const find = async () => {
+    const { lines } = await measure(page);
+    const out: number[] = [];
+    for (let i = 0; i + 1 < lines.length; i++)
+      if (lines[i].sheet >= 0 && lines[i + 1].sheet === lines[i].sheet + 1) out.push(i);
+    return { out, lines: lines.length, off: lines.filter((l) => l.sheet < 0).length };
+  };
+  // The view lays the paper out again once its faces have loaded.
+  await expect.poll(async () => (await find()).out.length, { timeout: 10_000 }).toBe(2);
+  return (await find()).out;
 }
 
 /** The line a point of the window is on, by its box. */
