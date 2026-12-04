@@ -224,7 +224,8 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     const changes = new Map<T, Pin | undefined>();
     let held = false;
     if (m) {
-      const carried = carry<T>(m.blocks, host.here(), host.path());
+      const blocks = host.here();
+      const carried = carry<T>(m.blocks, blocks, host.path());
       const caret = host.caret();
       const holding =
         caret !== null && (host.busy() || deps.now() - host.lastKey() < HOLD_MS) ? caret : null;
@@ -232,8 +233,7 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
       for (const c of carried) want.set(c.node, c.ends);
       // Blocks pinned before that this map does not pin are let go (they are live again), all
       // but the one held back, which keeps what it has.
-      for (const here of host.here()) {
-        const node = here.node;
+      for (const { node } of blocks) {
         const had = host.pins.get(node);
         const ends = want.get(node);
         if (node === holding) {
