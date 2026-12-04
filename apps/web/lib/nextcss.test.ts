@@ -108,9 +108,33 @@ test('only the editor is held to one screen: no rule makes every page in the new
     if (fixed) screenHigh.push(...(rule.selectors ?? []).map((s) => s.replace(SCOPE, '')));
   });
   // Not vacuous: the editor's one-screen layout is in it.
-  expect(screenHigh).toContain(':has(.workspace)');
+  expect(screenHigh).toContain('.editor');
   // The scope alone is every page's <main>.
   expect(screenHigh).not.toContain('');
+});
+
+test('no rule on what holds the editors looks through it for what is in it', async () => {
+  // An element's `:has()` with a descendant in it is matched again, through all of the element, at
+  // every change to the DOM under it. Under the page's <main> and the text's pane, that is every
+  // key typed, and they hold the page, the hidden visual editor and the source: in Pages,
+  // `:root:has(.workspace)` and the panes' `:has(.build)` were 2 to 3 ms of each key's styles.
+  // A `:has()` of a child (`> x`) looks at the children only.
+  const file = join(APP, 'next.css');
+  const out = await (await pipeline())(readFileSync(file, 'utf8'), file);
+  // The rules on the scope element itself (no combinator after it), and on the panes.
+  const holders: string[] = [];
+  out.root.walkRules((rule) => {
+    for (const s of rule.selectors ?? []) {
+      const own = s.replace(SCOPE, '');
+      if (!/^\s/.test(own) || /\.panes\b|\[data-panel\]|#pane-/.test(own)) holders.push(own.trim());
+    }
+  });
+  // Not vacuous: the editor's one-screen rule and the rules that hide the PDF pane in Pages and
+  // widen the text's are among them.
+  expect(holders).toContain('.editor');
+  expect(holders).toContain(".panes[data-view='pages'] > #pane-pdf");
+  expect(holders).toContain(".panes[data-view='pages'] > #pane-text");
+  expect(holders.filter((s) => /:has\((?!\s*>)/.test(s))).toEqual([]);
 });
 
 test('functional.css, spike.css and katex come through the same pipeline untouched', async () => {

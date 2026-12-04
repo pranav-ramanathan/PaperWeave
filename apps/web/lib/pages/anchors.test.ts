@@ -4,7 +4,16 @@ import { type Block, paginateSettled } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { EditorState } from '@tiptap/pm/state';
 import { expect, test } from 'vitest';
-import { anchorOf, pxOf, type Settled, settledOf, shiftOf, sliceOf } from './anchors';
+import {
+  anchorOf,
+  NO_TEXT,
+  pxOf,
+  type Settled,
+  settledFor,
+  settledOf,
+  shiftOf,
+  sliceOf,
+} from './anchors';
 import type { Pin } from './settle';
 import { ARTICLE, type Frame, q } from './sheets';
 import { target } from './slices';
@@ -185,4 +194,51 @@ test('a list item the build could not prove goes under the item before it; its l
   expect(settledOf(list, first, { pins, built: new WeakSet([a, b]) }, set)).toEqual({
     changed: false,
   });
+});
+
+test('settledFor: the same answer object while what it reads is the same, a new one when not', () => {
+  const f = ARTICLE;
+  const set = { f, text: true, baseline: 14, inset: 0 };
+  const doc = schema.nodes.doc!.create(null, ['One.', 'Two.'].map(para));
+  const [a, b] = [doc.child(0), doc.child(1)];
+  const pins = new WeakMap<PMNode, Pin>();
+  const built = new WeakSet<PMNode>();
+  const pinOf = (y: number): Pin => ({
+    build: 'b1',
+    ends: [],
+    lines: [{ page: 1, x: 125.75, y, width: 358.7 }],
+  });
+  pins.set(a, pinOf(160));
+  pins.set(b, pinOf(173.5));
+  built.add(a);
+  built.add(b);
+  const memo = new WeakMap();
+  const lines = [{}];
+  const state = { pins, built };
+  const first = settledFor(memo, a, [{ node: a, lines, pinned: true }], state, set);
+  expect(first).toEqual(settledOf(a, [{ node: a, lines, pinned: true }], state, set));
+  // Laid out again with nothing changed (another block's key): the same object, its rows'
+  // places the same arrays.
+  expect(settledFor(memo, a, [{ node: a, lines, pinned: true }], state, { ...set })).toBe(first);
+  // Each thing it reads, changed, gives a new answer, settledOf's own.
+  const again = (parts: { node: PMNode; lines: unknown[]; pinned: boolean }[], s = set) => {
+    const got = settledFor(memo, a, parts, state, s);
+    expect(got).not.toBe(first);
+    expect(got).toEqual(settledOf(a, parts, state, s));
+    // Back as it was, for the next.
+    settledFor(memo, a, [{ node: a, lines, pinned: true }], state, set);
+  };
+  again([{ node: a, lines: [{}], pinned: true }]);
+  again([{ node: a, lines, pinned: false }]);
+  again([{ node: a, lines, pinned: true }], { ...set, baseline: 15 });
+  pins.set(a, pinOf(162));
+  const moved = settledFor(memo, a, [{ node: a, lines, pinned: true }], state, set);
+  expect(moved).not.toBe(first);
+  expect(moved.at![0]!.top).not.toBe(first.at![0]!.top);
+  // A box is settled by whether the build saw it.
+  const box = schema.nodes.doc!.create(null, [para('Box.')]).child(0);
+  const unseen = settledFor(memo, box, [], state, NO_TEXT(f));
+  expect(unseen.changed).toBe(true);
+  built.add(box);
+  expect(settledFor(memo, box, [], state, NO_TEXT(f)).changed).toBe(false);
 });

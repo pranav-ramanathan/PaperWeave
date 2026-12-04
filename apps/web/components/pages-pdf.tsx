@@ -1,8 +1,9 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Build } from '@paperweave/server';
+import { onPageSays, pageSaid } from '../lib/pages/honest';
 import PdfView, { usePdfZoom } from '../app/projects/[id]/files/[fileId]/PdfView';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from './ui/dialog';
 
@@ -27,8 +28,17 @@ function ago(iso: string, now: number): string {
     : words.format(-Math.round(minutes / 60), 'hour');
 }
 
-/** What the overlay says, from how the builds stand: the "built at" line and the status. */
-export function pdfSaid(builds: Builds | null, now: number): { built: string; status: string } {
+/**
+ * What the overlay says, from how the builds stand: the "built at" line and the status. Where the
+ * PDF is the text as it is, the status is the page's own against it, as the status chip says it
+ * (`page`, honest.ts): before, it said "Matches the PDF" from the builds alone, over a page that
+ * did not (G1-F7). Without a page's word, it says only that the PDF is up to date.
+ */
+export function pdfSaid(
+  builds: Builds | null,
+  now: number,
+  page: string | null = null,
+): { built: string; status: string } {
   if (!builds) return { built: 'Checking for a PDF…', status: '' };
   const { latest, lastGood } = builds;
   if (!lastGood) {
@@ -49,7 +59,7 @@ export function pdfSaid(builds: Builds | null, now: number): { built: string; st
     latest?.status === 'queued' || lastGood.stale || (!!latest && latest.id !== lastGood.id);
   return {
     built,
-    status: ahead ? 'Your text is ahead of this PDF. Building…' : 'Matches the PDF',
+    status: ahead ? 'Your text is ahead of this PDF. Building…' : page || 'The PDF is up to date.',
   };
 }
 
@@ -88,7 +98,13 @@ export function PagesPdfButton() {
     };
   }, [open, id]);
 
-  const said = pdfSaid(builds, now);
+  // What the page says of itself against the PDF: the overlay says the same (honest.ts).
+  const page = useSyncExternalStore(
+    onPageSays,
+    () => pageSaid()?.words ?? null,
+    () => null,
+  );
+  const said = pdfSaid(builds, now, page);
   const shown = builds?.lastGood ?? null;
   return (
     <Dialog open={open} onOpenChange={setOpen}>

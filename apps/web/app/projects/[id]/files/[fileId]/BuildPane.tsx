@@ -1,12 +1,12 @@
 'use client';
 
 import { nearFile } from '@paperweave/latex';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { PdfToolbar } from '../../../../../components/pdf-toolbar';
 import { autobuild, type Builds } from '../../../../../lib/autobuild';
 import { setMarks } from '../../../../../lib/builds';
 import { buildStatus } from '../../../../../lib/buildstatus';
-import { heardBuilds } from '../../../../../lib/pages/settle';
+import { edited as editedHere, heardBuilds, onPdf } from '../../../../../lib/pdfstate';
 import { type Numbers, setNumbers } from '../../../../../lib/numbers';
 import { onShow, showInEditor } from '../../../../../lib/pdfsync';
 import { onTyping } from '../../../../../lib/typing';
@@ -99,6 +99,14 @@ export default function BuildPane({
   }, [url, canBuild]);
   // After the one above, so also for a pane just made.
   useEffect(() => pane.current?.setAuto(auto), [auto, url, canBuild]);
+  // PDF.js is a large module, evaluated in one task the first time a PDF is shown. That was when
+  // the paper's first build came in, which in Pages is often while the person types: 20 to 40 ms
+  // on a key. It is fetched and evaluated the first time the page is idle instead.
+  useEffect(() => {
+    if (typeof requestIdleCallback !== 'function') return;
+    const id = requestIdleCallback(() => void import('pdfjs-dist').catch(() => {}));
+    return () => cancelIdleCallback(id);
+  }, []);
   const compile = () => void pane.current?.compile();
   const zoom = usePdfZoom();
 
@@ -167,8 +175,16 @@ export default function BuildPane({
     const used = showInEditor({ ...place, word });
     setSaid(`That is line ${used ?? place.line} of ${place.path}.${place.moved ? NEAREST : ''}`);
   };
+  // Whether the text changed here since the latest poll could see it: the same answer Pages
+  // reads (lib/pdfstate.ts), so that the two never disagree about the PDF.
+  const edited = useSyncExternalStore(onPdf, editedHere, () => false);
   // What the pane says, in words and as a kind: lib/buildstatus.ts.
-  const { building, state, kind } = buildStatus(builds, Date.now(), paused, auto);
+  const {
+    building,
+    state,
+    kind,
+    pdf: against,
+  } = buildStatus(builds, Date.now(), paused, auto, edited);
   // Mod-s / Mod-Enter in the editor (cm-latex.ts, visual.ts) ask for a build through the bus.
   const busy = useRef(building);
   busy.current = building;
@@ -336,7 +352,7 @@ export default function BuildPane({
         canSyncToSource={!!lastGood}
       />
       <div className="editor-bar">
-        <span role="status" aria-live="polite" data-kind={kind}>
+        <span role="status" aria-live="polite" data-kind={kind} data-pdf={against}>
           {state}
         </span>{' '}
         <span aria-live="polite" className="pdf-older">

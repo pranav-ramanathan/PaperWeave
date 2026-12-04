@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import * as Y from 'yjs';
 import { fixtures, replica, shown, textblocks, visualOp, type Replica } from './harness.ts';
 import { contained, DEFAULT_TRANSPARENT, parse } from '@paperweave/latex';
-import type { Command } from './bridge.ts';
+import { Bridge, type Command, unchangedOf } from './bridge.ts';
 import { fromSrc, toSrc } from './project.ts';
 import { formulaText, needs, pasteable } from './clipboard.ts';
 import { schema } from './schema.ts';
@@ -3923,5 +3923,110 @@ describe('commands that print nothing in the visual view', () => {
       }
     }
     expect(done).toBeGreaterThan(1000);
+  });
+});
+
+describe('where a change to the shared text is (unchangedOf)', () => {
+  /** The deltas of `edit`'s change events on a text that held `start`, with the texts around them. */
+  const changes = (start: string, edit: (t: Y.Text) => void) => {
+    const doc = new Y.Doc();
+    const t = doc.getText('t');
+    t.insert(0, start);
+    const seen: { delta: Y.YTextEvent['delta']; before: string; after: string }[] = [];
+    let before = t.toString();
+    t.observe((e) => {
+      seen.push({ delta: e.delta, before, after: t.toString() });
+      before = t.toString();
+    });
+    edit(t);
+    return seen;
+  };
+  /** What it says is unchanged is: the first `same` and the last `tail` characters are the same. */
+  const holds = (c: { delta: Y.YTextEvent['delta']; before: string; after: string }) => {
+    const u = unchangedOf(c.delta, c.before.length, c.after.length);
+    expect(u).not.toBeNull();
+    expect(c.after.slice(0, u!.same)).toBe(c.before.slice(0, u!.same));
+    expect(c.after.slice(c.after.length - u!.tail)).toBe(c.before.slice(c.before.length - u!.tail));
+    expect(u!.same + u!.tail).toBeLessThanOrEqual(Math.min(c.before.length, c.after.length));
+    return u!;
+  };
+
+  test('a key, a deletion and a replacement say their own place', () => {
+    const text = 'Some words.\n\nMore words here.\n';
+    // One character in from each end of the change (see unchangedOf).
+    const [typed] = changes(text, (t) => t.insert(5, 'x'));
+    expect(holds(typed)).toEqual({ same: 4, tail: text.length - 6 });
+    const [gone] = changes(text, (t) => t.delete(13, 4));
+    expect(holds(gone)).toEqual({ same: 12, tail: text.length - 18 });
+    const [both] = changes(text, (t) =>
+      t.doc!.transact(() => (t.delete(0, 4), t.insert(0, 'Any'))),
+    );
+    expect(holds(both)).toEqual({ same: 0, tail: text.length - 5 });
+  });
+
+  test('several changes in one transaction span from the first to the last', () => {
+    const text = 'abcdefghijklmnopqrstuvwxyz';
+    const [c] = changes(text, (t) =>
+      t.doc!.transact(() => {
+        t.insert(20, 'Z');
+        t.delete(3, 2);
+      }),
+    );
+    expect(holds(c)).toEqual({ same: 2, tail: text.length - 21 });
+  });
+
+  test('a change that cuts an emoji in two: the half before it, made U+FFFD, is not said to be the same', () => {
+    const text = 'ab\u{1F600}cd';
+    // Between the two halves of the emoji: Yjs turns both halves into U+FFFD.
+    const [c] = changes(text, (t) => t.insert(3, 'x'));
+    expect(c.after).not.toBe('ab\u{D83D}x\u{DE00}cd');
+    holds(c);
+    const [d] = changes(text, (t) => t.delete(3, 2));
+    holds(d);
+  });
+
+  test('random edits: what it says unchanged is always so', () => {
+    const r = rng(7);
+    let text = soup(r, 40);
+    for (let i = 0; i < 300; i++)
+      for (const c of changes(text, (t) =>
+        t.doc!.transact(() => {
+          for (let k = 1 + r.int(3); k > 0; k--) {
+            const at = r.int(t.length + 1);
+            if (r.int(2)) t.insert(at, fragment(r));
+            else t.delete(at, Math.min(t.length - at, r.int(6)));
+          }
+        }),
+      )) {
+        holds(c);
+        text = c.after;
+      }
+  });
+
+  test('a delta that is not of a text as long as the model says is not used', () => {
+    const [c] = changes('abcdef', (t) => t.insert(2, 'x'));
+    expect(unchangedOf(c.delta, c.before.length + 1, c.after.length)).toBeNull();
+    expect(unchangedOf([{ retain: 2 }, { insert: { image: 'x' } }], 6, 7)).toBeNull();
+  });
+
+  test('a bridge kept in step by change events has the model a fresh parse gives', () => {
+    const r = rng(11);
+    const doc = new Y.Doc();
+    const t = doc.getText('t');
+    t.insert(0, fixtures['article-basic/main.tex'] ?? soup(r, 80));
+    const bridge = new Bridge(t, schema);
+    for (let i = 0; i < 200; i++) {
+      doc.transact(() => {
+        for (let k = 1 + r.int(2); k > 0; k--) {
+          const at = r.int(t.length + 1);
+          if (r.int(3)) t.insert(at, r.int(2) ? fragment(r) : soup(r, 1));
+          else t.delete(at, Math.min(t.length - at, r.int(8)));
+        }
+      });
+      expect(JSON.stringify(bridge.model.parsed.blocks), `edit ${i}`).toBe(
+        JSON.stringify(parse(t.toString()).blocks),
+      );
+    }
+    bridge.destroy();
   });
 });
