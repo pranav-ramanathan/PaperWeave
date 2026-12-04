@@ -10,6 +10,8 @@
 // - the keys they answer (`keys`), after the view's own and before the editor's keymaps;
 // - sizes for the layout: the height of a block atom, the width of an inline one, by node type,
 //   and a word before each layout (`begin`);
+// - roles for the layout: a block that is not set as its type says (printed nothing, a box of
+//   its own height, text in a style of its own), by node, whatever its type (`role`);
 // - a word once the editor has the file's text (`start`), and after every transaction (`applied`);
 // - whether the galley is shown as it is laid out (`asLaidOut`): the layout's own answers about
 //   places (a press beside the text, the keys that move by lines) are then off;
@@ -62,20 +64,61 @@ export type FeatureEnv = {
   relayout(why: 'rebreak' | 'settle'): void;
 };
 
+/**
+ * How a text block is set where it is not the body's: the font it is measured in (a tag the view
+ * reads from a copy of the galley: see `FONT_PROBES` in view.ts), its line height, how far it is
+ * set in from each side and the indent of its paragraphs. In CSS pixels.
+ */
+export type TextStyle = {
+  tag: string;
+  lineH: number;
+  left: number;
+  right: number;
+  indent: number;
+};
+
+/**
+ * What the layout does with a block that is not as its type says (CORE: this is the one way a
+ * feature changes how a block is laid out, beyond the size of an atom):
+ *
+ * - `unprinted`: TeX prints nothing for it (the preamble, a `\label`, a comment). It takes no row
+ *   and no glue, and does not stand between the blocks around it. It stays in the document.
+ * - `box`: a box of this height, drawn by the feature (the abstract's heading).
+ * - `text`: a paragraph set in a style of its own (the abstract's text).
+ */
+export type BlockRole =
+  { kind: 'unprinted' } | { kind: 'box'; height: number } | { kind: 'text'; style: TextStyle };
+
 /** The sizes a feature gives the layout, by node type: in CSS pixels. */
 export type FeatureLayout = {
   /** Before each layout of the document. */
   begin?(doc: PMNode): void;
+  /**
+   * How a block of the document being laid out is set, when it is not as its type says. The
+   * first feature (in the list's order) that answers is taken. Asked after `begin`.
+   */
+  role?(node: PMNode): BlockRole | undefined;
   /** A block atom's height (a column's at most is taken). */
   blockHeight?: Record<string, (node: PMNode) => number>;
   /** An inline atom's width. */
   inlineWidth?: Record<string, (node: PMNode) => number>;
 };
 
+/** A node view for some of the nodes of a type: undefined for the others. */
+export type SharedNodeView = (
+  ...args: Parameters<NodeViewConstructor>
+) => ReturnType<NodeViewConstructor> | undefined;
+
 /** A feature as mounted in one view: its parts, each optional. */
 export type MountedFeature = {
   plugins?: Plugin[];
   nodeViews?: Record<string, NodeViewConstructor>;
+  /**
+   * Node views for some of the nodes of a type another feature draws the rest of (CORE): the
+   * constructor returns undefined for a node it does not draw, and the next feature in the list,
+   * then the one that owns the type, is asked.
+   */
+  sharedNodeViews?: Record<string, SharedNodeView>;
   layout?: FeatureLayout;
   /**
    * Keys the feature answers, from the layout: `down` takes a key (true: taken); `moves` says
@@ -113,6 +156,7 @@ export type Parts = {
   plugins: Plugin[];
   nodeViews: Record<string, NodeViewConstructor>;
   begin: ((doc: PMNode) => void)[];
+  role: ((node: PMNode) => BlockRole | undefined)[];
   blockHeight: Map<string, (node: PMNode) => number>;
   inlineWidth: Map<string, (node: PMNode) => number>;
   moves: ((event: KeyboardEvent) => boolean)[];
@@ -132,6 +176,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     plugins: [],
     nodeViews: {},
     begin: [],
+    role: [],
     blockHeight: new Map(),
     inlineWidth: new Map(),
     moves: [],
@@ -142,6 +187,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     destroy: [],
   };
   const owner = new Map<string, string>();
+  const shared = new Map<string, SharedNodeView[]>();
   const claim = (what: string, type: string, name: string) => {
     const had = owner.get(`${what}|${type}`);
     if (had) throw new Error(`Pages features ${had} and ${name} both give the ${what} of ${type}`);
@@ -155,7 +201,10 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
       claim('node view', type, name);
       parts.nodeViews[type] = make;
     }
+    for (const [type, make] of Object.entries(m.sharedNodeViews ?? {}))
+      shared.set(type, [...(shared.get(type) ?? []), make]);
     if (m.layout?.begin) parts.begin.push(m.layout.begin);
+    if (m.layout?.role) parts.role.push(m.layout.role);
     for (const [type, size] of Object.entries(m.layout?.blockHeight ?? {})) {
       claim('height', type, name);
       parts.blockHeight.set(type, size);
@@ -171,5 +220,26 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     if (m.asLaidOut) parts.asLaidOut.push(m.asLaidOut);
     if (m.destroy) parts.destroy.push(m.destroy);
   }
+  // A type some features draw only some of: they are asked in the list's order, then the owner.
+  for (const [type, makes] of shared) {
+    const owned = parts.nodeViews[type];
+    parts.nodeViews[type] = (node, view, getPos, deco, inner) => {
+      for (const make of makes) {
+        const nv = make(node, view, getPos, deco, inner);
+        if (nv) return nv;
+      }
+      // The editor's own drawing stands where nobody draws it (a node view that is undefined).
+      return owned?.(node, view, getPos, deco, inner) as ReturnType<NodeViewConstructor>;
+    };
+  }
   return parts;
+}
+
+/** The role of a block: the first feature's answer, or undefined for a block as its type says. */
+export function roleOf(parts: Pick<Parts, 'role'>, node: PMNode): BlockRole | undefined {
+  for (const role of parts.role) {
+    const r = role(node);
+    if (r) return r;
+  }
+  return undefined;
 }
