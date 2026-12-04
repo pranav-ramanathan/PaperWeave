@@ -14,7 +14,7 @@
 //    Blocks whose line ends changed are marked for the style sheet (motion.css, 120 ms, nothing
 //    under reduced motion).
 // 5. Say little: the status line goes from "Building…" to "Matches the PDF". No toast, nothing
-//    read out but the status's own change, focus and the caret never moved.
+//    read out (the line is not a live region), focus and the caret never moved.
 //
 // Settling never changes the text: a pin is layout, kept beside the document, never in a step,
 // the history or Yjs. Where the map cannot be read, or a block cannot be carried for certain,
@@ -176,6 +176,12 @@ export type SettleDeps = {
 
 /** A key this recent holds the caret's block back. */
 export const HOLD_MS = 1000;
+/**
+ * A map is applied in a pause between keys this long, never in a keystroke's frame: pinning a
+ * long paper is a few milliseconds of layout that a key would otherwise wait on (DESIGN 5, "key
+ * press to painted character").
+ */
+export const QUIET_MS = 300;
 /** A map not made yet is asked for again this often… */
 export const RETRY_MS = 250;
 /** …for this long after the build was heard: the worker makes it within 10 s (DESIGN 5). */
@@ -202,6 +208,8 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
   let map: LineMap | null = null;
   /** The build whose map is being asked for. */
   let asking: string | null = null;
+  /** The build whose map is in hand, waiting for a pause in the typing to be applied. */
+  let waiting: string | null = null;
   let askedAt = 0;
   let cancelAsk: (() => void) | null = null;
   let cancelHold: (() => void) | null = null;
@@ -221,6 +229,13 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     if (stopped) return;
     cancelHold?.();
     cancelHold = null;
+    const quiet = deps.now() - host.lastKey();
+    if (quiet < QUIET_MS) {
+      waiting = build;
+      cancelHold = deps.later(() => deps.frame(() => settle(build, m)), QUIET_MS - quiet);
+      return;
+    }
+    waiting = null;
     const changes = new Map<T, Pin | undefined>();
     let held = false;
     if (m) {
@@ -295,7 +310,7 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
       aheadOf = undefined;
     // The newest PDF: its map is asked for once, whatever is building after it.
     const good = lastGood?.status === 'succeeded' && lastGood.hasPdf ? lastGood.id : null;
-    if (good && good !== settled && good !== asking) {
+    if (good && good !== settled && good !== asking && good !== waiting) {
       cancelAsk?.();
       asking = good;
       askedAt = deps.now();

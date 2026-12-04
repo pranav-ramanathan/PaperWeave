@@ -16,6 +16,7 @@ import {
   HOLD_MS,
   MATCHES,
   NOT_BUILT,
+  QUIET_MS,
   type Pin,
   pinnedLines,
   type SettleDeps,
@@ -471,7 +472,10 @@ describe('the settler', () => {
     r.key('Alpha');
     r.answer('b1', 200, MAP);
     heardBuilds(heard(build('b1')));
-    await r.run();
+    // Not in a keystroke's frame: in the first pause between keys.
+    await r.run(QUIET_MS - 50);
+    expect(r.applied).toEqual([]);
+    await r.run(50);
     expect(r.applied).toEqual([{ build: 'b1', pinned: ['Next'], unpinned: [] }]);
     expect(r.pins.has('Alpha')).toBe(false);
     // Still typing (but not changing the text): still held.

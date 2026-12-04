@@ -1053,10 +1053,10 @@ export function mountPages(
   bridge.attach({ getState: () => view.state, dispatch: (tr) => view.dispatch(tr) });
   bridge.sync();
 
-  // The status line: what the page is against the PDF, in words (DESIGN 4.5, step 5).
+  // The status line: what the page is against the PDF, in words (DESIGN 4.5, step 5). Not a live
+  // region: settling says nothing (DESIGN 3.4), and the editor's one status is its save status.
   const status = document.createElement('p');
   status.className = 'pg-status';
-  status.setAttribute('role', 'status');
   root.before(status);
   settling = settler<PMNode>({
     here: () => textBlocks(bridge, view.state.doc),
