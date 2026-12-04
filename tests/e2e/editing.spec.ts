@@ -157,6 +157,71 @@ test('the source view shows invisible characters and Backspace removes one', asy
   await expect(marks.first()).toHaveAttribute('title', 'Invisible character U+202F');
 });
 
+test('the save status is never a moment behind: "Saving" with the edit, "All edits saved." with the server\'s yes', async ({
+  browser,
+}) => {
+  const owner = await person(browser, 'save-status');
+  const page = owner.page;
+  // The status as it reads at two moments: when this tab sends an edit to the server, and when
+  // the server says it holds them all. Read once the tab has done what it does at that moment
+  // (its own handlers, and the drawing they ask for at once), before anything else can run: a
+  // person looking at the page then would see these words.
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { saveStatus: seen });
+    const read = (moment: string) =>
+      seen.push(
+        `${moment}: ${document.querySelector('[aria-label^="Editor for"] [role="status"]')?.textContent}`,
+      );
+    const send = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (data) {
+      const b = data instanceof Uint8Array ? data : null;
+      // The file's name (its length, then it), then 0 for sync and 2 for an update.
+      if (b && b[b[0] + 1] === 0 && b[b[0] + 2] === 2) queueMicrotask(() => read('edit sent'));
+      return send.call(this, data);
+    };
+    const Native = WebSocket;
+    window.WebSocket = class extends Native {
+      constructor(...args: ConstructorParameters<typeof WebSocket>) {
+        super(...args);
+        // After the sync library's own listener, which it adds as soon as it has made the socket.
+        queueMicrotask(() =>
+          this.addEventListener('message', (e) => {
+            if (!(e.data instanceof ArrayBuffer)) return;
+            if (new TextDecoder().decode(e.data).includes('"saved":true')) read('saved');
+          }),
+        );
+      }
+    };
+  });
+  const main = '\\documentclass{article}\n\\begin{document}\nHello world.\n\\end{document}\n';
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Save status ${run}.zip`);
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
+  await page.goto('/sign-in');
+  await signIn(page, owner.email);
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await showSource(page);
+  await expect(status(page)).toHaveText('All edits saved.');
+  await source(page).click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  const seen = () =>
+    page.evaluate(() => (window as unknown as { saveStatus: string[] }).saveStatus);
+  await page.evaluate(() => {
+    (window as unknown as { saveStatus: string[] }).saveStatus.length = 0;
+  });
+
+  await page.keyboard.press('%');
+  await expect.poll(async () => (await seen()).some((s) => s.startsWith('saved: '))).toBe(true);
+  const said = await seen();
+  // Before, the status was set as a transition, drawn when React got round to it: on a busy page
+  // it still said "All edits saved." a second after the key (and CI's tests, typing and then
+  // waiting for "All edits saved.", went on with the edit unsaved).
+  expect(said.find((s) => s.startsWith('edit sent: '))).toBe('edit sent: Saving your edits…');
+  expect(said.find((s) => s.startsWith('saved: '))).toBe('saved: All edits saved.');
+  await expect(status(page)).toHaveText('All edits saved.');
+});
+
 test('a file opens in the view its person last chose', async ({ browser }) => {
   test.setTimeout(180_000);
   const owner = await person(browser, 'view-owner');
