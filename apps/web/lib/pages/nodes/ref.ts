@@ -7,7 +7,7 @@
 // command on Enter (command.ts).
 import type { Numbers } from '../../numbers';
 import type { Printed } from '../printed';
-import type { Kind, Shown } from './command';
+import { type Kind, oneCommand, type Shown } from './command';
 
 const REF = /^\\(\w+)\*?(?:\[[^\]]*\])*\{([^}]*)\}(?:\{([^}]*)\})?/;
 
@@ -52,4 +52,6 @@ export const refKind = (printed: () => Printed, built: () => Numbers): Kind => (
   type: 'ref',
   noun: 'reference',
   shown: (src) => refShown(src, printed(), built()),
+  accepts: oneCommand,
+  one: 'one citation or reference',
 });

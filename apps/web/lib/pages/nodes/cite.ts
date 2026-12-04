@@ -5,7 +5,7 @@
 // other. This file is what a citation shows; command.ts is how it is drawn and opened.
 import { type Bibliography } from '../../bibliography';
 import type { Printed } from '../printed';
-import type { Kind, Shown } from './command';
+import { type Kind, oneCommand, type Shown } from './command';
 
 /** The keys a citation names: the last brace group of the command, split at its commas. */
 export function citeKeys(src: string): string[] {
@@ -39,4 +39,6 @@ export const citeKind = (printed: () => Printed, bib: () => Bibliography): Kind 
   type: 'cite',
   noun: 'citation',
   shown: (src) => citeShown(src, printed(), bib()),
+  accepts: oneCommand,
+  one: 'one citation or reference',
 });
