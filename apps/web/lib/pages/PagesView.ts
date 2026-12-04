@@ -115,7 +115,7 @@ export type PagesPlace = { anchor: number; head: number };
 export type PagesHandle = {
   start: PagesPlace | null;
   read: () => PagesPlace | null;
-  held: () => PagesPlace | 'gone' | null;
+  held: () => PagesPlace | 'gone' | 'new' | null;
   land: (at: PagesPlace | null) => void;
 };
 

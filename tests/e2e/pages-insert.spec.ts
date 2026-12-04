@@ -37,6 +37,8 @@ function prose(seed: number, words: number) {
 /** The words the caret is put after, one paragraph each, all on page 2. */
 const BIRDS = ['Kestrel', 'Heron', 'Plover', 'Wren', 'Osprey', 'Swift', 'Tern', 'Gannet'];
 const MORE = ['Petrel', 'Puffin', 'Raven', 'Egret', 'Finch', 'Linnet', 'Siskin'];
+/** A paragraph that ends in a word of its own. */
+const LAST = 'The list of sites ends at Bunting';
 /** A paragraph that holds `bird` once, in its middle. */
 const about = (bird: string, i: number) =>
   `The record for the ${bird} site shows ${prose(100 + i, 9).toLowerCase()}`;
@@ -57,6 +59,8 @@ const MAIN = [
   '\\label{sec:results}',
   '',
   ...[...BIRDS, ...MORE].flatMap((bird, i) => [about(bird, i), '']),
+  LAST,
+  '',
   ...[7, 8, 9].flatMap((i) => [prose(i, 110), '']),
   '\\bibliographystyle{plain}',
   '\\bibliography{refs}',
@@ -352,6 +356,23 @@ test('the shortcuts the toolbar advertises work on the page, at the caret', asyn
   await open(page, email, 'Pages insert keys');
   let want = await exported(page);
   expect(want).toBe(MAIN);
+
+  // A paragraph just opened with Enter is not in the file until something is typed in it: an
+  // insert there is refused, and said, not put somewhere near. Once typed in, it goes in.
+  await clickAfterWord(page, 'Bunting');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+Shift+E');
+  await expect(said(page)).toHaveText(
+    'The new paragraph is not in the paper until something is typed in it. Type in it first, then try again.',
+  );
+  await expect(page.getByRole('dialog', { name: 'Insert an equation' })).toBeHidden();
+  await page.keyboard.type('Fresh words ');
+  await page.keyboard.press('Control+Shift+E');
+  await insertEquation(page, 'keyboard', 'y');
+  await typeOn(page, ' end.');
+  expect(want.split(LAST).length).toBe(2);
+  want = want.replace(LAST, `${LAST}\n\nFresh words $y$ end.`);
+  await savedAs(page, want);
 
   // Mod+F: the find bar, with the keyboard in it.
   await clickAfterWord(page, 'Puffin');

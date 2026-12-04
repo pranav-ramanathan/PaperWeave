@@ -584,7 +584,8 @@ export default function FileEditor(props: {
    * (G1-F6). Its own caret is not the person's: it stood where the file's text arrived (the
    * start of the abstract), and every insert went there. So it is first put where Pages' caret
    * is, or was when the keyboard left the text for the toolbar. False, and why said, where there
-   * is no such place: none chosen yet, or the text it stood by deleted since (not guessed at).
+   * is no such place: none chosen yet, the text it stood by deleted since, or an empty paragraph
+   * just opened with Enter, which the file does not have yet (none is guessed at).
    */
   const aim = (): boolean => {
     if (!inPages()) return true;
@@ -593,6 +594,12 @@ export default function FileEditor(props: {
     if (held === 'gone') {
       setNote(
         'The text where the caret was has changed since. Nothing was changed: put the caret where it should go, then try again.',
+      );
+      return false;
+    }
+    if (held === 'new') {
+      setNote(
+        'The new paragraph is not in the paper until something is typed in it. Type in it first, then try again.',
       );
       return false;
     }

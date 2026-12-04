@@ -979,9 +979,10 @@ export type Mounted = {
   /**
    * Where the toolbar's tools act (tools.ts, G1-F6): the selection as it is while the text has
    * the keyboard, or else as it was when the keyboard left it, followed through the edits since.
-   * 'gone' if the text it stood by has been deleted since; null if no place was ever chosen.
+   * 'gone' if the text it stood by has been deleted since; 'new' in a paragraph just opened with
+   * Enter and empty, which is not in the file yet; null if no place was ever chosen.
    */
-  held(): { anchor: number; head: number } | 'gone' | null;
+  held(): { anchor: number; head: number } | 'gone' | 'new' | null;
   destroy(): void;
 };
 
@@ -1472,13 +1473,28 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     return { anchor, head };
   };
   /**
+   * The caret is in a paragraph just opened with Enter, which is not in the file until something
+   * is typed in it (the bridge's phantom): its place in the file is the start of the next block.
+   */
+  const inNew = () => {
+    const { selection } = view.state;
+    const phantom = bridge.model.phantom;
+    return !!phantom && selection.$head.depth === 1 && selection.$head.index(0) === phantom.index;
+  };
+  /** Where the toolbar's tools act, now (`held`). */
+  const heldNow = () => (inNew() ? 'new' : placeNow());
+  /**
    * Where the keyboard left the text from, kept as it went (tools.ts): the toolbar's tools act
    * there. Not when it goes into a field of the text's own (a formula's LaTeX, opened in place).
    */
-  let left: Held | null = null;
+  let left: Held | 'new' | null = null;
+  const keep = () => {
+    const at = heldNow();
+    left = at === 'new' ? at : hold(source.ytext, at);
+  };
   const leave = (e: FocusEvent) => {
     if (e.relatedTarget instanceof Node && root.contains(e.relatedTarget)) return;
-    left = hold(source.ytext, placeNow());
+    keep();
   };
   root.addEventListener('focusout', leave);
 
@@ -1500,11 +1516,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       view.dispatch(scroll ? tr.scrollIntoView() : tr);
       // Put there without the keyboard (the view drawn again while the toolbar has it): that is
       // where the keyboard left the text.
-      if (!view.hasFocus()) left = hold(source.ytext, placeNow());
+      if (!view.hasFocus()) keep();
     },
     held() {
-      if (view.hasFocus()) return placeNow();
-      return left && whereHeld(source.ytext, left);
+      if (view.hasFocus()) return heldNow();
+      return left === 'new' ? left : left && whereHeld(source.ytext, left);
     },
     destroy() {
       root.removeEventListener('focusout', leave);
