@@ -1289,6 +1289,20 @@ function eachFile(from: string, each: (rel: string, size: number) => void, rel =
 const bibRan = (output: string) =>
   /^Latexmk: applying rule '(?:bibtex|biber)|^PaperWeave: no /m.test(output);
 
+/**
+ * latexmk's file times to the nanosecond. latexmk reads a file's time with Perl's stat, to the
+ * whole second, and does not read a file again while its time and size are what it saw last. A
+ * TeX run that rewrites a file in the same second as the run before it, to the same size but with
+ * other content, is then missed, and latexmk stops one pass early: biblatex's .run.xml going from
+ * active="1" to active="0", or a .aux whose reference changed from 1 to 2, the PDF then showing
+ * the reference before. Whether two runs end in the same second is chance, so the number of
+ * passes, and with a .aux what the PDF says, changed from one build of a paper to the next. These
+ * two replace latexmk's own stat helpers (the only places it reads a file's time) with
+ * Time::HiRes's, which latexmk already loads: a file rewritten by a later run always has a later
+ * time, so latexmk reads it again and sees what changed.
+ */
+export const LATEXMK_HIRES = String.raw`{no warnings q(redefine);*get_mtime=sub{(Time::HiRes::stat($_[0]))[9]||0};*get_time_size=sub{my @s=Time::HiRes::stat($_[0]);@s?($s[9],$s[7]):(0,-1)};}`;
+
 export type Compiler = 'pdflatex' | 'xelatex' | 'lualatex';
 const ENGINE: Record<Compiler, string> = {
   pdflatex: '-pdf',
@@ -1352,6 +1366,8 @@ export async function compile(
           ...['-bibtex-cond', '-interaction=nonstopmode'],
           // Our own rules for glossaries and nomenclature: -norc leaves latexmk with none.
           ...['-e', LATEXMK_RULES],
+          // File times to the nanosecond, so a pass is never missed (LATEXMK_HIRES).
+          ...['-e', LATEXMK_HIRES],
           ...(pre ? preludeArgs(compiler) : []),
           // "./": a name that begins with "-" is a path, not an option.
           ...['-file-line-error', '-synctex=1', `./${dashed ? name : root}`],
