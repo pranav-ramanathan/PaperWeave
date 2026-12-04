@@ -17,7 +17,7 @@ import {
   showSource,
   signIn,
   typingSaved,
-  importPaper,
+  importPaperByDialog,
   toOverview,
   joinPaper,
 } from './helpers';
@@ -51,7 +51,7 @@ test('import a ZIP, read the report, and download the same bytes', async ({ brow
 
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await importPaper(owner.page, zip);
+  await importPaperByDialog(owner.page, zip);
   // A paper of one archive opens in its editor; this test starts on its overview.
   await toOverview(owner.page);
 
@@ -115,7 +115,7 @@ test('a long list of left-out files is cut to 200 rows, the picture first, with 
   );
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await importPaper(owner.page, zip);
+  await importPaperByDialog(owner.page, zip);
   // A paper of one archive opens in its editor; this test starts on its overview.
   await toOverview(owner.page);
   await expect(owner.page.getByRole('heading', { name })).toBeVisible();
@@ -141,7 +141,7 @@ test('a ZIP that is not a LaTeX project is refused and creates nothing', async (
     ['empty.zip', 'No file here has \\begin{document}'],
     ['fake.zip', 'not a readable ZIP file'],
   ]) {
-    await importPaper(visitor.page, join(dir, file));
+    await importPaperByDialog(visitor.page, join(dir, file));
     await expect(visitor.page.locator('main [role=alert]')).toContainText(why);
   }
   await expect(visitor.page.getByRole('heading', { name: 'Start your first paper' })).toBeVisible();
@@ -181,7 +181,7 @@ test('a root in a folder with its figures and bibliography beside it imports who
   );
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await importPaper(owner.page, zip);
+  await importPaperByDialog(owner.page, zip);
   // A paper of one archive opens in its editor; this test starts on its overview.
   await toOverview(owner.page);
 
@@ -227,7 +227,7 @@ test('a picture named in the wrong letter case is pointed out in the report and 
   );
   await page.goto('/sign-in');
   await signIn(page, owner.email);
-  await importPaper(page, zip);
+  await importPaperByDialog(page, zip);
   // A paper of one archive opens in its editor; this test starts on its overview.
   await toOverview(page);
   await expect(page.getByRole('heading', { name })).toBeVisible();
@@ -287,7 +287,7 @@ test('a paper with a percent-encoded address imports whole, takes typing after i
   writeFileSync(zip, await writeZip(files));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await importPaper(owner.page, zip);
+  await importPaperByDialog(owner.page, zip);
   // A paper of one archive opens in its editor; this test starts on its overview.
   await toOverview(owner.page);
   await expect(owner.page.getByText('Root file: main.tex. Compiler: pdflatex.')).toBeVisible();
@@ -354,7 +354,7 @@ test('an Elsevier paper imports with its abstract editable, shows the edit to a 
   writeFileSync(zip, await writeZip(files));
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await importPaper(owner.page, zip);
+  await importPaperByDialog(owner.page, zip);
   // A paper of one archive opens in its editor; this test starts on its overview.
   await toOverview(owner.page);
   await expect(owner.page.getByText('Root file: main.tex. Compiler: pdflatex.')).toBeVisible();
@@ -428,7 +428,7 @@ test('a paper whose \\documentclass is in an \\input-ed file imports and builds'
   );
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await importPaper(owner.page, zip);
+  await importPaperByDialog(owner.page, zip);
   // A paper of one archive opens in its editor; this test starts on its overview.
   await toOverview(owner.page);
   await expect(owner.page.getByRole('heading', { name })).toBeVisible();
@@ -452,7 +452,7 @@ test('a .tar.gz of a paper imports through the page and comes back byte for byte
 
   await owner.page.goto('/sign-in');
   await signIn(owner.page, owner.email);
-  await importPaper(owner.page, archive);
+  await importPaperByDialog(owner.page, archive);
   // A paper of one archive opens in its editor; this test starts on its overview.
   await toOverview(owner.page);
 
@@ -503,7 +503,7 @@ test('a damaged .tar.gz is refused on the projects page and makes no paper', asy
     ['flipped.tar.gz', 'This archive cannot be imported: a header in it has a bad checksum.'],
     ['cut.tar.gz', 'This archive cannot be imported: '],
   ]) {
-    await importPaper(visitor.page, join(dir, file));
+    await importPaperByDialog(visitor.page, join(dir, file));
     await expect(visitor.page).toHaveURL(/\/projects\?error=/);
     await expect(visitor.page.locator('main [role=alert]')).toContainText(why);
   }

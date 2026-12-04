@@ -9,6 +9,7 @@ import { cites } from './features/cites';
 import { hard } from './features/hard';
 import { keys } from './features/keys';
 import { maths } from './features/maths';
+import { pageOne } from './features/pageone';
 import { reading } from './features/reading';
 import { settle } from './features/settle';
 import { styles } from './features/styles';
@@ -23,6 +24,8 @@ export const FEATURES: readonly PagesFeature[] = [
   maths,
   hard,
   cites,
+  // -- Page one: what is not printed, and the abstract. New ones at the end of this group.
+  pageOne,
   // -- Against the build: what the PDF says of the page. New ones at the end of this group.
   settle,
 ];

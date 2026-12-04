@@ -3,12 +3,16 @@
 // (/projects/[id]/overview), the page that used to be at the paper's address, with its files,
 // people and invitation form, where these specs begin.
 import { expect, type Page } from '@playwright/test';
-import { importPaper, toOverview } from './helpers';
+import { importPaper, importPaperByDialog, type Archive, toOverview } from './helpers';
 
 /** Import a ZIP (or tar) of a LaTeX project, as one paper, and open its overview. */
-export async function importZip(page: Page, zip: string) {
+export async function importZip(
+  page: Page,
+  zip: string,
+  how: (page: Page, archive: Archive) => Promise<void> = importPaper,
+) {
   if (new URL(page.url()).pathname !== '/projects') await page.goto('/projects');
-  await importPaper(page, zip);
+  await how(page, zip);
   // Where the import lands: the paper's address redirects on to its editor (or its overview). The
   // overview is opened once that has finished, or the redirect would cut the visit short.
   await page.waitForURL(/\/projects\/[0-9a-f-]{36}\/(files\/[0-9a-f-]{36}|overview)/, {
@@ -18,6 +22,10 @@ export async function importZip(page: Page, zip: string) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   return page.url();
 }
+
+/** The same, through the dialog on the papers page: for the tests of importing. */
+export const importZipByDialog = (page: Page, zip: string) =>
+  importZip(page, zip, importPaperByDialog);
 
 /**
  * Turn compiling on every edit on or off. It is a checkbox item in the "Compile options" menu of

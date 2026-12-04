@@ -40,7 +40,8 @@ function prose(seed: number, words: number) {
 /** A one-file `article` paper of about `pages` pages, with marker words where tests edit. */
 function article(pages: number) {
   const parts = ['\\documentclass[11pt]{article}', '\\begin{document}', ''];
-  const paras = Math.round(pages * 3.6);
+  // Two more than the pages hold: what TeX prints nothing for takes no room on the page.
+  const paras = Math.round(pages * 3.6) + 2;
   for (let i = 0; i < paras; i++) {
     if (i % 4 === 0) parts.push(`\\section{Part ${i / 4 + 1}}`, '');
     let text = prose(i + 1, 70 + (i % 5) * 9);
