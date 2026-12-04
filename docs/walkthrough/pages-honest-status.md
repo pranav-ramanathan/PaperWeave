@@ -7,15 +7,15 @@ the page's messages accessible and on screen.
 
 ## Why each lie happened
 
-| What the personas saw | Cause |
-| --- | --- |
-| "Matches the PDF" over overlapping blocks, raw `\begin{lemma}` markers, clipped abstract, old `\E`, `--` for – | `statusOf` (settle.ts) looked only at the builds: latest build succeeded, not stale, page settled on it. It never looked at the page. |
-| "Your text is ahead of the PDF." after a reload with no edit, while Source said "up to date" | The settle feature called `changed()` on every transaction that changed the editor's document. After a reload the file's text arrives over the socket after Pages has mounted: that arrival was taken for an edit, and "ahead" stayed until a newer build, which never came because nothing had changed. Source read only the server's `stale`, so the two disagreed. |
-| "ahead" after an edit the page refused (typing on a table) | The same: a transaction that changed the editor's document (the refused edit is drawn back) counted as an edit, though the shared text never changed. |
-| The chip not read out | It was a `<p>` with no role; the comment said on purpose ("settling says nothing"). |
-| The refusal in a toolbar line scrolled off screen | Pages' `say` was FileEditor's `setNote`, which writes into the toolbar. |
-| "Appears after the next build" under a theorem marker after a successful build | The hard block's label only knew "no picture yet". A build that read the text as it is and drew no picture of it will not draw one next time either. |
-| The PDF overlay said "Matches the PDF" | `pdfSaid` worked it out from the builds alone, like `statusOf`. |
+| What the personas saw                                                                                          | Cause                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Matches the PDF" over overlapping blocks, raw `\begin{lemma}` markers, clipped abstract, old `\E`, `--` for – | `statusOf` (settle.ts) looked only at the builds: latest build succeeded, not stale, page settled on it. It never looked at the page.                                                                                                                                                                                                                                 |
+| "Your text is ahead of the PDF." after a reload with no edit, while Source said "up to date"                   | The settle feature called `changed()` on every transaction that changed the editor's document. After a reload the file's text arrives over the socket after Pages has mounted: that arrival was taken for an edit, and "ahead" stayed until a newer build, which never came because nothing had changed. Source read only the server's `stale`, so the two disagreed. |
+| "ahead" after an edit the page refused (typing on a table)                                                     | The same: a transaction that changed the editor's document (the refused edit is drawn back) counted as an edit, though the shared text never changed.                                                                                                                                                                                                                 |
+| The chip not read out                                                                                          | It was a `<p>` with no role; the comment said on purpose ("settling says nothing").                                                                                                                                                                                                                                                                                   |
+| The refusal in a toolbar line scrolled off screen                                                              | Pages' `say` was FileEditor's `setNote`, which writes into the toolbar.                                                                                                                                                                                                                                                                                               |
+| "Appears after the next build" under a theorem marker after a successful build                                 | The hard block's label only knew "no picture yet". A build that read the text as it is and drew no picture of it will not draw one next time either.                                                                                                                                                                                                                  |
+| The PDF overlay said "Matches the PDF"                                                                         | `pdfSaid` worked it out from the builds alone, like `statusOf`.                                                                                                                                                                                                                                                                                                       |
 
 ## The pieces
 
@@ -82,7 +82,7 @@ view.ts):
   macro the text has redefined since the page was made (maths.ts), a citation, reference or
   command shown by its key or its LaTeX (cites.ts);
 - a raw LaTeX block no feature draws (an `\end{definition}` marker): shown as written;
-- TeX's ligatures the page draws as typed (`--`, ``` `` ```, `''`);
+- TeX's ligatures the page draws as typed (`--`, ` `` `, `''`);
 - the look: not the latest build's own look, or a poor one (the D7 note).
 
 Headings and displays are not in a line map; they count as placed when unchanged since the build,
