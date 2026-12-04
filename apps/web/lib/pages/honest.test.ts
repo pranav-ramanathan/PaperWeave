@@ -1,0 +1,239 @@
+// Pages, the status (G1-F7): when "Matches the PDF" may be said, from what the page shows. Each
+// condition of honest.ts has a case that fails without it; the PDF against the text is the one
+// answer Source's status gives too (lib/pdfstate.ts), and the two are checked to agree.
+import type { Build } from '@paperweave/server';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { buildStatus } from '../buildstatus';
+import {
+  edited,
+  heardBuilds,
+  pdfNow,
+  pdfState,
+  type PdfState,
+  resetPdf,
+  textChanged,
+} from '../pdfstate';
+import { setTyping } from '../typing';
+import {
+  AHEAD,
+  approximately,
+  BUILDING,
+  FAILED,
+  hasLigature,
+  MATCHES,
+  NOT_BUILT,
+  overlaps,
+  type PageFacts,
+  pageStatus,
+  partWords,
+  READING,
+  type Row,
+} from './honest';
+
+const build = (id: string, more: Partial<Build> = {}): Build => ({
+  id,
+  status: 'succeeded',
+  createdAt: '2026-12-04T10:00:00Z',
+  finishedAt: '2026-12-04T10:00:01Z',
+  diagnostics: [],
+  timedOut: false,
+  cached: false,
+  hasPdf: true,
+  stale: false,
+  revisionId: `r-${id}`,
+  ...more,
+});
+const heard = (latest: Build | null) => ({
+  url: '/projects/p/builds',
+  latest,
+  lastGood: latest?.status === 'succeeded' ? latest : null,
+});
+
+/** A page that matches: every fact as it must be. Each case below breaks one. */
+const MATCHING: PageFacts = {
+  pdf: 'current',
+  latest: 'b1',
+  settled: 'b1',
+  caughtUp: true,
+  reading: false,
+  unlike: [],
+};
+const said = (f: Partial<PageFacts>) => pageStatus({ ...MATCHING, ...f });
+
+describe('the status', () => {
+  test('"Matches the PDF" only when every condition holds', () => {
+    expect(said({})).toEqual({ state: 'matches', words: MATCHES });
+  });
+
+  test('where the build is comes first: nothing heard, none, building, failed, ahead', () => {
+    expect(said({ pdf: 'unknown' })).toEqual({ state: 'quiet', words: '' });
+    expect(said({ pdf: 'none' }).words).toBe(NOT_BUILT);
+    expect(said({ pdf: 'building' }).words).toBe(BUILDING);
+    expect(said({ pdf: 'failed' }).words).toBe(FAILED);
+    expect(said({ pdf: 'ahead' }).words).toBe(AHEAD);
+    // Ahead says ahead whatever the page shows.
+    expect(said({ pdf: 'ahead', unlike: [{ pos: 1, page: 1, what: 'x' }] }).words).toBe(AHEAD);
+  });
+
+  test('the latest build read the text, but the page is not settled on it yet: not "Matches"', () => {
+    expect(said({ settled: null }).words).toBe(BUILDING);
+    expect(said({ settled: 'b0' }).words).toBe(BUILDING);
+    expect(said({ latest: null }).words).toBe(BUILDING);
+  });
+
+  test('settled, but the look, pictures, printed text or layout have not caught up: not "Matches"', () => {
+    expect(said({ caughtUp: false }).words).toBe(BUILDING);
+  });
+
+  test('the reading layout is not the PDF’s pages', () => {
+    expect(said({ reading: true })).toEqual({ state: 'reading', words: READING });
+  });
+
+  test('any part not drawn as in the PDF makes it approximate, and says how many', () => {
+    const one = [{ pos: 10, page: 2, what: 'a theorem is not drawn in Pages yet' }];
+    expect(said({ unlike: one })).toEqual({ state: 'approximate', words: approximately(1) });
+    expect(approximately(1)).toBe(
+      'Approximate: 1 part of this page isn’t drawn as in the PDF yet.',
+    );
+    expect(said({ unlike: [...one, ...one, ...one] }).words).toBe(
+      'Approximate: 3 parts of this page aren’t drawn as in the PDF yet.',
+    );
+    expect(partWords(one[0])).toBe('Page 2: a theorem is not drawn in Pages yet.');
+    expect(partWords({ pos: null, page: null, what: 'the paper’s look: stand-in fonts' })).toBe(
+      'The paper’s look: stand-in fonts.',
+    );
+  });
+});
+
+describe('overlap, from the layout’s rows', () => {
+  const row = (block: number, top: number, height = 20, slice = 0): Row => ({
+    block,
+    slice,
+    top,
+    height,
+  });
+
+  test('blocks one under the other do not overlap, touching or with room between', () => {
+    expect(overlaps([row(0, 0), row(0, 20), row(1, 40), row(2, 70, 80), row(3, 150)])).toEqual([]);
+  });
+
+  test('a block drawn over the one before is found, once, as a pair', () => {
+    // An equation (block 1, 80 px) set from the bottom of a paragraph, and the next paragraph
+    // pinned where the PDF has it, 40 px into the equation.
+    const rows = [row(0, 0), row(0, 20), row(1, 40, 80), row(2, 80), row(2, 100)];
+    expect(overlaps(rows)).toEqual([[1, 2]]);
+  });
+
+  test('a heading drawn over its paragraph’s first line', () => {
+    expect(overlaps([row(0, 100, 24), row(1, 105, 20)])).toEqual([[0, 1]]);
+  });
+
+  test('closer than a quarter of the smaller row is the room between lines, not an overlap', () => {
+    expect(overlaps([row(0, 0, 20), row(1, 15.5, 20)])).toEqual([]);
+    expect(overlaps([row(0, 0, 20), row(1, 14.9, 20)])).toEqual([[0, 1]]);
+  });
+
+  test('rows of one block, and rows in other slices, are not overlaps', () => {
+    expect(overlaps([row(0, 0), row(0, 5)])).toEqual([]);
+    expect(overlaps([row(0, 0, 20, 0), row(1, 0, 20, 1)])).toEqual([]);
+  });
+
+  test('a block that takes no room is not drawn over anything', () => {
+    expect(overlaps([row(0, 0), row(1, 5, 0), row(2, 20)])).toEqual([]);
+  });
+
+  test('an overlap behind a taller box is still found', () => {
+    expect(overlaps([row(0, 0, 100), row(1, 100), row(2, 50)])).toEqual([[1, 2]]);
+  });
+});
+
+test("TeX’s ligatures the page draws as typed: -- --- `` and ''", () => {
+  expect(hasLigature('one machine -- no network hops')).toBe(true);
+  expect(hasLigature('a pause---then')).toBe(true);
+  expect(hasLigature("the ``slow path''")).toBe(true);
+  expect(hasLigature('pages 3-4, a well-known result')).toBe(false);
+  expect(hasLigature('it’s fine')).toBe(false);
+});
+
+describe('the PDF against the text: one answer for Pages and Source', () => {
+  beforeEach(() => {
+    heardBuilds(null);
+    resetPdf();
+  });
+
+  test('the states, from how the builds stand', () => {
+    expect(pdfState(null, false)).toBe('unknown');
+    expect(pdfState({ latest: null }, false)).toBe('none');
+    expect(pdfState({ latest: build('b1', { status: 'queued' }) }, false)).toBe('building');
+    expect(pdfState({ latest: build('b1', { status: 'failed' }) }, false)).toBe('failed');
+    expect(pdfState({ latest: build('b1', { stale: true }) }, false)).toBe('ahead');
+    expect(pdfState({ latest: build('b1') }, true)).toBe('ahead');
+    expect(pdfState({ latest: build('b1') }, false)).toBe('current');
+  });
+
+  test('a reload with no edit is not ahead: the file’s text arriving is not a change', () => {
+    // FileEditor tells of changes only once the file has arrived; nothing is told here.
+    heardBuilds(heard(build('b1')));
+    expect(pdfNow()).toBe('current');
+  });
+
+  test('an edit the page refused changes no text, and is not ahead', () => {
+    heardBuilds(heard(build('b1')));
+    // Refused: the shared text is not touched, so nothing is told.
+    expect(edited()).toBe(false);
+    expect(pdfNow()).toBe('current');
+  });
+
+  test('a real change is ahead until a poll asked after it says the build read it', () => {
+    heardBuilds(heard(build('b1')));
+    textChanged();
+    expect(pdfNow()).toBe('ahead');
+    // This poll may have been asked before the change reached the server.
+    heardBuilds(heard(build('b1')));
+    expect(pdfNow()).toBe('ahead');
+    // This one was asked after: the server's `stale` says, and it says the build is behind.
+    heardBuilds(heard(build('b1', { stale: true })));
+    expect(pdfNow()).toBe('ahead');
+    // A build that read it.
+    heardBuilds(heard(build('b2')));
+    expect(pdfNow()).toBe('current');
+  });
+
+  test('this person’s edits are ahead while the server does not hold them, and two polls after', () => {
+    heardBuilds(heard(build('b1')));
+    setTyping(true);
+    heardBuilds(heard(build('b1')));
+    heardBuilds(heard(build('b1')));
+    heardBuilds(heard(build('b1')));
+    expect(pdfNow()).toBe('ahead');
+    setTyping(false);
+    heardBuilds(heard(build('b1', { stale: true })));
+    expect(pdfNow()).toBe('ahead');
+    heardBuilds(heard(build('b2')));
+    expect(pdfNow()).toBe('current');
+  });
+
+  test('Source’s status and Pages’ never disagree about the PDF', () => {
+    const cases: [Build | null, boolean][] = [];
+    for (const latest of [
+      null,
+      build('b1'),
+      build('b1', { stale: true }),
+      build('b1', { status: 'queued' }),
+      build('b1', { status: 'failed' }),
+    ])
+      for (const ed of [false, true]) cases.push([latest, ed]);
+    for (const [latest, ed] of cases) {
+      const b = { latest, lastGood: null, edits: '1', review: '1' };
+      const source = buildStatus(b, Date.parse('2026-12-04T10:00:30Z'), '', true, ed);
+      const pdf: PdfState = pdfState(b, ed);
+      const page = pageStatus({ ...MATCHING, pdf });
+      // Source says up to date exactly when Pages may say the page matches (or how it does not).
+      expect(source.state === 'The PDF is up to date.', `${latest?.status} ${ed}`).toBe(
+        pdf === 'current',
+      );
+      expect(source.state === 'The PDF is behind the text.').toBe(page.words === AHEAD);
+      expect(source.pdf).toBe(pdf);
+    }
+  });
+});

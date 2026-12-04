@@ -1,27 +1,24 @@
 // Pages, settling (P21, DESIGN 4.5): carrying a build's line map to the text as it is now, the
-// lines a pinned block is drawn with, the status line, and the settler under every order in
-// which builds, maps, keys and edits can arrive.
+// lines a pinned block is drawn with, and the settler under every order in which builds, maps,
+// keys and edits can arrive, with what the status then says (honest.ts; its own cases are in
+// honest.test.ts).
 import { lineMap, parse, parseSyncTeX } from '@paperweave/latex';
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import type { Build } from '@paperweave/server';
 import { describe, expect, test } from 'vitest';
+import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
 import { carry, contentOffset, type Here, printedSpan } from './carry';
+import { AHEAD, BUILDING, MATCHES, pageStatus } from './honest';
 import type { Measure, Para, Setting } from './lines';
 import {
-  AHEAD,
-  BUILDING,
-  FAILED,
   type Heard,
   heardBuilds,
   HOLD_MS,
-  MATCHES,
-  NOT_BUILT,
   QUIET_MS,
   type Pin,
   pinnedLines,
   type SettleDeps,
   settler,
-  statusOf,
 } from './settle';
 
 // ---------------------------------------------------------------- A build, typeset by hand
@@ -273,37 +270,18 @@ const heard = (latest: Build | null, lastGood: Build | null = latest): Heard => 
   lastGood: lastGood?.status === 'succeeded' ? lastGood : null,
 });
 
-test('the status says what the page is against the PDF, in words', () => {
-  const b1 = build('b1');
-  expect(statusOf({ heard: null, settled: null, ahead: false })).toBe('');
-  expect(statusOf({ heard: heard(null), settled: null, ahead: false })).toBe(NOT_BUILT);
-  expect(
-    statusOf({ heard: heard(build('b2', { status: 'queued' }), b1), settled: 'b1', ahead: false }),
-  ).toBe(BUILDING);
-  expect(
-    statusOf({ heard: heard(build('b2', { status: 'failed' }), b1), settled: 'b1', ahead: false }),
-  ).toBe(FAILED);
-  expect(
-    statusOf({ heard: heard(build('b1', { stale: true })), settled: 'b1', ahead: false }),
-  ).toBe(AHEAD);
-  expect(statusOf({ heard: heard(b1), settled: 'b1', ahead: true })).toBe(AHEAD);
-  // Built, its lines on the way: not yet.
-  expect(statusOf({ heard: heard(b1), settled: null, ahead: false })).toBe(BUILDING);
-  expect(statusOf({ heard: heard(b1), settled: 'b1', ahead: false })).toBe(MATCHES);
-});
-
 // ---------------------------------------------------------------- The settler
 
 /** A view, a network and a clock, all moved by hand. */
 function rig(src0 = SRC) {
   // What the last test's build pane heard is not this one's.
   heardBuilds(null);
+  resetPdf();
   let src = src0;
   let t = 0;
   const pins = new Map<string, Pin>();
   const applied: { build: string; pinned: string[]; unpinned: string[] }[] = [];
   const builts: string[][] = [];
-  const said: string[] = [];
   const answers = new Map<string, { status: number; body?: unknown }>();
   const asked: string[] = [];
   let timers: { at: number; fn: () => void }[] = [];
@@ -348,7 +326,6 @@ function rig(src0 = SRC) {
         applied.push({ build: b, pinned, unpinned });
       },
       built: (blocks) => void builts.push([...blocks]),
-      say: (x) => void said.push(x),
     },
     deps,
   );
@@ -380,13 +357,12 @@ function rig(src0 = SRC) {
     pins,
     applied,
     builts,
-    said,
     asked,
     answer: (b: string, status: number, body?: unknown) =>
       answers.set(`${URL}/${b}/lines`, { status, body }),
     edit: (next: string) => {
       src = next;
-      s.changed();
+      textChanged();
     },
     key: (on: string) => {
       caret = on;
@@ -394,7 +370,16 @@ function rig(src0 = SRC) {
     },
     setBusy: (on: boolean) => void (busy = on),
     run,
-    status: () => said.at(-1),
+    /** What the status says, for a page with nothing else unlike the PDF (honest.ts). */
+    status: () =>
+      pageStatus({
+        pdf: pdfNow(),
+        latest: builds()?.latest?.id ?? null,
+        settled: s.settled(),
+        caughtUp: true,
+        reading: false,
+        unlike: [],
+      }).words,
   };
 }
 

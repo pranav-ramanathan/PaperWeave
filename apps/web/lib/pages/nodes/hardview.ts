@@ -19,6 +19,7 @@ import { blockHash } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
+import { builds, onPdf, pdfNow } from '../../pdfstate';
 import { Crops, cropState, type HardBlock, matchRects, type Rect } from '../crops';
 import type { HardFeed } from '../hardfeed';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
@@ -62,6 +63,10 @@ export type Hards = {
   begin(doc: PMNode): void;
   /** A block's height as it is shown now, in pixels. */
   height(node: PMNode): number;
+  /** Where a block is not shown as the build drew it, in words (the status, G1-F7); or null. */
+  unlike(node: PMNode): string | null;
+  /** Whether the pictures are the ones of `build`. */
+  caughtUp(build: string): boolean;
   destroy(): void;
 };
 
@@ -83,6 +88,9 @@ const CSS = `
 .pg-b:has(.pg-hard-open){content-visibility:visible}
 `;
 
+/** "a theorem", "an align", "the maketitle": how the status names a block of a kind. */
+const article = (what: string) => (/^[aeiou]/i.test(what) ? `an ${what}` : `a ${what}`);
+
 /** The environment or command a block starts with ('tikzpicture', 'maketitle'), or ''. */
 export const envOf = (src: string) =>
   /^\s*\\begin\s*\{([^{}]+)\}/.exec(src)?.[1] ?? /^\s*\\([a-zA-Z]+)/.exec(src)?.[1] ?? '';
@@ -99,6 +107,15 @@ export const isHard = (node: PMNode) =>
 
 const CHANGED =
   'That text changed before the edit arrived. Your version is kept here; press Escape again to drop it.';
+
+/** Under a block with no picture, while a build may still draw one. */
+export const NEXT_BUILD = 'Appears after the next build.';
+/**
+ * Under a block with no picture although the latest build read it as it is: that build drew it
+ * nowhere Pages can find (a theorem, a footnote), and the next will not either (G1-F7). G1-F8 will
+ * show such blocks as their PDF region; until then the label says what Pages does with them.
+ */
+export const NOT_DRAWN = 'Not drawn in Pages yet. Press Enter to edit its LaTeX.';
 
 export function createHard(env: HardEnv): Hards {
   const style = document.createElement('style');
@@ -154,6 +171,12 @@ export function createHard(env: HardEnv): Hards {
   const now = () => env.feed?.current() ?? null;
   const stateOf = (node: PMNode) =>
     cropState({ pieces: piecesOf(node), hash: hashOf(node), build: now()?.now ?? 'done' });
+  /** The pictures are of the latest build, and it read the text as it is now (lib/pdfstate.ts). */
+  const drawnNowhere = () =>
+    !!now() &&
+    now()!.now === 'done' &&
+    now()!.build === builds()?.latest?.id &&
+    pdfNow() === 'current';
 
   // ---- sizes ---------------------------------------------------------------------------------
   const lines = (px: number) => Math.ceil(px / env.lineH - 1e-6);
@@ -264,7 +287,9 @@ export function createHard(env: HardEnv): Hards {
       this.dom.dataset.state = state;
       const never = state === 'source' && !this.open;
       this.hint.hidden = !never;
-      this.hint.textContent = never ? 'Appears after the next build.' : '';
+      // The latest build read the text as it is and has no picture of it: none will come.
+      const words = !never ? '' : drawnNowhere() ? NOT_DRAWN : NEXT_BUILD;
+      if (this.hint.textContent !== words) this.hint.textContent = words;
       this.drawing.el.hidden = !!this.open && state === 'source';
     }
 
@@ -468,6 +493,11 @@ export function createHard(env: HardEnv): Hards {
     env.resize();
   };
   const unsubscribe = env.feed?.subscribe(heard);
+  // Whether a block with no picture will get one says the PDF against the text: drawn again as
+  // that changes (only the label under a block without a picture can).
+  const offPdf = onPdf(() => {
+    for (const v of live) if (!v.open && v.dom.dataset.state === 'source') v.draw();
+  });
 
   // ---- the plugin: how a block is opened -----------------------------------------------------
   const plugin = new Plugin({
@@ -507,7 +537,17 @@ export function createHard(env: HardEnv): Hards {
     plugin,
     begin,
     height,
+    unlike(node) {
+      if (!isHard(node)) return null;
+      const what = envOf(node.attrs.src) || 'block';
+      const state = stateOf(node);
+      if (state === 'source') return `${article(what)} is not drawn in Pages yet`;
+      if (state !== 'fresh') return `${article(what)} is drawn from an older build`;
+      return null;
+    },
+    caughtUp: (build) => !env.feed || now()?.build === build,
     destroy() {
+      offPdf();
       unsubscribe?.();
       for (const v of [...live]) v.destroy();
       docs.close();

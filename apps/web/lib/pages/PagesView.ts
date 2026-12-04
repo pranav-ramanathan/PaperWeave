@@ -1,8 +1,16 @@
 'use client';
 // The Pages view's mount point in the editor: a frame as wide as the workspace, and in it the
 // view of lib/pages/view.ts, made once the file's text and the paper's faces are there.
-import { createElement, useEffect, useRef, useState } from 'react';
+//
+// Above the pages, a bar that stays on screen as they scroll (G1-F7): the status (written by the
+// settle feature, features/settle.ts) and the page's messages, such as an edit it refused. It is
+// kept from one view to the next, so that a view drawn again in a new look does not say again
+// what was said. Before, the status scrolled away with the pages and the messages were said in
+// the editor's toolbar, which had scrolled away too.
+import { createElement, useEffect, useMemo, useRef, useState } from 'react';
 import { pageNonce } from '../nonce';
+import { onBuilds } from './settle';
+import { lookShown } from './honest';
 import { type HardFeed, hardFeed } from './hardfeed';
 import { MINI_CLASS } from './mini-editor';
 import { type ClassFile, classLook, watchClass } from './classlooks';
@@ -18,27 +26,37 @@ import {
 } from './styles';
 import { type Mounted, mountPages, type PagesSource } from './view';
 
-/** What a paper's look makes of the view: its page, its type, and the note when it is poor. */
-type Learned = { frame: Frame; styles: PageStyles; note: string | null };
+/**
+ * What a paper's look makes of the view: its page, its type, and the note when it is poor. `same`
+ * is the page and type as one string: two looks that make the same are drawn the same.
+ */
+type Learned = { frame: Frame; styles: PageStyles; note: string | null; same: string };
+
+/**
+ * The paper's own look as far as it is known: `build` is the build whose look was read last, and
+ * `learned` what it makes of the view (null: that build has no look that can be drawn as pages,
+ * D7: no usable columns).
+ */
+type Own = { build: string; learned: Learned | null };
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** How often, and how many times, a look the worker is still making is asked for again. */
+const LOOK_AGAIN_MS = 1500;
+const LOOK_TRIES = 40;
+
 /**
- * The look of the paper's latest build that has a PDF (P07's route), made into a frame and
- * styles. Null where there is no build, no look, or a look that cannot be drawn as pages (D7: no
- * usable columns); `pending` is true while the worker is still making one, so ask again.
+ * The look of a build (P07's route), made into a frame and styles. Null where it has none, or one
+ * that cannot be drawn as pages; `pending` while the worker is still making it, so ask again.
  */
 async function learn(
   projectId: string,
+  build: string,
   signal: AbortSignal,
 ): Promise<{ learned: Learned | null; pending: boolean }> {
   const none = { learned: null, pending: false };
   try {
-    const builds = await fetch(`/projects/${projectId}/builds`, { signal });
-    if (!builds.ok) return none;
-    const good = ((await builds.json()) as { lastGood: { id: string } | null }).lastGood;
-    if (!good) return { learned: null, pending: true };
-    const res = await fetch(`/projects/${projectId}/builds/${good.id}/look`, { signal });
+    const res = await fetch(`/projects/${projectId}/builds/${build}/look`, { signal });
     if (res.status === 202) return { learned: null, pending: true };
     if (!res.ok) return none;
     const look = (await res.json()) as ServedLook;
@@ -53,7 +71,27 @@ async function learn(
 function from(look: ServedLook): Learned {
   const file = { look, report: reportOf(look) };
   const styles = stylesFromLook(file);
-  return { frame: frameFromLook(file), styles, note: approximateNote(look, styles) };
+  const frame = frameFromLook(file);
+  return {
+    frame,
+    styles,
+    note: approximateNote(look, styles),
+    same: JSON.stringify({ frame, styles }),
+  };
+}
+
+/** The bar above the pages, made once for the frame: the status goes in it, then the messages. */
+function makeBar() {
+  const bar = document.createElement('div');
+  bar.className = 'pages-bar';
+  const said = document.createElement('p');
+  said.className = 'pg-said';
+  // What the page says to the person (an edit it refused, a field it opened): read out, and on
+  // screen until the text changes or the next thing is said.
+  said.setAttribute('aria-live', 'polite');
+  said.setAttribute('aria-atomic', 'true');
+  bar.append(said);
+  return { bar, said };
 }
 
 /**
@@ -145,21 +183,43 @@ export function PagesView({
   const now = useRef({ editable, label });
   now.current = { editable, label };
 
-  // The paper's own look (the build's): undefined until the first answer, null for none. A look
-  // still being made is asked again, and the page is drawn again in it when it comes.
-  const [own, setOwn] = useState<Learned | null | undefined>(projectId ? undefined : null);
+  // The paper's own look: the look of its latest build that has a PDF, read again for every new
+  // one as the build pane hears it (G1-F7: the status says "Matches the PDF" only over a page in
+  // the latest build's look). Undefined until a build has one. A look still being made is asked
+  // again. A build whose look makes the same page as the one drawn changes nothing on screen; a
+  // build whose look makes another (the class or its options changed) has the page drawn again.
+  const [own, setOwn] = useState<Own | undefined>(undefined);
   useEffect(() => {
     if (!projectId) return;
     const stop = new AbortController();
-    void (async () => {
-      for (let tries = 0; tries < 20 && !stop.signal.aborted; tries++) {
-        const got = await learn(projectId, stop.signal);
-        if (stop.signal.aborted) return;
-        if (got.learned || !got.pending) return setOwn(got.learned);
-        await pause(3000);
+    let wanted: string | null = null;
+    const follow = async (build: string) => {
+      for (let tries = 0; tries < LOOK_TRIES; tries++) {
+        const got = await learn(projectId, build, stop.signal);
+        if (stop.signal.aborted || wanted !== build) return;
+        if (!got.pending)
+          return setOwn((was) => ({
+            build,
+            learned:
+              was?.learned && got.learned && was.learned.same === got.learned.same
+                ? was.learned
+                : got.learned,
+          }));
+        await pause(LOOK_AGAIN_MS);
+        if (stop.signal.aborted || wanted !== build) return;
       }
-    })();
-    return () => stop.abort();
+    };
+    const off = onBuilds((h) => {
+      const last = h?.lastGood;
+      const build = last?.status === 'succeeded' && last.hasPdf ? last.id : null;
+      if (!build || build === wanted) return;
+      wanted = build;
+      void follow(build);
+    });
+    return () => {
+      off();
+      stop.abort();
+    };
   }, [projectId]);
 
   // The class's checked-in look, for the page until the paper has a look of its own. The class
@@ -185,7 +245,7 @@ export function PagesView({
 
   // The look the page is drawn in: the paper's own when it has one, else the class's. Undefined,
   // and the page not yet drawn, while neither is known.
-  const learned = own ?? checked;
+  const learned = own?.learned ?? checked;
 
   // The builds of the paper, for the pictures of the blocks Pages cannot draw (P31): one feed for
   // as long as the paper is shown. A view drawn again (in a new look) starts from the pictures the
@@ -218,6 +278,56 @@ export function PagesView({
     return () => watch.disconnect();
   }, [learned, shown]);
 
+  // The bar above the pages and the box the sheets scroll sideways in: made once for the frame.
+  const parts = useRef<{ bar: HTMLElement; said: HTMLElement; scroll: HTMLElement } | null>(null);
+  const partsOf = (host: HTMLElement) => {
+    if (!parts.current) {
+      const { bar, said } = makeBar();
+      const scroll = document.createElement('div');
+      scroll.className = 'pages-scroll';
+      parts.current = { bar, said, scroll };
+    }
+    const p = parts.current;
+    if (p.bar.parentElement !== host) host.append(p.bar, p.scroll);
+    return p;
+  };
+  // What the view says goes in the bar, which stays on screen (G1-F7), not in the toolbar above,
+  // which scrolls away with the pages. Cleared when the text changes.
+  const said = useMemo(
+    () =>
+      source && {
+        ...source,
+        say(message: string) {
+          const el = parts.current?.said;
+          if (el && el.textContent !== message) el.textContent = message;
+        },
+      },
+    [source],
+  );
+  useEffect(() => {
+    if (!source) return;
+    const clear = () => {
+      const el = parts.current?.said;
+      if (el?.textContent) el.textContent = '';
+    };
+    source.ytext.observe(clear);
+    return () => source.ytext.unobserve(clear);
+  }, [source]);
+
+  // Which look the view is drawn in, against the latest build's (honest.ts): the status reads it.
+  // The look the view on screen was drawn in, and its note.
+  const drawnIn = useRef<{ look: Learned | null; note: string | null } | null>(null);
+  const tellLook = () =>
+    lookShown({
+      build: own?.build ?? null,
+      own: !!own?.learned && drawnIn.current?.look === own.learned,
+      note: drawnIn.current?.note ?? null,
+    });
+  const tell = useRef(tellLook);
+  tell.current = tellLook;
+  useEffect(() => tell.current(), [own]);
+  useEffect(() => () => lookShown({ build: null, own: false, note: null }), []);
+
   // The view on screen. A redraw (a new look, a new file) leaves it there, taking clicks and keys,
   // until the new one is drawn, and takes it down in the same task. The new one waits for its
   // faces first; taken down before that, there was a moment with no view at all, and a click or a
@@ -233,7 +343,7 @@ export function PagesView({
   useEffect(() => {
     const host = frame.current;
     // Nothing to show: nothing shown.
-    if (!source || !host || shown === undefined) return clear();
+    if (!source || !said || !host || shown === undefined) return clear();
     let gone = false;
     const root = document.createElement('div');
     const note = document.createElement('p');
@@ -248,20 +358,25 @@ export function PagesView({
         note.textContent = APPROXIMATE_FONTS;
         note.hidden = false;
       }
+      const { bar, scroll } = partsOf(host);
       const was = onScreen.current;
       // A redraw leaves the page where it was on screen. Before, the page moved under the pointer
       // as the paper's look arrived: with the old view taken down the page was scrolled back as
       // far as the new one's height then allowed (321 px in one run), and then to the caret, so
       // a press meant for a line on page 2 put the caret on page 1.
-      const scrolled = was ? keepScroll(host) : null;
+      const scrolled = was ? keepScroll(scroll) : null;
       if (was) {
         const old = was.mounted;
         kept.current = { source: was.source, ...old.place(), focus: old.view.hasFocus() };
         takeDown(was);
       }
       host.prepend(note);
-      host.append(root);
-      const m = (mounted.current = mountPages(root, source, {
+      scroll.append(root);
+      // The note of the look this view is drawn in, for the status (D7: a poor look is never
+      // "Matches the PDF").
+      drawnIn.current = { look: shown, note: note.hidden ? null : note.textContent };
+      tell.current();
+      const m = (mounted.current = mountPages(root, said, {
         frame: shown?.frame,
         styles: shown?.styles,
         label: now.current.label,
@@ -270,6 +385,7 @@ export function PagesView({
         marked: host,
         feed,
         path: path?.replace(/^\/+/, ''),
+        bar,
       }));
       onScreen.current = { mounted: m, root, note, source };
       const at = handle?.current;
@@ -306,7 +422,7 @@ export function PagesView({
     return () => {
       gone = true;
     };
-  }, [source, shown, feed]);
+  }, [source, said, shown, feed]);
 
   // The frame goes: the view on screen goes with it.
   useEffect(() => clear, []);

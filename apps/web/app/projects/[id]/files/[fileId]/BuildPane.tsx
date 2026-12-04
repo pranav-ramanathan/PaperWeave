@@ -1,12 +1,12 @@
 'use client';
 
 import { nearFile } from '@paperweave/latex';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { PdfToolbar } from '../../../../../components/pdf-toolbar';
 import { autobuild, type Builds } from '../../../../../lib/autobuild';
 import { setMarks } from '../../../../../lib/builds';
 import { buildStatus } from '../../../../../lib/buildstatus';
-import { heardBuilds } from '../../../../../lib/pages/settle';
+import { edited as editedHere, heardBuilds, onPdf } from '../../../../../lib/pdfstate';
 import { type Numbers, setNumbers } from '../../../../../lib/numbers';
 import { onShow, showInEditor } from '../../../../../lib/pdfsync';
 import { onTyping } from '../../../../../lib/typing';
@@ -167,8 +167,16 @@ export default function BuildPane({
     const used = showInEditor({ ...place, word });
     setSaid(`That is line ${used ?? place.line} of ${place.path}.${place.moved ? NEAREST : ''}`);
   };
+  // Whether the text changed here since the latest poll could see it: the same answer Pages
+  // reads (lib/pdfstate.ts), so that the two never disagree about the PDF.
+  const edited = useSyncExternalStore(onPdf, editedHere, () => false);
   // What the pane says, in words and as a kind: lib/buildstatus.ts.
-  const { building, state, kind } = buildStatus(builds, Date.now(), paused, auto);
+  const {
+    building,
+    state,
+    kind,
+    pdf: against,
+  } = buildStatus(builds, Date.now(), paused, auto, edited);
   // Mod-s / Mod-Enter in the editor (cm-latex.ts, visual.ts) ask for a build through the bus.
   const busy = useRef(building);
   busy.current = building;
@@ -336,7 +344,7 @@ export default function BuildPane({
         canSyncToSource={!!lastGood}
       />
       <div className="editor-bar">
-        <span role="status" aria-live="polite" data-kind={kind}>
+        <span role="status" aria-live="polite" data-kind={kind} data-pdf={against}>
           {state}
         </span>{' '}
         <span aria-live="polite" className="pdf-older">
