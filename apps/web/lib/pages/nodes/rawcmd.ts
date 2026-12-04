@@ -10,9 +10,11 @@
 // blocks are drawn by their own code and are not here.
 //
 // The face: the body's, or the monospaced one where the PDF set the characters in a fixed-pitch
-// face (`\lstinline`, `\texttt`-like macros, `\url`). Bold, italic and small caps are not told by
-// the PDF's text layer, so a macro that prints those (`\textsc{Weave}`) is drawn in the body face,
-// as plain text: the characters are TeX's, the weight and the capitals are not.
+// face (`\newcommand{\code}[1]{\texttt{#1}}` used as `\code{x}`). Bold, italic and small caps are
+// not told by the PDF's text layer (pdf.js says only serif, sans-serif or monospace), so a macro
+// that prints those (`\textsc{Weave}`) is drawn in the body face, as plain text: the characters
+// are TeX's, the weight and the capitals are not. (`\lstinline` is set in the body's face by the
+// listings package's default style, and so is drawn in it.)
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { Run } from '../printed';
 import { isCommand } from '../printed';

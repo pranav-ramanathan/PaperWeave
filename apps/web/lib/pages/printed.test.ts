@@ -330,23 +330,21 @@ describe('printedRuns: inline commands that are not citations', () => {
     expect(got.get('\\method{}')?.text).toBe('Weave Core');
   });
 
-  test('lstinline: its characters, and that the PDF set them fixed-pitch', () => {
-    const src = 'Alpha beta gamma the call \\lstinline|push(q, x % 8)| keeps delta epsilon zeta.\n';
+  test('a run the PDF set fixed-pitch: its characters, and the face', () => {
+    const src = 'Alpha beta gamma the call \\code{push(q, x)} keeps delta epsilon zeta.\n';
     const got = one(src, [
       w('Alpha', 1),
       w('beta', 1),
       w('gamma', 1),
       w('the', 1),
       w('call', 1),
-      w('push(q, x % 8)', 1, true),
+      w('push(q, x)', 1, true),
       w('keeps', 1),
       w('delta', 1),
       w('epsilon', 1),
       w('zeta.', 1),
     ]);
-    expect([...got]).toEqual([
-      ['\\lstinline|push(q, x % 8)|', { text: 'push(q, x % 8)', mono: true }],
-    ]);
+    expect([...got]).toEqual([['\\code{push(q, x)}', { text: 'push(q, x)', mono: true }]]);
   });
 
   test('a run only partly fixed-pitch is in the body face', () => {

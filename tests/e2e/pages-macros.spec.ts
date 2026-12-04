@@ -175,8 +175,8 @@ const paragraphs = (page: Page): Promise<Para[]> =>
   );
 
 /** The file's text is in, the faces are loaded and no page is behind. */
-async function settled(page: Page) {
-  await expect(page.locator(GALLEY)).toContainText('Latency grows', { timeout: 30_000 });
+async function settled(page: Page, last = 'Latency grows') {
+  await expect(page.locator(GALLEY)).toContainText(last, { timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready.then(() => null));
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
 }
@@ -287,4 +287,81 @@ test('a command is its LaTeX until the build prints it; then what it printed, on
   expect(after).not.toBe(before);
   await expect.poll(() => fileText(page)).toBe(after);
   await expect(page.locator(GALLEY)).toBeFocused();
+});
+
+const CODE = [
+  '\\documentclass[11pt]{article}',
+  '\\usepackage{listings}',
+  '\\newcommand{\\code}[1]{\\texttt{#1}}',
+  '\\begin{document}',
+  '\\section{Code}',
+  'Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda omicron pi rho sigma, and in the code \\lstinline|push(q, x)| keeps the index in range, while \\code{q.len} is the length of the queue; the rest of this sentence goes on for a while so that the paragraph needs a second line. Closing words stay put.',
+  '\\end{document}',
+  '',
+].join('\n');
+
+test('a command the PDF set in a typewriter face is drawn in the monospaced one, the others in the body face', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-macros-code');
+  const release = await hold(page);
+  await signInWithPaper(page, email, `Code ${run}`, [{ path: 'main.tex', text: CODE }]);
+  await settled(page, 'Closing words');
+
+  // As LaTeX the atoms are drawn in the galley's monospaced face.
+  const atom = (text: string) => page.locator(RAW).filter({ hasText: text });
+  await expect(atom('\\lstinline')).toHaveCount(1);
+  await expect(atom('\\code{q.len}')).toHaveCount(1);
+  const mono = await atom('\\code{q.len}').evaluate((e) => getComputedStyle(e).fontFamily);
+  const body = await page
+    .locator(`${GALLEY} p`)
+    .first()
+    .evaluate((e) => getComputedStyle(e).fontFamily);
+  expect(mono).not.toBe(body);
+
+  const build = await firstBuild(page);
+  await expect
+    .poll(
+      async () => {
+        await mapBuilds();
+        return (
+          await page.request.get(`/projects/${projectOf(page)}/builds/${build}/lines`)
+        ).status();
+      },
+      { message: 'the build has a line map', timeout: 60_000, intervals: [500] },
+    )
+    .toBe(200);
+  release();
+  await expect(page.locator(ROOT)).toHaveAttribute('data-printed', build, { timeout: 30_000 });
+  await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 30_000 });
+
+  // What the PDF printed, in the face it set it in: `\code` is typewriter and is drawn in the
+  // monospaced face; `\lstinline` is set in the body's face by the package's default style, and
+  // is drawn in the body's. No backslash is drawn, and the paragraph is the PDF's lines word for
+  // word.
+  await expect(atom('push(q, x)')).toHaveCount(1);
+  await expect(atom('q.len')).toHaveCount(1);
+  await expect(atom('q.len')).toHaveCSS('font-family', mono);
+  await expect(atom('push(q, x)')).toHaveCSS('font-family', body);
+  await expect(page.locator(RAW).filter({ hasText: '\\' })).toHaveCount(0);
+  const pdf = await pdfLines(page, build);
+  await expect
+    .poll(
+      async () => {
+        const rows = (await paragraphs(page)).filter((p) =>
+          p.lines.some((l) => l.text.includes('Alpha')),
+        );
+        if (rows.length !== 1) return [`${rows.length} paragraphs`];
+        const p = rows[0];
+        const want = p.lines.map((l) => canon(l.text) + (l.hyphen ? '-' : ''));
+        const first = pdf.indexOf(want[0]);
+        const out: string[] = p.pinned ? [] : ['not pinned'];
+        if (first < 0 || want.some((l, i) => pdf[first + i] !== l))
+          out.push(`not the PDF's lines: ${JSON.stringify(want)}`);
+        return out;
+      },
+      { message: "the paragraph's lines are lines of the PDF", timeout: 15_000 },
+    )
+    .toEqual([]);
 });
