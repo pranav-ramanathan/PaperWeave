@@ -21,6 +21,17 @@ const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley`;
 const SOURCE = '.editor .cm-content';
 
+/**
+ * The page is told that no build's line map is made yet (202), so it is never settled: it stays as
+ * its own breaker and paginator set it, which is what this test measures. Settled, a page's lines
+ * and pages are TeX's (G1-F1, pages-settle.spec.ts), and a build that lands part-way through the
+ * test would move them under it.
+ */
+const unsettled = (page: Page) =>
+  page.route('**/projects/*/builds/*/lines', (route) =>
+    route.fulfill({ status: 202, json: { pending: true } }),
+  );
+
 /** Prose that reads as prose, the same every run. */
 function prose(seed: number, words: number) {
   const vocabulary = (
@@ -165,6 +176,7 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
 }) => {
   test.setTimeout(150_000);
   const { page, email } = await person(browser, 'pages-lines');
+  await unsettled(page);
   await page.goto('/sign-in');
   await signIn(page, email);
   await openPaper(page, await zipOf('Pages lines', linesPaper()));
@@ -370,6 +382,7 @@ async function observeKeys(page: Page) {
 test('key to painted character, typing mid-paper: within the budget', async ({ browser }) => {
   test.setTimeout(240_000);
   const { page, email } = await person(browser, 'pages-keys');
+  await unsettled(page);
   await page.goto('/sign-in');
   await signIn(page, email);
   await openPaper(page, await zipOf('Pages keys', article(36)));
