@@ -1319,7 +1319,15 @@ export default function FileEditor(props: {
     visual?.editor.setEditable(false);
     live.current = { view, visual, undo };
     if (visual)
-      setPagesSource({ ytext: text, undo, prose: prose.current, say: setNote, path: props.path });
+      setPagesSource({
+        ytext: text,
+        undo,
+        prose: prose.current,
+        say: setNote,
+        run,
+        macros: () => macros.current,
+        path: props.path,
+      });
     visual?.editor.on('selectionUpdate', reportSelection);
     visual?.editor.on('focus', reportSelection);
     visual?.editor.on('blur', reportSelection);

@@ -1,2 +1,650 @@
-// Stub: P25 fills this in (maths in place).
+// Pages: maths in place (P25; DESIGN 2.3 and 3.2). A formula is drawn by KaTeX (with its MathML for
+// screen readers, the paper's macros, and the build's equation numbers) and opens into its LaTeX
+// where it sits: a click, Enter on it, or an arrow into it. Inline, a small rendering floats above;
+// a display keeps its rendering under its source. Leaving (Escape, Tab, an arrow past either end,
+// a click elsewhere) draws it again.
+//
+// What is written, and when: nothing while it is open. Leaving puts the new LaTeX in place of the
+// old as ONE contained command (`Bridge.atomCommand`, then `rewriteCommand`: the very contract of
+// the visual view's `editMath`). It names the text it expects, so a co-author's concurrent change
+// to the same formula is refused ("That text changed before the edit arrived") and never
+// overwritten; it is refused too if the new text would change how the text around it is read.
+// Either way the field stays open with the problem named, and what was typed is kept in it.
+//
+// How it sits in the layout: the layout (view.ts) asks `width` (inline) and `height` (display) for
+// the size of a formula as drawn, and the formula tells the view when its size changes (opened,
+// typed in, left) so that the paragraph is broken again. The size of a closed formula is measured
+// from KaTeX's own output in a hidden copy of the galley.
+import { type Bridge, type Command, type CommandResult, formulaText } from '@paperweave/bridge';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { NodeSelection, Plugin, PluginKey, Selection } from '@tiptap/pm/state';
+import type { EditorView, NodeView } from '@tiptap/pm/view';
+import * as Y from 'yjs';
+import { TooLong } from '../../mathlimit';
+import { numbers, onNumbers } from '../../numbers';
+import { renderMath } from '../../visual';
+import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
+import { numberAt, type Numbered, provisional } from '../numbers';
+
 export type MathPiece = { readonly kind: 'math' };
+
+/** What the formulas need of the view that holds them. */
+export type MathEnv = {
+  /** The galley's root: the hidden copy that sizes formulas goes in it. */
+  root: HTMLElement;
+  nonce: string;
+  bridge: Bridge;
+  /** The file's shared text. */
+  ytext: Y.Text;
+  /** A person who may change the paper. */
+  editable(): boolean;
+  /** Carry out a structural edit on the server; absent where nothing can be changed. */
+  run?(command: Command): Promise<CommandResult>;
+  macros?(): Record<string, string> | undefined;
+  say?(message: string): void;
+  /** The width of one line of LaTeX as the page sets it (monospaced). */
+  source(text: string): number;
+  /** The paper's body line height and column width, in pixels. */
+  lineH: number;
+  colW: number;
+  /** Changes when the faces do: every size measured before is stale. */
+  version(): number;
+  /** The formula at this place changed size: the text block it is in is broken again. */
+  resize(pos: number): void;
+};
+
+export type Maths = {
+  nodeViews: Record<
+    'math_inline' | 'math_block',
+    (node: PMNode, view: EditorView, getPos: () => number | undefined) => NodeView
+  >;
+  plugin: Plugin;
+  /** An inline formula's width, as drawn or as open. */
+  width(node: PMNode): number;
+  /** A display formula's height, as drawn or as open. */
+  height(node: PMNode): number;
+  destroy(): void;
+};
+
+const key = new PluginKey('pages-math');
+
+/** Room the open field adds to its text, each side, and the field's least width. */
+const PAD = 4;
+const FIELD_MIN = 24;
+
+const CSS = `
+.pw-m-probe{font:400 var(--pg-size)/var(--pg-line) var(--pages-font-body,var(--pw-font-serif)),serif;font-kerning:normal;text-indent:0}
+.pw-m{position:relative;color:#111}
+.pw-m-i{display:inline-block;height:var(--pg-line);line-height:var(--pg-line);vertical-align:top;white-space:nowrap;text-indent:0}
+.pw-m-d{display:flex;align-items:center;justify-content:center;overflow:clip;text-align:center;text-indent:0;white-space:normal}
+.pw-m-d .katex-display{margin:0;width:100%}
+.pw-m .katex-mathml{top:50%;left:50%}
+.pw-m.pw-raw{font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;color:#555;white-space:pre}
+.pw-m.pw-stale .katex .katex-tag{color:#555;font-style:italic}
+.pg-galley .pw-m.ProseMirror-selectednode{outline:2px solid rgb(20 110 220 / 60%);outline-offset:1px}
+.pg-galley .pw-m.pw-open.ProseMirror-selectednode{outline:none}
+.pw-m .pw-mini{box-sizing:border-box;display:block;margin:0;padding:0 ${PAD}px;border:0;border-radius:2px;resize:none;overflow:hidden;white-space:pre;text-indent:0;color:#14325c;background:#e8effa;box-shadow:0 0 0 1.5px #2f6fd0;font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;font-style:normal;word-spacing:0}
+.pw-m-i .pw-mini{height:var(--pg-line)}
+.pw-m-d.pw-open{display:block}
+/* A block's own box clips what floats above its first line; off while a formula in it is open. */
+.pg-b:has(.pw-open){content-visibility:visible}
+.pw-m-d .pw-mini{width:100%;overflow-x:auto;overflow-y:hidden}
+.pw-m-pre{color:#111;text-indent:0;line-height:normal;pointer-events:none}
+.pw-m-i .pw-m-pre{position:absolute;left:0;bottom:calc(100% + 3px);z-index:6;background:#fff;border:1px solid #8aa3c8;border-radius:3px;box-shadow:0 2px 8px rgb(0 0 0 / 22%);padding:2px 8px;white-space:nowrap}
+.pw-m-d .pw-m-pre{display:flex;align-items:center;justify-content:center;overflow:clip}
+.pw-m-d .pw-m-pre .katex-display{margin:0}
+.pw-m-note{font:400 .8em/1.3 var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c;text-indent:0;white-space:normal}
+.pw-m-i .pw-m-note{position:absolute;left:0;top:calc(100% + 3px);z-index:6;width:max-content;max-width:300px;background:#fff;border:1px solid #c58b8b;border-radius:3px;padding:2px 6px}
+.pw-m-d .pw-m-note{display:block;overflow:clip;white-space:nowrap;text-overflow:ellipsis;padding:0 ${PAD}px}
+`;
+
+type OpenState = {
+  mini: Mini;
+  /** The formula's LaTeX as it was when opened: what the command must find. */
+  base: string;
+  preview: HTMLElement;
+  note: HTMLElement;
+  /** Why the leaving was refused, if it was: the note shows it. */
+  problem: string | null;
+  /** Why the draft cannot be drawn, if it cannot. */
+  error: string | null;
+  /** The text under it changed (a co-author) after it was opened. */
+  changed: boolean;
+  /** Leaving is being carried out. */
+  busy: boolean;
+  /** Leaving was refused: Escape again drops what was typed. */
+  refused: boolean;
+  /** The formula's draft as the preview last drew it. */
+  drawn: string;
+};
+
+export function createMaths(env: MathEnv): Maths {
+  const style = document.createElement('style');
+  style.nonce = env.nonce;
+  style.textContent = CSS;
+  document.head.append(style);
+
+  const probe = document.createElement('div');
+  probe.className = 'pg-probe pw-m-probe';
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.width = `${env.colW}px`;
+  env.root.append(probe);
+
+  const live = new Set<MathView>();
+  const byDom = new WeakMap<Node, MathView>();
+  /** The formula that is open (one at a time: opening another leaves the first). */
+  let current: MathView | null = null;
+
+  /** A formula's LaTeX, ready for the renderer and for measuring: drawn once into `into`. */
+  const draw = (
+    into: HTMLElement,
+    src: string,
+    numberOf?: (label: string) => string | undefined,
+  ): 'ok' | 'raw' => {
+    into.classList.remove('pw-raw');
+    try {
+      try {
+        renderMath(into, src, { macros: env.macros?.(), numberOf });
+      } catch (err) {
+        // Too long to try is too long either way.
+        if (err instanceof TooLong || !numberOf) throw err;
+        renderMath(into, src, { macros: env.macros?.() });
+      }
+      return 'ok';
+    } catch {
+      // Something the in-browser renderer does not know: its LaTeX, as it is.
+      into.textContent = src;
+      into.classList.add('pw-raw');
+      return 'raw';
+    }
+  };
+
+  // ---- sizes ---------------------------------------------------------------------------------
+  const sizes = new Map<string, number>();
+  let sizesFor = -1;
+  const sized = (kind: 'w' | 'h', src: string, make: () => number) => {
+    const v = env.version();
+    if (v !== sizesFor) {
+      sizes.clear();
+      sizesFor = v;
+    }
+    const k = `${kind}|${src}`;
+    let n = sizes.get(k);
+    if (n === undefined) {
+      n = make();
+      sizes.set(k, n);
+      if (sizes.size > 2000) sizes.delete(sizes.keys().next().value!);
+    }
+    return n;
+  };
+  /** KaTeX's own box for a LaTeX string, measured where the galley's type is. */
+  const measure = (src: string, display: boolean) => {
+    const holder = document.createElement(display ? 'div' : 'span');
+    holder.className = display ? 'pw-m pw-m-d' : 'pw-m pw-m-i';
+    holder.style.height = 'auto';
+    probe.append(holder);
+    const how = draw(holder, src);
+    const box = (display ? (holder.firstElementChild ?? holder) : holder).getBoundingClientRect();
+    holder.remove();
+    return { w: box.width, h: box.height, how };
+  };
+  const widest = (text: string) => Math.max(...text.split('\n').map((l) => env.source(l || ' ')));
+  /** The width of the open field for a draft. */
+  const fieldWidth = (draft: string) =>
+    Math.min(env.colW, Math.max(FIELD_MIN, Math.ceil(widest(draft)) + 2 * PAD + 2));
+  /** Lines of a display's open field, and the room under them for the rendering or the note. */
+  const openRows = (draft: string) => draft.split('\n').length;
+  const previewRows = (draft: string) =>
+    Math.max(1, Math.ceil(sized('h', draft, () => measure(draft, true).h) / env.lineH));
+
+  const width = (node: PMNode) => {
+    if (current && current.node === node && current.open)
+      return fieldWidth(current.open.mini.value());
+    const src: string = node.attrs.src;
+    return Math.ceil(
+      sized('w', src, () => {
+        const m = measure(src, false);
+        return m.how === 'raw' ? env.source(src) : m.w;
+      }),
+    );
+  };
+  const height = (node: PMNode) => {
+    const src: string = node.attrs.src;
+    if (current && current.node === node && current.open) {
+      const o = current.open;
+      const draft = o.mini.value();
+      // Under the source: its rendering, or a line for what is wrong with it.
+      const below = o.error === null && o.problem === null ? previewRows(draft) : 1;
+      return (openRows(draft) + below) * env.lineH;
+    }
+    const rows = Math.max(
+      1,
+      Math.ceil(
+        sized('h', src, () => {
+          const m = measure(src, true);
+          return m.how === 'raw' ? src.split('\n').length * env.lineH : m.h;
+        }) / env.lineH,
+      ),
+    );
+    return rows * env.lineH;
+  };
+
+  // ---- numbers -------------------------------------------------------------------------------
+  const FILE = 'main.tex';
+  let counted: { text: string; numbered: Numbered } | null = null;
+  const numbered = () => {
+    const text = env.ytext.toString();
+    if (!counted || counted.text !== text) {
+      const built = numbers().labels;
+      counted = { text, numbered: provisional({ [FILE]: text }, FILE, built) };
+    }
+    return counted.numbered;
+  };
+
+  // ---- the formula's node view ---------------------------------------------------------------
+  class MathView implements NodeView {
+    dom: HTMLElement;
+    node: PMNode;
+    open: OpenState | null = null;
+    private dead = false;
+    private readonly display: boolean;
+    private offNumbers: (() => void) | null = null;
+
+    private readonly view: EditorView;
+    private readonly getPos: () => number | undefined;
+
+    constructor(node: PMNode, view: EditorView, getPos: () => number | undefined) {
+      this.view = view;
+      this.getPos = getPos;
+      this.node = node;
+      this.display = node.type.name === 'math_block';
+      this.dom = document.createElement(this.display ? 'div' : 'span');
+      byDom.set(this.dom, this);
+      live.add(this);
+      this.show();
+      if (this.display) this.offNumbers = onNumbers(() => this.open || this.show());
+    }
+
+    /** The formula drawn. */
+    private show() {
+      const src: string = this.node.attrs.src;
+      const dom = this.dom;
+      dom.className = `pw-m ${this.display ? 'pw-m-d' : 'pw-m-i'}`;
+      dom.replaceChildren();
+      dom.removeAttribute('title');
+      let numberOf: ((label: string) => string | undefined) | undefined;
+      let text = src;
+      if (this.display) {
+        const n = numbers();
+        const counts = numbered();
+        // The number each label will have (counted from the text as it is), else the build's.
+        numberOf = (label) => counts.labels[label] ?? n.labels[label]?.number;
+        // An `equation` with no label is numbered all the same.
+        let own: string | null = null;
+        try {
+          own = this.numberOfEquation(src, counts);
+        } catch {
+          // Not numbered here rather than not drawn.
+        }
+        if (own && /^\s*\\begin\{equation\}/.test(src) && !src.includes('\\label{')) {
+          text = src.replace(/\\end\{equation\}\s*$/, '\\label{pw-own}$&');
+          const base = numberOf;
+          numberOf = (label) => (label === 'pw-own' ? own : base(label));
+        }
+        dom.classList.toggle('pw-stale', n.known && n.stale);
+      }
+      const how = draw(dom, text, numberOf);
+      // Read through KaTeX's MathML: a group named "formula" (an equation, for a numbered display).
+      dom.setAttribute('role', 'group');
+      dom.setAttribute('aria-label', this.display ? 'equation' : 'formula');
+      if (how === 'raw') dom.title = src;
+    }
+
+    private numberOfEquation(src: string, counts: Numbered): string | null {
+      const pos = this.getPos();
+      if (pos === undefined) return null;
+      const c = env.bridge.atomCommand(this.view.state, pos, src);
+      const from = c && Y.createAbsolutePositionFromRelativePosition(c.from, env.ytext.doc!)?.index;
+      if (from == null) return null;
+      const item = counts.items.find(
+        (i) => i.kind === 'equation' && i.file === FILE && i.at >= from && i.at < from + src.length,
+      );
+      return item ? numberAt(counts, FILE, item.at) : null;
+    }
+
+    /** Draw the numbers again (the text moved on). */
+    refresh() {
+      if (this.display && !this.open) this.show();
+    }
+
+    update(node: PMNode) {
+      if (node.type !== this.node.type) return false;
+      const was = this.node;
+      this.node = node;
+      if (this.open) {
+        // A co-author changed this very formula while it is open. Nothing typed here is touched;
+        // leaving will find the text changed and refuse to overwrite it.
+        if (node.attrs.src !== this.open.base && !this.open.changed) {
+          this.open.changed = true;
+          this.note(
+            'This formula was changed by someone else while it was open. What you type is not applied over it.',
+          );
+        }
+        // The layout was made for the node that was; ask for it again for this one.
+        if (was !== node) this.later(() => this.size());
+      } else if (node.attrs.src !== was.attrs.src) this.show();
+      return true;
+    }
+
+    selectNode() {
+      this.dom.classList.add('ProseMirror-selectednode');
+    }
+    deselectNode() {
+      this.dom.classList.remove('ProseMirror-selectednode');
+    }
+    stopEvent(event: Event) {
+      return !!this.open && event.target instanceof Node && this.dom.contains(event.target);
+    }
+    ignoreMutation() {
+      return true;
+    }
+    destroy() {
+      this.dead = true;
+      live.delete(this);
+      this.offNumbers?.();
+      if (current === this) current = null;
+      this.open?.mini.destroy();
+    }
+
+    private later(f: () => void) {
+      queueMicrotask(() => !this.dead && f());
+    }
+    /** Tell the view this formula's size changed. */
+    private size() {
+      const pos = this.getPos();
+      if (pos !== undefined && !this.view.isDestroyed) env.resize(pos);
+    }
+
+    /** Open into LaTeX, with the caret at one end. */
+    openAt(at: 'start' | 'end') {
+      if (this.open || this.dead) return;
+      const pos = this.getPos();
+      if (pos === undefined) return;
+      if (current && current !== this) void current.leave('blur');
+      const base: string = this.node.attrs.src;
+      const can = env.editable() && !!env.run;
+      const mini = miniEditor({
+        label: 'LaTeX of formula',
+        value: base,
+        multiline: this.display,
+        readOnly: !can,
+        onInput: () => this.typed(),
+        onExit: (how) => void this.leave(how),
+      });
+      const preview = document.createElement('div');
+      preview.className = 'pw-m-pre';
+      preview.setAttribute('aria-hidden', 'true');
+      const note = document.createElement('div');
+      note.className = 'pw-m-note';
+      note.setAttribute('role', 'status');
+      this.open = {
+        mini,
+        base,
+        preview,
+        note,
+        problem: null,
+        error: null,
+        changed: false,
+        busy: false,
+        refused: false,
+        drawn: '',
+      };
+      current = byDom.get(this.dom) ?? null;
+      const dom = this.dom;
+      dom.className = `pw-m ${this.display ? 'pw-m-d' : 'pw-m-i'} pw-open`;
+      dom.replaceChildren(mini.dom, preview, note);
+      dom.removeAttribute('role');
+      dom.removeAttribute('aria-label');
+      this.fit();
+      // The selection is the formula itself, so that the editor knows where the caret is.
+      if (!(
+        this.view.state.selection instanceof NodeSelection && this.view.state.selection.from === pos
+      ))
+        this.view.dispatch(
+          this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)),
+        );
+      env.say?.(`Editing LaTeX of ${this.display ? 'equation' : 'formula'}.`);
+      this.size();
+      mini.focus(at);
+    }
+
+    /** The field, its rendering and the room it takes, for the draft as it stands. */
+    private fit() {
+      const o = this.open!;
+      const draft = o.mini.value();
+      const field = o.mini.dom;
+      if (this.display) field.style.height = `${openRows(draft) * env.lineH}px`;
+      else field.style.width = `${fieldWidth(draft)}px`;
+      // The rendering of the draft; its problem, in words, when it cannot be drawn.
+      if (o.drawn !== draft || o.preview.childElementCount === 0) {
+        o.drawn = draft;
+        o.preview.replaceChildren();
+        const holder = document.createElement('span');
+        o.preview.append(holder);
+        try {
+          renderMath(holder, draft, { macros: env.macros?.() });
+          o.error = null;
+        } catch (err) {
+          o.error = err instanceof TooLong ? 'Too long to draw here.' : problemOf(err);
+        }
+      }
+      const say = o.problem ?? o.error ?? '';
+      o.note.textContent = say;
+      o.note.hidden = !say;
+      // A display has one line under its source: the rendering, or what is wrong.
+      o.preview.hidden = o.error !== null || (this.display && o.problem !== null);
+    }
+
+    private note(text: string) {
+      const o = this.open;
+      if (!o) return;
+      o.problem = text;
+      this.fit();
+      this.later(() => this.size());
+    }
+
+    private typed() {
+      const o = this.open;
+      if (!o) return;
+      // Typing again after a refusal: the refusal was about the text it was.
+      if (o.problem !== null && !o.changed) o.problem = null;
+      o.refused = false;
+      this.fit();
+      this.size();
+    }
+
+    /** Leave: put what was typed in place of the formula (if it changed), then draw it again. */
+    async leave(how: MiniExit) {
+      const o = this.open;
+      if (!o || o.busy || this.dead) return;
+      const next = o.mini.value();
+      // A second Escape after a refusal drops what was typed.
+      const dropping = how === 'escape' && o.refused;
+      if (next !== o.base && !dropping) {
+        o.busy = true;
+        const problem = await this.commit(o, next);
+        o.busy = false;
+        if (this.dead) return;
+        if (problem) {
+          o.problem = problem;
+          o.refused = true;
+          o.mini.stay();
+          this.fit();
+          this.size();
+          if (how !== 'blur') o.mini.focus('end');
+          return;
+        }
+      }
+      this.close(how);
+    }
+
+    /** The new LaTeX as a command; null when it was made, else what is wrong, in words. */
+    private async commit(o: OpenState, next: string): Promise<string | null> {
+      if (!env.editable() || !env.run) return null;
+      const pos = this.getPos();
+      if (pos === undefined) return 'This formula is not in the text any more.';
+      // The text under it changed since it was opened: the command would name the new text as its
+      // own and overwrite it. Not that.
+      if (this.node.attrs.src !== o.base) return CHANGED;
+      if (!formulaText(next))
+        return 'This cannot be one formula by itself: a brace that does not close, or a blank line. Fix it here, or edit it in the source.';
+      const c = env.bridge.atomCommand(this.view.state, pos, next);
+      if (!c) return 'That formula cannot be edited here. Edit it in the source.';
+      const made = env.bridge.rewriteCommand(c, next);
+      if (made === 'conflict') return CHANGED;
+      if (made === 'spills')
+        return 'This would change how the text around it is read. Edit it in the source.';
+      try {
+        const result = await env.run(made);
+        return result === 'conflict' ? CHANGED : null;
+      } catch {
+        return 'That edit could not be made. Check the connection and try again.';
+      }
+    }
+
+    private close(how: MiniExit) {
+      const o = this.open;
+      if (!o) return;
+      o.mini.destroy();
+      this.open = null;
+      if (current === this) current = null;
+      this.show();
+      this.size();
+      const pos = this.getPos();
+      if (pos === undefined || this.view.isDestroyed) return;
+      const { doc } = this.view.state;
+      if (how === 'blur') return;
+      // The caret goes beside the formula, on the side it left by, and the keyboard back to the text.
+      const side = how === 'before' ? pos : pos + this.node.nodeSize;
+      const sel = Selection.near(
+        doc.resolve(Math.min(side, doc.content.size)),
+        how === 'before' ? -1 : 1,
+      );
+      this.view.focus();
+      this.view.dispatch(this.view.state.tr.setSelection(sel).scrollIntoView());
+    }
+  }
+
+  const CHANGED =
+    'That text changed before the edit arrived. Your version is kept here; press Escape again to drop it.';
+
+  const problemOf = (err: unknown) =>
+    (err instanceof Error ? err.message : 'Not valid LaTeX yet.')
+      .replace(/^KaTeX parse error:\s*/, 'Not valid LaTeX yet: ')
+      .replace(/\s+at position \d+.*$/s, '');
+
+  /** Where the caret is on the screen, as a position in the document, or null. */
+  const caretOf = (view: EditorView) => {
+    const sel = view.dom.ownerDocument.getSelection();
+    if (!sel?.anchorNode || !sel.isCollapsed || !view.dom.contains(sel.anchorNode)) return null;
+    try {
+      return view.posAtDOM(sel.anchorNode, sel.anchorOffset);
+    } catch {
+      return null;
+    }
+  };
+
+  // ---- the plugin: how a formula is opened ---------------------------------------------------
+  /** An arrow key or Enter was just pressed: a formula selected by it opens. */
+  let armed: { dir: 'start' | 'end'; at: number } | null = null;
+  const plugin = new Plugin({
+    key,
+    props: {
+      handleKeyDown(view, event) {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || view.composing)
+          return false;
+        const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+        const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          // The caret is read from the screen: a key pressed hard on the heels of another finds
+          // the editor's own selection a step behind, and the browser would carry the caret over
+          // the formula.
+          const at = caretOf(view);
+          if (at !== null) {
+            const $ = view.state.doc.resolve(at);
+            const next = forward ? $.nodeAfter : $.nodeBefore;
+            if (next?.type.name === 'math_inline' && $.textOffset === 0) {
+              const mv = byDom.get(view.nodeDOM(forward ? at : at - next.nodeSize) as Node);
+              if (mv) {
+                event.preventDefault();
+                mv.openAt(forward ? 'start' : 'end');
+                return true;
+              }
+            }
+          }
+        }
+        if (forward || backward) armed = { dir: forward ? 'start' : 'end', at: performance.now() };
+        else if (event.key === 'Enter') {
+          const sel = view.state.selection;
+          if (!(sel instanceof NodeSelection) || !sel.node.type.name.startsWith('math_'))
+            return false;
+          const mv = byDom.get(view.nodeDOM(sel.from) as Node);
+          if (!mv) return false;
+          event.preventDefault();
+          mv.openAt('end');
+          return true;
+        }
+        return false;
+      },
+      handleClickOn(view, _pos, node, nodePos, event) {
+        if (!node.type.name.startsWith('math_') || event.button !== 0) return false;
+        const mv = byDom.get(view.nodeDOM(nodePos) as Node);
+        if (!mv || mv.open) return false;
+        mv.openAt('end');
+        return true;
+      },
+    },
+    view: () => ({
+      update(view, prev) {
+        if (view.state.doc !== prev.doc) stale();
+        const sel = view.state.selection;
+        if (sel === prev.selection || !(sel instanceof NodeSelection)) return;
+        if (!sel.node.type.name.startsWith('math_')) return;
+        // Arrowed into: PM selected the formula; open it, caret at the end it was entered from.
+        if (!armed || performance.now() - armed.at > 150) return;
+        const { dir } = armed;
+        armed = null;
+        const mv = byDom.get(view.nodeDOM(sel.from) as Node);
+        if (mv) queueMicrotask(() => mv.openAt(dir));
+      },
+    }),
+  });
+
+  // The numbers move with the text: drawn again a moment after it settles.
+  let renumber = 0;
+  const offBuilt = onNumbers(() => {
+    clearTimeout(renumber);
+    renumber = window.setTimeout(() => live.forEach((m) => m.refresh()), 50);
+  });
+  const stale = () => {
+    clearTimeout(renumber);
+    renumber = window.setTimeout(() => live.forEach((m) => m.refresh()), 400);
+  };
+
+  return {
+    nodeViews: {
+      math_inline: (node, view, getPos) => new MathView(node, view, getPos),
+      math_block: (node, view, getPos) => new MathView(node, view, getPos),
+    },
+    plugin,
+    width,
+    height,
+    destroy() {
+      clearTimeout(renumber);
+      offBuilt();
+      for (const m of [...live]) m.destroy();
+      style.remove();
+      probe.remove();
+    },
+  };
+}
