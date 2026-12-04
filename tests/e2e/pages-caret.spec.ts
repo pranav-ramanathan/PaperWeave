@@ -70,6 +70,35 @@ function paper(sections: number, words = 90) {
   return parts.join('\n');
 }
 
+/**
+ * A paper with a printed box at either end of its text: `\maketitle` before the first line, and
+ * a table after the last.
+ */
+function boxed() {
+  return [
+    '\\documentclass[11pt]{article}',
+    '\\title{A Small Study}',
+    '\\author{A. Writer}',
+    '\\date{}',
+    '\\begin{document}',
+    '\\maketitle',
+    '',
+    prose(1, 40),
+    '',
+    prose(2, 40),
+    '',
+    '\\begin{table}[h]',
+    '\\centering',
+    '\\begin{tabular}{ll}',
+    'a & b \\\\',
+    '\\end{tabular}',
+    '\\caption{A table.}',
+    '\\end{table}',
+    '\\end{document}',
+    '',
+  ].join('\n');
+}
+
 /** Sign in, import a one-file paper, open its main.tex in Pages and wait until it is at rest. */
 async function openPages(browser: Parameters<typeof person>[0], who: string, main: string) {
   const { page, email } = await person(browser, who);
@@ -178,7 +207,7 @@ test('the caret stays in the text at either end, and the page says so', async ({
   // And the same at the start.
   await page.keyboard.press('Control+Home');
   await expect.poll(() => where(page)).toMatchObject({ focused: true, selectionInText: true });
-  for (const key of ['PageUp', 'PageUp', 'ArrowUp', 'PageUp']) {
+  for (const key of ['PageUp', 'PageUp', 'PageUp']) {
     await pressSays(page, key, 'Start of paper');
     expect(await where(page), `after ${key} at the start`).toMatchObject({
       focused: true,
@@ -298,4 +327,38 @@ test('Mod+Alt+Down and Up say the page, and leave the caret in the upper third',
       message: 'page 2 starts in the upper third of the view',
     })
     .toBe(true);
+});
+
+test('a box at either end of the text is reached by Up and Down, and stays selected at the end', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const page = await openPages(browser, 'pages-caret-boxes', boxed());
+  const text = page.locator(GALLEY);
+  await text.focus();
+  await page.keyboard.press('Control+Home');
+  await expect.poll(() => where(page)).toMatchObject({ focused: true, selectionInText: true });
+
+  // Up from the first line selects the title box (an atom), as it always did.
+  await hush(page);
+  await page.keyboard.press('ArrowUp');
+  await expect
+    .poll(() => where(page), { message: 'Up from the first line selects the title box' })
+    .toMatchObject({ atom: true });
+  await expect(page.locator(SAID)).toHaveText('');
+  // On again from the box: the start of the paper, and the box stays selected.
+  await pressSays(page, 'ArrowUp', 'Start of paper');
+  expect(await where(page)).toMatchObject({ focused: true, atom: true });
+
+  // The same at the end: Down from the last line selects the table, then says so.
+  await page.keyboard.press('Control+End');
+  await expect.poll(() => where(page)).toMatchObject({ selectionInText: true, atom: false });
+  await hush(page);
+  await page.keyboard.press('ArrowDown');
+  await expect
+    .poll(() => where(page), { message: 'Down from the last line selects the table' })
+    .toMatchObject({ atom: true });
+  await expect(page.locator(SAID)).toHaveText('');
+  await pressSays(page, 'ArrowDown', 'End of paper');
+  expect(await where(page)).toMatchObject({ focused: true, atom: true });
 });
