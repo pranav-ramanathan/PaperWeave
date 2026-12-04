@@ -17,7 +17,7 @@
 // from KaTeX's own output in a hidden copy of the galley.
 import { type Bridge, type Command, type CommandResult, formulaText } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
 import * as Y from 'yjs';
 import { TooLong } from '../../mathlimit';
@@ -73,13 +73,14 @@ const PAD = 4;
 const FIELD_MIN = 24;
 
 const CSS = `
+.pw-m-probe{font:400 var(--pg-size)/var(--pg-line) var(--pages-font-body,var(--pw-font-serif)),serif;font-kerning:normal;text-indent:0}
 .pw-m{position:relative;color:#111}
 .pw-m-i{display:inline-block;height:var(--pg-line);line-height:var(--pg-line);vertical-align:top;white-space:nowrap;text-indent:0}
 .pw-m-d{display:flex;align-items:center;justify-content:center;overflow:clip;text-align:center;text-indent:0;white-space:normal}
 .pw-m-d .katex-display{margin:0;width:100%}
 .pw-m .katex-mathml{top:50%;left:50%}
 .pw-m.pw-raw{font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;color:#555;white-space:pre}
-.pw-m.pw-stale .katex .tag{color:#555;font-style:italic}
+.pw-m.pw-stale .katex .katex-tag{color:#555;font-style:italic}
 .pg-galley .pw-m.ProseMirror-selectednode{outline:2px solid rgb(20 110 220 / 60%);outline-offset:1px}
 .pg-galley .pw-m.pw-open.ProseMirror-selectednode{outline:none}
 .pw-m .pw-mini{box-sizing:border-box;display:block;margin:0;padding:0 ${PAD}px;border:0;border-radius:2px;resize:none;overflow:hidden;white-space:pre;text-indent:0;color:#14325c;background:#e8effa;box-shadow:0 0 0 1.5px #2f6fd0;font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;font-style:normal;word-spacing:0}
@@ -104,6 +105,8 @@ type OpenState = {
   note: HTMLElement;
   /** Why the leaving was refused, if it was: the note shows it. */
   problem: string | null;
+  /** Why the draft cannot be drawn, if it cannot. */
+  error: string | null;
   /** The text under it changed (a co-author) after it was opened. */
   changed: boolean;
   /** Leaving is being carried out. */
@@ -121,7 +124,7 @@ export function createMaths(env: MathEnv): Maths {
   document.head.append(style);
 
   const probe = document.createElement('div');
-  probe.className = 'pg-galley pg-probe';
+  probe.className = 'pg-probe pw-m-probe';
   probe.setAttribute('aria-hidden', 'true');
   probe.style.width = `${env.colW}px`;
   env.root.append(probe);
@@ -207,33 +210,22 @@ export function createMaths(env: MathEnv): Maths {
   const height = (node: PMNode) => {
     const src: string = node.attrs.src;
     if (current && current.node === node && current.open) {
-      const draft = current.open.mini.value();
-      const rows =
-        openRows(draft) +
-        (current.open.problem === null && validDraft(draft) ? previewRows(draft) : 1);
-      return rows * env.lineH;
+      const o = current.open;
+      const draft = o.mini.value();
+      // Under the source: its rendering, or a line for what is wrong with it.
+      const below = o.error === null && o.problem === null ? previewRows(draft) : 1;
+      return (openRows(draft) + below) * env.lineH;
     }
-    return (
-      Math.max(
-        1,
-        Math.ceil(
-          sized('h', src, () => {
-            const m = measure(src, true);
-            return m.how === 'raw' ? env.lineH : m.h;
-          }) / env.lineH,
-        ),
-      ) * env.lineH
+    const rows = Math.max(
+      1,
+      Math.ceil(
+        sized('h', src, () => {
+          const m = measure(src, true);
+          return m.how === 'raw' ? src.split('\n').length * env.lineH : m.h;
+        }) / env.lineH,
+      ),
     );
-  };
-  /** Whether the renderer can draw a draft (the preview or the note says which). */
-  const validDraft = (draft: string) => {
-    try {
-      const probeEl = document.createElement('span');
-      renderMath(probeEl, draft, { macros: env.macros?.() });
-      return true;
-    } catch {
-      return false;
-    }
+    return rows * env.lineH;
   };
 
   // ---- numbers -------------------------------------------------------------------------------
@@ -287,7 +279,12 @@ export function createMaths(env: MathEnv): Maths {
         // The number each label will have (counted from the text as it is), else the build's.
         numberOf = (label) => counts.labels[label] ?? n.labels[label]?.number;
         // An `equation` with no label is numbered all the same.
-        const own = this.numberOfEquation(src, counts);
+        let own: string | null = null;
+        try {
+          own = this.numberOfEquation(src, counts);
+        } catch {
+          // Not numbered here rather than not drawn.
+        }
         if (own && /^\s*\\begin\{equation\}/.test(src) && !src.includes('\\label{')) {
           text = src.replace(/\\end\{equation\}\s*$/, '\\label{pw-own}$&');
           const base = numberOf;
@@ -395,6 +392,7 @@ export function createMaths(env: MathEnv): Maths {
         preview,
         note,
         problem: null,
+        error: null,
         changed: false,
         busy: false,
         refused: false,
@@ -434,23 +432,23 @@ export function createMaths(env: MathEnv): Maths {
         o.preview.append(holder);
         try {
           renderMath(holder, draft, { macros: env.macros?.() });
-          if (o.problem === null) o.note.textContent = '';
-          o.preview.hidden = false;
+          o.error = null;
         } catch (err) {
-          o.preview.hidden = true;
-          o.note.textContent = err instanceof TooLong ? 'Too long to draw here.' : problemOf(err);
+          o.error = err instanceof TooLong ? 'Too long to draw here.' : problemOf(err);
         }
       }
-      if (o.problem !== null) o.note.textContent = o.problem;
-      o.note.hidden = !o.note.textContent;
+      const say = o.problem ?? o.error ?? '';
+      o.note.textContent = say;
+      o.note.hidden = !say;
+      // A display has one line under its source: the rendering, or what is wrong.
+      o.preview.hidden = o.error !== null || (this.display && o.problem !== null);
     }
 
     private note(text: string) {
       const o = this.open;
       if (!o) return;
       o.problem = text;
-      o.note.textContent = text;
-      o.note.hidden = false;
+      this.fit();
       this.later(() => this.size());
     }
 
@@ -527,14 +525,12 @@ export function createMaths(env: MathEnv): Maths {
       if (how === 'blur') return;
       // The caret goes beside the formula, on the side it left by, and the keyboard back to the text.
       const side = how === 'before' ? pos : pos + this.node.nodeSize;
-      const $ = doc.resolve(Math.min(side, doc.content.size));
-      const sel = $.parent.inlineContent
-        ? TextSelection.create(doc, $.pos)
-        : NodeSelection.isSelectable(this.node)
-          ? NodeSelection.create(doc, pos)
-          : null;
+      const sel = Selection.near(
+        doc.resolve(Math.min(side, doc.content.size)),
+        how === 'before' ? -1 : 1,
+      );
       this.view.focus();
-      if (sel) this.view.dispatch(this.view.state.tr.setSelection(sel).scrollIntoView());
+      this.view.dispatch(this.view.state.tr.setSelection(sel).scrollIntoView());
     }
   }
 
