@@ -5,7 +5,8 @@
 //   the file's Yjs text (`Bridge.filter`, `Bridge.applied`); the text's changes, ours and anyone's,
 //   come back as projection transactions (`Bridge.sync`). Undo is the person's one Yjs history,
 //   shared with the source view. Nothing of the layout is in the document, the history or Yjs.
-// - The layout is a plugin's state: each text block broken into lines (lines.ts), the blocks
+// - The layout is a plugin's state: each text block broken into lines (lines.ts, by the policy
+//   that is on, policy.ts; the lines above the caret kept while its block is typed in), the blocks
 //   paginated (packages/layout) and placed on the grid of slices (slices.ts), and the result as
 //   decorations. Far slices are brought up to date between keys (far.ts).
 // - Where the browser or the editor answers from the galley as laid out, not as shown, the layout
@@ -37,6 +38,7 @@ import { requestCompile } from '../workspace-bus';
 import { watchFar } from './far';
 import {
   breakLines,
+  breakText,
   canvasMeasure,
   type FontKey,
   keepLines,
@@ -46,6 +48,14 @@ import {
   readPara,
   type Setting,
 } from './lines';
+import {
+  type BreakPolicy,
+  breakPolicy,
+  onBreakPolicy,
+  otherPolicy,
+  POLICY_NAMES,
+  setBreakPolicy,
+} from './policy';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
 
@@ -95,7 +105,7 @@ type Layout = {
 };
 
 /** What a transaction may tell the layout. */
-type Told = { flush: number } | { rebreak: true } | { remeasure: true };
+type Told = { flush: number } | { rebreak: true } | { remeasure: true } | { policy: BreakPolicy };
 
 const layoutKey = new PluginKey<Layout>('pages-layout');
 
@@ -114,14 +124,53 @@ type Ctx = {
   /** Changes when the fonts do: every cached line is then stale. */
   version: number;
   /** Lines of each text block, kept for as long as the node is. */
-  texts: WeakMap<PMNode, { key: string; para: Para; lines: Line[] }>;
+  texts: WeakMap<PMNode, Cached>;
   /** Paginator blocks, kept for as long as their node is (the paginator knows them by identity). */
   units: WeakMap<PMNode, Block>;
   ids: WeakMap<PMNode, string>;
   next: number;
   /** Text blocks whose lines were held through a composition, to be broken again after it. */
   held: Set<PMNode>;
+  /** The line breaker that is on (policy.ts). */
+  policy: BreakPolicy;
+  /** The caret's text block, if its first lines were kept frozen while it was typed in: broken
+   * whole again once the caret leaves it (DESIGN 4.2). */
+  frozen: PMNode | null;
 };
+
+/** A text block's lines as cached: `key` says what they were broken for. */
+type Cached = { key: string; para: Para; lines: Line[] };
+
+/**
+ * The text block the caret is in after a change, where in it, and its lines before the change:
+ * the lines above the caret's line whose text the change left alone are kept as they were.
+ */
+type Typing = { node: PMNode; offset: number; was: Cached };
+
+/** Where two versions of a text block first differ, in text or in font. */
+function sameUpTo(a: Para, b: Para): number {
+  let same = 0;
+  const n = Math.min(a.text.length, b.text.length);
+  while (same < n && a.text.charCodeAt(same) === b.text.charCodeAt(same)) same++;
+  for (let i = 0; i < a.runs.length && i < b.runs.length; i++) {
+    const x = a.runs[i];
+    const y = b.runs[i];
+    if (x.from >= same) break;
+    if (x.font !== y.font || x.atom !== y.atom || x.from !== y.from)
+      return Math.min(same, Math.min(x.from, y.from));
+    if (x.to !== y.to) return Math.min(same, x.to, y.to);
+  }
+  return same;
+}
+
+/** The lines to keep frozen: before the caret's line, and before the first change. */
+function frozenOf(typing: Typing, para: Para): Line[] {
+  const upTo = Math.min(sameUpTo(typing.was.para, para), typing.offset);
+  const keep: Line[] = [];
+  const old = typing.was.lines;
+  for (let li = 0; li < old.length - 1 && old[li].to <= upTo; li++) keep.push(old[li]);
+  return keep;
+}
 
 const fontOfStyle = (cs: CSSStyleDeclaration) =>
   `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
@@ -208,8 +257,9 @@ function partOf(
   set: Setting,
   ctx: Ctx,
   hold: Hold | null,
+  typing: Typing | null,
 ): Omit<Part, 'row'> {
-  const key = `${set.width}|${set.indent}|${set.justify}|${ctx.version}`;
+  const key = `${set.width}|${set.indent}|${set.justify}|${ctx.policy}|${ctx.version}`;
   const had = ctx.texts.get(node);
   if (had && had.key === key) return { node, pos, para: had.para, lines: had.lines };
   const tag = tagOf(node);
@@ -220,7 +270,15 @@ function partOf(
   );
   const kept = hold?.(pos, para, set) ?? null;
   if (kept) ctx.held.add(node);
-  const lines = kept ?? breakLines(para, set, ctx.measure);
+  let lines = kept;
+  const caret = typing !== null && typing.node === node;
+  if (!lines) {
+    // In the caret's block, the lines above the caret stay as they are (DESIGN 4.2).
+    const frozen = caret && typing.was.key === key ? frozenOf(typing, para) : undefined;
+    const broken = breakText(para, set, ctx.measure, { policy: ctx.policy, frozen });
+    lines = broken.lines;
+    if (caret) ctx.frozen = broken.frozen ? node : null;
+  } else if (caret && ctx.frozen) ctx.frozen = node;
   ctx.texts.set(node, { key, para, lines });
   return { node, pos, para, lines };
 }
@@ -257,6 +315,7 @@ function lay(
   ctx: Ctx,
   upTo: number,
   composing: Mapping | null,
+  typing: Typing | null = null,
 ): Layout {
   const { f } = ctx;
   // While composing, a text block keeps its line ends, moved with the text (spike finding 8).
@@ -281,7 +340,7 @@ function lay(
     const flush = !prev || prev.kind === 'heading' || prev.node.type.name === 'math_block';
     let laid: Laid;
     if (name === 'paragraph' || name === 'heading') {
-      const part = partOf(node, start + 1, settingOf(node, flush, f), ctx, hold);
+      const part = partOf(node, start + 1, settingOf(node, flush, f), ctx, hold, typing);
       const lh = name === 'heading' ? headOf(f, node.attrs.level).lineH : f.lineH;
       laid = {
         node,
@@ -296,7 +355,14 @@ function lay(
       const parts: Part[] = [];
       let row = 0;
       node.forEach((item, off) => {
-        const part = partOf(item, start + 1 + off + 1, settingOf(item, false, f), ctx, hold);
+        const part = partOf(
+          item,
+          start + 1 + off + 1,
+          settingOf(item, false, f),
+          ctx,
+          hold,
+          typing,
+        );
         parts.push({ ...part, row });
         row += part.lines.length;
       });
@@ -554,7 +620,10 @@ export function mountPages(
     ids: new WeakMap(),
     next: 0,
     held: new Set(),
+    policy: breakPolicy(),
+    frozen: null,
   };
+  root.dataset.breaker = ctx.policy;
   let near = () => Infinity;
   // A press in the text, whose caret the editor may not have heard of at the next key.
   let pressed = false;
@@ -573,32 +642,42 @@ export function mountPages(
     key: layoutKey,
     state: {
       init: (_, state) => lay(state.doc, null, DecorationSet.empty, ctx, Infinity, null),
-      apply(tr, before, _old, state) {
+      apply(tr, before, old, state) {
         const told = tr.getMeta(layoutKey) as Told | undefined;
-        if (told && 'remeasure' in told) {
-          ctx.measure.clear();
-          ctx.fonts = readFonts(root);
+        if (told && ('remeasure' in told || 'policy' in told)) {
+          if ('remeasure' in told) {
+            ctx.measure.clear();
+            ctx.fonts = readFonts(root);
+          } else ctx.policy = told.policy;
           ctx.version++;
+          ctx.frozen = null;
           return lay(state.doc, null, DecorationSet.empty, ctx, Infinity, null);
         }
+        let next = before;
         if (told && 'rebreak' in told) {
+          const typing = typingOf(old, state);
           for (const node of ctx.held) ctx.texts.delete(node);
           ctx.held.clear();
-          return lay(state.doc, before, before.decos, ctx, near(), null);
-        }
-        if (tr.docChanged) {
+          next = lay(state.doc, before, before.decos, ctx, near(), null, typing);
+        } else if (tr.docChanged) {
           const composing = tr.getMeta('composition') !== undefined ? tr.mapping : null;
-          return lay(
+          next = lay(
             state.doc,
             before,
             before.decos.map(tr.mapping, tr.doc),
             ctx,
             near(),
             composing,
+            typingOf(old, state),
           );
+        } else if (told) next = lay(state.doc, before, before.decos, ctx, told.flush, null);
+        // The caret has left the block it was typing in: that block is broken whole again.
+        if (ctx.frozen && ctx.frozen !== state.selection.$head.parent) {
+          ctx.texts.delete(ctx.frozen);
+          ctx.frozen = null;
+          next = lay(state.doc, next, next.decos, ctx, near(), null);
         }
-        if (told) return lay(state.doc, before, before.decos, ctx, told.flush, null);
-        return before;
+        return next;
       },
     },
     props: {
@@ -669,6 +748,13 @@ export function mountPages(
         if (!view.isDestroyed)
           view.dispatch(view.state.tr.setMeta(layoutKey, { remeasure: true } satisfies Told));
       };
+      // The other line breaker, switched on here or anywhere else in this browser.
+      const offPolicy = onBreakPolicy((policy) => {
+        if (view.isDestroyed) return;
+        root.dataset.breaker = policy;
+        view.dispatch(view.state.tr.setMeta(layoutKey, { policy } satisfies Told));
+        source.say?.(`Line breaking: ${POLICY_NAMES[policy]}.`);
+      });
       root.addEventListener('mousedown', press);
       view.dom.addEventListener('compositionend', composed);
       document.fonts.addEventListener('loadingdone', fontsChanged);
@@ -679,6 +765,7 @@ export function mountPages(
         },
         destroy() {
           clearTimeout(rebreak);
+          offPolicy();
           far.destroy();
           root.removeEventListener('mousedown', press);
           view.dom.removeEventListener('compositionend', composed);
@@ -689,6 +776,17 @@ export function mountPages(
       };
     },
   });
+
+  /** The caret's text block after a change, and its lines before it (see `Typing`). */
+  const typingOf = (old: EditorState, state: EditorState): Typing | null => {
+    const $head = state.selection.$head;
+    if (!$head.parent.inlineContent) return null;
+    const was = ctx.texts.get(old.selection.$head.parent);
+    return was ? { node: $head.parent, offset: $head.parentOffset, was } : null;
+  };
+
+  /** Mod+Alt+Shift+B: the other line breaker, until gate G1 keeps one (policy.ts). */
+  const switchPolicy = () => (setBreakPolicy(otherPolicy(ctx.policy)), true);
 
   /**
    * A letter typed into an empty paragraph (or heading, or item) is put in by the editor, not the
@@ -827,6 +925,10 @@ export function mountPages(
           [VISUAL_SHORTCUTS.redo]: redoKey,
           [VISUAL_SHORTCUTS.compile]: compile,
           [VISUAL_SHORTCUTS.compileAlso]: compile,
+          // Shift makes the letter a capital; on a Mac, Option makes it another character, and
+          // the key's code is read as the lower case letter.
+          'Mod-Alt-Shift-B': switchPolicy,
+          'Mod-Alt-Shift-b': switchPolicy,
         }),
         keymap(baseKeymap),
       ],
