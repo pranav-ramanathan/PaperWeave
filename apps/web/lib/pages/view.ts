@@ -280,9 +280,11 @@ function boxRows(node: PMNode, ctx: Ctx) {
 /** How the lines of a text block are set. */
 function settingOf(node: PMNode, flush: boolean, f: Frame): Setting {
   if (node.type.name === 'heading') return { width: f.colW, indent: 0, justify: false };
+  // The body's text: TeX's word space for the tex breaker (lines.ts), where the frame knows it.
+  const space = f.glue ?? null;
   if (node.type.name === 'list_item')
-    return { width: f.colW - listIndent(f), indent: 0, justify: true };
-  return { width: f.colW, indent: flush ? 0 : f.indent, justify: true };
+    return { width: f.colW - listIndent(f), indent: 0, justify: true, space };
+  return { width: f.colW, indent: flush ? 0 : f.indent, justify: true, space };
 }
 
 const listIndent = (f: Frame) => q(2.5 * f.size);
@@ -299,7 +301,7 @@ function partOf(
   hold: Hold | null,
   typing: Typing | null,
 ): Omit<Part, 'row'> {
-  const key = `${set.width}|${set.indent}|${set.justify}|${ctx.policy}|${ctx.version}`;
+  const key = `${set.width}|${set.indent}|${set.justify}|${set.space?.width}|${set.space?.shrink}|${ctx.policy}|${ctx.version}`;
   const had = ctx.texts.get(node);
   const pin = ctx.pins.get(node);
   if (had && had.key === key && had.pin === pin)
