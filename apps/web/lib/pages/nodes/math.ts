@@ -745,6 +745,20 @@ export function createMaths(env: MathEnv): Maths {
   };
 
   // ---- the plugin: how a formula is opened ---------------------------------------------------
+  /** A press (single or double) on a closed formula opens it, the caret at its end. */
+  const pressOpens = (
+    view: EditorView,
+    _pos: number,
+    node: PMNode,
+    nodePos: number,
+    event: MouseEvent,
+  ) => {
+    if (!node.type.name.startsWith('math_') || event.button !== 0) return false;
+    const mv = byDom.get(view.nodeDOM(nodePos) as Node);
+    if (!mv || mv.open) return false;
+    mv.openAt('end');
+    return true;
+  };
   /** An arrow key or Enter was just pressed: a formula selected by it opens. */
   let armed: { dir: 'start' | 'end'; at: number } | null = null;
   const plugin = new Plugin({
@@ -786,13 +800,12 @@ export function createMaths(env: MathEnv): Maths {
         }
         return false;
       },
-      handleClickOn(view, _pos, node, nodePos, event) {
-        if (!node.type.name.startsWith('math_') || event.button !== 0) return false;
-        const mv = byDom.get(view.nodeDOM(nodePos) as Node);
-        if (!mv || mv.open) return false;
-        mv.openAt('end');
-        return true;
-      },
+      handleClickOn: pressOpens,
+      // A press on a formula within the double-click time of the press before it, at the same
+      // place, is a double click to the editor, and the single-click handler is not asked. That
+      // is a formula pressed again just after it was closed (left, "Use theirs"): it did nothing,
+      // and the person's press went nowhere (G1-F9, pages-coedit:152 on CI). It opens it.
+      handleDoubleClickOn: pressOpens,
     },
     view: () => ({
       update(view, prev) {
