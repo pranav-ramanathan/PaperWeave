@@ -130,7 +130,7 @@ test('in the reading layout, keys typed straight after a click go in at the clic
   // Pressed, released and typed in one go, so that the keys come before the browser's word on
   // the caret, as they can for a person typing at once on a busy machine.
   const cdp = await page.context().newCDPSession(page);
-  const mouse = (type: string) =>
+  const mouse = (type: 'mousePressed' | 'mouseReleased') =>
     cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   const key = (text: string) => [
     cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: text, text }),
