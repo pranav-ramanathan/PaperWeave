@@ -86,6 +86,7 @@ import { createVisual, type Visual, VISUAL_SHORTCUTS } from '../../../../../lib/
 import type { LanguageFinding, Proposal, RestoreNote, Thread } from '@paperweave/server';
 import { ReviewPanel } from '../../../../../components/review-card';
 import Language from './Language';
+import { type NoteStore, noteStore } from '../../../../../lib/note';
 import Proposals from './Proposals';
 import {
   Bold,
@@ -445,7 +446,9 @@ export default function FileEditor(props: {
   const visualHost = useRef<HTMLDivElement>(null);
   const live = useRef<{ view: EditorView; visual: Visual | null; undo: Y.UndoManager }>(null);
   const [mode, setMode] = useState<Mode>(props.visual && !sourceOnly ? 'visual' : 'source');
-  const [note, setNote] = useState('');
+  // The toolbar's line of news: a store drawn by `Note` alone (lib/note.ts says why).
+  const [notes] = useState(noteStore);
+  const setNote = notes.set;
   /**
    * The source view's edits, set once the editors exist. `fix` holds on to the selection (or a
    * place) as it is now, and returns how to put LaTeX there later, wherever the text has moved it
@@ -2323,9 +2326,7 @@ export default function FileEditor(props: {
               shortcut={KEYS.showInPdf}
             />
           </span>
-          <span className="note" aria-live="polite">
-            {note}
-          </span>
+          <Note store={notes} />
         </Toolbar>
       )}
       {findOpen && mode === 'visual' && visualFind.current && (
@@ -2442,6 +2443,17 @@ export default function FileEditor(props: {
  * as it is now: drawn in the task that changed it, so that it never says "All edits saved." over
  * an edit the server does not have, nor "not saved" of one it has (lib/unsaved.ts).
  */
+/** The toolbar's line of news (lib/note.ts), drawn again alone when it changes. */
+function Note({ store }: { store: NoteStore }) {
+  const note = useSyncExternalStore(store.subscribe, store.get, noNote);
+  return (
+    <span className="note" aria-live="polite">
+      {note}
+    </span>
+  );
+}
+const noNote = () => '';
+
 function SaveStatus({
   sync,
   unsaved,

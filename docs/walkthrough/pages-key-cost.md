@@ -22,6 +22,7 @@ CI's own runners by the measuring branch `wip/pages/key-cost-ci`.
 | `apps/web/lib/pages/anchors.ts`, `view.ts`                 | `settledFor`: `settledOf`'s answer for a block is kept while what it reads is the same.                                 |
 | `apps/web/lib/pages/far.ts`                                | A step's budget counts everything the step does; a scroll of a box the view is not in is ignored.                       |
 | `apps/web/app/projects/[id]/files/[fileId]/BuildPane.tsx`  | PDF.js is fetched and evaluated the first time the page is idle.                                                        |
+| `apps/web/lib/note.ts`, `FileEditor.tsx` (`Note`)          | The toolbar's line of news is a store of its own, drawn by a component of its own.                                      |
 
 ## 1. The review's marks (FileEditor.tsx)
 
@@ -157,3 +158,19 @@ PDF.js is a 447 KB module. It was imported, and evaluated in one task, when the 
 shown, which in Pages is often while the person types (the paper's first build landing). The
 build pane now asks for it in `requestIdleCallback` once it is mounted, so it is in hand before the
 first build. Nothing else changes: the three places that import it get the module already loaded.
+
+## 7. The toolbar's line of news (note.ts)
+
+**What it was.** `note` was state of `FileEditor`, so every message (Pages' switch says "Line
+breaking: First fit.", the toolbar says why a tool did nothing) drew the whole editor again: its
+toolbar, its panels. A message said in a key's handler is drawn in that task (React draws a
+discrete event's update before the task ends). On CI that was half of the line breaker switch's
+task: about 50 of 100 ms of CPU. The switch comes just before the timing tests' second pass.
+
+**What it is now.** `noteStore()` holds the words and tells who listens when they change (and not
+when the same words are said again); `Note` reads it with `useSyncExternalStore` and is the one
+component drawn again. `setNote` is the store's `set`, the same function for the editor's life, so
+every caller is unchanged.
+
+**What would break.** Anything that read `note` as the editor's state would no longer see it: only
+the toolbar's `Note` did.
