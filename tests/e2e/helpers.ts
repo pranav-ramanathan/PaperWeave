@@ -359,7 +359,11 @@ export async function typingSaved(page: Page) {
       { message: 'the database holds the text the editor holds', timeout: 15_000 },
     )
     .toBe(true);
-  const status = page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
+  // The editor bar's status (in Pages the page's status chip is a status of the region too).
+  const status = page
+    .getByRole('region', { name: /^Editor for/ })
+    .locator('.editor-bar')
+    .getByRole('status');
   await expect(status).toHaveText('All edits saved.', { timeout: 15_000 });
 }
 
@@ -716,10 +720,12 @@ export async function slowPaper(browser: Browser, who: string) {
   const line = await slowLine(page);
   await page.goto(paper);
   await expect(page.locator('.editor .visual .ProseMirror')).toContainText('charlieend');
-  await expect(page.getByRole('region', { name: /^Editor for/ }).getByRole('status')).toHaveText(
-    'All edits saved.',
-    { timeout: 30_000 },
-  );
+  await expect(
+    page
+      .getByRole('region', { name: /^Editor for/ })
+      .locator('.editor-bar')
+      .getByRole('status'),
+  ).toHaveText('All edits saved.', { timeout: 30_000 });
   return { page, line };
 }
 

@@ -102,6 +102,10 @@ describe('the status', () => {
     expect(partWords({ pos: null, page: null, what: 'the paper’s look: stand-in fonts' })).toBe(
       'The paper’s look: stand-in fonts.',
     );
+    // A note that ends in a full stop is not given a second.
+    expect(partWords({ pos: null, page: null, what: 'the look: a class new to PaperWeave.' })).toBe(
+      'The look: a class new to PaperWeave.',
+    );
   });
 });
 
