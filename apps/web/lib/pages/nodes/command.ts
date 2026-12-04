@@ -322,7 +322,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
             // refuse to overwrite it.
             o.changed = true;
             this.say(
-              `This was changed by someone else while it was open, to ${src}. What you type is not applied over it.`,
+              `${o.refused ? 'Not saved. ' : ''}This was changed by someone else while it was open, to ${src}. What you type is not applied over it.`,
             );
           }
         }

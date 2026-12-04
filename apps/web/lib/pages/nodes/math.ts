@@ -455,7 +455,7 @@ export function createMaths(env: MathEnv): Maths {
             // refuse to overwrite it.
             o.changed = true;
             this.note(
-              `This formula was changed by someone else while it was open, to ${src}. What you type is not applied over it.`,
+              `${o.refused ? 'Not saved. ' : ''}This formula was changed by someone else while it was open, to ${src}. What you type is not applied over it.`,
             );
           }
         }

@@ -50,6 +50,20 @@ const fileText = (page: Page) =>
     return view ? view.state.doc.toString() : null;
   });
 
+/** What is selected in the source editor, as its text. */
+const selected = (page: Page) =>
+  page.locator(SOURCE).evaluate((content) => {
+    type View = {
+      state: {
+        doc: { sliceString(a: number, b: number): string };
+        selection: { main: { from: number; to: number } };
+      };
+    };
+    const view = (content as Element & { cmTile?: { root?: { view?: View } } }).cmTile?.root?.view;
+    const { from, to } = view!.state.selection.main;
+    return view!.state.doc.sliceString(from, to);
+  });
+
 const status = (page: Page) =>
   page.getByRole('region', { name: /^Editor for/ }).locator('.editor-bar [role="status"]');
 const field = (page: Page) => page.getByRole('textbox', { name: 'LaTeX of formula' });
@@ -138,6 +152,7 @@ test('an open formula follows a co-author until typed in; then their change is h
   await aTypes(a, '3');
   await expect(field(a)).toHaveValue('$2 \\times 10^{-3}$');
   await bChanges(b, '4', '7');
+  await expect.poll(() => fileText(a)).toContain('10^{-7}');
   await expect(a.locator(`${INLINE} .pw-m-note`)).toContainText('changed by someone else');
   await expect(field(a)).toHaveValue('$2 \\times 10^{-3}$');
 
@@ -183,6 +198,7 @@ test('an open formula follows a co-author until typed in; then their change is h
   // 4. Use theirs: the same collision, left with Escape; A's version is dropped.
   await aTypes(a, '1');
   await bChanges(b, '3', '8');
+  await expect.poll(() => fileText(a)).toContain('10^{-8}');
   await expect(a.locator(`${INLINE} .pw-m-note`)).toContainText('changed by someone else');
   await a.keyboard.press('Escape');
   await expect(a.locator(`${INLINE} .pw-m-note`)).toContainText('changed before the edit arrived');
@@ -197,12 +213,13 @@ test('an open formula follows a co-author until typed in; then their change is h
   // field is gone with the page), and Use mine still puts it in.
   await aTypes(a, '9');
   await bChanges(b, '8', '2');
+  await expect.poll(() => fileText(a)).toContain('10^{-2}');
   await expect(a.locator(`${INLINE} .pw-m-note`)).toContainText('changed by someone else');
   await clickAfter(a, GALLEY, 'Closing words');
   await expect(status(a)).toContainText('1 edit not saved: conflict');
   await choices(a).getByRole('button', { name: 'Open in Source' }).click();
   await expect(a.locator(SOURCE)).toBeVisible();
-  await expect.poll(() => a.evaluate(() => getSelection()?.toString())).toBe('$2 \\times 10^{-2}$');
+  await expect.poll(() => selected(a)).toBe('$2 \\times 10^{-2}$');
   await expect(status(a)).toContainText('1 edit not saved: conflict');
   await choices(a).getByRole('button', { name: 'Use mine' }).click();
   await expect.poll(() => fileText(b)).toContain('rate of $2 \\times 10^{-9}$ for 40');
