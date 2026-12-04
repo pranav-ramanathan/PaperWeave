@@ -71,7 +71,7 @@ export function writtenInto(texts: readonly Y.Text[], ins: DeleteSet): Ranges {
     // Inside: both neighbours in the step, or inside already. Until nothing more is found.
     const inside: Ranges = new Map();
     const taken = (id: Y.ID | null) => inStep(id) || has(inside, id);
-    for (let grew = true; grew; ) {
+    for (let grew = true; grew;) {
       grew = false;
       for (const it of items) {
         if (own(it) || has(inside, it.id) || !taken(it.origin) || !taken(it.rightOrigin)) continue;
@@ -163,10 +163,7 @@ export function widen(um: Y.UndoManager) {
     if (!extra.size) return;
     const more = Y.createDeleteSet();
     for (const [client, list] of extra)
-      more.clients.set(
-        client,
-        list.map(([clock, end]) => ({ clock, len: end - clock })) as never,
-      );
+      more.clients.set(client, list.map(([clock, end]) => ({ clock, len: end - clock })) as never);
     step.insertions = Y.mergeDeleteSets([step.insertions, more]);
     return;
   }

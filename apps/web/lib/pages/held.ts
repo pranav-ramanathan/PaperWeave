@@ -69,7 +69,8 @@ export function heldEdits(o: {
     const doc = o.ytext.doc!;
     const a = e.from && Y.createAbsolutePositionFromRelativePosition(e.from, doc)?.index;
     const b = e.to && Y.createAbsolutePositionFromRelativePosition(e.to, doc)?.index;
-    return a == null || b == null || b < a ? null : { a, b };
+    // Nothing between them: the text it replaced is gone (a formula is never empty).
+    return a == null || b == null || b <= a ? null : { a, b };
   };
   return {
     hold(key, edit, field) {
@@ -133,5 +134,5 @@ export function notSavedWords(list: readonly HeldEdit[]): string {
     return n === 1
       ? `${edits}: conflict. Someone else changed this ${first.what} before your edit arrived.`
       : `${edits}: conflict. Someone else changed the same text before your edits arrived.`;
-  return n === 1 ? `${edits}: your ${first.what} is kept on the page.` : `${edits}.`;
+  return n === 1 ? `${edits}: your ${first.what} is not in the paper.` : `${edits}.`;
 }

@@ -32,6 +32,7 @@ export const cites: PagesFeature = {
         editable: env.editable,
         run: source.run,
         say: source.say,
+        held: source.held,
         source: env.sourceWidth,
         version: env.version,
         colW: f.colW,

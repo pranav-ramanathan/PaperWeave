@@ -78,11 +78,24 @@ async function together(browser: Parameters<typeof person>[0], who: string) {
   return { a: a.page, b: b.page };
 }
 
-/** B, in Source, changes the formula's exponent to `digit` (the caret put by the keys). */
+/** B's caret, in Source, just after the first `text` (put by the editor, then B types). */
+const caretAfter = (b: Page, text: string) =>
+  b.locator(SOURCE).evaluate((content, t) => {
+    type View = {
+      state: { doc: { toString(): string } };
+      dispatch(tr: { selection: { anchor: number } }): void;
+      focus(): void;
+    };
+    const view = (content as Element & { cmTile?: { root?: { view?: View } } }).cmTile!.root!.view!;
+    const at = view.state.doc.toString().indexOf(t);
+    if (at < 0) throw new Error(`${t} is not in the source`);
+    view.focus();
+    view.dispatch({ selection: { anchor: at + t.length } });
+  }, text);
+
+/** B, in Source, changes the formula's exponent from `from` to `digit`, by the keys. */
 async function bChanges(b: Page, from: string, digit: string) {
-  // After "epochs", back over "}$ for 40 epochs" to just after the exponent's last digit.
-  await clickAfter(b, SOURCE, 'for 40 epochs');
-  for (let i = 0; i < '}$ for 40 epochs'.length; i++) await b.keyboard.press('ArrowLeft');
+  await caretAfter(b, `10^{-${from}`);
   await b.keyboard.press('Backspace');
   await b.keyboard.type(digit);
   await expect.poll(() => fileText(b)).toContain(`10^{-${digit}}`);
@@ -189,9 +202,7 @@ test('an open formula follows a co-author until typed in; then their change is h
   await expect(status(a)).toContainText('1 edit not saved: conflict');
   await choices(a).getByRole('button', { name: 'Open in Source' }).click();
   await expect(a.locator(SOURCE)).toBeVisible();
-  await expect
-    .poll(() => a.evaluate(() => getSelection()?.toString()))
-    .toBe('$2 \\times 10^{-2}$');
+  await expect.poll(() => a.evaluate(() => getSelection()?.toString())).toBe('$2 \\times 10^{-2}$');
   await expect(status(a)).toContainText('1 edit not saved: conflict');
   await choices(a).getByRole('button', { name: 'Use mine' }).click();
   await expect.poll(() => fileText(b)).toContain('rate of $2 \\times 10^{-9}$ for 40');
@@ -204,7 +215,7 @@ test('an open formula follows a co-author until typed in; then their change is h
   expect(await fileText(a)).toContain('rate of $2 \\times 10^{-9}$ for 40');
 });
 
-test("undo of a sentence a co-author edited inside leaves no piece of a word; redo brings it back", async ({
+test('undo of a sentence a co-author edited inside leaves no piece of a word; redo brings it back', async ({
   browser,
 }) => {
   test.setTimeout(240_000);

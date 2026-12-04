@@ -11,6 +11,12 @@
 // overwritten; it is refused too if the new text would change how the text around it is read.
 // Either way the field stays open with the problem named, and what was typed is kept in it.
 //
+// With a co-author (G1-F9): while nothing has been typed in the open field, it follows their
+// changes to the formula as they arrive. Once something has been typed, their change is named in
+// the field, and leaving is refused as above. A refused edit is held (held.ts): the field says
+// "Not saved", the status line says "1 edit not saved" and offers Use mine, Use theirs and Open in
+// Source, and if the field goes before the person chooses, the edit is kept in memory there.
+//
 // How it sits in the layout: the layout (view.ts) asks `width` (inline) and `height` (display) for
 // the size of a formula as drawn, and the formula tells the view when its size changes (opened,
 // typed in, left) so that the paragraph is broken again. The size of a closed formula is measured
@@ -23,6 +29,7 @@ import * as Y from 'yjs';
 import { TooLong } from '../../mathlimit';
 import { numbers, onNumbers } from '../../numbers';
 import { renderMath } from '../../visual';
+import type { HeldEdits } from '../held';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import { NEAR_MARGIN } from './hard';
 import { numberAt, type Numbered, provisional } from '../numbers';
@@ -43,6 +50,8 @@ export type MathEnv = {
   run?(command: Command): Promise<CommandResult>;
   macros?(): Record<string, string> | undefined;
   say?(message: string): void;
+  /** Where an edit that is refused is held until the person chooses (held.ts). */
+  held?: HeldEdits;
   /** The width of one line of LaTeX as the page sets it (monospaced). */
   source(text: string): number;
   /** The paper's body line height and column width, in pixels. */
@@ -101,9 +110,11 @@ const CSS = `
 .pw-m-i .pw-m-pre{position:absolute;left:0;bottom:calc(100% + 3px);z-index:6;background:#fff;border:1px solid #8aa3c8;border-radius:3px;box-shadow:0 2px 8px rgb(0 0 0 / 22%);padding:2px 8px;white-space:nowrap}
 .pw-m-d .pw-m-pre{display:flex;align-items:center;justify-content:center;overflow:clip}
 .pw-m-d .pw-m-pre .katex-display{margin:0}
-.pw-m-note{font:400 .8em/1.3 var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c;text-indent:0;white-space:normal}
-.pw-m-i .pw-m-note{position:absolute;left:0;top:calc(100% + 3px);z-index:6;width:max-content;max-width:300px;background:#fff;border:1px solid #c58b8b;border-radius:3px;padding:2px 6px}
-.pw-m-d .pw-m-note{display:block;overflow:clip;white-space:nowrap;text-overflow:ellipsis;padding:0 ${PAD}px}
+.pw-m-pre,.pw-m-note{word-spacing:normal;letter-spacing:normal}
+.pw-m-note{font:400 .8em/1.3 var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c;text-indent:0;white-space:normal;overflow-wrap:anywhere}
+.pw-m-i .pw-m-note{position:absolute;left:0;top:calc(100% + 3px);z-index:6;box-sizing:border-box;width:max-content;max-width:min(300px,var(--pw-m-room,300px));background:#fff;border:1px solid #c58b8b;border-radius:3px;padding:2px 6px}
+.pw-m-d .pw-m-note{display:block;overflow:clip;padding:0 ${PAD}px}
+.pw-m.pw-held .pw-mini{background:#fdf0ef;box-shadow:0 0 0 1.5px #b3261e}
 `;
 
 type OpenState = {
@@ -122,8 +133,15 @@ type OpenState = {
   busy: boolean;
   /** Leaving was refused: Escape again drops what was typed. */
   refused: boolean;
+  /** The last refusal was a conflict: a co-author changed the same text first. */
+  conflict: boolean;
   /** The formula's draft as the preview last drew it. */
   drawn: string;
+  /** Where the formula's text was when it was opened, for a held edit (held.ts). */
+  from: Y.RelativePosition | null;
+  to: Y.RelativePosition | null;
+  /** Rows the note under a display takes (it wraps). */
+  noteRows: number;
 };
 
 /**
@@ -272,7 +290,7 @@ export function createMaths(env: MathEnv): Maths {
       const o = current.open;
       const draft = o.mini.value();
       // Under the source: its rendering, or a line for what is wrong with it.
-      const below = o.error === null && o.problem === null ? previewRows(draft) : 1;
+      const below = o.error === null && o.problem === null ? previewRows(draft) : o.noteRows;
       return (openRows(draft) + below) * env.lineH;
     }
     const rows = reservedRows(
@@ -421,14 +439,25 @@ export function createMaths(env: MathEnv): Maths {
       if (node.type !== this.node.type) return false;
       const was = this.node;
       this.node = node;
-      if (this.open) {
-        // A co-author changed this very formula while it is open. Nothing typed here is touched;
-        // leaving will find the text changed and refuse to overwrite it.
-        if (node.attrs.src !== this.open.base && !this.open.changed) {
-          this.open.changed = true;
-          this.note(
-            'This formula was changed by someone else while it was open. What you type is not applied over it.',
-          );
+      const o = this.open;
+      const src: string = node.attrs.src;
+      if (o) {
+        // A co-author changed this very formula while it is open (not this person's own edit on
+        // its way in, while leaving).
+        if (src !== was.attrs.src && src !== o.base && !o.busy) {
+          if (o.mini.value() === o.base || o.mini.value() === src) {
+            // Nothing typed here (or what they wrote is what was typed): the field follows them.
+            o.base = src;
+            o.mini.set(src);
+            this.fit();
+          } else {
+            // Typed here: nothing typed is touched, and leaving will find the text changed and
+            // refuse to overwrite it.
+            o.changed = true;
+            this.note(
+              `This formula was changed by someone else while it was open, to ${src}. What you type is not applied over it.`,
+            );
+          }
         }
         // The layout was made for the node that was; ask for it again for this one.
         if (was !== node) this.later(() => this.size());
@@ -449,6 +478,11 @@ export function createMaths(env: MathEnv): Maths {
       return true;
     }
     destroy() {
+      // A field going with something typed in it that is not in the paper (Pages closed, the
+      // formula redrawn or deleted): the edit is kept in memory, and said not to be saved.
+      const o = this.open;
+      if (o && o.mini.value() !== o.base)
+        this.hold(o, o.mini.value(), o.changed || o.conflict, false);
       this.dead = true;
       nearby.unobserve(this.dom);
       live.delete(this);
@@ -488,6 +522,7 @@ export function createMaths(env: MathEnv): Maths {
       const note = document.createElement('div');
       note.className = 'pw-m-note';
       note.setAttribute('role', 'status');
+      const place = env.bridge.atomCommand(this.view.state, pos, base);
       this.open = {
         mini,
         base,
@@ -498,7 +533,11 @@ export function createMaths(env: MathEnv): Maths {
         changed: false,
         busy: false,
         refused: false,
+        conflict: false,
         drawn: '',
+        from: place?.from ?? null,
+        to: place?.to ?? null,
+        noteRows: 1,
       };
       current = byDom.get(this.dom) ?? null;
       const dom = this.dom;
@@ -544,6 +583,28 @@ export function createMaths(env: MathEnv): Maths {
       o.note.hidden = !say;
       // A display has one line under its source: the rendering, or what is wrong.
       o.preview.hidden = o.error !== null || (this.display && o.problem !== null);
+      this.dom.classList.toggle('pw-held', o.refused);
+      if (say) this.placeNote(o);
+    }
+
+    /**
+     * The note inside the column: under a display it wraps, and the rows it takes are its room;
+     * under an inline formula it is no wider than the column and moved left to end inside it.
+     */
+    private placeNote(o: OpenState) {
+      if (!this.dom.isConnected) return;
+      const block = this.dom.closest('.pg-b') ?? env.root;
+      const col = block.getBoundingClientRect();
+      if (this.display) {
+        o.noteRows = Math.max(1, Math.ceil(o.note.getBoundingClientRect().height / env.lineH));
+        return;
+      }
+      o.note.style.left = '0px';
+      const here = this.dom.getBoundingClientRect();
+      o.note.style.setProperty('--pw-m-room', `${Math.floor(col.width)}px`);
+      const box = o.note.getBoundingClientRect();
+      const over = box.right - col.right;
+      if (over > 0) o.note.style.left = `${-Math.min(over, here.left - col.left)}px`;
     }
 
     private note(text: string) {
@@ -557,7 +618,8 @@ export function createMaths(env: MathEnv): Maths {
     private typed() {
       const o = this.open;
       if (!o) return;
-      // Typing again after a refusal: the refusal was about the text it was.
+      // Typing again after a refusal: the refusal was about the text it was. (The edit stays
+      // held until it is left again: it is still not in the paper.)
       if (o.problem !== null && !o.changed) o.problem = null;
       o.refused = false;
       this.fit();
@@ -577,8 +639,10 @@ export function createMaths(env: MathEnv): Maths {
         o.busy = false;
         if (this.dead) return;
         if (problem) {
-          o.problem = problem;
+          o.problem = `Not saved. ${problem}`;
           o.refused = true;
+          o.conflict = problem === CHANGED;
+          this.hold(o, next, o.conflict, true);
           o.mini.stay();
           this.fit();
           this.size();
@@ -613,9 +677,34 @@ export function createMaths(env: MathEnv): Maths {
       }
     }
 
+    /** Hold a refused (or orphaned) edit until the person chooses (held.ts). */
+    private hold(o: OpenState, draft: string, conflict: boolean, shown: boolean) {
+      if (!env.held) return;
+      const pos = this.getPos();
+      const at =
+        shown && pos !== undefined ? env.bridge.atomCommand(this.view.state, pos, draft) : null;
+      env.held.hold(
+        this,
+        { what: 'formula', draft, conflict, from: at?.from ?? o.from, to: at?.to ?? o.to },
+        shown ? { mine: () => this.useMine(), theirs: () => this.close('blur') } : null,
+      );
+    }
+
+    /** Use mine: what was typed goes in over what is there now. */
+    private useMine() {
+      const o = this.open;
+      if (!o || o.busy) return;
+      o.base = this.node.attrs.src;
+      o.changed = false;
+      o.problem = null;
+      o.refused = false;
+      void this.leave('blur');
+    }
+
     private close(how: MiniExit) {
       const o = this.open;
       if (!o) return;
+      env.held?.release(this);
       o.mini.destroy();
       this.open = null;
       if (current === this) current = null;
@@ -637,7 +726,7 @@ export function createMaths(env: MathEnv): Maths {
   }
 
   const CHANGED =
-    'That text changed before the edit arrived. Your version is kept here; press Escape again to drop it.';
+    'That text changed before the edit arrived. Your version is kept here: choose in the status line, or press Escape again to drop it.';
 
   const problemOf = (err: unknown) =>
     (err instanceof Error ? err.message : 'Not valid LaTeX yet.')
