@@ -184,6 +184,12 @@ microtype, and geometry with fancyhdr. For each paper it checks:
   probe's own `params.sh` prints in the TeX image for those eight font values. The geometry matches
   `truth.txt` as it is.
 
+The number of passes is only comparable because latexmk reads file times to the nanosecond
+(`LATEXMK_HIRES` in `compile.ts`). With its own whole-second times, a pass that rewrote a file
+(biblatex's `.run.xml`, a `.aux`) in the same second as the pass before, to the same size, was
+missed by chance: `real-biblatex-subfiles` took 3 or 4 passes from one build to the next, with or
+without the prelude.
+
 Other tests show that a paper the prelude breaks is built without it, that a `%&` root is built
 without it, that root names with spaces, quotes and braces build the same, and that a warm build
 keeps the values.

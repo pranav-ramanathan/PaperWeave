@@ -1,0 +1,384 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, test } from 'vitest';
+import type { Look as LayoutLook } from '../../layout/src/types.ts';
+import {
+  learnLook,
+  type LookFont,
+  type LookInput,
+  type LookItem,
+  type LookPage,
+  type PaperLook,
+  sourceHeadings,
+} from './look.ts';
+import { type Glue, parsePrelude, type Prelude } from './prelude.ts';
+import { FIXTURES } from './testutil.ts';
+
+// The feasibility probe's papers (DESIGN 7, probe/README.md), built in the sandbox as the worker
+// builds them, with the prelude, and read with pdf.js as the worker reads them (lookPdf in
+// apps/workers/src/pagesjobs.ts; pagesjobs.sandbox.test.ts holds that these files are what it
+// reads from a fresh build). Each file holds every page's upright text items, the fonts, and the
+// prelude's line from the build's log. `real-tikz-bitmap` is the TikZ paper built with its fonts
+// as bitmaps (Type 3), the probe's failure kept on purpose.
+const HERE = import.meta.dirname;
+const CORPUS = join(FIXTURES, '../research/pdf-edit/corpus2');
+const SOURCES: Record<string, string> = {
+  'ieee-multifile': join(FIXTURES, 'ieee-multifile'),
+  'ams-multifile': join(FIXTURES, 'ams-multifile'),
+  'article-basic': join(FIXTURES, 'article-basic'),
+  'lind-jepa': join(CORPUS, 'lind-jepa'),
+  'copied-perturbed': join(CORPUS, 'copied-perturbed'),
+  'real-tikz': join(FIXTURES, 'real-tikz'),
+  'real-tikz-bitmap': join(FIXTURES, 'real-tikz'),
+};
+
+type Fixture = {
+  pages: {
+    width: number;
+    height: number;
+    rotate: number;
+    items: [string, number, number, number, number, string][];
+  }[];
+  fonts: Record<string, LookFont>;
+  prelude: string | null;
+};
+
+const texFiles = (dir: string): string[] =>
+  readdirSync(dir)
+    .sort()
+    .flatMap((n) =>
+      statSync(join(dir, n)).isDirectory()
+        ? texFiles(join(dir, n))
+        : n.endsWith('.tex')
+          ? [join(dir, n)]
+          : [],
+    );
+
+function input(name: string, withPrelude = true): LookInput {
+  const f: Fixture = JSON.parse(
+    gunzipSync(readFileSync(join(HERE, 'look.fixtures', `${name}.json.gz`))).toString('utf8'),
+  );
+  const pages: LookPage[] = f.pages.map((p) => ({
+    ...p,
+    items: p.items.map(([str, x, y, w, size, font]) => ({ str, x, y, w, size, font })),
+  }));
+  const headings = texFiles(SOURCES[name]).flatMap((p) => sourceHeadings(readFileSync(p, 'utf8')));
+  const prelude = withPrelude && f.prelude ? parsePrelude(f.prelude) : undefined;
+  if (withPrelude) expect(prelude, `${name}: the build's prelude line`).toBeDefined();
+  return { name, pages, fonts: f.fonts, prelude, headings };
+}
+
+// TeX's own numbers for each paper, from the probe (probe/build/*/truth.txt: a separate pdfLaTeX
+// run with its own \typeout, not the prelude), in TeX points.
+const TRUTH: Record<string, string> = {
+  'ieee-multifile':
+    'textwidth=516.0pt, textheight=672.0pt, columnsep=12.0pt, oddsidemargin=-23.1225pt, topmargin=-55.70636pt, headheight=12.0pt, headsep=18.56761pt, topskip=12.0pt, baselineskip=12.0pt, parindent=10.0pt, twocolumn=1, pdfpagewidth=614.295pt, pdfpageheight=794.96999pt, hoffset=0.0pt, voffset=0.0pt',
+  'ams-multifile':
+    'textwidth=360.0pt, textheight=584.0pt, columnsep=10.0pt, oddsidemargin=54.8775pt, topmargin=22.215pt, headheight=8.0pt, headsep=14.0pt, topskip=10.0pt, baselineskip=12.0pt, parindent=12.0pt, twocolumn=0, pdfpagewidth=597.50787pt, pdfpageheight=845.04684pt, hoffset=0.0pt, voffset=0.0pt',
+  'article-basic':
+    'textwidth=360.0pt, textheight=541.40024pt, columnsep=10.0pt, oddsidemargin=54.0pt, topmargin=21.0pt, headheight=12.0pt, headsep=25.0pt, topskip=11.0pt, baselineskip=13.6pt, parindent=17.0pt, twocolumn=0, pdfpagewidth=597.50787pt, pdfpageheight=845.04684pt, hoffset=0.0pt, voffset=0.0pt',
+  'lind-jepa':
+    'textwidth=496.85625pt, textheight=641.39624pt, columnsep=22.58437pt, oddsidemargin=-13.55061pt, topmargin=0.0pt, headheight=0.0pt, headsep=0.0pt, topskip=10.0pt, baselineskip=12.0pt, parindent=12.0pt, twocolumn=1, pdfpagewidth=614.295pt, pdfpageheight=794.96999pt, hoffset=0.0pt, voffset=0.0pt',
+  // acmart is one column at \begin{document} and two after \maketitle: the PDF has two.
+  'copied-perturbed':
+    'textwidth=506.295pt, textheight=626.0pt, columnsep=24.0pt, oddsidemargin=-18.26999pt, topmargin=-15.26999pt, headheight=13.0pt, headsep=14.0pt, topskip=10.0pt, baselineskip=11.0pt, parindent=10.0pt, twocolumn=0, pdfpagewidth=614.295pt, pdfpageheight=794.96999pt, hoffset=0.0pt, voffset=0.0pt',
+  'real-tikz':
+    'textwidth=345.0pt, textheight=550.0pt, columnsep=10.0pt, oddsidemargin=62.0pt, topmargin=16.0pt, headheight=12.0pt, headsep=25.0pt, topskip=10.0pt, baselineskip=12.0pt, parindent=15.0pt, twocolumn=0, pdfpagewidth=614.295pt, pdfpageheight=794.96999pt, hoffset=0.0pt, voffset=0.0pt',
+};
+const COLUMNS: Record<string, number> = {
+  'ieee-multifile': 2,
+  'ams-multifile': 1,
+  'article-basic': 1,
+  'lind-jepa': 2,
+  'copied-perturbed': 2,
+  'real-tikz': 1,
+};
+
+const BP = 72 / 72.27;
+type Row = { what: string; tex: number; look: number | null; err: number | null };
+
+/** The look's lengths against TeX's, as the probe's look.mjs compared them, in PDF points. */
+function compare(paper: string, look: PaperLook) {
+  const t = Object.fromEntries(
+    TRUTH[paper].split(',').map((kv) => {
+      const [k, v] = kv.trim().split('=');
+      return [k, v.endsWith('pt') ? parseFloat(v) * BP : Number(v)];
+    }),
+  );
+  const n = COLUMNS[paper];
+  const row = (what: string, tex: number, got: number | null | undefined): Row => ({
+    what,
+    tex,
+    look: got ?? null,
+    err: got == null ? null : got - tex,
+  });
+  const horizontal = [
+    row('page width', t.pdfpagewidth, look.page.width),
+    row('left margin', 72 + t.hoffset + t.oddsidemargin, look.margins.left),
+    row('text width', t.textwidth, look.textBlock.width),
+    row(
+      'column width',
+      n > 1 ? (t.textwidth - t.columnsep) / 2 : t.textwidth,
+      look.columns[0]?.width,
+    ),
+    row('column gap', n > 1 ? t.columnsep : 0, look.columnSep),
+    row('paragraph indent', t.parindent, look.parIndent.value),
+  ];
+  const vertical = [
+    row('page height', t.pdfpageheight, look.page.height),
+    row('line spacing', t.baselineskip, look.leading.value),
+    row(
+      'top of page to first baseline',
+      72 + t.voffset + t.topmargin + t.headheight + t.headsep + t.topskip,
+      look.margins.topToFirstBaseline,
+    ),
+    row('first to last baseline', t.textheight - t.topskip, look.textBlock.firstToLastBaseline),
+  ];
+  return { horizontal, vertical };
+}
+
+const worst = (rows: Row[]) =>
+  Math.max(...rows.map((r) => (r.err === null ? Infinity : Math.abs(r.err))));
+
+const FIVE = ['ieee-multifile', 'ams-multifile', 'article-basic', 'lind-jepa', 'copied-perturbed'];
+
+describe('the five probe papers', () => {
+  const summary: Record<string, unknown>[] = [];
+  test.each(FIVE)('%s: within 0.1 pt horizontally and 0.3 pt vertically, and trusted', (paper) => {
+    const look = learnLook(input(paper));
+    const { horizontal, vertical } = compare(paper, look);
+    summary.push({
+      paper,
+      columns: look.columns.length,
+      horizontal: worst(horizontal).toFixed(3),
+      vertical: worst(vertical).toFixed(3),
+      confidence: look.confidence,
+    });
+    expect(look.columns, paper).toHaveLength(COLUMNS[paper]);
+    for (const r of horizontal)
+      expect(Math.abs(r.err ?? Infinity), `${paper}: ${r.what}`).toBeLessThanOrEqual(0.1);
+    for (const r of vertical)
+      expect(Math.abs(r.err ?? Infinity), `${paper}: ${r.what}`).toBeLessThanOrEqual(0.3);
+    expect({
+      paper,
+      confidence: look.confidence,
+      reasons: look.reasons,
+      usable: look.usable,
+    }).toEqual({
+      paper,
+      confidence: 'high',
+      reasons: [],
+      usable: true,
+    });
+    // Where TeX's numbers and the PDF agree, both are named; TeX's exact value is kept.
+    expect(look.from.columns).toBe('both');
+    expect(look.from.leading).toBe('both');
+    if (paper === FIVE.at(-1)) console.table(summary);
+  });
+
+  test.each(FIVE)(
+    '%s, from the PDF alone: horizontal within 0.1 pt; vertical only if many pages show it',
+    (paper) => {
+      const look = learnLook(input(paper, false));
+      const { horizontal, vertical } = compare(paper, look);
+      expect(look.columns, paper).toHaveLength(COLUMNS[paper]);
+      for (const r of horizontal)
+        expect(Math.abs(r.err ?? Infinity), `${paper}: ${r.what}`).toBeLessThanOrEqual(0.1);
+      expect(look.confidence).toBe('low');
+      expect(look.reasons).toContain('no-prelude');
+      expect(look.tex).toBeNull();
+      if (look.pages >= 3) {
+        // The 18- and 28-page papers show the text block's top and bottom on many pages.
+        for (const r of vertical)
+          expect(Math.abs(r.err ?? Infinity), `${paper}: ${r.what}`).toBeLessThanOrEqual(0.3);
+        expect(look.from.vertical).toBe('pdf');
+      } else {
+        // A one- or two-page paper cannot: it says so rather than guess (the probe's guess on the
+        // two-page article was 24 pt off).
+        expect(look.margins.topToFirstBaseline).toBeNull();
+        expect(look.textBlock.firstToLastBaseline).toBeNull();
+        expect(look.reasons).toContain('vertical-unknown');
+      }
+    },
+  );
+});
+
+describe('papers the look cannot fully trust', () => {
+  test('bitmap fonts: low confidence, geometry from TeX, still usable with the prelude', () => {
+    const look = learnLook(input('real-tikz-bitmap'));
+    expect(look.body.type).toBe('Type3');
+    expect(look.confidence).toBe('low');
+    expect(look.reasons).toContain('bitmap-fonts');
+    expect(look.usable).toBe(true);
+    expect(look.from.columns).toBe('prelude');
+    const { horizontal, vertical } = compare('real-tikz', look);
+    expect(worst(horizontal)).toBeLessThanOrEqual(0.1);
+    expect(worst(vertical)).toBeLessThanOrEqual(0.3);
+  });
+
+  test('bitmap fonts without the prelude: low confidence and no usable columns', () => {
+    const look = learnLook(input('real-tikz-bitmap', false));
+    expect(look.confidence).toBe('low');
+    expect(look.reasons).toEqual(
+      expect.arrayContaining(['bitmap-fonts', 'no-prelude', 'vertical-unknown']),
+    );
+    expect(look.usable).toBe(false);
+  });
+
+  test("nine short lines of prose: the columns are TeX's word, not confirmed, and it says so", () => {
+    const look = learnLook(input('real-tikz'));
+    expect(look.body.type).toBe('Type1');
+    expect(look.reasons).toEqual(['few-lines']);
+    expect(look.confidence).toBe('low');
+    expect(look.usable).toBe(true);
+    const { horizontal, vertical } = compare('real-tikz', look);
+    expect(worst(horizontal)).toBeLessThanOrEqual(0.1);
+    expect(worst(vertical)).toBeLessThanOrEqual(0.3);
+  });
+});
+
+describe('heading styles, found by matching the source to the print', () => {
+  test('IEEEtran: sections in small capitals, centred, Roman numbers; subsections italic, "A."', () => {
+    const h = learnLook(input('ieee-multifile')).headings;
+    expect(h.section).toMatchObject({ found: 4, smallCaps: true, caps: true, align: 'centre' });
+    expect(h.section!.numberSample).toEqual(expect.arrayContaining(['I.', 'II.']));
+    expect(h.subsection).toMatchObject({
+      font: 'NimbusRomNo9L-ReguItal',
+      size: 9.96,
+      align: 'left',
+    });
+    expect(h.subsection!.numberSample).toEqual(['A.', 'B.']);
+  });
+
+  test('article 11pt: CMBX12 at 14.35 and 11.96, left', () => {
+    const h = learnLook(input('article-basic')).headings;
+    expect(h.section).toMatchObject({ font: 'CMBX12', size: 14.35, align: 'left', runIn: false });
+    expect(h.subsection).toMatchObject({ font: 'CMBX12', size: 11.96 });
+  });
+
+  test('CVPR style: bold sections numbered "1.", run-in paragraphs found', () => {
+    const h = learnLook(input('lind-jepa')).headings;
+    expect(h.section).toMatchObject({ found: 9, font: 'NimbusRomNo9L-Medi', size: 11.96 });
+    expect(h.section!.numberSample[0]).toBe('1.');
+    expect(h.paragraph!.found).toBe(22);
+  });
+
+  test('acmart: paragraphs run in', () => {
+    const h = learnLook(input('copied-perturbed')).headings;
+    expect(h.paragraph).toMatchObject({ runIn: true });
+  });
+
+  test('the source headings: command and title as displayed, formulas left out', () => {
+    expect(
+      sourceHeadings(
+        '\\documentclass{article}\n\\begin{document}\n\\section{Intro to \\emph{things} $x$}\nText.\n\n\\paragraph{Run in.} More.\n\\subsection*{B~c}\n\\end{document}\n',
+      ),
+    ).toEqual([
+      { cmd: 'section', title: 'Intro to things' },
+      { cmd: 'paragraph', title: 'Run in.' },
+      // A tie is displayed as a no-break space.
+      { cmd: 'subsection', title: 'B\u00a0c' },
+    ]);
+  });
+});
+
+// ---------------------------------------------------------------- pages made by hand
+
+const FONTS: Record<string, LookFont> = {
+  f: { name: 'Body', type: 'Type1', bold: false, italic: false, ascent: 0.7, descent: -0.2 },
+};
+const TEXT = 'a line of body text long enough to count as prose in a column';
+
+/** A page of body lines: every column filled from `top` down, one item a line, some indented. */
+function page(cols: [number, number][], top = 700, lines = 40, leading = 12): LookPage {
+  const items: LookItem[] = [];
+  for (const [left, right] of cols)
+    for (let i = 0; i < lines; i++) {
+      const indent = i % 6 === 0 ? 10 : 0;
+      items.push({
+        str: TEXT,
+        x: left + indent,
+        y: top - i * leading,
+        w: right - left - indent,
+        size: 10,
+        font: 'f',
+      });
+    }
+  return { width: 612, height: 792, rotate: 0, items };
+}
+const glue = (width: number): Glue => ({
+  width,
+  stretch: 0,
+  stretchUnit: 'pt',
+  shrink: 0,
+  shrinkUnit: 'pt',
+});
+/** TeX's numbers for a text block whose left edge is `left` PDF points, `width` wide. */
+function prelude(left: number, width: number, extra: Prelude = {}): Prelude {
+  return {
+    hoffset: 0,
+    voffset: 0,
+    oddsidemargin: (left - 72) / BP,
+    textwidth: width / BP,
+    columnsep: 20 / BP,
+    twocolumn: false,
+    topmargin: 0,
+    headheight: 0,
+    headsep: 0,
+    topskip: glue(20 / BP),
+    textheight: (20 + 39 * 12) / BP,
+    baselineskip: glue(12 / BP),
+    parindent: 10 / BP,
+    ...extra,
+  };
+}
+
+describe('the traps', () => {
+  test('a class that changes columns mid-paper is named, page by page', () => {
+    const two: [number, number][] = [
+      [72, 296],
+      [316, 540],
+    ];
+    const pages = [page(two), page(two), page(two), page([[72, 540]]), page(two)];
+    const look = learnLook({ pages, fonts: FONTS, prelude: prelude(72, 468, { twocolumn: true }) });
+    expect(look.columns).toHaveLength(2);
+    expect(look.columnChanges).toEqual([4]);
+    expect(look.reasons).toEqual(['columns-change']);
+    expect(look.confidence).toBe('low');
+  });
+
+  test('where the PDF and TeX disagree, the PDF as shipped wins, and the look says so', () => {
+    // TeX says the text starts at 110; every page has it at 100 (a \newgeometry, say).
+    const pages = [page([[100, 500]]), page([[100, 500]])];
+    const look = learnLook({ pages, fonts: FONTS, prelude: prelude(110, 400) });
+    expect(look.margins.left).toBe(100);
+    expect(look.from.columns).toBe('pdf');
+    expect(look.reasons).toContain('prelude-disagrees');
+    expect(look.confidence).toBe('low');
+  });
+
+  test('a two-sided paper: columns measured on odd pages, the even side as a shift', () => {
+    const pages = [1, 2, 3, 4].map((n) => page(n % 2 ? [[100, 500]] : [[130, 530]]));
+    const look = learnLook({
+      pages,
+      fonts: FONTS,
+      prelude: prelude(100, 400, { twoside: true, evensidemargin: (130 - 72) / BP }),
+    });
+    expect(look.columns).toEqual([{ left: 100, right: 500, width: 400, lines: 80 }]);
+    expect(look.evenShift).toBe(30);
+    expect(look.confidence).toBe('high');
+  });
+
+  test('the same input gives the same look, byte for byte', () => {
+    const a = learnLook(input('ieee-multifile'));
+    const b = learnLook(input('ieee-multifile'));
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    expect(a.ms).toBe(0);
+  });
+
+  test('a look is a Look of the layout package', () => {
+    const look: LayoutLook = learnLook(input('ams-multifile'));
+    expect(look.page.name).toBe('A4');
+  });
+});

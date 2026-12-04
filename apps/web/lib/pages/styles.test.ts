@@ -1,0 +1,120 @@
+// The type of a paper from its look (styles.ts), on the probe's real looks: six papers, among them
+// the `article` template. "Within 0.5 pt" is the done test's number: the sizes and line steps the
+// page is drawn with, taken back to points, against what the PDF measured.
+import { looks } from '../../../../packages/layout/src/fixtures';
+import { expect, test } from 'vitest';
+import { frameFromLook } from './sheets';
+import { faceOf, nominal, styleVariables, stylesFromLook } from './styles';
+
+const PT = 72 / 96;
+const article = looks['article-basic'];
+const reportOf = (f: { report: { what: string; tex: number | null }[] }) => f.report;
+
+test('article: body and headings are the PDF sizes to within 0.5 pt', () => {
+  const s = stylesFromLook({ look: article.look, report: reportOf(article) });
+  const l = article.look;
+  // The body: TeX's nominal size and \baselineskip where the report has them.
+  expect(Math.abs(s.body.size * PT - 10.95)).toBeLessThan(0.5);
+  expect(Math.abs(s.body.size * PT - l.body.size)).toBeLessThan(0.5);
+  expect(Math.abs(s.body.lineH * PT - 13.6)).toBeLessThan(0.5);
+  expect(Math.abs(s.body.lineH * PT - l.leading.value!)).toBeLessThan(0.5);
+  // The headings are the PDF's: 14.35 pt and 11.96 pt, bold, in the body's own family.
+  expect(Math.abs(s.heads[1].size * PT - l.headings.section!.size)).toBeLessThan(0.5);
+  expect(Math.abs(s.heads[2].size * PT - l.headings.subsection!.size)).toBeLessThan(0.5);
+  expect(s.heads[1].face).toMatchObject({ weight: 700, style: 'normal', exact: true });
+  expect(s.heads[1].face.family).toContain('Latin Modern');
+  expect(s.heads[1].from).toBe('look');
+  expect(s.approximate).toBe(false);
+});
+
+test('article: the same numbers as the frame the sheets and the breaker use', () => {
+  const frame = frameFromLook({ look: article.look, report: article.report });
+  const s = stylesFromLook({ look: article.look, report: article.report });
+  expect(s.body.size).toBeCloseTo(frame.size, 6);
+  expect(s.body.lineH).toBe(frame.lineH);
+  expect(s.heads[1].size).toBeCloseTo(frame.heads[1].size, 6);
+  expect(s.heads[2].size).toBeCloseTo(frame.heads[2].size, 6);
+  expect(s.heads[1].lineH).toBe(frame.heads[1].lineH);
+});
+
+test('every heading baseline sits on the body grid when pinned', () => {
+  // Pinned (DESIGN 4.5): a heading's block is a whole number of body lines, so the next line's
+  // baseline is where TeX put it. The heading's own line box stays within 0.5 pt of 1.2 x size.
+  const s = stylesFromLook({ look: article.look, report: article.report });
+  for (const h of Object.values(s.heads))
+    expect(Math.abs(h.lineH * PT - 1.2 * h.size * PT)).toBeLessThan(0.5);
+  // Lengths are multiples of 1/64 px, so they add up in the browser as here.
+  for (const n of [s.body.lineH, ...Object.values(s.heads).map((h) => h.lineH)])
+    expect(n * 64).toBeCloseTo(Math.round(n * 64), 9);
+});
+
+test('other classes: the look decides the face, the capitals and the alignment', () => {
+  const ieee = stylesFromLook({ look: looks['ieee-typed'].look });
+  expect(ieee.body.face.family).toContain('Termes');
+  expect(ieee.heads[1]).toMatchObject({ caps: true, align: 'center' });
+  expect(ieee.heads[1].face.smallCaps).toBe(true);
+  expect(ieee.heads[2].face.style).toBe('italic');
+  expect(ieee.heads[2].face.weight).toBe(400);
+
+  const ams = stylesFromLook({ look: looks['ams-multifile'].look });
+  expect(ams.heads[1].face.smallCaps).toBe(true);
+  expect(ams.heads[1].align).toBe('center');
+
+  const lind = stylesFromLook({ look: looks['lind-jepa'].look });
+  expect(lind.heads[1].face.weight).toBe(700);
+  expect(lind.heads[4].face.weight).toBe(700);
+});
+
+test("what the look does not measure is LaTeX's size table, and says so", () => {
+  const s = stylesFromLook({ look: article.look, report: article.report });
+  // 11 pt class: \small 10, \footnotesize 9.
+  expect(s.caption.size * PT).toBeCloseTo(10, 6);
+  expect(s.footnote.size * PT).toBeCloseTo(9, 6);
+  expect(s.caption.from).toBe('default');
+  expect(s.heads[3].from).toBe('default');
+  expect(s.heads[3].size * PT).toBeCloseTo(10.95, 6);
+  expect(s.heads[4].runIn).toBe(true);
+  expect(nominal(10.91)).toBe(11);
+  expect(nominal(9.96)).toBe(10);
+  expect(nominal(8.97)).toBe(9);
+});
+
+test('bitmap fonts and unknown names are approximate, never drawn as if sure', () => {
+  expect(stylesFromLook({ look: looks['real-tikz'].look }).approximate).toBe(true);
+  expect(faceOf('SomeVendorFace-Bold').exact).toBe(false);
+  expect(faceOf('SomeVendorFace-Bold').weight).toBe(700);
+});
+
+test('faceOf reads weight, slant and small capitals by shape', () => {
+  expect(faceOf('ABCDEF+CMR10')).toMatchObject({ weight: 400, style: 'normal', exact: true });
+  expect(faceOf('CMBX12')).toMatchObject({ weight: 700, style: 'normal' });
+  expect(faceOf('CMTI10')).toMatchObject({ weight: 400, style: 'italic' });
+  expect(faceOf('CMCSC10').smallCaps).toBe(true);
+  expect(faceOf('CMTT10').mono).toBe(true);
+  expect(faceOf('NimbusRomNo9L-Medi')).toMatchObject({ weight: 700, style: 'normal', exact: true });
+  expect(faceOf('NimbusRomNo9L-ReguItal')).toMatchObject({ weight: 400, style: 'italic' });
+  expect(faceOf('LMRoman10-Bold').family).toContain('Latin Modern');
+  expect(faceOf('TeXGyreHeros-Regular').family).toContain('Heros');
+});
+
+test('the variables the style sheet reads', () => {
+  const v = styleVariables(stylesFromLook({ look: article.look, report: article.report }));
+  for (const k of [
+    '--pages-font-body',
+    '--pg-size',
+    '--pg-line',
+    '--pg-list',
+    '--pg-caption-size',
+    '--pg-abstract-margin',
+    '--pg-footnote-size',
+    '--pg-h2-font',
+    '--pg-h2-weight',
+    '--pg-h2-size',
+    '--pg-h2-line',
+    '--pg-h6-size',
+  ])
+    expect(v[k], k).toBeTruthy();
+  expect(v['--pg-h2-weight']).toBe('700');
+  expect(v['--pg-h2-transform']).toBe('none');
+  expect(parseFloat(v['--pg-size']!) * PT).toBeCloseTo(10.95, 6);
+});

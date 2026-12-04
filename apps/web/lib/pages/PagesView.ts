@@ -1,9 +1,56 @@
 'use client';
 // The Pages view's mount point in the editor: a frame as wide as the workspace, and in it the
 // view of lib/pages/view.ts, made once the file's text and the paper's faces are there.
-import { createElement, useEffect, useRef } from 'react';
+import { createElement, useEffect, useRef, useState } from 'react';
 import { pageNonce } from '../nonce';
+import { classFile, classLook } from './classlooks';
+import { frameFromLook, type Frame } from './sheets';
+import {
+  approximateNote,
+  type PageStyles,
+  reportOf,
+  type ServedLook,
+  stylesFromLook,
+} from './styles';
 import { type Mounted, mountPages, type PagesSource } from './view';
+
+/** What a paper's look makes of the view: its page, its type, and the note when it is poor. */
+type Learned = { frame: Frame; styles: PageStyles; note: string | null };
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * The look of the paper's latest build that has a PDF (P07's route), made into a frame and
+ * styles. Null where there is no build, no look, or a look that cannot be drawn as pages (D7: no
+ * usable columns); `pending` is true while the worker is still making one, so ask again.
+ */
+async function learn(
+  projectId: string,
+  signal: AbortSignal,
+): Promise<{ learned: Learned | null; pending: boolean }> {
+  const none = { learned: null, pending: false };
+  try {
+    const builds = await fetch(`/projects/${projectId}/builds`, { signal });
+    if (!builds.ok) return none;
+    const good = ((await builds.json()) as { lastGood: { id: string } | null }).lastGood;
+    if (!good) return { learned: null, pending: true };
+    const res = await fetch(`/projects/${projectId}/builds/${good.id}/look`, { signal });
+    if (res.status === 202) return { learned: null, pending: true };
+    if (!res.ok) return none;
+    const look = (await res.json()) as ServedLook;
+    if (!look.usable) return none;
+    return { learned: from(look), pending: false };
+  } catch {
+    return none;
+  }
+}
+
+/** A look made into a frame and styles, with the note when it is poor. */
+function from(look: ServedLook): Learned {
+  const file = { look, report: reportOf(look) };
+  const styles = stylesFromLook(file);
+  return { frame: frameFromLook(file), styles, note: approximateNote(look, styles) };
+}
 
 /** The faces the galley measures with are loaded before the first layout (and again on change). */
 async function facesReady() {
@@ -41,26 +88,60 @@ export function PagesView({
   editable = false,
   label = 'Pages',
   handle,
+  projectId,
 }: {
   source?: PagesSource | null;
   editable?: boolean;
   label?: string;
   handle?: { current: PagesHandle };
+  /** The paper whose look draws the page; without it the class's checked-in page (`article`). */
+  projectId?: string;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const mounted = useRef<Mounted | null>(null);
   const now = useRef({ editable, label });
   now.current = { editable, label };
 
+  // undefined until the first answer; null for none. A look still being made is asked again, and
+  // the page is drawn again in it when it comes.
+  const [learned, setLearned] = useState<Learned | null | undefined>(projectId ? undefined : null);
+  useEffect(() => {
+    if (!projectId) return;
+    const stop = new AbortController();
+    void (async () => {
+      for (let tries = 0; tries < 20 && !stop.signal.aborted; tries++) {
+        const got = await learn(projectId, stop.signal);
+        if (stop.signal.aborted) return;
+        if (got.learned || !got.pending) return setLearned(got.learned);
+        if (tries === 0) {
+          // No look of its own yet: the class's checked-in one, if there is one.
+          const checked = await classLook(classFile(source?.ytext.toString() ?? ''));
+          if (stop.signal.aborted) return;
+          setLearned(checked ? from(checked) : null);
+        }
+        await pause(3000);
+      }
+    })();
+    return () => stop.abort();
+  }, [projectId, source]);
+
   useEffect(() => {
     const host = frame.current;
-    if (!source || !host) return;
+    if (!source || !host || learned === undefined) return;
     let gone = false;
     const root = document.createElement('div');
     host.append(root);
+    const note = document.createElement('p');
+    note.className = 'pages-note';
+    note.setAttribute('role', 'status');
+    note.hidden = !learned?.note;
+    note.textContent = learned?.note ?? '';
+    host.prepend(note);
     void facesReady().then(() => {
       if (gone) return;
       mounted.current = mountPages(root, source, {
+        frame: learned?.frame,
+        styles: learned?.styles,
         label: now.current.label,
         editable: now.current.editable,
         nonce: pageNonce(),
@@ -88,8 +169,9 @@ export function PagesView({
       mounted.current?.destroy();
       mounted.current = null;
       root.remove();
+      note.remove();
     };
-  }, [source]);
+  }, [source, learned]);
 
   useEffect(() => mounted.current?.setEditable(editable), [editable]);
 

@@ -3,11 +3,14 @@ import { blobStore, connect, forgetUploads, listen, UPLOAD_KEEP_MS } from '@pape
 import { buildNext, imageId } from './builder.ts';
 import { drawNext } from './charts.ts';
 import { mapNext } from './editmap.ts';
+import { pagesJobs } from './pagesjobs.ts';
 import { takeTurns } from './turns.ts';
 
 const pool = connect();
 const store = blobStore();
 const image = imageId();
+// Pages' jobs (the look, the line map). Reads PAGES now: a wrong value stops the worker here.
+const pagesNext = pagesJobs(pool, store);
 let wake: () => void = () => {};
 // Told at once when there is something to build or draw. If the connection that listens is
 // lost it is made again; the timer below finds whatever was announced meanwhile.
@@ -30,8 +33,9 @@ for (;;) {
       await forgetUploads(pool);
     }
     while (await next());
-    // Edit maps only when nothing else waits; after each one, whatever was queued meanwhile.
-    while (await mapNext(pool, store, image)) while (await next());
+    // Edit maps, then Pages' jobs, only when nothing else waits; after each one, whatever was
+    // queued meanwhile.
+    while ((await mapNext(pool, store, image)) || (await pagesNext())) while (await next());
   } catch (err) {
     console.error('worker error:', (err as Error).message);
   }

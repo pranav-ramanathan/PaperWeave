@@ -1,2 +1,245 @@
-// Stub: P22 fills this in (hard blocks drawn from the PDF).
+// A hard block drawn from the PDF (DESIGN 4.6): TikZ, a table, a figure, a listing, anything the
+// projection cannot draw. Its place on the paper is a rectangle of the last good build, cut out of
+// the PDF by crops.ts, shown at the size the build gave it (so nothing moves when the picture
+// arrives). Four looks, from `cropState`:
+//
+// - `source`   never built: the block's own source, as text;
+// - `fresh`    the picture, nothing else;
+// - `stale`    the text was edited: the old picture stays, with a thin progress line under it
+//              until the build that includes the edit, which then swaps it in whole;
+// - `failed`   that build did not compile: the picture stays, and the line says so and links to
+//              the log.
+//
+// A picture that cannot be drawn leaves what is shown as it was (or the source, if nothing was
+// shown yet) and says so. Far from the window, the canvases are emptied but keep their size.
+import {
+  type BuildNow,
+  type CropState,
+  cropScale,
+  cropState,
+  type Crops,
+  type Rect,
+} from '../crops';
+import type { PdfDocLike } from '../pdfdoc';
+
 export type HardPiece = { readonly kind: 'hard' };
+
+export type HardProps = {
+  /** The build the pieces are from, and its open PDF. */
+  build: string | null;
+  doc: Promise<PdfDocLike> | null;
+  /** The block's rectangles, one per page (from `matchRects`), or null when it was never built. */
+  pieces: readonly Rect[] | null;
+  /** blockHash() of the block's text now, and the text itself (for `source`). */
+  hash: string;
+  source: string;
+  build_now: BuildNow;
+  /** Where the log of the latest build is, for `failed`. */
+  logUrl: string | null;
+  /** CSS pixels to a PDF point on the sheet. */
+  pxPerPt: number;
+  /** False while the block is far from the window. */
+  near: boolean;
+  env: string;
+};
+
+export type Hard = {
+  el: HTMLElement;
+  state(): CropState;
+  update(props: HardProps): void;
+  destroy(): void;
+};
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string) => {
+  const e = document.createElement(tag);
+  e.className = cls;
+  return e;
+};
+
+export function drawHard(crops: Crops, first: HardProps): Hard {
+  const root = el('figure', 'pg-hard');
+  root.style.margin = '0';
+  root.style.position = 'relative';
+  const body = el('div', 'pg-hard-body');
+  const line = el('div', 'pg-hard-line');
+  root.append(body, line);
+
+  let props = first;
+  let wanted = 0; // a drawing made for an older request is not painted
+  let shown = ''; // the shape of the canvases that are in the page
+  let canvases: HTMLCanvasElement[] = [];
+  let sourceEl: HTMLPreElement | null = null;
+  let broken = false;
+  let current: CropState = 'source';
+
+  const paintCanvas = (c: HTMLCanvasElement, b: ImageBitmap) => {
+    c.width = b.width;
+    c.height = b.height;
+    c.getContext('2d')?.drawImage(b, 0, 0);
+  };
+
+  const shapeOf = (pieces: readonly Rect[]) =>
+    pieces.map((r) => `${r.page}:${r.w}x${r.h}`).join(',') + `@${props.pxPerPt}`;
+
+  /** Canvases for the pieces, sized as the build gave them and empty. */
+  function makeCanvases(pieces: readonly Rect[]) {
+    return pieces.map((r) => {
+      const c = el('canvas', 'pg-hard-crop');
+      c.setAttribute('role', 'img');
+      c.setAttribute('aria-label', `${props.env} block, drawn from the compiled PDF`);
+      // No pixels until a picture is painted (a canvas starts at 300 by 150).
+      c.width = c.height = 0;
+      c.style.display = 'block';
+      c.style.width = `${r.w * props.pxPerPt}px`;
+      c.style.height = `${r.h * props.pxPerPt}px`;
+      c.style.background = '#fff';
+      return c;
+    });
+  }
+
+  function showSource() {
+    canvases.forEach((c) => c.remove());
+    canvases = [];
+    shown = '';
+    if (!sourceEl) {
+      sourceEl = el('pre', 'pg-hard-source');
+      body.append(sourceEl);
+    }
+    sourceEl.textContent = props.source;
+  }
+
+  function note() {
+    line.replaceChildren();
+    line.removeAttribute('role');
+    line.removeAttribute('aria-label');
+    line.style.cssText = '';
+    if (current === 'stale') {
+      line.setAttribute('role', 'progressbar');
+      line.setAttribute('aria-label', 'Redrawing after your edit');
+      line.style.height = '2px';
+      line.style.background =
+        'linear-gradient(90deg, transparent, currentColor, transparent) 0 0 / 40% 100% no-repeat';
+      line.style.color = '#146ee0';
+    } else if (current === 'failed') {
+      line.setAttribute('role', 'status');
+      if (props.logUrl) {
+        const a = el('a', 'pg-hard-log');
+        a.href = props.logUrl;
+        a.target = '_blank';
+        a.rel = 'noreferrer';
+        a.textContent = 'This did not compile';
+        line.append(a);
+      } else line.textContent = 'This did not compile';
+    } else if (broken) {
+      line.setAttribute('role', 'status');
+      line.textContent = 'This picture could not be drawn.';
+    }
+  }
+
+  function render() {
+    const p = props;
+    current = cropState({ pieces: p.pieces, hash: p.hash, build: p.build_now });
+    root.dataset.state = current;
+    const mine = ++wanted;
+    if (current === 'source' || !p.pieces) {
+      showSource();
+      return note();
+    }
+    note();
+    const pieces = p.pieces;
+    const shape = shapeOf(pieces);
+    const same = canvases.length > 0 && shape === shown;
+    let target = canvases;
+    if (!same) {
+      target = makeCanvases(pieces);
+      // Nothing on show yet: the empty boxes hold the place. Otherwise the old picture stays
+      // until every piece of the new one is ready, and they are swapped in together.
+      if (canvases.length === 0) {
+        sourceEl?.remove();
+        sourceEl = null;
+        canvases = target;
+        shown = shape;
+        body.append(...target);
+      }
+    }
+    const adopt = () => {
+      if (target === canvases) return;
+      canvases.forEach((c) => c.remove());
+      sourceEl?.remove();
+      sourceEl = null;
+      canvases = target;
+      shown = shape;
+      body.append(...target);
+    };
+    if (!p.build || !p.doc) return adopt();
+    if (!p.near) {
+      // Far: free the pixels, keep the size.
+      canvases.forEach((c) => c.width && (c.width = c.height = 0));
+      return adopt();
+    }
+    const doc = p.doc;
+    const build = p.build;
+    let waiting = pieces.length;
+    pieces.forEach((r, i) => {
+      const c = target[i]!;
+      const done = (b: ImageBitmap) => {
+        paintCanvas(c, b);
+        if (--waiting === 0) {
+          adopt();
+          if (broken) {
+            broken = false;
+            note();
+          }
+        }
+      };
+      const scale = cropScale(p.pxPerPt, window.devicePixelRatio, r);
+      const have = crops.peek(build, r, scale);
+      if (have) return done(have);
+      crops.draw(build, doc, r, scale).then(
+        (b) => mine === wanted && done(b),
+        () => {
+          if (mine !== wanted) return;
+          // What is shown stays; if nothing is, the source is.
+          broken = true;
+          if (!canvases.some((c) => c.width)) {
+            showSource();
+          }
+          note();
+        },
+      );
+    });
+  }
+
+  render();
+  return {
+    el: root,
+    state: () => current,
+    update(next) {
+      const rebuilt = next.build !== props.build || next.pieces !== props.pieces;
+      props = next;
+      if (rebuilt) broken = false;
+      render();
+    },
+    destroy() {
+      wanted++;
+      root.remove();
+    },
+  };
+}
+
+/** Tell `onChange` when `el` comes within 1.5 screens of the window (or `root`). Returns the stop. */
+export function watchNear(
+  target: Element,
+  onChange: (near: boolean) => void,
+  root: Element | null = null,
+): () => void {
+  const watch = new IntersectionObserver(
+    (seen) => onChange(seen[seen.length - 1]!.isIntersecting),
+    {
+      root,
+      rootMargin: '150% 0px',
+    },
+  );
+  watch.observe(target);
+  return () => watch.disconnect();
+}
