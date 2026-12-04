@@ -1,0 +1,151 @@
+import { describe, expect, test, vi } from 'vitest';
+import { cropScale, CropCache, cropState, type HardBlock, matchRects, type Rect } from './crops';
+import { PdfDocs, type PdfLoader } from './pdfdoc';
+
+const rect = (n: number, from: number, hash: string, extra: Partial<Rect> = {}): Rect => ({
+  file: 'main.tex',
+  from,
+  to: from + 10,
+  hash,
+  env: 'figure',
+  n,
+  page: 1,
+  x: 10,
+  y: 20,
+  w: 100,
+  h: 50,
+  ...extra,
+});
+const block = (from: number, hash: string, env = 'figure'): HardBlock => ({
+  file: 'main.tex',
+  from,
+  env,
+  hash,
+});
+const bitmap = (w = 10, h = 10) =>
+  ({ width: w, height: h, close: vi.fn() }) as unknown as ImageBitmap;
+
+describe('matchRects', () => {
+  test('a block takes the rectangle of its own hash, the nearest if the text repeats it', () => {
+    const rects = [rect(1, 100, 'a'), rect(2, 300, 'a')];
+    const [first, second] = matchRects([block(310, 'a'), block(90, 'a')], rects);
+    expect(first![0]!.n).toBe(2);
+    expect(second![0]!.n).toBe(1);
+  });
+
+  test('an edited block takes the one left over in its place', () => {
+    const rects = [rect(1, 100, 'a'), rect(2, 300, 'b')];
+    const out = matchRects([block(100, 'a'), block(300, 'edited')], rects);
+    expect(out.map((g) => g![0]!.n)).toEqual([1, 2]);
+  });
+
+  test('without as many leftovers as blocks, a changed block has no picture', () => {
+    const rects = [rect(1, 100, 'a')];
+    const out = matchRects([block(100, 'x'), block(200, 'y')], rects);
+    expect(out).toEqual([null, null]);
+  });
+
+  test('another environment is not taken in its place', () => {
+    const out = matchRects([block(100, 'x', 'tikzpicture')], [rect(1, 100, 'a', { env: 'table' })]);
+    expect(out).toEqual([null]);
+  });
+
+  test('the pieces of a block that crosses a page come together, by page', () => {
+    const rects = [rect(1, 100, 'a', { page: 2 }), rect(1, 100, 'a', { page: 1 })];
+    const [g] = matchRects([block(100, 'a')], rects);
+    expect(g!.map((r) => r.page)).toEqual([1, 2]);
+  });
+});
+
+describe('cropState', () => {
+  const pieces = [rect(1, 0, 'a')];
+  test('never built: the source', () => {
+    expect(cropState({ pieces: null, hash: 'a', build: 'done' })).toBe('source');
+    expect(cropState({ pieces: [], hash: 'a', build: 'building' })).toBe('source');
+  });
+  test('the same text: fresh, whatever the build is doing', () => {
+    for (const build of ['building', 'done', 'failed'] as const)
+      expect(cropState({ pieces, hash: 'a', build })).toBe('fresh');
+  });
+  test('edited: stale while it builds, failed when the build did not compile', () => {
+    expect(cropState({ pieces, hash: 'b', build: 'building' })).toBe('stale');
+    expect(cropState({ pieces, hash: 'b', build: 'done' })).toBe('stale');
+    expect(cropState({ pieces, hash: 'b', build: 'failed' })).toBe('failed');
+  });
+});
+
+describe('CropCache', () => {
+  test('keeps `limit` bitmaps and closes the least recently used', () => {
+    const cache = new CropCache(3);
+    const made = ['a', 'b', 'c'].map((k) => {
+      const b = bitmap();
+      cache.set(k, b);
+      return b;
+    });
+    cache.get('a'); // a is now the newest
+    const d = bitmap();
+    cache.set('d', d);
+    expect(cache.size).toBe(3);
+    expect(made[1]!.close).toHaveBeenCalledOnce(); // b went
+    expect(made[0]!.close).not.toHaveBeenCalled();
+    expect(cache.get('b')).toBeUndefined();
+  });
+  test('24 by default; 4 bytes a pixel; a build can be let go of whole', () => {
+    const cache = new CropCache();
+    expect(cache.limit).toBe(24);
+    for (let i = 0; i < 30; i++) cache.set(`${i % 2 ? 'x' : 'y'}|${i}`, bitmap(10, 5));
+    expect(cache.size).toBe(24);
+    expect(cache.bytes).toBe(24 * 200);
+    cache.dropBuild('x');
+    expect(cache.size).toBe(12);
+  });
+  test('setting a key again closes the bitmap it had', () => {
+    const cache = new CropCache();
+    const old = bitmap();
+    cache.set('k', old);
+    cache.set('k', bitmap());
+    expect(old.close).toHaveBeenCalledOnce();
+    expect(cache.size).toBe(1);
+  });
+});
+
+describe('cropScale', () => {
+  test('quarter steps of the screen density, never past the pixel limit', () => {
+    expect(cropScale(1.33, 2, { w: 100, h: 100 })).toBe(2.75);
+    expect(cropScale(1, 3, { w: 100, h: 100 })).toBe(2);
+    expect(cropScale(4, 2, { w: 2000, h: 2000 })).toBeLessThan(2);
+  });
+});
+
+describe('PdfDocs', () => {
+  const loader = () => {
+    const destroyed: string[] = [];
+    const load: PdfLoader = (src) => ({
+      promise: src.includes('bad')
+        ? Promise.reject(new Error('bad'))
+        : Promise.resolve({ numPages: 1, getPage: async () => ({}) as never }),
+      destroy: () => void destroyed.push(src),
+    });
+    return { load, destroyed };
+  };
+  test('one document for a build; the old one goes when the new is ready', async () => {
+    const { load, destroyed } = loader();
+    const docs = new PdfDocs(load);
+    const a = docs.open('1', '/1/pdf');
+    expect(docs.open('1', '/1/pdf')).toBe(a);
+    await a;
+    await docs.open('2', '/2/pdf');
+    await Promise.resolve();
+    expect(destroyed).toEqual(['/1/pdf']);
+    expect(docs.build).toBe('2');
+  });
+  test('a PDF that cannot be read leaves the old one in place', async () => {
+    const { load, destroyed } = loader();
+    const docs = new PdfDocs(load);
+    await docs.open('1', '/1/pdf');
+    await expect(docs.open('2', '/bad/pdf')).rejects.toThrow('bad');
+    await Promise.resolve();
+    expect(docs.build).toBe('1');
+    expect(destroyed).toEqual([]);
+  });
+});

@@ -15,7 +15,14 @@
 //   an input method composes.
 //
 // Why each piece is shaped as it is: docs/pages-spike-view.md.
-import { Bridge, fromSrc, schema, toSrc } from '@paperweave/bridge';
+import {
+  Bridge,
+  type Command,
+  type CommandResult,
+  fromSrc,
+  schema,
+  toSrc,
+} from '@paperweave/bridge';
 import type { Block, Rules } from '@paperweave/layout';
 import { DEFAULT_TRANSPARENT } from '@paperweave/latex';
 import { baseKeymap } from '@tiptap/pm/commands';
@@ -36,6 +43,7 @@ import type * as Y from 'yjs';
 import { VISUAL_SHORTCUTS } from '../visual';
 import { requestCompile } from '../workspace-bus';
 import { watchFar } from './far';
+import { createMaths, type Maths } from './nodes/math';
 import {
   breakLines,
   breakText,
@@ -69,6 +77,10 @@ export type PagesSource = {
   prose?: string[];
   /** Say something in the editor's status line. */
   say?(message: string): void;
+  /** Carry out a structural edit on the server (a formula's new LaTeX, P25). */
+  run?(command: Command): Promise<CommandResult>;
+  /** The paper's own macros, for drawing formulas that use them. */
+  macros?(): Record<string, string> | undefined;
 };
 
 /** A text block of a block: a paragraph or heading is one, a list one per item. */
@@ -137,6 +149,8 @@ type Ctx = {
   /** The caret's text block, if its first lines were kept frozen while it was typed in: broken
    * whole again once the caret leaves it (DESIGN 4.2). */
   frozen: PMNode | null;
+  /** Formulas as drawn: their widths and heights (nodes/math.ts). */
+  maths: Maths | null;
 };
 
 /** A text block's lines as cached: `key` says what they were broken for. */
@@ -267,7 +281,10 @@ function partOf(
   const para = readPara(
     node,
     (marks) => ctx.fonts.of(tag, marks),
-    (atom) => ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom),
+    (atom) =>
+      atom.type.name === 'math_inline' && ctx.maths
+        ? ctx.maths.width(atom)
+        : ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom),
   );
   const kept = hold?.(pos, para, set) ?? null;
   if (kept) ctx.held.add(node);
@@ -371,7 +388,10 @@ function lay(
     } else {
       // An atom block (a display, a float, raw LaTeX): a box of known height, its LaTeX drawn
       // in it until P22 and P25 draw it. Never taller than a column.
-      const lh = Math.min(f.colH, boxRows(node, ctx) * f.lineH);
+      const lh = Math.min(
+        f.colH,
+        name === 'math_block' && ctx.maths ? ctx.maths.height(node) : boxRows(node, ctx) * f.lineH,
+      );
       laid = { node, start, kind: 'box', parts: [], rows: 1, lh, flush };
     }
     // The glue above: a heading's, the room below the heading before, half a line around a list
@@ -632,6 +652,7 @@ export function mountPages(
     held: new Set(),
     policy: breakPolicy(),
     frozen: null,
+    maths: null,
   };
   root.dataset.breaker = ctx.policy;
   let near = () => Infinity;
@@ -647,6 +668,29 @@ export function mountPages(
   undo.addTrackedOrigin(bridge);
   bridge.onReject = () =>
     source.say?.('That edit spans LaTeX structure. Make it in the source editor.');
+
+  // Formulas are drawn by KaTeX and open into their LaTeX where they sit (P25). The view tells
+  // them nothing but what they ask for; they tell it when their size changes.
+  const maths = createMaths({
+    root,
+    nonce: opts.nonce,
+    bridge,
+    ytext: source.ytext,
+    editable: () => editable,
+    run: source.run,
+    macros: source.macros,
+    say: source.say,
+    source: (text) => ctx.measure(text, ctx.fonts.atom),
+    lineH: f.lineH,
+    colW: f.colW,
+    version: () => ctx.version,
+    resize(pos) {
+      // The text block the formula is in is broken again (a display is a box, sized afresh).
+      ctx.texts.delete(view.state.doc.resolve(pos).parent);
+      view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told));
+    },
+  });
+  ctx.maths = maths;
 
   const layout = new Plugin<Layout>({
     key: layoutKey,
@@ -929,6 +973,7 @@ export function mountPages(
       plugins: [
         layout,
         guard,
+        maths.plugin,
         keymap({
           [VISUAL_SHORTCUTS.undo]: undoKey,
           'Mod-y': redoKey,
@@ -944,6 +989,7 @@ export function mountPages(
       ],
     }),
     editable: () => editable,
+    nodeViews: maths.nodeViews,
     attributes: () => ({
       class: 'pg-galley',
       role: 'textbox',
@@ -1002,6 +1048,7 @@ export function mountPages(
       undo.removeTrackedOrigin(bridge);
       bridge.destroy();
       view.destroy();
+      maths.destroy();
       host.remove();
     },
   };
