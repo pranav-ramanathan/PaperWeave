@@ -1,0 +1,176 @@
+// Pages feature: section numbers before headings (G1-F4; nodes/heading.ts says which number and
+// where it comes from). The number is a widget before the heading's text: it is not in the
+// document, so it is never edited, selected as source or written into the file's bytes. The
+// breaker measures it (`layout.lead`: the heading's first line is that much narrower), so the
+// heading's lines end where the PDF's do.
+//
+// Numbers are counted from the text (P19) a moment after it changes, and taken from the build
+// where the build is of this very text. A heading that is added or removed renumbers the ones
+// after it at the next layout.
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { Plugin } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { numbers, onNumbers } from '../../numbers';
+import type { PagesFeature } from '../feature';
+import {
+  agrees,
+  type Built,
+  GAP_EM,
+  type HeadingNumber,
+  headingNumbers,
+  structureOf,
+} from '../nodes/heading';
+import { type Numbered, provisional } from '../numbers';
+
+/** How long the text rests before its numbers are counted again (milliseconds). */
+const REST = 60;
+
+const tagOf = (level: number) => `h${Math.min(level + 1, 6)}`;
+
+/** The number as drawn: text in the heading's face, in a box of the width the breaker was told. */
+function widget(text: string, from: string, width: number, level: number): HTMLElement {
+  const el = document.createElement('span');
+  el.className = 'pg-hnum';
+  el.dataset.level = String(level);
+  el.dataset.from = from;
+  el.contentEditable = 'false';
+  el.textContent = text;
+  const s = el.style;
+  s.display = 'inline-block';
+  s.width = `${width}px`;
+  s.whiteSpace = 'nowrap';
+  s.textIndent = '0';
+  s.userSelect = 'none';
+  s.setProperty('-webkit-user-select', 'none');
+  return el;
+}
+
+export const headings: PagesFeature = {
+  name: 'headings',
+  mount(env) {
+    const FILE = env.source.path ?? 'main.tex';
+    const ytext = env.source.ytext;
+
+    // ---- the numbers of the text -------------------------------------------------------------
+    let numbered: Numbered | null = null;
+    let list: HeadingNumber[] = [];
+    /** The paper's sectioning when the build arrived: the build's numbers are of that text. */
+    let built: string | null = null;
+    const fromBuild = (): Built | null => {
+      const n = numbers();
+      return n.known && !n.stale && built !== null && numbered && built === structureOf(numbered)
+        ? n
+        : null;
+    };
+    const count = () => {
+      numbered = provisional({ [FILE]: ytext.toString() }, FILE, numbers().labels);
+      list = headingNumbers(numbered, fromBuild());
+    };
+
+    // The number of each heading node of the document, as laid out.
+    const numberOf = new WeakMap<PMNode, HeadingNumber>();
+    /** Give the document's headings their numbers; whether any heading's number changed. */
+    const assign = (doc: PMNode): boolean => {
+      if (!numbered) count();
+      const nodes: PMNode[] = [];
+      doc.forEach((node) => {
+        if (node.type.name === 'heading') nodes.push(node);
+      });
+      // A text a moment behind the document (or ahead of it) is not read as if it agreed.
+      if (
+        !agrees(
+          nodes.map((n) => n.attrs.level),
+          list,
+        )
+      )
+        return false;
+      let changed = false;
+      nodes.forEach((node, i) => {
+        const had = numberOf.get(node);
+        if (had?.number !== list[i].number || had?.from !== list[i].from) changed = true;
+        numberOf.set(node, list[i]);
+      });
+      return changed;
+    };
+
+    // ---- widths ------------------------------------------------------------------------------
+    /** The room the number and its gap take, as the breaker is told and the widget is drawn. */
+    const widthOf = (number: string, level: number) => {
+      const face = env.face(tagOf(level));
+      return face.width(number) + GAP_EM * face.size;
+    };
+
+    // ---- when the text moves on --------------------------------------------------------------
+    let timer = 0;
+    let live = false;
+    let dead = false;
+    const refresh = () => {
+      if (dead || !live) return;
+      count();
+      if (assign(env.view().state.doc)) env.relayout('rebreak');
+    };
+    const soon = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(refresh, REST);
+    };
+    const onText = () => soon();
+    ytext.observe(onText);
+    /** The sectioning the build's numbers belong to: the text, as it is when they arrive. */
+    const takeBuild = () => {
+      const n = numbers();
+      built =
+        n.known && !n.stale
+          ? structureOf(provisional({ [FILE]: ytext.toString() }, FILE, n.labels))
+          : null;
+    };
+    takeBuild();
+    const offBuilt = onNumbers(() => {
+      takeBuild();
+      soon();
+    });
+
+    const draw = new Plugin({
+      props: {
+        decorations(state) {
+          assign(state.doc);
+          const out: Decoration[] = [];
+          state.doc.forEach((node, pos) => {
+            const had = node.type.name === 'heading' ? numberOf.get(node) : undefined;
+            if (!had?.number) return;
+            const { number, from } = had;
+            const level = node.attrs.level as number;
+            const width = widthOf(number, level);
+            out.push(
+              Decoration.widget(pos + 1, () => widget(number, from, width, level), {
+                side: -1,
+                ignoreSelection: true,
+                key: `pg-hnum|${number}|${from}|${width}|${level}`,
+              }),
+            );
+          });
+          return out.length ? DecorationSet.create(state.doc, out) : null;
+        },
+      },
+    });
+
+    return {
+      plugins: [draw],
+      layout: {
+        begin: (doc) => void assign(doc),
+        lead(node) {
+          const number = node.type.name === 'heading' ? numberOf.get(node)?.number : null;
+          return number ? widthOf(number, node.attrs.level) : 0;
+        },
+      },
+      start() {
+        live = true;
+      },
+      destroy() {
+        dead = true;
+        clearTimeout(timer);
+        ytext.unobserve(onText);
+        offBuilt();
+      },
+    };
+  },
+};
