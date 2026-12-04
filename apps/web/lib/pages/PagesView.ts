@@ -71,6 +71,15 @@ async function facesReady() {
   );
 }
 
+/** The view on screen, with what it was drawn in. */
+type OnScreen = { mounted: Mounted; root: HTMLElement; note: HTMLElement; source: PagesSource };
+
+function takeDown(v: OnScreen) {
+  v.mounted.destroy();
+  v.root.remove();
+  v.note.remove();
+}
+
 /** A place in the file's text, as the toggle carries it between Pages and Source. */
 export type PagesPlace = { anchor: number; head: number };
 /**
@@ -185,21 +194,40 @@ export function PagesView({
     return () => watch.disconnect();
   }, [learned, shown]);
 
+  // The view on screen. A redraw (a new look, a new file) leaves it there, taking clicks and keys,
+  // until the new one is drawn, and takes it down in the same task. The new one waits for its
+  // faces first; taken down before that, there was a moment with no view at all, and a click or a
+  // key in it went nowhere.
+  const onScreen = useRef<OnScreen | null>(null);
+  const clear = () => {
+    if (onScreen.current) takeDown(onScreen.current);
+    onScreen.current = null;
+    mounted.current = null;
+    if (handle?.current) handle.current.read = () => null;
+  };
+
   useEffect(() => {
     const host = frame.current;
-    if (!source || !host || shown === undefined) return;
+    // Nothing to show: nothing shown.
+    if (!source || !host || shown === undefined) return clear();
     let gone = false;
     const root = document.createElement('div');
-    host.append(root);
     const note = document.createElement('p');
     note.className = 'pages-note';
     note.setAttribute('role', 'status');
     note.hidden = !shown?.note;
     note.textContent = shown?.note ?? '';
-    host.prepend(note);
     void facesReady().then(() => {
       if (gone) return;
-      mounted.current = mountPages(root, source, {
+      const was = onScreen.current;
+      if (was) {
+        const old = was.mounted;
+        kept.current = { source: was.source, ...old.place(), focus: old.view.hasFocus() };
+        takeDown(was);
+      }
+      host.prepend(note);
+      host.append(root);
+      const m = (mounted.current = mountPages(root, source, {
         frame: shown?.frame,
         styles: shown?.styles,
         label: now.current.label,
@@ -208,8 +236,8 @@ export function PagesView({
         marked: host,
         feed,
         path: path?.replace(/^\/+/, ''),
-      });
-      const m = mounted.current;
+      }));
+      onScreen.current = { mounted: m, root, note, source };
       const at = handle?.current;
       if (at) at.read = () => m.place();
       // The toggle's place; or else, where this view replaces one drawn in another look (the
@@ -232,15 +260,11 @@ export function PagesView({
     });
     return () => {
       gone = true;
-      if (handle?.current) handle.current.read = () => null;
-      const m = mounted.current;
-      if (m) kept.current = { source, ...m.place(), focus: m.view.hasFocus() };
-      mounted.current?.destroy();
-      mounted.current = null;
-      root.remove();
-      note.remove();
     };
   }, [source, shown, feed]);
+
+  // The frame goes: the view on screen goes with it.
+  useEffect(() => clear, []);
 
   useEffect(() => mounted.current?.setEditable(editable), [editable]);
 
