@@ -95,11 +95,22 @@ export const settle: PagesFeature = {
           },
         });
         const settledOf = () => settling?.settled() ?? null;
+        /**
+         * Look at the page now. The newest PDF the page has heard of is put on the root
+         * (`data-newest`), beside the build it is settled on (`data-settled`): until they are the
+         * same, a settle is still to come and will move lines (tests read the page at rest so).
+         */
+        const look = () => {
+          const last = builds()?.lastGood;
+          const newest = last?.status === 'succeeded' && last.hasPdf ? last.id : '';
+          if (root.dataset.newest !== newest) root.dataset.newest = newest;
+          status?.show(facts(env, settledOf()));
+        };
         later = () => {
           if (frame) return;
           frame = requestAnimationFrame(() => {
             frame = 0;
-            if (!view.isDestroyed) status?.show(facts(env, settledOf()));
+            if (!view.isDestroyed) look();
           });
         };
         const reading = new MutationObserver(() => later());
@@ -109,7 +120,7 @@ export const settle: PagesFeature = {
           onLook(() => later()),
           () => reading.disconnect(),
         );
-        status.show(facts(env, settledOf()));
+        look();
       },
       // Every transaction: the layout may have changed.
       applied() {
