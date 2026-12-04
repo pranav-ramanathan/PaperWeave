@@ -1326,6 +1326,7 @@ export default function FileEditor(props: {
         say: setNote,
         run,
         macros: () => macros.current,
+        path: props.path,
       });
     visual?.editor.on('selectionUpdate', reportSelection);
     visual?.editor.on('focus', reportSelection);
