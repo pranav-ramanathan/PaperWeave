@@ -1,9 +1,10 @@
 // The features of the Pages view put together (feature.ts): their parts in the list's order,
 // and two features answering for one node type refused.
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 import type { NodeView } from '@tiptap/pm/view';
 import { expect, test } from 'vitest';
-import { type FeatureEnv, mountFeatures, type PagesFeature } from './feature';
+import { type FeatureEnv, mountFeatures, type PagesFeature, roleOf } from './feature';
 
 const env = {} as FeatureEnv;
 const nodeView = () => ({}) as NodeView;
@@ -100,4 +101,49 @@ test('two features answering for one node type are refused', () => {
       env,
     ),
   ).not.toThrow();
+});
+
+test('a feature that draws only some nodes of a type is asked first, then the owner', () => {
+  const owner = () => ({ dom: 'owner' }) as unknown as NodeView;
+  const some = (name: string, takes: string) => ({
+    name,
+    mount: () => ({
+      sharedNodeViews: {
+        raw_block: (node: PMNode) =>
+          node.attrs.label === takes ? ({ dom: name } as unknown as NodeView) : undefined,
+      },
+    }),
+  });
+  const parts = mountFeatures(
+    [
+      { name: 'hard', mount: () => ({ nodeViews: { raw_block: owner } }) },
+      some('a', 'x'),
+      some('b', 'y'),
+    ],
+    env,
+  );
+  const make = (label: string) =>
+    (parts.nodeViews.raw_block as unknown as (n: unknown) => { dom: string })({ attrs: { label } });
+  expect(make('x').dom).toBe('a');
+  expect(make('y').dom).toBe('b');
+  expect(make('z').dom).toBe('owner');
+  // Sharing is no clash with the owner, nor with each other.
+  expect(Object.keys(parts.nodeViews)).toEqual(['raw_block']);
+});
+
+test('the role of a block is the first feature that has one', () => {
+  const node = { attrs: { label: 'x' } } as never;
+  const parts = mountFeatures(
+    [
+      { name: 'one', mount: () => ({ layout: { role: () => undefined } }) },
+      { name: 'two', mount: () => ({ layout: { role: () => ({ kind: 'unprinted' as const }) } }) },
+      {
+        name: 'three',
+        mount: () => ({ layout: { role: () => ({ kind: 'box' as const, height: 3 }) } }),
+      },
+    ],
+    env,
+  );
+  expect(roleOf(parts, node)).toEqual({ kind: 'unprinted' });
+  expect(roleOf({ role: [] }, node)).toBeUndefined();
 });
