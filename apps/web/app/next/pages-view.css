@@ -13,12 +13,15 @@
 }
 /* In Pages the text takes the whole width: the PDF pane and its handle are not shown (they stay
    mounted, so that the build goes on). The library gives the panels inline sizes; with the others
-   gone from the layout the text's grows to fill the row. */
-.panes[data-view='pages'] > [data-panel]:has(.build),
+   gone from the layout the text's grows to fill the row. The panes are known by their ids
+   (Panes.tsx), not by what is in them: with `:has(.build)` every change to the page's DOM (each
+   key) had the browser look through the whole text pane for a `.build` that is never there, a
+   few times a key, 3 to 5 ms of each key's style work on a long paper. */
+.panes[data-view='pages'] > #pane-pdf,
 .panes[data-view='pages'] > [data-separator] {
   display: none !important;
 }
-.panes[data-view='pages'] > [data-panel]:not(:has(.build)) {
+.panes[data-view='pages'] > #pane-text {
   flex: 1 1 100% !important;
   max-width: none !important;
 }
