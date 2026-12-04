@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { classFile, classLook, watchClass, type ClassFile } from './classlooks';
 
@@ -25,7 +25,11 @@ describe('classLook', () => {
     expect(seen).toEqual([undefined]);
     text.insert(0, '\\documentclass{article}\n');
     expect(seen.at(-1)).toBe('article');
+    // Yjs complains (console.error) of taking away a handler it does not have.
+    const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
     stop();
+    expect(complaint).not.toHaveBeenCalled();
+    complaint.mockRestore();
   });
   it('says no class for an empty file that has arrived, and reads it again when it fills', () => {
     const text = new Y.Doc().getText('t');

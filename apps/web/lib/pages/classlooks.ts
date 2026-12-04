@@ -58,13 +58,21 @@ export function watchClass(
   set: (file: ClassFile | null | undefined) => void,
   empty: ClassFile | null | undefined,
 ): () => void {
+  let watching = false;
+  const stop = () => {
+    if (watching) text.unobserve(watch);
+    watching = false;
+  };
   const read = () => {
     set(text.length > 0 ? classFile(text.toString()) : empty);
     return text.length > 0;
   };
-  const watch = () => {
-    if (read()) text.unobserve(watch);
-  };
-  if (!read()) text.observe(watch);
-  return () => text.unobserve(watch);
+  function watch() {
+    if (read()) stop();
+  }
+  if (!read()) {
+    text.observe(watch);
+    watching = true;
+  }
+  return stop;
 }
