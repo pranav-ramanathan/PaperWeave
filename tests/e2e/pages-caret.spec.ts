@@ -117,18 +117,38 @@ async function pressSays(page: Page, key: string, words: string) {
   await expect(page.locator(SAID), `${key} says "${words}"`).toHaveText(words);
 }
 
-/** Where the caret is drawn, in the window (the box of the browser's selection end). */
+/**
+ * Where the caret is drawn, in the window (the middle of its line). A collapsed range in an
+ * element, not in text, has no box: the letter after it has, or else the one before.
+ */
 const caretY = (page: Page) =>
   page.evaluate(() => {
     const sel = getSelection()!;
+    const node = sel.focusNode!;
     const range = document.createRange();
-    range.setStart(sel.focusNode!, sel.focusOffset);
+    range.setStart(node, sel.focusOffset);
     range.collapse(true);
     let r = range.getBoundingClientRect();
     if (!r.height) {
-      const node = sel.focusNode!;
-      const el = node instanceof Element ? node : node.parentElement!;
-      r = el.getBoundingClientRect();
+      let t: Text | null = node.nodeType === 3 ? (node as Text) : null;
+      let o = sel.focusOffset;
+      if (!t) {
+        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        const after = node.childNodes[o];
+        walker.currentNode = after ?? node;
+        t = (after?.nodeType === 3 ? after : walker.nextNode()) as Text | null;
+        o = 0;
+      }
+      if (t && o < t.length) {
+        range.setStart(t, o);
+        range.setEnd(t, o + 1);
+        r = range.getClientRects()[0];
+      } else if (t && o > 0) {
+        range.setStart(t, o - 1);
+        range.setEnd(t, o);
+        const rects = range.getClientRects();
+        r = rects[rects.length - 1];
+      }
     }
     return r.top + r.height / 2;
   });
