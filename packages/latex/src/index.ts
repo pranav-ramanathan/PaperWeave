@@ -34,6 +34,7 @@ export {
 export { blockRects, type BlockRect } from './blockrects.ts';
 export * from './sentences.ts';
 export * from './prelude.ts';
+export * from './tfm.ts';
 export {
   learnLook,
   LOOK_VERSION,
