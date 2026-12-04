@@ -362,7 +362,10 @@ export function createMaths(env: MathEnv): Maths {
       if (!this.near) return;
       const src: string = this.node.attrs.src;
       const dom = this.dom;
-      dom.className = `pw-m ${this.display ? 'pw-m-d' : 'pw-m-i'}`;
+      // Not the class attribute whole: the layout's decorations put its block's classes on it too,
+      // and the formula is drawn later than they are (once near the screen).
+      dom.classList.remove('pw-open');
+      dom.classList.add('pw-m', this.display ? 'pw-m-d' : 'pw-m-i');
       dom.replaceChildren();
       dom.removeAttribute('title');
       let numberOf: ((label: string) => string | undefined) | undefined;

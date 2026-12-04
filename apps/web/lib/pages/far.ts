@@ -102,9 +102,9 @@ export function watchFar(opts: {
   rough(): boolean;
   /**
    * Bring every slice before `upTo` up to date, and break blocks laid out on estimated lines, in
-   * order, until `performance.now()` is past `until` (0: none but those before `upTo`).
+   * order, for `budget` milliseconds more (0: none but those before `upTo`).
    */
-  flush(upTo: number, until: number): void;
+  flush(upTo: number, budget: number): void;
   /** Not now: an input method is composing. */
   busy(): boolean;
   /** When a key was last pressed in the text. */
@@ -133,7 +133,7 @@ export function watchFar(opts: {
     const t0 = performance.now();
     if (opts.rough()) {
       // The estimated lines first, in order: the places they give are what a step would draw.
-      opts.flush(near, t0 + BUDGET_MS);
+      opts.flush(near, BUDGET_MS);
     } else {
       const cols = opts.frame().cols;
       const n = Math.max(cols, Math.min(Math.floor(BUDGET_MS / perSlice), 2 * last));
