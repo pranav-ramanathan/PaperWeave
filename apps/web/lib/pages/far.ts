@@ -1,26 +1,84 @@
-// Pages: blocks far from the screen, drawn cheaply (DESIGN 4.2, "Virtualisation", as the view
-// spike changed it: docs/pages-spike-view.md, change 4 and finding 7).
+// Pages: blocks far from the screen, laid out and drawn cheaply (DESIGN 4.2, "Virtualisation" and
+// "Where the work runs", as the view spike changed it: docs/pages-spike-view.md, change 4 and
+// finding 7).
 //
-// Two things keep a key cheap on a long paper:
+// Three things keep a key, and the paper's arrival, cheap on a long paper:
 //
 // - Every block is told its height by the layout and has `content-visibility: auto` (the style
 //   sheet, `.pg-b`), from the start: the browser neither lays out nor paints a block off the
 //   screen, and it still takes its room. A split block cannot have it (it would clip the lines it
 //   shows in the next slice); there are one or two a page.
-// - A key that adds a line moves a line across every later column end, which changes the
-//   decorations of two blocks in every later column: 54 ms on 30 pages if done in the key. So
-//   the key brings up to date only the slices on the screen and `NEAR_PAGES` after them; the
-//   rest is brought up to date between keys, `STEP_PAGES` at a time, or at once when scrolled to.
-//   Until then those blocks keep their old place, out of sight, and the view says so
+// - Lines are broken where they are seen first. When the paper arrives (or its faces, or another
+//   line breaker), the text blocks up to a page past the screen are broken in that task; the
+//   others are laid out on an estimate of their lines (`roughLines`, or the lines they had) and
+//   are broken in order between keys, a few milliseconds at a time (`BUDGET_MS`), or at once when
+//   scrolled to. Breaking every block of a 30-page paper took 160 ms in one task.
+// - A block far from the screen is drawn in the cheap form: its node with its slice and height,
+//   no line decorations (its text wraps as the browser likes, out of sight). A key that adds a
+//   line moves a line across every later column end, which changes two blocks in every later
+//   column: 54 ms on 30 pages if done in the key. So the key, and the paper's arrival, bring up
+//   to date only the slices on the screen and `NEAR_PAGES` after them; the rest is brought up to
+//   date between keys, as many slices at a time as fit in `BUDGET_MS`, or at once when scrolled
+//   to. Until then those blocks keep their old place, out of sight, and the view says so
 //   (`data-pending` on the view: P43's perf rows wait on it).
+import type { Line, Para, Setting } from './lines';
 import type { Frame } from './sheets';
 
 /** How many pages past the screen are kept up to date in the key itself. */
 export const NEAR_PAGES = 2;
-/** How many pages one step between keys brings up to date. */
-export const STEP_PAGES = 2;
+/** How long one step between keys may take, about: half a frame. */
+export const BUDGET_MS = 8;
 /** How long after a key the first step waits: keys typed faster than this all come first. */
 const STEP_DELAY = 30;
+
+/** The first slice past the screen and `NEAR_PAGES` after it, for a view whose root is `root`. */
+export function nearOf(root: HTMLElement, f: Frame): number {
+  const top = root.getBoundingClientRect().top;
+  const page = Math.floor((innerHeight - top) / (f.pageH + f.gap));
+  return (Math.max(0, page) + 1 + NEAR_PAGES) * f.cols;
+}
+
+/**
+ * A text block's lines as an estimate, for a block far from the screen that has not been broken
+ * yet: its text cut at spaces after as many characters as an average one of its fonts fits in a
+ * line. Cheap (one pass over the text, no measuring but one sample per font), and lines of the
+ * shape the layout reads, so that the block takes about the rows it will take. Never drawn: the
+ * block is broken before it comes near the screen.
+ */
+export function roughLines(para: Para, set: Setting, charW: (font: string) => number): Line[] {
+  const { text, runs } = para;
+  const n = text.length;
+  // The width of the character at `i`; asked for in order, so the run is found by a short walk.
+  let ri = 0;
+  const w = (i: number) => {
+    while (ri < runs.length - 1 && runs[ri].to <= i) ri++;
+    const run = runs[ri];
+    return run === undefined ? 0 : run.atom !== undefined ? run.atom : charW(run.font);
+  };
+  const lines: Line[] = [];
+  let from = 0;
+  let avail = set.width - set.indent;
+  let x = 0;
+  let i = 0;
+  while (i < n) {
+    let j = i;
+    let gap = 0;
+    while (j < n && text[j] === ' ') gap += w(j++);
+    let k = j;
+    let word = 0;
+    while (k < n && text[k] !== ' ') word += w(k++);
+    if (i > from && x + gap + word > avail) {
+      // The line ends after the spaces before this word, as a line always does.
+      lines.push({ from, to: j, trail: j - i, hyphen: false, space: 0, natural: x });
+      from = j;
+      avail = set.width;
+      x = word;
+    } else x += gap + word;
+    i = k;
+  }
+  lines.push({ from, to: n, trail: 0, hyphen: false, space: 0, natural: x });
+  return lines;
+}
 
 export type Far = {
   /** The first slice past those kept up to date in a key. */
@@ -36,20 +94,31 @@ export function watchFar(opts: {
   /** What is marked `data-pending` while slices are behind. */
   marked: HTMLElement;
   frame(): Frame;
-  /** The first slice that is behind, or null. */
+  /** `near` as it was when the view was made (`nearOf`), measured before the galley was drawn. */
+  near: number;
+  /** The first slice that is behind (drawn from an old layout, or laid out on estimated lines), or null. */
   behind(): number | null;
-  /** Bring every slice before `upTo` up to date. */
-  flush(upTo: number): void;
+  /** Whether some text blocks are laid out on estimated lines. */
+  rough(): boolean;
+  /**
+   * Bring every slice before `upTo` up to date, and break blocks laid out on estimated lines, in
+   * order, until `performance.now()` is past `until` (0: none but those before `upTo`).
+   */
+  flush(upTo: number, until: number): void;
   /** Not now: an input method is composing. */
   busy(): boolean;
+  /** When a key was last pressed in the text. */
+  lastKey(): number;
 }): Far {
-  let near = Infinity;
+  let near = opts.near;
   let waiting = 0;
+  // What a slice has taken to bring up to date, about (the last steps'): the next step takes as
+  // many as fit in the budget, and at most twice as many as the last (a step with little to do
+  // says little about the next).
+  let perSlice = 1;
+  let last = 0;
   const look = () => {
-    const f = opts.frame();
-    const top = opts.root.getBoundingClientRect().top;
-    const page = Math.floor((innerHeight - top) / (f.pageH + f.gap));
-    near = (Math.max(0, page) + 1 + NEAR_PAGES) * f.cols;
+    near = nearOf(opts.root, opts.frame());
   };
   const mark = () => {
     const pending = opts.behind() !== null;
@@ -61,12 +130,26 @@ export function watchFar(opts: {
     const at = opts.behind();
     if (at === null) return mark();
     if (opts.busy()) return later();
-    opts.flush(Math.max(near, at + STEP_PAGES * opts.frame().cols));
-    mark();
+    const t0 = performance.now();
+    if (opts.rough()) {
+      // The estimated lines first, in order: the places they give are what a step would draw.
+      opts.flush(near, t0 + BUDGET_MS);
+    } else {
+      const cols = opts.frame().cols;
+      const n = Math.max(cols, Math.min(Math.floor(BUDGET_MS / perSlice), 2 * last));
+      last = n;
+      opts.flush(Math.max(near, at + n), 0);
+      const took = performance.now() - t0;
+      perSlice = 0.5 * perSlice + 0.5 * (took / n);
+    }
+    later();
   };
   const later = () => {
     mark();
-    if (!waiting && opts.behind() !== null) waiting = window.setTimeout(step, STEP_DELAY);
+    if (waiting || opts.behind() === null) return;
+    // Just after a key, the next keys come first; otherwise the next step follows at once.
+    const since = performance.now() - opts.lastKey();
+    waiting = window.setTimeout(step, since < STEP_DELAY ? STEP_DELAY - since : 1);
   };
   // Scrolled to: what comes into view is brought up to date before it is painted. Scroll events
   // do not bubble; the view scrolls in the editor's pane or with the window, so all are heard.
@@ -74,11 +157,10 @@ export function watchFar(opts: {
     look();
     const at = opts.behind();
     if (at !== null && at < near && !opts.busy()) {
-      opts.flush(near);
+      opts.flush(near, 0);
       mark();
     }
   };
-  look();
   document.addEventListener('scroll', scrolled, { capture: true, passive: true });
   addEventListener('resize', scrolled);
   return {
