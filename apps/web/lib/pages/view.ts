@@ -69,7 +69,15 @@ import type { Here } from './carry';
 import { type Pin, pinnedLines, sameEnds, settler } from './settle';
 import { applyStyles, type PageStyles } from './styles';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
-import { place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
+import {
+  place,
+  type Placement,
+  rowBox,
+  sliceOfRow,
+  sliceRules,
+  target,
+  watchReading,
+} from './slices';
 
 /** The file the view shows, and the person's history of it. */
 export type PagesSource = {
@@ -555,6 +563,7 @@ function rowRange(layout: Layout, b: number, row: number) {
  * Null where the point is on a box (the editor's own answer is right there) or off the sheets.
  */
 function posAtPoint(view: EditorView, f: Frame, left: number, top: number) {
+  if (view.dom.closest('[data-reading]')) return null;
   const layout = layoutKey.getState(view.state)!;
   const { placement, blocks } = layout;
   if (!blocks.length) return null;
@@ -661,6 +670,8 @@ export function mountPages(
   root.classList.add('pg-root');
   setVariables(root, f);
   if (opts.styles) applyStyles(root, opts.styles);
+  // The reading layout (slices.ts): while it is on, the layout's own answers about places are off.
+  const reading = watchReading(root, opts.marked ?? root, opts.nonce);
   const host = document.createElement('div');
   root.append(host);
 
@@ -914,6 +925,7 @@ export function mountPages(
     block: (b) => ({ start: now().blocks[b].start, node: now().blocks[b].node }),
   });
   const keyDown = (view: EditorView, event: KeyboardEvent) => {
+    if (reading.reading()) return false;
     if ((pressed || keys.moves(event)) && !view.composing) catchUp(view);
     pressed = false;
     return keys.down(view, event);
@@ -1075,6 +1087,7 @@ export function mountPages(
       undo.removeTrackedOrigin(bridge);
       bridge.destroy();
       view.destroy();
+      reading.destroy();
       maths.destroy();
       host.remove();
     },

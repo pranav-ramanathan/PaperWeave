@@ -13,6 +13,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { Ellipsis, Icon } from '../../../../../components/icon';
+import { onReadingChoice, readingChoice, setReadingChoice } from '../../../../../lib/pages/slices';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -287,5 +288,18 @@ export function Tool(props: {
         {props.shortcut && <kbd>{shortcutLabel(props.shortcut, apple)}</kbd>}
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+/**
+ * The Pages toolbar's "Reading layout" choice: the pages off, the text as one column that wraps
+ * to the window (the same layout a narrow window or 400% zoom gets by itself, WCAG 1.4.10).
+ */
+export function ReadingLayoutButton() {
+  const on = useSyncExternalStore(onReadingChoice, readingChoice, () => false);
+  return (
+    <button type="button" aria-pressed={on} onClick={() => setReadingChoice(!on)}>
+      Reading layout
+    </button>
   );
 }
