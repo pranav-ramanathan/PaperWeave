@@ -62,12 +62,11 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   root.style.position = 'relative';
   const body = el('div', 'pg-hard-body');
   const line = el('div', 'pg-hard-line');
-  line.style.minHeight = '0';
   root.append(body, line);
 
   let props = first;
   let wanted = 0; // a drawing made for an older request is not painted
-  let shown = '';
+  let shown = ''; // the shape of the canvases that are in the page
   let canvases: HTMLCanvasElement[] = [];
   let sourceEl: HTMLPreElement | null = null;
   let broken = false;
@@ -79,49 +78,41 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     c.getContext('2d')?.drawImage(b, 0, 0);
   };
 
-  /** The canvases, one per piece, sized as the build gave them. They are kept while the pieces are the same. */
-  function frame(pieces: readonly Rect[]) {
-    const id = pieces.map((r) => `${r.page}:${r.w}x${r.h}`).join(',') + `@${props.pxPerPt}`;
-    if (canvases.length === pieces.length && id === shown) return;
-    canvases.forEach((c) => c.remove());
-    canvases = pieces.map((r) => {
+  const shapeOf = (pieces: readonly Rect[]) =>
+    pieces.map((r) => `${r.page}:${r.w}x${r.h}`).join(',') + `@${props.pxPerPt}`;
+
+  /** Canvases for the pieces, sized as the build gave them and empty. */
+  function makeCanvases(pieces: readonly Rect[]) {
+    return pieces.map((r) => {
       const c = el('canvas', 'pg-hard-crop');
       c.setAttribute('role', 'img');
       c.setAttribute('aria-label', `${props.env} block, drawn from the compiled PDF`);
+      // No pixels until a picture is painted (a canvas starts at 300 by 150).
+      c.width = c.height = 0;
       c.style.display = 'block';
       c.style.width = `${r.w * props.pxPerPt}px`;
       c.style.height = `${r.h * props.pxPerPt}px`;
       c.style.background = '#fff';
-      body.append(c);
       return c;
     });
-    shown = id;
   }
 
-  function render() {
-    const p = props;
-    current = cropState({ pieces: p.pieces, hash: p.hash, build: p.build_now });
-    root.dataset.state = current;
-    if (broken && canvases.every((c) => !c.width)) current = 'source';
+  function showSource() {
+    canvases.forEach((c) => c.remove());
+    canvases = [];
+    shown = '';
+    if (!sourceEl) {
+      sourceEl = el('pre', 'pg-hard-source');
+      body.append(sourceEl);
+    }
+    sourceEl.textContent = props.source;
+  }
+
+  function note() {
     line.replaceChildren();
     line.removeAttribute('role');
     line.removeAttribute('aria-label');
     line.style.cssText = '';
-    if (current === 'source' || !p.pieces) {
-      canvases.forEach((c) => c.remove());
-      canvases = [];
-      shown = '';
-      if (!sourceEl) {
-        sourceEl = el('pre', 'pg-hard-source');
-        body.append(sourceEl);
-      }
-      sourceEl.textContent = p.source;
-      if (broken) line.textContent = 'This picture could not be drawn.';
-      return;
-    }
-    sourceEl?.remove();
-    sourceEl = null;
-    frame(p.pieces);
     if (current === 'stale') {
       line.setAttribute('role', 'progressbar');
       line.setAttribute('aria-label', 'Redrawing after your edit');
@@ -131,47 +122,89 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
       line.style.color = '#146ee0';
     } else if (current === 'failed') {
       line.setAttribute('role', 'status');
-      if (p.logUrl) {
+      if (props.logUrl) {
         const a = el('a', 'pg-hard-log');
-        a.href = p.logUrl;
+        a.href = props.logUrl;
         a.target = '_blank';
         a.rel = 'noreferrer';
         a.textContent = 'This did not compile';
         line.append(a);
       } else line.textContent = 'This did not compile';
-    } else if (broken) line.textContent = 'This picture could not be drawn.';
-    paint();
+    } else if (broken) {
+      line.setAttribute('role', 'status');
+      line.textContent = 'This picture could not be drawn.';
+    }
   }
 
-  /** Draw each piece (the cache first), and swap it in only when it is ready. */
-  function paint() {
+  function render() {
     const p = props;
+    current = cropState({ pieces: p.pieces, hash: p.hash, build: p.build_now });
+    root.dataset.state = current;
     const mine = ++wanted;
-    if (!p.pieces || !p.build || !p.doc) return;
-    p.pieces.forEach((r, i) => {
-      const c = canvases[i];
-      if (!c) return;
-      if (!p.near) {
-        // Far: free the pixels, keep the size (the style sheet's, not the canvas's own).
-        if (c.width) c.width = c.height = 0;
-        return;
+    if (current === 'source' || !p.pieces) {
+      showSource();
+      return note();
+    }
+    note();
+    const pieces = p.pieces;
+    const shape = shapeOf(pieces);
+    const same = canvases.length > 0 && shape === shown;
+    let target = canvases;
+    if (!same) {
+      target = makeCanvases(pieces);
+      // Nothing on show yet: the empty boxes hold the place. Otherwise the old picture stays
+      // until every piece of the new one is ready, and they are swapped in together.
+      if (canvases.length === 0) {
+        sourceEl?.remove();
+        sourceEl = null;
+        canvases = target;
+        shown = shape;
+        body.append(...target);
       }
-      const scale = cropScale(p.pxPerPt, window.devicePixelRatio, r);
-      const have = crops.peek(p.build!, r, scale);
-      if (have) return paintCanvas(c, have);
-      crops.draw(p.build!, p.doc!, r, scale).then(
-        (b) => {
-          if (mine !== wanted) return;
-          paintCanvas(c, b);
+    }
+    const adopt = () => {
+      if (target === canvases) return;
+      canvases.forEach((c) => c.remove());
+      sourceEl?.remove();
+      sourceEl = null;
+      canvases = target;
+      shown = shape;
+      body.append(...target);
+    };
+    if (!p.build || !p.doc) return adopt();
+    if (!p.near) {
+      // Far: free the pixels, keep the size.
+      canvases.forEach((c) => c.width && (c.width = c.height = 0));
+      return adopt();
+    }
+    const doc = p.doc;
+    const build = p.build;
+    let waiting = pieces.length;
+    pieces.forEach((r, i) => {
+      const c = target[i]!;
+      const done = (b: ImageBitmap) => {
+        paintCanvas(c, b);
+        if (--waiting === 0) {
+          adopt();
           if (broken) {
             broken = false;
-            render();
+            note();
           }
-        },
+        }
+      };
+      const scale = cropScale(p.pxPerPt, window.devicePixelRatio, r);
+      const have = crops.peek(build, r, scale);
+      if (have) return done(have);
+      crops.draw(build, doc, r, scale).then(
+        (b) => mine === wanted && done(b),
         () => {
           if (mine !== wanted) return;
+          // What is shown stays; if nothing is, the source is.
           broken = true;
-          render();
+          if (!canvases.some((c) => c.width)) {
+            showSource();
+          }
+          note();
         },
       );
     });

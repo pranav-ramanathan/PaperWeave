@@ -19,7 +19,7 @@ import { writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
 import { fixtureZip } from './pages-fixture';
-import { ORIGIN, person, run, showSource, signIn } from './helpers';
+import { clickAfter, ORIGIN, person, run, showSource, signIn, typingSaved } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -85,9 +85,11 @@ window.h = {
     const doc = docs.open(o.build, o.src);
     await doc;
     const pieces = matchRects(o.blocks, o.rects);
-    o.blocks.forEach((b, i) => {
-      const props = { build: o.build, doc, pieces: pieces[i], hash: b.hash, source: b.source,
-        build_now: o.buildNow, logUrl: o.logUrl ?? null, pxPerPt: ${PX_PER_PT}, near: o.near !== false, env: b.env };
+    // \`extra\`: more drawings of a block already there, at another zoom (to hold more crops).
+    const all = [...o.blocks.map((b, i) => [b, i, ${PX_PER_PT}]), ...(o.extra ?? []).map((e) => [o.blocks[e.of], e.of, e.pxPerPt])];
+    all.forEach(([b, p, zoom], i) => {
+      const props = { build: o.build, doc, pieces: pieces[p], hash: b.hash, source: b.source,
+        build_now: o.buildNow, logUrl: o.logUrl ?? null, pxPerPt: zoom, near: o.near !== false, env: b.env };
       if (hards[i]) hards[i].update(props);
       else { hards[i] = drawHard(crops, props); root.append(hards[i].el); }
     });
@@ -98,7 +100,7 @@ window.h = {
         let ink = 0, sum = 0;
         if (c.width) {
           const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-          for (let i = 0; i < d.length; i += 4) if (d[i] < 200) ink++;
+          for (let i = 0; i < d.length; i += 4) if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) ink++;
           for (let i = 0; i < d.length; i += 97) sum = (sum * 31 + d[i]) >>> 0;
         }
         const r = c.getBoundingClientRect();
@@ -202,7 +204,14 @@ function blocksOf(text: string, rects: Rect[]) {
 
 const shown = (page: Page) =>
   page.evaluate(() => (window as unknown as { h: { shown(): Shown[] } }).h.shown());
-type Opts = { build: string; src: string; rects: Rect[]; blocks: unknown[]; buildNow: string };
+type Opts = {
+  build: string;
+  src: string;
+  rects: Rect[];
+  blocks: unknown[];
+  extra?: { of: number; pxPerPt: number }[];
+  buildNow: string;
+};
 const set = (page: Page, o: Opts & { logUrl?: string; near?: boolean }) =>
   page.evaluate(
     (o) => (window as unknown as { h: { set(o: unknown): Promise<void> } }).h.set(o),
@@ -263,7 +272,7 @@ test('both figures are shown at their size; an edit keeps the old picture until 
   });
 
   // Both figures, fresh, at the size the build gave them.
-  await expect.poll(async () => (await shown(harness)).every((s) => s.canvases[0]?.w)).toBe(true);
+  await expect.poll(async () => (await shown(harness)).every((s) => s.canvases[0]?.ink)).toBe(true);
   const before = await shown(harness);
   before.forEach((s, i) => {
     const r = figures.filter((f) => f.hash === blocks[i]!.hash)[0]!;
@@ -277,9 +286,7 @@ test('both figures are shown at their size; an edit keeps the old picture until 
 
   // An edit to the first figure's TikZ source, typed in the Source view.
   await showSource(page);
-  const line = page.locator('.editor .cm-line', { hasText: 'draw[->] (q) -- (out);' });
-  await line.click();
-  await page.keyboard.press('End');
+  await clickAfter(page, '.editor .cm-content', '(q) -- (out);');
   const added = ' \\fill[red] (1,1) circle (0.6);';
   await page.keyboard.type(added);
   const edited = main.replace('\\draw[->] (q) -- (out);', `\\draw[->] (q) -- (out);${added}`);
@@ -321,6 +328,7 @@ test('both figures are shown at their size; an edit keeps the old picture until 
   expect(failed.canvases[0]).toEqual(before[0]!.canvases[0]);
 
   // The build that includes the edit.
+  await typingSaved(page);
   await page.request.post(`/projects/${id}/builds`, { headers: { origin: ORIGIN } });
   const next = await rectsOfNext(page, id, first.build);
   await set(harness, {
@@ -332,12 +340,22 @@ test('both figures are shown at their size; an edit keeps the old picture until 
   });
   await expect.poll(async () => (await shown(harness))[0]!.state).toBe('fresh');
   await expect
-    .poll(async () => (await shown(harness))[0]!.canvases[0]!.sum, { timeout: 30_000 })
-    .not.toBe(before[0]!.canvases[0]!.sum);
+    .poll(
+      async () => {
+        const c = (await shown(harness))[0]!.canvases[0]!;
+        return c.ink > 0 && c.sum !== before[0]!.canvases[0]!.sum;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
   const after = await shown(harness);
   expect(after[0]!.line).toBe('');
   expect(after[0]!.canvases[0]!.ink).toBeGreaterThan(before[0]!.canvases[0]!.ink); // the filled disc
-  expect(after[1]!.canvases[0]!.sum).toBe(before[1]!.canvases[0]!.sum); // the other figure is as it was
+  // The other figure is the same drawing: the figure above it grew, so it sits a fraction of a
+  // point lower on the page and its edges fall on other pixels; the ink agrees within 2%.
+  expect(after[1]!.state).toBe('fresh');
+  expect(after[1]!.canvases[0]!.cssH).toBeCloseTo(before[1]!.canvases[0]!.cssH, 1);
+  expect(Math.abs(after[1]!.canvases[0]!.ink / before[1]!.canvases[0]!.ink - 1)).toBeLessThan(0.02);
 
   // A block no build has seen shows its source.
   await set(harness, {
@@ -379,12 +397,17 @@ test('15 crops of a 30-page paper: drawn, within the cache and the bitmap budget
     source: '',
   }));
   console.log(`crops memory: ${groups.length} hard blocks, ${hard.length} rectangles`);
-  expect(groups.length).toBeGreaterThanOrEqual(15);
+  // The paper holds 11 blocks the build cuts out (5 figures, 5 tables, the title block); the
+  // other 4 of its 15 hard blocks are display equations, which Pages draws itself (P25). So
+  // that 15 crops are held, the first 4 are drawn again at another zoom, as a reader's would be.
+  const extra = [0, 1, 2, 3].map((of) => ({ of, pxPerPt: 2.25 }));
+  expect(groups.length + extra.length).toBe(15);
   await set(harness, {
     build: built.build,
     src: `/projects/${id}/builds/${built.build}/pdf`,
     rects: hard,
     blocks,
+    extra,
     buildNow: 'done',
   });
   await expect
@@ -407,6 +430,7 @@ test('15 crops of a 30-page paper: drawn, within the cache and the bitmap budget
     src: `/projects/${id}/builds/${built.build}/pdf`,
     rects: hard,
     blocks,
+    extra,
     buildNow: 'done',
     near: false,
   });
