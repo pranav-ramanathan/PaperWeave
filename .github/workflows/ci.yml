@@ -216,7 +216,7 @@ jobs:
           # Two build workers (playwright.config.ts), so that three tests at a time do not wait
           # on one queue of builds.
           E2E_BUILD_WORKERS: 2
-          E2E_WORKERS: 4
+          E2E_WORKERS: 3
       # Editing in the PDF is off in the run above: with it on, the build worker makes an edit map
       # (a second, marked build) after every build, and other tests' builds wait behind it. Its
       # spec runs here, against servers started with it on. Shard 1 only.
