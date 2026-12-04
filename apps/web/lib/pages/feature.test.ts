@@ -131,6 +131,34 @@ test('a feature that draws only some nodes of a type is asked first, then the ow
   expect(Object.keys(parts.nodeViews)).toEqual(['raw_block']);
 });
 
+test('a feature that sizes only some nodes of a type is asked first, then the owner', () => {
+  const owned = () => 7;
+  const some = (name: string, takes: string, n: number): PagesFeature => ({
+    name,
+    mount: () => ({
+      layout: {
+        sharedInlineWidth: {
+          raw_inline: (node: PMNode) => (node.attrs.src === takes ? n : undefined),
+        },
+      },
+    }),
+  });
+  const parts = mountFeatures(
+    [
+      { name: 'page', mount: () => ({ layout: { inlineWidth: { raw_inline: owned } } }) },
+      some('a', '\\x', 11),
+      some('b', '\\y', 13),
+    ],
+    env,
+  );
+  const width = (src: string) => parts.inlineWidth.get('raw_inline')!({ attrs: { src } } as never);
+  expect([width('\\x'), width('\\y'), width('% c')]).toEqual([11, 13, 7]);
+  // Sharing a size is no clash with the owner, nor with each other.
+  expect(() => mountFeatures([some('a', 'x', 1), some('b', 'y', 2)], env)).toThrow(
+    'which nobody owns',
+  );
+});
+
 test('the role of a block is the first feature that has one', () => {
   const node = { attrs: { label: 'x' } } as never;
   const parts = mountFeatures(

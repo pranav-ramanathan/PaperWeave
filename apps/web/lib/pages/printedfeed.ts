@@ -6,11 +6,13 @@
 //
 // What is handed over is merged with what the builds before it printed: a command written since
 // the last build keeps the print an earlier build gave it until a build has seen it. A later
-// build's word is better than an earlier one's.
+// build's word is better than an earlier one's. Citations, references and any other inline command
+// are read the same way (printed.ts); `runs` also says which of them the PDF set in a fixed-pitch
+// face.
 import type { LineMap } from '@paperweave/latex';
 import { pdfjsLoader } from './pdfdoc';
 import type { Here } from './carry';
-import { type PageText, pagesNeeded, printedAtoms } from './printed';
+import { type PageText, pagesNeeded, printedRuns, type Run } from './printed';
 import { type Heard, onBuilds } from './settle';
 
 /** How the feed meets the world: the network, the PDF and the clock, given so tests can drive them. */
@@ -30,7 +32,10 @@ export const GIVE_UP_MS = 60_000;
 async function pdfPages(url: string, wanted: ReadonlySet<number>) {
   type Page = {
     view: number[];
-    getTextContent(): Promise<{ items: unknown[] }>;
+    getTextContent(): Promise<{
+      items: unknown[];
+      styles?: Record<string, { fontFamily?: string } | undefined>;
+    }>;
     cleanup?(): void;
   };
   const task = pdfjsLoader(url);
@@ -43,9 +48,17 @@ async function pdfPages(url: string, wanted: ReadonlySet<number>) {
       out[n - 1] = {
         view: page.view,
         items: content.items.flatMap((i) => {
-          const t = i as { str?: string; transform: number[]; width: number; height: number };
+          const t = i as {
+            str?: string;
+            transform: number[];
+            width: number;
+            height: number;
+            fontName?: string;
+          };
+          // pdf.js names a fixed-pitch font's family "monospace" (its fallback for the face).
+          const mono = !!t.fontName && content.styles?.[t.fontName]?.fontFamily === 'monospace';
           return typeof t.str === 'string'
-            ? [{ str: t.str, transform: t.transform, width: t.width, height: t.height }]
+            ? [{ str: t.str, transform: t.transform, width: t.width, height: t.height, mono }]
             : [];
         }),
       };
@@ -75,6 +88,8 @@ const valid = (m: unknown): m is LineMap => {
 export type PrintedFeed = {
   /** What the builds printed so far, by the LaTeX of the command. */
   get(): ReadonlyMap<string, string>;
+  /** The same, with whether the PDF set each in a fixed-pitch face. */
+  runs(): ReadonlyMap<string, Run>;
   stop(): void;
 };
 
@@ -94,7 +109,8 @@ export function printedFeed(
   },
   deps: FeedDeps = browserFeedDeps(),
 ): PrintedFeed {
-  let printed = new Map<string, string>();
+  let printed = new Map<string, Run>();
+  let texts = new Map<string, string>();
   let h: Heard | null = null;
   let done: string | null = null;
   let asking: string | null = null;
@@ -102,13 +118,16 @@ export function printedFeed(
   let cancel: (() => void) | null = null;
   let stopped = false;
 
-  const finish = (build: string, got: Map<string, string>) => {
+  const finish = (build: string, got: Map<string, Run>) => {
     if (stopped) return;
     asking = null;
     done = build;
     const next = new Map([...printed, ...got]);
-    const changed = next.size !== printed.size || [...next].some(([k, v]) => printed.get(k) !== v);
+    const same = (a: Run | undefined, b: Run) => !!a && a.text === b.text && a.mono === b.mono;
+    const changed =
+      next.size !== printed.size || [...next].some(([k, v]) => !same(printed.get(k), v));
     printed = next;
+    if (changed) texts = new Map([...next].map(([k, v]) => [k, v.text]));
     o.told(build, changed);
   };
 
@@ -129,7 +148,7 @@ export function printedFeed(
       const pages = await deps.pages(`${base}/pdf`, wanted).catch(() => null);
       if (stopped || asking !== build) return;
       // The text blocks are read again: they are the ones the print is carried to.
-      finish(build, pages ? printedAtoms(map, pages, o.here(), o.file()) : new Map());
+      finish(build, pages ? printedRuns(map, pages, o.here(), o.file()) : new Map());
     };
     deps.fetch(`${base}/lines`).then(
       (res) =>
@@ -157,7 +176,8 @@ export function printedFeed(
   };
   const off = (o.builds ?? onBuilds)(hear);
   return {
-    get: () => printed,
+    get: () => texts,
+    runs: () => printed,
     stop() {
       stopped = true;
       off();
