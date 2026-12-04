@@ -178,10 +178,8 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
       row: number | null;
       page: number;
       last: boolean;
-      /** TeX could not make the line fit: its word spaces are shrunk as far as TeX shrinks them
-       * (half a space; the layout's limit) and it is still wider than the column, as an
-       * overfull box is in the build. */
-      overfull: boolean;
+      /** The start of the line's paragraph's text, to find it in the source. */
+      para: string;
     }[] = [];
     for (const p of root.querySelectorAll('.pg-galley :is(p, h2, h3, h4)')) {
       // A block out of sight is not laid out (content-visibility): each is brought into view.
@@ -216,12 +214,7 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
           row,
           page,
           last: i === spans.length - 1,
-          overfull: (() => {
-            const ctx = document.createElement('canvas').getContext('2d')!;
-            const cs = getComputedStyle(span);
-            ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-            return parseFloat(cs.wordSpacing) <= -ctx.measureText(' ').width / 2 + 0.01;
-          })(),
+          para: (p.textContent ?? '').slice(0, 40),
         });
       });
     }
@@ -235,16 +228,50 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
   const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
   const left = median(found.lines.map((l) => l.left));
   const right = median(found.lines.filter((l) => !l.last).map((l) => l.right));
+  const overfull: typeof found.lines = [];
   for (const l of found.lines) {
     // Indented or not, a line starts at the column's edge or one indent in.
     expect(l.left).toBeGreaterThanOrEqual(left - 0.5);
     expect(l.left).toBeLessThan(left + 40);
     // Justified: every line but a paragraph's last ends at the right edge.
-    // (An overfull line is the one exception, and only to be wider: it must reach the edge.)
-    if (!l.last && l.overfull) expect(l.right).toBeGreaterThanOrEqual(right - 0.5);
+    // A line may stick out of the column only where TeX's own build says the same line is
+    // overfull (checked below, against the log); every other line is held to the edge.
+    if (!l.last && l.right > right + 0.5) overfull.push(l);
     else if (!l.last) expect(Math.abs(l.right - right)).toBeLessThanOrEqual(0.5);
     else expect(l.right).toBeLessThanOrEqual(right + 0.5);
   }
+  // Where a line sticks out, TeX's build of this same paper says the same: an `Overfull \hbox` in
+  // that line's paragraph, and as many of them as lines of ours (the build is of the paper as
+  // opened; nothing has been typed yet). The log says the source lines of the paragraph.
+  await expect(page.locator('.build').getByRole('status', { includeHidden: true })).toHaveText(
+    'The PDF is up to date.',
+    { timeout: 120_000 },
+  );
+  const href = await page
+    .locator('.build')
+    .getByRole('link', { name: 'Logs', includeHidden: true })
+    .getAttribute('href');
+  const log = await (await page.request.get(href!)).text();
+  const sourceLines = article(3).split('\n');
+  const reported = new Map<number, number>();
+  for (const m of log.matchAll(
+    /Overfull \\hbox \(([\d.]+)pt too wide\) in paragraph at lines (\d+)--(\d+)/g,
+  )) {
+    if (+m[1] < 0.1) continue;
+    for (let n = +m[2]; n <= +m[3]; n++)
+      if (sourceLines[n - 1]?.trim()) reported.set(n, (reported.get(n) ?? 0) + 1);
+  }
+  const ours = new Map<number, number>();
+  for (const l of overfull) {
+    const n = sourceLines.findIndex((t) => t.startsWith(l.para)) + 1;
+    expect(n, `a paragraph of the source starts ${l.para}`).toBeGreaterThan(0);
+    ours.set(n, (ours.get(n) ?? 0) + 1);
+  }
+  console.log(
+    `pages lines, overfull: ours ${JSON.stringify([...ours])}, TeX ${JSON.stringify([...reported])}`,
+  );
+  expect([...ours]).toEqual([...reported]);
+
   // Something on every sheet, and a full page's first row (a paragraph's or a heading's) at the
   // head of its column, the same place on every sheet. (The first sheet starts with the preamble,
   // which the view shows as a block of source.)
