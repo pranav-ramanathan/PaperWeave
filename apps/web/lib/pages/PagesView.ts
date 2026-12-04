@@ -147,9 +147,15 @@ export type PagesPlace = { anchor: number; head: number };
 /**
  * How the editor's frame reaches into the view: `start` is the place to put the caret on once
  * the view is drawn (taken, then cleared); `read` is where the caret is now, null while no view
- * is mounted.
+ * is mounted. `held` is where the toolbar's tools act (view.ts, G1-F6), null while no view is
+ * mounted; `land` gives the keyboard back to the text, with the caret at a place or where it was.
  */
-export type PagesHandle = { start: PagesPlace | null; read: () => PagesPlace | null };
+export type PagesHandle = {
+  start: PagesPlace | null;
+  read: () => PagesPlace | null;
+  held: () => PagesPlace | 'gone' | 'new' | null;
+  land: (at: PagesPlace | null) => void;
+};
 
 /**
  * The Pages view, as wide as the workspace. `source` is the file's shared text and the person's
@@ -337,7 +343,8 @@ export function PagesView({
     if (onScreen.current) takeDown(onScreen.current);
     onScreen.current = null;
     mounted.current = null;
-    if (handle?.current) handle.current.read = () => null;
+    if (handle?.current)
+      Object.assign(handle.current, { read: () => null, held: () => null, land: () => {} });
   };
 
   useEffect(() => {
@@ -389,7 +396,11 @@ export function PagesView({
       }));
       onScreen.current = { mounted: m, root, note, source };
       const at = handle?.current;
-      if (at) at.read = () => m.place();
+      if (at) {
+        at.read = () => m.place();
+        at.held = () => m.held();
+        at.land = (p) => (p ? m.select(p.anchor, p.head) : m.view.focus());
+      }
       // The toggle's place; or else, where this view replaces one drawn in another look (the
       // paper's own look arrives after the class's), the caret where it was in that one, with the
       // keyboard if it had it. Without it the caret, and the keyboard, were lost on the redraw.

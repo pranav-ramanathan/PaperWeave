@@ -37,6 +37,9 @@ const services = {
   ...(process.env as Record<string, string>),
 };
 
+/** The tag of a test that asserts a time: it runs in the `timing` project, alone (below). */
+const TIMING = /@timing/;
+
 // Specs that run in a step of their own, never in the e2e project's shards.
 const apart = [/mail-down\.spec\.ts$/, ...(pdfEdit ? [] : [/pdf-edit\.spec\.ts$/])];
 
@@ -99,6 +102,20 @@ export default defineConfig({
     {
       name: 'e2e',
       testIgnore: apart,
+      grepInvert: TIMING,
+      ...(process.env.E2E_SHARD ? { testMatch: shardSpecs(process.env.E2E_SHARD) } : {}),
+    },
+    // The tests that hold a time to a ceiling (tagged @timing), one at a time. Run them on their
+    // own, after the others (CI's pages job does), so that what they time is the page's work and
+    // not another test's: beside another worker's test, a key that took 10 ms of the CPU took up
+    // to 80 ms on the clock, the renderer waiting for a CPU, and the longest task broke its
+    // ceiling. Not a dependency of e2e's: a project's dependencies run whole, whatever files the
+    // command names.
+    {
+      name: 'timing',
+      testIgnore: apart,
+      grep: TIMING,
+      workers: 1,
       ...(process.env.E2E_SHARD ? { testMatch: shardSpecs(process.env.E2E_SHARD) } : {}),
     },
     // Pauses the one mail container for everyone, so it runs when nothing else is running.

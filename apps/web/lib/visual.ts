@@ -187,7 +187,7 @@ export const VISUAL_SHORTCUTS = {
  * The older Alt+letter shortcuts, still taken where Alt leaves the letter as it is (Windows,
  * Linux). On a Mac, Option turns the letter into another character, and that character is typed.
  */
-const ALT_KEYS: Record<string, AskWhat> = {
+export const ALT_KEYS: Record<string, AskWhat> = {
   '=': 'equation',
   r: 'reference',
   c: 'citation',
@@ -2101,6 +2101,14 @@ export function createVisual(opts: {
       editor.view.focus();
       selectAt(at(from), at(to));
       editor.view.dispatch(editor.state.tr.scrollIntoView());
+    },
+    /**
+     * Put the selection between two places in the source text without taking the keyboard: where
+     * the next tool acts. Pages acts through this view, hidden, at its own caret (G1-F6).
+     */
+    aim(from: number, to: number) {
+      const at = (off: number) => fromSrc(bridge.model, editor.state.doc, off);
+      selectAt(at(from), at(to));
     },
     destroy() {
       onShown.disconnect();

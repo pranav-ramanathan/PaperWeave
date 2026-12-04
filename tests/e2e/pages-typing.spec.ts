@@ -319,40 +319,43 @@ async function typeTimed(page: Page, n: number) {
   };
 }
 
-test('key to painted character, typing mid-paper: within the budget with either policy', async ({
-  browser,
-}) => {
-  test.setTimeout(300_000);
-  const { page, email } = await person(browser, 'pages-typing-keys');
-  await unsettled(page);
-  await page.goto('/sign-in');
-  await signIn(page, email);
-  // In the paper's own look, with Latin Modern, 36 pages' worth of text set on 27 sheets, too few
-  // for the wait below; 40 set on 30.
-  await openPaper(page, 'Pages typing keys', article(40));
-  await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
-  const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
-  await observeKeys(page);
-  const rows: Record<string, Awaited<ReturnType<typeof typeTimed>>> = {};
-  for (const [policy, nth] of [
-    ['first-fit', 65],
-    ['tex', 70],
-  ] as const) {
-    await switchTo(page, policy);
-    // Mid-paper: a paragraph half way down.
-    const para = page.locator(`${GALLEY} p`).nth(nth);
-    await para.scrollIntoViewIfNeeded();
-    await para.locator('[data-line]').first().click();
-    const r = await typeTimed(page, 200);
-    rows[policy] = r;
-    console.log(
-      `pages, key to painted character (${sheets} pages, ${policy}): ${JSON.stringify(r)}`,
-    );
-    await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
-  }
-  for (const r of Object.values(rows)) {
-    // DESIGN 5: the CI ceiling of the row (the target is one frame, 16 ms).
-    expect(r.p95Ms).toBeLessThanOrEqual(50);
-    expect(r.longTaskMaxMs).toBeLessThanOrEqual(50);
-  }
-});
+// Tagged @timing: it runs in the `timing` project, alone, after the others (playwright.config.ts).
+test(
+  'key to painted character, typing mid-paper: within the budget with either policy',
+  { tag: '@timing' },
+  async ({ browser }) => {
+    test.setTimeout(300_000);
+    const { page, email } = await person(browser, 'pages-typing-keys');
+    await unsettled(page);
+    await page.goto('/sign-in');
+    await signIn(page, email);
+    // In the paper's own look, with Latin Modern, 36 pages' worth of text set on 27 sheets, too few
+    // for the wait below; 40 set on 30.
+    await openPaper(page, 'Pages typing keys', article(40));
+    await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
+    const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
+    await observeKeys(page);
+    const rows: Record<string, Awaited<ReturnType<typeof typeTimed>>> = {};
+    for (const [policy, nth] of [
+      ['first-fit', 65],
+      ['tex', 70],
+    ] as const) {
+      await switchTo(page, policy);
+      // Mid-paper: a paragraph half way down.
+      const para = page.locator(`${GALLEY} p`).nth(nth);
+      await para.scrollIntoViewIfNeeded();
+      await para.locator('[data-line]').first().click();
+      const r = await typeTimed(page, 200);
+      rows[policy] = r;
+      console.log(
+        `pages, key to painted character (${sheets} pages, ${policy}): ${JSON.stringify(r)}`,
+      );
+      await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+    }
+    for (const r of Object.values(rows)) {
+      // DESIGN 5: the CI ceiling of the row (the target is one frame, 16 ms).
+      expect(r.p95Ms).toBeLessThanOrEqual(50);
+      expect(r.longTaskMaxMs).toBeLessThanOrEqual(50);
+    }
+  },
+);
