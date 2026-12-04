@@ -362,8 +362,12 @@ export function createMaths(env: MathEnv): Maths {
       if (!this.near) return;
       const src: string = this.node.attrs.src;
       const dom = this.dom;
-      // Not the class attribute whole: the layout's decorations put its block's classes on it too,
-      // and the formula is drawn later than they are (once near the screen).
+      // Only the formula's own classes: the editor puts its decorations' classes on this same
+      // element (a display's `pg-b s<k>`, which place its box on the page), and sets them again
+      // only when they change. Writing `className` here dropped them for good: the display was
+      // then drawn at the galley's corner, over what is there, and its room left empty. It is
+      // drawn after them more often than not: once near the screen, and again when the build's
+      // numbers arrive.
       dom.classList.remove('pw-open');
       dom.classList.add('pw-m', this.display ? 'pw-m-d' : 'pw-m-i');
       dom.replaceChildren();
@@ -498,7 +502,7 @@ export function createMaths(env: MathEnv): Maths {
       };
       current = byDom.get(this.dom) ?? null;
       const dom = this.dom;
-      dom.className = `pw-m ${this.display ? 'pw-m-d' : 'pw-m-i'} pw-open`;
+      dom.classList.add('pw-open');
       dom.replaceChildren(mini.dom, preview, note);
       dom.removeAttribute('role');
       dom.removeAttribute('aria-label');
