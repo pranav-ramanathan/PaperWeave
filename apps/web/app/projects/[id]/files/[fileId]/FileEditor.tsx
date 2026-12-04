@@ -1367,6 +1367,20 @@ export default function FileEditor(props: {
         ],
       }),
     });
+    // The editor places a click, and Home or End, by the heights it last measured its lines at.
+    // It measures again on a resize only if its own last redraw was more than 75 ms before (and
+    // then 50 ms later). Shown from Pages it is drawn at the full width, and the PDF pane comes
+    // back a frame later: that narrowing was dropped, and until something else made it measure,
+    // a click or Home went by the heights of the full width, to a line further down (the heading
+    // of pages-headings:133 went in 11 lines below the line clicked). A new width is measured now:
+    // the next press reads the heights its lines have at that width.
+    let width = -1;
+    const resized = new ResizeObserver(([seen]) => {
+      if (!seen || seen.contentRect.width === width) return;
+      width = seen.contentRect.width;
+      view.requestMeasure();
+    });
+    resized.observe(view.scrollDOM);
 
     // A structural edit is checked and made by the server, against the text everyone shares.
     // It is asked for over the live connection, and the answer carries the edit.
@@ -2009,6 +2023,7 @@ export default function FileEditor(props: {
       saving.destroy();
       visual?.destroy();
       parkSource.current = () => {};
+      resized.disconnect();
       view.destroy();
       undo.destroy();
       provider.destroy();
