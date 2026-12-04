@@ -4,6 +4,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
+import { connect } from '../../packages/server/src/db';
+import { bytesOfLog, readLogs } from '../../packages/server/src/sync';
 import {
   type Browser,
   type BrowserContext,
@@ -234,13 +236,58 @@ export const showVisual = (page: Page) =>
   page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Visual' }).click();
 
 /**
- * Wait until what was just typed into a file has been saved. The status says "Saving" for a
- * moment first; looking only for "saved" could see the one from before the typing.
+ * The whole text of the file open on a page, as its editor holds it now. The source view's editor
+ * is bound to the file's shared text, and stays (hidden) under the visual view and Pages too, so
+ * this is the text whichever view was typed in. Found from the DOM as `caretLine` finds it.
+ */
+const editorText = (page: Page) =>
+  page.locator('.editor .source .cm-content').evaluate((content) => {
+    type View = { state: { doc: { toString(): string } } };
+    const view = (content as Element & { cmTile?: { root?: { view?: View } } }).cmTile?.root?.view;
+    return view ? view.state.doc.toString() : null;
+  });
+
+/**
+ * A file's text as the database holds it: what is saved for good. Null if it has no log of edits
+ * (nobody has opened it to edit yet). Read in one statement, so never half of a compaction.
+ */
+async function savedText(fileId: string) {
+  const pool = connect(
+    process.env.DATABASE_URL ?? 'postgres://paperweave:paperweave@localhost:5432/paperweave',
+  );
+  try {
+    const log = (await readLogs(pool, [fileId])).get(fileId);
+    return log ? new TextDecoder().decode(bytesOfLog({ eol: 'lf', bom: false }, log)) : null;
+  } finally {
+    await pool.end();
+  }
+}
+
+/**
+ * Wait until what was typed into a file is saved: until the database holds exactly the text the
+ * page's editor holds, and the editor's status says so.
+ *
+ * Asked of the database, not read off the status's changes. The status says "Saving" from the
+ * first key until the server has answered, about 300 ms after the last; it was once required to
+ * be seen before "All edits saved." (which alone could be the one from before the typing). A test
+ * that waited for something else between its typing and this (revisions.spec.ts, for a restore
+ * made in another tab) then looked only after "Saving" had come and gone, and failed on a status
+ * that was right.
  */
 export async function typingSaved(page: Page) {
-  const status = page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
-  await expect(status).not.toHaveText('All edits saved.');
+  const fileId = /\/files\/([0-9a-f-]{36})(?:[/?#]|$)/.exec(page.url())?.[1];
+  if (!fileId) throw new Error(`${page.url()} is not a file's page`);
   // A loaded machine (several test slots at once) can take more than the default 5 s to confirm.
+  await expect
+    .poll(
+      async () => {
+        const here = await editorText(page);
+        return here !== null && here === (await savedText(fileId));
+      },
+      { message: 'the database holds the text the editor holds', timeout: 15_000 },
+    )
+    .toBe(true);
+  const status = page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
   await expect(status).toHaveText('All edits saved.', { timeout: 15_000 });
 }
 
