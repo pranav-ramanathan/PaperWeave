@@ -401,6 +401,49 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The Pages browser tests skip themselves unless PAGES=1, so the browser shards above only see
+  # them skip. This job runs every Pages spec except the timing rows (pages-perf has those), with
+  # the switch on, when the run tests everything or the pull request changes Pages.
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # What this run tests (.github/actions/changes).
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: ${{ !(steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')) }}
+        run: |
+          echo "skipped: no relevant changes (no Pages change)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        uses: pnpm/action-setup@v4
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        run: pnpm install --frozen-lockfile
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        run: pnpm exec playwright install --with-deps chromium
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        uses: ./.github/actions/tex-image
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        run: pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts
+        env:
+          PAGES: 1
+          E2E_WORKERS: 2
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The tests that watch for a slowdown (*.bench.test.ts, *.perf.test.ts, bench.sandbox) or build
   # every fixture twice (prelude.sandbox), and the grammar benchmark: run when what they guard
   # changed, and every night. Otherwise the job passes saying so, so that the check is always there.
