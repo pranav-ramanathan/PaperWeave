@@ -646,10 +646,12 @@ export default function FileEditor(props: {
   const asks = useRef(all);
   asks.current = all;
   // When a window closes, the keyboard goes back to the text. This runs after the window's own
-  // effect has closed it, which is when the browser has handed focus back.
+  // effect has closed it, which is when the browser has handed focus back. Both are layout
+  // effects, in the task of the render that closes the window: a key typed between the two
+  // would land wherever the browser put the caret when it handed focus back.
   const windowOpen = !!formula || !!picker || !!citing || !!float || !!heading || !!footnote;
   const hadWindow = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (hadWindow.current && !windowOpen)
       if (mode === 'visual') live.current?.visual?.focus();
       else live.current?.view.focus();
