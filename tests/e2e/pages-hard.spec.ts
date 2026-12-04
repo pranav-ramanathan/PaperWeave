@@ -14,7 +14,7 @@
 // Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { ORIGIN, person, run } from './helpers';
+import { clickAfter, ORIGIN, person, run } from './helpers';
 import { paperId, signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -77,11 +77,18 @@ type Builds = { latest: { id: string; status: string } | null; lastGood: { id: s
 const builds = async (page: Page) =>
   (await (await page.request.get(`/projects/${paperId(page)}/builds`)).json()) as Builds;
 
-/** Ask for a build and wait until the one it made has succeeded. */
+/** Ask for a build and wait until a new one has succeeded. */
 async function built(page: Page) {
+  const was = (await builds(page)).latest?.id ?? null;
   await page.request.post(`/projects/${paperId(page)}/builds`, { headers: { origin: ORIGIN } });
   await expect
-    .poll(async () => (await builds(page)).latest?.status, { timeout: 150_000, intervals: [1000] })
+    .poll(
+      async () => {
+        const { latest } = await builds(page);
+        return latest && latest.id !== was ? latest.status : 'waiting';
+      },
+      { timeout: 150_000, intervals: [1000] },
+    )
     .toBe('succeeded');
 }
 
@@ -175,6 +182,8 @@ test('TikZ, an algorithm and an unknown environment: picture, Enter opens, edit,
   for (const c of cases) {
     const before = (await fileText(page))!;
     expect(before).toContain(c.src);
+    // The first click selects the block (the caret leaving the one before may already have).
+    await clickAfter(page, GALLEY, 'Opening words');
     await page.locator(HARD).nth(c.at).locator('canvas').first().click();
     await expect(field(page, c.env)).toHaveCount(0);
     await page.keyboard.press('Enter');
