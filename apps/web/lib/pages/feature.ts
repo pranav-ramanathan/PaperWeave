@@ -10,6 +10,8 @@
 // - sizes for the layout: the height of a block atom, the width of an inline one, by node type,
 //   and a word before each layout (`begin`);
 // - a word once the editor has the file's text (`start`), and after every transaction (`applied`);
+// - whether the galley is shown as it is laid out (`asLaidOut`): the layout's own answers about
+//   places (a press beside the text, the keys that move by lines) are then off;
 // - their teardown, run after the editor's, in the list's order.
 //
 // A feature never edits view.ts: it says what it needs through this file's `FeatureEnv`, and
@@ -75,6 +77,11 @@ export type MountedFeature = {
   start?(view: EditorView): void;
   /** A transaction the editor has taken (the bridge has heard of it first). */
   applied?(tr: Transaction): void;
+  /**
+   * The galley is shown as it is laid out, not moved onto sheets: the browser's own answers about
+   * places hold, and the layout's are off.
+   */
+  asLaidOut?(): boolean;
   destroy?(): void;
 };
 
@@ -98,6 +105,7 @@ export type Parts = {
   inlineWidth: Map<string, (node: PMNode) => number>;
   start: ((view: EditorView) => void)[];
   applied: ((tr: Transaction) => void)[];
+  asLaidOut: (() => boolean)[];
   destroy: (() => void)[];
 };
 
@@ -114,6 +122,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     inlineWidth: new Map(),
     start: [],
     applied: [],
+    asLaidOut: [],
     destroy: [],
   };
   const owner = new Map<string, string>();
@@ -141,6 +150,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     }
     if (m.start) parts.start.push(m.start);
     if (m.applied) parts.applied.push(m.applied);
+    if (m.asLaidOut) parts.asLaidOut.push(m.asLaidOut);
     if (m.destroy) parts.destroy.push(m.destroy);
   }
   return parts;

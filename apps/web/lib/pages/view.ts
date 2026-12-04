@@ -560,11 +560,20 @@ function rowRect(view: EditorView, f: Frame, b: number, row: number) {
 }
 
 /**
+ * Whether a feature shows the galley as it is laid out (the reading layout, P44a): the layout's
+ * own answers about places are then off.
+ */
+const asLaidOut = (ctx: Ctx) => ctx.parts.asLaidOut.some((on) => on());
+
+/**
  * The place in the text nearest a point of the window, found from the layout: which sheet and
  * column, which row of it, and only then, from the text's own boxes, which letter of the row.
- * Null where the point is on a box (the editor's own answer is right there) or off the sheets.
+ * Null where the point is on a box (the editor's own answer is right there) or off the sheets,
+ * or while the galley is shown as laid out.
  */
-function posAtPoint(view: EditorView, f: Frame, left: number, top: number) {
+function posAtPoint(view: EditorView, ctx: Ctx, left: number, top: number) {
+  if (asLaidOut(ctx)) return null;
+  const { f } = ctx;
   const layout = layoutKey.getState(view.state)!;
   const { placement, blocks } = layout;
   if (!blocks.length) return null;
@@ -811,7 +820,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       const press = (event: MouseEvent) => {
         pressed = true;
         if (event.button !== 0 || event.detail > 1) return;
-        const want = posAtPoint(view, f, event.clientX, event.clientY);
+        const want = posAtPoint(view, ctx, event.clientX, event.clientY);
         if (!want) return;
         const l = layoutKey.getState(view.state)!;
         const hit = document.caretPositionFromPoint?.(event.clientX, event.clientY);
@@ -905,6 +914,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
 
   /** Up and Down across a slice's edge, and End: answered from the layout (spike finding 3). */
   const keyDown = (view: EditorView, event: KeyboardEvent) => {
+    if (asLaidOut(ctx)) return false;
     if (pressed && !view.composing) catchUp(view);
     pressed = false;
     if (event.altKey || event.ctrlKey || event.metaKey) return false;
@@ -960,7 +970,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     const range = rowRange(l, nb, nrow);
     if (!range) return false;
     const x = goal && goal.at === head ? goal.x : view.coordsAtPos(head).left - here.left;
-    const found = posAtPoint(view, f, there.left + x, there.top + there.h / 2)?.pos ?? range.first;
+    const found =
+      posAtPoint(view, ctx, there.left + x, there.top + there.h / 2)?.pos ?? range.first;
     const to = Math.min(range.last, Math.max(range.first, found));
     goal = { x, at: to };
     view.dispatch(
@@ -1055,7 +1066,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const native = view.posAtCoords.bind(view);
   view.posAtCoords = (coords) => {
     const own = native(coords);
-    const want = posAtPoint(view, f, coords.left, coords.top);
+    const want = posAtPoint(view, ctx, coords.left, coords.top);
     if (!want) return own;
     if (own) {
       const l = layoutKey.getState(view.state)!;

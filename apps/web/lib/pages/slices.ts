@@ -154,3 +154,90 @@ export function sliceRules(nonce: string) {
     destroy: () => el.remove(),
   };
 }
+
+// The reading layout (DESIGN 3.4, WCAG 1.4.10): the same galley with the slices off, as one column
+// that wraps to the window. It is switched on by `data-reading` on the view's root, and is a style
+// sheet only: the DOM, the editor and the line decorations are the same, so what is typed and
+// where the caret is do not change. The line ends the layout chose are not drawn (the lines are
+// joined and the browser wraps them, as in any text field), and the sheets, offsets and heights
+// the slices need are overridden, which takes `!important` against their inline styles.
+
+/** Below this width of the view (40rem) the reading layout is on by itself. */
+export const READING_REM = 40;
+
+const READING_KEY = 'pw-pages-reading';
+let chosen: boolean | null = null;
+const choiceListeners = new Set<() => void>();
+
+/** Whether the person has chosen the reading layout (the toolbar's button), kept in this browser. */
+export function readingChoice(): boolean {
+  if (chosen === null) {
+    try {
+      chosen = localStorage.getItem(READING_KEY) === '1';
+    } catch {
+      chosen = false;
+    }
+  }
+  return chosen;
+}
+
+export function setReadingChoice(on: boolean) {
+  chosen = on;
+  try {
+    localStorage.setItem(READING_KEY, on ? '1' : '0');
+  } catch {
+    // Not kept: the choice holds until the page is left.
+  }
+  choiceListeners.forEach((f) => f());
+}
+
+/** For `useSyncExternalStore`. */
+export function onReadingChoice(listener: () => void) {
+  choiceListeners.add(listener);
+  return () => choiceListeners.delete(listener);
+}
+
+const R = '.pg-root[data-reading]';
+const READING_CSS = `
+${R}{width:auto!important;height:auto!important;max-width:100%;margin:0;overflow:visible}
+${R} .pg-sheets,${R} .pg-jump{display:none!important}
+${R} .pg-hy::before{content:none!important}
+${R} .pg-galley{width:auto;max-width:44rem;margin:0 auto;padding:1rem;box-sizing:border-box;background:#fff;text-align:left;overflow-wrap:anywhere}
+${R} .pg-galley .pg-b,${R} .pg-galley .pg-b.pg-x{left:auto!important;top:auto!important;width:auto!important;height:auto!important;padding-top:0!important;content-visibility:visible!important}
+${R} .pg-galley .pg-b:not(li){margin-bottom:.7em}
+${R} .pg-galley :is(h2,h3,h4,h5,h6).pg-b{margin-top:1em}
+${R} .pg-l{white-space:pre-wrap;word-spacing:normal!important;margin-left:0!important}
+${R} .pg-galley .pw-atom{white-space:pre-wrap}
+`;
+
+/**
+ * Keep `data-reading` on `root` right: on when the view `host` is narrower than 40rem (a narrow
+ * window, or a wide one at 400% zoom) or when the person chose it. The style sheet goes in with
+ * the page's nonce.
+ */
+export function watchReading(root: HTMLElement, host: HTMLElement, nonce: string) {
+  const el = document.createElement('style');
+  el.nonce = nonce;
+  el.textContent = READING_CSS;
+  document.head.append(el);
+  const apply = () => {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const width = Math.min(host.clientWidth || Infinity, window.innerWidth);
+    root.toggleAttribute('data-reading', readingChoice() || width < READING_REM * rem);
+  };
+  apply();
+  const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(apply);
+  watch?.observe(host);
+  window.addEventListener('resize', apply);
+  choiceListeners.add(apply);
+  return {
+    reading: () => root.hasAttribute('data-reading'),
+    destroy() {
+      watch?.disconnect();
+      window.removeEventListener('resize', apply);
+      choiceListeners.delete(apply);
+      root.removeAttribute('data-reading');
+      el.remove();
+    },
+  };
+}

@@ -5,15 +5,19 @@
 // To add a feature: write a module in features/ that exports a `PagesFeature`, and add it here
 // on ONE line, at the end of its group. view.ts is not edited for it.
 import type { PagesFeature } from './feature';
+import { hard } from './features/hard';
 import { maths } from './features/maths';
+import { reading } from './features/reading';
 import { settle } from './features/settle';
 import { styles } from './features/styles';
 
 export const FEATURES: readonly PagesFeature[] = [
   // -- The look: before anything is measured. New ones at the end of this group.
   styles,
+  reading,
   // -- Blocks and atoms drawn in place, sized for the layout. New ones at the end of this group.
   maths,
+  hard,
   // -- Against the build: what the PDF says of the page. New ones at the end of this group.
   settle,
 ];

@@ -95,7 +95,13 @@ import {
   Table2,
   Undo2,
 } from 'lucide-react';
-import Toolbar, { shortcutLabel, Tool, ToolbarMore, useApple } from './Toolbar';
+import Toolbar, {
+  ReadingLayoutButton,
+  shortcutLabel,
+  Tool,
+  ToolbarMore,
+  useApple,
+} from './Toolbar';
 import Threads, { type Member, type Stretch } from './Threads';
 import {
   CitationPicker,
@@ -2048,6 +2054,11 @@ export default function FileEditor(props: {
               <PagesPdfButton />
             </span>
           )}
+          {pagesOn && mode === 'visual' && (
+            <span role="group" aria-label="Layout">
+              <ReadingLayoutButton />
+            </span>
+          )}
           {/* The same tools in both views: in the source view they put in the LaTeX itself. */}
           {canWrite && !sync.refused && (
             <span role="group" aria-label="Edit">
@@ -2181,6 +2192,7 @@ export default function FileEditor(props: {
             label={`${path}, pages`}
             handle={pagesHandle}
             projectId={projectId}
+            path={path}
           />
         )}
         <FormulaBox request={formula} macros={macros.current} onDone={() => setFormula(null)} />
