@@ -447,18 +447,33 @@ test('the paper’s own look arriving leaves the page where it was on screen', a
   await expect(line).toHaveText(/^Yak /);
 });
 
-/** Event Timing: each keydown's duration from the press to the next paint (16 ms and more). */
+/**
+ * Event Timing: each keydown's duration from the press to the next paint (16 ms and more). And
+ * what each frame over 50 ms ran (Long Animation Frames), printed with the row: a long task in the
+ * window says what it was, whether a key's handler or something that came in beside the keys.
+ */
 async function observeKeys(page: Page) {
   await page.evaluate(() => {
-    const w = window as unknown as { __keys: number[]; __long: number[] };
+    const w = window as unknown as { __keys: number[]; __long: number[]; __frames: string[] };
     w.__keys = [];
     w.__long = [];
+    w.__frames = [];
     new PerformanceObserver((list) => {
       for (const e of list.getEntries()) if (e.name === 'keydown') w.__keys.push(e.duration);
     }).observe({ type: 'event', durationThreshold: 16 } as PerformanceObserverInit);
     new PerformanceObserver((list) => {
       for (const e of list.getEntries()) w.__long.push(e.duration);
     }).observe({ type: 'longtask' });
+    type Script = { invoker: string; sourceFunctionName: string; duration: number };
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as (PerformanceEntry & { scripts: Script[] })[]) {
+        if (e.duration <= 50) continue;
+        const ran = e.scripts.map(
+          (s) => `${s.invoker} ${s.sourceFunctionName || '?'} ${Math.round(s.duration)}`,
+        );
+        w.__frames.push(`${Math.round(e.duration)} ms: ${ran.join(', ') || 'no script'}`);
+      }
+    }).observe({ type: 'long-animation-frame' });
   });
 }
 
@@ -494,8 +509,8 @@ test(
     }
     await page.waitForTimeout(200);
     const got = await page.evaluate(() => {
-      const w = window as unknown as { __keys: number[]; __long: number[] };
-      return { keys: w.__keys, long: w.__long };
+      const w = window as unknown as { __keys: number[]; __long: number[]; __frames: string[] };
+      return { keys: w.__keys, long: w.__long, frames: w.__frames };
     });
     // A key that is not reported took under 16 ms; it is counted as 16.
     const times = [...got.keys, ...Array(Math.max(0, n - got.keys.length)).fill(16)].sort(
@@ -510,6 +525,7 @@ test(
       over16: got.keys.filter((d) => d > 16).length,
       longTasks: got.long.length,
       longTaskMaxMs: Math.max(0, ...got.long),
+      frames: got.frames,
     };
     console.log(`pages, key to painted character (${sheets} pages): ${JSON.stringify(r)}`);
     await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
