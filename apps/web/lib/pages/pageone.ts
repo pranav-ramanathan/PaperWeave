@@ -1,0 +1,148 @@
+// Pages: what page one of an `article` is made of that TeX prints nothing for, or prints in a
+// style of its own (G1-F3; DESIGN 3.2). Pure: from the document, which blocks these are and how
+// the layout sets them. The view draws them (nodes/unprinted.ts, features/pageone.ts).
+//
+// - Unprinted: the preamble, `\label{…}`, a `% comment` on a line of its own, `\bibliographystyle`,
+//   `\end{document}`, the `\end{abstract}` that closes the abstract. They take no room on the
+//   page. They stay in the document and the bridge, byte for byte.
+// - The abstract: its `\begin{abstract}` is the heading the build printed ("Abstract"); the
+//   paragraphs up to its `\end{abstract}` are set in the look's abstract style (P18).
+import type { Node as PMNode } from '@tiptap/pm/model';
+import type { BlockRole, TextStyle } from './feature';
+
+/** Which blocks take no room, by what they are. */
+export type Unprinted =
+  'preamble' | 'label' | 'comment' | 'bibliographystyle' | 'end-document' | 'end-abstract';
+
+const raw = (node: PMNode) => node.type.name === 'raw_block';
+
+/** `\begin{abstract}` standing as a block of its own. */
+export const isBeginAbstract = (node: PMNode) =>
+  raw(node) && /^\s*\\begin\s*\{abstract\}/.test(node.attrs.src);
+const isEndAbstract = (node: PMNode) =>
+  raw(node) && /^\s*\\end\s*\{abstract\}\s*$/.test(node.attrs.src);
+
+/** What a raw block is, if it is one of the blocks that print nothing. */
+export function unprintedOf(node: PMNode): Unprinted | null {
+  if (!raw(node)) return null;
+  switch (node.attrs.label) {
+    case 'preamble':
+      return 'preamble';
+    case 'label':
+      return 'label';
+    case 'comment':
+      return 'comment';
+    case 'bibliographystyle':
+      return 'bibliographystyle';
+    case 'end document':
+      return 'end-document';
+    case 'end':
+      return isEndAbstract(node) ? 'end-abstract' : null;
+    default:
+      return null;
+  }
+}
+
+/** A `% comment` inside a paragraph: it has no width on the page. */
+export const isInlineComment = (node: PMNode) =>
+  node.type.name === 'raw_inline' &&
+  typeof node.attrs.src === 'string' &&
+  node.attrs.src[0] === '%';
+
+/** The kinds that get a mark in the margin (the others have nothing to say). */
+export const marked = (k: Unprinted) =>
+  k === 'label' || k === 'comment' || k === 'bibliographystyle';
+
+/** The abstract's look: from the paper's styles (P18), in CSS pixels. */
+export type AbstractLook = { size: number; lineH: number; margin: number };
+
+/** What the layout does with each block, by node: only the blocks that are not as their type says. */
+export function rolesOf(
+  doc: PMNode,
+  look: AbstractLook,
+  /** The height of the heading row. */
+  title: number,
+): Map<PMNode, BlockRole> {
+  const roles = new Map<PMNode, BlockRole>();
+  const style: TextStyle = {
+    tag: 'abstract',
+    lineH: look.lineH,
+    left: look.margin,
+    right: look.margin,
+    indent: look.margin,
+  };
+  // The abstract's text is styled only where it is closed: `\begin{abstract}` … `\end{abstract}`.
+  let end = -1;
+  doc.forEach((node, _, i) => {
+    if (isEndAbstract(node)) end = i;
+  });
+  let inside = false;
+  doc.forEach((node, _, i) => {
+    if (unprintedOf(node)) roles.set(node, { kind: 'unprinted' });
+    else if (isBeginAbstract(node)) {
+      roles.set(node, { kind: 'box', height: title });
+      inside = end > i;
+    } else if (inside && i < end && node.type.name === 'paragraph')
+      roles.set(node, { kind: 'text', style });
+    if (i === end) inside = false;
+  });
+  return roles;
+}
+
+/** What a block that takes no room is called, for the person who reaches it. */
+export function nameOf(node: PMNode): string {
+  const k = unprintedOf(node);
+  const src: string = node.attrs.src ?? '';
+  switch (k) {
+    case 'label':
+      return `Label ${/\\label\s*\{([^{}]*)\}/.exec(src)?.[1] ?? ''}`.trim();
+    case 'comment':
+      return 'Source comment';
+    case 'bibliographystyle':
+      return `Bibliography style ${/\{([^{}]*)\}/.exec(src)?.[1] ?? ''}`.trim();
+    case 'preamble':
+      return 'Paper setup';
+    default:
+      return 'Source';
+  }
+}
+
+/** A line for the strip above page one: the class, its options, the packages. */
+export function setupSummary(src: string): string {
+  const cls = /\\documentclass\s*(?:\[([^\]]*)\])?\s*\{([^{}]+)\}/.exec(src);
+  const packages = [...src.matchAll(/^[^%\n]*\\usepackage\s*(?:\[[^\]]*\])?\s*\{([^{}]+)\}/gm)]
+    .flatMap((m) => m[1]!.split(','))
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const head = cls ? [cls[2]!.trim(), ...(cls[1]?.split(',').map((o) => o.trim()) ?? [])] : [];
+  return [head.join(', '), packages.join(', ')].filter(Boolean).join(' · ');
+}
+
+/**
+ * Whether new LaTeX may stand where a block of this kind stood: nothing but what the block is, or
+ * what it turns into is not that kind of block any more. Null when it may, else why not.
+ */
+export function mayBecome(kind: Unprinted | 'inline-comment', next: string): string | null {
+  const text = next.replace(/\r/g, '');
+  switch (kind) {
+    case 'label':
+      return /^\\label\{[^{}\n]+\}(?:[ \t]*%[^\n]*)?$/.test(text.trim())
+        ? null
+        : 'A label is \\label{name}, with a name and nothing else on the line.';
+    case 'bibliographystyle':
+      return /^\\bibliographystyle\{[^{}\n]+\}(?:[ \t]*%[^\n]*)?$/.test(text.trim())
+        ? null
+        : 'This is \\bibliographystyle{name}, with a name and nothing else on the line.';
+    case 'comment':
+    case 'inline-comment':
+      return text.split('\n').every((l) => /^\s*%/.test(l))
+        ? null
+        : 'Every line of a comment starts with %.';
+    case 'preamble':
+      return /\\documentclass/.test(text) && /\\begin\s*\{document\}\s*$/.test(text)
+        ? null
+        : 'The setup keeps its \\documentclass and ends with \\begin{document}.';
+    default:
+      return 'This block cannot be edited here. Edit it in the source.';
+  }
+}

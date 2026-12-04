@@ -11,7 +11,7 @@ import { readZip, writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
 import { clickAfter, ORIGIN, person, run, showVisual, signIn } from './helpers';
-import { importZip } from './start';
+import { importZipByDialog as importZip } from './start';
 
 const FUNCTION_LIMIT = 4_500_000;
 const STORE = process.env.S3_ENDPOINT ?? 'http://localhost:8333';

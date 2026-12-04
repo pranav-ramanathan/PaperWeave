@@ -78,7 +78,7 @@ jobs:
   # Two runners: SANDBOX_GROUP=1 is the longest real TeX builds (vitest.config.ts names them:
   # compile.sandbox.test.ts, split by engine into three files, charts and submit), and 2 is every
   # other sandbox file. Each holds about seven minutes of test time, run three at a time.
-  sandbox:
+  sandbox-part:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -105,6 +105,19 @@ jobs:
       - run: pnpm test:sandbox
         env:
           SANDBOX_GROUP: ${{ matrix.group }}
+
+  # The name branch protection requires for the sandbox tests: it reports what both parts did (a
+  # skipped or cancelled part would otherwise leave it skipped, which counts as passing), and fails
+  # unless both succeeded.
+  sandbox:
+    needs: [sandbox-part]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "sandbox-part: ${{ needs.sandbox-part.result }}"
+          test "${{ needs.sandbox-part.result }}" = success
 
   # The browser tests, in three shards that run side
   # by side, each with its own containers.
@@ -179,11 +192,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The new look in dark: every person starts with the cookie
-  # `pw_theme=dark` (E2E_THEME, tests/e2e/helpers.ts), so that `audit` (axe: contrast above all)
-  # runs on each of them in dark. A small job, not the whole suite: the specs below are the ones
-  # that open a page of the new look and audit it (the editor is not here: its dark theme is
-  # not built yet). Not a required check.
+  # The new look in dark: every person starts with the cookie `pw_theme=dark` (E2E_THEME,
+  # tests/e2e/helpers.ts), so that `audit` (axe: contrast above all) runs on each of them in dark.
+  # Only the tests that audit a page run here, tagged @a11y; the rest do not depend on the colours.
+  # theme.spec.ts chooses dark itself, and sweep.spec.ts checks every page in both colours, so
+  # neither is tagged. Not a required check.
   browser-dark:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -199,7 +212,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - uses: ./.github/actions/tex-image
-      - run: pnpm e2e --project=e2e tests/e2e/theme.spec.ts tests/e2e/a11y.spec.ts tests/e2e/projects.spec.ts tests/e2e/look.spec.ts tests/e2e/zoom.spec.ts tests/e2e/titles.spec.ts tests/e2e/history.spec.ts tests/e2e/charts.spec.ts tests/e2e/submit.spec.ts tests/e2e/revisions.spec.ts tests/e2e/paper-look.spec.ts tests/e2e/labels.spec.ts tests/e2e/data.spec.ts
+      - run: pnpm e2e --project=e2e --grep @a11y
         env:
           E2E_WORKERS: 2
           E2E_THEME: dark
@@ -288,8 +301,9 @@ jobs:
           SLOW: 1
       - if: steps.changed.outputs.tex == 'true'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - if: steps.changed.outputs.tex == 'true'
-        run: docker build -t paperweave-tex infra/tex
+        uses: ./.github/actions/tex-image
       - if: steps.changed.outputs.tex == 'true' || steps.changed.outputs.grammar == 'true'
         run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - if: steps.changed.outputs.tex == 'true'
