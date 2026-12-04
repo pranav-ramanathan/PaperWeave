@@ -105,20 +105,21 @@ export default defineConfig({
       grepInvert: TIMING,
       ...(process.env.E2E_SHARD ? { testMatch: shardSpecs(process.env.E2E_SHARD) } : {}),
     },
-    // The tests that hold a time to a ceiling (tagged @timing): after every other test, one at
-    // a time, so that what they time is the page's work and not another test's. Beside another
-    // worker's test, a key that took 11 ms of the CPU took up to 113 ms on the clock: the
-    // renderer was waiting for a CPU, and the longest task broke its ceiling.
+    // The tests that hold a time to a ceiling (tagged @timing), one at a time. Run them on their
+    // own, after the others (CI's pages job does), so that what they time is the page's work and
+    // not another test's: beside another worker's test, a key that took 10 ms of the CPU took up
+    // to 80 ms on the clock, the renderer waiting for a CPU, and the longest task broke its
+    // ceiling. Not a dependency of e2e's: a project's dependencies run whole, whatever files the
+    // command names.
     {
       name: 'timing',
       testIgnore: apart,
       grep: TIMING,
       workers: 1,
-      dependencies: ['e2e'],
       ...(process.env.E2E_SHARD ? { testMatch: shardSpecs(process.env.E2E_SHARD) } : {}),
     },
     // Pauses the one mail container for everyone, so it runs when nothing else is running.
-    { name: 'mail-down', testMatch: /mail-down\.spec\.ts/, dependencies: ['e2e', 'timing'] },
+    { name: 'mail-down', testMatch: /mail-down\.spec\.ts/, dependencies: ['e2e'] },
   ],
   webServer: [
     {

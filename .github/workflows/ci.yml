@@ -405,7 +405,7 @@ jobs:
   # them skip. This job runs every Pages spec except the timing rows (pages-perf has those), with
   # the switch on, when the run tests everything or the pull request changes Pages. Two workers
   # share the runner; the tests that hold a key's time to a ceiling (@timing) run after the
-  # others, one at a time (the `timing` project in playwright.config.ts).
+  # others, alone, one at a time (the `timing` project in playwright.config.ts).
   pages:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -434,7 +434,12 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: pnpm e2e --project=e2e --project=timing tests/e2e/pages- tests/e2e/pages.spec.ts
+        # The timing tests after the others, alone; both run whatever the first gives.
+        run: |
+          status=0
+          pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts || status=1
+          pnpm e2e --project=timing tests/e2e/pages- tests/e2e/pages.spec.ts || status=1
+          exit $status
         env:
           PAGES: 1
           E2E_WORKERS: 2
