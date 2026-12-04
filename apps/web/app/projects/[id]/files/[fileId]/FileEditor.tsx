@@ -27,6 +27,7 @@ import {
   LATEX_TYPE,
   pasteable,
   watchSaved,
+  wholeSpans,
 } from '@paperweave/bridge';
 import { extractOutline } from '@paperweave/latex';
 import { TextSelection } from '@tiptap/pm/state';
@@ -1067,8 +1068,10 @@ export default function FileEditor(props: {
     };
     window.addEventListener('scroll', reportSelection, true);
 
-    // One undo history per person, for both views: undo never takes back someone else's edit.
-    const undo = new Y.UndoManager(text);
+    // One undo history per person, for both views: undo never takes back someone else's edit,
+    // except what a co-author wrote inside an insertion being taken back, which goes with it
+    // rather than stay as a piece of a word (wholeSpans, packages/bridge/src/undo.ts).
+    const undo = wholeSpans(new Y.UndoManager(text));
     const writable = new Compartment();
     // Hidden behind the visual view or Pages, the source editor cannot measure what is in view:
     // it keeps every line of the file drawn, and its gutters and colours were redrawn over all of
