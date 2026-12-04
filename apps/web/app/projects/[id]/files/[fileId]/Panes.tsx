@@ -72,7 +72,15 @@ export default function Panes({
       <ResizablePanel id="pane-text" className="pane" defaultSize="55%" minSize="28rem">
         {text}
       </ResizablePanel>
-      <ResizableHandle id="panes-handle" label="Resize the editor and the PDF" />
+      {/* Made again when Pages shows or hides it. The library works out which panels a separator
+          sits between when it registers it, and one that was registered while hidden
+          (display: none in Pages) is paired with none, so its keys threw "Matching panels not
+          found" once Source showed it. Only the handle is made again, not the panes. */}
+      <ResizableHandle
+        key={view === 'pages' ? 'hidden' : 'shown'}
+        id="panes-handle"
+        label="Resize the editor and the PDF"
+      />
       <ResizablePanel id="pane-pdf" className="pane" defaultSize="45%" minSize="16rem">
         {pdf}
       </ResizablePanel>
