@@ -315,7 +315,8 @@ test('key to painted character, typing mid-paper: within the budget with either 
   const { page, email } = await person(browser, 'pages-typing-keys');
   await page.goto('/sign-in');
   await signIn(page, email);
-  await openPaper(page, 'Pages typing keys', article(36));
+  // In the paper's own look (its build's) 36 pages' worth of text set on 27 sheets; 40 sets on 30.
+  await openPaper(page, 'Pages typing keys', article(40));
   await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
   const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
   await observeKeys(page);
