@@ -64,6 +64,8 @@ import {
   POLICY_NAMES,
   setBreakPolicy,
 } from './policy';
+import type { Here } from './carry';
+import { type Pin, pinnedLines, sameEnds, settler } from './settle';
 import { applyStyles, type PageStyles } from './styles';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
@@ -77,6 +79,8 @@ export type PagesSource = {
   prose?: string[];
   /** Say something in the editor's status line. */
   say?(message: string): void;
+  /** The file's path in the paper, as a build's line map names it (settle.ts). */
+  path?: string;
   /** Carry out a structural edit on the server (a formula's new LaTeX, P25). */
   run?(command: Command): Promise<CommandResult>;
   /** The paper's own macros, for drawing formulas that use them. */
@@ -118,7 +122,12 @@ type Layout = {
 };
 
 /** What a transaction may tell the layout. */
-type Told = { flush: number } | { rebreak: true } | { remeasure: true } | { policy: BreakPolicy };
+type Told =
+  | { flush: number }
+  | { rebreak: true }
+  | { remeasure: true }
+  | { policy: BreakPolicy }
+  | { settle: true };
 
 const layoutKey = new PluginKey<Layout>('pages-layout');
 
@@ -149,12 +158,16 @@ type Ctx = {
   /** The caret's text block, if its first lines were kept frozen while it was typed in: broken
    * whole again once the caret leaves it (DESIGN 4.2). */
   frozen: PMNode | null;
+  /** Text blocks pinned to TeX's lines by a build (settle.ts): layout, never in the text. */
+  pins: WeakMap<PMNode, Pin>;
+  /** Text blocks whose line ends the last settle moved, for the style sheet to mark. */
+  moved: Set<PMNode>;
   /** Formulas as drawn: their widths and heights (nodes/math.ts). */
   maths: Maths | null;
 };
 
-/** A text block's lines as cached: `key` says what they were broken for. */
-type Cached = { key: string; para: Para; lines: Line[] };
+/** A text block's lines as cached: `key` says what they were broken for, `pin` from what. */
+type Cached = { key: string; para: Para; lines: Line[]; pin?: Pin };
 
 /**
  * The text block the caret is in after a change, where in it, and its lines before the change:
@@ -276,7 +289,9 @@ function partOf(
 ): Omit<Part, 'row'> {
   const key = `${set.width}|${set.indent}|${set.justify}|${ctx.policy}|${ctx.version}`;
   const had = ctx.texts.get(node);
-  if (had && had.key === key) return { node, pos, para: had.para, lines: had.lines };
+  const pin = ctx.pins.get(node);
+  if (had && had.key === key && had.pin === pin)
+    return { node, pos, para: had.para, lines: had.lines };
   const tag = tagOf(node);
   const para = readPara(
     node,
@@ -290,6 +305,11 @@ function partOf(
   if (kept) ctx.held.add(node);
   let lines = kept;
   const caret = typing !== null && typing.node === node;
+  // On TeX's lines, where a build pinned the block (settle.ts); marked if that moved a line end.
+  if (!lines && pin) {
+    lines = pinnedLines(para, pin.ends, set, ctx.measure);
+    if (lines && had && !sameEnds(had.lines, lines)) ctx.moved.add(node);
+  }
   if (!lines) {
     // In the caret's block, the lines above the caret stay as they are (DESIGN 4.2).
     const frozen = caret && typing.was.key === key ? frozenOf(typing, para) : undefined;
@@ -297,7 +317,7 @@ function partOf(
     lines = broken.lines;
     if (caret) ctx.frozen = broken.frozen ? node : null;
   } else if (caret && ctx.frozen) ctx.frozen = node;
-  ctx.texts.set(node, { key, para, lines });
+  ctx.texts.set(node, { key, para, lines, pin });
   return { node, pos, para, lines };
 }
 
@@ -443,19 +463,30 @@ function lay(
     const end = laid.start + laid.node.nodeSize;
     for (const d of mapped.find(laid.start, end))
       if (d.from >= laid.start && d.to <= end) drop.push(d);
-    add.push(...decorate(laid, p, f));
+    const pinned = laid.parts.some((part) => ctx.pins.has(part.node));
+    const moved = laid.parts.some((part) => ctx.moved.has(part.node));
+    add.push(...decorate(laid, p, f, pinned, moved));
   });
+  ctx.moved.clear();
   const decos = drop.length || add.length ? mapped.remove(drop).add(doc, add) : mapped;
   return { blocks, placement, decos, made, stale };
 }
 
 /** The decorations of one block: its slice and box, and the lines of its text blocks. */
-function decorate(laid: Laid, p: Placement['blocks'][number], f: Frame): Decoration[] {
+function decorate(
+  laid: Laid,
+  p: Placement['blocks'][number],
+  f: Frame,
+  pinned = false,
+  moved = false,
+): Decoration[] {
   const split = p.splits.length > 0;
   const out = [
     Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
-      class: `pg-b s${p.slice}${split ? ' pg-x' : ''}${laid.flush ? ' pg-ni' : ''}`,
+      class: `pg-b s${p.slice}${split ? ' pg-x' : ''}${laid.flush ? ' pg-ni' : ''}${moved ? ' pg-settled' : ''}`,
       style: `height:${p.height}px;padding-top:${p.pad}px`,
+      // On TeX's lines from a build (settle.ts).
+      ...(pinned ? { 'data-pinned': '' } : {}),
     }),
   ];
   for (const part of laid.parts)
@@ -677,12 +708,18 @@ export function mountPages(
     held: new Set(),
     policy: breakPolicy(),
     frozen: null,
+    pins: new WeakMap(),
+    moved: new Set(),
     maths: null,
   };
   root.dataset.breaker = ctx.policy;
   let near = () => Infinity;
   // A press in the text, whose caret the editor may not have heard of at the next key.
   let pressed = false;
+  // When a key was last pressed in the text: settling holds the caret's block back after one.
+  let lastKey = -Infinity;
+  // Settling on the builds as they come (settle.ts), and the status line it keeps.
+  let settling: ReturnType<typeof settler<PMNode>> | null = null;
   // Up and Down keep to one distance from the column's edge while they follow each other.
   let goal: { x: number; at: number } | null = null;
 
@@ -749,7 +786,9 @@ export function mountPages(
             composing,
             typingOf(old, state),
           );
-        } else if (told) next = lay(state.doc, before, before.decos, ctx, told.flush, null);
+        } else if (told && 'settle' in told)
+          next = lay(state.doc, before, before.decos, ctx, near(), null);
+        else if (told) next = lay(state.doc, before, before.decos, ctx, told.flush, null);
         // The caret has left the block it was typing in: that block is broken whole again.
         if (ctx.frozen && ctx.frozen !== state.selection.$head.parent) {
           ctx.texts.delete(ctx.frozen);
@@ -761,7 +800,7 @@ export function mountPages(
     },
     props: {
       decorations: (state) => layoutKey.getState(state)!.decos,
-      handleKeyDown: (view, event) => keyDown(view, event),
+      handleKeyDown: (view, event) => ((lastKey = performance.now()), keyDown(view, event)),
       handleKeyPress: (view, event) => firstLetter(view, event),
     },
     view: (view) => {
@@ -1027,6 +1066,7 @@ export function mountPages(
       const { state } = view.state.applyTransaction(tr);
       view.updateState(state);
       bridge.applied(tr);
+      if (tr.docChanged) settling?.changed();
     },
   });
   // The editor asks for a place under a point when a click lands while a change is pending, and
@@ -1047,6 +1087,38 @@ export function mountPages(
   };
   bridge.attach({ getState: () => view.state, dispatch: (tr) => view.dispatch(tr) });
   bridge.sync();
+
+  // The status line: what the page is against the PDF, in words (DESIGN 4.5, step 5). Not a live
+  // region: settling says nothing (DESIGN 3.4), and the editor's one status is its save status.
+  const status = document.createElement('p');
+  status.className = 'pg-status';
+  root.before(status);
+  settling = settler<PMNode>({
+    here: () => textBlocks(bridge, view.state.doc),
+    path: () => source.path ?? null,
+    caret: () => {
+      const { $head } = view.state.selection;
+      return view.hasFocus() && $head.parent.inlineContent ? $head.parent : null;
+    },
+    busy: () => view.composing,
+    lastKey: () => lastKey,
+    pins: ctx.pins,
+    apply(changes) {
+      // The eye is kept still: what it is on is put back at the same height in the window.
+      const eye = eyeOn(view);
+      for (const [node, pin] of changes) {
+        if (pin) ctx.pins.set(node, pin);
+        else ctx.pins.delete(node);
+      }
+      view.dispatch(view.state.tr.setMeta(layoutKey, { settle: true } satisfies Told));
+      if (eye) {
+        const moved = eye.top() - eye.was;
+        if (Math.abs(moved) > 0.01) scrollerOf(root).scrollBy({ top: moved, behavior: 'instant' });
+      }
+    },
+    settledOn: (build) => void (root.dataset.settled = build),
+    say: (words) => void (status.textContent = words),
+  });
 
   return {
     view,
@@ -1072,6 +1144,8 @@ export function mountPages(
       view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
     },
     destroy() {
+      settling?.stop();
+      status.remove();
       undo.removeTrackedOrigin(bridge);
       bridge.destroy();
       view.destroy();
@@ -1079,6 +1153,64 @@ export function mountPages(
       host.remove();
     },
   };
+}
+
+/**
+ * The text blocks of the document with their source, as the bridge's model has them: what
+ * settling carries a build's line map to (settle.ts, carry.ts). Headings are not in a line map.
+ */
+function textBlocks(bridge: Bridge, doc: PMNode): Here<PMNode>[] {
+  const m = bridge.model;
+  const out: Here<PMNode>[] = [];
+  m.blocks.forEach((b, i) => {
+    const child = m.phantom && i >= m.phantom.index ? i + 1 : i;
+    if (child >= doc.childCount) return;
+    const node = doc.child(child);
+    const { body, start } = b;
+    if (body.kind === 'para' && node.type.name === 'paragraph')
+      out.push({ node, text: body.text, pieces: body.pieces, start });
+    else if (body.kind === 'list' && node.type.name === 'list')
+      body.items.forEach((item, k) => {
+        if (k < node.childCount)
+          out.push({ node: node.child(k), text: body.text, pieces: item.pieces, start });
+      });
+  });
+  return out;
+}
+
+/** The nearest box that scrolls the view up and down: the window's, if none inside it does. */
+function scrollerOf(el: HTMLElement): Element {
+  for (let at = el.parentElement; at; at = at.parentElement) {
+    const { overflowY } = getComputedStyle(at);
+    if ((overflowY === 'auto' || overflowY === 'scroll') && at.scrollHeight > at.clientHeight)
+      return at;
+  }
+  return document.scrollingElement ?? document.documentElement;
+}
+
+/**
+ * What the eye is on: the caret, with focus, or else the first line in sight. `top` measures it
+ * again (after a settle) and `was` is where it was.
+ */
+function eyeOn(view: EditorView): { was: number; top: () => number } | null {
+  const at = (pos: number) => () => view.coordsAtPos(pos).top;
+  if (view.hasFocus()) {
+    const top = at(view.state.selection.head);
+    return { was: top(), top };
+  }
+  const box = scrollerOf(view.dom as HTMLElement);
+  const sight = box === document.scrollingElement ? 0 : box.getBoundingClientRect().top;
+  for (const line of view.dom.querySelectorAll<HTMLElement>('[data-line]')) {
+    const r = line.getBoundingClientRect();
+    if (r.bottom <= sight) continue;
+    try {
+      const top = at(view.posAtDOM(line, 0));
+      return { was: top(), top };
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 /** The frame's numbers as the style sheet reads them. */
