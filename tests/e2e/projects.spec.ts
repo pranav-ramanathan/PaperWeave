@@ -16,7 +16,7 @@ import {
   run,
   scriptsHeld,
   signInByEmail,
-  importPaper,
+  importPaperByDialog,
   newPaper,
   EDITOR,
   OVERVIEW,
@@ -703,7 +703,7 @@ test('the owner deletes a paper after being shown what goes; an editor with a fi
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
   await signInByEmail(page, owner.email);
-  await importPaper(page, zip);
+  await importPaperByDialog(page, zip);
   // An imported paper opens in its editor; its overview has the invitation form and the rest.
   await expect(page).toHaveURL(EDITOR);
   const paper = `/projects/${paperId(page)}`;
@@ -1001,7 +1001,7 @@ test('a paper’s address opens its editor on the root file; with nothing to edi
   );
   await page.goto('/sign-in');
   await signInByEmail(page, email);
-  await importPaper(page, zip);
+  await importPaperByDialog(page, zip);
   await expect(page).toHaveURL(EDITOR);
   const id = paperId(page);
   // The root file, not the first in the list.

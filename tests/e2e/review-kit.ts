@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { writeZip } from '../../packages/server/src/archive';
-import { emailedLink, signIn } from './helpers';
+import { emailedLink, importPaper, signIn } from './helpers';
 
 /** A ZIP on disk holding these files, named so that the paper it makes is named `name`. */
 export async function zipOf(name: string, files: { path: string; text: string | Buffer }[]) {
@@ -25,18 +25,12 @@ export async function zipOf(name: string, files: { path: string; text: string | 
 }
 
 /**
- * Import a ZIP from the papers page, through `+ New Paper` → `Upload Project`. One paper lands
- * the person in its editor, on the root file.
+ * Import a ZIP as one paper, which lands the person in its editor, on the root file (as the
+ * dialog does; helpers.ts importPaper posts it to the dialog's route).
  */
 export async function importZip(page: Page, zip: string) {
   if (new URL(page.url()).pathname !== '/projects') await page.goto('/projects');
-  await page
-    .getByRole('complementary', { name: 'Paper navigation' })
-    .getByRole('button', { name: /New Paper/ })
-    .click();
-  await page.getByRole('menuitem', { name: 'Upload Project (ZIP/tar)' }).click();
-  await page.getByLabel('Archive file (.zip, .tar.gz, .tgz, .tar)').setInputFiles(zip);
-  await page.getByRole('button', { name: 'Import ZIP or tar' }).click();
+  await importPaper(page, zip);
   await page.waitForURL(/\/projects\/[0-9a-f-]{36}\/files\/[0-9a-f-]{36}/);
   await expect(page.getByRole('region', { name: /^Editor for/ })).toBeVisible();
 }

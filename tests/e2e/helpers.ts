@@ -1,6 +1,6 @@
 // Shared by the browser tests that need a signed-in person.
 import AxeBuilder from '@axe-core/playwright';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
@@ -750,12 +750,37 @@ export async function newPaper(page: Page, name: string, start: Start = '') {
 }
 
 /**
- * On the papers page (/projects): `+ New Paper` > Upload Project, the archive, Import. An archive
- * of one paper opens it in the editor (or on its overview, with no file to edit); one of several
- * stays on the papers page and says how many. A refused archive comes back to /projects?error=.
+ * Import an archive as the dialog does, by the dialog: `+ New Paper`, `Upload Project`, the file,
+ * the button. For the tests of importing and uploading; the others use `importPaper`.
+ */
+export async function importPaperByDialog(page: Page, archive: Archive) {
+  await startImport(page, archive);
+  await page.waitForURL((url) => url.pathname !== '/projects' || url.search !== '');
+}
+
+/**
+ * Import an archive as one paper (or several) and open where the import leads, as the dialog
+ * does, without the dialog: the archive is posted to the same route the dialog's form posts to
+ * (/api/projects/import, which imports it with @paperweave/server's importZip), as the person
+ * signed in on this page. The dialog itself is tested in import.spec.ts and uploading.spec.ts.
  */
 export async function importPaper(page: Page, archive: Archive) {
-  await startImport(page, archive);
+  const file =
+    typeof archive === 'string'
+      ? {
+          name: archive.split('/').at(-1)!,
+          mimeType: 'application/zip',
+          buffer: readFileSync(archive),
+        }
+      : archive;
+  const answer = await page.request.post(`${ORIGIN}/api/projects/import`, {
+    multipart: { zip: file },
+    headers: { origin: ORIGIN },
+    maxRedirects: 0,
+  });
+  const to = answer.headers().location;
+  expect(`${answer.status()} ${to}`, 'where the import leads').toMatch(/^303 \/projects/);
+  await page.goto(to);
   await page.waitForURL((url) => url.pathname !== '/projects' || url.search !== '');
 }
 
