@@ -25,7 +25,15 @@
 import type { BlockLines, LineMap } from '@paperweave/latex';
 import type { Build } from '@paperweave/server';
 import { carry, type End, type Here } from './carry';
-import { type FontKey, type Line, type Measure, type Para, type Setting, widthOf } from './lines';
+import {
+  type FontKey,
+  type Line,
+  type Measure,
+  type Para,
+  type Setting,
+  slackOf,
+  widthOf,
+} from './lines';
 
 // ------------------------------------------------------------------ What the builds are
 
@@ -50,8 +58,6 @@ export function onBuilds(tell: (h: Heard | null) => void): () => void {
 
 // ------------------------------------------------------------------ Pinned lines
 
-/** Room left at a justified line's end, as lines.ts leaves it. */
-const SLACK = 0.02;
 const isGap = (c: string | undefined) => c === ' ' || c === ' ';
 
 /** The text font most of a block is in: its space is the one a line may shrink by half of. */
@@ -102,10 +108,12 @@ export function pinnedLines(
     const natural =
       widthOf(para, from, to - trail, measure) + (hyphen ? measure('-', fontAt(para, to)) : 0);
     const avail = set.width - (li === 0 ? set.indent : 0);
-    const fit = (set.justify && !last) || natural > avail - SLACK;
+    // Room left at the line's end, as lines.ts leaves it: a little per box the line is drawn in.
+    const slack = slackOf(para, from, to - trail);
+    const fit = (set.justify && !last) || natural > avail - slack;
     let gaps = 0;
     for (let c = from; c < to - trail; c++) if (isGap(text[c])) gaps++;
-    const space = fit && gaps ? Math.max(least, (avail - natural - SLACK) / gaps) : 0;
+    const space = fit && gaps ? Math.max(least, (avail - natural - slack) / gaps) : 0;
     lines.push({ from, to, trail, hyphen, space, natural });
     from = to;
   }
