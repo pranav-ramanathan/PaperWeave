@@ -25,6 +25,13 @@ import {
   type FontGlyph,
   type Tables,
 } from '@paperweave/latex';
+import {
+  sharedFont,
+  storeSharedFont,
+  type BlobStore,
+  type Db,
+  type StoredFont,
+} from '@paperweave/server';
 import { sandbox } from './compile.ts';
 
 // ---------------------------------------------------------------- which font
@@ -437,6 +444,8 @@ export type MadeFont = {
   /** The WOFF2 file. */
   woff2: Buffer;
   licence: WebLicence;
+  /** Where the licence was read: the font's own name table, or the image's package file. */
+  licenceSource: 'font' | 'package';
   /** The notice the original file carries, kept in the copy. */
   notice: string;
   /** What was written in: the characters TeX has and the font has, and the counts. */
@@ -459,7 +468,7 @@ export class FontRefused extends Error {}
  * notice that says what was changed and where the original is (GUST request, LPPL 6b and 6d). */
 function copyNames(spec: FontSpec, original: Map<number, string>): Map<number, string> {
   const style = `${spec.weight === 700 ? 'Bold' : 'Regular'}${spec.style === 'italic' ? ' Italic' : ''}`;
-  const family = spec.canonical ? spec.family : `PW ${spec.tex}`;
+  const family = cssFamily(spec);
   const names = new Map<number, string>();
   names.set(0, original.get(0) ?? '');
   names.set(1, family);
@@ -492,7 +501,8 @@ export async function makeTexFont(texName: string): Promise<MadeFont> {
   const read = await readFromImage(spec.tex, spec.file);
   const sfnt = readSfnt(read.otf);
   const names = readNames(sfnt.tables.get('name'));
-  const licence = webLicence(names) ?? packageLicence(read.copyright, read.path);
+  const own = webLicence(names);
+  const licence = own ?? packageLicence(read.copyright, read.path);
   if (!licence)
     throw new FontRefused(
       `${spec.file} does not state a licence that allows serving it: "${(names.get(0) ?? '').slice(0, 120)}"`,
@@ -541,6 +551,7 @@ export async function makeTexFont(texName: string): Promise<MadeFont> {
     spec,
     woff2: woff2(sfnt.flavor, tables),
     licence,
+    licenceSource: own ? 'font' : 'package',
     notice: names.get(0) ?? '',
     report: {
       chars,
@@ -552,4 +563,48 @@ export async function makeTexFont(texName: string): Promise<MadeFont> {
       maxAdvanceDiffPt,
     },
   };
+}
+
+/** The CSS family a served copy answers to: the family itself for the canonical size, else its
+ * own name ("PW cmr12"), so the page can ask for exactly the size TeX used. */
+export const cssFamily = (spec: FontSpec) => (spec.canonical ? spec.family : `PW ${spec.tex}`);
+
+/**
+ * The stored web font for a TeX font name, made from the image and stored by content hash if it
+ * is not stored yet. The same TeX font is made once for every paper. Null for a font this
+ * service does not serve (maths fonts, Type 1 only fonts, a licence that does not allow it): the
+ * page then draws it with the family's stand-in and says "approximate fonts". Throws only when
+ * the image cannot be read.
+ */
+export async function ensureTexFont(
+  db: Db,
+  store: BlobStore,
+  texName: string,
+): Promise<StoredFont | null> {
+  const spec = texFontSpec(texName);
+  if (!spec) return null;
+  const have = await sharedFont(db, spec.tex);
+  if (have) return have;
+  try {
+    const made = await makeTexFont(texName);
+    return await storeSharedFont(
+      db,
+      store,
+      {
+        texName: spec.tex,
+        family: cssFamily(spec),
+        weight: spec.weight,
+        style: spec.style,
+        designSize: spec.design,
+        licence: made.licence,
+        licenceSource: made.licenceSource,
+        sourceFile: spec.file,
+        notice: made.notice,
+      },
+      made.woff2,
+    );
+  } catch (err) {
+    if (err instanceof FontRefused) return null;
+    throw err;
+  }
 }
