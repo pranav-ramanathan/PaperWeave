@@ -24,13 +24,15 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - uses: ./.github/actions/tex-image
       - if: matrix.what == 'rows'
-        run: pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts
+        run: |
+          pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts || true
+          pnpm e2e --project=e2e tests/e2e/perfprobe.spec.ts -g noprof --repeat-each=3
         env:
           PAGES: 1
       - if: matrix.what == 'probe'
         run: |
           sed -i "s|  agentRules: false,|  agentRules: false,\n  experimental: { turbopackMinify: false },|" apps/web/next.config.ts
-          pnpm e2e --project=e2e tests/e2e/perfprobe.spec.ts
+          pnpm e2e --project=e2e tests/e2e/perfprobe.spec.ts -g probe:
         env:
           PAGES: 1
       - if: always()

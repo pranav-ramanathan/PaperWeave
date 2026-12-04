@@ -170,3 +170,29 @@ test('probe: trace of the paper\'s arrival', async ({ browser }) => {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(`${OUT}/arrive.trace.json`, buf);
 });
+
+test('probe noprof: scrolling, long frames and what ran in them', async ({ browser }) => {
+  const page = await open(browser, 'probe-noprof');
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await expect(page.getByTestId('pages-view')).toBeVisible();
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__loaf.length = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      w.__frames.push([Math.round(last), Math.round(now - last)]);
+      last = now;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  for (let i = 0; i < 120; i++) {
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(16);
+  }
+  const got = await page.evaluate(() => ({ frames: (window as any).__frames, loaf: (window as any).__loaf }));
+  const long = got.frames.filter(([, d]: [number, number]) => d > 50);
+  console.log(`noprof scroll: max ${Math.max(...got.frames.map((f: number[]) => f[1]))}, frames over 50 ms: ${JSON.stringify(long)}`);
+  for (const e of got.loaf.filter((e: any) => e.duration > 50))
+    console.log(`noprof scroll: LoAF ${Math.round(e.start)} ${Math.round(e.duration)} ms (render ${Math.round(e.render)}, style ${Math.round(e.style)}): ${e.scripts.map((s: any) => `${s.inv.slice(-30)} ${s.dur}/${s.layout} ${s.src}`).join(' | ')}`);
+});
