@@ -10,6 +10,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The jobs that load the TeX image look for the tex-image job's artifact when the cache lacks it.
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -28,23 +33,30 @@ jobs:
 
   # The TeX image, built once per run instead of once in every job that needs it (3 to 4 minutes
   # each). It is kept in the Actions cache under a hash of infra/tex (the Dockerfile pins its base
-  # image by digest and copies nothing in, so that hash is the whole of what it is made from); on
-  # a miss it is built and saved. Every job that builds PDFs loads it from this job's artifact.
+  # image by digest and copies nothing in, so that hash is the whole of what it is made from). The
+  # jobs that need it do not wait for this one: they start at once and take it from the cache
+  # (.github/actions/tex-image). Waiting for this job put them at the back of the runners' queue,
+  # minutes behind. Only on a miss (infra/tex changed) does this job build it, save it to the cache
+  # and hand it to that run's jobs as an artifact, which they then wait for.
   tex-image:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # Only whether the cache has it: the other jobs take it from there themselves.
       - id: cache
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/tex-image.tar.zst
-          key: tex-image-${{ runner.os }}-${{ hashFiles('infra/tex/**') }}
+          key: tex-image-${{ runner.os }}-${{ hashFiles('infra/tex/**') }}-probe-${{ github.run_id }}
+          lookup-only: true
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
           docker build -t paperweave-tex infra/tex
           docker save paperweave-tex | zstd -T0 -o "$RUNNER_TEMP/tex-image.tar.zst"
-      - uses: actions/upload-artifact@v4
+      # For the jobs of this run that did not find it in the cache: they wait for this.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v4
         with:
           name: tex-image
           path: ${{ runner.temp }}/tex-image.tar.zst
@@ -60,7 +72,6 @@ jobs:
 
   # Tests that need Docker: the TeX image, Postgres and the object store.
   sandbox:
-    needs: tex-image
     runs-on: ubuntu-latest
     # About 10 minutes: image 3.4, compose 0.5, tests 5.0, and the install.
     # 25 leaves room for a slow runner. A run that hangs is still stopped here rather than
@@ -76,19 +87,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # pdftotext, pdfinfo and pdffonts: the sandbox tests read what a built PDF says.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
-      - uses: actions/download-artifact@v4
-        with:
-          name: tex-image
-          path: ${{ runner.temp }}
-      - run: zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load && rm "$RUNNER_TEMP/tex-image.tar.zst"
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
+      - uses: ./.github/actions/tex-image
       - run: pnpm test:sandbox
 
   # The browser tests, in three shards that run side
   # by side, each with its own containers.
   browser:
-    needs: tex-image
     runs-on: ubuntu-latest
     strategy:
       # A failure in one shard does not hide the other's result.
@@ -109,7 +116,9 @@ jobs:
     # all 265 tests and the others ran none (it took about 18 minutes either way). So each shard
     # runs its share of the e2e project, and the last one then runs mail-down alone (--no-deps),
     # after its own share and against its own mail container.
-    # Each shard loads the TeX image (from the tex-image job) and starts its own containers.
+    # Each shard loads the TeX image (.github/actions/tex-image) and starts its own containers.
+    # E2E_SHARD_ALSO is how long each shard spends in its steps after the first (pdf-edit, VERSIONS=0,
+    # mail-down), so that the shards end together.
     # 45 leaves room for a slow runner.
     timeout-minutes: 45
     steps:
@@ -120,16 +129,14 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v4
-        with:
-          name: tex-image
-          path: ${{ runner.temp }}
-      - run: zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load && rm "$RUNNER_TEMP/tex-image.tar.zst"
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
+      - uses: ./.github/actions/tex-image
       - run: pnpm e2e --project=e2e
         env:
           E2E_SHARD: ${{ matrix.shard }}/3
+          E2E_SHARD_ALSO: 45,25,25
           E2E_WORKERS: 2
       # Editing in the PDF is off in the run above: with it on, the build worker makes an edit map
       # (a second, marked build) after every build, and other tests' builds wait behind it. Its
@@ -165,7 +172,6 @@ jobs:
   # that open a page of the new look and audit it (the editor is not here: its dark theme is
   # not built yet). Not a required check.
   browser-dark:
-    needs: tex-image
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -176,13 +182,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v4
-        with:
-          name: tex-image
-          path: ${{ runner.temp }}
-      - run: zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load && rm "$RUNNER_TEMP/tex-image.tar.zst"
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
+      - uses: ./.github/actions/tex-image
       - run: pnpm e2e --project=e2e tests/e2e/theme.spec.ts tests/e2e/a11y.spec.ts tests/e2e/projects.spec.ts tests/e2e/look.spec.ts tests/e2e/zoom.spec.ts tests/e2e/titles.spec.ts tests/e2e/history.spec.ts tests/e2e/charts.spec.ts tests/e2e/submit.spec.ts tests/e2e/revisions.spec.ts tests/e2e/paper-look.spec.ts tests/e2e/labels.spec.ts tests/e2e/data.spec.ts
         env:
           E2E_WORKERS: 2
@@ -200,7 +203,6 @@ jobs:
   # row fails above its CI ceiling; rows whose feature is not built yet are test.fixme. Not a
   # required check.
   pages-perf:
-    needs: tex-image
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -211,13 +213,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v4
-        with:
-          name: tex-image
-          path: ${{ runner.temp }}
-      - run: zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load && rm "$RUNNER_TEMP/tex-image.tar.zst"
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
+      - uses: ./.github/actions/tex-image
       - run: pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts
         env:
           PAGES: 1

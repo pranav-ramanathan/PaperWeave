@@ -1,0 +1,34 @@
+# Load the TeX image the tex-image job made for this run (ci.yml). The job that needs it does not
+# wait for that job to start: it starts with the others, and here takes the image from the Actions
+# cache, under the same key. Only when the cache does not have it yet (infra/tex changed) does it
+# wait for the tex-image job's artifact, and load that.
+name: TeX image
+description: Load paperweave-tex, built once per run by the tex-image job.
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/tex-image.tar.zst
+        key: tex-image-${{ runner.os }}-${{ hashFiles('infra/tex/**') }}-probe-${{ github.run_id }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      name: Wait for the tex-image job's artifact
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        for i in $(seq 1 120); do
+          n=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" --jq '[.artifacts[] | select(.name == "tex-image")] | length')
+          [ "$n" -gt 0 ] && exit 0
+          sleep 10
+        done
+        echo "The tex-image job made no image in 20 minutes." >&2
+        exit 1
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/download-artifact@v4
+      with:
+        name: tex-image
+        path: ${{ runner.temp }}
+    - shell: bash
+      run: zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load && rm "$RUNNER_TEMP/tex-image.tar.zst"
