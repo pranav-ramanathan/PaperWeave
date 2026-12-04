@@ -87,6 +87,16 @@ const CSS = `
 export const envOf = (src: string) =>
   /^\s*\\begin\s*\{([^{}]+)\}/.exec(src)?.[1] ?? /^\s*\\([a-zA-Z]+)/.exec(src)?.[1] ?? '';
 
+/**
+ * Whether a raw block is one the build draws a rectangle for (blockrects.ts: an environment of its
+ * own or a command that prints a block), not the preamble or the end of the document, which are
+ * the paper's setup and keep their LaTeX as it is.
+ */
+export const isHard = (node: PMNode) =>
+  node.type.name === 'raw_block' &&
+  (/^\s*\\begin\s*\{(?!document\})/.test(node.attrs.src) ||
+    /^\s*\\(?:maketitle|bibliography|printbibliography)(?![a-zA-Z])/.test(node.attrs.src));
+
 const CHANGED =
   'That text changed before the edit arrived. Your version is kept here; press Escape again to drop it.';
 
@@ -115,7 +125,7 @@ export function createHard(env: HardEnv): Hards {
     const nodes: PMNode[] = [];
     const at: number[] = [];
     doc.forEach((node, start) => {
-      if (node.type.name !== 'raw_block') return;
+      if (!isHard(node)) return;
       nodes.push(node);
       at.push(start);
     });
@@ -158,6 +168,7 @@ export function createHard(env: HardEnv): Hards {
   const draftRows = (v: HardView) => v.open!.mini.value().split('\n').length;
   const height = (node: PMNode) => {
     let rows: number;
+    if (!isHard(node)) return env.rows(node) * env.lineH;
     if (open && open.node === node && open.open)
       rows = pictureRows(node) + draftRows(open) + (open.open.problem ? 1 : 0);
     else if (stateOf(node) === 'source') rows = env.rows(node) + 1;
@@ -258,7 +269,8 @@ export function createHard(env: HardEnv): Hards {
     }
 
     update(node: PMNode) {
-      if (node.type !== this.node.type) return false;
+      // No longer a block the build draws: it is made again as the plain atom it is.
+      if (node.type !== this.node.type || !isHard(node)) return false;
       const was = this.node;
       this.node = node;
       if (this.open) {
@@ -398,14 +410,19 @@ export function createHard(env: HardEnv): Hards {
       // The text under it changed since it was opened: the command would name the new text as its
       // own and overwrite it. Not that.
       if (this.node.attrs.src !== o.base) return CHANGED;
-      if (!next.trim() || !pasteable(next.trim()))
+      const text = next.trim();
+      const name = o.base.trimStart().startsWith('\\begin') ? envOf(o.base) : '';
+      // One block it stays: closed, and in the environment it was. (A formula's command is
+      // `contained`, checked against how the text around it is read; that check reads inline
+      // atoms and displays. This command names the block's own bytes and nothing else, and the
+      // server refuses it if they are not what was seen.)
+      if (!text || !pasteable(text))
         return 'This cannot stand alone: a brace or an environment that does not close. Fix it here, or edit it in the source.';
+      if (name && !(envOf(text) === name && text.endsWith(`\\end{${name}}`)))
+        return `Keep the block's own \\begin{${name}} and \\end{${name}}. Edit around it in the source.`;
       const c = env.bridge.atomCommand(this.view.state, pos, next);
       if (!c) return 'That block cannot be edited here. Edit it in the source.';
-      const made = env.bridge.rewriteCommand(c, next);
-      if (made === 'conflict') return CHANGED;
-      if (made === 'spills')
-        return 'This would change how the text around it is read. Edit it in the source.';
+      const made: Command = { ...c, key: crypto.randomUUID() };
       try {
         const result = await env.run(made);
         return result === 'conflict' ? CHANGED : null;
@@ -482,7 +499,11 @@ export function createHard(env: HardEnv): Hards {
   });
 
   return {
-    nodeViews: { raw_block: (node, view, getPos) => new HardView(node, view, getPos) },
+    nodeViews: {
+      // Not a block of the build's: the editor's own drawing of an atom stands.
+      raw_block: (node, view, getPos) =>
+        (isHard(node) ? new HardView(node, view, getPos) : undefined) as NodeView,
+    },
     plugin,
     begin,
     height,
