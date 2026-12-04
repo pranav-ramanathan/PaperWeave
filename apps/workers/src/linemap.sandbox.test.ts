@@ -4,7 +4,14 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import type { BlockLines, LineMap } from '@paperweave/latex';
+import {
+  type BlockLines,
+  type BlockRect,
+  DEFAULT_TRANSPARENT,
+  type LineMap,
+  parse,
+  type Prelude,
+} from '@paperweave/latex';
 import {
   blobStore,
   buildLines,
@@ -17,7 +24,7 @@ import { expect, test, vi } from 'vitest';
 import { TEST_ENV, testDb } from '../../../packages/server/src/testing.ts';
 import { buildNext, imageId } from './builder.ts';
 import { compile } from './compile.ts';
-import { lineMapNext, makeLineMap } from './linemap.ts';
+import { type BuildMap, lineMapNext, makeLineMap } from './linemap.ts';
 
 const REPO = join(import.meta.dirname, '../../..');
 const SPIKE = join(REPO, 'research/pages/linemap');
@@ -45,19 +52,29 @@ function files(dir: string, base = dir): Record<string, Uint8Array> {
   return out;
 }
 
-/** Build a paper of the corpus as the worker builds, and map it as the worker maps. */
-async function mapPaper(p: Paper): Promise<LineMap> {
-  const out = mkdtempSync(join(tmpdir(), 'paperweave-linemap-'));
-  try {
-    const result = await compile(p.dir, p.root, out, 300, 'pdflatex', EPOCH);
-    if (!result.ok || !result.pdf || !result.synctex) throw new Error(`${p.name} did not build`);
-    const pdf = readFileSync(join(out, result.pdf));
-    const sync = readFileSync(join(out, result.synctex));
-    return await makeLineMap(p.name, pdf, sync, files(p.dir));
-  } finally {
-    rmSync(out, { recursive: true, force: true });
+/** Build a paper as the worker builds, and map it as the worker maps. Each paper once. */
+const built = new Map<string, Promise<{ map: BuildMap; prelude?: Prelude }>>();
+function buildPaper(p: Paper) {
+  let done = built.get(p.dir);
+  if (!done) {
+    done = (async () => {
+      const out = mkdtempSync(join(tmpdir(), 'paperweave-linemap-'));
+      try {
+        const result = await compile(p.dir, p.root, out, 300, 'pdflatex', EPOCH);
+        if (!result.ok || !result.pdf || !result.synctex)
+          throw new Error(`${p.name} did not build`);
+        const pdf = readFileSync(join(out, result.pdf));
+        const sync = readFileSync(join(out, result.synctex));
+        return { map: await makeLineMap(p.name, pdf, sync, files(p.dir)), prelude: result.prelude };
+      } finally {
+        rmSync(out, { recursive: true, force: true });
+      }
+    })();
+    built.set(p.dir, done);
   }
+  return done;
 }
+const mapPaper = async (p: Paper): Promise<LineMap> => (await buildPaper(p)).map;
 
 /** A few at a time: each build has a core of its own. */
 async function each<T, R>(list: T[], n: number, fn: (v: T) => Promise<R>): Promise<R[]> {
@@ -215,6 +232,8 @@ test.skipIf(sandbox)('a build gets its line map within the time of the design', 
     expect(map.v).toBe(1);
     expect(map.pages).toHaveLength(28);
     expect(map.blocks.filter((b) => b.confidence === 'exact').length).toBeGreaterThanOrEqual(147);
+    // The block rectangles are in the same blob (P10).
+    expect(new Set((map as BuildMap).rects.map((r) => r.n)).size).toBe(39);
     // Nothing more to do; and the people on the paper are given it.
     expect(await lineMapNext(t.pool, store)).toBe(false);
     const served = await buildLines(t.pool, store, owner.id, project.id, id);
@@ -224,3 +243,137 @@ test.skipIf(sandbox)('a build gets its line map within the time of the design', 
     await t.close();
   }
 });
+
+// Block rectangles (P10): the TikZ and IEEE fixtures and the corpus papers.
+const FIXTURES: (Paper & { columns: number })[] = [
+  { name: 'real-tikz', dir: join(REPO, 'fixtures/real-tikz'), root: 'main.tex', columns: 1 },
+  {
+    name: 'ieee-multifile',
+    dir: join(REPO, 'fixtures/ieee-multifile'),
+    root: 'main.tex',
+    columns: 2,
+  },
+  ...PAPERS.map((p) => ({
+    ...p,
+    columns: (
+      read(join(REPO, 'research/pdf-edit/corpus2.json')).papers as {
+        dir: string;
+        columns: number;
+      }[]
+    ).find((q) => join(REPO, q.dir) === p.dir)!.columns,
+  })),
+];
+/**
+ * Hard blocks with no rectangle, and why. iclr-main's \maketitle is followed by \lhead{Preprint}
+ * on the next line, which TeX reads before it sets the title and tags it with: that line is not
+ * quiet, so the title is nobody's.
+ */
+const WITHOUT: Record<string, string[]> = { 'iclr-main': ['main.tex:maketitle'] };
+
+/** The page's columns and body by TeX's own numbers (the prelude), in PDF points. */
+function geometry(p: Prelude, columns: number, page: number) {
+  const bp = (v = 0) => (v * 72) / 72.27;
+  const side = p.twoside && page % 2 === 0 ? p.evensidemargin : p.oddsidemargin;
+  const left = 72 + bp(p.hoffset) + bp(side);
+  const width = bp(p.textwidth);
+  const sep = bp(p.columnsep);
+  const column = columns === 2 ? (width - sep) / 2 : width;
+  const top = 72 + bp(p.voffset) + bp(p.topmargin) + bp(p.headheight) + bp(p.headsep);
+  return {
+    text: [left, left + width],
+    columns:
+      columns === 2
+        ? [
+            [left, left + column],
+            [left + column + sep, left + width],
+          ]
+        : [[left, left + width]],
+    top,
+    bottom: top + bp(p.textheight),
+  };
+}
+
+test.skipIf(sandbox)(
+  'every float and raw block has a rectangle inside its column; none larger than the hand-checked ones',
+  async () => {
+    const hand: {
+      rows: {
+        paper: string;
+        file: string;
+        from: number;
+        rects: Pick<BlockRect, 'page' | 'x' | 'y' | 'w' | 'h'>[];
+      }[];
+    } = read(join(REPO, 'research/pages/blockrects/hand.json'));
+    const results = await each(FIXTURES, 3, buildPaper);
+    const rows: Record<string, unknown>[] = [];
+    const E = 0.6;
+    for (const [i, p] of FIXTURES.entries()) {
+      const { map, prelude } = results[i];
+      if (!prelude) throw new Error(`${p.name} built without the prelude`);
+      // The hard blocks, found here as the module finds them: environments the parser does not
+      // look through, the title and the bibliography.
+      const hard: string[] = [];
+      for (const [path, bytes] of Object.entries(files(p.dir))) {
+        if (!path.endsWith('.tex')) continue;
+        for (const b of parse(new TextDecoder().decode(bytes)).blocks) {
+          if (b.body.kind !== 'raw') continue;
+          const { label } = b.body;
+          const t = b.body.text.trimEnd();
+          const env =
+            t.startsWith('\\begin{') &&
+            !DEFAULT_TRANSPARENT.has(label) &&
+            t.endsWith(`\\end{${label}}`);
+          if (env || ['maketitle', 'bibliography', 'printbibliography'].includes(label))
+            hard.push(`${path}:${b.start}:${label}`);
+        }
+      }
+      // Files the build never read are not in the paper.
+      const read = new Set([...map.blocks.map((b) => b.file), ...map.rects.map((r) => r.file)]);
+      const got = new Set(map.rects.map((r) => `${r.file}:${r.from}:${r.env}`));
+      const missing = hard
+        .filter((h) => !got.has(h))
+        .map((h) => h.split(':'))
+        .filter(([file]) => read.has(file) || file === p.root)
+        .map(([file, , env]) => `${file}:${env}`);
+      expect({ paper: p.name, missing }).toEqual({ paper: p.name, missing: WITHOUT[p.name] ?? [] });
+      // Inside its column, or the text width for what spans the columns; inside the body.
+      const outside = map.rects.filter((r) => {
+        const g = geometry(prelude, p.columns, r.page);
+        const within = ([a, b]: number[]) => r.x >= a - E && r.x + r.w <= b + E;
+        const spans = /\*$/.test(r.env) || r.env === 'maketitle' || p.columns === 1;
+        const across = r.fit === 'text' ? spans && within(g.text) : g.columns.some(within);
+        return !across || r.y < g.top - E || r.y + r.h > g.bottom + E;
+      });
+      expect({ paper: p.name, outside }).toEqual({ paper: p.name, outside: [] });
+      // No rectangle of a hand-checked block reaches outside what was checked.
+      const checked = hand.rows.filter((h) => h.paper === p.name);
+      let grown = 0;
+      for (const h of checked) {
+        const now = map.rects.filter((r) => r.file === h.file && r.from === h.from);
+        expect(now.length, `${p.name} ${h.file}:${h.from}`).toBeGreaterThan(0);
+        for (const r of now)
+          if (
+            !h.rects.some(
+              (c) =>
+                c.page === r.page &&
+                r.x >= c.x - 0.5 &&
+                r.y >= c.y - 0.5 &&
+                r.x + r.w <= c.x + c.w + 0.5 &&
+                r.y + r.h <= c.y + c.h + 0.5,
+            )
+          )
+            grown++;
+      }
+      expect({ paper: p.name, grown }).toEqual({ paper: p.name, grown: 0 });
+      rows.push({
+        paper: p.name,
+        hard: hard.filter((h) => read.has(h.split(':')[0])).length,
+        blocks: new Set(map.rects.map((r) => r.n)).size,
+        rects: map.rects.length,
+        checked: checked.length,
+      });
+    }
+    console.table(rows);
+    expect(hand.rows).toHaveLength(60);
+  },
+);

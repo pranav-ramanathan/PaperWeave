@@ -1,0 +1,344 @@
+// Pages, the breaker in the view (P17b): what may move while typing, and when (DESIGN 4.2, D1).
+// Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
+//
+// - Typing 300 characters at the end of a paragraph never changes a line above the caret, with
+//   either policy; once the caret leaves, the paragraph is broken whole again, as a fresh layout
+//   of the same text breaks it.
+// - The switch (Mod+Alt+Shift+B) changes the policy without a reload: every paragraph is broken
+//   again at once, as a page opened with that policy breaks it, and switching back restores it.
+// - Key to painted character, typing mid-paper on a long paper, with each policy (DESIGN 5's row;
+//   its CI ceiling, 50 ms).
+import { expect, type Page, test } from '@playwright/test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { writeZip } from '../../packages/server/src/archive';
+import { clickAfter, person, run, signIn, typingSaved } from './helpers';
+import { importZip } from './start';
+
+test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
+
+const VIEW = '[data-testid="pages-view"]';
+const GALLEY = `${VIEW} .pg-galley`;
+const ROOT = `${VIEW} .pg-root`;
+const SWITCH = 'ControlOrMeta+Alt+Shift+KeyB';
+
+const VOCABULARY = (
+  'the a measured signal of each run improves when its window is held steady and every ' +
+  'sample is weighed against the noise floor that the instrument reports so that a ' +
+  'reader can follow how one change in the method moves the result through the table ' +
+  'below while the second experiment repeats it with fresh data from another site'
+).split(' ');
+
+/** Prose that reads as prose, the same every run. */
+function prose(seed: number, words: number) {
+  let s = seed >>> 0;
+  const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  const out: string[] = [];
+  for (let i = 0; i < words; i++) out.push(VOCABULARY[Math.floor(rnd() * VOCABULARY.length)]);
+  out[0] = out[0][0].toUpperCase() + out[0].slice(1);
+  return `${out.join(' ')}.`;
+}
+
+/** A one-file `article` paper of about `pages` pages; paragraph 8 ends with "Quince." */
+function article(pages: number) {
+  const parts = ['\\documentclass[11pt]{article}', '\\begin{document}', ''];
+  const paras = Math.round(pages * 3.6);
+  for (let i = 0; i < paras; i++) {
+    if (i % 4 === 0) parts.push(`\\section{Part ${i / 4 + 1}}`, '');
+    let text = prose(i + 1, 70 + (i % 5) * 9);
+    if (i === 8) text = text.replace(/\.$/, ' and ends with Quince.');
+    parts.push(text, '');
+  }
+  parts.push('\\end{document}', '');
+  return parts.join('\n');
+}
+
+async function openPaper(page: Page, name: string, main: string) {
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `${name} ${run}.zip`);
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
+  await settled(page, 'Quince.');
+}
+
+/** The file's text is in, the faces are loaded and no page is behind. */
+async function settled(page: Page, text: string) {
+  await expect(page.locator(GALLEY)).toContainText(text, { timeout: 30_000 });
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+}
+
+/** Turn a policy on with the switch, from the keyboard, the caret in the text. */
+async function switchTo(page: Page, policy: 'tex' | 'first-fit') {
+  if ((await page.locator(ROOT).getAttribute('data-breaker')) === policy) return;
+  if (!(await page.locator(GALLEY).evaluate((g) => g.contains(document.activeElement))))
+    await clickAfter(page, GALLEY, 'Part 1');
+  await page.keyboard.press(SWITCH);
+  await expect(page.locator(ROOT)).toHaveAttribute('data-breaker', policy);
+}
+
+type Shown = { text: string; left: number; top: number; right: number };
+
+/**
+ * The lines of the paragraph holding `marker`, each with its box from the view's root (the same
+ * at any scroll), and which of them holds the caret (the last if the caret is in none).
+ */
+const linesOf = (page: Page, marker: string) =>
+  page.evaluate(
+    ({ root, marker }) => {
+      const r = document.querySelector(root)!;
+      const o = r.getBoundingClientRect();
+      const p = [...r.querySelectorAll('.pg-galley p')].find((e) =>
+        e.textContent!.includes(marker),
+      );
+      if (!p) return null;
+      const spans = [...p.querySelectorAll<HTMLElement>('[data-line]')];
+      const focus = document.getSelection()?.focusNode ?? null;
+      const at = spans.findIndex((s) => focus && s.contains(focus));
+      // A line as it is seen: its text without the spaces it ends in (which the element of a line
+      // in a block split between pages holds, and another line's does not), and that text's box.
+      const lines = spans.map((s) => {
+        const text = s.textContent!.trimEnd();
+        const nodes: Text[] = [];
+        const walk = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) nodes.push(n as Text);
+        const range = document.createRange();
+        if (!nodes.length) return { text, left: 0, top: 0, right: 0 };
+        range.setStart(nodes[0], 0);
+        let left = text.length;
+        for (const n of nodes) {
+          if (left <= n.data.length) {
+            range.setEnd(n, left);
+            break;
+          }
+          left -= n.data.length;
+        }
+        const b = range.getBoundingClientRect();
+        return { text, left: b.left - o.left, top: b.top - o.top, right: b.right - o.left };
+      });
+      return { lines, caret: at < 0 ? spans.length - 1 : at };
+    },
+    { root: ROOT, marker },
+  );
+
+/** Every paragraph's lines, as the text of each: what the policy decides. */
+const allLines = (page: Page) =>
+  page.evaluate(
+    (galley) =>
+      [...document.querySelectorAll(`${galley} :is(p, h2, h3, h4, li)`)].map((p) =>
+        [...p.querySelectorAll('[data-line]')].map((s) => s.textContent!.trimEnd()),
+      ),
+    GALLEY,
+  );
+
+/** How many paragraphs are broken differently, and how many lines each layout has. */
+function compare(a: string[][], b: string[][]) {
+  let differ = 0;
+  for (let i = 0; i < a.length; i++) if (a[i].join('\n') !== b[i]?.join('\n')) differ++;
+  const count = (x: string[][]) => x.reduce((n, p) => n + p.length, 0);
+  return { paragraphs: a.length, differ, linesA: count(a), linesB: count(b) };
+}
+
+const same = (a: Shown, b: Shown) =>
+  a.text === b.text &&
+  Math.abs(a.left - b.left) <= 0.5 &&
+  Math.abs(a.top - b.top) <= 0.5 &&
+  Math.abs(a.right - b.right) <= 0.5;
+
+for (const policy of ['tex', 'first-fit'] as const) {
+  test(`typing 300 characters at a paragraph's end never changes a line above the caret (${policy})`, async ({
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    const { page, email } = await person(browser, `pages-typing-${policy}`);
+    await page.goto('/sign-in');
+    await signIn(page, email);
+    await openPaper(page, `Typing ${policy}`, article(3));
+    await switchTo(page, policy);
+
+    await clickAfter(page, GALLEY, 'Quince.');
+    const typed = ` ${prose(97, 60)}`.slice(0, 300).padEnd(300, ' x');
+    expect(typed).toHaveLength(300);
+    let before = (await linesOf(page, 'Quince'))!;
+    const start = before.lines.length;
+    const moved: string[] = [];
+    let compared = 0;
+    for (let k = 0; k < typed.length; k++) {
+      await page.keyboard.type(typed[k]);
+      const now = (await linesOf(page, 'Quince'))!;
+      // The lines above the caret's line, before the key and after it.
+      const above = Math.min(before.caret, now.caret);
+      for (let i = 0; i < above; i++) {
+        compared++;
+        if (!same(before.lines[i], now.lines[i]))
+          moved.push(
+            `key ${k + 1}, line ${i + 1}: ${JSON.stringify([before.lines[i], now.lines[i]])}`,
+          );
+      }
+      before = now;
+    }
+    const typedLines = before.lines;
+    console.log(
+      `pages typing (${policy}): ${JSON.stringify({ keys: typed.length, linesBefore: start, linesAfter: typedLines.length, comparisons: compared, moved: moved.length })}`,
+    );
+    expect(moved).toEqual([]);
+    expect(typedLines.length).toBeGreaterThan(start + 2);
+    await expect(page.locator(GALLEY)).toContainText(typed.slice(-20).trim());
+
+    // The caret leaves: the paragraph is broken whole, as a fresh layout breaks the same text.
+    await clickAfter(page, GALLEY, 'Part 1');
+    // The editor hears of the click's caret from the browser a moment later; then a frame.
+    await page.waitForFunction(
+      () => !!document.getSelection()?.focusNode?.parentElement?.closest('h2'),
+    );
+    await page.evaluate(
+      () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+    );
+    const left = (await linesOf(page, 'Quince'))!.lines.map((l) => l.text);
+    await typingSaved(page);
+    await page.reload();
+    await settled(page, typed.slice(-20).trim());
+    await expect(page.locator(ROOT)).toHaveAttribute('data-breaker', policy);
+    const fresh = (await linesOf(page, 'Quince'))!.lines.map((l) => l.text);
+    expect(left).toEqual(fresh);
+    const whileTyping = typedLines.map((l) => l.text);
+    console.log(
+      `pages typing (${policy}), on leaving: ${JSON.stringify({ lines: fresh.length, changedFromTyped: fresh.filter((t, i) => t !== whileTyping[i]).length })}`,
+    );
+  });
+}
+
+test('the switch changes the policy without a reload, and back', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { page, email } = await person(browser, 'pages-switch');
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await openPaper(page, 'Pages switch', article(3));
+  const root = page.locator(ROOT);
+  // First fit until gate G1 (policy.ts says why).
+  await expect(root).toHaveAttribute('data-breaker', 'first-fit');
+  const firstFit = await allLines(page);
+  const text = await page.locator(GALLEY).textContent();
+  const url = page.url();
+
+  await page.evaluate(() => ((window as unknown as { __here: boolean }).__here = true));
+  await clickAfter(page, GALLEY, 'Quince.');
+  const t0 = Date.now();
+  await page.keyboard.press(SWITCH);
+  await expect(root).toHaveAttribute('data-breaker', 'tex');
+  const switchMs = Date.now() - t0;
+  await expect(page.getByText('Line breaking: TeX')).toBeVisible();
+  const tex = await allLines(page);
+  // Not reloaded: the page's own state is still there, and so is the address.
+  expect(await page.evaluate(() => (window as unknown as { __here?: boolean }).__here)).toBe(true);
+  expect(page.url()).toBe(url);
+  const hyphens = await page.locator(`${GALLEY} .pg-hy`).count();
+  const c = compare(firstFit, tex);
+  console.log(
+    `pages switch, first-fit against tex: ${JSON.stringify({ ...c, hyphens, switchMs })}`,
+  );
+  expect(c.differ).toBeGreaterThan(0);
+  // The text is the same, to the byte; only where its lines end is not.
+  expect(await page.locator(GALLEY).textContent()).toBe(text);
+
+  // And back: exactly the lines there were.
+  await page.keyboard.press(SWITCH);
+  await expect(root).toHaveAttribute('data-breaker', 'first-fit');
+  await expect(page.getByText('Line breaking: first fit')).toBeVisible();
+  expect(await allLines(page)).toEqual(firstFit);
+
+  // What the switch drew is what a page opened with TeX's breaker draws.
+  await page.goto(`${url}${url.includes('?') ? '&' : '?'}breaker=tex`);
+  await settled(page, 'Quince.');
+  await expect(root).toHaveAttribute('data-breaker', 'tex');
+  expect(await allLines(page)).toEqual(tex);
+  // Remembered in this browser.
+  await page.goto(url);
+  await settled(page, 'Quince.');
+  await expect(root).toHaveAttribute('data-breaker', 'tex');
+});
+
+/** Event Timing: each keydown's duration from the press to the next paint (16 ms and more). */
+async function observeKeys(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __keys: number[]; __long: number[] };
+    w.__keys = [];
+    w.__long = [];
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) if (e.name === 'keydown') w.__keys.push(e.duration);
+    }).observe({ type: 'event', durationThreshold: 16 } as PerformanceObserverInit);
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) w.__long.push(e.duration);
+    }).observe({ type: 'longtask' });
+  });
+}
+
+async function typeTimed(page: Page, n: number) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __keys: number[]; __long: number[] };
+    w.__keys.length = 0;
+    w.__long.length = 0;
+  });
+  const text = 'measured signal improves ';
+  for (let i = 0; i < n; i++) {
+    const k = text[i % text.length];
+    await page.keyboard.press(k === ' ' ? 'Space' : k);
+    await page.waitForTimeout(70);
+  }
+  await page.waitForTimeout(200);
+  const got = await page.evaluate(() => {
+    const w = window as unknown as { __keys: number[]; __long: number[] };
+    return { keys: [...w.__keys], long: [...w.__long] };
+  });
+  // A key that is not reported took under 16 ms; it is counted as 16.
+  const times = [...got.keys, ...Array(Math.max(0, n - got.keys.length)).fill(16)].sort(
+    (a, b) => a - b,
+  );
+  const at = (p: number) => times[Math.min(n - 1, Math.ceil(p * n) - 1)];
+  return {
+    keys: n,
+    medianMs: at(0.5),
+    p95Ms: at(0.95),
+    maxMs: times[n - 1],
+    over16: got.keys.filter((d) => d > 16).length,
+    longTasks: got.long.length,
+    longTaskMaxMs: Math.max(0, ...got.long),
+  };
+}
+
+test('key to painted character, typing mid-paper: within the budget with either policy', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-typing-keys');
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await openPaper(page, 'Pages typing keys', article(36));
+  await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
+  const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
+  await observeKeys(page);
+  const rows: Record<string, Awaited<ReturnType<typeof typeTimed>>> = {};
+  for (const [policy, nth] of [
+    ['first-fit', 65],
+    ['tex', 70],
+  ] as const) {
+    await switchTo(page, policy);
+    // Mid-paper: a paragraph half way down.
+    const para = page.locator(`${GALLEY} p`).nth(nth);
+    await para.scrollIntoViewIfNeeded();
+    await para.locator('[data-line]').first().click();
+    const r = await typeTimed(page, 200);
+    rows[policy] = r;
+    console.log(
+      `pages, key to painted character (${sheets} pages, ${policy}): ${JSON.stringify(r)}`,
+    );
+    await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  }
+  for (const r of Object.values(rows)) {
+    // DESIGN 5: the CI ceiling of the row (the target is one frame, 16 ms).
+    expect(r.p95Ms).toBeLessThanOrEqual(50);
+    expect(r.longTaskMaxMs).toBeLessThanOrEqual(50);
+  }
+});

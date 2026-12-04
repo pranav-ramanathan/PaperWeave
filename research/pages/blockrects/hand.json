@@ -1,0 +1,1424 @@
+{
+ "generated": "2026-12-04",
+ "method": "Each rectangle cut from the build's PDF at 144 dpi with pdftocairo and looked at by eye: does it show ink of anything but the block (another paragraph, a caption, a running head or foot, a page number)? Sample: every block of the TikZ and IEEE fixtures, and 7 to 10 blocks of each corpus paper, half of them chosen among blocks with several pieces, the text width or a kind other than figure and table. The check was done by the agent that wrote the code.",
+ "blocks": 60,
+ "rectangles": 82,
+ "showOtherInk": 0,
+ "rows": [
+  {
+   "id": "01",
+   "paper": "real-tikz",
+   "file": "main.tex",
+   "from": 450,
+   "env": "maketitle",
+   "lines": [
+    20,
+    20
+   ],
+   "rects": [
+    {
+     "page": 1,
+     "x": 133.77,
+     "y": 164.85,
+     "w": 343.71,
+     "h": 44.84
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "02",
+   "paper": "real-tikz",
+   "file": "main.tex",
+   "from": 590,
+   "env": "figure",
+   "lines": [
+    26,
+    36
+   ],
+   "rects": [
+    {
+     "page": 1,
+     "x": 133.77,
+     "y": 294.14,
+     "w": 343.71,
+     "h": 37.17
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "03",
+   "paper": "real-tikz",
+   "file": "main.tex",
+   "from": 1038,
+   "env": "figure",
+   "lines": [
+    41,
+    49
+   ],
+   "rects": [
+    {
+     "page": 1,
+     "x": 133.77,
+     "y": 411.92,
+     "w": 343.71,
+     "h": 212.96
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "04",
+   "paper": "real-tikz",
+   "file": "main.tex",
+   "from": 1458,
+   "env": "lstlisting",
+   "lines": [
+    55,
+    60
+   ],
+   "rects": [
+    {
+     "page": 2,
+     "x": 133.77,
+     "y": 177.81,
+     "w": 343.71,
+     "h": 43.84
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "05",
+   "paper": "real-tikz",
+   "file": "main.tex",
+   "from": 1621,
+   "env": "algorithm",
+   "lines": [
+    62,
+    72
+   ],
+   "rects": [
+    {
+     "page": 2,
+     "x": 133.77,
+     "y": 239.57,
+     "w": 343.71,
+     "h": 106.26
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "06",
+   "paper": "ieee-multifile",
+   "file": "main.tex",
+   "from": 492,
+   "env": "maketitle",
+   "lines": [
+    21,
+    21
+   ],
+   "rects": [
+    {
+     "page": 1,
+     "x": 48.96,
+     "y": 46.96,
+     "w": 514.07,
+     "h": 136.89
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "07",
+   "paper": "ieee-multifile",
+   "file": "main.tex",
+   "from": 1125,
+   "env": "bibliography",
+   "lines": [
+    42,
+    42
+   ],
+   "rects": [
+    {
+     "page": 1,
+     "x": 311.98,
+     "y": 534.46,
+     "w": 251.06,
+     "h": 23.18
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "08",
+   "paper": "ieee-multifile",
+   "file": "sections/results.tex",
+   "from": 216,
+   "env": "figure",
+   "lines": [
+    9,
+    14
+   ],
+   "rects": [
+    {
+     "page": 1,
+     "x": 311.98,
+     "y": 291.39,
+     "w": 251.06,
+     "h": 79.94
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "09",
+   "paper": "ieee-multifile",
+   "file": "tables/ablation.tex",
+   "from": 0,
+   "env": "table",
+   "lines": [
+    1,
+    14
+   ],
+   "rects": [
+    {
+     "page": 1,
+     "x": 311.98,
+     "y": 202.37,
+     "w": 251.06,
+     "h": 78.85
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "10",
+   "paper": "iclr-main",
+   "file": "main.tex",
+   "from": 44355,
+   "env": "thebibliography",
+   "lines": [
+    603,
+    1847
+   ],
+   "rects": [
+    {
+     "page": 10,
+     "x": 108,
+     "y": 81.86,
+     "w": 396,
+     "h": 648
+    },
+    {
+     "page": 11,
+     "x": 108,
+     "y": 81.86,
+     "w": 396,
+     "h": 648
+    },
+    {
+     "page": 12,
+     "x": 108,
+     "y": 81.86,
+     "w": 396,
+     "h": 648
+    },
+    {
+     "page": 13,
+     "x": 108,
+     "y": 81.86,
+     "w": 396,
+     "h": 648
+    },
+    {
+     "page": 14,
+     "x": 108,
+     "y": 81.86,
+     "w": 396,
+     "h": 648
+    },
+    {
+     "page": 15,
+     "x": 108,
+     "y": 81.86,
+     "w": 396,
+     "h": 648
+    },
+    {
+     "page": 16,
+     "x": 108,
+     "y": 81.86,
+     "w": 396,
+     "h": 648
+    },
+    {
+     "page": 17,
+     "x": 108,
+     "y": 81.86,
+     "w": 396,
+     "h": 648
+    },
+    {
+     "page": 18,
+     "x": 108,
+     "y": 81.86,
+     "w": 396,
+     "h": 648
+    },
+    {
+     "page": 19,
+     "x": 108,
+     "y": 81.86,
+     "w": 396,
+     "h": 648
+    },
+    {
+     "page": 20,
+     "x": 108,
+     "y": 81.86,
+     "w": 396,
+     "h": 648
+    },
+    {
+     "page": 21,
+     "x": 108,
+     "y": 81.86,
+     "w": 396,
+     "h": 648
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "11",
+   "paper": "iclr-main",
+   "file": "main.tex",
+   "from": 111052,
+   "env": "tabularx",
+   "lines": [
+    1864,
+    1878
+   ],
+   "rects": [
+    {
+     "page": 22,
+     "x": 108,
+     "y": 267.08,
+     "w": 396,
+     "h": 120.69
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "12",
+   "paper": "iclr-main",
+   "file": "main.tex",
+   "from": 152612,
+   "env": "enumerate",
+   "lines": [
+    2234,
+    2259
+   ],
+   "rects": [
+    {
+     "page": 32,
+     "x": 119.26,
+     "y": 270.39,
+     "w": 376.64,
+     "h": 152.51
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "13",
+   "paper": "iclr-main",
+   "file": "main.tex",
+   "from": 197920,
+   "env": "enumerate",
+   "lines": [
+    2547,
+    2556
+   ],
+   "rects": [
+    {
+     "page": 40,
+     "x": 119.26,
+     "y": 433.26,
+     "w": 377.72,
+     "h": 146.51
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "14",
+   "paper": "iclr-main",
+   "file": "main.tex",
+   "from": 240019,
+   "env": "tabularx",
+   "lines": [
+    2898,
+    2912
+   ],
+   "rects": [
+    {
+     "page": 49,
+     "x": 108,
+     "y": 533.85,
+     "w": 396,
+     "h": 122.06
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "15",
+   "paper": "iclr-main",
+   "file": "main.tex",
+   "from": 267419,
+   "env": "table",
+   "lines": [
+    3186,
+    3219
+   ],
+   "rects": [
+    {
+     "page": 55,
+     "x": 108,
+     "y": 260.13,
+     "w": 396,
+     "h": 175.84
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "16",
+   "paper": "iclr-main",
+   "file": "main.tex",
+   "from": 272875,
+   "env": "table",
+   "lines": [
+    3253,
+    3281
+   ],
+   "rects": [
+    {
+     "page": 56,
+     "x": 108,
+     "y": 170.79,
+     "w": 396,
+     "h": 187.44
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "17",
+   "paper": "iclr-main",
+   "file": "main.tex",
+   "from": 326834,
+   "env": "table",
+   "lines": [
+    3926,
+    3940
+   ],
+   "rects": [
+    {
+     "page": 66,
+     "x": 108,
+     "y": 315.57,
+     "w": 396,
+     "h": 123.68
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "18",
+   "paper": "iclr-main",
+   "file": "main.tex",
+   "from": 417050,
+   "env": "table",
+   "lines": [
+    5071,
+    5107
+   ],
+   "rects": [
+    {
+     "page": 83,
+     "x": 108,
+     "y": 396.38,
+     "w": 396,
+     "h": 163.57
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "19",
+   "paper": "iclr-main",
+   "file": "main.tex",
+   "from": 468628,
+   "env": "table",
+   "lines": [
+    5707,
+    5737
+   ],
+   "rects": [
+    {
+     "page": 93,
+     "x": 108,
+     "y": 268.65,
+     "w": 396,
+     "h": 170.52
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "20",
+   "paper": "amortized-evidence",
+   "file": "manuscript.tex",
+   "from": 1378,
+   "env": "maketitle",
+   "lines": [
+    46,
+    46
+   ],
+   "rects": [
+    {
+     "page": 1,
+     "x": 72,
+     "y": 105.71,
+     "w": 468,
+     "h": 107.72
+    },
+    {
+     "page": 1,
+     "x": 72,
+     "y": 697.68,
+     "w": 468,
+     "h": 10.36
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "21",
+   "paper": "amortized-evidence",
+   "file": "manuscript.tex",
+   "from": 18463,
+   "env": "enumerate",
+   "lines": [
+    136,
+    149
+   ],
+   "rects": [
+    {
+     "page": 6,
+     "x": 72,
+     "y": 191.16,
+     "w": 468,
+     "h": 273.3
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "22",
+   "paper": "amortized-evidence",
+   "file": "manuscript.tex",
+   "from": 22752,
+   "env": "enumerate",
+   "lines": [
+    167,
+    186
+   ],
+   "rects": [
+    {
+     "page": 7,
+     "x": 72,
+     "y": 315.68,
+     "w": 468,
+     "h": 285.65
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "23",
+   "paper": "amortized-evidence",
+   "file": "manuscript.tex",
+   "from": 40572,
+   "env": "table",
+   "lines": [
+    275,
+    404
+   ],
+   "rects": [
+    {
+     "page": 12,
+     "x": 72,
+     "y": 72,
+     "w": 468,
+     "h": 454.37
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "24",
+   "paper": "amortized-evidence",
+   "file": "manuscript.tex",
+   "from": 84711,
+   "env": "figure",
+   "lines": [
+    713,
+    718
+   ],
+   "rects": [
+    {
+     "page": 24,
+     "x": 72,
+     "y": 72,
+     "w": 468,
+     "h": 346.32
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "25",
+   "paper": "amortized-evidence",
+   "file": "manuscript.tex",
+   "from": 90878,
+   "env": "table",
+   "lines": [
+    742,
+    751
+   ],
+   "rects": [
+    {
+     "page": 26,
+     "x": 72,
+     "y": 72,
+     "w": 468,
+     "h": 137.48
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "26",
+   "paper": "amortized-evidence",
+   "file": "manuscript.tex",
+   "from": 175271,
+   "env": "assumption",
+   "lines": [
+    1573,
+    1579
+   ],
+   "rects": [
+    {
+     "page": 51,
+     "x": 72,
+     "y": 236.05,
+     "w": 468,
+     "h": 142.06
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "27",
+   "paper": "amortized-evidence",
+   "file": "manuscript.tex",
+   "from": 205448,
+   "env": "table",
+   "lines": [
+    1865,
+    1879
+   ],
+   "rects": [
+    {
+     "page": 60,
+     "x": 72,
+     "y": 72,
+     "w": 468,
+     "h": 154.22
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "28",
+   "paper": "amortized-evidence",
+   "file": "manuscript.tex",
+   "from": 218700,
+   "env": "bibliography",
+   "lines": [
+    1958,
+    1958
+   ],
+   "rects": [
+    {
+     "page": 63,
+     "x": 72,
+     "y": 575.95,
+     "w": 468,
+     "h": 132.09
+    },
+    {
+     "page": 64,
+     "x": 72,
+     "y": 72,
+     "w": 468,
+     "h": 636.04
+    },
+    {
+     "page": 65,
+     "x": 72,
+     "y": 72,
+     "w": 468,
+     "h": 636.04
+    },
+    {
+     "page": 66,
+     "x": 72,
+     "y": 72,
+     "w": 468,
+     "h": 636.04
+    },
+    {
+     "page": 67,
+     "x": 72,
+     "y": 72,
+     "w": 468,
+     "h": 636.04
+    },
+    {
+     "page": 68,
+     "x": 72,
+     "y": 72,
+     "w": 468,
+     "h": 636.04
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "29",
+   "paper": "copied-perturbed",
+   "file": "sections/6_results.tex",
+   "from": 9051,
+   "env": "figure*",
+   "lines": [
+    62,
+    68
+   ],
+   "rects": [
+    {
+     "page": 9,
+     "x": 53.8,
+     "y": 83.69,
+     "w": 504.4,
+     "h": 212.35
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "30",
+   "paper": "copied-perturbed",
+   "file": "tables/t_shadow.tex",
+   "from": 0,
+   "env": "table",
+   "lines": [
+    1,
+    19
+   ],
+   "rects": [
+    {
+     "page": 9,
+     "x": 53.8,
+     "y": 310.98,
+     "w": 240.25,
+     "h": 115.18
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "31",
+   "paper": "copied-perturbed",
+   "file": "tables/t_ablation.tex",
+   "from": 0,
+   "env": "table",
+   "lines": [
+    1,
+    19
+   ],
+   "rects": [
+    {
+     "page": 9,
+     "x": 317.96,
+     "y": 310.98,
+     "w": 240.25,
+     "h": 107.68
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "32",
+   "paper": "copied-perturbed",
+   "file": "tables/t_defense.tex",
+   "from": 0,
+   "env": "table",
+   "lines": [
+    1,
+    25
+   ],
+   "rects": [
+    {
+     "page": 11,
+     "x": 53.8,
+     "y": 83.69,
+     "w": 240.25,
+     "h": 192.24
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "33",
+   "paper": "copied-perturbed",
+   "file": "sections/z_mandatory.tex",
+   "from": 1424,
+   "env": "ai",
+   "lines": [
+    10,
+    12
+   ],
+   "rects": [
+    {
+     "page": 13,
+     "x": 53.8,
+     "y": 410.8,
+     "w": 240.25,
+     "h": 7.41
+    }
+   ],
+   "verdict": "own ink only",
+   "note": "Smaller than the block: only its heading. The comment package writes the body to comment.cut and reads it back, and lines of that file are no block's."
+  },
+  {
+   "id": "34",
+   "paper": "copied-perturbed",
+   "file": "sections/appendix_stringlra.tex",
+   "from": 8198,
+   "env": "table",
+   "lines": [
+    163,
+    185
+   ],
+   "rects": [
+    {
+     "page": 15,
+     "x": 317.96,
+     "y": 83.69,
+     "w": 240.25,
+     "h": 109.43
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "35",
+   "paper": "copied-perturbed",
+   "file": "sections/appendix_setup.tex",
+   "from": 2342,
+   "env": "lstlisting",
+   "lines": [
+    62,
+    92
+   ],
+   "rects": [
+    {
+     "page": 17,
+     "x": 53.8,
+     "y": 330.59,
+     "w": 240.25,
+     "h": 280.37
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "36",
+   "paper": "copied-perturbed",
+   "file": "sections/appendix_scale_auc.tex",
+   "from": 1339,
+   "env": "figure*",
+   "lines": [
+    13,
+    19
+   ],
+   "rects": [
+    {
+     "page": 25,
+     "x": 53.8,
+     "y": 83.69,
+     "w": 504.4,
+     "h": 243.48
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "37",
+   "paper": "copied-perturbed",
+   "file": "tables/t_app-posthoc.tex",
+   "from": 0,
+   "env": "table*",
+   "lines": [
+    1,
+    35
+   ],
+   "rects": [
+    {
+     "page": 27,
+     "x": 53.8,
+     "y": 83.69,
+     "w": 504.4,
+     "h": 197.34
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "38",
+   "paper": "lind-jepa",
+   "file": "arxiv.tex",
+   "from": 7353,
+   "env": "itemize",
+   "lines": [
+    110,
+    123
+   ],
+   "rects": [
+    {
+     "page": 2,
+     "x": 58.5,
+     "y": 122.99,
+     "w": 236.25,
+     "h": 140.46
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "39",
+   "paper": "lind-jepa",
+   "file": "arxiv.tex",
+   "from": 10771,
+   "env": "figure*",
+   "lines": [
+    145,
+    159
+   ],
+   "rects": [
+    {
+     "page": 3,
+     "x": 58.5,
+     "y": 72,
+     "w": 495,
+     "h": 232.31
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "40",
+   "paper": "lind-jepa",
+   "file": "arxiv.tex",
+   "from": 68341,
+   "env": "table",
+   "lines": [
+    955,
+    984
+   ],
+   "rects": [
+    {
+     "page": 6,
+     "x": 317.25,
+     "y": 323.54,
+     "w": 236.25,
+     "h": 90.87
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "41",
+   "paper": "lind-jepa",
+   "file": "arxiv.tex",
+   "from": 73843,
+   "env": "figure",
+   "lines": [
+    1071,
+    1078
+   ],
+   "rects": [
+    {
+     "page": 7,
+     "x": 317.25,
+     "y": 72,
+     "w": 236.25,
+     "h": 211.15
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "42",
+   "paper": "lind-jepa",
+   "file": "arxiv.tex",
+   "from": 103673,
+   "env": "figure*",
+   "lines": [
+    1623,
+    1633
+   ],
+   "rects": [
+    {
+     "page": 13,
+     "x": 58.5,
+     "y": 72,
+     "w": 495,
+     "h": 203.72
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "43",
+   "paper": "lind-jepa",
+   "file": "arxiv.tex",
+   "from": 106991,
+   "env": "table",
+   "lines": [
+    1666,
+    1699
+   ],
+   "rects": [
+    {
+     "page": 13,
+     "x": 317.25,
+     "y": 295.64,
+     "w": 236.25,
+     "h": 218.5
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "44",
+   "paper": "lind-jepa",
+   "file": "arxiv.tex",
+   "from": 108528,
+   "env": "figure*",
+   "lines": [
+    1701,
+    1706
+   ],
+   "rects": [
+    {
+     "page": 14,
+     "x": 58.5,
+     "y": 72,
+     "w": 495,
+     "h": 284.6
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "45",
+   "paper": "lind-jepa",
+   "file": "arxiv.tex",
+   "from": 118263,
+   "env": "figure",
+   "lines": [
+    1852,
+    1861
+   ],
+   "rects": [
+    {
+     "page": 16,
+     "x": 58.5,
+     "y": 196.25,
+     "w": 236.25,
+     "h": 173.68
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "46",
+   "paper": "dawn-thermal",
+   "file": "main.tex",
+   "from": 1850,
+   "env": "maketitle",
+   "lines": [
+    47,
+    47
+   ],
+   "rects": [
+    {
+     "page": 1,
+     "x": 58.5,
+     "y": 72,
+     "w": 495,
+     "h": 185.8
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "47",
+   "paper": "dawn-thermal",
+   "file": "main.tex",
+   "from": 3491,
+   "env": "figure",
+   "lines": [
+    67,
+    80
+   ],
+   "rects": [
+    {
+     "page": 1,
+     "x": 317.25,
+     "y": 266.77,
+     "w": 236.25,
+     "h": 257.89
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "48",
+   "paper": "dawn-thermal",
+   "file": "main.tex",
+   "from": 25988,
+   "env": "table",
+   "lines": [
+    365,
+    391
+   ],
+   "rects": [
+    {
+     "page": 5,
+     "x": 317.25,
+     "y": 72,
+     "w": 236.25,
+     "h": 212.17
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "49",
+   "paper": "dawn-thermal",
+   "file": "main.tex",
+   "from": 35002,
+   "env": "figure*",
+   "lines": [
+    508,
+    516
+   ],
+   "rects": [
+    {
+     "page": 7,
+     "x": 58.5,
+     "y": 420.88,
+     "w": 495,
+     "h": 203.36
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "50",
+   "paper": "dawn-thermal",
+   "file": "main.tex",
+   "from": 39685,
+   "env": "figure*",
+   "lines": [
+    571,
+    580
+   ],
+   "rects": [
+    {
+     "page": 9,
+     "x": 58.5,
+     "y": 278.44,
+     "w": 495,
+     "h": 179.41
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "51",
+   "paper": "dawn-thermal",
+   "file": "main.tex",
+   "from": 43860,
+   "env": "figure*",
+   "lines": [
+    626,
+    636
+   ],
+   "rects": [
+    {
+     "page": 10,
+     "x": 58.5,
+     "y": 72,
+     "w": 495,
+     "h": 222.38
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "52",
+   "paper": "dawn-thermal",
+   "file": "main.tex",
+   "from": 48009,
+   "env": "figure",
+   "lines": [
+    684,
+    692
+   ],
+   "rects": [
+    {
+     "page": 11,
+     "x": 58.5,
+     "y": 72,
+     "w": 236.25,
+     "h": 232.74
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "53",
+   "paper": "dawn-thermal",
+   "file": "main.tex",
+   "from": 56539,
+   "env": "table",
+   "lines": [
+    816,
+    833
+   ],
+   "rects": [
+    {
+     "page": 12,
+     "x": 317.25,
+     "y": 272.79,
+     "w": 236.25,
+     "h": 97.77
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "54",
+   "paper": "adenkf",
+   "file": "main.tex",
+   "from": 1658,
+   "env": "maketitle",
+   "lines": [
+    66,
+    66
+   ],
+   "rects": [
+    {
+     "page": 1,
+     "x": 72,
+     "y": 111.57,
+     "w": 442.87,
+     "h": 44.59
+    },
+    {
+     "page": 1,
+     "x": 72,
+     "y": 648.86,
+     "w": 442.87,
+     "h": 40.08
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "55",
+   "paper": "adenkf",
+   "file": "main.tex",
+   "from": 27367,
+   "env": "algorithm",
+   "lines": [
+    249,
+    270
+   ],
+   "rects": [
+    {
+     "page": 7,
+     "x": 72,
+     "y": 260.55,
+     "w": 442.87,
+     "h": 222.23
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "56",
+   "paper": "adenkf",
+   "file": "main.tex",
+   "from": 60328,
+   "env": "figure",
+   "lines": [
+    602,
+    617
+   ],
+   "rects": [
+    {
+     "page": 15,
+     "x": 72,
+     "y": 366.28,
+     "w": 442.87,
+     "h": 215.81
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "57",
+   "paper": "adenkf",
+   "file": "main.tex",
+   "from": 60941,
+   "env": "table",
+   "lines": [
+    619,
+    631
+   ],
+   "rects": [
+    {
+     "page": 16,
+     "x": 72,
+     "y": 96.36,
+     "w": 442.87,
+     "h": 103.41
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "58",
+   "paper": "adenkf",
+   "file": "main.tex",
+   "from": 87185,
+   "env": "algorithm",
+   "lines": [
+    911,
+    930
+   ],
+   "rects": [
+    {
+     "page": 23,
+     "x": 72,
+     "y": 96.36,
+     "w": 442.87,
+     "h": 258.45
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "59",
+   "paper": "adenkf",
+   "file": "main.tex",
+   "from": 129796,
+   "env": "figure",
+   "lines": [
+    1477,
+    1492
+   ],
+   "rects": [
+    {
+     "page": 36,
+     "x": 72,
+     "y": 342.48,
+     "w": 442.87,
+     "h": 202.03
+    }
+   ],
+   "verdict": "own ink only"
+  },
+  {
+   "id": "60",
+   "paper": "adenkf",
+   "file": "main.tex",
+   "from": 131029,
+   "env": "bibliography",
+   "lines": [
+    1499,
+    1499
+   ],
+   "rects": [
+    {
+     "page": 35,
+     "x": 72,
+     "y": 584.24,
+     "w": 442.87,
+     "h": 104.7
+    },
+    {
+     "page": 36,
+     "x": 72,
+     "y": 572.63,
+     "w": 442.87,
+     "h": 116.31
+    },
+    {
+     "page": 37,
+     "x": 72,
+     "y": 96.36,
+     "w": 442.87,
+     "h": 592.58
+    },
+    {
+     "page": 38,
+     "x": 72,
+     "y": 96.36,
+     "w": 442.87,
+     "h": 592.58
+    },
+    {
+     "page": 39,
+     "x": 72,
+     "y": 96.36,
+     "w": 442.87,
+     "h": 592.58
+    }
+   ],
+   "verdict": "own ink only"
+  }
+ ]
+}

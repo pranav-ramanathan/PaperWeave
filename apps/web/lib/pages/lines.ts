@@ -13,10 +13,25 @@
 // - where the next line is in another slice, the end is a block (`pg-jump`) whose margin moves
 //   the flow to that slice's head (slices.ts says by how much).
 //
-// The breaker here is first-fit, as a browser breaks. The TeX breaker and the policy switch are
-// P17b's (`policy.ts`); this file keeps the shape of a line they will fill in.
+// Two ways to choose the line ends (decision D1, both until gate G1; which one is on is
+// `policy.ts`'s): `first-fit`, as a browser breaks (`breakLines`), and `tex`, TeX's own total fit
+// with its hyphenation (`packages/layout`'s breaker, read through `texLines` here). `breakText`
+// takes either, and keeps the lines it is told to keep (the lines above the caret while a block is
+// typed in, DESIGN 4.2): only the rest is broken again.
+import {
+  breakParagraph,
+  breaksAtOffsets,
+  type FontRef,
+  type Item,
+  type MetricsProvider,
+  paragraphItems,
+  type TextRun,
+  type WordInput,
+} from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Decoration } from '@tiptap/pm/view';
+// Not in the package's index; the same module the layout worker's cache loads.
+import { hyphenateEnglish } from '../../../../packages/layout/src/hyphenate.ts';
 
 /** One line of a text block, as offsets into its content. */
 export type Line = {
@@ -47,8 +62,11 @@ export type Para = { text: string; runs: Run[] };
 /** What an inline atom is in `Para.text`: one place, as in the document. */
 export const ATOM = '￼';
 
+/** The tie (`~`) as the projection writes it: a space no line may end at. */
+const TIE = '\u00a0';
+
 /** Characters that `word-spacing` widens: the spaces a line may break at and the tie (`~`). */
-const isGap = (c: string) => c === ' ' || c === ' ';
+const isGap = (c: string) => c === ' ' || c === TIE;
 
 /**
  * Read a text block's inline content: its text, and the font of every stretch of it. `fontOf`
@@ -101,6 +119,74 @@ export type Setting = {
 /** Room left at a justified line's end, so that rounding in the browser never wraps it. */
 const SLACK = 0.02;
 
+/** How a block's lines are chosen: as a browser would, or as TeX does (decision D1). */
+export type BreakPolicy = 'first-fit' | 'tex';
+
+/** A line to keep as it was: one `breakText` made for the same setting, its text unchanged since.
+ * Where it still starts and ends where it did, it is kept as the very object, not set again. */
+export type Kept = Line;
+
+export type BreakOptions = {
+  /** Default `first-fit`. */
+  policy?: BreakPolicy;
+  /**
+   * Lines to keep at the block's start, in order: the lines above the caret while the block is
+   * typed in (DESIGN 4.2), whose text has not changed. Each is kept while it still ends where it
+   * can end in the same way (after spaces, or inside a word with a hyphen); the first that does
+   * not, and every line after it, is broken again.
+   */
+  frozen?: readonly Kept[];
+};
+
+/** A text block's lines, and how many of them were kept frozen. */
+export type Broken = { lines: Line[]; frozen: number };
+
+/**
+ * Break a text block into lines by the policy given, keeping the frozen lines asked for. The last
+ * line is not stretched, a line always ends after all the spaces at a break, and an empty block
+ * has one empty line, by either policy.
+ */
+export function breakText(
+  para: Para,
+  set: Setting,
+  measure: Measure,
+  opts: BreakOptions = {},
+): Broken {
+  if (opts.policy === 'tex' && /[^ \u00a0]/.test(para.text))
+    return texLines(para, set, measure, opts.frozen ?? []);
+  // First fit never breaks inside a word or at a tie: a kept line must end after spaces.
+  const kept: Line[] = [];
+  let from = 0;
+  for (const k of opts.frozen ?? []) {
+    const end = keptEnd(para.text, from, k);
+    if (!end || end.hyphen) break;
+    if (k.from === from && k.trail === end.trail) kept.push(k);
+    else {
+      const avail = set.width - (kept.length ? 0 : set.indent);
+      const natural = widthOf(para, from, end.to - end.trail, measure);
+      kept.push(finish(para.text, from, end.to, end.trail, false, natural, avail, set.justify));
+    }
+    from = end.to;
+  }
+  return { lines: firstFit(para, set, measure, kept), frozen: kept.length };
+}
+
+/**
+ * Where a kept line ends in the text as it is now, or null if it can no longer end there in the
+ * way it did: the next line must start with something, and a line that ended after spaces must
+ * still, one that ended inside a word (a hyphen, or after a dash) must still be inside one.
+ */
+function keptEnd(text: string, from: number, k: Kept) {
+  const { to } = k;
+  if (to <= from || to >= text.length || text[to] === ' ') return null;
+  let trail = 0;
+  while (to - trail > from && text[to - trail - 1] === ' ') trail++;
+  if (trail === to - from) return null;
+  if (k.trail > 0 !== trail > 0 || (k.hyphen && trail > 0)) return null;
+  if (trail === 0 && (text[to - 1] === TIE || text[to] === TIE)) return null;
+  return { to, trail, hyphen: k.hyphen };
+}
+
 /**
  * Break a text block into lines by first fit: each line takes as many words as fit. The last line
  * is not stretched. A line always ends after all the spaces at a break, so no line but the first
@@ -108,11 +194,15 @@ const SLACK = 0.02;
  * empty line.
  */
 export function breakLines(para: Para, set: Setting, measure: Measure): Line[] {
+  return firstFit(para, set, measure, []);
+}
+
+/** First fit, after the lines already set (`lines`, which it adds to). */
+function firstFit(para: Para, set: Setting, measure: Measure, lines: Line[]): Line[] {
   const { text } = para;
   const n = text.length;
-  const lines: Line[] = [];
-  let from = 0;
-  let avail = set.width - set.indent;
+  let from = lines.length ? lines[lines.length - 1].to : 0;
+  let avail = set.width - (lines.length ? 0 : set.indent);
   let x = 0; // the natural width of what the line holds so far, without its spaces at the end
   const end = (to: number, trail: number, natural: number, last: boolean) => {
     lines.push(finish(text, from, to, trail, false, natural, avail, set.justify && !last));
@@ -120,7 +210,7 @@ export function breakLines(para: Para, set: Setting, measure: Measure): Line[] {
     avail = set.width;
     x = 0;
   };
-  let i = 0;
+  let i = from;
   while (i < n) {
     let j = i;
     while (j < n && text[j] === ' ') j++;
@@ -141,7 +231,153 @@ export function breakLines(para: Para, set: Setting, measure: Measure): Line[] {
   return lines;
 }
 
-/** A line, its word spaces counted and its stretch worked out. */
+// ---------------------------------------------------------------- The `tex` policy
+
+/** CSS pixels to TeX points: the breaker works in TeX's units, so its tolerances are TeX's. */
+const PT = (72 / 96) * (72.27 / 72);
+
+/** The font name an inline atom's run is given: its width is the run's `size`, in pixels. */
+const ATOM_FONT = '\u0000atom';
+
+/**
+ * The page's fonts as the breaker reads them: widths from the canvas that measures what the page
+ * draws (`measure`), and a space's glue as XeTeX gives a font it loads by name (stretch a half,
+ * shrink and extra a third of the space), which is also TeX's ratio in Computer Modern.
+ */
+function metricsOf(measure: Measure, body: FontKey): MetricsProvider {
+  const space = (font: FontKey) => {
+    const width = measure(' ', font) * PT;
+    return { width, stretch: width / 2, shrink: width / 3, extra: width / 3 };
+  };
+  return {
+    has: () => true,
+    width(text, font) {
+      if (font.name !== ATOM_FONT) return measure(text, font.name) * PT;
+      let atoms = 0;
+      for (const c of text) if (c === ATOM) atoms++;
+      return atoms * font.size * PT;
+    },
+    space: (font) => space(font.name === ATOM_FONT ? body : font.name),
+  };
+}
+
+const fontRef = (run: Run): FontRef =>
+  run.atom === undefined ? { name: run.font, size: 1 } : { name: ATOM_FONT, size: run.atom };
+
+/** The block's words, as the breaker's items are made from: text between spaces and ties. */
+function wordsOf(para: Para): WordInput[] {
+  const { text, runs } = para;
+  const n = text.length;
+  const words: WordInput[] = [];
+  let r = 0;
+  let i = 0;
+  while (i < n) {
+    while (i < n && isGap(text[i])) i++;
+    if (i >= n) break;
+    let j = i;
+    while (j < n && !isGap(text[j])) j++;
+    const parts: TextRun[] = [];
+    while (r < runs.length && runs[r].to <= i) r++;
+    for (let k = r; k < runs.length && runs[k].from < j; k++) {
+      const run = runs[k];
+      parts.push({
+        text: text.slice(Math.max(i, run.from), Math.min(j, run.to)),
+        font: fontRef(run),
+      });
+    }
+    let g = j;
+    let tie = false;
+    while (g < n && isGap(text[g])) if (text[g++] === TIE) tie = true;
+    words.push({ runs: parts, from: i, to: j, ...(tie && g < n ? { tie } : {}) });
+    i = g;
+  }
+  return words;
+}
+
+/** The text font most of a block is in: the space between words in two fonts is its. */
+function bodyOf(para: Para): FontKey {
+  const count = new Map<FontKey, number>();
+  let best = '';
+  let most = -1;
+  for (const r of para.runs) {
+    if (r.atom !== undefined) continue;
+    const c = (count.get(r.font) ?? 0) + r.to - r.from;
+    count.set(r.font, c);
+    if (c > most) [best, most] = [r.font, c];
+  }
+  return best;
+}
+
+/** Where the line after a break at item `end` starts in the text: its first box's offset. */
+function nextFrom(items: readonly Item[], end: number, n: number): number {
+  for (let i = end + 1; i < items.length; i++) {
+    const it = items[i];
+    if (it.kind === 'box' && it.from !== undefined) return it.from;
+  }
+  return n;
+}
+
+/**
+ * Break a text block by TeX's total fit (`packages/layout`'s breaker, TeX's parameters as LaTeX
+ * leaves them, TeX's English hyphenation), keeping the frozen lines that still end where they did.
+ * The breaker chooses the line ends with TeX's widths and glue; each line is then drawn with one
+ * word spacing that makes what the browser draws fill it, as for first fit, which may be negative
+ * (TeX shrinks a line's spaces as well as stretching them, the last line's too).
+ */
+function texLines(para: Para, set: Setting, measure: Measure, frozen: readonly Kept[]): Broken {
+  const { text } = para;
+  const n = text.length;
+  const body = bodyOf(para);
+  const items = paragraphItems(wordsOf(para), {
+    metrics: metricsOf(measure, body),
+    indent: set.indent * PT,
+    hyphenate: hyphenateEnglish,
+    body: { name: body, size: 1 },
+  });
+  // The frozen lines that can still end as they did, as the breaks that end them.
+  const ends: number[] = [];
+  let at = 0;
+  for (const k of frozen) {
+    const end = keptEnd(text, at, k);
+    if (!end) break;
+    ends.push(end.to - end.trail);
+    at = end.to;
+  }
+  const breaks = ends.length ? breaksAtOffsets(items, ends) : [];
+  const result = breakParagraph(items, set.width * PT, { policy: 'tex', frozen: breaks });
+  // TeX's shrink is a third of a space; a line overfull beyond that stands out, as TeX's does.
+  const least = -measure(' ', body) / 2;
+  const lines: Line[] = [];
+  let from = 0;
+  result.lines.forEach((l, li) => {
+    const last = li === result.lines.length - 1;
+    const to = last ? n : nextFrom(items, l.end, n);
+    const trail = last || l.hyphen ? 0 : Math.max(0, to - (l.to ?? to));
+    // A frozen line that is where it was: the same line, its text unchanged.
+    const was = li < result.frozen ? frozen[li] : undefined;
+    if (
+      was &&
+      was.from === from &&
+      was.to === to &&
+      was.trail === trail &&
+      was.hyphen === l.hyphen
+    ) {
+      lines.push(was);
+      from = to;
+      return;
+    }
+    const natural =
+      widthOf(para, from, to - trail, measure) + (l.hyphen ? measure('-', fontAt(para, to)) : 0);
+    const avail = set.width - (li === 0 ? set.indent : 0);
+    // TeX shrinks any line that needs it, the last one and an unjustified one too.
+    const fit = (set.justify && !last) || natural > avail - SLACK;
+    lines.push(finish(text, from, to, trail, l.hyphen, natural, avail, fit, least));
+    from = to;
+  });
+  return { lines, frozen: result.frozen };
+}
+
+/** A line, its word spaces counted and its stretch worked out (never below `least`). */
 function finish(
   text: string,
   from: number,
@@ -151,10 +387,11 @@ function finish(
   natural: number,
   avail: number,
   stretch: boolean,
+  least = 0,
 ): Line {
   let gaps = 0;
   for (let c = from; c < to - trail; c++) if (isGap(text[c])) gaps++;
-  const space = stretch && gaps ? Math.max(0, (avail - natural - SLACK) / gaps) : 0;
+  const space = stretch && gaps ? Math.max(least, (avail - natural - SLACK) / gaps) : 0;
   return { from, to, trail, hyphen, space, natural };
 }
 
@@ -233,7 +470,7 @@ export function lineDecorations(pos: number, lines: readonly Line[], s: LineSett
           }),
         );
     }
-    const style = line.space > 0 ? { style: `word-spacing:${line.space.toFixed(3)}px` } : {};
+    const style = line.space !== 0 ? { style: `word-spacing:${line.space.toFixed(3)}px` } : {};
     // In a split block, one element for the whole line, the spaces it ends in too: it is set in
     // to its column once. Elsewhere the spaces after a line are outside it, where it may wrap.
     const to = s.split || !s.soft ? line.to : line.to - line.trail;
