@@ -24,6 +24,14 @@ import type { Unsaved } from '../../../../../lib/unsaved';
 const KIND = { spelling: 'Spelling', grammar: 'Grammar', style: 'Style' } as const;
 
 /**
+ * How many findings' cards are added to the list in one go. A long paper has hundreds; drawn all
+ * at once, as a check's answer came in, they were one commit of 50 to 100 ms on CI, and the answer
+ * comes whenever it comes, often while the person types (in Pages, with the drawer shut). They are
+ * added this many a frame instead, until all are there.
+ */
+const CARDS_A_FRAME = 25;
+
+/**
  * Spelling and grammar in a file's prose. Checked when the file opens and again each time what
  * was typed has been saved and left alone for a moment.
  */
@@ -170,6 +178,18 @@ export default function Language(props: {
   };
 
   useReviewCount('language', findings ? findings.length : null);
+  const all = lines(findings ?? []);
+  // The cards drawn so far (CARDS_A_FRAME): the rest a slice a frame, the one asked for at once.
+  const [drawn, setDrawn] = useState(CARDS_A_FRAME);
+  const wanted = focused ? all.findIndex((line) => line.key === focused) + 1 : 0;
+  const upTo = Math.max(drawn, wanted);
+  useEffect(() => {
+    if (upTo >= all.length) return;
+    const frame = requestAnimationFrame(() =>
+      startTransition(() => setDrawn(upTo + CARDS_A_FRAME)),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [upTo, all.length]);
   return (
     <section
       ref={section}
@@ -187,7 +207,7 @@ export default function Language(props: {
       </p>
       {findings && findings.length === 0 && <p>Nothing found in this file.</p>}
       <ul>
-        {lines(findings ?? []).map((line) => {
+        {all.slice(0, upTo).map((line) => {
           // A misspelt word is one line for all its places; the buttons act on the one it is at.
           const at = placeOf(line, standing[line.key]);
           const f = line.places[at];

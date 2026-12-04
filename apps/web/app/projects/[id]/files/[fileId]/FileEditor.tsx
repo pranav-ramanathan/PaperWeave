@@ -7,6 +7,8 @@ import {
   findPrevious,
   openSearchPanel,
   search,
+  SearchQuery,
+  setSearchQuery,
 } from '@codemirror/search';
 import { Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state';
 import {
@@ -87,6 +89,7 @@ import { createVisual, type Visual, VISUAL_SHORTCUTS } from '../../../../../lib/
 import type { LanguageFinding, Proposal, RestoreNote, Thread } from '@paperweave/server';
 import { ReviewPanel } from '../../../../../components/review-card';
 import Language from './Language';
+import { type NoteStore, noteStore } from '../../../../../lib/note';
 import Proposals from './Proposals';
 import {
   Bold,
@@ -446,7 +449,9 @@ export default function FileEditor(props: {
   const visualHost = useRef<HTMLDivElement>(null);
   const live = useRef<{ view: EditorView; visual: Visual | null; undo: Y.UndoManager }>(null);
   const [mode, setMode] = useState<Mode>(props.visual && !sourceOnly ? 'visual' : 'source');
-  const [note, setNote] = useState('');
+  // The toolbar's line of news: a store drawn by `Note` alone (lib/note.ts says why).
+  const [notes] = useState(noteStore);
+  const setNote = notes.set;
   /**
    * The source view's edits, set once the editors exist. `fix` holds on to the selection (or a
    * place) as it is now, and returns how to put LaTeX there later, wherever the text has moved it
@@ -1261,7 +1266,28 @@ export default function FileEditor(props: {
           writable.of(lock(true)),
           // Find and replace, drawn at the foot of the editor. Only these four keys, not the whole
           // searchKeymap, which also takes Ctrl+D, Ctrl+Alt+G and Ctrl+Shift+L.
-          search(),
+          search({ literal: true }),
+          // The panel builds its query without `literal`, so in plain mode CodeMirror reads `\n`,
+          // `\r` and `\t` as escapes: `\ref{` finds nothing and a replacement holding `\ref` writes
+          // a line break. Each plain query the panel sets is followed by the same one, literal.
+          EditorState.transactionExtender.of((tr) => {
+            for (const e of tr.effects) {
+              if (!e.is(setSearchQuery) || e.value.literal || e.value.regexp) continue;
+              const q = e.value;
+              return {
+                effects: setSearchQuery.of(
+                  new SearchQuery({
+                    search: q.search,
+                    replace: q.replace,
+                    caseSensitive: q.caseSensitive,
+                    wholeWord: q.wholeWord,
+                    literal: true,
+                  }),
+                ),
+              };
+            }
+            return null;
+          }),
           EditorState.phrases.of({
             Find: 'Find',
             Replace: 'Replace',
@@ -1342,6 +1368,20 @@ export default function FileEditor(props: {
         ],
       }),
     });
+    // The editor places a click, and Home or End, by the heights it last measured its lines at.
+    // It measures again on a resize only if its own last redraw was more than 75 ms before (and
+    // then 50 ms later). Shown from Pages it is drawn at the full width, and the PDF pane comes
+    // back a frame later: that narrowing was dropped, and until something else made it measure,
+    // a click or Home went by the heights of the full width, to a line further down (the heading
+    // of pages-headings:133 went in 11 lines below the line clicked). A new width is measured now:
+    // the next press reads the heights its lines have at that width.
+    let width = -1;
+    const resized = new ResizeObserver(([seen]) => {
+      if (!seen || seen.contentRect.width === width) return;
+      width = seen.contentRect.width;
+      view.requestMeasure();
+    });
+    resized.observe(view.scrollDOM);
 
     // A structural edit is checked and made by the server, against the text everyone shares.
     // It is asked for over the live connection, and the answer carries the edit.
@@ -1717,13 +1757,21 @@ export default function FileEditor(props: {
         );
       return { from: place(from, 0), to: place(to, -1), words: text.toString().slice(from, to) };
     };
-    const whereIs = (encoded: string) =>
-      Y.createAbsolutePositionFromRelativePosition(
-        Y.decodeRelativePosition(fromBase64(encoded)),
-        doc,
-      )?.index ?? -1;
+    // The stretches' places, decoded once: the checker's findings on a long paper are hundreds,
+    // and decoding them all again was most of marking them. Only those of the stretches marked
+    // last are kept (`markThreads`).
+    let decoded = new Map<string, Y.RelativePosition>();
+    const whereIs = (encoded: string, keep?: Map<string, Y.RelativePosition>) => {
+      let at = decoded.get(encoded);
+      if (!at) at = Y.decodeRelativePosition(fromBase64(encoded));
+      keep?.set(encoded, at);
+      return Y.createAbsolutePositionFromRelativePosition(at, doc)?.index ?? -1;
+    };
     let reviewCount = -1;
+    // Whether the text has changed since the stretches were last marked (`remark`).
+    let unmarked = false;
     markThreads.current = () => {
+      unmarked = false;
       // Each with the id the review drawer knows it by: a click on its mark opens it there.
       const open = [
         ...threadsNow.current.map((t) => ({ ...t, kind: 'thread' as const, mark: String(t.id) })),
@@ -1739,12 +1787,14 @@ export default function FileEditor(props: {
           mark: String(f.from),
         })),
       ];
+      const keep = new Map<string, Y.RelativePosition>();
       const ranges = open.flatMap((x) => {
-        const [from, to] = [whereIs(x.from), whereIs(x.to)];
+        const [from, to] = [whereIs(x.from, keep), whereIs(x.to, keep)];
         return x.status === 'open' && from >= 0 && to > from
           ? [{ from, to, kind: x.kind, id: x.mark }]
           : [];
       });
+      decoded = keep;
       const count = [...threadsNow.current, ...proposalsNow.current].filter(
         (x) => x.status === 'open',
       ).length;
@@ -1769,9 +1819,22 @@ export default function FileEditor(props: {
       }).catch(() => 'conflict' as const);
       return done !== 'conflict';
     };
-    // The stretches move as the text does. Marked again once every view has caught up with it.
-    const remark = () => queueMicrotask(() => markThreads.current());
+    // The stretches move as the text does. Marked again once every view has caught up with it;
+    // but only in an editor that is shown. In Pages both are hidden (the source parked, the visual
+    // editor behind the page), so the marks were placed nowhere, and placing them took 5 ms of a
+    // key on a long paper with the checker's findings. They are marked when either is shown again:
+    // the source by `parkSource`, the visual editor here.
+    const marksShown = () => !parked || (!!visual && !visualHost.current?.hidden);
+    const remark = () => {
+      if (!marksShown()) unmarked = true;
+      else queueMicrotask(() => markThreads.current());
+    };
     text.observe(remark);
+    const visualShown = new MutationObserver(() => {
+      if (unmarked && marksShown()) markThreads.current();
+    });
+    if (visualHost.current)
+      visualShown.observe(visualHost.current, { attributes: true, attributeFilter: ['hidden'] });
     showStretch.current = (a, b) => {
       const [from, to] = [whereIs(a), whereIs(b)];
       if (from < 0 || to < from) return false;
@@ -1953,6 +2016,7 @@ export default function FileEditor(props: {
       mayLeave.current = () => true;
       // A stretch still waiting to be marked has no view to be marked in.
       markThreads.current = () => {};
+      visualShown.disconnect();
       for (const t of pending) {
         clearTimeout(t);
         clearInterval(t);
@@ -1968,6 +2032,7 @@ export default function FileEditor(props: {
       saving.destroy();
       visual?.destroy();
       parkSource.current = () => {};
+      resized.disconnect();
       view.destroy();
       undo.destroy();
       provider.destroy();
@@ -2308,9 +2373,7 @@ export default function FileEditor(props: {
               shortcut={KEYS.showInPdf}
             />
           </span>
-          <span className="note" aria-live="polite">
-            {note}
-          </span>
+          <Note store={notes} />
         </Toolbar>
       )}
       {findOpen && mode === 'visual' && visualFind.current && (
@@ -2427,6 +2490,17 @@ export default function FileEditor(props: {
  * as it is now: drawn in the task that changed it, so that it never says "All edits saved." over
  * an edit the server does not have, nor "not saved" of one it has (lib/unsaved.ts).
  */
+/** The toolbar's line of news (lib/note.ts), drawn again alone when it changes. */
+function Note({ store }: { store: NoteStore }) {
+  const note = useSyncExternalStore(store.subscribe, store.get, noNote);
+  return (
+    <span className="note" aria-live="polite">
+      {note}
+    </span>
+  );
+}
+const noNote = () => '';
+
 function SaveStatus({
   sync,
   unsaved,

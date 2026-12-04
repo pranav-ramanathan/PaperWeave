@@ -99,6 +99,14 @@ export default function BuildPane({
   }, [url, canBuild]);
   // After the one above, so also for a pane just made.
   useEffect(() => pane.current?.setAuto(auto), [auto, url, canBuild]);
+  // PDF.js is a large module, evaluated in one task the first time a PDF is shown. That was when
+  // the paper's first build came in, which in Pages is often while the person types: 20 to 40 ms
+  // on a key. It is fetched and evaluated the first time the page is idle instead.
+  useEffect(() => {
+    if (typeof requestIdleCallback !== 'function') return;
+    const id = requestIdleCallback(() => void import('pdfjs-dist').catch(() => {}));
+    return () => cancelIdleCallback(id);
+  }, []);
   const compile = () => void pane.current?.compile();
   const zoom = usePdfZoom();
 
