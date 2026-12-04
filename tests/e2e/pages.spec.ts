@@ -372,8 +372,10 @@ test('key to painted character, typing mid-paper: within the budget', async ({ b
   const { page, email } = await person(browser, 'pages-keys');
   await page.goto('/sign-in');
   await signIn(page, email);
-  await openPaper(page, await zipOf('Pages keys', article(36)));
-  // About 30 pages (DESIGN 5's paper is 30).
+  // About 30 pages (DESIGN 5's paper is 30): in the paper's own look, with Latin Modern, 36
+  // pages' worth of text set on 27 sheets, too few for the wait below; 38 set on 29. With the
+  // wider stand-in face of a runner without the TeX fonts, about 33.
+  await openPaper(page, await zipOf('Pages keys', article(38)));
   await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
   const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
   expect(sheets).toBeLessThanOrEqual(34);
