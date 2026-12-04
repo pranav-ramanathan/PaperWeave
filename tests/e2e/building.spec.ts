@@ -11,6 +11,7 @@ import {
   clickAfter,
   emailedLink,
   joinPaper,
+  openReview,
   ORIGIN,
   person,
   run,
@@ -404,276 +405,84 @@ test('a comma before and in a .bib is shown at that reference, and the error ope
   await audit(page, 'a BibTeX error placed at a reference, in the build pane');
 });
 
-test('the PDF is behind only when the paper has changed, and is built once for each change', async ({
-  browser,
-}) => {
-  test.setTimeout(120_000);
-  const { page, email } = await person(browser, 'build-second');
-  await page.goto('/sign-in');
-  await signIn(page, email);
-  await importZip(page, await fixtureZip('Second'));
-  await page.getByRole('link', { name: 'main.tex' }).first().click();
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-
-  // Opening a file writes the first entry of its log. That is not an edit: the PDF is still of
-  // this text, and the pane, which builds whenever the PDF is behind, has nothing to ask for.
-  const asked: string[] = [];
-  page.on('request', (r) => {
-    if (r.method() === 'POST' && r.url().endsWith('/builds')) asked.push(r.url());
-  });
-  await page.getByRole('link', { name: 'sections/intro.tex' }).click();
-  await expect(page.getByRole('region', { name: /^Editor for/ }).getByRole('status')).toHaveText(
-    'All edits saved.',
-  );
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.');
-  // Long enough for the pane to have looked several times.
-  await page.waitForTimeout(9000);
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.');
-  expect(asked).toEqual([]);
-
-  // Typed and taken back: the log has moved and the text has not. One build puts it right.
-  await showSource(page);
-  await source(page).click();
-  await page.keyboard.type('x');
-  await page.keyboard.press('Backspace');
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 30_000 });
-  await page.waitForTimeout(9000);
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.');
-  expect(asked.length).toBeLessThanOrEqual(2);
-
-  // Someone builds the PDF of an older revision, one saved between two builds. That is now the
-  // newest build, and it is not of the paper as it stands: the pane builds the paper again.
-  const other = await page.context().newPage();
-  // The paper's overview, where revisions are saved and files deleted.
-  const paper = `${page.url().split('/files/')[0]}/overview`;
-  await compileAutomatically(page, false);
-  await source(page).click();
-  await page.keyboard.press('ControlOrMeta+End');
-  await page.keyboard.type('% one');
-  await typingSaved(page);
-  await other.goto(paper);
-  await other.getByLabel('Name for the paper as it is now').fill('One');
-  await other.getByRole('button', { name: 'Save revision' }).click();
-  await expect(other.getByRole('status')).toContainText('Saved as revision');
-  await page.keyboard.type(' two');
-  await typingSaved(page);
-  await compileAutomatically(page, true);
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 30_000 });
-  const before = asked.length;
-  await other.reload();
-  await other.getByRole('button', { name: /^Build PDF for revision/ }).click();
-  await expect.poll(() => asked.length, { timeout: 30_000 }).toBeGreaterThan(before);
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 30_000 });
-  await expect(
-    build(page).getByRole('button', { name: 'Build diagnostics: 0 errors, 0 warnings' }),
-  ).toBeVisible();
-
-  // The paper changes with nothing typed: in another window, a file it reads is deleted. The
-  // PDF is no longer of this paper, and the pane finds that out and builds by itself.
-  await other.goto(paper);
-  await other.getByRole('button', { name: 'Delete tables/ablation.tex' }).click();
-  await other.getByRole('button', { name: 'Delete tables/ablation.tex anyway' }).click();
-  await expect(other.getByRole('status')).toContainText('Deleted tables/ablation.tex.');
-  await expect(buildStatus(page)).toHaveText('The latest build failed.', { timeout: 30_000 });
-  await expect(
-    build(page).getByRole('button', { name: /^Build diagnostics: \d+ errors?/ }),
-  ).toBeVisible();
-});
-
-// The pane is told by its own editor when the server holds what was typed, and asks for the build
-// 1.7 s after that: about two seconds after the last key. Before, a build from a quiet paper came
-// 2 to 7 s after the key, by luck of the poll's phase, so three in a row under 4 s happened about
-// one run in fifteen. Not run on the development machine (no blob store there): CI runs it.
-test('an edit by this editor is asked for about two seconds after the last key, three times running', async ({
-  browser,
-}) => {
-  test.setTimeout(180_000);
-  const { page, email } = await person(browser, 'build-keyed');
-  await page.goto('/sign-in');
-  await signIn(page, email);
-  await importZip(page, await fixtureZip('Keyed'));
-  await page.getByRole('link', { name: 'main.tex' }).first().click();
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-
-  const asked: number[] = [];
-  page.on('request', (r) => {
-    if (r.method() === 'POST' && r.url().endsWith('/builds')) asked.push(Date.now());
-  });
-  await showSource(page);
-  await source(page).click();
-  await page.keyboard.press('ControlOrMeta+End');
-  const gaps: number[] = [];
-  for (let i = 1; i <= 3; i++) {
-    await page.waitForTimeout(6000); // quiet: the pane is on its five-second turn
-    await page.keyboard.type('% a');
-    const key = Date.now();
-    await expect.poll(() => asked.length, { timeout: 30_000 }).toBe(i);
-    gaps.push(asked[i - 1] - key);
-    await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 30_000 });
-  }
-  for (const gap of gaps) {
-    expect(gap).toBeGreaterThanOrEqual(1500);
-    expect(gap).toBeLessThanOrEqual(4000);
-  }
-  expect(asked.length).toBe(3);
-});
-
-test('an editor nobody is looking at asks the server for nothing', async ({ browser }) => {
-  const { page, email } = await person(browser, 'build-hidden');
-  await page.goto('/sign-in');
-  await signIn(page, email);
-  await importZip(page, await fixtureZip('Hidden'));
-  await page.getByRole('link', { name: 'main.tex' }).first().click();
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-
-  // What the page asks for by itself: how the builds stand. (The threads and proposals are
-  // asked for only when that says they have changed: idle.spec.ts.)
-  const asked: string[] = [];
-  page.on('request', (r) => {
-    const what = /\/(builds|threads|proposals)(\?|$)/.exec(r.url())?.[1];
-    if (what && r.method() === 'GET') asked.push(what);
-  });
-  await page.waitForTimeout(5500);
-  expect(new Set(asked)).toEqual(new Set(['builds']));
-
-  // The tab goes behind another. (The browser says so to the page; here the page is told the
-  // same thing directly.)
-  const show = (hidden: boolean) =>
-    page.evaluate((h) => {
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
-      document.dispatchEvent(new Event('visibilitychange'));
-    }, hidden);
-  await show(true);
-  await page.waitForTimeout(500);
-  asked.length = 0;
-  await page.waitForTimeout(6000);
-  expect(asked).toEqual([]);
-
-  // Looked at again: it catches up at once, not at the next turn of a clock.
-  await show(false);
-  await expect.poll(() => asked.length, { timeout: 1500 }).toBeGreaterThan(0);
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.');
-});
-
-test('a paused automatic build says why, and is asked for again without an edit', async ({
-  browser,
-}) => {
-  test.setTimeout(150_000);
-  const { page, email } = await person(browser, 'build-paused');
-  await page.goto('/sign-in');
-  await signIn(page, email);
-  await importZip(page, await fixtureZip('Paused'));
-  await page.getByRole('link', { name: 'main.tex' }).first().click();
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-
-  // The server's answer as it would be with the paper's automatic builds used up, once; then
-  // the real one.
-  const reason = 'this paper has built 100 times this hour. Compile now still works.';
-  const asked: number[] = [];
-  await page.route(/\/projects\/[0-9a-f-]+\/builds$/, async (route) => {
-    if (route.request().method() !== 'POST') return route.fallback();
-    asked.push(Date.now());
-    if (asked.length === 1) return route.fulfill({ json: { id: null, paused: reason } });
-    return route.fallback();
-  });
-  await showSource(page);
-  await source(page).click();
-  await page.keyboard.press('ControlOrMeta+End');
-  await page.keyboard.type('% paused');
-  await expect(buildStatus(page)).toHaveText(
-    `The PDF is behind the text. Automatic compiling is paused: ${reason}`,
-    { timeout: 30_000 },
-  );
-  expect(asked).toHaveLength(1);
-  // Nothing more is typed: it asks again by itself, and the PDF catches up.
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 90_000 });
-  expect(asked.length).toBeGreaterThanOrEqual(2);
-});
-
-test('a build that is not being built says so, and does not say "compiling" for ever', async ({
-  browser,
-}) => {
-  const { page, email } = await person(browser, 'build-stuck');
-  await page.goto('/sign-in');
-  await signIn(page, email);
-  await importZip(page, await fixtureZip('Stuck'));
-  await page.getByRole('link', { name: 'main.tex' }).first().click();
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-
-  // The server's answer as it would be with the build worker stopped: the newest build has
-  // been waiting, first for a few seconds and then for five minutes.
-  let since = 5_000;
-  await page.route(/\/projects\/[0-9a-f-]+\/builds$/, async (route) => {
-    if (route.request().method() !== 'GET') return route.fulfill({ status: 200, json: {} });
-    const real = await (await route.fetch()).json();
-    const waiting = {
-      ...real.latest,
-      id: '00000000-0000-4000-8000-000000000000',
-      status: 'queued',
-      createdAt: new Date(Date.now() - since).toISOString(),
-      finishedAt: null,
-      hasPdf: false,
-    };
-    await route.fulfill({ json: { ...real, latest: waiting } });
-  });
-  // The pane asks every five seconds while nothing is waiting, and every two once it sees
-  // something is.
-  await expect(buildStatus(page)).toHaveText('Compiling…', { timeout: 10_000 });
-  since = 5 * 60_000;
-  await expect(buildStatus(page)).toHaveText(
-    'Still waiting to compile after two minutes. The build service may be busy or not running.',
-    { timeout: 10_000 },
-  );
-  // The last PDF that was built is still shown meanwhile.
-  await expect(build(page).getByRole('group', { name: /^Page 1 of/ })).toBeVisible();
-});
-
-test('a server that stops answering is said so, and the pane carries on when it answers again', async ({
+// How often the pane asks, when it builds by itself, what it does when refused for now, behind
+// a hidden tab, or when the server says nothing or "not found": all of that is timing, tested in
+// lib/autobuild.test.ts with a clock moved by hand, and what the pane then says in
+// lib/buildstatus.test.ts. This is the pane in a real page, on the page's clock moved by the test
+// (Playwright's page.clock): an editor left open asks for little, a server that stops answering
+// is said so, and the pane carries on when it answers again.
+test('an editor left open asks for little; a server that stops answering is said so, and the pane carries on', async ({
   browser,
 }) => {
   test.setTimeout(150_000);
   const { page, email } = await person(browser, 'build-quiet');
+  await page.clock.install();
   await page.goto('/sign-in');
   await signIn(page, email);
-  await importZip(page, await fixtureZip('Quiet'));
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Quiet ${run}.zip`);
+  writeFileSync(
+    zip,
+    await writeZip([
+      {
+        path: 'main.tex',
+        bytes: Buffer.from(
+          '\\documentclass{article}\n\\begin{document}\nLatency stays below forty milliseconds.\n\\end{document}\n',
+        ),
+      },
+    ]),
+  );
+  await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
+  // The comments and proposals are on the page too: they are asked for only when a poll says
+  // they have changed (lib/builds.ts).
+  await openReview(page);
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
 
-  // Asked how the builds stand, the server takes the request and says nothing.
+  // Each poll's answer, as it comes. The next poll is set going once the answer is read, so the
+  // clock is moved on only after it.
+  const answered: string[] = [];
+  page.on('requestfinished', (r) => {
+    const u = new URL(r.url());
+    if (u.pathname.startsWith('/projects/')) answered.push(`${r.method()} ${u.pathname}`);
+  });
+  const polls = () => answered.filter((a) => /^GET .*\/builds$/.test(a)).length;
+  const turn = async () => {
+    const n = polls();
+    await page.clock.fastForward(5_000);
+    await expect.poll(polls).toBeGreaterThan(n);
+  };
+  // The build is new for ten seconds, and asked about more often meanwhile: past that first.
+  for (let i = 0; i < 3; i++) await turn();
+  const asked: string[] = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.pathname.startsWith('/projects/')) asked.push(`${r.method()} ${u.pathname}`);
+  });
+  // Thirty seconds of the page's clock, a quiet poll's turn at a time. Anything else on a timer
+  // of its own would be asked for at each turn as well.
+  for (let i = 0; i < 6; i++) await turn();
+  const count = (re: RegExp) => asked.filter((a) => re.test(a)).length;
+  // How the builds stand, at each turn. The comments and proposals are not asked for at all while
+  // nothing has changed. (The first version asked for about 27.)
+  expect(count(/\/builds$/), asked.join('\n')).toBeLessThanOrEqual(8);
+  expect(count(/\/(threads|proposals)$/), asked.join('\n')).toBe(0);
+  expect(asked.length, asked.join('\n')).toBeLessThanOrEqual(10);
+
+  // Asked how the builds stand, the server takes the request and says nothing. Each poll is
+  // given up on after fifteen seconds of the page's clock; the second in a row says so.
   const builds = /\/projects\/[0-9a-f-]+\/builds$/;
   await page.route(builds, () => {});
-  // Each poll is given up on after fifteen seconds; the second in a row says so.
   const alert = build(page).getByRole('alert');
-  await expect(alert).toHaveText(
-    'The server is not answering. What is shown here may be out of date.',
-    { timeout: 60_000 },
-  );
+  const NO_ANSWER = 'The server is not answering. What is shown here may be out of date.';
+  await expect(async () => {
+    await page.clock.fastForward(5_000);
+    await expect(alert).toHaveText(NO_ANSWER, { timeout: 1_000 });
+  }).toPass({ timeout: 60_000 });
   await page.unroute(builds);
-  await expect(alert).toHaveCount(0, { timeout: 30_000 });
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.');
-});
-
-test('a server that answers with errors is said so as well', async ({ browser }) => {
-  test.setTimeout(150_000);
-  const { page, email } = await person(browser, 'build-erring');
-  await page.goto('/sign-in');
-  await signIn(page, email);
-  await importZip(page, await fixtureZip('Erring'));
-  await page.getByRole('link', { name: 'main.tex' }).first().click();
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-
-  // What the server answers when its own database does not answer in time.
-  const builds = /\/projects\/[0-9a-f-]+\/builds$/;
-  await page.route(builds, (r) =>
-    r.request().method() === 'GET' ? r.fulfill({ status: 500, body: '' }) : r.fallback(),
-  );
-  const alert = build(page).getByRole('alert');
-  await expect(alert).toHaveText(
-    'The server is not answering. What is shown here may be out of date.',
-    { timeout: 30_000 },
-  );
-  await page.unroute(builds);
-  await expect(alert).toHaveCount(0, { timeout: 30_000 });
+  await expect(async () => {
+    await page.clock.fastForward(5_000);
+    await expect(alert).toHaveCount(0, { timeout: 1_000 });
+  }).toPass({ timeout: 60_000 });
   await expect(buildStatus(page)).toHaveText('The PDF is up to date.');
 });
 
