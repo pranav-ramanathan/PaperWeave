@@ -38,6 +38,8 @@ export const hard: PagesFeature = {
       plugins: [h.plugin],
       nodeViews: h.nodeViews,
       layout: { begin: h.begin, blockHeight: { raw_block: h.height } },
+      unlike: h.unlike,
+      caughtUp: h.caughtUp,
       destroy: h.destroy,
     };
   },

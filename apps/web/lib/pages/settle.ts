@@ -16,17 +16,18 @@
 //    the same height in the window; the scroll is moved by what it moved, in the same frame.
 //    Blocks whose line ends changed are marked for the style sheet (motion.css, 120 ms, nothing
 //    under reduced motion).
-// 5. Say little: the status line goes from "Building…" to "Matches the PDF". No toast, nothing
-//    read out (the line is not a live region), focus and the caret never moved.
+// 5. Say little: no toast, nothing read out, focus and the caret never moved. What the status
+//    says after a settle is the page's own check against the build (honest.ts, G1-F7): the
+//    settler only says which build the page is settled on.
 //
 // Settling never changes the text: a pin is layout, kept beside the document, never in a step,
 // the history or Yjs. Where the map cannot be read, or a block cannot be carried for certain,
 // nothing is pinned and the page stays as the breaker set it.
 //
 // What the builds are is heard from the build pane, which asks for them anyway (it stays mounted,
-// hidden, in Pages): `heardBuilds` is its one call into this file.
+// hidden, in Pages), through lib/pdfstate.ts: the one place that says whether the PDF is the text.
 import type { BlockLines, LineMap } from '@paperweave/latex';
-import type { Build } from '@paperweave/server';
+import { builds, type Heard, heardBuilds, onPdf } from '../pdfstate';
 import type { BuiltLine } from './anchors';
 import { asBuilt, carry, type End, type Here } from './carry';
 import {
@@ -41,23 +42,19 @@ import {
 
 // ------------------------------------------------------------------ What the builds are
 
-/** What the build pane last heard: the paper's builds, and where to ask for one's outputs. */
-export type Heard = { url: string; latest: Build | null; lastGood: Build | null };
-
-let heard: Heard | null = null;
-const listeners = new Set<(h: Heard | null) => void>();
-
-/** The build pane heard how the builds stand (`null`: it has gone). */
-export function heardBuilds(next: Heard | null) {
-  heard = next;
-  for (const tell of [...listeners]) tell(next);
-}
+export { type Heard, heardBuilds };
 
 /** Be told what the build pane hears, starting with what it last heard. Returns how to stop. */
 export function onBuilds(tell: (h: Heard | null) => void): () => void {
-  listeners.add(tell);
-  tell(heard);
-  return () => void listeners.delete(tell);
+  let last = builds();
+  tell(last);
+  // Told of the builds only: the store also tells of the text changing.
+  return onPdf(() => {
+    const now = builds();
+    if (now === last) return;
+    last = now;
+    tell(now);
+  });
 }
 
 // ------------------------------------------------------------------ Pinned lines
@@ -128,29 +125,6 @@ export function pinnedLines(
 export const sameEnds = (a: readonly Line[] | undefined, b: readonly Line[]) =>
   !!a && a.length === b.length && a.every((l, i) => l.to === b[i].to && l.hyphen === b[i].hyphen);
 
-// ------------------------------------------------------------------ The status
-
-export const MATCHES = 'Matches the PDF';
-export const BUILDING = 'Building…';
-export const AHEAD = 'Your text is ahead of the PDF.';
-export const FAILED = 'The last build failed.';
-export const NOT_BUILT = 'Not built yet.';
-
-/**
- * What the status line says. `settled` is the build whose map the page was last settled on (or
- * that had none to settle on); `ahead`, that the text changed here since the latest build began.
- */
-export function statusOf(s: { heard: Heard | null; settled: string | null; ahead: boolean }) {
-  const { heard: h, settled, ahead } = s;
-  if (!h) return '';
-  const { latest, lastGood } = h;
-  if (!latest) return NOT_BUILT;
-  if (latest.status === 'queued') return BUILDING;
-  if (latest.status === 'failed') return FAILED;
-  if (ahead || latest.stale || !lastGood || lastGood.id !== latest.id) return AHEAD;
-  return settled === latest.id ? MATCHES : BUILDING;
-}
-
 // ------------------------------------------------------------------ The settler
 
 /**
@@ -180,8 +154,6 @@ export type SettleHost<T> = {
    * settle on a map.
    */
   built?(blocks: Set<T>): void;
-  /** Say the status. */
-  say(status: string): void;
   /** The page is settled on this build now (whether or not anything changed). */
   settledOn?(build: string): void;
 };
@@ -217,10 +189,7 @@ const browserDeps = (): SettleDeps => ({
   now: () => performance.now(),
 });
 
-/**
- * Settle a view on the builds as they are heard. Returns `changed`, to be called when the text
- * changes (the status is then ahead until a newer build), and `stop`.
- */
+/** Settle a view on the builds as they are heard. Returns the build it is settled on, and `stop`. */
 export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()) {
   let h: Heard | null = null;
   /** The build the page is settled on, and its map (null: it had none). */
@@ -233,16 +202,7 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
   let askedAt = 0;
   let cancelAsk: (() => void) | null = null;
   let cancelHold: (() => void) | null = null;
-  /** The latest build when the text last changed here: ahead of the PDF until a newer one. */
-  let aheadOf: string | null | undefined;
   let stopped = false;
-  let said = '';
-
-  const say = () => {
-    const ahead = aheadOf !== undefined;
-    const next = statusOf({ heard: h, settled, ahead });
-    if (next !== said) host.say((said = next));
-  };
 
   /** Pin what the map can pin now, holding back the caret's block while it is being typed in. */
   const settle = (build: string, m: LineMap | null) => {
@@ -290,7 +250,6 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     settled = build;
     map = m;
     host.settledOn?.(build);
-    say();
     // The held block is pinned once it is left alone, or the caret leaves it.
     if (held) cancelHold = deps.later(() => deps.frame(() => settle(build, map)), HOLD_MS / 2);
   };
@@ -324,16 +283,8 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
 
   const hear = (next: Heard | null) => {
     h = next;
-    if (!next) return say();
-    const { latest, lastGood } = next;
-    // A newer build than the one the text changed under, that read the text as it is.
-    if (
-      aheadOf !== undefined &&
-      latest?.status === 'succeeded' &&
-      !latest.stale &&
-      latest.id !== aheadOf
-    )
-      aheadOf = undefined;
+    if (!next) return;
+    const { lastGood } = next;
     // The newest PDF: its map is asked for once, whatever is building after it.
     const good = lastGood?.status === 'succeeded' && lastGood.hasPdf ? lastGood.id : null;
     if (good && good !== settled && good !== asking && good !== waiting) {
@@ -342,18 +293,10 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
       askedAt = deps.now();
       ask(good);
     }
-    say();
   };
 
   const off = onBuilds(hear);
   return {
-    /** The text changed (here or anyone's): the page is ahead of the PDF until a newer build. */
-    changed() {
-      if (aheadOf === undefined) {
-        aheadOf = h?.latest?.id ?? null;
-        say();
-      }
-    },
     /** The build the page is settled on. */
     settled: () => settled,
     stop() {

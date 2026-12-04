@@ -80,6 +80,8 @@ export type Maths = {
   measureAll(nodes: readonly PMNode[]): void;
   /** Whether a display formula's height is known for the faces there are now. */
   measured(node: PMNode): boolean;
+  /** Whether a formula's LaTeX was last drawn as its LaTeX: the renderer could not draw it. */
+  raw(src: string): boolean;
   destroy(): void;
 };
 
@@ -212,8 +214,21 @@ export function createMaths(env: MathEnv): Maths {
   /** The formula that is open (one at a time: opening another leaves the first). */
   let current: MathView | null = null;
 
+  /** What each formula's LaTeX was last drawn as (the status asks: G1-F7). */
+  const drawnAs = new Map<string, 'ok' | 'raw'>();
   /** A formula's LaTeX, ready for the renderer and for measuring: drawn once into `into`. */
   const draw = (
+    into: HTMLElement,
+    src: string,
+    numberOf?: (label: string) => string | undefined,
+  ): 'ok' | 'raw' => {
+    const how = drawOnce(into, src, numberOf);
+    // Formulas being typed are drawn at each key: the record is let go of now and then.
+    if (drawnAs.size > 5000) drawnAs.clear();
+    drawnAs.set(src, how);
+    return how;
+  };
+  const drawOnce = (
     into: HTMLElement,
     src: string,
     numberOf?: (label: string) => string | undefined,
@@ -844,6 +859,7 @@ export function createMaths(env: MathEnv): Maths {
     height,
     measureAll,
     measured: (node) => sized.has('h', node.attrs.src as string),
+    raw: (src) => drawnAs.get(src) === 'raw',
     destroy() {
       clearTimeout(renumber);
       offBuilt();

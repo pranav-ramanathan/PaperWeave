@@ -21,7 +21,7 @@ import { lineMapNext, pdfText } from '../../apps/workers/src/linemap';
 import { canon } from '../../packages/latex/src/linemap.ts';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { person, run } from './helpers';
+import { atRest, person, run } from './helpers';
 import { inviteAndJoin, signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -133,8 +133,15 @@ async function hold(page: Page) {
   };
   await page.route('**/projects/*/builds/*/lines', wait);
   await page.route('**/projects/*/builds/*/labels', wait);
-  return release;
+  held.set(page, true);
+  return () => {
+    held.set(page, false);
+    release();
+  };
 }
+
+/** Whether the page's line maps are held back now (`hold`): it cannot settle while they are. */
+const held = new WeakMap<Page, boolean>();
 
 /** The PDF's lines, in reading order, each as its text in the line map's spelling. */
 async function pdfLines(page: Page, build: string) {
@@ -220,6 +227,9 @@ async function settled(page: Page) {
 
 /** What axe says about the pages, as a list of what is wrong. */
 async function wrong(page: Page) {
+  // The page as it stays (helpers.ts `atRest`): a settle that starts while axe reads fades lines
+  // in from faint ink, and axe read them faint (color-contrast, pages-cite:233 at line 279).
+  await atRest(page, { held: held.get(page) ?? false });
   const { violations } = await new AxeBuilder({ page })
     .include(VIEW)
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
