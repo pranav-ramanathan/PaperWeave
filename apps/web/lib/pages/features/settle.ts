@@ -250,7 +250,8 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
   const find = <T extends HTMLElement>(cls: string, make: () => T) =>
     (bar.querySelector<T>(`.${cls}`) ?? bar.appendChild(make())) as T;
   const line = find('pg-status', () => {
-    const p = document.createElement('p');
+    // Not a <p>: the paper's paragraphs are the only paragraphs of the view.
+    const p = document.createElement('div');
     p.className = 'pg-status';
     // A status: read out politely when it changes (DESIGN 3.4), the whole of it.
     p.setAttribute('role', 'status');

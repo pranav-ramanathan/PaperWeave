@@ -96,7 +96,8 @@ function from(look: ServedLook): Learned {
 function makeBar() {
   const bar = document.createElement('div');
   bar.className = 'pages-bar';
-  const said = document.createElement('p');
+  // Not a <p>: the paper's paragraphs are the only paragraphs of the view.
+  const said = document.createElement('div');
   said.className = 'pg-said';
   // What the page says to the person (an edit it refused, a field it opened): read out, and on
   // screen until the text changes or the next thing is said.
