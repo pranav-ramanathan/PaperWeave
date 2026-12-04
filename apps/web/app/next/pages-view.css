@@ -216,6 +216,13 @@
   left: var(--pg-x0);
   width: var(--pg-block);
 }
+/* Every line end of a split block is drawn (lines.ts), and each line is one element with the
+   spaces it ends in, which do not hang there: where a line changes font (emphasis), the browser
+   would wrap it at that change. Nothing in it is to wrap. */
+.pg-galley .pg-b.pg-x,
+.pg-galley .pg-b.pg-x li {
+  white-space: pre;
+}
 .pg-x .c1 {
   margin-left: var(--pg-c1);
 }
