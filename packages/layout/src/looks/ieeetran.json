@@ -1,0 +1,195 @@
+{
+  "pdf": "ieeetran.pdf",
+  "pages": 3,
+  "page": { "width": 612, "height": 792, "name": "Letter", "rotate": 0 },
+  "body": {
+    "font": "NimbusRomNo9L-Regu",
+    "type": "Type1",
+    "size": 9.96,
+    "shareOfChars": 0.97,
+    "ascent": 0.68,
+    "descent": -0.22
+  },
+  "leading": { "value": 11.96, "agree": 0.92, "n": 189 },
+  "columns": [
+    { "left": 48.96, "right": 300.02, "width": 251.06, "lines": 97 },
+    { "left": 311.98, "right": 563.04, "width": 251.06, "lines": 86 }
+  ],
+  "columnSep": 11.96,
+  "margins": {
+    "left": 48.96,
+    "right": 48.96,
+    "topToFirstBaseline": 58.91,
+    "bottomFromLastBaseline": 75.56
+  },
+  "textBlock": { "width": 514.07, "firstToLastBaseline": 657.53, "linesPerColumn": 56 },
+  "parIndent": { "value": 9.96, "agree": 1, "n": 29 },
+  "folio": null,
+  "headings": {
+    "section": {
+      "found": 5,
+      "font": "NimbusRomNo9L-Regu",
+      "size": 7.97,
+      "caps": true,
+      "smallCaps": false,
+      "align": "centre",
+      "runIn": false,
+      "above": 21.8,
+      "below": 15.3,
+      "numberSample": ["I.", "II.", "IV."],
+      "sizeAgree": 0.8,
+      "capsAgree": 0.8,
+      "smallCapsAgree": 0.6,
+      "alignAgree": 0.8,
+      "runInAgree": 0.8,
+      "aboveAgree": 0.2,
+      "belowAgree": 0.4
+    },
+    "subsection": {
+      "found": 2,
+      "font": "NimbusRomNo9L-ReguItal",
+      "size": 9.96,
+      "caps": false,
+      "smallCaps": false,
+      "align": "left",
+      "runIn": false,
+      "above": 19.8,
+      "below": 15.6,
+      "numberSample": ["A.", "A."]
+    }
+  },
+  "fonts": [
+    {
+      "name": "NimbusRomNo9L-Regu",
+      "type": "Type1",
+      "chars": 11780,
+      "sizes": [9.96, 7.97, 23.91, 10.96]
+    },
+    { "name": "NimbusRomNo9L-Medi", "type": "Type1", "chars": 304, "sizes": [8.97] },
+    { "name": "NimbusRomNo9L-ReguItal", "type": "Type1", "chars": 22, "sizes": [9.96] },
+    { "name": "NimbusRomNo9L-MediItal", "type": "Type1", "chars": 19, "sizes": [8.97] }
+  ],
+  "ms": 0,
+  "v": 1,
+  "confidence": "high",
+  "reasons": [],
+  "usable": true,
+  "from": {
+    "columns": "both",
+    "margins": "both",
+    "leading": "both",
+    "parIndent": "both",
+    "vertical": "prelude"
+  },
+  "columnChanges": [],
+  "evenShift": 0,
+  "tex": {
+    "paperwidth": 614.295,
+    "paperheight": 794.96999,
+    "pdfpagewidth": 614.295,
+    "pdfpageheight": 794.96999,
+    "hoffset": 0,
+    "voffset": 0,
+    "textwidth": 516,
+    "textheight": 672,
+    "columnsep": 12,
+    "columnwidth": 252,
+    "twocolumn": true,
+    "oddsidemargin": -23.1225,
+    "evensidemargin": -23.1225,
+    "twoside": false,
+    "topmargin": -55.70636,
+    "headheight": 12,
+    "headsep": 18.56761,
+    "footskip": 40.5821,
+    "topskip": { "width": 12, "stretch": 0, "stretchUnit": "pt", "shrink": 0, "shrinkUnit": "pt" },
+    "flushbottom": true,
+    "fsize": 10,
+    "baselineskip": {
+      "width": 12,
+      "stretch": 0,
+      "stretchUnit": "pt",
+      "shrink": 0,
+      "shrinkUnit": "pt"
+    },
+    "parindent": 10,
+    "parskip": {
+      "width": 0,
+      "stretch": 0.89998,
+      "stretchUnit": "pt",
+      "shrink": 0.45001,
+      "shrinkUnit": "pt"
+    },
+    "hsize": 252,
+    "abovedisplayskip": {
+      "width": 6.74997,
+      "stretch": 4,
+      "stretchUnit": "pt",
+      "shrink": 2,
+      "shrinkUnit": "pt"
+    },
+    "belowdisplayskip": {
+      "width": 6.74997,
+      "stretch": 4,
+      "stretchUnit": "pt",
+      "shrink": 2,
+      "shrinkUnit": "pt"
+    },
+    "textfloatsep": {
+      "width": 18.60004,
+      "stretch": 2.39996,
+      "stretchUnit": "pt",
+      "shrink": 4.79993,
+      "shrinkUnit": "pt"
+    },
+    "floatsep": {
+      "width": 10.20007,
+      "stretch": 2.39996,
+      "stretchUnit": "pt",
+      "shrink": 2.39996,
+      "shrinkUnit": "pt"
+    },
+    "intextsep": {
+      "width": 10.20007,
+      "stretch": 2.39996,
+      "stretchUnit": "pt",
+      "shrink": 2.39996,
+      "shrinkUnit": "pt"
+    },
+    "footnotesep": 7.20003,
+    "tolerance": 9999,
+    "pretolerance": 100,
+    "hyphenpenalty": 750,
+    "exhyphenpenalty": 50,
+    "linepenalty": 10,
+    "adjdemerits": 10000,
+    "doublehyphendemerits": 10000,
+    "finalhyphendemerits": 5000,
+    "emergencystretch": 30,
+    "lefthyphenmin": 2,
+    "righthyphenmin": 3,
+    "clubpenalty": 1000,
+    "widowpenalty": 1000,
+    "brokenpenalty": 100,
+    "interlinepenalty": 0,
+    "parfillskip": {
+      "width": 0,
+      "stretch": 1,
+      "stretchUnit": "fil",
+      "shrink": 0,
+      "shrinkUnit": "pt"
+    },
+    "font": "ptmr7t",
+    "space": 3.50006,
+    "stretch": 1.49994,
+    "shrink": 1.2001,
+    "xheight": 4.49998,
+    "quad": 10,
+    "extraspace": 0.59998,
+    "hyphenwidth": 3.32996,
+    "sfcode": 1000,
+    "language": 0,
+    "languagename": "english",
+    "engine": "pdftex"
+  }
+}
