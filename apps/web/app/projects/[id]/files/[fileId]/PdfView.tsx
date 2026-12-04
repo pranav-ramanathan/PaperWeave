@@ -145,6 +145,8 @@ export default function PdfView(props: {
   onEditAt?(page: number, x: number, y: number): void;
   /** A piece just edited, marked until a new PDF is shown. */
   pending?: Spot | null;
+  /** Told once `mark` is on its page: what is said about it waits for this. */
+  onMarked?(mark: Mark): void;
 }) {
   const { src, mark, zoom, pending } = props;
   const host = useRef<HTMLDivElement>(null);
@@ -154,6 +156,12 @@ export default function PdfView(props: {
   pick.current = props.onPick;
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+  // A place is waiting to be pointed at: the pages still to be made are made at once, not a slice
+  // at a time with the browser let go in between, for the place's page cannot be shown before.
+  const marking = useRef(!!mark);
+  marking.current = !!mark;
+  const marked = useRef(props.onMarked);
+  marked.current = props.onMarked;
   // Set by the effect that draws the pages: puts the words and the pictures right for the
   // width the pages now have.
   const refit = useRef<() => void>(() => {});
@@ -341,6 +349,8 @@ export default function PdfView(props: {
       // of thousands on a fast machine), and the first page must not wait for it. They are made
       // a few milliseconds' worth at a time, with the browser free in between to draw. On a
       // first open the pages are shown at once, and the first is drawn while the rest are made.
+      // Once a place is asked for ("Show in PDF"), the rest are made in one go: on a busy machine
+      // the slices took twenty seconds to reach page 30,001, and the place waited for all of them.
       // A rebuilt PDF keeps the old pages on show until the new ones are all made, and then
       // swaps them in whole, so that it appears where the old one was scrolled to.
       const swapWhole = host.current.childElementCount > 0;
@@ -354,7 +364,7 @@ export default function PdfView(props: {
           holder.setAttribute('aria-label', `Page ${made} of ${doc.numPages}`);
           pages.append(holder);
           if (!swapWhole) watch.observe(holder);
-        } while (made < doc.numPages && performance.now() < until);
+        } while (made < doc.numPages && (marking.current || performance.now() < until));
         if (made >= doc.numPages) break;
         await nextTask();
         if (stop) return;
@@ -519,6 +529,7 @@ export default function PdfView(props: {
           band.style.width = `${(100 * mark.width!) / wide}%`;
         }
         holder.append(band);
+        marked.current?.(mark);
         const top = holder.offsetTop + (holder.offsetHeight * mark.y) / height;
         // Sideways too, when the pages are wider than the pane: the band's middle in the middle.
         const across =
