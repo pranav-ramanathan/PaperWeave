@@ -333,5 +333,9 @@ export function approximateNote(look: ServedLook, styles: PageStyles): string | 
   if (look.reasons.includes('bitmap-fonts'))
     return 'Approximate layout: this paper is set in bitmap fonts.';
   if (look.confidence === 'low') return 'Approximate layout: this class is new to PaperWeave.';
-  return 'Approximate fonts: some of this paper’s fonts are drawn in stand-ins.';
+  return APPROXIMATE_FONTS;
 }
+
+/** The note when a face is drawn in a stand-in (D7): also when a served face did not arrive. */
+export const APPROXIMATE_FONTS =
+  'Approximate fonts: some of this paper’s fonts are drawn in stand-ins.';

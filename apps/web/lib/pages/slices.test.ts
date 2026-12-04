@@ -1,9 +1,9 @@
 // The pure parts of the Pages view: line breaking (lines.ts) and the grid of slices (slices.ts).
-import type { Block } from '@paperweave/layout';
+import { type Block, sliceOfLine } from '@paperweave/layout';
 import { expect, test } from 'vitest';
 import { breakLines, keepLines, type Measure, type Para, widthOf } from './lines';
 import { ARTICLE, type Frame, q } from './sheets';
-import { offset, place, rowBox, sliceOfRow, target } from './slices';
+import { jumpAt, offset, place, rowBox, sliceOfRow, target } from './slices';
 
 // A font where every character is 7 px wide and a space 3 px: widths are easy to check.
 const measure: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 3 : 7), 0);
@@ -162,4 +162,63 @@ test('an edit re-places only from its block, and gives what placing afresh gives
   expect(again.pag.stats.from).toBeGreaterThan(0);
   // Blocks before the change keep their place.
   for (let b = 0; b < 140; b++) expect(again.blocks[b]).toEqual(before.blocks[b]);
+});
+
+test('rows a build set are shown where it set them, by the padding and the jumps in the flow', () => {
+  const f = ARTICLE;
+  for (const seed of [21, 22, 23]) {
+    const plain = paper(200, seed, f);
+    const { pag } = place(plain, rules, f);
+    // The build's rows: where the page builder put them, a little closer together, as TeX's
+    // \baselineskip is a hair less than the look's line (and kept to the layout unit).
+    const blocks = plain.map((b, i): Block => {
+      if (b.kind !== 'text') return b;
+      const at = Array.from({ length: b.lines! }, (_, l) => {
+        const slice = sliceOfLine(pag, i, l);
+        const top = pag.tops[i] + l * b.lineHeight! - pag.slices[slice].top;
+        return { slice, top: q(top * 0.996) };
+      });
+      // Now and then a row the build did not prove (in the slice of the row before it).
+      const proven = at.map((a, l) =>
+        l > 0 && i % 7 === 0 && a.slice === at[l - 1].slice ? null : a,
+      );
+      return { ...b, at: proven };
+    });
+    const { blocks: placed } = place(blocks, rules, f);
+    let set = 0;
+    let negative = 0;
+    let unproven = 0;
+    placed.forEach((p, b) => {
+      // The galley is still the blocks' boxes one after another.
+      if (b > 0) expect(p.top).toBeCloseTo(placed[b - 1].top + placed[b - 1].height, 9);
+      const at = blocks[b].at;
+      if (!at) return;
+      set++;
+      if (p.pad < 0) negative++;
+      const lh = blocks[b].lineHeight!;
+      // As the browser lays the block out: its padding (or margin), then each row a line high,
+      // after the jump in the flow before it.
+      let y = p.top + offset(p.slice, f).y + p.pad;
+      let was = y;
+      for (let row = 0; row < at.length; row++) {
+        if (row > 0) y += lh + (jumpAt(p, row) ?? 0);
+        // Where the build set it; a row it did not prove right under the one before.
+        const a = at[row];
+        const want = a ? target(a.slice, f).y + a.top : was + lh;
+        if (!a) unproven++;
+        expect(y).toBeCloseTo(want, 9);
+        expect(rowBox(p, row, lh, f).y).toBeCloseTo(want, 9);
+        if (a) expect(sliceOfRow(p, row).slice).toBe(a.slice);
+        was = want;
+      }
+      // Inside a slice every jump is in the browser's layout unit: nothing adds up to a drift.
+      p.jumps!.forEach((j, row) => {
+        if (j !== undefined && sliceOfRow(p, row).slice === sliceOfRow(p, row - 1).slice)
+          expect(j * 64).toBeCloseTo(Math.round(j * 64), 6);
+      });
+    });
+    expect(set).toBeGreaterThan(100);
+    expect(negative).toBeGreaterThan(0);
+    expect(unproven).toBeGreaterThan(0);
+  }
 });

@@ -59,6 +59,13 @@ export type FeatureEnv = {
   lastKey(): number;
   /** Text blocks pinned to TeX's lines by a build (settle.ts): the layout sets them so. */
   pins: WeakMap<PMNode, Pin>;
+  /**
+   * Blocks as a settled build saw them (CORE, settle.ts): text blocks the build's map has, and the
+   * blocks the document had when it settled. Pinned blocks are drawn where the build drew them up
+   * to the first block that is not one of these, and again from a page that starts where the
+   * build's did (DESIGN 4.2, "Vertical glue"; packages/layout/src/settled.ts).
+   */
+  built: WeakSet<PMNode>;
   /** The layout as it is now, by blocks and rows (keys.ts says what each answers). */
   layout: Omit<KeyLayout, 'frame'>;
   /** Forget a text block's lines: the next layout breaks it again. */
