@@ -1,7 +1,7 @@
 // Pages: the shape of a page, and the layer behind the text that draws the sheets (DESIGN 4.2:
 // "Sheets, column rules, page numbers and running heads are a layer behind the text,
 // `aria-hidden`"). Nothing here is in the document or the accessibility tree.
-import type { Look } from '@paperweave/layout';
+import type { Look, SpaceGlue } from '@paperweave/layout';
 
 /** Points to CSS pixels. */
 const PX = 96 / 72;
@@ -34,6 +34,9 @@ export type Frame = {
   lineH: number;
   size: number;
   indent: number;
+  /** The body font's interword glue as TeX has it (`\fontdimen2` to `4` and `7`), at the body's
+   * size; null where neither the build nor the font says (lines.ts then reads the face's). */
+  glue?: SpaceGlue | null;
   /** By level: 1 is `\section`. */
   heads: Record<number, HeadShape>;
   /** The baseline of the page number, from the sheet's top, or null for none. */
@@ -57,6 +60,40 @@ export type LookNumbers = Pick<
   | 'folio'
   | 'headings'
 >;
+
+/** Computer Modern's word space, as `cmr10.tfm` has it: a third, a sixth and a ninth of an em. */
+const CM_GLUE = { width: 1 / 3, stretch: 1 / 6, shrink: 1 / 9, extra: 1 / 9 };
+
+/**
+ * The body's interword glue, in CSS pixels at the size the body is drawn (`sizePx`, from TeX's
+ * size `size`): the build's own numbers where it printed them, else Computer Modern's where the
+ * body is set in it, else null. In em, so that it scales with the type as drawn.
+ */
+function glueOf(
+  font: string,
+  size: number,
+  sizePx: number,
+  tex: (what: string) => number | null,
+): SpaceGlue | null {
+  const em = size; // the body's size in PDF points, as the report gives every length
+  const width = tex('word space (\\fontdimen2)');
+  const stretch = tex('word stretch (\\fontdimen3)');
+  const shrink = tex('word shrink (\\fontdimen4)');
+  const extra = tex('extra space (\\fontdimen7)');
+  const ratio =
+    width !== null && stretch !== null && shrink !== null && em > 0
+      ? { width: width / em, stretch: stretch / em, shrink: shrink / em, extra: (extra ?? 0) / em }
+      : /^(?:[A-Z]{6}\+)?(?:CM|LM)/i.test(font)
+        ? CM_GLUE
+        : null;
+  if (!ratio) return null;
+  return {
+    width: ratio.width * sizePx,
+    stretch: ratio.stretch * sizePx,
+    shrink: ratio.shrink * sizePx,
+    extra: ratio.extra * sizePx,
+  };
+}
 
 /** The page of a paper whose look is `look` (pdf.js measurements and TeX's own numbers). */
 export function frameFromLook(file: {
@@ -103,6 +140,7 @@ export function frameFromLook(file: {
     lineH,
     size: sizePx,
     indent: q((tex('paragraph indent (\\parindent)') ?? look.parIndent.value ?? 15) * PX),
+    glue: glueOf(look.body.font, size, sizePx, tex),
     heads: { 1: head(1, size * 1.44), 2: head(2, size * 1.2), 3: head(3, size) },
     folio: look.folio ? look.folio.y * PX : null,
     club: 150,

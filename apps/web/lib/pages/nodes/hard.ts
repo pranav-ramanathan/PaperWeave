@@ -235,7 +235,18 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   };
 }
 
-/** Tell `onChange` when `el` comes within 1.5 screens of the window (or `root`). Returns the stop. */
+/** The reach of "near": 1.5 screens above and below what is in sight, in every box that scrolls. */
+export const NEAR_MARGIN = '150% 0px';
+
+/**
+ * Tell `onChange` when `el` comes within 1.5 screens of the window (or `root`). Returns the stop.
+ *
+ * Pages sits in a pane that scrolls by itself (the editor's section, inside the window). An
+ * observer cuts what it sees to every box that scrolls between the target and the root, and
+ * `rootMargin` widens the root only: a block just under the pane's bottom edge was "far", however
+ * near, and its picture was never painted until it was scrolled to. `scrollMargin` widens each of
+ * those boxes by the same reach.
+ */
 export function watchNear(
   target: Element,
   onChange: (near: boolean) => void,
@@ -243,10 +254,7 @@ export function watchNear(
 ): () => void {
   const watch = new IntersectionObserver(
     (seen) => onChange(seen[seen.length - 1]!.isIntersecting),
-    {
-      root,
-      rootMargin: '150% 0px',
-    },
+    { root, rootMargin: NEAR_MARGIN, scrollMargin: NEAR_MARGIN },
   );
   watch.observe(target);
   return () => watch.disconnect();
