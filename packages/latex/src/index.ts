@@ -31,6 +31,7 @@ export {
   type LineProof,
   type MapLine,
 } from './linemap.ts';
+export { blockRects, type BlockRect } from './blockrects.ts';
 export * from './sentences.ts';
 export * from './prelude.ts';
 export {

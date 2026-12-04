@@ -2,10 +2,14 @@
 // the edit map is (editmap.ts). Reads what the build stored (its PDF and SyncTeX) and the
 // revision's source files, runs lineMap() of @paperweave/latex, and stores the map gzipped
 // beside the build. No second build: the map needs nothing TeX has not already written down.
+// The same blob carries the block rectangles (DESIGN 4.6, blockRects()): where each block the
+// page view cannot draw sits on the pages, from the same SyncTeX.
 //
 // Behind PAGES=1, like everything of Pages on the server.
 import { gunzipSync, gzipSync } from 'node:zlib';
 import {
+  blockRects,
+  type BlockRect,
   decodeFile,
   lineMap,
   type LineMap,
@@ -44,6 +48,9 @@ export async function pdfText(bytes: Uint8Array): Promise<LineMapPage[]> {
   }
 }
 
+/** What is stored for a build: its line map, and its block rectangles. */
+export type BuildMap = LineMap & { rects: BlockRect[] };
+
 /**
  * The line map of one stored build: its PDF, its SyncTeX (gzipped, as the builder stores it) and
  * the source files of its revision, by path. Files that are not text are left out.
@@ -53,14 +60,16 @@ export async function makeLineMap(
   pdf: Uint8Array,
   synctexGz: Uint8Array,
   files: Record<string, Uint8Array>,
-): Promise<LineMap> {
+): Promise<BuildMap> {
   const texts: Record<string, string> = {};
   for (const [path, bytes] of Object.entries(files)) {
     const decoded = TEXT_FILE.test(path) ? decodeFile(bytes) : null;
     if (decoded?.editable) texts[path] = decoded.text;
   }
-  const sync = parseSyncTeX(texText(gunzipSync(synctexGz)));
-  return lineMap({ revision, sync, pages: await pdfText(pdf), texts });
+  const synctex = texText(gunzipSync(synctexGz));
+  const sync = parseSyncTeX(synctex);
+  const map = lineMap({ revision, sync, pages: await pdfText(pdf), texts });
+  return { ...map, rects: blockRects({ sync, synctex, texts }) };
 }
 
 /** The line map of one build, read from the store and the database, or why there is none. */

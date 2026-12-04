@@ -559,12 +559,23 @@ function pieces(group: Box[], span: Span, others: Box[]): Box[][] {
   return out;
 }
 
-/** The union of the boxes, cut to the span and to the part of the page between head and foot. */
+/**
+ * The union of the boxes, cut to the span and to the part of the page between head and foot. A
+ * vertical box may add a rule or a skip to what is set in it, but not more than SLACK: a column
+ * that holds nothing but the block (a page of floats) is as large as the page, and white.
+ */
 function rect(page: number, list: Box[], span: Span, pages: Pages, fit: Rect['fit']): Rect {
-  const x0 = Math.max(span.left, Math.min(...list.map((b) => b.x)));
-  const x1 = Math.min(span.right, Math.max(...list.map((b) => b.x + b.w)));
-  const y0 = Math.max(pages.head, Math.min(...list.map((b) => b.y - b.h)));
-  const y1 = Math.min(pages.foot, Math.max(...list.map((b) => b.y + b.d)));
+  let x0 = Math.max(span.left, Math.min(...list.map((b) => b.x)));
+  let x1 = Math.min(span.right, Math.max(...list.map((b) => b.x + b.w)));
+  let y0 = Math.max(pages.head, Math.min(...list.map((b) => b.y - b.h)));
+  let y1 = Math.min(pages.foot, Math.max(...list.map((b) => b.y + b.d)));
+  const set = list.filter((b) => b.kind === '(');
+  if (set.length) {
+    x0 = Math.max(x0, Math.min(...set.map((b) => b.x)) - SLACK);
+    x1 = Math.min(x1, Math.max(...set.map((b) => b.x + b.w)) + SLACK);
+    y0 = Math.max(y0, Math.min(...set.map((b) => b.y - b.h)) - SLACK);
+    y1 = Math.min(y1, Math.max(...set.map((b) => b.y + b.d)) + SLACK);
+  }
   return {
     page,
     x: round(x0),
