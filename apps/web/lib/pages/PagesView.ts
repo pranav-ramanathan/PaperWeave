@@ -106,6 +106,8 @@ export function PagesView({
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const mounted = useRef<Mounted | null>(null);
+  /** Where the caret was in the view last taken down, and whether it had the keyboard. */
+  const kept = useRef<(PagesPlace & { source: PagesSource; focus: boolean }) | null>(null);
   const now = useRef({ editable, label });
   now.current = { editable, label };
 
@@ -160,24 +162,31 @@ export function PagesView({
       });
       const m = mounted.current;
       const at = handle?.current;
-      if (at) {
-        at.read = () => m.place();
-        const start = at.start;
-        at.start = null;
-        if (start) {
-          m.select(start.anchor, start.head);
-          // The sheets are laid out a moment after the first draw: the place is brought into
-          // view again once they are where they will stay.
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => m.select(start.anchor, start.head)),
-          );
-        }
+      if (at) at.read = () => m.place();
+      // The toggle's place; or else, where this view replaces one drawn in another look (the
+      // paper's own look arrives after the class's), the caret where it was in that one, with the
+      // keyboard if it had it. Without it the caret, and the keyboard, were lost on the redraw.
+      const again = kept.current?.source === source ? kept.current : null;
+      kept.current = null;
+      const start = at?.start ? { ...at.start, focus: true } : again;
+      if (at) at.start = null;
+      if (start) {
+        m.select(start.anchor, start.head, start.focus);
+        // The sheets are laid out a moment after the first draw: the place is brought into
+        // view again once they are where they will stay.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            if (!gone) m.select(start.anchor, start.head, start.focus);
+          }),
+        );
       }
     });
     return () => {
       gone = true;
       feed?.stop();
       if (handle?.current) handle.current.read = () => null;
+      const m = mounted.current;
+      if (m) kept.current = { source, ...m.place(), focus: m.view.hasFocus() };
       mounted.current?.destroy();
       mounted.current = null;
       root.remove();
