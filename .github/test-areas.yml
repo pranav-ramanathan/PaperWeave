@@ -30,11 +30,12 @@ rules:
   - paths: ['docs/**', '**/*.md', 'research/**', 'LICENSE']
     e2e: none
     sandbox: none
-  # The CI's own settings. (A change to them is still run in full by the push to main.)
+  # The CI's own settings: what can break how the tests run, so a pull request that changes them
+  # proves them by running everything.
   - paths:
       ['.github/workflows/**', '.github/actions/**', '.github/test-areas.yml', '.github/scripts/**']
-    e2e: none
-    sandbox: none
+    e2e: all
+    sandbox: all
   # Pages modules that the editor loads with Pages off are shared: everything.
   - paths:
       [

@@ -30,6 +30,11 @@ class Decide(unittest.TestCase):
         e2e, sandbox, _ = picks('docs/status.md', 'README.md')
         self.assertEqual((e2e, sandbox), ('none', 'none'))
 
+    def test_a_change_to_the_ci_runs_everything(self):
+        for f in ('.github/workflows/ci.yml', '.github/actions/changes/action.yml',
+                  '.github/test-areas.yml', '.github/scripts/test-areas.py'):
+            self.assertEqual(picks(f)[:2], ('all', 'all'), f)
+
     def test_pages_only_runs_the_pages_specs(self):
         e2e, sandbox, _ = picks('apps/web/lib/pages/view.ts', 'apps/web/app/next/pages.css')
         self.assertEqual(sandbox, 'none')
