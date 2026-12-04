@@ -24,6 +24,7 @@ export * from './threads.ts';
 export * from './builds.ts';
 export * from './pieces.ts';
 export * from './lines.ts';
+export * from './fonts.ts';
 export * from './looks.ts';
 export * from './reviewdata.ts';
 export * from './revisions.ts';
