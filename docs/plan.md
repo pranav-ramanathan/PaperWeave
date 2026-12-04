@@ -159,3 +159,4 @@ Commits per step on `claude/blissful-mendel-unz9kz`, pushed, with a draft PR aga
 
 - Not checked here: Safari, Firefox and real Japanese or Chinese IMEs (only Chromium is available), and whether containers run in this session. If they do not, compilation uses a local TeX Live and the pinned image runs in CI.
 - Risk: seeded random tests do not shrink failures the way a property-testing library would, so a race failure may take longer to reduce. Dropping the per-file epoch means a corrupted Yjs document would need a manual fix until something like it is added.
+<!-- probe: CI timing -->
