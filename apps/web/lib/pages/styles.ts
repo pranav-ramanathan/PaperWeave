@@ -258,3 +258,60 @@ export function applyStyles(root: HTMLElement, s: PageStyles): void {
   for (const [k, val] of Object.entries(styleVariables(s))) root.style.setProperty(k, val);
   root.dataset.approximateFonts = s.approximate ? 'true' : 'false';
 }
+
+// ---------------------------------------------------------------- the served look
+
+/** TeX points to PDF points. */
+const BP = 72 / 72.27;
+
+/**
+ * A look as `builds/[buildId]/look` serves it (packages/latex `PaperLook`): the numbers of a
+ * `Look`, and what it says about itself. Typed by what is read here, not imported, so that the
+ * browser takes nothing of the worker's code.
+ */
+export type ServedLook = Pick<
+  Look,
+  | 'page'
+  | 'body'
+  | 'leading'
+  | 'columns'
+  | 'columnSep'
+  | 'margins'
+  | 'textBlock'
+  | 'parIndent'
+  | 'folio'
+  | 'headings'
+> & {
+  confidence: 'high' | 'low';
+  reasons: string[];
+  usable: boolean;
+  tex: {
+    baselineskip?: { width: number };
+    parindent?: number;
+    fsize?: number;
+  } | null;
+};
+
+/** TeX's own numbers of a served look, named as `frameFromLook` and `stylesFromLook` read them. */
+export function reportOf(look: ServedLook): { what: string; tex: number | null }[] {
+  const t = look.tex;
+  if (!t) return [];
+  const bp = (x: number | undefined) => (x === undefined ? null : x * BP);
+  return [
+    { what: 'line spacing (\\baselineskip)', tex: bp(t.baselineskip?.width) },
+    { what: 'paragraph indent (\\parindent)', tex: bp(t.parindent) },
+    { what: 'body size (\\f@size, nominal)', tex: t.fsize ?? null },
+  ];
+}
+
+/**
+ * What the note says when the look is not to be trusted (D7), or null when it is. Fixed words,
+ * never text of the paper.
+ */
+export function approximateNote(look: ServedLook, styles: PageStyles): string | null {
+  if (look.confidence === 'high' && !styles.approximate) return null;
+  if (look.reasons.includes('bitmap-fonts'))
+    return 'Approximate layout: this paper is set in bitmap fonts.';
+  if (look.confidence === 'low') return 'Approximate layout: this class is new to PaperWeave.';
+  return 'Approximate fonts: some of this paper’s fonts are drawn in stand-ins.';
+}

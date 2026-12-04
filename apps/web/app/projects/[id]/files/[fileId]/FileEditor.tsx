@@ -2171,6 +2171,7 @@ export default function FileEditor(props: {
             editable={canWrite && !locked}
             label={`${path}, pages`}
             handle={pagesHandle}
+            projectId={projectId}
           />
         )}
         <FormulaBox request={formula} macros={macros.current} onDone={() => setFormula(null)} />
