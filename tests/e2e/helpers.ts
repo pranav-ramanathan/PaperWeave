@@ -536,6 +536,13 @@ export async function axeFound(page: Page, what: string) {
   // On a client-side navigation the new page is drawn a moment (tens of milliseconds) before its
   // <title> is put in; a full load has it from the first byte. Audit the page once it is whole.
   await expect(page).toHaveTitle(/\S/);
+  // axe reads each colour as it stands. A change of theme (or a hover) starts the colour
+  // transitions of the buttons and the file tree (120 ms), and a transition only moves when the
+  // page draws a frame: on a busy machine none may come before axe runs, and it then reads the
+  // old theme's background behind the new theme's text. Audit once no transition is running.
+  await page.waitForFunction(
+    () => !document.getAnimations().some((a) => a instanceof CSSTransition),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
