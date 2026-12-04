@@ -7,31 +7,29 @@
 //
 // Take the logs of one green run on main, from every `browser (n)` job, so that each spec is
 // counted once. Only the e2e project's lines count (mail-down runs in a step of its own).
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from 'node:fs';
 
 // A skipped test has no duration; its spec still counts, at 0.
-const line =
-  /\[e2e\] › tests\/e2e\/([^:]+\.spec\.ts):\d+:\d+ › .*?(?:\(([\d.]+)(m?s)\))?\s*$/;
+const line = /\[e2e\] › tests\/e2e\/([^:]+\.spec\.ts):\d+:\d+ › .*?(?:\(([\d.]+)(m?s)\))?\s*$/;
 const seconds: Record<string, number> = {};
 // Only the shard's own run: the steps after it (VERSIONS=0, pdf-edit) run some specs again.
 const end = /^\S*\s*\d+ passed \(/;
 for (const file of process.argv.slice(2))
-  for (const text of readFileSync(file, "utf8").split("\n")) {
+  for (const text of readFileSync(file, 'utf8').split('\n')) {
     if (end.test(text)) break;
     const m = line.exec(text);
     if (!m) continue;
-    const s = m[2] ? Number(m[2]) / (m[3] === "ms" ? 1000 : 1) : 0;
+    const s = m[2] ? Number(m[2]) / (m[3] === 'ms' ? 1000 : 1) : 0;
     seconds[m[1]] = (seconds[m[1]] ?? 0) + s;
   }
-if (!Object.keys(seconds).length)
-  throw new Error("no e2e test lines found in those logs");
+if (!Object.keys(seconds).length) throw new Error('no e2e test lines found in those logs');
 const sorted = Object.fromEntries(
   Object.entries(seconds)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([file, s]) => [file, Math.round(s)]),
 );
 writeFileSync(
-  new URL("../tests/e2e/shard-weights.json", import.meta.url),
+  new URL('../tests/e2e/shard-weights.json', import.meta.url),
   `${JSON.stringify(sorted, null, 2)}\n`,
 );
 console.log(
