@@ -30,6 +30,33 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+  # The TeX image, built once per run instead of once in every job that needs it (3 to 4 minutes
+  # each). It is kept in the Actions cache under a hash of infra/tex (the Dockerfile pins its base
+  # image by digest and copies nothing in, so that hash is the whole of what it is made from); on
+  # a miss it is built and saved. Every job that builds PDFs loads it from this job's artifact.
+  tex-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/tex-image.tar.zst
+          key: tex-image-${{ runner.os }}-${{ hashFiles('infra/tex/**') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          docker build -t paperweave-tex infra/tex
+          docker save paperweave-tex | zstd -T0 -o "$RUNNER_TEMP/tex-image.tar.zst"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tex-image
+          path: ${{ runner.temp }}/tex-image.tar.zst
+          # Already compressed.
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
   # The sandbox, browser and sandbox-and-browser jobs together are what one job used to be:
   # about 23 minutes in a row (TeX image 3.4, compose 0.5, sandbox tests 5.0, browser tests 13.5
   # with the build). The first two now run side by side, and the last one only reports their
@@ -40,6 +67,7 @@ jobs:
   # compile.sandbox.test.ts, split by engine into three files, charts and submit), and 2 is every
   # other sandbox file. Each holds about seven minutes of test time, run three at a time.
   sandbox:
+    needs: tex-image
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -59,7 +87,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # pdftotext, pdfinfo and pdffonts: the sandbox tests read what a built PDF says.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
-      - run: docker build -t paperweave-tex infra/tex
+      - uses: actions/download-artifact@v4
+        with:
+          name: tex-image
+          path: ${{ runner.temp }}
+      - run: zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load && rm "$RUNNER_TEMP/tex-image.tar.zst"
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:sandbox
@@ -69,6 +101,7 @@ jobs:
   # The browser tests, in three shards that run side
   # by side, each with its own containers.
   browser:
+    needs: tex-image
     runs-on: ubuntu-latest
     strategy:
       # A failure in one shard does not hide the other's result.
@@ -77,16 +110,19 @@ jobs:
         shard: [1, 2, 3]
     # Took about 35 minutes with the browser tests one at a time (27.5 of them measured on a
     # fast machine, 15.6 with two at a time, 11.5 with three). Two workers per shard run now: with
-    # three, the one build worker's queue made a test wait too long for a build. building.spec.ts
-    # alone is about 7 minutes, so it bounds what more workers or shards could save. The files are
-    # split by file, not by test, so one shard can end up with more of the long ones.
+    # three, the one build worker's queue made a test wait too long for a build.
+    # E2E_SHARD (playwright.config.ts) deals whole spec files out to the shards by the seconds each
+    # took in CI (tests/e2e/shard-weights.json), so that each shard holds about the same test time;
+    # Playwright's own --shard cut the files, in name order, into equal counts of tests, and the
+    # long specs (building.spec.ts alone is about 7 minutes) gathered in the first shard. Inside a
+    # shard, fullyParallel shares the tests (not the files) out to the two workers. When the specs
+    # change a lot, write the weights again from a green run on main (scripts/e2e-weights.ts).
     # mail-down.spec.ts pauses the mail container, so its project depends on the e2e project and
     # runs after it. Sharding with that dependency kept the whole chain in one group: shard 1 ran
     # all 265 tests and the others ran none (it took about 18 minutes either way). So each shard
     # runs its share of the e2e project, and the last one then runs mail-down alone (--no-deps),
-    # after its own share and against its own mail container. Split this way the shards hold
-    # 100, 81 and 82 tests.
-    # Each shard needs the TeX image too, so it pays for the image (3.4) and compose (0.5) again.
+    # after its own share and against its own mail container.
+    # Each shard loads the TeX image (from the tex-image job) and starts its own containers.
     # 45 leaves room for a slow runner.
     timeout-minutes: 45
     steps:
@@ -97,11 +133,24 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: docker build -t paperweave-tex infra/tex
+      - uses: actions/download-artifact@v4
+        with:
+          name: tex-image
+          path: ${{ runner.temp }}
+      - run: zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load && rm "$RUNNER_TEMP/tex-image.tar.zst"
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e --project=e2e --shard=${{ matrix.shard }}/3
+      - run: pnpm e2e --project=e2e
         env:
+          E2E_SHARD: ${{ matrix.shard }}/3
+          E2E_WORKERS: 2
+      # Editing in the PDF is off in the run above: with it on, the build worker makes an edit map
+      # (a second, marked build) after every build, and other tests' builds wait behind it. Its
+      # spec runs here, against servers started with it on. Shard 1 only: it has no other step.
+      - if: matrix.shard == 1
+        run: pnpm e2e --project=e2e tests/e2e/pdf-edit.spec.ts
+        env:
+          PAPERWEAVE_PDF_EDIT: 1
           E2E_WORKERS: 2
       - if: matrix.shard == 3
         run: pnpm e2e --project=mail-down --no-deps
@@ -129,6 +178,7 @@ jobs:
   # that open a page of the new look and audit it (the editor is not here: its dark theme is
   # not built yet). Not a required check.
   browser-dark:
+    needs: tex-image
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -139,7 +189,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: docker build -t paperweave-tex infra/tex
+      - uses: actions/download-artifact@v4
+        with:
+          name: tex-image
+          path: ${{ runner.temp }}
+      - run: zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load && rm "$RUNNER_TEMP/tex-image.tar.zst"
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e --project=e2e tests/e2e/theme.spec.ts tests/e2e/a11y.spec.ts tests/e2e/projects.spec.ts tests/e2e/look.spec.ts tests/e2e/zoom.spec.ts tests/e2e/titles.spec.ts tests/e2e/history.spec.ts tests/e2e/charts.spec.ts tests/e2e/submit.spec.ts tests/e2e/revisions.spec.ts tests/e2e/paper-look.spec.ts tests/e2e/labels.spec.ts tests/e2e/data.spec.ts
@@ -159,6 +213,7 @@ jobs:
   # row fails above its CI ceiling; rows whose feature is not built yet are test.fixme. Not a
   # required check.
   pages-perf:
+    needs: tex-image
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -169,7 +224,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: docker build -t paperweave-tex infra/tex
+      - uses: actions/download-artifact@v4
+        with:
+          name: tex-image
+          path: ${{ runner.temp }}
+      - run: zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load && rm "$RUNNER_TEMP/tex-image.tar.zst"
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts

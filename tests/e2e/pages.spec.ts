@@ -6,7 +6,7 @@
 //   same edits made in the source view.
 // - The lines are the layout's: each starts at its column's edge and a justified one ends at the
 //   other; a paragraph split by a page break goes on at the head of the next sheet.
-// - Key to painted character, typing mid-paper on a long paper, first-fit breaking (DESIGN 5).
+// - Key to painted character, typing mid-paper on a long paper (DESIGN 5).
 import { expect, type Page, test } from '@playwright/test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -349,9 +349,7 @@ async function observeKeys(page: Page) {
   });
 }
 
-test('key to painted character, typing mid-paper: within the budget (first-fit)', async ({
-  browser,
-}) => {
+test('key to painted character, typing mid-paper: within the budget', async ({ browser }) => {
   test.setTimeout(240_000);
   const { page, email } = await person(browser, 'pages-keys');
   await page.goto('/sign-in');
@@ -392,7 +390,7 @@ test('key to painted character, typing mid-paper: within the budget (first-fit)'
     longTasks: got.long.length,
     longTaskMaxMs: Math.max(0, ...got.long),
   };
-  console.log(`pages, key to painted character (${sheets} pages, first-fit): ${JSON.stringify(r)}`);
+  console.log(`pages, key to painted character (${sheets} pages): ${JSON.stringify(r)}`);
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
   // DESIGN 5: the CI ceiling of the row (the target is one frame, 16 ms).
   expect(r.p95Ms).toBeLessThanOrEqual(50);

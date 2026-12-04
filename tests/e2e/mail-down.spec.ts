@@ -20,6 +20,8 @@ import {
 } from './helpers';
 
 const MAIL_CONTAINER = process.env.MAIL_CONTAINER ?? 'infra-mail-1';
+// There is one mail container, and each test needs it up and then paused: one at a time.
+test.describe.configure({ mode: 'default' });
 const VISUAL = '.editor .visual .ProseMirror';
 const MAIN =
   '\\documentclass{article}\n\\begin{document}\nLatency stays below forty milliseconds for most edits.\n\\end{document}\n';
