@@ -492,13 +492,18 @@ function decorate(
   ];
   for (const part of laid.parts)
     out.push(
-      ...lineDecorations(part.pos, part.lines, {
-        soft: true,
-        split,
-        width: settingOf(part.node, laid.flush, f).width,
-        jumpBefore: (li) => p.splits.find((s) => s.row === part.row + li)?.jump ?? null,
-        column: (li) => target(sliceOfRow(p, part.row + li).slice, f).col,
-      }),
+      ...lineDecorations(
+        part.pos,
+        part.lines,
+        {
+          soft: true,
+          split,
+          width: settingOf(part.node, laid.flush, f).width,
+          jumpBefore: (li) => p.splits.find((s) => s.row === part.row + li)?.jump ?? null,
+          column: (li) => target(sliceOfRow(p, part.row + li).slice, f).col,
+        },
+        part.para,
+      ),
     );
   return out;
 }

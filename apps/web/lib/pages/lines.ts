@@ -18,13 +18,24 @@
 // with its hyphenation (`packages/layout`'s breaker, read through `texLines` here). `breakText`
 // takes either, and keeps the lines it is told to keep (the lines above the caret while a block is
 // typed in, DESIGN 4.2): only the rest is broken again.
+//
+// Emphasis (G1-F2). Where `\emph{…}` or `\textit{…}` ends before upright type, TeX puts its
+// italic correction (`\/`) after the last italic letter, unless a `.` or `,` follows. A run
+// carries it (`Run.italic`); it counts in every width here and is drawn as a margin on that
+// letter, except where a line ends right after the emphasis: TeX breaks at the kern there, and
+// the line leaves it out (packages/layout items.ts). And every font change is one more box the
+// browser lays out and rounds on its own, so a line keeps a little room per box (`slackOf`).
 import {
   breakParagraph,
   breaksAtOffsets,
+  faceGlue,
   type FontRef,
+  italicCorrection,
   type Item,
   type MetricsProvider,
+  NOCORR,
   paragraphItems,
+  type TexItalicFace,
   type TextRun,
   type WordInput,
 } from '@paperweave/layout';
@@ -54,7 +65,14 @@ export type FontKey = string;
 export type Measure = (text: string, font: FontKey) => number;
 
 /** A stretch of a text block's content in one font, or one inline atom of a known width. */
-export type Run = { from: number; to: number; font: FontKey; atom?: number };
+export type Run = {
+  from: number;
+  to: number;
+  font: FontKey;
+  atom?: number;
+  /** TeX's italic correction after the run, in pixels: it ends an `\emph` or `\textit`. */
+  italic?: number;
+};
 
 /** A text block as the breaker reads it. */
 export type Para = { text: string; runs: Run[] };
@@ -68,6 +86,9 @@ const TIE = '\u00a0';
 /** Characters that `word-spacing` widens: the spaces a line may break at and the tie (`~`). */
 const isGap = (c: string) => c === ' ' || c === TIE;
 
+/** The marks that set their text in italic, and add TeX's italic correction after it. */
+const SLANTED = ['emph', 'textit'];
+
 /**
  * Read a text block's inline content: its text, and the font of every stretch of it. `fontOf`
  * gives the font for a text node's marks; `atomWidth` the width of an inline atom as drawn.
@@ -79,18 +100,34 @@ export function readPara(
 ): Para {
   let text = '';
   const runs: Run[] = [];
+  const slanted: boolean[] = [];
   node.forEach((child) => {
     const from = text.length;
     if (child.isText) {
+      const marks = child.marks.map((m) => m.type.name);
       text += child.text!;
-      runs.push({ from, to: text.length, font: fontOf(child.marks.map((m) => m.type.name)) });
+      runs.push({ from, to: text.length, font: fontOf(marks) });
+      slanted.push(marks.some((m) => SLANTED.includes(m)));
     } else {
       text += ATOM;
       runs.push({ from, to: from + 1, font: '', atom: atomWidth(child) });
+      slanted.push(false);
     }
+  });
+  // LaTeX's \maybe@ic: after the group, where the type is upright again and the next character
+  // is not in \nocorrlist (the end of the block counts as \par, which is not).
+  runs.forEach((r, i) => {
+    if (!slanted[i] || slanted[i + 1] || NOCORR.includes(text[r.to] || '\n')) return;
+    const px = italicPx(text.slice(r.from, r.to), r.font);
+    if (px > 0) r.italic = px;
   });
   return { text, runs };
 }
+
+/** Whether a run's italic correction is in `[from, to)`: the run ends inside it, or ends the
+ * block. A range that ends right after the run is a line ending at the kern, without it. */
+const correctionIn = (r: Run, from: number, to: number, n: number) =>
+  r.italic !== undefined && r.to > from && (r.to < to || (r.to === to && to === n));
 
 /** The width of `[from, to)` of a paragraph, each stretch in its own font. */
 export function widthOf(para: Para, from: number, to: number, measure: Measure): number {
@@ -102,8 +139,29 @@ export function widthOf(para: Para, from: number, to: number, measure: Measure):
     if (r.from >= to) break;
     if (r.atom !== undefined) w += r.atom;
     else w += measure(para.text.slice(Math.max(from, r.from), Math.min(to, r.to)), r.font);
+    if (correctionIn(r, from, to, para.text.length)) w += r.italic!;
   }
   return w;
+}
+
+/**
+ * The room a line of `[from, to)` keeps at its end. The browser lays out each inline box of a
+ * line (a stretch in one font, the letter that carries an italic correction) on its own, and
+ * rounds each one's width to its layout unit (1/64 px): a line of several boxes set to the last
+ * hundredth of a pixel can come out a few hundredths wider than measured, and wrap at a box's
+ * edge (measured: 0.04 px over on a line of three). So each box keeps `SLACK`.
+ */
+export function slackOf(para: Para, from: number, to: number): number {
+  let boxes = 1;
+  let first = true;
+  for (const r of para.runs) {
+    if (r.to <= from) continue;
+    if (r.from >= to) break;
+    if (!first) boxes++;
+    first = false;
+    if (correctionIn(r, from, to, para.text.length)) boxes++;
+  }
+  return SLACK * boxes;
 }
 
 /** How a block's lines are set. */
@@ -164,7 +222,7 @@ export function breakText(
     else {
       const avail = set.width - (kept.length ? 0 : set.indent);
       const natural = widthOf(para, from, end.to - end.trail, measure);
-      kept.push(finish(para.text, from, end.to, end.trail, false, natural, avail, set.justify));
+      kept.push(finish(para, from, end.to, end.trail, false, natural, avail, set.justify));
     }
     from = end.to;
   }
@@ -205,7 +263,7 @@ function firstFit(para: Para, set: Setting, measure: Measure, lines: Line[]): Li
   let avail = set.width - (lines.length ? 0 : set.indent);
   let x = 0; // the natural width of what the line holds so far, without its spaces at the end
   const end = (to: number, trail: number, natural: number, last: boolean) => {
-    lines.push(finish(text, from, to, trail, false, natural, avail, set.justify && !last));
+    lines.push(finish(para, from, to, trail, false, natural, avail, set.justify && !last));
     from = to;
     avail = set.width;
     x = 0;
@@ -239,15 +297,51 @@ const PT = (72 / 96) * (72.27 / 72);
 /** The font name an inline atom's run is given: its width is the run's `size`, in pixels. */
 const ATOM_FONT = '\u0000atom';
 
+/** The served italic faces whose TeX numbers are known (packages/layout texfonts.ts), by the
+ * first family of a font's stack: the face and its bold. */
+const TEX_ITALIC: Record<string, [TexItalicFace, TexItalicFace]> = {
+  'PW Latin Modern': ['cmti10', 'cmbxti10'],
+  'PW TeX Gyre Termes': ['ptmri7t', 'ptmbi7t'],
+};
+
+/** The TeX italic face a CSS font is (as `readFonts` in view.ts writes it: style, weight, size
+ * in pixels, family stack), and its size; null for an upright face or one not known. */
+function texItalicOf(font: FontKey): { face: TexItalicFace; px: number } | null {
+  const m = /^(\S+) (\S+) ([\d.]+)px (.+)$/.exec(font);
+  if (!m || (m[1] !== 'italic' && m[1] !== 'oblique')) return null;
+  const faces =
+    TEX_ITALIC[
+      m[4]
+        .split(',')[0]
+        .trim()
+        .replace(/^["']|["']$/g, '')
+    ];
+  if (!faces) return null;
+  const bold = m[2] === 'bold' || Number(m[2]) >= 600;
+  return { face: faces[bold ? 1 : 0], px: Number(m[3]) };
+}
+
+/** TeX's italic correction after `text` in `font`, in pixels: 0 where the face is not known. */
+function italicPx(text: string, font: FontKey): number {
+  const tex = texItalicOf(font);
+  return tex ? italicCorrection(text, tex.face) * tex.px : 0;
+}
+
 /**
  * The page's fonts as the breaker reads them: widths from the canvas that measures what the page
  * draws (`measure`), and a space's glue as XeTeX gives a font it loads by name (stretch a half,
- * shrink and extra a third of the space), which is also TeX's ratio in Computer Modern.
+ * shrink and extra a third of the space), which is also TeX's ratio in Computer Modern roman.
+ * An italic face whose TeX numbers are known has TeX's ratios (cmti10's are 3/7 and 2/7) and
+ * its italic corrections.
  */
 function metricsOf(measure: Measure, body: FontKey): MetricsProvider {
   const space = (font: FontKey) => {
     const width = measure(' ', font) * PT;
-    return { width, stretch: width / 2, shrink: width / 3, extra: width / 3 };
+    const tex = texItalicOf(font);
+    if (!tex) return { width, stretch: width / 2, shrink: width / 3, extra: width / 3 };
+    const g = faceGlue(tex.face);
+    const r = width / g.space;
+    return { width, stretch: g.stretch * r, shrink: g.shrink * r, extra: g.extra * r };
   };
   return {
     has: () => true,
@@ -258,6 +352,7 @@ function metricsOf(measure: Measure, body: FontKey): MetricsProvider {
       return atoms * font.size * PT;
     },
     space: (font) => space(font.name === ATOM_FONT ? body : font.name),
+    italic: (text, font) => (font.name === ATOM_FONT ? 0 : italicPx(text, font.name) * PT),
   };
 }
 
@@ -283,6 +378,8 @@ function wordsOf(para: Para): WordInput[] {
       parts.push({
         text: text.slice(Math.max(i, run.from), Math.min(j, run.to)),
         font: fontRef(run),
+        // Its italic correction, where the run ends in this word (the items place it).
+        ...(run.italic && run.to <= j ? { italic: true } : {}),
       });
     }
     let g = j;
@@ -370,8 +467,8 @@ function texLines(para: Para, set: Setting, measure: Measure, frozen: readonly K
       widthOf(para, from, to - trail, measure) + (l.hyphen ? measure('-', fontAt(para, to)) : 0);
     const avail = set.width - (li === 0 ? set.indent : 0);
     // TeX shrinks any line that needs it, the last one and an unjustified one too.
-    const fit = (set.justify && !last) || natural > avail - SLACK;
-    lines.push(finish(text, from, to, trail, l.hyphen, natural, avail, fit, least));
+    const fit = (set.justify && !last) || natural > avail - slackOf(para, from, to - trail);
+    lines.push(finish(para, from, to, trail, l.hyphen, natural, avail, fit, least));
     from = to;
   });
   return { lines, frozen: result.frozen };
@@ -379,7 +476,7 @@ function texLines(para: Para, set: Setting, measure: Measure, frozen: readonly K
 
 /** A line, its word spaces counted and its stretch worked out (never below `least`). */
 function finish(
-  text: string,
+  para: Para,
   from: number,
   to: number,
   trail: number,
@@ -389,9 +486,11 @@ function finish(
   stretch: boolean,
   least = 0,
 ): Line {
+  const { text } = para;
   let gaps = 0;
   for (let c = from; c < to - trail; c++) if (isGap(text[c])) gaps++;
-  const space = stretch && gaps ? Math.max(least, (avail - natural - SLACK) / gaps) : 0;
+  const room = avail - natural - slackOf(para, from, to - trail);
+  const space = stretch && gaps ? Math.max(least, room / gaps) : 0;
   return { from, to, trail, hyphen, space, natural };
 }
 
@@ -421,7 +520,7 @@ export function keepLines(
     const natural =
       widthOf(para, from, to - trail, measure) + (hyphen ? measure('-', fontAt(para, to)) : 0);
     const avail = set.width - (li === 0 ? set.indent : 0);
-    lines.push(finish(text, from, to, trail, hyphen, natural, avail, set.justify && !last));
+    lines.push(finish(para, from, to, trail, hyphen, natural, avail, set.justify && !last));
     from = to;
   }
   return lines;
@@ -452,11 +551,30 @@ const wraps = (lines: readonly Line[], li: number, s: LineSetting) =>
 
 /**
  * The decorations of a text block's lines: one inline decoration per line (`pg-l`, with its word
- * spacing), and a widget at each line end that needs one. `pos` is where the block's content
- * starts in the document.
+ * spacing), a widget at each line end that needs one, and the italic corrections of `para`'s runs
+ * the lines count (a margin after the letter). `pos` is where the block's content starts in the
+ * document.
  */
-export function lineDecorations(pos: number, lines: readonly Line[], s: LineSetting): Decoration[] {
+export function lineDecorations(
+  pos: number,
+  lines: readonly Line[],
+  s: LineSetting,
+  para?: Para,
+): Decoration[] {
   const out: Decoration[] = [];
+  for (const r of para?.runs ?? []) {
+    if (r.italic === undefined) continue;
+    const line = lines.find((l) => l.from < r.to && r.to <= l.to);
+    if (!line || !correctionIn(r, line.from, line.to - line.trail, para!.text.length)) continue;
+    // The run's last letter (both halves of one outside the basic plane).
+    const at = /[\udc00-\udfff]/.test(para!.text[r.to - 1]) ? r.to - 2 : r.to - 1;
+    out.push(
+      Decoration.inline(pos + at, pos + r.to, {
+        class: 'pg-ic',
+        style: `margin-right:${r.italic.toFixed(3)}px`,
+      }),
+    );
+  }
   lines.forEach((line, li) => {
     if (li < lines.length - 1) {
       const jump = s.jumpBefore(li + 1);

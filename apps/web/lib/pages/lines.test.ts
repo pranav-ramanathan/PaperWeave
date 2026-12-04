@@ -1,7 +1,19 @@
 // The line policies of the Pages view (lines.ts, P17b): TeX's total fit read through the page's own
 // measure, and the lines above the caret kept frozen while a block is typed in.
+import { schema } from '@paperweave/bridge';
 import { expect, test } from 'vitest';
-import { breakText, type Line, type Measure, type Para, type Setting } from './lines';
+import {
+  breakText,
+  type Line,
+  lineDecorations,
+  type LineSetting,
+  type Measure,
+  type Para,
+  readPara,
+  type Setting,
+  slackOf,
+  widthOf,
+} from './lines';
 
 // A font where every character is 7 px wide and a space 3 px: widths are easy to check.
 const measure: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 3 : 7), 0);
@@ -182,4 +194,87 @@ test('an inline atom is a box of its own width inside its word', () => {
   for (const l of lines.slice(0, -1)) expect([at, at + 1]).not.toContain(l.to);
   const holder = lines.find((l) => l.from <= at && at < l.to)!;
   expect(holder.natural).toBeGreaterThan(140);
+});
+
+// ---------------------------------------------------------------- Emphasis (G1-F2)
+
+/** The galley's fonts as view.ts writes them, in the served Latin Modern at 11pt (14.545 px). */
+const LM = '"PW Latin Modern", "Latin Modern Roman", serif';
+const fontOfMarks = (marks: readonly string[]) =>
+  `${marks.some((m) => m === 'emph' || m === 'textit') ? 'italic' : 'normal'} 400 14.545px ${LM}`;
+const emph = (text: string) => schema.text(text, [schema.marks.emph.create()]);
+const block = (...parts: (string | ReturnType<typeof emph>)[]) =>
+  schema.nodes.paragraph.create(
+    null,
+    parts.map((x) => (typeof x === 'string' ? schema.text(x) : x)),
+  );
+
+test("emphasis: TeX's italic correction after it, where LaTeX puts one", () => {
+  // \emph{latency different} the: cmti10's correction of `t` is 0.094861 of the size.
+  const read = (node: ReturnType<typeof block>) => readPara(node, fontOfMarks, () => 0);
+  const p = read(block('Only single ', emph('latency different'), ' the'));
+  expect(p.runs.map((r) => r.italic)).toEqual([undefined, expect.any(Number), undefined]);
+  expect(p.runs[1].italic).toBeCloseTo(0.094861 * 14.545, 9);
+  // At the end of the block too (\par is not in \nocorrlist); `ff` ends in its ligature's.
+  expect(read(block('so ', emph('stuff'))).runs[1].italic).toBeCloseTo(0.211945 * 14.545, 9);
+  // None before a full stop or a comma, none in a face whose numbers are not known (the app's
+  // serif before the paper's look), and none after upright type.
+  expect(read(block(emph('different'), '. The')).runs[0].italic).toBeUndefined();
+  expect(read(block(emph('different'), ', the')).runs[0].italic).toBeUndefined();
+  const literata = readPara(
+    block(emph('different'), ' the'),
+    (m) => `${m.length ? 'italic' : 'normal'} 400 16px literata, serif`,
+    () => 0,
+  );
+  expect(literata.runs[0].italic).toBeUndefined();
+  expect(read(block('upright', ' the')).runs.every((r) => r.italic === undefined)).toBe(true);
+});
+
+test('emphasis: the correction counts where a line goes on, and is drawn there only', () => {
+  // `aaa bbb ccc ddd`, `bbb` italic with a correction of 10 px.
+  const p: Para = {
+    text: 'aaa bbb ccc ddd',
+    runs: [
+      { from: 0, to: 4, font: 'f' },
+      { from: 4, to: 7, font: 'i', italic: 10 },
+      { from: 7, to: 15, font: 'f' },
+    ],
+  };
+  // On a line that goes on past it, the kern is in the width; a line that ends right after it
+  // ends at the kern, as TeX breaks there, and leaves it out. The block's end keeps it.
+  expect(widthOf(p, 0, 11, measure)).toBe(measure('aaa bbb ccc', 'f') + 10);
+  expect(widthOf(p, 0, 7, measure)).toBe(measure('aaa bbb', 'f'));
+  const end: Para = { text: 'aaa bbb', runs: [p.runs[0], { ...p.runs[1] }] };
+  expect(widthOf(end, 0, 7, measure)).toBe(measure('aaa bbb', 'f') + 10);
+  // Each font change is one more box, and the letter with the margin one more.
+  expect(slackOf(p, 0, 11)).toBeCloseTo(4 * 0.02, 9);
+  expect(slackOf(p, 0, 7)).toBeCloseTo(2 * 0.02, 9);
+  expect(slackOf(p, 8, 15)).toBeCloseTo(0.02, 9);
+
+  const s: LineSetting = {
+    soft: false,
+    split: false,
+    width: 1000,
+    jumpBefore: () => null,
+    column: () => 0,
+  };
+  const line = (from: number, to: number, trail: number): Line => ({
+    from,
+    to,
+    trail,
+    hyphen: false,
+    space: 0,
+    natural: 0,
+  });
+  const margins = (lines: Line[]) =>
+    lineDecorations(0, lines, s, p)
+      .filter(
+        (d) =>
+          (d as unknown as { type: { attrs?: { class?: string } } }).type.attrs?.class === 'pg-ic',
+      )
+      .map((d) => [d.from, d.to]);
+  // The line goes on past `bbb`: its last letter carries the margin.
+  expect(margins([line(0, 12, 1), line(12, 15, 0)])).toEqual([[6, 7]]);
+  // The line ends after `bbb`: no margin, as no kern.
+  expect(margins([line(0, 8, 1), line(8, 15, 0)])).toEqual([]);
 });
