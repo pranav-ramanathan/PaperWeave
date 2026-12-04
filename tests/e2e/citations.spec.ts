@@ -56,6 +56,8 @@ const RECORDS: Record<string, object> = {
 };
 
 // The web server is pointed at this address for its DOI lookups (see playwright.config.ts).
+// One stand-in on a fixed port: this file's tests run in order, in one worker.
+test.describe.configure({ mode: 'default' });
 let registry: Server;
 const asked: string[] = [];
 test.beforeAll(async () => {

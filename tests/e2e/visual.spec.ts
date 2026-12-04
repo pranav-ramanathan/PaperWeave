@@ -810,10 +810,11 @@ test('a list with an option is an editable list in the visual view', async ({ br
   await expect(page.locator(`${VISUAL} li`)).toHaveCount(3);
   await expect(status(page)).toHaveText('All edits saved.');
   await showSource(page);
-  await page.waitForTimeout(800);
-  expect((await sourceText(page)).replace(/⁠/g, '')).toMatch(
-    /\\begin\{enumerate\}\[label=\(\\alph\*\), noitemsep\]\s*\\item item uno\s*\\item item dos\s*\\item tres\s*\\end\{enumerate\}/,
-  );
+  await expect
+    .poll(async () => (await sourceText(page)).replace(/⁠/g, ''))
+    .toMatch(
+      /\\begin\{enumerate\}\[label=\(\\alph\*\), noitemsep\]\s*\\item item uno\s*\\item item dos\s*\\item tres\s*\\end\{enumerate\}/,
+    );
   await showVisual(page);
   await expect(page.locator(VISUAL)).toBeVisible();
   await audit(page, 'visual view, list with an option');
@@ -843,7 +844,9 @@ test('words in {\\em } and {\\bf } are typed into like any others', async ({ bro
   await page.keyboard.type('XY');
   await expect(status(page)).toHaveText('All edits saved.');
   await showSource(page);
-  await page.waitForTimeout(800);
+  await expect
+    .poll(async () => (await sourceText(page)).replace(/\u2060/g, ''))
+    .toContain('{\\em emphatXYic}');
   const src = (await sourceText(page)).replace(/\u2060/g, '');
   expect(src).toContain('{\\em emphatXYic}');
   expect(src).toContain('{\\bf Stations.}');
@@ -882,7 +885,9 @@ test('commented-out lines in a paragraph are one quiet note', async ({ browser }
   await page.keyboard.type('XY');
   await expect(status(page)).toHaveText('All edits saved.');
   await showSource(page);
-  await page.waitForTimeout(800);
+  await expect
+    .poll(async () => (await sourceText(page)).replace(/\u2060/g, ''))
+    .toContain('Alpha oneXY that% old claim one% old claim twobeta gamma. % whyDelta end.');
   const src = (await sourceText(page)).replace(/\u2060/g, '');
   expect(src).toContain(
     // The source view's text has no line breaks, so the lines run together.
@@ -923,7 +928,9 @@ test('commands that print nothing are quiet marks', async ({ browser }) => {
   await page.keyboard.type('XY');
   await expect(status(page)).toHaveText('All edits saved.');
   await showSource(page);
-  await page.waitForTimeout(800);
+  await expect
+    .poll(async () => (await sourceText(page)).replace(/\u2060/g, ''))
+    .toContain('\\noindent\\textbf{Setup.} AlphaXY one\\\\beta hy\\-phen gamma.');
   const src = (await sourceText(page)).replace(/\u2060/g, '');
   expect(src).toContain(
     // The source view's text has no line breaks, so the lines run together.

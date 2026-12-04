@@ -265,6 +265,10 @@ pnpm e2e
 [CI](.github/workflows/ci.yml) runs lint, typecheck and the unit tests, the sandbox tests, and the
 browser tests in three shards, plus a dark-mode run.
 
+Editing in the PDF is off in browser test runs unless you set `PAPERWEAVE_PDF_EDIT=1`, and
+`tests/e2e/pdf-edit.spec.ts` only runs with it:
+`PAPERWEAVE_PDF_EDIT=1 pnpm e2e --project=e2e tests/e2e/pdf-edit.spec.ts`.
+
 <details>
 <summary><strong>Test slots: running browser tests side by side</strong></summary>
 
