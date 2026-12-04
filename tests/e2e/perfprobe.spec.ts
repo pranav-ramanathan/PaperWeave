@@ -149,3 +149,24 @@ test('probe: typing mid-paper', async ({ browser }) => {
     }
   });
 });
+
+test('probe: trace of the paper\'s arrival', async ({ browser }) => {
+  const page = await open(browser, 'probe-trace');
+  await browser.startTracing(page, {
+    categories: [
+      'devtools.timeline',
+      'disabled-by-default-devtools.timeline',
+      'disabled-by-default-devtools.timeline.stack',
+      'blink.user_timing',
+    ],
+  });
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await expect(page.getByTestId('pages-view')).toBeVisible();
+  for (let i = 0; i < 60; i++) {
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(16);
+  }
+  const buf = await browser.stopTracing();
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(`${OUT}/arrive.trace.json`, buf);
+});
