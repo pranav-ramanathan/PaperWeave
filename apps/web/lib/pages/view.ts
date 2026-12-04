@@ -1,4 +1,5 @@
 // Pages: the view (DESIGN 4.1 to 4.3). One `prosemirror-view` over the bridge's projection of
+// (A probe of the CI change map: this line is in no build, and this branch is not merged.)
 // the file's LaTeX, laid out as a galley of real text cut into slices that are moved onto sheets.
 //
 // - Editing is the bridge's, unchanged: every transaction is filtered and translated to splices of
