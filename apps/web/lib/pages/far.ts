@@ -173,3 +173,4 @@ export function watchFar(opts: {
     },
   };
 }
+// probe: CI timing
