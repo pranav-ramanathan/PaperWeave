@@ -9,9 +9,10 @@
 // - The number DESIGN 5's "settle" row is about: from the line map being there to the status
 //   saying "Matches the PDF".
 //
-// The worker's line-map job is not in the worker's loop on main yet (P07 wires it in), so the
-// spec runs the job itself, as the worker will: it maps the latest successful build of a paper.
-// Until it is run nothing is pinned, which lets the spec say exactly when a map arrives.
+// The page is told a build's line map is not made yet (202) until the spec lets the answer
+// through, so that the spec says exactly when the map arrives and can look at the page just
+// before. The map is made by the worker (its line-map job); the spec also runs the job itself,
+// as the worker does, so that it does not wait on a worker that is busy or started without it.
 import { expect, type Page, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -108,18 +109,38 @@ type LineMapJson = {
   blocks: { file: string; confidence: string; lines: unknown[]; hash: string }[];
 };
 
+/** Whether the page may hear that a build's line map is made, by page. */
+const gates = new WeakMap<Page, { open: boolean }>();
+async function gateLines(page: Page) {
+  const gate = { open: false };
+  gates.set(page, gate);
+  await page.route('**/projects/*/builds/*/lines', (route) =>
+    gate.open ? route.fallback() : route.fulfill({ status: 202, json: { pending: true } }),
+  );
+}
+
 /**
  * Map a build, then wait for the page to settle on it. Returns the map and how long the page took
  * from the map being there to the status saying so (the "settle" row of DESIGN 5).
  */
 async function settleOn(page: Page, build: string, status: string) {
-  await mapBuilds();
-  const res = await page.request.get(`/projects/${projectOf(page)}/builds/${build}/lines`);
-  expect(res.status(), 'the build has a line map').toBe(200);
+  const url = `/projects/${projectOf(page)}/builds/${build}/lines`;
+  await expect
+    .poll(
+      async () => {
+        await mapBuilds();
+        return (await page.request.get(url)).status();
+      },
+      { message: 'the build has a line map', timeout: 60_000, intervals: [500] },
+    )
+    .toBe(200);
+  const res = await page.request.get(url);
+  gates.get(page)!.open = true;
   const t0 = Date.now();
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 10_000 });
   await expect(page.locator(STATUS)).toHaveText(status, { timeout: 10_000 });
   const ms = Date.now() - t0;
+  gates.get(page)!.open = false;
   // The lines are drawn, the pages below too, and no animation is still running.
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
   await page.waitForFunction(() =>
@@ -144,16 +165,17 @@ async function pdfLines(page: Page, build: string) {
       row.push({ x: it.transform[4], s: it.str });
       rows.set(y, row);
     }
-    for (const y of [...rows.keys()].sort((a, b) => b - a))
-      out.push(
-        canon(
-          rows
-            .get(y)!
-            .sort((a, b) => a.x - b.x)
-            .map((r) => r.s)
-            .join(''),
-        ),
+    for (const y of [...rows.keys()].sort((a, b) => b - a)) {
+      const line = canon(
+        rows
+          .get(y)!
+          .sort((a, b) => a.x - b.x)
+          .map((r) => r.s)
+          .join(''),
       );
+      // The page number at the foot is not a line of the text: a paragraph runs on past it.
+      if (!/^\d+$/.test(line)) out.push(line);
+    }
   }
   return out;
 }
@@ -249,101 +271,87 @@ test('type, build, settle: pinned lines are the PDF lines; the caret stays; a pa
 }) => {
   test.setTimeout(480_000);
   const { page, email } = await person(browser, 'pages-settle');
+  await gateLines(page);
   await page.goto('/sign-in');
   await signIn(page, email);
   await openPaper(page, 'Settle');
   await expect(page.locator(ROOT)).toHaveAttribute('data-breaker', 'first-fit');
 
-  // The first build: everything it saw is pinned, on the PDF's lines.
-  const b0 = await nextBuild(page, null);
-  await countAnimations(page);
-  const s0 = await settleOn(page, b0, 'Matches the PDF');
-  settleMs.push(s0.ms);
-  const exact0 = s0.map.blocks.filter((b) => b.confidence === 'exact').length;
-  let paras = await paragraphs(page);
-  expect(exact0).toBeGreaterThan(8);
-  expect(paras.filter((p) => p.pinned)).toHaveLength(exact0);
-  const compared0 = lineForLine(paras, await pdfLines(page, b0));
-  // First fit and TeX differ somewhere: the settle changed lines, and they were drawn in.
-  const moved0 = await animations(page);
-  expect(moved0).toBeGreaterThan(0);
-  console.log(
-    `pages settle, first build: ${JSON.stringify({ exact: exact0, blocks: s0.map.blocks.length, linesCompared: compared0, linesAnimated: moved0, ms: s0.ms })}`,
-  );
-
-  // Automatic builds are held at the door from here, so that the spec says when one is made.
+  // Automatic builds are held at the door once the first is made, so that the spec says when one
+  // is made.
   let hold = false;
   await page.route('**/projects/*/builds', (route) =>
     hold && route.request().method() === 'POST' ? route.abort() : route.fallback(),
   );
-
-  // Typed at the end of the "Quince." paragraph: it is live, and the page is ahead.
-  await clickAfter(page, GALLEY, 'Quince.');
-  await page.keyboard.type(' Fig and lime.');
-  await expect(page.locator(STATUS)).not.toHaveText('Matches the PDF');
-  const quince = (await paragraphs(page)).find((p) => p.marker.endsWith('lime.'))!;
-  expect(quince.pinned).toBe(false);
-
-  // The build of it starts, and has read the text: then the "Plum." paragraph is typed in.
-  let b1 = '';
-  await expect
-    .poll(
-      async () => {
-        const b = await builds(page);
-        if (b.latest && b.latest.id !== b0 && b.latest.revisionId) b1 = b.latest.id;
-        return b1 !== '';
-      },
-      { timeout: 60_000, intervals: [200] },
-    )
-    .toBe(true);
+  const b0 = await nextBuild(page, null);
   hold = true;
+
+  // The build has read the text; its line map is on its way. The "Plum." paragraph is typed in
+  // meanwhile, and the caret left there a second, so that it is not held back for being typed in.
   await clickAfter(page, GALLEY, 'Plum.');
   await page.keyboard.type(' Pear too.');
-  expect(await nextBuild(page, b0)).toBe(b1);
-  // A second past the last key: the caret's paragraph is not held back for being typed in.
   await page.waitForTimeout(1200);
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
   const before = await caretAt(page);
 
-  const s1 = await settleOn(page, b1, 'Your text is ahead of the PDF.');
-  settleMs.push(s1.ms);
+  // The map arrives: every paragraph the build saw as it is now is pinned, on the PDF's lines;
+  // first fit is not TeX, so lines above the caret change, and the eye is kept where it was.
+  await countAnimations(page);
+  const s0 = await settleOn(page, b0, 'Your text is ahead of the PDF.');
+  settleMs.push(s0.ms);
   const after = await caretAt(page);
-  paras = await paragraphs(page);
-  const plum = paras.find((p) => p.marker.endsWith('too.'))!;
-  const lime = paras.find((p) => p.marker.endsWith('lime.'))!;
-  const exact1 = s1.map.blocks.filter((b) => b.confidence === 'exact').length;
+  const exact0 = s0.map.blocks.filter((b) => b.confidence === 'exact').length;
+  let paras = await paragraphs(page);
+  const compared0 = lineForLine(paras, await pdfLines(page, b0));
+  const moved0 = await animations(page);
   console.log(
-    `pages settle, during the build: ${JSON.stringify({ exact: exact1, pinned: paras.filter((p) => p.pinned).length, caretMovedPx: { x: after.x - before.x, y: after.y - before.y }, caretMovedInPage: after.rootY - before.rootY, ms: s1.ms })}`,
+    `pages settle, first build: ${JSON.stringify({ exact: exact0, blocks: s0.map.blocks.length, pinned: paras.filter((p) => p.pinned).length, linesCompared: compared0, linesAnimated: moved0, caretMovedPx: { x: after.x - before.x, y: after.y - before.y }, caretMovedInPage: after.rootY - before.rootY, ms: s0.ms })}`,
   );
-  // The caret is where it was on the screen, to the pixel.
+  expect(exact0).toBeGreaterThan(8);
+  // The caret is where it was on the screen, to the pixel, though the lines above it moved it on
+  // the page (the fixture's paragraphs above it come out with fewer lines on TeX's ends).
+  expect(Math.abs(after.rootY - before.rootY)).toBeGreaterThan(1);
   expect(Math.abs(after.x - before.x)).toBeLessThan(1);
   expect(Math.abs(after.y - before.y)).toBeLessThan(1);
-  // The paragraph typed during the build is the only one the build saw and the page did not pin.
-  expect(plum.pinned).toBe(false);
-  expect(lime.pinned).toBe(true);
-  expect(paras.filter((p) => p.pinned)).toHaveLength(exact1 - 1);
-  lineForLine(paras, await pdfLines(page, b1));
+  // The paragraph typed in during the build is the one the page did not pin.
+  expect(paras.find((p) => p.marker.endsWith('too.'))!.pinned).toBe(false);
+  expect(paras.filter((p) => p.pinned)).toHaveLength(exact0 - 1);
+  // The settle changed lines, and they were drawn in.
+  expect(moved0).toBeGreaterThan(0);
 
-  // The next build reads it: now it is pinned too, and the page matches the PDF.
+  // Typed into a pinned paragraph: it is live again, and the page is ahead of the PDF.
+  await clickAfter(page, GALLEY, 'Quince.');
+  await page.keyboard.type(' Fig and lime.');
+  await expect(page.locator(STATUS)).toHaveText('Your text is ahead of the PDF.');
+  paras = await paragraphs(page);
+  expect(paras.find((p) => p.marker.endsWith('lime.'))!.pinned).toBe(false);
+
+  // The next build reads both: now everything is pinned, and the page matches the PDF.
   hold = false;
   const posted = await page.request.post(`/projects/${projectOf(page)}/builds`, {
     headers: { origin: ORIGIN },
   });
   expect(posted.ok()).toBe(true);
-  const b2 = await nextBuild(page, b1);
-  const s2 = await settleOn(page, b2, 'Matches the PDF');
-  settleMs.push(s2.ms);
+  const b1 = await nextBuild(page, b0);
+  await page.waitForTimeout(1200);
+  const s1 = await settleOn(page, b1, 'Matches the PDF');
+  settleMs.push(s1.ms);
   paras = await paragraphs(page);
   expect(paras.find((p) => p.marker.endsWith('too.'))!.pinned).toBe(true);
+  expect(paras.find((p) => p.marker.endsWith('lime.'))!.pinned).toBe(true);
   expect(paras.filter((p) => p.pinned)).toHaveLength(
-    s2.map.blocks.filter((b) => b.confidence === 'exact').length,
+    s1.map.blocks.filter((b) => b.confidence === 'exact').length,
   );
-  lineForLine(paras, await pdfLines(page, b2));
+  const compared1 = lineForLine(paras, await pdfLines(page, b1));
+  console.log(
+    `pages settle, next build: ${JSON.stringify({ pinned: paras.filter((p) => p.pinned).length, linesCompared: compared1, ms: s1.ms })}`,
+  );
 });
 
 test('reduced motion: settling changes the lines and animates nothing', async ({ browser }) => {
   test.setTimeout(300_000);
   const { page, email } = await person(browser, 'pages-settle-still');
+  await gateLines(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/sign-in');
   await signIn(page, email);
