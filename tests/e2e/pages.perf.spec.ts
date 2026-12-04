@@ -283,8 +283,9 @@ test.describe('the Pages view', () => {
 
   /**
    * Type into the paragraph (page 3) until a key adds a line to it, and time that key: from the
-   * press to the next frame, and (`others`) to the view having no page behind (`data-pending`
-   * false). The keys before it are not in the number.
+   * press to the frame painted after it, by the browser's clock (Event Timing), and (`others`) to
+   * the view having no page behind (`data-pending` false), by the test's. The keys before it are
+   * not in the number.
    */
   async function keyThatAddsALine(page: Page, others: boolean, nth = 20) {
     const view = page.getByTestId('pages-view');
@@ -302,10 +303,13 @@ test.describe('the Pages view', () => {
     const lines = () => para.locator('[data-line]').count();
     const n = await lines();
     for (let i = 0; i < 400; i++) {
+      await page.evaluate(() => void (window.__perf!.keys.length = 0));
       const t0 = Date.now();
       await page.keyboard.press(i % 6 === 5 ? 'Space' : 'x');
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
-      const frameMs = Date.now() - t0;
+      // By the test's clock: the key's round trips to the browser and back are in it, which on a
+      // busy runner were most of it (a key of 20 to 44 ms of the renderer's CPU read 46 to 115).
+      const clockMs = Date.now() - t0;
       if ((await lines()) > n) {
         if (others)
           await page.waitForFunction(
@@ -315,9 +319,23 @@ test.describe('the Pages view', () => {
             null,
             { timeout: 5000 },
           );
+        // The window: the browser's own time for this key, from the press to the frame painted
+        // after it (Event Timing, as the key row times keys; under 16 ms it is not reported, and
+        // counts as 16). Its entry is reported after that frame: two frames later it is in.
+        const keyMs = await page.evaluate(
+          () =>
+            new Promise<number>((done) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() =>
+                  setTimeout(() => done(Math.max(16, ...window.__perf!.keys)), 50),
+                ),
+              ),
+            ),
+        );
         return {
           keys: i + 1,
-          ms: others ? Date.now() - t0 : frameMs,
+          ms: others ? Date.now() - t0 : keyMs,
+          clockMs,
           changed: String(!(await view.screenshot()).equals(before)),
         };
       }
