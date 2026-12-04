@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { PdfToolbar } from '../../../../../components/pdf-toolbar';
 import { autobuild, type Builds } from '../../../../../lib/autobuild';
 import { setMarks } from '../../../../../lib/builds';
+import { heardBuilds } from '../../../../../lib/pages/settle';
 import { type Numbers, setNumbers } from '../../../../../lib/numbers';
 import { onShow, showInEditor } from '../../../../../lib/pdfsync';
 import { onTyping } from '../../../../../lib/typing';
@@ -83,6 +84,8 @@ export default function BuildPane({
       heard: (next) => {
         setBuilds(next);
         setMarks({ edits: next.edits, review: next.review });
+        // Pages settles on each build's lines (lib/pages/settle.ts).
+        heardBuilds({ url, latest: next.latest, lastGood: next.lastGood });
       },
       problem: setProblem,
       paused: setPaused,
@@ -93,6 +96,7 @@ export default function BuildPane({
       off();
       made.stop();
       pane.current = null;
+      heardBuilds(null);
     };
   }, [url, canBuild]);
   // After the one above, so also for a pane just made.
