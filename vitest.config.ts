@@ -35,6 +35,19 @@ export default defineConfig({
       ...(group === '2' ? TEX_HEAVY : []),
     ],
     testTimeout: 900_000,
+    // On a pull request CI runs only the tests that import what changed (vitest --changed). Some
+    // tests read files instead of importing them: the fixtures, docs/settings.md, style sheets,
+    // stored JSON. A change to any of those runs everything, as a change to the config does.
+    forceRerunTriggers: [
+      '**/package.json/**',
+      '**/vitest.config.*/**',
+      '**/vite.config.*/**',
+      'pnpm-lock.yaml',
+      'fixtures/**',
+      'research/**',
+      'docs/**',
+      '**/*.{json,md,css,tex,bib,sty,cls,csv,txt,svg,png}',
+    ],
     // Tests make the same few addresses members of paper after paper. The per-address limit on
     // invitations has its own test, which sets it itself.
     env: { INVITATIONS_PER_ADDRESS_BURST: '1000' },
