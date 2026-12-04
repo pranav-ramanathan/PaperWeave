@@ -536,6 +536,20 @@ export async function axeFound(page: Page, what: string) {
   // On a client-side navigation the new page is drawn a moment (tens of milliseconds) before its
   // <title> is put in; a full load has it from the first byte. Audit the page once it is whole.
   await expect(page).toHaveTitle(/\S/);
+  // axe reads each colour as it stands. A change of theme (or a hover) starts the colour
+  // transitions of the buttons and the file tree (120 ms), and Pages fades in the lines the build
+  // settled (120 ms); these only move when the page draws a frame. On a busy machine none may
+  // come before axe runs, and it then read the old theme's background behind the new theme's
+  // text, or the faint ink a settled line starts from. Audit once nothing that ends is moving
+  // (a spinner never ends).
+  await page.waitForFunction(
+    () =>
+      !document
+        .getAnimations()
+        .some(
+          (a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity,
+        ),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();

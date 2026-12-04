@@ -260,8 +260,14 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
-            --jq '.jobs[] | select(.name == "browser-part (1)" or .name == "browser-part (2)") | "\(.name): \(.conclusion)"' > parts.txt
+          # The parts have ended (needs), but the jobs API can still say `null` for a part's
+          # conclusion for a few seconds after it ends. Read again until both are recorded.
+          for i in $(seq 1 30); do
+            gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "browser-part (1)" or .name == "browser-part (2)") | "\(.name): \(.conclusion)"' > parts.txt
+            [ "$(wc -l < parts.txt)" -eq 2 ] && ! grep -q ': null$' parts.txt && break
+            sleep 2
+          done
           cat parts.txt
           test "$(wc -l < parts.txt)" -eq 2 && ! grep -qv ': success$' parts.txt
 
@@ -275,8 +281,14 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
-            --jq '.jobs[] | select(.name == "browser-part (3)" or .name == "browser-part (4)") | "\(.name): \(.conclusion)"' > parts.txt
+          # The parts have ended (needs), but the jobs API can still say `null` for a part's
+          # conclusion for a few seconds after it ends. Read again until both are recorded.
+          for i in $(seq 1 30); do
+            gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "browser-part (3)" or .name == "browser-part (4)") | "\(.name): \(.conclusion)"' > parts.txt
+            [ "$(wc -l < parts.txt)" -eq 2 ] && ! grep -q ': null$' parts.txt && break
+            sleep 2
+          done
           cat parts.txt
           test "$(wc -l < parts.txt)" -eq 2 && ! grep -qv ': success$' parts.txt
 
@@ -290,8 +302,14 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
-            --jq '.jobs[] | select(.name == "browser-part (5)" or .name == "browser-part (6)") | "\(.name): \(.conclusion)"' > parts.txt
+          # The parts have ended (needs), but the jobs API can still say `null` for a part's
+          # conclusion for a few seconds after it ends. Read again until both are recorded.
+          for i in $(seq 1 30); do
+            gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "browser-part (5)" or .name == "browser-part (6)") | "\(.name): \(.conclusion)"' > parts.txt
+            [ "$(wc -l < parts.txt)" -eq 2 ] && ! grep -q ': null$' parts.txt && break
+            sleep 2
+          done
           cat parts.txt
           test "$(wc -l < parts.txt)" -eq 2 && ! grep -qv ': success$' parts.txt
 
