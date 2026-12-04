@@ -434,11 +434,13 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        # The timing tests after the others, alone; both run whatever the first gives.
+        # The timing tests after the others, alone; both run whatever the first gives. Each run
+        # writes to its own folder: Playwright empties its output folder when it starts, so a
+        # shared one would lose the first run's failure pictures before they are uploaded.
         run: |
           status=0
-          pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts || status=1
-          pnpm e2e --project=timing tests/e2e/pages- tests/e2e/pages.spec.ts || status=1
+          pnpm e2e --project=e2e --output=test-results/e2e tests/e2e/pages- tests/e2e/pages.spec.ts || status=1
+          pnpm e2e --project=timing --output=test-results/timing tests/e2e/pages- tests/e2e/pages.spec.ts || status=1
           exit $status
         env:
           PAGES: 1
