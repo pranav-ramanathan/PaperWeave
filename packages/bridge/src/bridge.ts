@@ -9,6 +9,7 @@ import {
   parse,
   reparse,
   sourceOnly,
+  type Unchanged,
 } from '@paperweave/latex';
 import type { Node as PMNode, Schema } from '@tiptap/pm/model';
 import { ReplaceAroundStep, ReplaceStep } from '@tiptap/pm/transform';
@@ -57,7 +58,11 @@ export class Bridge {
   private seen = new Set<string>();
   /** Set while a change that leaves a list is drawn: the caret goes to the phantom paragraph. */
   private leaving = false;
-  private observer = () => this.sync();
+  /** The shared text changed (here or anyone's): what its event says of where narrows the reparse. */
+  private observer = (event: Y.YTextEvent) =>
+    this.sync(
+      unchangedOf(event.delta, this.model.parsed.src.length, this.ytext.length) ?? undefined,
+    );
   private project: (m: Model) => PMNode;
   readonly ytext: Y.Text;
 
@@ -177,12 +182,15 @@ export class Bridge {
     }, this);
   }
 
-  /** Bring the visual document in line with the shared text, touching only what differs. */
-  sync() {
+  /**
+   * Bring the visual document in line with the shared text, touching only what differs. `known`:
+   * how far from each end the text is the same as the model's (its change event says).
+   */
+  sync(known?: Unchanged) {
     const m = this.model;
     const old = m.parsed.src;
     const src = this.ytext.toString();
-    const parsed = this.whole ? sourceOnly(src) : reparse(m.parsed, src);
+    const parsed = this.whole ? sourceOnly(src) : reparse(m.parsed, src, known);
     let phantom = m.phantom;
     if (phantom && src !== old) {
       let p = 0;
@@ -705,4 +713,44 @@ export class Bridge {
     this.splice([{ from, to, insert: c.replacement }]);
     return 'applied';
   }
+}
+
+/**
+ * How far from each end a change to the shared text left it as it was, from the change's delta
+ * (Yjs: runs of `retain`, `delete` and `insert`, in the old text's order, the last run of `retain`
+ * left out). Null where the delta is not of a text `before` long that became one `after` long:
+ * the model was not of the text the change was made to, or the change put in something other
+ * than text. Then the reparse compares the texts whole, as it did before.
+ *
+ * One character less at each end than the delta says: a change that cuts a pair of surrogates
+ * (an emoji) in two makes Yjs turn each half into U+FFFD, the one before the change too, and the
+ * delta does not say so. A change by anyone: the editors here never cut a pair, but another
+ * client can.
+ */
+export function unchangedOf(
+  delta: readonly { retain?: number; delete?: number; insert?: unknown }[],
+  before: number,
+  after: number,
+): Unchanged | null {
+  let same = 0;
+  /** Characters of the old text the delta has gone past, and up to the end of its last change. */
+  let used = 0;
+  let end = 0;
+  let net = 0;
+  for (let i = 0; i < delta.length; i++) {
+    const op = delta[i];
+    if (op.retain !== undefined) {
+      if (i === 0) same = op.retain;
+      used += op.retain;
+    } else if (op.delete !== undefined) {
+      used += op.delete;
+      net -= op.delete;
+      end = used;
+    } else if (typeof op.insert === 'string') {
+      net += op.insert.length;
+      end = used;
+    } else return null;
+  }
+  if (used > before || before + net !== after) return null;
+  return { same: Math.max(0, same - 1), tail: Math.max(0, before - end - 1) };
 }

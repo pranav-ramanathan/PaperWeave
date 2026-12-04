@@ -164,10 +164,12 @@ span.files-entry {
 }
 
 /* Wide and tall: one screen, each pane with its own scroll. `:root` here is the page's <main>
-   (next.css), so it is held to the editor's: without `:has`, every page in the new look would be
-   one screen high and cut off below it. */
+   (next.css), so it is held to the editor's (`main.editor`, the one page with a workspace in it,
+   Workspace.tsx): every page in the new look would otherwise be one screen high and cut off below
+   it. Not `:has(.workspace)`: the browser matched that again, through the whole page, at every
+   change to the DOM in it, each key in an editor among them (1 to 2 ms of a key's styles). */
 @media (min-width: 60rem) and (min-height: 37.5rem) {
-  :root:has(.workspace) {
+  :root.editor {
     display: flex;
     flex-direction: column;
     height: 100dvh;
