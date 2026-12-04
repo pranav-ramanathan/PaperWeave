@@ -252,11 +252,13 @@ test('undo of a sentence a co-author edited inside leaves no piece of a word; re
     .poll(() => fileText(b))
     .toContain('human tissue. These numbers come from one seed.\n');
 
-  // B changes "one seed" to "three seeds", inside A's sentence.
-  await clickAfter(b, SOURCE, 'come from one');
+  // B changes "one seed" to "three seeds", inside A's sentence. B's caret is put by the editor:
+  // a press measured on the source's line lands elsewhere once the line wraps there (CI's
+  // monospaced face wrapped "seed." to the next row, and the "s" went in after "three ").
+  await caretAfter(b, 'come from one');
   for (let i = 0; i < 3; i++) await b.keyboard.press('Backspace');
   await b.keyboard.type('three');
-  await clickAfter(b, SOURCE, 'three seed');
+  await caretAfter(b, 'three seed');
   await b.keyboard.type('s');
   await expect
     .poll(() => fileText(a))
