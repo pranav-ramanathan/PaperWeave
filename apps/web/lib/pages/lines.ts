@@ -262,37 +262,75 @@ export function breakLines(para: Para, set: Setting, measure: Measure): Line[] {
   return firstFit(para, set, measure, []);
 }
 
-/** First fit, after the lines already set (`lines`, which it adds to). */
+/**
+ * How far the sum of a line's words, each measured alone, may be from the line measured whole:
+ * a kern between a word's last letter and the space after it, and the rounding of each piece.
+ * Far less than this in any text face; the decisions taken on the sum are taken only outside it.
+ */
+const pieceError = (width: number) => 2 + 0.03 * width;
+
+/**
+ * First fit, after the lines already set (`lines`, which it adds to).
+ *
+ * Whether a word still fits is decided on the line measured whole, as the browser sets it, so
+ * that kerns across a space count. Measuring every line again at every word is most of the cost
+ * of laying out a paper (each is a new string, never cached): so the line is first summed from
+ * its words with the space before each (`" word"`, short and met again and again, so cached), and
+ * measured whole only where that sum is within `pieceError` of the line's end, and once more for
+ * the natural width of the line as it ends. The lines are the ones measuring every word would give.
+ */
 function firstFit(para: Para, set: Setting, measure: Measure, lines: Line[]): Line[] {
   const { text } = para;
   const n = text.length;
   let from = lines.length ? lines[lines.length - 1].to : 0;
   let avail = set.width - (lines.length ? 0 : set.indent);
-  let x = 0; // the natural width of what the line holds so far, without its spaces at the end
-  const end = (to: number, trail: number, natural: number, last: boolean) => {
+  // The natural width of what the line holds so far, without its spaces at the end: summed from
+  // its pieces, and whether that is the line measured whole.
+  let x = 0;
+  let exact = true;
+  const end = (to: number, trail: number, last: boolean) => {
+    // The line ends after `held`: its natural width is the line measured whole.
+    const natural = exact ? x : widthOf(para, from, held, measure);
     lines.push(finish(para, from, to, trail, false, natural, avail, set.justify && !last));
     from = to;
     avail = set.width;
     x = 0;
+    exact = true;
   };
   let i = from;
+  // Where what the line holds so far ends (`x` is its width).
+  let held = from;
   while (i < n) {
     let j = i;
     while (j < n && text[j] === ' ') j++;
     let k = j;
     while (k < n && text[k] !== ' ') k++;
-    // The line as it would be with this word: measured whole, as the browser sets it, so that
-    // the kerns and ligatures across a space are counted too.
-    const w = widthOf(para, from, k, measure);
-    if (i !== from && w > avail + 0.01) {
-      end(j, j - i, x, false);
-      i = j;
-      continue;
+    // The line as it would be with this word.
+    let w: number;
+    if (i === from) w = widthOf(para, from, k, measure);
+    else {
+      const sum = x + widthOf(para, i, k, measure);
+      const err = pieceError(sum);
+      if (sum + err <= avail + 0.01) {
+        // Fits, whatever the kerns: the line is not measured.
+        x = sum;
+        exact = false;
+        held = i = k;
+        continue;
+      }
+      // Clearly too wide, or near the end: then measured whole.
+      w = sum - err > avail + 0.01 ? Infinity : widthOf(para, from, k, measure);
+      if (w > avail + 0.01) {
+        end(j, j - i, false);
+        held = i = j;
+        continue;
+      }
     }
     x = w;
-    i = k;
+    exact = true;
+    held = i = k;
   }
-  end(n, 0, x, true);
+  end(n, 0, true);
   return lines;
 }
 
