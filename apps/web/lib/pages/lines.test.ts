@@ -196,6 +196,34 @@ test('an inline atom is a box of its own width inside its word', () => {
   expect(holder.natural).toBeGreaterThan(140);
 });
 
+test('tex: the word space is TeX’s glue from the setting, not the face’s space character', () => {
+  // A stand-in face (the app's serif before the paper's look is known): its space is narrow,
+  // 1.5 px beside letters of 7 px. Breaking with that as the glue leaves a paragraph too little
+  // stretch and shrink for TeX's tolerance, and the last pass keeps overfull lines, drawn past
+  // the column. With TeX's own glue for the body (a third of an em, as Computer Modern's), the
+  // same words fit, every line but the last filled to the column.
+  const narrow: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 1.5 : 7), 0);
+  const em = 13;
+  const glue = { width: em / 3, stretch: em / 6, shrink: em / 9, extra: em / 9 };
+  const rnd = seeded(11);
+  let overfullFace = 0;
+  let overfullTex = 0;
+  for (let k = 0; k < 40; k++) {
+    const p = para(prose(rnd, 60 + Math.floor(rnd() * 60)));
+    const past = (s: Setting) =>
+      breakText(p, s, narrow, { policy: 'tex' })
+        .lines.slice(0, -1)
+        .filter((l, i) => {
+          const gaps = [...p.text.slice(l.from, l.to - l.trail)].filter((c) => c === ' ').length;
+          return l.natural + gaps * l.space > s.width - (i === 0 ? s.indent : 0) + 0.01;
+        }).length;
+    overfullFace += past(set);
+    overfullTex += past({ ...set, space: glue });
+  }
+  expect(overfullFace).toBeGreaterThan(0);
+  expect(overfullTex).toBe(0);
+});
+
 // ---------------------------------------------------------------- Emphasis (G1-F2)
 
 /** The galley's fonts as view.ts writes them, in the served Latin Modern at 11pt (14.545 px). */

@@ -3,12 +3,21 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Every night, everything: the slow tests below run then whatever changed.
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
 # Several PRs are updated in quick succession, and superseded runs held runners for nothing.
 # A newer run for the same PR cancels the older one; pushes to main are never cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'nightly' || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The jobs that load the TeX image look for the tex-image job's artifact when the cache lacks it.
+permissions:
+  contents: read
+  actions: read
 
 jobs:
   check:
@@ -26,14 +35,55 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+  # The TeX image, built once per run instead of once in every job that needs it (3 to 4 minutes
+  # each). It is kept in the Actions cache under a hash of infra/tex (the Dockerfile pins its base
+  # image by digest and copies nothing in, so that hash is the whole of what it is made from). The
+  # jobs that need it do not wait for this one: they start at once and take it from the cache
+  # (.github/actions/tex-image). Waiting for this job put them at the back of the runners' queue,
+  # minutes behind. Only on a miss (infra/tex changed) does this job build it, save it to the cache
+  # and hand it to that run's jobs as an artifact, which they then wait for.
+  tex-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # Only whether the cache has it: the other jobs take it from there themselves.
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/tex-image.tar.zst
+          key: tex-image-${{ runner.os }}-${{ hashFiles('infra/tex/**') }}
+          lookup-only: true
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          docker build -t paperweave-tex infra/tex
+          docker save paperweave-tex | zstd -T0 -o "$RUNNER_TEMP/tex-image.tar.zst"
+      # For the jobs of this run that did not find it in the cache: they wait for this.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tex-image
+          path: ${{ runner.temp }}/tex-image.tar.zst
+          # Already compressed.
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
   # The sandbox, browser and sandbox-and-browser jobs together are what one job used to be:
   # about 23 minutes in a row (TeX image 3.4, compose 0.5, sandbox tests 5.0, browser tests 13.5
   # with the build). The first two now run side by side, and the last one only reports their
   # result under the name that branch protection requires.
 
   # Tests that need Docker: the TeX image, Postgres and the object store.
+  # Two runners: SANDBOX_GROUP=1 is the longest real TeX builds (vitest.config.ts names them:
+  # compile.sandbox.test.ts, split by engine into three files, charts and submit), and 2 is every
+  # other sandbox file. Each holds about seven minutes of test time, run three at a time.
   sandbox:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2]
     # About 10 minutes: image 3.4, compose 0.5, tests 5.0, and the install.
     # 25 leaves room for a slow runner. A run that hangs is still stopped here rather than
     # after the six hours GitHub allows.
@@ -48,10 +98,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # pdftotext, pdfinfo and pdffonts: the sandbox tests read what a built PDF says.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
-      - run: docker build -t paperweave-tex infra/tex
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
+      - uses: ./.github/actions/tex-image
       - run: pnpm test:sandbox
+        env:
+          SANDBOX_GROUP: ${{ matrix.group }}
 
   # The browser tests, in three shards that run side
   # by side, each with its own containers.
@@ -64,16 +117,21 @@ jobs:
         shard: [1, 2, 3]
     # Took about 35 minutes with the browser tests one at a time (27.5 of them measured on a
     # fast machine, 15.6 with two at a time, 11.5 with three). Two workers per shard run now: with
-    # three, the one build worker's queue made a test wait too long for a build. building.spec.ts
-    # alone is about 7 minutes, so it bounds what more workers or shards could save. The files are
-    # split by file, not by test, so one shard can end up with more of the long ones.
+    # three, the one build worker's queue made a test wait too long for a build.
+    # E2E_SHARD (playwright.config.ts) deals whole spec files out to the shards by the seconds each
+    # took in CI (tests/e2e/shard-weights.json), so that each shard holds about the same test time;
+    # Playwright's own --shard cut the files, in name order, into equal counts of tests, and the
+    # long specs (building.spec.ts alone is about 7 minutes) gathered in the first shard. Inside a
+    # shard, fullyParallel shares the tests (not the files) out to the two workers. When the specs
+    # change a lot, write the weights again from a green run on main (scripts/e2e-weights.ts).
     # mail-down.spec.ts pauses the mail container, so its project depends on the e2e project and
     # runs after it. Sharding with that dependency kept the whole chain in one group: shard 1 ran
     # all 265 tests and the others ran none (it took about 18 minutes either way). So each shard
     # runs its share of the e2e project, and the last one then runs mail-down alone (--no-deps),
-    # after its own share and against its own mail container. Split this way the shards hold
-    # 100, 81 and 82 tests.
-    # Each shard needs the TeX image too, so it pays for the image (3.4) and compose (0.5) again.
+    # after its own share and against its own mail container.
+    # Each shard loads the TeX image (.github/actions/tex-image) and starts its own containers.
+    # E2E_SHARD_ALSO is how long each shard spends in its steps after the first (pdf-edit, VERSIONS=0,
+    # mail-down), so that the shards end together.
     # 45 leaves room for a slow runner.
     timeout-minutes: 45
     steps:
@@ -84,11 +142,22 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: docker build -t paperweave-tex infra/tex
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e --project=e2e --shard=${{ matrix.shard }}/3
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
+      - uses: ./.github/actions/tex-image
+      - run: pnpm e2e --project=e2e
         env:
+          E2E_SHARD: ${{ matrix.shard }}/3
+          E2E_SHARD_ALSO: 45,25,25
+          E2E_WORKERS: 2
+      # Editing in the PDF is off in the run above: with it on, the build worker makes an edit map
+      # (a second, marked build) after every build, and other tests' builds wait behind it. Its
+      # spec runs here, against servers started with it on. Shard 1 only: it has no other step.
+      - if: matrix.shard == 1
+        run: pnpm e2e --project=e2e tests/e2e/pdf-edit.spec.ts
+        env:
+          PAPERWEAVE_PDF_EDIT: 1
           E2E_WORKERS: 2
       - if: matrix.shard == 3
         run: pnpm e2e --project=mail-down --no-deps
@@ -126,9 +195,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: docker build -t paperweave-tex infra/tex
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
+      - uses: ./.github/actions/tex-image
       - run: pnpm e2e --project=e2e tests/e2e/theme.spec.ts tests/e2e/a11y.spec.ts tests/e2e/projects.spec.ts tests/e2e/look.spec.ts tests/e2e/zoom.spec.ts tests/e2e/titles.spec.ts tests/e2e/history.spec.ts tests/e2e/charts.spec.ts tests/e2e/submit.spec.ts tests/e2e/revisions.spec.ts tests/e2e/paper-look.spec.ts tests/e2e/labels.spec.ts tests/e2e/data.spec.ts
         env:
           E2E_WORKERS: 2
@@ -156,9 +226,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: docker build -t paperweave-tex infra/tex
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
+      - uses: ./.github/actions/tex-image
       - run: pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts
         env:
           PAGES: 1
@@ -170,15 +241,77 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The name branch protection requires. It runs whatever the other two did (a skipped or
+  # The tests that watch for a slowdown (*.bench.test.ts, *.perf.test.ts, bench.sandbox) or build
+  # every fixture twice (prelude.sandbox), and the grammar benchmark: run when what they guard
+  # changed, and every night. Otherwise the job passes saying so, so that the check is always there.
+  slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - id: changed
+        name: What changed
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          all() { printf 'units=true\ntex=true\ngrammar=true\n' >> "$GITHUB_OUTPUT"; }
+          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ] || [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ]; then
+            echo "$EVENT: everything"; all; exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "$BASE"
+          files=$(git diff --name-only "$BASE" HEAD)
+          has() { printf '%s\n' "$files" | grep -qE "$1" && echo true || echo false; }
+          if [ "$(has '^(\.github/workflows/ci\.yml|vitest\.config\.ts|package\.json|pnpm-lock\.yaml)$')" = true ]; then
+            echo "the CI, test config or dependencies changed: everything"; all; exit 0
+          fi
+          {
+            echo "units=$(has '^packages/(layout|latex)/')"
+            echo "tex=$(has '^(apps/workers/|infra/tex/|fixtures/|packages/latex/src/prelude\.ts$)')"
+            echo "grammar=$(has '^(packages/server/src/grammar|fixtures/grammar/|infra/compose\.yaml$|docs/grammar-benchmark\.md$)')"
+          } | tee -a "$GITHUB_OUTPUT"
+      - if: steps.changed.outputs.units != 'true' && steps.changed.outputs.tex != 'true' && steps.changed.outputs.grammar != 'true'
+        run: |
+          echo "skipped: no relevant changes (these tests run every night)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.changed.outputs.units == 'true' || steps.changed.outputs.tex == 'true' || steps.changed.outputs.grammar == 'true'
+        uses: pnpm/action-setup@v4
+      - if: steps.changed.outputs.units == 'true' || steps.changed.outputs.tex == 'true' || steps.changed.outputs.grammar == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: steps.changed.outputs.units == 'true' || steps.changed.outputs.tex == 'true' || steps.changed.outputs.grammar == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.changed.outputs.units == 'true'
+        run: pnpm exec vitest run .bench.test .perf.test
+        env:
+          SLOW: 1
+      - if: steps.changed.outputs.tex == 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+      - if: steps.changed.outputs.tex == 'true'
+        run: docker build -t paperweave-tex infra/tex
+      - if: steps.changed.outputs.tex == 'true' || steps.changed.outputs.grammar == 'true'
+        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - if: steps.changed.outputs.tex == 'true'
+        run: pnpm exec vitest run prelude.sandbox bench.sandbox
+        env:
+          SANDBOX: 1
+          SLOW: 1
+      - if: steps.changed.outputs.grammar == 'true'
+        run: pnpm exec vitest run grammar-benchmark.sandbox
+        env:
+          SANDBOX: 1
+          SLOW: 1
+
+  # The name branch protection requires. It runs whatever the others did (a skipped or
   # cancelled job would otherwise leave this one skipped, which counts as passing) and fails
-  # unless both succeeded.
+  # unless all of them succeeded. `slow` succeeds when it had nothing to run.
   sandbox-and-browser:
-    needs: [sandbox, browser]
+    needs: [sandbox, browser, slow]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - run: |
-          echo "sandbox: ${{ needs.sandbox.result }}, browser: ${{ needs.browser.result }}"
-          test "${{ needs.sandbox.result }}" = success && test "${{ needs.browser.result }}" = success
+          echo "sandbox: ${{ needs.sandbox.result }}, browser: ${{ needs.browser.result }}, slow: ${{ needs.slow.result }}"
+          test "${{ needs.sandbox.result }}" = success && test "${{ needs.browser.result }}" = success && test "${{ needs.slow.result }}" = success

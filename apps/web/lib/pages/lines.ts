@@ -35,6 +35,7 @@ import {
   type MetricsProvider,
   NOCORR,
   paragraphItems,
+  type SpaceGlue,
   type TexItalicFace,
   type TextRun,
   type WordInput,
@@ -172,6 +173,12 @@ export type Setting = {
   indent: number;
   /** Lines but the last are stretched to the full width (TeX's justification). */
   justify: boolean;
+  /**
+   * The paper's interword glue in its body font, in CSS pixels: TeX's `\fontdimen2` to `4` and
+   * `7`, not the drawn face's space character. The `tex` policy breaks with it; without it, the
+   * glue is the face's space (see `metricsOf`), which a stand-in face can make far too tight.
+   */
+  space?: SpaceGlue | null;
 };
 
 /** Room left at a justified line's end, so that rounding in the browser never wraps it. */
@@ -425,11 +432,27 @@ function texLines(para: Para, set: Setting, measure: Measure, frozen: readonly K
   const { text } = para;
   const n = text.length;
   const body = bodyOf(para);
+  // Between words of the body font, TeX's own glue where the setting has it: TeX's space is a
+  // number of the font (\fontdimen2-4), not the width of a space character. A face that stands in
+  // for the paper's own (the app's serif, before the look has come) has a space of 0.2 em where
+  // Computer Modern's is a third; breaking with that, a paragraph has too little stretch and
+  // shrink to fit TeX's tolerance and the last pass keeps an overfull line, as TeX would with it.
+  const glue = set.space;
   const items = paragraphItems(wordsOf(para), {
     metrics: metricsOf(measure, body),
     indent: set.indent * PT,
     hyphenate: hyphenateEnglish,
     body: { name: body, size: 1 },
+    ...(glue
+      ? {
+          bodySpace: {
+            width: glue.width * PT,
+            stretch: glue.stretch * PT,
+            shrink: glue.shrink * PT,
+            extra: glue.extra * PT,
+          },
+        }
+      : {}),
   });
   // The frozen lines that can still end as they did, as the breaks that end them.
   const ends: number[] = [];

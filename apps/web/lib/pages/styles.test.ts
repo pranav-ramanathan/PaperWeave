@@ -8,6 +8,7 @@ import {
   faceOf,
   nominal,
   reportOf as servedReport,
+  type ServedLook,
   styleVariables,
   stylesFromLook,
 } from './styles';
@@ -123,6 +124,44 @@ test('the variables the style sheet reads', () => {
   expect(v['--pg-h2-weight']).toBe('700');
   expect(v['--pg-h2-transform']).toBe('none');
   expect(parseFloat(v['--pg-size']!) * PT).toBeCloseTo(10.95, 6);
+});
+
+test('the frame carries TeX’s word space for the breaker: the build’s, else Computer Modern’s', async () => {
+  const served = (await import('../../../../packages/layout/src/looks/article.json'))
+    .default as unknown as ServedLook;
+  // The class's look printed its body font's \fontdimen2-4 and 7 (cmr10 at 10 pt): in pixels at
+  // the size the body is drawn, a third, a sixth and a ninth of it.
+  const f = frameFromLook({ look: served, report: servedReport(served) });
+  expect(f.glue).not.toBeNull();
+  expect(f.glue!.width / f.size).toBeCloseTo(1 / 3, 4);
+  expect(f.glue!.stretch / f.size).toBeCloseTo(1 / 6, 4);
+  expect(f.glue!.shrink / f.size).toBeCloseTo(1 / 9, 4);
+  expect(f.glue!.extra / f.size).toBeCloseTo(1 / 9, 4);
+  // Without the build's numbers, a body in Computer Modern has its glue all the same.
+  const cm = frameFromLook({ look: article.look, report: [] });
+  expect(cm.glue!.width / cm.size).toBeCloseTo(1 / 3, 6);
+  // Times as the build printed it (ptmr7t at 10 pt: 2.5 pt, 1.5 pt, 0.6 pt): not CM's ratios.
+  const bp = 72 / 72.27;
+  const times = frameFromLook({
+    look: { ...article.look, body: { ...article.look.body, font: 'NimbusRomNo9L-Regu' } },
+    report: [
+      // A report's lengths are PDF points, the body size too (reportOf).
+      { what: 'body size (\\f@size, nominal)', tex: 10 * bp },
+      { what: 'word space (\\fontdimen2)', tex: 2.5 * bp },
+      { what: 'word stretch (\\fontdimen3)', tex: 1.5 * bp },
+      { what: 'word shrink (\\fontdimen4)', tex: 0.6 * bp },
+      { what: 'extra space (\\fontdimen7)', tex: 0.6 * bp },
+    ],
+  });
+  expect(times.glue!.width / times.size).toBeCloseTo(0.25, 6);
+  expect(times.glue!.stretch / times.size).toBeCloseTo(0.15, 6);
+  expect(times.glue!.shrink / times.size).toBeCloseTo(0.06, 6);
+  // A face nothing is known of: the breaker reads the face's own space (null).
+  const unknown = frameFromLook({
+    look: { ...article.look, body: { ...article.look.body, font: 'SomethingElse-Regular' } },
+    report: [],
+  });
+  expect(unknown.glue).toBeNull();
 });
 
 test("a served look's TeX numbers are PDF points, the body size too (G1-F2)", () => {
