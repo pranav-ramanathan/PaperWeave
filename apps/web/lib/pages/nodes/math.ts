@@ -123,6 +123,57 @@ type OpenState = {
   drawn: string;
 };
 
+/**
+ * The room a measured display is given: whole body lines, never less than the box KaTeX drew
+ * (what is under it starts below it).
+ */
+export const reservedRows = (measured: number, lineH: number) =>
+  Math.max(1, Math.ceil(measured / lineH));
+
+/**
+ * Sizes measured from KaTeX's own output, by what was measured. They are of the faces there were
+ * when they were measured: once the faces change (`version`), every size is measured again, so
+ * that a display measured before its fonts arrived is not the room it keeps.
+ */
+export function sizeCache(version: () => number, limit = 2000) {
+  const sizes = new Map<string, number>();
+  let sizesFor = -1;
+  /** Forget every size once the faces have changed. */
+  const fresh = () => {
+    const v = version();
+    if (v !== sizesFor) {
+      sizes.clear();
+      sizesFor = v;
+    }
+  };
+  const put = (k: string, n: number) => {
+    sizes.set(k, n);
+    if (sizes.size > limit) sizes.delete(sizes.keys().next().value!);
+  };
+  const sized = (kind: 'w' | 'h', src: string, make: () => number) => {
+    fresh();
+    const k = `${kind}|${src}`;
+    let n = sizes.get(k);
+    if (n === undefined) {
+      n = make();
+      put(k, n);
+    }
+    return n;
+  };
+  return Object.assign(sized, {
+    /** Whether a size is known for the faces there are now. */
+    has(kind: 'w' | 'h', src: string) {
+      fresh();
+      return sizes.has(`${kind}|${src}`);
+    },
+    /** A size measured elsewhere (several at once), kept as if `sized` had measured it. */
+    set(kind: 'w' | 'h', src: string, n: number) {
+      fresh();
+      put(`${kind}|${src}`, n);
+    },
+  });
+}
+
 export function createMaths(env: MathEnv): Maths {
   const style = document.createElement('style');
   style.nonce = env.nonce;
@@ -165,23 +216,7 @@ export function createMaths(env: MathEnv): Maths {
   };
 
   // ---- sizes ---------------------------------------------------------------------------------
-  const sizes = new Map<string, number>();
-  let sizesFor = -1;
-  const sized = (kind: 'w' | 'h', src: string, make: () => number) => {
-    const v = env.version();
-    if (v !== sizesFor) {
-      sizes.clear();
-      sizesFor = v;
-    }
-    const k = `${kind}|${src}`;
-    let n = sizes.get(k);
-    if (n === undefined) {
-      n = make();
-      sizes.set(k, n);
-      if (sizes.size > 2000) sizes.delete(sizes.keys().next().value!);
-    }
-    return n;
-  };
+  const sized = sizeCache(env.version);
   /**
    * KaTeX's own boxes for LaTeX strings, measured where the galley's type is: all drawn first,
    * then all read, so that the page is laid out once for all of them.
@@ -212,7 +247,10 @@ export function createMaths(env: MathEnv): Maths {
   /** Lines of a display's open field, and the room under them for the rendering or the note. */
   const openRows = (draft: string) => draft.split('\n').length;
   const previewRows = (draft: string) =>
-    Math.max(1, Math.ceil(sized('h', draft, () => measure(draft, true).h) / env.lineH));
+    reservedRows(
+      sized('h', draft, () => measure(draft, true).h),
+      env.lineH,
+    );
 
   const width = (node: PMNode) => {
     if (current && current.node === node && current.open)
@@ -234,30 +272,25 @@ export function createMaths(env: MathEnv): Maths {
       const below = o.error === null && o.problem === null ? previewRows(draft) : 1;
       return (openRows(draft) + below) * env.lineH;
     }
-    const rows = Math.max(
-      1,
-      Math.ceil(sized('h', src, () => displayH(src, measure(src, true))) / env.lineH),
+    const rows = reservedRows(
+      sized('h', src, () => displayH(src, measure(src, true))),
+      env.lineH,
     );
     return rows * env.lineH;
   };
 
   const measureAll = (nodes: readonly PMNode[]) => {
-    const v = env.version();
-    if (v !== sizesFor) {
-      sizes.clear();
-      sizesFor = v;
-    }
     const open = current?.open ? current.node : null;
     const srcs = [
       ...new Set(
         nodes
           .filter((n) => n !== open && n.type.name === 'math_block')
           .map((n) => n.attrs.src as string)
-          .filter((src) => !sizes.has(`h|${src}`)),
+          .filter((src) => !sized.has('h', src)),
       ),
     ];
     if (srcs.length < 2) return;
-    measureMany(srcs, true).forEach((m, i) => sizes.set(`h|${srcs[i]}`, displayH(srcs[i]!, m)));
+    measureMany(srcs, true).forEach((m, i) => sized.set('h', srcs[i]!, displayH(srcs[i]!, m)));
   };
 
   // ---- numbers -------------------------------------------------------------------------------

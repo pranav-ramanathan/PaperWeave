@@ -1,3 +1,5 @@
+import { parseSyncTeX, toSource } from '@paperweave/latex';
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { restoreEdits } from './revisions.ts';
 import type { DiffLine } from './textdiff.ts';
@@ -777,5 +779,36 @@ test('merge3: seeded random texts keep every change and every byte', () => {
     if (!m.conflicts.length && (oo === base || tt === base)) {
       if (m.text !== (oo === base ? tt : oo)) throw fail('no conflicts, one side unchanged');
     }
+  }
+});
+
+test('a click on a PDF built before ten lines were typed above it goes to the line its words are on now', () => {
+  // The real build and clicks of packages/latex/src/synctex.clicks.fixture.json, and the edit
+  // synctex.spec.ts made in the browser: ten comment lines typed on the blank line above the second
+  // paragraph, with the PDF not built again.
+  const fixture = JSON.parse(
+    readFileSync(new URL('../../latex/src/synctex.clicks.fixture.json', import.meta.url), 'utf8'),
+  ) as {
+    source: string;
+    synctex: string;
+    points: { word: string; x: number; y: number; line: number }[];
+  };
+  const built = fixture.source.split('\n');
+  const blank = built.findIndex((l) => l.includes('MARKERB')) - 2;
+  expect(built[blank]).toBe('');
+  const now = [
+    ...built.slice(0, blank),
+    ...Array.from({ length: 10 }, (_, i) => `% typed ${i + 1}`),
+    ...built.slice(blank),
+  ].join('\n');
+  const diff = diffLines(fixture.source, now);
+  const sync = parseSyncTeX(fixture.synctex);
+  for (const p of fixture.points) {
+    const clicked = toSource(sync, 1, p.x, p.y)!.line;
+    expect(clicked, p.word).toBe(p.line);
+    expect(carryLine(diff, clicked, 'toNow'), p.word).toEqual({
+      line: p.word === 'MARKERB' ? p.line + 10 : p.line,
+      moved: false,
+    });
   }
 });

@@ -33,7 +33,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # The selector of what a pull request runs (.github/scripts/test-areas.py), and that it runs
+      # everything whenever it cannot tell.
+      - run: |
+          python3 -c 'import yaml' 2>/dev/null || pip install --quiet pyyaml
+          python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+      # Unit tests: on a pull request, those that import what it changes (vitest follows the
+      # imports; vitest.config.ts names the files that run them all); otherwise all of them.
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: steps.changes.outputs.full == 'true'
+        run: pnpm test
+      - if: steps.changes.outputs.full != 'true'
+        run: pnpm exec vitest run --passWithNoTests --changed ${{ steps.changes.outputs.base }}
 
   # The TeX image, built once per run instead of once in every job that needs it (3 to 4 minutes
   # each). It is kept in the Actions cache under a hash of infra/tex (the Dockerfile pins its base
@@ -90,20 +102,40 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      # What this run tests (.github/actions/changes).
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: steps.changes.outputs.sandbox == 'none'
+        run: |
+          echo "skipped: no relevant changes (nothing this pull request changes is tested here)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.changes.outputs.sandbox != 'none'
+        uses: pnpm/action-setup@v4
+      - if: steps.changes.outputs.sandbox != 'none'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - if: steps.changes.outputs.sandbox != 'none'
+        run: pnpm install --frozen-lockfile
       # pdftotext, pdfinfo and pdffonts: the sandbox tests read what a built PDF says.
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
-      - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - run: pnpm exec playwright install --with-deps chromium
+      - if: steps.changes.outputs.sandbox != 'none'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+      - if: steps.changes.outputs.sandbox != 'none'
+        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - if: steps.changes.outputs.sandbox != 'none'
+        run: pnpm exec playwright install --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - uses: ./.github/actions/tex-image
-      - run: pnpm test:sandbox
+      - if: steps.changes.outputs.sandbox != 'none'
+        uses: ./.github/actions/tex-image
+      - if: (steps.changes.outputs.sandbox != 'none') && (steps.changes.outputs.sandbox == 'all')
+        run: pnpm test:sandbox
         env:
+          SANDBOX_GROUP: ${{ matrix.group }}
+      # Only the sandbox files of the areas this pull request changes (.github/test-areas.yml).
+      - if: (steps.changes.outputs.sandbox != 'none') && (steps.changes.outputs.sandbox != 'all')
+        run: pnpm exec vitest run --passWithNoTests ${{ steps.changes.outputs.sandbox }}
+        env:
+          SANDBOX: 1
           SANDBOX_GROUP: ${{ matrix.group }}
 
   # The name branch protection requires for the sandbox tests: it reports what both parts did (a
@@ -149,17 +181,32 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      # What this run tests (.github/actions/changes).
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: steps.changes.outputs.e2e == 'none'
+        run: |
+          echo "skipped: no relevant changes (nothing this pull request changes is tested in the browser)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.changes.outputs.e2e != 'none'
+        uses: pnpm/action-setup@v4
+      - if: steps.changes.outputs.e2e != 'none'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - run: pnpm exec playwright install --with-deps chromium
+      - if: steps.changes.outputs.e2e != 'none'
+        run: pnpm install --frozen-lockfile
+      - if: steps.changes.outputs.e2e != 'none'
+        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - if: steps.changes.outputs.e2e != 'none'
+        run: pnpm exec playwright install --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - uses: ./.github/actions/tex-image
-      - run: pnpm e2e --project=e2e
+      - if: steps.changes.outputs.e2e != 'none'
+        uses: ./.github/actions/tex-image
+      # Every spec, or only those the pull request's changes need (.github/test-areas.yml), each
+      # shard taking its share of them.
+      - if: steps.changes.outputs.e2e != 'none'
+        run: pnpm e2e --project=e2e --pass-with-no-tests ${{ steps.changes.outputs.e2e != 'all' && steps.changes.outputs.e2e || '' }}
         env:
           E2E_SHARD: ${{ matrix.shard }}/3
           E2E_SHARD_ALSO: 45,25,25
@@ -167,18 +214,18 @@ jobs:
       # Editing in the PDF is off in the run above: with it on, the build worker makes an edit map
       # (a second, marked build) after every build, and other tests' builds wait behind it. Its
       # spec runs here, against servers started with it on. Shard 1 only: it has no other step.
-      - if: matrix.shard == 1
+      - if: (steps.changes.outputs.e2e != 'none') && (steps.changes.outputs.e2e == 'all' && matrix.shard == 1)
         run: pnpm e2e --project=e2e tests/e2e/pdf-edit.spec.ts
         env:
           PAPERWEAVE_PDF_EDIT: 1
           E2E_WORKERS: 2
-      - if: matrix.shard == 3
+      - if: (steps.changes.outputs.e2e != 'none') && (steps.changes.outputs.e2e == 'all' && matrix.shard == 3)
         run: pnpm e2e --project=mail-down --no-deps
       # Versions are on by default (T45), and the suite above runs that way. These three specs
       # also have tests for a server with VERSIONS=0 (that nothing of versions shows), which only
       # run against such a server. Shard 2 only: it is the lightest, and the three take about a
       # minute. (Until T52 the browser-classic job ran the whole suite with VERSIONS=0.)
-      - if: matrix.shard == 2
+      - if: (steps.changes.outputs.e2e != 'none') && (steps.changes.outputs.e2e == 'all' && matrix.shard == 2)
         run: pnpm e2e --project=e2e tests/e2e/versions.spec.ts tests/e2e/merge.spec.ts tests/e2e/history-versions.spec.ts
         env:
           VERSIONS: 0
@@ -192,27 +239,40 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The new look in dark: every person starts with the cookie
-  # `pw_theme=dark` (E2E_THEME, tests/e2e/helpers.ts), so that `audit` (axe: contrast above all)
-  # runs on each of them in dark. A small job, not the whole suite: the specs below are the ones
-  # that open a page of the new look and audit it (the editor is not here: its dark theme is
-  # not built yet). Not a required check.
+  # The new look in dark: every person starts with the cookie `pw_theme=dark` (E2E_THEME,
+  # tests/e2e/helpers.ts), so that `audit` (axe: contrast above all) runs on each of them in dark.
+  # Only the tests that audit a page run here, tagged @a11y; the rest do not depend on the colours.
+  # theme.spec.ts chooses dark itself, and sweep.spec.ts checks every page in both colours, so
+  # neither is tagged. Not a required check.
   browser-dark:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      # What this run tests (.github/actions/changes).
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: steps.changes.outputs.e2e != 'all'
+        run: |
+          echo "skipped: no relevant changes (it runs with the whole browser suite)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.changes.outputs.e2e == 'all'
+        uses: pnpm/action-setup@v4
+      - if: steps.changes.outputs.e2e == 'all'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - run: pnpm exec playwright install --with-deps chromium
+      - if: steps.changes.outputs.e2e == 'all'
+        run: pnpm install --frozen-lockfile
+      - if: steps.changes.outputs.e2e == 'all'
+        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - if: steps.changes.outputs.e2e == 'all'
+        run: pnpm exec playwright install --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - uses: ./.github/actions/tex-image
-      - run: pnpm e2e --project=e2e tests/e2e/theme.spec.ts tests/e2e/a11y.spec.ts tests/e2e/projects.spec.ts tests/e2e/look.spec.ts tests/e2e/zoom.spec.ts tests/e2e/titles.spec.ts tests/e2e/history.spec.ts tests/e2e/charts.spec.ts tests/e2e/submit.spec.ts tests/e2e/revisions.spec.ts tests/e2e/paper-look.spec.ts tests/e2e/labels.spec.ts tests/e2e/data.spec.ts
+      - if: steps.changes.outputs.e2e == 'all'
+        uses: ./.github/actions/tex-image
+      - if: steps.changes.outputs.e2e == 'all'
+        run: pnpm e2e --project=e2e --grep @a11y
         env:
           E2E_WORKERS: 2
           E2E_THEME: dark
@@ -233,17 +293,30 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      # What this run tests (.github/actions/changes).
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: ${{ !(steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')) }}
+        run: |
+          echo "skipped: no relevant changes (no Pages change)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
+        uses: pnpm/action-setup@v4
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - run: pnpm exec playwright install --with-deps chromium
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
+        run: pnpm install --frozen-lockfile
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
+        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
+        run: pnpm exec playwright install --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - uses: ./.github/actions/tex-image
-      - run: pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
+        uses: ./.github/actions/tex-image
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
+        run: pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts
         env:
           PAGES: 1
       - if: always()
@@ -266,10 +339,11 @@ jobs:
         name: What changed
         env:
           EVENT: ${{ github.event_name }}
+          FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:full') }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           all() { printf 'units=true\ntex=true\ngrammar=true\n' >> "$GITHUB_OUTPUT"; }
-          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ] || [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ]; then
+          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ] || [ "$FULL_LABEL" = true ] || [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ]; then
             echo "$EVENT: everything"; all; exit 0
           fi
           git fetch --no-tags --depth=1 origin "$BASE"

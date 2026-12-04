@@ -10,7 +10,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 // A skipped test has no duration; its spec still counts, at 0.
-const line = /\[e2e\] › tests\/e2e\/([^:]+\.spec\.ts):\d+:\d+ › .*?(?:\(([\d.]+)(m?s)\))?\s*$/;
+// Playwright prints 850ms, 12.3s, or 1.7m for a test over a minute.
+const line = /\[e2e\] › tests\/e2e\/([^:]+\.spec\.ts):\d+:\d+ › .*?(?:\(([\d.]+)(ms|s|m)\))?\s*$/;
 const seconds: Record<string, number> = {};
 // Only the shard's own run: the steps after it (VERSIONS=0, pdf-edit) run some specs again.
 const end = /^\S*\s*\d+ passed \(/;
@@ -19,7 +20,9 @@ for (const file of process.argv.slice(2))
     if (end.test(text)) break;
     const m = line.exec(text);
     if (!m) continue;
-    const s = m[2] ? Number(m[2]) / (m[3] === 'ms' ? 1000 : 1) : 0;
+    const s = m[2]
+      ? Number(m[2]) * ({ ms: 0.001, s: 1, m: 60 } as Record<string, number>)[m[3]]
+      : 0;
     seconds[m[1]] = (seconds[m[1]] ?? 0) + s;
   }
 if (!Object.keys(seconds).length) throw new Error('no e2e test lines found in those logs');

@@ -62,7 +62,10 @@ const MAIN = [
   '',
 ].join('\n');
 
-/** The raw blocks that are the paper's setup, not hard blocks: the preamble and the end. */
+/**
+ * The raw blocks that are the paper's setup, not hard blocks: the preamble and the end. TeX prints
+ * nothing for them: they are in the document, and take no room and show no text on the page.
+ */
 const PLAIN = ['\\documentclass', '\\end{document}'];
 
 /** The whole text of the file open on a page, from the source editor bound to it (under Pages too). */
@@ -145,10 +148,13 @@ test('TikZ, an algorithm and an unknown environment: picture, Enter opens, edit,
   await expect(page.locator(HARD).first()).toContainText('\\draw[thick]');
   await expect(page.locator(HARD).first()).toContainText('Appears after the next build');
   await expect(page.locator(`${GALLEY} .pw-atom`)).toHaveCount(PLAIN.length);
-  // The grey atoms that are left are the paper's setup, and nothing else.
+  // The atoms that are left are the paper's setup, and nothing else: no text, and no room.
+  expect(await page.locator(`${GALLEY} .pw-atom`).allTextContents()).toEqual(PLAIN.map(() => ''));
   expect(
-    (await page.locator(`${GALLEY} .pw-atom`).allTextContents()).map((t) => t.trim().slice(0, 14)),
-  ).toEqual(PLAIN.map((t) => t.slice(0, 14)));
+    await page
+      .locator(`${GALLEY} .pw-atom`)
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)),
+  ).toEqual(PLAIN.map(() => 0));
   expect(await wrong(page)).toEqual([]);
 
   // Built: a picture each, at the size the build gave it.
@@ -214,7 +220,7 @@ test('TikZ, an algorithm and an unknown environment: picture, Enter opens, edit,
   expect(await fileText(page)).toContain('circle (0.5)');
 });
 
-test('the paper’s look arriving while a block is open waits until it is closed', async ({
+test('the paper’s look arriving while a block is open waits until it is closed, and the view is never gone', async ({
   browser,
 }) => {
   test.setTimeout(240_000);
@@ -246,6 +252,15 @@ test('the paper’s look arriving while a block is open waits until it is closed
   const next = TIKZ.replace('0.3', '0.5');
   await tikz.fill(next);
 
+  // From here, any moment with no view on screen: a click or a key then goes nowhere.
+  await page.locator(VIEW).evaluate((view) => {
+    const w = window as unknown as { __noView: number };
+    w.__noView = 0;
+    new MutationObserver(() => {
+      if (!view.querySelector('.pg-root')) w.__noView++;
+    }).observe(view, { childList: true, subtree: true, attributes: true });
+  });
+
   // The look arrives while the block is open: the view is not drawn again under it.
   hold = false;
   await page.waitForResponse((r) => LOOK.test(r.url()) && r.status() === 200, { timeout: 30_000 });
@@ -260,5 +275,7 @@ test('the paper’s look arriving while a block is open waits until it is closed
   await expect.poll(() => fileText(page)).toContain('circle (0.5)');
   await expect.poll(same).toBe(0);
   await expect(page.locator(ROOT)).toHaveCount(1);
+  // The old view stayed until the new one was drawn, and went in the same moment.
+  expect(await page.evaluate(() => (window as unknown as { __noView: number }).__noView)).toBe(0);
   expect((await shown(page))[0]!.state).not.toBe('source');
 });
