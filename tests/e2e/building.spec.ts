@@ -192,198 +192,23 @@ test('an error in the build pane is a way to its file and line', async ({ browse
   await audit(page, 'build errors as buttons');
 });
 
-test('an environment left open in an input file is a way to its own line, not the root', async ({
-  browser,
-}) => {
+// What TeX says is read from its log in apps/workers/src/diagnostics.test.ts (a case for each kind,
+// cut from real builds), and checked against real builds in compile.sandbox.test.ts. Here are the
+// ways the build pane shows them: an error that leads to its file and line (above), a warning on a
+// build that worked (here), something left open, and a file the PDF goes without (below).
+test('a citation to nothing is listed as a warning on a build that worked', async ({ browser }) => {
   test.setTimeout(180_000);
-  const owner = await person(browser, 'build-unclosed');
-  const { page } = owner;
+  const { page, email } = await person(browser, 'build-warn');
   await page.goto('/sign-in');
-  await signIn(page, owner.email);
-  await importZip(page, await fixtureZip('Unclosed'));
-  await page.getByRole('link', { name: 'sections/intro.tex' }).click();
-  await showSource(page);
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-  // Open an environment at the end of the introduction and never close it.
-  await source(page).click();
-  await page.keyboard.press('ControlOrMeta+End');
-  await page.keyboard.type('\\begin{quote}');
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('words');
-  await typingSaved(page);
-  await page.getByRole('link', { name: 'main.tex', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
-  await expect(buildStatus(page)).toHaveText('The latest build failed.', { timeout: 60_000 });
-  const errors = build(page).getByRole('list', { name: 'Build errors' });
-  const place = errors.getByRole('button', { name: /^sections\/intro\.tex:\d+/ });
-  await expect(
-    errors
-      .getByRole('listitem')
-      .filter({ has: page.getByRole('button', { name: /^sections\/intro\.tex:\d+/ }) }),
-  ).toContainText('never closed');
-  const line = Number(/:(\d+)/.exec((await place.textContent())!)![1]);
-
-  await place.click();
-  await expect(page.getByRole('region', { name: 'Editor for sections/intro.tex' })).toBeVisible();
-  await showSource(page);
-  await expect.poll(() => caretLine(page)).toBe(line);
-  await expect(
-    source(page)
-      .locator('.cm-line')
-      .nth(line - 1),
-  ).toContainText('\\begin{quote}');
-  await expect(errors).toBeVisible();
-  await audit(page, 'an environment left open, in the build errors');
-});
-
-test('a citation to nothing is listed on a build that worked, and a broken .bib says where', async ({
-  browser,
-}) => {
-  test.setTimeout(180_000);
-  const owner = await person(browser, 'build-warn');
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await importZip(owner.page, await fixtureZip('Warn'));
-  await owner.page.getByRole('link', { name: 'sections/intro.tex' }).click();
-  await showSource(owner.page);
-  await expect(buildStatus(owner.page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-  const warnings = build(owner.page).getByRole('list', { name: 'Build warnings' });
-  await expect(warnings).toHaveCount(0);
-  await expect(
-    build(owner.page).getByRole('button', { name: 'Build diagnostics: 0 errors, 0 warnings' }),
-  ).toBeVisible();
-
-  // A citation to nothing builds, and the pane says what will show as ?? in the PDF.
-  await source(owner.page).click();
-  await owner.page.keyboard.press('ControlOrMeta+End');
-  await owner.page.keyboard.type('\\cite{nokey}');
-  await diagnostics(owner.page, /warning/);
-  await expect(warnings).toContainText(
-    /sections\/intro\.tex:\d+ Citation `nokey' on page \d+ undefined/,
-    {
-      timeout: 60_000,
-    },
-  );
-  await expect(buildStatus(owner.page)).toHaveText('The PDF is up to date.');
-  await expect(build(owner.page)).toContainText('Built, but the PDF shows ?? for:');
-
-  // A broken .bib: the build fails, and the error is in refs.bib at a line.
-  await owner.page.getByRole('link', { name: 'refs.bib' }).click();
-  await expect(owner.page.getByRole('region', { name: 'Editor for refs.bib' })).toBeVisible();
-  await expect(source(owner.page)).toContainText('Knuth},');
-  await source(owner.page).click();
-  await owner.page.keyboard.press('ControlOrMeta+Home');
-  await owner.page.keyboard.press('ArrowDown');
-  await owner.page.keyboard.press('End');
-  await owner.page.keyboard.press('Backspace');
-  await expect(source(owner.page)).not.toContainText('Knuth},');
-  await expect(buildStatus(owner.page)).toHaveText('The latest build failed.', { timeout: 60_000 });
-  await expect(build(owner.page).getByRole('list', { name: 'Build errors' })).toContainText(
-    /refs\.bib:\d+ BibTeX: /,
-  );
-
-  // Repairing both clears the lists.
-  await owner.page.keyboard.type(',');
-  await expect(buildStatus(owner.page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-  await expect(build(owner.page).getByRole('list', { name: 'Build errors' })).toHaveCount(0);
-  await owner.page.getByRole('link', { name: 'sections/intro.tex' }).click();
-  await expect(
-    owner.page.getByRole('region', { name: 'Editor for sections/intro.tex' }),
-  ).toBeVisible();
-  // The editor takes no typing until the file has arrived: wait for its text first.
-  await expect(source(owner.page)).toContainText('\\cite{nokey}');
-  await source(owner.page).click();
-  await owner.page.keyboard.press('ControlOrMeta+End');
-  for (let i = 0; i < '\\cite{nokey}'.length; i++) await owner.page.keyboard.press('Backspace');
-  await expect(source(owner.page)).not.toContainText('nokey');
-  await expect(warnings).toHaveCount(0, { timeout: 60_000 });
-});
-
-test('a bare & in a .bib names the reference and field, and the error opens the .bib at its line', async ({
-  browser,
-}) => {
-  test.setTimeout(180_000);
-  const owner = await person(browser, 'build-bare');
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  await importZip(owner.page, await fixtureZip('Bare'));
-  await owner.page.getByRole('link', { name: 'sections/intro.tex' }).click();
-  await showSource(owner.page);
-  await expect(buildStatus(owner.page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-  await owner.page.getByRole('link', { name: 'refs.bib' }).click();
-  await expect(owner.page.getByRole('region', { name: 'Editor for refs.bib' })).toBeVisible();
-  await expect(source(owner.page)).toContainText('Knuth},');
-
-  // " & Sons" at the end of the title, before the "}," that closes the value. (In the author
-  // field IEEEtran writes it safely and the paper builds.)
-  const typed = ' & Sons';
-  await source(owner.page).click();
-  await owner.page.keyboard.press('ControlOrMeta+Home');
-  await owner.page.keyboard.press('ArrowDown');
-  await owner.page.keyboard.press('ArrowDown');
-  await owner.page.keyboard.press('End');
-  await owner.page.keyboard.press('ArrowLeft');
-  await owner.page.keyboard.press('ArrowLeft');
-  await owner.page.keyboard.type(typed);
-  await expect(buildStatus(owner.page)).toHaveText('The latest build failed.', { timeout: 60_000 });
-  const errors = build(owner.page).getByRole('list', { name: 'Build errors' });
-  await expect(errors).toContainText(
-    /refs\.bib:3 In the reference knuth1984, the title field has a bare &/,
-  );
-
-  // The error is a button into the .bib, from another file too.
-  await owner.page.getByRole('link', { name: 'sections/intro.tex' }).click();
-  await expect(
-    owner.page.getByRole('region', { name: 'Editor for sections/intro.tex' }),
-  ).toBeVisible();
-  await errors.getByRole('button', { name: /^refs\.bib:3/ }).click();
-  await expect(owner.page.getByRole('region', { name: 'Editor for refs.bib' })).toBeVisible();
-  await expect(source(owner.page)).toContainText(typed);
-
-  // Taking it out again builds.
-  await source(owner.page).click();
-  await owner.page.keyboard.press('ControlOrMeta+Home');
-  await owner.page.keyboard.press('ArrowDown');
-  await owner.page.keyboard.press('ArrowDown');
-  await owner.page.keyboard.press('End');
-  await owner.page.keyboard.press('ArrowLeft');
-  await owner.page.keyboard.press('ArrowLeft');
-  for (let i = 0; i < typed.length; i++) await owner.page.keyboard.press('Backspace');
-  await expect(source(owner.page)).not.toContainText(typed);
-  await expect(buildStatus(owner.page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-  await expect(errors).toHaveCount(0);
-});
-
-test('a comma before and in a .bib is shown at that reference, and the error opens the .bib there', async ({
-  browser,
-}) => {
-  test.setTimeout(180_000);
-  const owner = await person(browser, 'build-comma-and');
-  const { page } = owner;
-  await page.goto('/sign-in');
-  await signIn(page, owner.email);
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Comma ${run}.zip`);
+  await signIn(page, email);
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Warn ${run}.zip`);
   writeFileSync(
     zip,
     await writeZip([
       {
         path: 'main.tex',
         bytes: Buffer.from(
-          '\\documentclass{article}\n\\begin{document}\nSee \\cite{a,b,c}.\n\\bibliographystyle{plain}\n\\bibliography{refs}\n\\end{document}\n',
-        ),
-      },
-      {
-        path: 'refs.bib',
-        bytes: Buffer.from(
-          [
-            '@article{a, author = {Ann Lee}, title = {One}, journal = {J}, year = 2001}',
-            '@article{b,',
-            '  title = {Two},',
-            '  author = {Bo Chen and Di Wu, and Ed Poe},',
-            '  journal = {J}, year = 2002}',
-            '@article{c, author = {Cy Roe}, title = {Three}, journal = {J}, year = 2003}',
-            '',
-          ].join('\n'),
+          '\\documentclass{article}\n\\begin{document}\nSee \\cite{nokey}.\n\\end{document}\n',
         ),
       },
     ]),
@@ -391,18 +216,15 @@ test('a comma before and in a .bib is shown at that reference, and the error ope
   await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex', exact: true }).click();
   await showSource(page);
-  await expect(buildStatus(page)).toHaveText('The latest build failed.', { timeout: 60_000 });
-  const errors = build(page).getByRole('list', { name: 'Build errors' });
-  await expect(errors).toContainText(
-    /refs\.bib:4 In the reference b, name 2 of the author field ends with a comma/,
+  // The PDF is made, and the pane says what will show as ?? in it.
+  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
+  await diagnostics(page, /warning/);
+  await expect(build(page).getByRole('list', { name: 'Build warnings' })).toContainText(
+    /main\.tex:3 Citation `nokey' on page \d+ undefined/,
   );
-  await expect(errors).not.toContainText('The bibliography could not be made');
-
-  // The error is a button into the .bib, with the caret on the author line.
-  await errors.getByRole('button', { name: /^refs\.bib:4/ }).click();
-  await expect(page.getByRole('region', { name: 'Editor for refs.bib' })).toBeVisible();
-  await expect.poll(() => caretLine(page)).toBe(4);
-  await audit(page, 'a BibTeX error placed at a reference, in the build pane');
+  await expect(build(page)).toContainText('Built, but the PDF shows ?? for:');
+  await expect(build(page).getByRole('list', { name: 'Build errors' })).toHaveCount(0);
+  await audit(page, 'a citation to nothing, in the build warnings');
 });
 
 // How often the pane asks, when it builds by itself, what it does when refused for now, behind
@@ -500,33 +322,6 @@ test('a paper whose root file is in a folder builds', async ({ browser }) => {
   await expect(build(page).getByRole('group', { name: /^Page 1 of/ })).toBeVisible();
 });
 
-test('a \\hyperref to nothing is listed on a build that worked', async ({ browser }) => {
-  test.setTimeout(180_000);
-  const owner = await person(browser, 'build-hyper');
-  await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Hyper ${run}.zip`);
-  writeFileSync(
-    zip,
-    await writeZip([
-      {
-        path: 'main.tex',
-        bytes: Buffer.from(
-          '\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\nSee \\hyperref[nolabel]{there}.\n\\end{document}\n',
-        ),
-      },
-    ]),
-  );
-  await importZip(owner.page, zip);
-  await owner.page.getByRole('link', { name: 'main.tex', exact: true }).click();
-  await showSource(owner.page);
-  await expect(buildStatus(owner.page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-  await diagnostics(owner.page, /warning/);
-  await expect(build(owner.page).getByRole('list', { name: 'Build warnings' })).toContainText(
-    /main\.tex:\d+ Hyper reference `nolabel' on page \d+ undefined/,
-  );
-});
-
 test('a group left open is listed on a build that worked, with a way to its line', async ({
   browser,
 }) => {
@@ -565,79 +360,6 @@ test('a group left open is listed on a build that worked, with a way to its line
   await audit(page, 'a group left open, in the build pane');
 });
 
-test('a style file that leaves a conditional open is not held against the paper', async ({
-  browser,
-}) => {
-  test.setTimeout(180_000);
-  const owner = await person(browser, 'build-sty-open');
-  const { page } = owner;
-  await page.goto('/sign-in');
-  await signIn(page, owner.email);
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Venue ${run}.zip`);
-  writeFileSync(
-    zip,
-    await writeZip([
-      {
-        path: 'main.tex',
-        bytes: Buffer.from(
-          '\\documentclass{article}\n\\usepackage{venue}\n\n\\begin{document}\nHello.\n\\end{document}\n',
-        ),
-      },
-      {
-        path: 'venue.sty',
-        bytes: Buffer.from(
-          '\\ProvidesPackage{venue}\n% A venue style.\n\\def\\venue{x}\n\\newif\\ifvenuefinal\n\\ifvenuefinal\\else\\pagenumbering{arabic}\n',
-        ),
-      },
-    ]),
-  );
-  await importZip(page, zip);
-  await page.getByRole('link', { name: 'main.tex', exact: true }).click();
-  await showSource(page);
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-  await expect(page.getByText('Built, but something is left open:')).toHaveCount(0);
-  await expect(build(page).getByRole('list', { name: 'Left open' })).toHaveCount(0);
-  await audit(page, 'a style file that leaves a conditional open, in the build pane');
-});
-
-test('a brace left open in a section is shown at that file and line', async ({ browser }) => {
-  test.setTimeout(180_000);
-  const owner = await person(browser, 'build-sec-open');
-  const { page } = owner;
-  await page.goto('/sign-in');
-  await signIn(page, owner.email);
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Section ${run}.zip`);
-  writeFileSync(
-    zip,
-    await writeZip([
-      {
-        path: 'main.tex',
-        bytes: Buffer.from(
-          '\\documentclass{article}\n\\begin{document}\n\n\\input{sections/body}\n\\end{document}\n',
-        ),
-      },
-      {
-        path: 'sections/body.tex',
-        bytes: Buffer.from('Intro.\n\nHello {\\bfseries world.\n'),
-      },
-    ]),
-  );
-  await importZip(page, zip);
-  await page.getByRole('link', { name: 'main.tex', exact: true }).click();
-  await showSource(page);
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-  await diagnostics(page);
-  const open = build(page).getByRole('list', { name: 'Left open' });
-  await expect(open).toContainText(/sections\/body\.tex:3 the \{ opened on line 3 has no \}/);
-  await expect(open).not.toContainText('in the main file');
-
-  // The button opens that file, with the caret on the line.
-  await open.getByRole('button', { name: /^sections\/body\.tex:3/ }).click();
-  await expect(page.getByRole('region', { name: 'Editor for sections/body.tex' })).toBeVisible();
-  await expect.poll(() => caretLine(page)).toBe(3);
-  await audit(page, 'a brace left open in a section, in the build pane');
-});
-
 test('a paper built with the wrong engine is given another on its page, and then builds', async ({
   browser,
 }) => {
@@ -665,58 +387,6 @@ test('a paper built with the wrong engine is given another on its page, and then
   await showSource(owner.page);
   await expect(buildStatus(owner.page)).toHaveText('The PDF is up to date.', { timeout: 90_000 });
   await expect(build(owner.page).getByRole('link', { name: 'Open PDF in new tab' })).toBeVisible();
-});
-
-test('a paper that loads minted fails with one error that says what to do, on its line', async ({
-  browser,
-}) => {
-  test.setTimeout(180_000);
-  const owner = await person(browser, 'build-minted');
-  const { page } = owner;
-  await page.goto('/sign-in');
-  await signIn(page, owner.email);
-  await importZip(page, await fixtureZip('Minted'));
-  await page.getByRole('link', { name: 'sections/intro.tex' }).click();
-  await showSource(page);
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-
-  // A new preamble line in main.tex, before a \usepackage that was there.
-  const added = '\\usepackage{minted}';
-  await page.getByRole('link', { name: 'main.tex', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
-  await expect(source(page)).toContainText('\\usepackage{cite}');
-  await source(page).click();
-  await page.keyboard.press('ControlOrMeta+Home');
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Home');
-  await page.keyboard.type(added);
-  await page.keyboard.press('Enter');
-  await expect(buildStatus(page)).toHaveText('The latest build failed.', { timeout: 60_000 });
-  const errors = build(page).getByRole('list', { name: 'Build errors' });
-  await expect(errors.getByRole('listitem')).toHaveCount(1);
-  await expect(errors).toContainText(/main\.tex:\d+ This paper loads the minted package/);
-  await expect(errors).not.toContainText('shell-escape');
-
-  // The error is a way to the line that loads minted.
-  await page.getByRole('link', { name: 'sections/intro.tex' }).click();
-  await expect(page.getByRole('region', { name: 'Editor for sections/intro.tex' })).toBeVisible();
-  const place = errors.getByRole('button', { name: /^main\.tex:\d+/ });
-  const line = Number(/:(\d+)/.exec((await place.textContent())!)![1]);
-  await place.click();
-  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
-  await expect.poll(() => caretLine(page)).toBe(line);
-  await expect(
-    source(page)
-      .locator('.cm-line')
-      .nth(line - 1),
-  ).toContainText(added);
-
-  // Taking the line out builds again.
-  await page.keyboard.press('End');
-  for (let i = 0; i <= added.length; i++) await page.keyboard.press('Backspace');
-  await expect(source(page)).not.toContainText(added);
-  await expect(buildStatus(page)).toHaveText('The PDF is up to date.', { timeout: 60_000 });
-  await expect(errors).toHaveCount(0);
 });
 
 test('a paper that names a .bib it does not have still builds, and says what is missing', async ({

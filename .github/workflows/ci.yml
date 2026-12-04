@@ -3,11 +3,15 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Every night, everything: the slow tests below run then whatever changed.
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
 # Several PRs are updated in quick succession, and superseded runs held runners for nothing.
 # A newer run for the same PR cancels the older one; pushes to main are never cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'nightly' || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The jobs that load the TeX image look for the tex-image job's artifact when the cache lacks it.
@@ -71,8 +75,15 @@ jobs:
   # result under the name that branch protection requires.
 
   # Tests that need Docker: the TeX image, Postgres and the object store.
+  # Two runners: SANDBOX_GROUP=1 is the longest real TeX builds (vitest.config.ts names them:
+  # compile.sandbox.test.ts, split by engine into three files, charts and submit), and 2 is every
+  # other sandbox file. Each holds about seven minutes of test time, run three at a time.
   sandbox:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2]
     # About 10 minutes: image 3.4, compose 0.5, tests 5.0, and the install.
     # 25 leaves room for a slow runner. A run that hangs is still stopped here rather than
     # after the six hours GitHub allows.
@@ -92,6 +103,8 @@ jobs:
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - uses: ./.github/actions/tex-image
       - run: pnpm test:sandbox
+        env:
+          SANDBOX_GROUP: ${{ matrix.group }}
 
   # The browser tests, in three shards that run side
   # by side, each with its own containers.
@@ -228,15 +241,77 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The name branch protection requires. It runs whatever the other two did (a skipped or
+  # The tests that watch for a slowdown (*.bench.test.ts, *.perf.test.ts, bench.sandbox) or build
+  # every fixture twice (prelude.sandbox), and the grammar benchmark: run when what they guard
+  # changed, and every night. Otherwise the job passes saying so, so that the check is always there.
+  slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - id: changed
+        name: What changed
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          all() { printf 'units=true\ntex=true\ngrammar=true\n' >> "$GITHUB_OUTPUT"; }
+          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ] || [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ]; then
+            echo "$EVENT: everything"; all; exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "$BASE"
+          files=$(git diff --name-only "$BASE" HEAD)
+          has() { printf '%s\n' "$files" | grep -qE "$1" && echo true || echo false; }
+          if [ "$(has '^(\.github/workflows/ci\.yml|vitest\.config\.ts|package\.json|pnpm-lock\.yaml)$')" = true ]; then
+            echo "the CI, test config or dependencies changed: everything"; all; exit 0
+          fi
+          {
+            echo "units=$(has '^packages/(layout|latex)/')"
+            echo "tex=$(has '^(apps/workers/|infra/tex/|fixtures/|packages/latex/src/prelude\.ts$)')"
+            echo "grammar=$(has '^(packages/server/src/grammar|fixtures/grammar/|infra/compose\.yaml$|docs/grammar-benchmark\.md$)')"
+          } | tee -a "$GITHUB_OUTPUT"
+      - if: steps.changed.outputs.units != 'true' && steps.changed.outputs.tex != 'true' && steps.changed.outputs.grammar != 'true'
+        run: |
+          echo "skipped: no relevant changes (these tests run every night)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.changed.outputs.units == 'true' || steps.changed.outputs.tex == 'true' || steps.changed.outputs.grammar == 'true'
+        uses: pnpm/action-setup@v4
+      - if: steps.changed.outputs.units == 'true' || steps.changed.outputs.tex == 'true' || steps.changed.outputs.grammar == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: steps.changed.outputs.units == 'true' || steps.changed.outputs.tex == 'true' || steps.changed.outputs.grammar == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.changed.outputs.units == 'true'
+        run: pnpm exec vitest run .bench.test .perf.test
+        env:
+          SLOW: 1
+      - if: steps.changed.outputs.tex == 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+      - if: steps.changed.outputs.tex == 'true'
+        run: docker build -t paperweave-tex infra/tex
+      - if: steps.changed.outputs.tex == 'true' || steps.changed.outputs.grammar == 'true'
+        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - if: steps.changed.outputs.tex == 'true'
+        run: pnpm exec vitest run prelude.sandbox bench.sandbox
+        env:
+          SANDBOX: 1
+          SLOW: 1
+      - if: steps.changed.outputs.grammar == 'true'
+        run: pnpm exec vitest run grammar-benchmark.sandbox
+        env:
+          SANDBOX: 1
+          SLOW: 1
+
+  # The name branch protection requires. It runs whatever the others did (a skipped or
   # cancelled job would otherwise leave this one skipped, which counts as passing) and fails
-  # unless both succeeded.
+  # unless all of them succeeded. `slow` succeeds when it had nothing to run.
   sandbox-and-browser:
-    needs: [sandbox, browser]
+    needs: [sandbox, browser, slow]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - run: |
-          echo "sandbox: ${{ needs.sandbox.result }}, browser: ${{ needs.browser.result }}"
-          test "${{ needs.sandbox.result }}" = success && test "${{ needs.browser.result }}" = success
+          echo "sandbox: ${{ needs.sandbox.result }}, browser: ${{ needs.browser.result }}, slow: ${{ needs.slow.result }}"
+          test "${{ needs.sandbox.result }}" = success && test "${{ needs.browser.result }}" = success && test "${{ needs.slow.result }}" = success
