@@ -7,6 +7,7 @@
 //
 // - their editor plugins, which go between the view's own (layout, guard) and its keymaps;
 // - their node views;
+// - the keys they answer (`keys`), after the view's own and before the editor's keymaps;
 // - sizes for the layout: the height of a block atom, the width of an inline one, by node type,
 //   and a word before each layout (`begin`);
 // - a word once the editor has the file's text (`start`), and after every transaction (`applied`);
@@ -20,6 +21,7 @@ import type { Bridge } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { Plugin, Transaction } from '@tiptap/pm/state';
 import type { EditorView, NodeViewConstructor } from '@tiptap/pm/view';
+import type { KeyLayout } from './keys';
 import type { Pin } from './settle';
 import type { Frame } from './sheets';
 import type { PagesOptions, PagesSource } from './view';
@@ -49,6 +51,8 @@ export type FeatureEnv = {
   lastKey(): number;
   /** Text blocks pinned to TeX's lines by a build (settle.ts): the layout sets them so. */
   pins: WeakMap<PMNode, Pin>;
+  /** The layout as it is now, by blocks and rows (keys.ts says what each answers). */
+  layout: Omit<KeyLayout, 'frame'>;
   /** Forget a text block's lines: the next layout breaks it again. */
   forget(node: PMNode): void;
   /**
@@ -73,6 +77,14 @@ export type MountedFeature = {
   plugins?: Plugin[];
   nodeViews?: Record<string, NodeViewConstructor>;
   layout?: FeatureLayout;
+  /**
+   * Keys the feature answers, from the layout: `down` takes a key (true: taken); `moves` says
+   * whether it may move the caret, before which the editor's selection is made the screen's.
+   */
+  keys?: {
+    moves?(event: KeyboardEvent): boolean;
+    down(view: EditorView, event: KeyboardEvent): boolean;
+  };
   /** The editor is made and has the file's text. */
   start?(view: EditorView): void;
   /** A transaction the editor has taken (the bridge has heard of it first). */
@@ -103,6 +115,8 @@ export type Parts = {
   begin: ((doc: PMNode) => void)[];
   blockHeight: Map<string, (node: PMNode) => number>;
   inlineWidth: Map<string, (node: PMNode) => number>;
+  moves: ((event: KeyboardEvent) => boolean)[];
+  keyDown: ((view: EditorView, event: KeyboardEvent) => boolean)[];
   start: ((view: EditorView) => void)[];
   applied: ((tr: Transaction) => void)[];
   asLaidOut: (() => boolean)[];
@@ -120,6 +134,8 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     begin: [],
     blockHeight: new Map(),
     inlineWidth: new Map(),
+    moves: [],
+    keyDown: [],
     start: [],
     applied: [],
     asLaidOut: [],
@@ -148,6 +164,8 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
       claim('width', type, name);
       parts.inlineWidth.set(type, size);
     }
+    if (m.keys?.moves) parts.moves.push(m.keys.moves);
+    if (m.keys) parts.keyDown.push(m.keys.down);
     if (m.start) parts.start.push(m.start);
     if (m.applied) parts.applied.push(m.applied);
     if (m.asLaidOut) parts.asLaidOut.push(m.asLaidOut);

@@ -19,6 +19,10 @@ test('parts come in the order of the list, and are torn down in it', () => {
         start: () => void heard.push(`start ${name}`),
         applied: () => void heard.push(`applied ${name}`),
         layout: { begin: () => void heard.push(`begin ${name}`) },
+        keys: {
+          moves: () => (heard.push(`moves ${name}`), false),
+          down: () => (heard.push(`down ${name}`), false),
+        },
         destroy: () => void heard.push(`destroy ${name}`),
       };
     },
@@ -27,13 +31,24 @@ test('parts come in the order of the list, and are torn down in it', () => {
   const b = feature('b');
   const parts = mountFeatures([a, b, { name: 'c', mount: () => ({}) }], env);
   expect(parts.plugins).toHaveLength(2);
-  for (const hook of [parts.begin, parts.start, parts.applied, parts.destroy])
+  for (const hook of [
+    parts.begin,
+    parts.moves,
+    parts.keyDown,
+    parts.start,
+    parts.applied,
+    parts.destroy,
+  ])
     for (const call of hook) (call as () => void)();
   expect(heard).toEqual([
     'mount a',
     'mount b',
     'begin a',
     'begin b',
+    'moves a',
+    'moves b',
+    'down a',
+    'down b',
     'start a',
     'start b',
     'applied a',
