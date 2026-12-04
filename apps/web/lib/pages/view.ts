@@ -1137,11 +1137,16 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     return true;
   };
 
-  /** The keys that move by lines and pages: the features' (keys.ts), off as laid out. */
+  /**
+   * The keys that move by lines and pages: the features' (keys.ts), off as laid out. The caret is
+   * caught up first in either layout: in the reading layout it was not, and the first keys after
+   * a click went to the caret from before it (the browser had not said yet where the click put
+   * it), where the bridge refused them as an edit of the LaTeX around the text.
+   */
   const keyDown = (view: EditorView, event: KeyboardEvent) => {
-    if (asLaidOut(ctx)) return false;
     if ((pressed || parts.moves.some((moves) => moves(event))) && !view.composing) catchUp(view);
     pressed = false;
+    if (asLaidOut(ctx)) return false;
     return parts.keyDown.some((down) => down(view, event));
   };
 

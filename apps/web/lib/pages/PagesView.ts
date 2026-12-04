@@ -250,10 +250,16 @@ export function PagesView({
       if (start) {
         m.select(start.anchor, start.head, start.focus);
         // The sheets are laid out a moment after the first draw: the place is brought into
-        // view again once they are where they will stay.
+        // view again once they are where they will stay. Only if nothing has moved it since: a
+        // key typed in those two frames (the view is drawn again as the paper's look arrives,
+        // often mid-word) was otherwise left behind, the caret put back before it, and the rest
+        // of the word typed in front of it.
+        const { doc, selection } = m.view.state;
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
-            if (!gone) m.select(start.anchor, start.head, start.focus);
+            const now = m.view.state;
+            if (gone || now.doc !== doc || !now.selection.eq(selection)) return;
+            m.select(start.anchor, start.head, start.focus);
           }),
         );
       }
