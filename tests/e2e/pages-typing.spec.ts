@@ -327,7 +327,9 @@ test('key to painted character, typing mid-paper: within the budget with either 
   await unsettled(page);
   await page.goto('/sign-in');
   await signIn(page, email);
-  await openPaper(page, 'Pages typing keys', article(36));
+  // In the paper's own look, with Latin Modern, 36 pages' worth of text set on 27 sheets, too few
+  // for the wait below; 40 set on 30.
+  await openPaper(page, 'Pages typing keys', article(40));
   await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
   const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
   await observeKeys(page);
