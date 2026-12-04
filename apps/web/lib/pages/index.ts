@@ -7,5 +7,5 @@
 export { pagesEnabled } from '@paperweave/server/pages-switch';
 
 /** The Pages view, as wide as the workspace (a client component: PagesView.ts). */
-export { PagesView } from './PagesView';
+export { PagesView, type PagesHandle } from './PagesView';
 export type { PagesSource } from './view';
