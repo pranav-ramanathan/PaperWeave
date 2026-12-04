@@ -45,7 +45,7 @@ import { Decoration, DecorationSet, EditorView } from '@tiptap/pm/view';
 import type * as Y from 'yjs';
 import { VISUAL_SHORTCUTS } from '../visual';
 import { requestCompile } from '../workspace-bus';
-import { type FeatureEnv, mountFeatures, type Parts, roleOf } from './feature';
+import { type FeatureEnv, leadOf, mountFeatures, type Parts, roleOf } from './feature';
 import { FEATURES } from './features';
 import { nearOf, roughLines, watchFar } from './far';
 import {
@@ -147,6 +147,8 @@ type Fonts = {
   of(tag: string, marks: readonly string[]): FontKey;
   /** Inline and block atoms (their LaTeX, until P25 and P22 draw them). */
   atom: FontKey;
+  /** The size, in CSS pixels, of a block of a tag. */
+  size(tag: string): number;
   /** Every family named in those fonts, as `familyName` writes it: a face that loads in one of
    * them can change a width the layout measured. */
   families: ReadonlySet<string>;
@@ -284,6 +286,7 @@ function readFonts(root: HTMLElement): Fonts {
   const cache = new Map<string, FontKey>();
   return {
     atom,
+    size: (tag) => parseFloat((bases.get(tag) ?? bases.get('p')!).fontSize),
     families,
     of(tag, marks) {
       const key = `${tag}|${marks.join(',')}`;
@@ -484,9 +487,12 @@ function lay(
       let laid: Laid;
       if (name === 'paragraph' || name === 'heading') {
         const style = name === 'paragraph' && role?.kind === 'text' ? role.style : null;
-        const set: Setting = style
+        const base: Setting = style
           ? { width: f.colW - style.left - style.right, indent: style.indent, justify: true }
           : settingOf(node, flush, f);
+        // A heading's number is drawn before its text, in the room its first line gives it.
+        const set: Setting =
+          name === 'heading' ? { ...base, indent: base.indent + leadOf(ctx.parts, node) } : base;
         const part = partOf(node, start + 1, set, ctx, hold, typing, style?.tag, exact);
         const lh = style
           ? style.lineH
@@ -918,6 +924,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     view: () => view,
     sourceWidth: (text) => ctx.measure(text, ctx.fonts.atom),
     sourceRows: (node) => boxRows(node, ctx),
+    face: (tag) => ({
+      width: (text) => ctx.measure(text, ctx.fonts.of(tag, [])),
+      size: ctx.fonts.size(tag),
+    }),
     // Both only grow: the sum changes when either does.
     version: () => ctx.version + ctx.mathsVersion,
     lastKey: () => lastKey,
@@ -1176,11 +1186,16 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     return true;
   };
 
-  /** The keys that move by lines and pages: the features' (keys.ts), off as laid out. */
+  /**
+   * The keys that move by lines and pages: the features' (keys.ts), off as laid out. The caret is
+   * caught up first in either layout: in the reading layout it was not, and the first keys after
+   * a click went to the caret from before it (the browser had not said yet where the click put
+   * it), where the bridge refused them as an edit of the LaTeX around the text.
+   */
   const keyDown = (view: EditorView, event: KeyboardEvent) => {
-    if (asLaidOut(ctx)) return false;
     if ((pressed || parts.moves.some((moves) => moves(event))) && !view.composing) catchUp(view);
     pressed = false;
+    if (asLaidOut(ctx)) return false;
     return parts.keyDown.some((down) => down(view, event));
   };
 
@@ -1223,9 +1238,14 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     },
   });
 
+  const opening = bridge.doc();
   const view: EditorView = new EditorView(host, {
     state: EditorState.create({
-      doc: bridge.doc(),
+      doc: opening,
+      // The caret before the first text, where a person starts. ProseMirror's own start selects
+      // the first block whole when it is an atom (the preamble), and the view toggle carried that
+      // to Source: the preamble selected, never chosen, with the selection's menu over the toolbar.
+      selection: Selection.findFrom(opening.resolve(0), 1, true) ?? undefined,
       plugins: [
         layout,
         guard,
