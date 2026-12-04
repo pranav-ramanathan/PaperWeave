@@ -66,6 +66,7 @@ import {
   POLICY_NAMES,
   setBreakPolicy,
 } from './policy';
+import { applyStyles, type PageStyles } from './styles';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
 
@@ -635,6 +636,8 @@ export function mountPages(
     editable: boolean;
     nonce: string;
     frame?: Frame;
+    /** The paper's type from its look (styles.ts); the class's defaults when absent. */
+    styles?: PageStyles;
     marked?: HTMLElement;
     /** Where the pictures of hard blocks come from, and the file's path as the build names it. */
     feed?: HardFeed;
@@ -646,6 +649,7 @@ export function mountPages(
   let editable = opts.editable;
   root.classList.add('pg-root');
   setVariables(root, f);
+  if (opts.styles) applyStyles(root, opts.styles);
   const host = document.createElement('div');
   root.append(host);
 
