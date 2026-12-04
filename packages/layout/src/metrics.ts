@@ -23,6 +23,12 @@ export interface MetricsProvider {
   width(text: string, font: FontRef): number;
   /** The interword glue of the font. */
   space(font: FontRef): SpaceGlue;
+  /**
+   * TeX's italic correction after `text` set in `font` (what `\/` adds): that of its last
+   * character as TeX sets it, a ligature's if it ends in one. 0 where the font gives none.
+   * Optional: a provider without it adds none.
+   */
+  italic?(text: string, font: FontRef): number;
 }
 
 // ---------------------------------------------------------------- Tables from .tfm
@@ -75,6 +81,7 @@ const pair = (a: number, b: number) => a * 256 + b;
 
 class Face {
   readonly width = new Map<number, number>();
+  readonly italic = new Map<number, number>();
   readonly lig = new Map<number, number>();
   readonly krn = new Map<number, number>();
   /** Stand-in for a character the font lacks: the width of `x`, like the probe. */
@@ -82,7 +89,10 @@ class Face {
   readonly table: FontTable;
   constructor(table: FontTable) {
     this.table = table;
-    for (const [c, v] of Object.entries(table.chars)) this.width.set(Number(c), v[0]);
+    for (const [c, v] of Object.entries(table.chars)) {
+      this.width.set(Number(c), v[0]);
+      if (v[1]) this.italic.set(Number(c), v[1]);
+    }
     for (const [k, v] of Object.entries(table.lig)) this.lig.set(pairKey(k), v);
     for (const [k, v] of Object.entries(table.krn)) this.krn.set(pairKey(k), v);
     this.fallback = this.width.get(0x78) ?? 0.5;
@@ -117,6 +127,18 @@ export class TableMetrics implements MetricsProvider {
   /** TeX's main loop for one word: the ligature program first (`fi` becomes one character, and
    * that may ligate again, `ff` + `i`), else a kern, else nothing; then the character's width. */
   width(text: string, font: FontRef): number {
+    return this.set(text, font).width * font.size;
+  }
+
+  italic(text: string, font: FontRef): number {
+    const f = this.face(font);
+    const { last } = this.set(text, font);
+    return last < 0 ? 0 : (f.italic.get(last) ?? 0) * font.size;
+  }
+
+  /** A word as TeX's main loop sets it: its width in design units, and the code of the last
+   * character it ends in (after ligatures; -1 if none, or one the font lacks). */
+  private set(text: string, font: FontRef): { width: number; last: number } {
     const f = this.face(font);
     const codes: number[] = [];
     for (const ch of text) {
@@ -124,10 +146,12 @@ export class TableMetrics implements MetricsProvider {
       codes.push(f.width.has(c) ? c : -1); // -1: the font lacks it
     }
     let w = 0;
+    let last = -1;
     for (let i = 0; i < codes.length; i++) {
       let c = codes[i]!;
       if (c < 0) {
         w += f.fallback;
+        last = -1;
         continue;
       }
       for (let next = codes[i + 1]; next !== undefined && next >= 0; next = codes[i + 1]) {
@@ -137,10 +161,11 @@ export class TableMetrics implements MetricsProvider {
         i++;
       }
       w += f.width.get(c) ?? f.fallback;
+      last = c;
       const next = codes[i + 1];
       if (next !== undefined && next >= 0) w += f.krn.get(pair(c, next)) ?? 0;
     }
-    return w * font.size;
+    return { width: w, last };
   }
 
   space(font: FontRef): SpaceGlue {
