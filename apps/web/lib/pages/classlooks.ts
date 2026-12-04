@@ -1,12 +1,13 @@
 // Pages: the checked-in look of a paper's class, used before its first build has a look of its
 // own (DESIGN 4.4: "the four named classes ... have a checked-in look each"). The files are
-// packages/layout/src/looks/{article,article-11pt,ieeetran,acmart,amsart}.json (P59). The import
+// packages/layout/src/looks/{article,article-11pt,article-12pt,ieeetran,acmart,amsart}.json (P59). The import
 // is a context over that folder, so that this file builds, and finds nothing, while the files are
 // not there yet: every miss is a null and the caller keeps its default page.
 import type { ServedLook } from './styles';
 
 /** The files of checked-in looks: one per sample paper of scripts/pages/make-looks.ts. */
-export type ClassFile = 'article' | 'article-11pt' | 'ieeetran' | 'acmart' | 'amsart';
+export type ClassFile =
+  'article' | 'article-11pt' | 'article-12pt' | 'ieeetran' | 'acmart' | 'amsart';
 
 /**
  * The options of each look's sample paper (scripts/pages/make-looks.ts), without the class's
@@ -16,6 +17,7 @@ export type ClassFile = 'article' | 'article-11pt' | 'ieeetran' | 'acmart' | 'am
 const SAMPLE_OPTIONS: Record<ClassFile, readonly string[]> = {
   article: [],
   'article-11pt': ['11pt'],
+  'article-12pt': ['12pt'],
   ieeetran: ['conference'],
   acmart: ['sigconf'],
   amsart: [],
@@ -23,9 +25,9 @@ const SAMPLE_OPTIONS: Record<ClassFile, readonly string[]> = {
 
 /** The looks a class may be drawn in, by class name. */
 const FILES = new Map<string, readonly ClassFile[]>([
-  ['article', ['article', 'article-11pt']],
-  ['report', ['article', 'article-11pt']],
-  ['book', ['article', 'article-11pt']],
+  ['article', ['article', 'article-11pt', 'article-12pt']],
+  ['report', ['article', 'article-11pt', 'article-12pt']],
+  ['book', ['article', 'article-11pt', 'article-12pt']],
   ['IEEEtran', ['ieeetran']],
   ['acmart', ['acmart']],
   ['amsart', ['amsart']],
@@ -35,7 +37,7 @@ const FILES = new Map<string, readonly ClassFile[]>([
 
 /**
  * The file a `\documentclass` is drawn from, or null for a class that has none, or for options
- * that no sample of the class has (an `article` at 12pt, an IEEEtran journal): such a paper is
+ * that no sample of the class has (a two-column `article`, an IEEEtran journal): such a paper is
  * drawn on the default page until its own look comes, not in another paper's page.
  */
 export function classFile(source: string): ClassFile | null {

@@ -5,9 +5,19 @@ import { classFile, classLook, watchClass, type ClassFile } from './classlooks';
 import { ARTICLE, frameFromLook } from './sheets';
 import { reportOf } from './styles';
 
+/** TeX points in a PDF point. */
+const BP = 72.27 / 72;
+
 describe('classLook', () => {
   it('finds the checked-in look of every class that has one', async () => {
-    for (const file of ['article', 'article-11pt', 'ieeetran', 'acmart', 'amsart'] as const) {
+    for (const file of [
+      'article',
+      'article-11pt',
+      'article-12pt',
+      'ieeetran',
+      'acmart',
+      'amsart',
+    ] as const) {
       const look = await classLook(file);
       expect(look, file).not.toBeNull();
       expect(look?.usable).toBe(true);
@@ -18,6 +28,7 @@ describe('classLook', () => {
     expect(classFile('\\documentclass[10pt]{article}')).toBe('article');
     expect(classFile('\\documentclass[11pt]{article}')).toBe('article-11pt');
     expect(classFile('\\documentclass[ 11pt ]{report}')).toBe('article-11pt');
+    expect(classFile('\\documentclass[12pt]{article}')).toBe('article-12pt');
     expect(classFile('\\documentclass[conference]{IEEEtran}')).toBe('ieeetran');
     expect(classFile('\\documentclass[sigconf]{acmart}')).toBe('acmart');
     expect(classFile('\\documentclass{amsart}')).toBe('amsart');
@@ -30,7 +41,6 @@ describe('classLook', () => {
   // the build's has 40, 358.7pt wide, and the page was laid out again when that one came.
   it("draws a paper of no sample's options on the default page, not in another paper's look", () => {
     for (const line of [
-      '\\documentclass[12pt]{article}',
       '\\documentclass[twocolumn]{article}',
       '\\documentclass[11pt,a5paper]{article}',
       '\\documentclass{IEEEtran}',
@@ -41,6 +51,32 @@ describe('classLook', () => {
     ])
       expect(classFile(line), line).toBeNull();
   });
+  // LaTeX's size10/11/12.clo: each size has its own body, line spacing, text block and indent.
+  // The look of an article of each size is TeX's page at that size (its registers, typed out by
+  // TeX, in looks.test.ts), and the default page (the probe's 11pt build) is the 11pt one.
+  it.each([
+    ['', 10, 345, 12, 15],
+    ['[10pt]', 10, 345, 12, 15],
+    ['[11pt]', 10.95, 360, 13.6, 17],
+    ['[12pt]', 12, 390, 14.5, 17.62],
+  ] as const)(
+    'draws a \\documentclass%s{article} at its own size',
+    async (options, size, textwidth, baselineskip, parindent) => {
+      const look = (await classLook(classFile(`\\documentclass${options}{article}`)))!;
+      expect(Math.abs(look.body.size - size)).toBeLessThanOrEqual(0.1);
+      expect(look.tex?.baselineskip?.width).toBe(baselineskip);
+      expect(Math.abs((look.tex?.parindent ?? 0) - parindent)).toBeLessThanOrEqual(0.01);
+      expect(Math.abs(look.textBlock.width - textwidth / BP)).toBeLessThanOrEqual(0.1);
+      // What the page is drawn with: lines a column, and the column's width.
+      const frame = frameFromLook({ look, report: reportOf(look) });
+      expect(Math.abs(frame.colW - (textwidth * 96) / 72.27)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(frame.lineH - (baselineskip * 96) / 72.27)).toBeLessThanOrEqual(0.5);
+      if (options === '[11pt]') {
+        expect(frame.colH / frame.lineH).toBe(ARTICLE.colH / ARTICLE.lineH);
+        expect(Math.abs(frame.colW - ARTICLE.colW)).toBeLessThanOrEqual(0.5);
+      }
+    },
+  );
   it('draws every template of the app in the look made from its own class line', async () => {
     for (const t of TEMPLATES) {
       const main = t.files['main.tex'];
