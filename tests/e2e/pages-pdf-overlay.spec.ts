@@ -9,7 +9,7 @@
 // - (b) It opens at the caret's place in the PDF: the caret on page 2, the overlay on page 2.
 // - (c) Its header says "The page matches this PDF" where the page's status says it matches, and
 //   the page's own words where it does not.
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -143,8 +143,33 @@ async function overlay(page: Page) {
   return { button, dialog, pane };
 }
 
-const scrollTop = (pane: import('@playwright/test').Locator) =>
-  pane.evaluate((el) => Math.round(el.scrollTop));
+const scrollTop = (pane: Locator) => pane.evaluate((el) => Math.round(el.scrollTop));
+
+/**
+ * Do something that scrolls the pages, and wait until the scrolling has come to rest (`scrollend`).
+ * The browser scrolls for the keys and the wheel with an animation, and a key pressed while the
+ * last one is still moving the pages can be taken up into it or dropped: on a busy machine the
+ * pages then stood still for good (the PageDown, Space and ArrowDown in a row, and End after).
+ * Reading the position part-way through it, as `before`, had the same flaw. A reader who presses a
+ * key waits for nothing; the test does, for it asserts where the pages came to.
+ */
+async function scrolled(pane: Locator, act: () => Promise<void>, what: string) {
+  const ended = `scrolled-${what}`;
+  await pane.evaluate((el, name) => {
+    const w = window as unknown as Record<string, boolean>;
+    w[name] = false;
+    el.addEventListener('scrollend', () => (w[name] = true), { once: true });
+  }, ended);
+  await act();
+  await expect
+    .poll(
+      () => pane.evaluate((_, name) => (window as unknown as Record<string, boolean>)[name], ended),
+      {
+        message: `the pages came to rest after ${what}`,
+      },
+    )
+    .toBe(true);
+}
 
 test('(a) the overlay scrolls with the wheel and the keyboard, and is still a modal', async ({
   browser,
@@ -165,24 +190,24 @@ test('(a) the overlay scrolls with the wheel and the keyboard, and is still a mo
   const box = (await pane.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const start = await scrollTop(pane);
-  await page.mouse.wheel(0, 500);
-  await expect.poll(() => scrollTop(pane)).toBeGreaterThan(start + 100);
+  await scrolled(pane, () => page.mouse.wheel(0, 500), 'the wheel');
+  expect(await scrollTop(pane)).toBeGreaterThan(start + 100);
 
   // The keyboard: Tab to the pages, then PageDown, Space, the arrow, End and Home.
   await page.keyboard.press('Tab');
   await expect(pane).toBeFocused();
   let before = await scrollTop(pane);
   for (const key of ['PageDown', 'Space', 'ArrowDown']) {
-    await page.keyboard.press(key);
-    await expect.poll(() => scrollTop(pane), { message: key }).toBeGreaterThan(before);
+    await scrolled(pane, () => page.keyboard.press(key), key);
+    expect(await scrollTop(pane), key).toBeGreaterThan(before);
     before = await scrollTop(pane);
   }
-  await page.keyboard.press('End');
-  await expect
-    .poll(() => pane.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
-    .toBeLessThan(2);
-  await page.keyboard.press('Home');
-  await expect.poll(() => scrollTop(pane)).toBe(0);
+  await scrolled(pane, () => page.keyboard.press('End'), 'End');
+  expect(
+    await pane.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+  ).toBeLessThan(2);
+  await scrolled(pane, () => page.keyboard.press('Home'), 'Home');
+  expect(await scrollTop(pane)).toBe(0);
 
   // Still a modal: Tab stays inside, and Esc gives focus back to the PDF button.
   for (let i = 0; i < 6; i++) {
