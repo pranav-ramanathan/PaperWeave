@@ -1,8 +1,7 @@
 // The colours of the new look (apps/web/lib/theme.ts): the control in the app bar and the cookie
 // `pw_theme`, the page being drawn in the choice from its first byte, the device's own colours when
-// nothing is chosen, and every page outside the editor in dark: axe (contrast above all), 320 px
-// wide, spaced text, text twice as big, and the editor in both views with its marks, an open
-// window and the menu at the caret.
+// nothing is chosen, and the editor in dark in both views with its marks, an open window and the
+// menu at the caret. Every page outside the editor is swept in both colours in sweep.spec.ts.
 import { expect, type Page, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,8 +10,6 @@ import { writeZip } from '../../packages/server/src/archive';
 import {
   audit,
   clickAfter,
-  confirmSignIn,
-  emailedLink,
   person,
   run,
   selectWord,
@@ -20,8 +17,8 @@ import {
   signIn,
   sticksOut,
 } from './helpers';
-import { enlarged, lost, spaced } from './look';
-import { importZip, inviteAndJoin, openDrawer, paperId, showReview } from './review-kit';
+import { enlarged, lost } from './look';
+import { importZip, inviteAndJoin, openDrawer, showReview } from './review-kit';
 
 const MAIN = [
   '\\documentclass{article}',
@@ -33,8 +30,6 @@ const MAIN = [
   '\\end{document}',
   '',
 ].join('\n');
-const BIB = '@book{knuth1984, author = {Donald Knuth}, title = {The TeXbook}, year = 1984}\n';
-const CSV = 'day,latency (ms)\n2024-03-01,9\n2024-03-02,38\n';
 
 const DESK = 'rgb(18, 22, 20)'; // --background, dark
 const LIGHT_DESK = 'rgb(238, 241, 239)'; // --background, light
@@ -117,159 +112,6 @@ test('the control: three states in a cookie, the page in them from the first byt
   expect(await cookie()).toBeUndefined();
   await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.*/);
   expect(await desk(page)).toBe(LIGHT_DESK);
-});
-
-/** What every page of the new look must pass, in the colours it is in. */
-async function checks(page: Page, what: string) {
-  await expect(page.locator('main')).toHaveAttribute('data-ui', 'next');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  expect(await desk(page), `${what}: the desk is dark`).toBe(DESK);
-  await audit(page, `${what} in dark`);
-  const url = page.url();
-  const size = page.viewportSize()!;
-  // 320 px wide: nothing makes the page scroll sideways.
-  await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto(url);
-  expect(await sticksOut(page), `${what} at 320 px`).toEqual([]);
-  await audit(page, `${what} in dark at 320 px`);
-  await page.setViewportSize(size);
-  // Spaced text, then text twice as big, on the page drawn afresh each time.
-  await page.goto(url);
-  await spaced(page);
-  expect(await lost(page), `${what} with spaced text`).toEqual([]);
-  await page.goto(url);
-  await enlarged(page);
-  expect(await lost(page), `${what} with text twice as big`).toEqual([]);
-  await page.goto(url);
-}
-
-test('every page of the new look outside the editor, in dark: axe, 320 px, spaced text, text twice as big', async ({
-  browser,
-}) => {
-  test.setTimeout(480_000);
-  const { page, email } = await person(browser, 'theme-pages');
-  await page.goto('/sign-in');
-  await choose(page, 'dark');
-  await page.goto('/sign-in');
-  await expect(page.getByLabel('Email address')).toBeVisible();
-  await checks(page, 'sign-in');
-
-  await signIn(page, email);
-  await expect(page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
-  await checks(page, 'papers (empty)');
-
-  // A paper with a file, data, a bibliography and a label.
-  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Dark ${run}.zip`);
-  writeFileSync(
-    zip,
-    await writeZip([
-      { path: 'main.tex', bytes: Buffer.from(MAIN) },
-      { path: 'refs.bib', bytes: Buffer.from(BIB) },
-      { path: 'data/latency.csv', bytes: Buffer.from(CSV) },
-    ]),
-  );
-  // One paper imported opens in its editor; the full page of the paper is its overview.
-  await importZip(page, zip);
-  const id = paperId(page);
-  const paper = `/projects/${id}/overview`;
-  await page.goto(paper);
-  await expect(page.getByRole('heading', { name: 'Language' })).toBeVisible();
-  await page.goto('/projects');
-  await checks(page, 'papers');
-
-  // Two revisions, so that there is something to compare.
-  await page.goto(paper);
-  await page.getByLabel('Name for the paper as it is now').fill('First draft');
-  await page.getByRole('button', { name: 'Save revision' }).click();
-  await expect(page.getByRole('status')).toHaveText('Saved as revision 1.');
-  await page.getByLabel('Name, with folders if you like').fill('notes.tex');
-  await page.getByRole('button', { name: 'Add file' }).click();
-  await expect(page.getByRole('status')).toHaveText('Added notes.tex.');
-  await page.getByLabel('Name for the paper as it is now').fill('With notes');
-  await page.getByRole('button', { name: 'Save revision' }).click();
-  await expect(page.getByRole('status')).toHaveText('Saved as revision 2.');
-  await page.goto(paper);
-  await checks(page, 'paper');
-
-  // The forms that stand on a page of their own.
-  const fileHref = (await page
-    .getByRole('link', { name: 'main.tex' })
-    .first()
-    .getAttribute('href'))!;
-  await page.goto(`${fileHref}/rename`);
-  await checks(page, 'rename a file');
-  await page.goto(`${fileHref}/delete`);
-  await checks(page, 'delete a file');
-  await page.goto(`/projects/${id}/labels/rename?from=sec:r&to=sec:results`);
-  await checks(page, 'rename a label');
-  await page.goto(`/projects/${id}/owner`);
-  await checks(page, 'hand the paper over');
-  await page.goto(`/projects/${id}/delete`);
-  await checks(page, 'delete a paper');
-  await page.goto('/no-such-page');
-  await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
-  await checks(page, 'nothing here');
-
-  // Data, a chart from it, the checks before submitting.
-  await page.goto(paper);
-  const data = page.getByRole('listitem').filter({ hasText: 'data/latency.csv:' });
-  await data.getByRole('link', { name: 'Describe it' }).click();
-  await expect(page.getByText('2 rows, 2 columns.')).toBeVisible();
-  await checks(page, 'data file');
-  await page.getByRole('button', { name: 'Approve this description' }).click();
-  await expect(page.getByRole('status')).toHaveText('Description approved.');
-  await page.goto(paper);
-  await data.getByRole('link', { name: 'New chart from data/latency.csv' }).click();
-  await expect(page.getByRole('heading', { name: 'New chart' })).toBeVisible();
-  await checks(page, 'new chart');
-  await page.getByLabel('Name', { exact: true }).fill('latency');
-  await page.getByRole('combobox', { name: 'Kind', exact: true }).selectOption('line');
-  await page.getByRole('combobox', { name: 'Along the bottom', exact: true }).selectOption('day');
-  await page.getByRole('button', { name: 'Draw the chart' }).click();
-  const picture = page.getByRole('img', { name: /^Line chart of latency/ });
-  await expect(picture).toBeVisible({ timeout: 60_000 });
-  // The picture stays white in dark: it is a figure for a paper, not part of the page.
-  expect(await picture.evaluate((img) => getComputedStyle(img).backgroundColor)).toBe(
-    'rgb(255, 255, 255)',
-  );
-  await checks(page, 'chart');
-  await page.goto(`/projects/${id}/submit`);
-  await expect(page.getByRole('heading', { name: /before submitting$/ })).toBeVisible();
-  await checks(page, 'check before submitting');
-
-  // The comparison, and the history with it.
-  await page.goto(paper);
-  const diff = await page.locator('a[href*="/diff/"]').first().getAttribute('href');
-  await page.goto(diff!);
-  await checks(page, 'comparison of two revisions');
-  await page.goto(`/projects/${id}/history`);
-  await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
-  await checks(page, 'history');
-  await page.goto(`/projects/${id}/history`);
-  await page.getByRole('button', { name: 'Compare revision 2' }).click();
-  await page.getByRole('button', { name: 'Compare revision 1' }).click();
-  await page.getByRole('button', { name: 'Show the changes' }).click();
-  await expect(page).toHaveURL(/history\?from=.+&to=.+#comparison/);
-  await checks(page, 'history with a comparison');
-
-  // The page the emailed link leads to, and an invitation, for someone else.
-  await page.goto(paper);
-  const guest = await person(browser, 'theme-guest');
-  await guest.page.goto('/sign-in');
-  await choose(guest.page, 'dark');
-  await page.getByLabel('Their email address').fill(guest.email);
-  await page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(page.getByRole('status')).toContainText(guest.email);
-  await guest.page.goto('/sign-in');
-  await guest.page.getByLabel('Email address').fill(guest.email);
-  await guest.page.getByRole('button', { name: 'Email me a sign-in link' }).click();
-  await expect(guest.page.getByRole('status')).toContainText('Check');
-  const link = await emailedLink(guest.email, '/sign-in/confirm');
-  await guest.page.goto(link);
-  await checks(guest.page, 'sign-in confirm');
-  await confirmSignIn(guest.page, link);
-  await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
-  await checks(guest.page, 'invitation');
 });
 
 test('the editor in dark: axe over both views with a thread and a proposal in the text, an open window and the menu at the caret', async ({

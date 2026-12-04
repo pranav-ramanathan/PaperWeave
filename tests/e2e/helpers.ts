@@ -528,16 +528,20 @@ async function measureAfter(page: Page, within: string, word: string) {
 
 /** Everything axe can check against WCAG 2.1 A and AA on the page as it stands. */
 export async function audit(page: Page, what: string) {
+  expect(await axeFound(page, what)).toEqual([]);
+}
+
+/** What axe finds on the page (WCAG 2.1 A and AA), one line each, named for `what`. */
+export async function axeFound(page: Page, what: string) {
   // On a client-side navigation the new page is drawn a moment (tens of milliseconds) before its
   // <title> is put in; a full load has it from the first byte. Audit the page once it is whole.
   await expect(page).toHaveTitle(/\S/);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
-  const found = violations;
-  expect(
-    found.map((v) => `${what}: ${v.id} (${v.help}) at ${v.nodes.map((n) => n.target).join('; ')}`),
-  ).toEqual([]);
+  return violations.map(
+    (v) => `${what}: ${v.id} (${v.help}) at ${v.nodes.map((n) => n.target).join('; ')}`,
+  );
 }
 
 /**
