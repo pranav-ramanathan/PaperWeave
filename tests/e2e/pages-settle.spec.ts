@@ -257,6 +257,8 @@ async function openPaper(page: Page, name: string) {
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
 }
 
+// The settle times of all this file's tests, summed up once after the last: one worker, in order.
+test.describe.configure({ mode: 'default' });
 const settleMs: number[] = [];
 test.afterAll(() => {
   if (!settleMs.length) return;
