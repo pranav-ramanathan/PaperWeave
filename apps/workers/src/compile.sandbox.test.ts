@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { gunzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import {
+  LATEXMK_RULES,
   encodeFile,
   findRoot,
   footnoteBody,
@@ -29,7 +30,7 @@ import { afterAll, expect, test } from 'vitest';
 import { fixtures, replica, textblocks, visualOp } from '../../../packages/bridge/src/harness.ts';
 import { describeImport } from '@paperweave/server';
 import { FIXTURES, fixtureFiles, rng } from '../../../packages/latex/src/testutil.ts';
-import { compile, sandbox } from './compile.ts';
+import { LATEXMK_HIRES, compile, sandbox } from './compile.ts';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'paperweave-test-'));
 const pages = (pdf: string) =>
@@ -525,6 +526,52 @@ test('a project latexmkrc is never run', async () => {
   writeFileSync(join(project, '.latexmkrc'), 'die "rc was read";\n');
   const r = await compile(project, 'main.tex', tmp());
   expect(r.ok).toBe(true);
+});
+
+test('a file rewritten in the same second, to the same size, is still seen as changed', async () => {
+  // The paper writes 0 to its .aux on the first run and 1 on every run after, and prints what it
+  // read: a build that stops once the .aux is the same as the run before prints [1], after three
+  // runs. After each TeX run, a hook (this test's own) sets the .aux's time to the same second,
+  // a tenth of a second later each run, as two fast runs in a row would leave it. latexmk's own
+  // whole-second times then see the same time and size after the second run and stop there,
+  // printing [0], the run before's value; LATEXMK_HIRES sees the later time and runs again.
+  const tex = String.raw`\documentclass{article}
+\providecommand*\pwseen{}
+\begin{document}
+\makeatletter
+\ifx\pwseen\@empty\def\pwnext{0}\else\def\pwnext{1}\fi
+\immediate\write\@auxout{\string\gdef\string\pwseen{\pwnext}}
+\makeatother
+Seen: [\pwseen].
+\end{document}
+`;
+  const SAME_SECOND = String.raw`our $pw_n=0;sub pw_same{$pw_n++;my $t=1000000000+$pw_n/10;Time::HiRes::utime($t,$t,qq($aux_dir1$root_filename.aux));}add_hook(q(after_xlatex),q(pw_same));`;
+  const build = async (hires: boolean) => {
+    const work = tmp();
+    try {
+      writeFileSync(join(work, 'main.tex'), tex);
+      const run = await sandbox(work, [
+        ...['latexmk', '-norc', '-cd', '-pdf', '-no-shell-escape', '-interaction=nonstopmode'],
+        ...['-e', LATEXMK_RULES, ...(hires ? ['-e', LATEXMK_HIRES] : []), '-e', SAME_SECOND],
+        './main.tex',
+      ]);
+      expect(run.code).toBe(0);
+      const passes = run.output.match(/^Latexmk: applying rule 'pdflatex'/gm)?.length;
+      const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+      const task = getDocument({ data: new Uint8Array(readFileSync(join(work, 'main.pdf'))) });
+      const doc = await task.promise;
+      const text = (await (await doc.getPage(1)).getTextContent()).items
+        .map((item) => ('str' in item ? item.str : ''))
+        .join('');
+      await task.destroy();
+      return { passes, seen: /Seen: \[(\d*)\]/.exec(text)?.[1] };
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  };
+  // What latexmk does on its own: the third run is missed, and the PDF is a run behind.
+  expect(await build(false)).toEqual({ passes: 2, seen: '0' });
+  expect(await build(true)).toEqual({ passes: 3, seen: '1' });
 });
 
 test('the sandbox has no network, a read-only root and no way to gain privileges', async () => {

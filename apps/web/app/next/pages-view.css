@@ -67,7 +67,8 @@
   caret-color: #111;
   text-align: left;
   font:
-    400 var(--pg-size) / var(--pg-line) var(--pages-font-body, var(--pw-font-serif)),
+    var(--pg-body-style, normal) var(--pg-body-weight, 400) var(--pg-size) / var(--pg-line)
+      var(--pages-font-body, var(--pw-font-serif)),
     serif;
   font-kerning: normal;
   font-variant-ligatures: normal;
@@ -107,27 +108,46 @@
   text-indent: 0;
 }
 .pg-galley :is(h2, h3, h4, h5, h6) {
+  /* Face, size and line come from the look (styles.ts). Its capitals, small capitals and
+     alignment are also written (--pg-hN-transform, -variant, -align) but not applied here: the
+     lines are measured from the canvas in the face above, which knows none of them, so applying
+     them would move the line ends. They go on with the measuring of them (P20 draws the title). */
   margin: 0;
   font-weight: 700;
   white-space: pre-wrap;
 }
 .pg-galley h2 {
+  font-family: var(--pg-h2-font, inherit);
+  font-weight: var(--pg-h2-weight, 700);
+  font-style: var(--pg-h2-style, normal);
   font-size: var(--pg-h2-size);
   line-height: var(--pg-h2-line);
 }
 .pg-galley h3 {
+  font-family: var(--pg-h3-font, inherit);
+  font-weight: var(--pg-h3-weight, 700);
+  font-style: var(--pg-h3-style, normal);
   font-size: var(--pg-h3-size);
   line-height: var(--pg-h3-line);
 }
 .pg-galley h4 {
+  font-family: var(--pg-h4-font, inherit);
+  font-weight: var(--pg-h4-weight, 700);
+  font-style: var(--pg-h4-style, normal);
   font-size: var(--pg-h4-size);
   line-height: var(--pg-h4-line);
 }
 .pg-galley h5 {
+  font-family: var(--pg-h5-font, inherit);
+  font-weight: var(--pg-h5-weight, 700);
+  font-style: var(--pg-h5-style, normal);
   font-size: var(--pg-h5-size);
   line-height: var(--pg-h5-line);
 }
 .pg-galley h6 {
+  font-family: var(--pg-h6-font, inherit);
+  font-weight: var(--pg-h6-weight, 700);
+  font-style: var(--pg-h6-style, normal);
   font-size: var(--pg-h6-size);
   line-height: var(--pg-h6-line);
 }
@@ -198,4 +218,19 @@
 }
 .pg-x .c1 {
   margin-left: var(--pg-c1);
+}
+
+/* D7: the look is poor (a class new to PaperWeave, bitmap fonts, stand-in faces): said once, above
+   the sheets, in the app's own type. */
+.pages-note {
+  margin: 0 auto 12px;
+  width: fit-content;
+  max-width: 92%;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font:
+    400 13px / 1.4 var(--pw-font-sans, system-ui),
+    sans-serif;
+  color: var(--ink-soft, #555);
+  background: var(--panel, rgb(0 0 0 / 6%));
 }
