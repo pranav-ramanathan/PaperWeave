@@ -287,7 +287,7 @@ ${R} .pg-galley .pg-b,${R} .pg-galley .pg-b.pg-x{left:auto!important;top:auto!im
 ${R} .pg-galley .pg-b:not(li){margin-bottom:.7em}
 ${R} .pg-galley :is(h2,h3,h4,h5,h6).pg-b{margin-top:1em}
 ${R} .pg-l{white-space:pre-wrap;word-spacing:normal!important;margin-left:0!important}
-${R} .pg-galley .pg-b,${R} .pg-galley li{margin-top:0!important;white-space:pre-wrap!important}
+${R} .pg-galley .pg-b,${R} .pg-galley li{margin-top:0!important}
 ${R} .pg-galley .pw-atom{white-space:pre-wrap}
 `;
 

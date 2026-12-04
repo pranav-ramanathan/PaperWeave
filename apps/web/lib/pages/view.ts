@@ -616,13 +616,13 @@ function decorate(
   const { shift } = laid.settled;
   const left = p.shown && shift ? `;left:${target(p.slice, f).x + shift}px` : '';
   // Every line of it ends in a jump (slices.ts): a line wider on the page than TeX's (a citation
-  // drawn as its source) runs on past the column rather than wrap onto the next line's row.
+  // drawn as its source) runs on past the column rather than wrap onto the next line's row
+  // (`pg-set`, pages-view.css).
   const whole = p.jumps?.every((j, row) => row === 0 || j !== undefined);
-  const wrap = whole ? ';white-space:pre' : '';
   const out = [
     Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
-      class: `pg-b s${p.slice}${split ? ' pg-x' : ''}${laid.flush ? ' pg-ni' : ''}${moved ? ' pg-settled' : ''}`,
-      style: where + left + wrap,
+      class: `pg-b s${p.slice}${split ? ' pg-x' : ''}${laid.flush ? ' pg-ni' : ''}${moved ? ' pg-settled' : ''}${whole ? ' pg-set' : ''}`,
+      style: where + left,
       // On TeX's lines from a build (settle.ts).
       ...(pinned ? { 'data-pinned': '' } : {}),
     }),
