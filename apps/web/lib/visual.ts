@@ -459,6 +459,24 @@ export function createVisual(opts: {
       ? src
       : `${src}\nNumbered as in the PDF${n.stale ? ', which is behind the text' : ''}.`;
   };
+  // Formulas are drawn while the editor can be seen. Hidden (behind Pages, or behind the source),
+  // one is drawn once the editor is shown: drawing every formula of a long paper in KaTeX was a
+  // good part of the task the file's text arrives in, for an editor nobody looks at.
+  const unseen = new Set<() => void>();
+  const hidden = () => opts.element.hidden;
+  const onShown = new MutationObserver(() => {
+    if (hidden() || !unseen.size) return;
+    const draws = [...unseen];
+    unseen.clear();
+    for (const draw of draws) draw();
+  });
+  onShown.observe(opts.element, { attributes: true, attributeFilter: ['hidden'] });
+  /** Draw now, or once the editor is shown; the cleanup forgets a draw not made yet. */
+  const whenSeen = (draw: () => void) => {
+    if (hidden()) unseen.add(draw);
+    else draw();
+    return () => void unseen.delete(draw);
+  };
   const math = (display: boolean) => (node: PMNode, getPos: () => number | undefined) => {
     const src: string = node.attrs.src;
     const dom = el(display ? 'div' : 'span', `pw-atom pw-math${display ? ' pw-block' : ''}`);
@@ -495,10 +513,17 @@ export function createVisual(opts: {
       else if (labelled) age(dom, src);
       else dom.title = src;
     };
-    draw();
+    const unsee = whenSeen(draw);
     // A double click opens the formula's LaTeX for editing. So does Enter, when it is selected.
     if (opts.editMath && opts.editable) dom.ondblclick = () => openMath(getPos() ?? 0, src);
-    return { dom, destroy: labelled ? onNumbers(draw) : undefined };
+    const off = labelled ? onNumbers(() => whenSeen(draw)) : null;
+    return {
+      dom,
+      destroy: () => {
+        unsee();
+        off?.();
+      },
+    };
   };
   /** A double click opens an inline atom for editing. So does Enter, when it is selected. */
   const opensAtom = (dom: HTMLElement, node: PMNode, getPos: () => number | undefined) => {
@@ -2070,6 +2095,8 @@ export function createVisual(opts: {
       editor.view.dispatch(editor.state.tr.scrollIntoView());
     },
     destroy() {
+      onShown.disconnect();
+      unseen.clear();
       closeSlash();
       editor.view.dom.removeEventListener('contextmenu', onMenu);
       editor.view.dom.removeEventListener('focus', onFocus);
