@@ -1,0 +1,281 @@
+// Pages, citations and references (P26): what each shows (the build's print, else the key, muted),
+// which command text may replace one, and how the feed asks each build what it printed.
+import type { LineMap } from '@paperweave/latex';
+import { describe, expect, test, vi } from 'vitest';
+import type { Bibliography } from '../bibliography';
+import type { Numbers } from '../numbers';
+import { citeKeys, citeShown } from './nodes/cite';
+import { oneCommand } from './nodes/command';
+import { refKeys, refShown } from './nodes/ref';
+import { type FeedDeps, GIVE_UP_MS, printedFeed, RETRY_MS } from './printedfeed';
+
+// What a build printed is read in printed.ts, tested there; the feed is tested on what it does
+// with the answers: which builds it asks about, when it says it has them, and what it keeps.
+const answers: Map<string, string>[] = [];
+vi.mock('./printed', () => ({
+  pagesNeeded: () => new Set([1]),
+  printedAtoms: () => answers.shift() ?? new Map(),
+}));
+import type { Heard } from './settle';
+import type { Build } from '@paperweave/server';
+
+const NONE: Bibliography = { entries: {}, known: false };
+const BIB: Bibliography = { entries: { knuth84: 'Knuth 1984. The TeXbook' }, known: true };
+const NO_NUMBERS: Numbers = { labels: {}, known: false, stale: false };
+const NUMBERS: Numbers = {
+  labels: { 'sec:a': { number: '2', page: '3' }, 'eq:1': { number: '1', page: '2' } },
+  known: true,
+  stale: false,
+};
+
+describe('citations', () => {
+  test('the keys are those of the last brace group', () => {
+    expect(citeKeys('\\cite{a, b}')).toEqual(['a', 'b']);
+    expect(citeKeys('\\citep[see][p.~3]{knuth84}')).toEqual(['knuth84']);
+    expect(citeKeys('\\cite')).toEqual([]);
+  });
+
+  test('before a build, the key; after one, what it printed', () => {
+    expect(citeShown('\\cite{a,b}', new Map(), NONE)).toEqual({
+      text: 'a, b',
+      how: 'key',
+      says: 'a, b',
+    });
+    const printed = new Map([['\\cite{a,b}', '[1, 2]']]);
+    expect(citeShown('\\cite{a,b}', printed, NONE).text).toBe('[1, 2]');
+    expect(citeShown('\\cite{a,b}', printed, NONE).how).toBe('build');
+  });
+
+  test('a key the bibliography does not have is "[?]", as TeX prints it', () => {
+    expect(citeShown('\\cite{nobody}', new Map(), BIB)).toMatchObject({
+      text: '[?]',
+      how: 'unknown',
+    });
+    // One that is there, or only some of them: the keys stand in.
+    expect(citeShown('\\cite{knuth84}', new Map(), BIB).how).toBe('key');
+    expect(citeShown('\\cite{knuth84,nobody}', new Map(), BIB).how).toBe('key');
+  });
+
+  test('\\nocite prints nothing', () => {
+    expect(citeShown('\\nocite{a}', new Map(), NONE)).toMatchObject({ text: '', how: 'quiet' });
+  });
+});
+
+describe('references', () => {
+  test('the keys, a range naming two', () => {
+    expect(refKeys('\\ref{a}')).toEqual(['a']);
+    expect(refKeys('\\cref{a,b}')).toEqual(['a', 'b']);
+    expect(refKeys('\\crefrange{a}{b}')).toEqual(['a', 'b']);
+    expect(refKeys('\\ref*{a}')).toEqual(['a']);
+  });
+
+  test('before a build, the key', () => {
+    expect(refShown('\\ref{sec:a}', new Map(), NO_NUMBERS)).toMatchObject({
+      text: 'sec:a',
+      how: 'key',
+    });
+  });
+
+  test("the build's print wins; else the .aux's number, or ?? as TeX prints it", () => {
+    expect(
+      refShown('\\autoref{sec:a}', new Map([['\\autoref{sec:a}', 'Section 2']]), NUMBERS),
+    ).toMatchObject({
+      text: 'Section 2',
+      how: 'build',
+    });
+    expect(refShown('\\ref{sec:a}', new Map(), NUMBERS).text).toBe('2');
+    expect(refShown('\\eqref{eq:1}', new Map(), NUMBERS).text).toBe('(1)');
+    expect(refShown('\\pageref{sec:a}', new Map(), NUMBERS).text).toBe('3');
+    expect(refShown('\\ref{gone}', new Map(), NUMBERS)).toMatchObject({
+      text: '??',
+      how: 'unknown',
+    });
+    expect(refShown('\\eqref{gone}', new Map(), NUMBERS).text).toBe('(??)');
+    // A command whose print is not the .aux's own words is not guessed.
+    expect(refShown('\\autoref{sec:a}', new Map(), NUMBERS)).toMatchObject({
+      text: 'sec:a',
+      how: 'key',
+    });
+  });
+});
+
+describe('the command that replaces one', () => {
+  test('one citation or reference by itself, nothing else', () => {
+    expect(oneCommand('\\cite{a}')).toBe(true);
+    expect(oneCommand('\\citep[see][p.~3]{a,b}')).toBe(true);
+    expect(oneCommand('\\ref{x}')).toBe(true);
+    expect(oneCommand('\\autoref{x}')).toBe(true);
+    expect(oneCommand('\\cite{a} and more')).toBe(false);
+    expect(oneCommand('\\cite{a}\\cite{b}')).toBe(false);
+    expect(oneCommand('\\cite{a')).toBe(false);
+    expect(oneCommand(' \\cite{a}')).toBe(false);
+    expect(oneCommand('')).toBe(false);
+    expect(oneCommand('words')).toBe(false);
+    expect(oneCommand('$x$')).toBe(false);
+    expect(oneCommand('\\cite{a}\n\n\\cite{b}')).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------- The feed, under every order
+const build = (id: string, over: Partial<Build> = {}) =>
+  ({ id, status: 'succeeded', hasPdf: true, stale: false, ...over }) as Build;
+const heard = (id: string | null): Heard => ({
+  url: '/projects/p/builds',
+  latest: id ? build(id) : null,
+  lastGood: id ? build(id) : null,
+});
+// A map with one exact block: the feed only reads it through printed.ts, tested there.
+const MAP = { v: 1, revision: 'r', blocks: [], pages: [] } as unknown as LineMap;
+
+function rig(over: Partial<FeedDeps> = {}) {
+  const asked: string[] = [];
+  const told: string[] = [];
+  const differed: boolean[] = [];
+  const tasks: { fn: () => void; ms: number }[] = [];
+  let tell: (h: Heard | null) => void = () => {};
+  let clock = 0;
+  const deps: FeedDeps = {
+    fetch: async (url) => {
+      asked.push(url);
+      return { status: 200, json: async () => MAP };
+    },
+    pages: async () => [],
+    later: (fn, ms) => {
+      const t = { fn, ms };
+      tasks.push(t);
+      return () => void tasks.splice(tasks.indexOf(t), 1);
+    },
+    now: () => clock,
+    ...over,
+  };
+  const feed = printedFeed(
+    {
+      here: () => [],
+      file: () => 'main.tex',
+      told: (b, differs) => {
+        told.push(b);
+        differed.push(differs);
+      },
+      builds: (t) => {
+        tell = t;
+        return () => {};
+      },
+    },
+    deps,
+  );
+  return {
+    feed,
+    asked,
+    told,
+    differed,
+    tasks,
+    hear: (h: Heard | null) => tell(h),
+    tick: (ms: number) => void (clock += ms),
+  };
+}
+const settled = () => new Promise((r) => setTimeout(r, 0));
+
+describe('the feed', () => {
+  test('what builds printed is kept, a later build over an earlier one; it says when that changed', async () => {
+    const r = rig();
+    answers.push(new Map([['\\cite{k}', '[1]']]));
+    r.hear(heard('b1'));
+    await settled();
+    answers.push(new Map([['\\cite{k}', '[1]']]));
+    r.hear(heard('b2'));
+    await settled();
+    answers.push(new Map([['\\ref{a}', '2']]));
+    r.hear(heard('b3'));
+    await settled();
+    answers.push(new Map([['\\cite{k}', '[3]']]));
+    r.hear(heard('b4'));
+    await settled();
+    // The first build said something new; the second said the same; the third added a command and
+    // kept the first's; the fourth changed what the first one printed.
+    expect(r.differed).toEqual([true, false, true, true]);
+    expect([...r.feed.get()]).toEqual([
+      ['\\cite{k}', '[3]'],
+      ['\\ref{a}', '2'],
+    ]);
+  });
+
+  test('asks a build with a PDF once, and says when it has what it printed', async () => {
+    const r = rig();
+    r.hear(heard('b1'));
+    r.hear(heard('b1'));
+    await settled();
+    expect(r.asked).toEqual(['/projects/p/builds/b1/lines']);
+    expect(r.told).toEqual(['b1']);
+    r.hear(heard('b1'));
+    await settled();
+    expect(r.asked).toHaveLength(1);
+    r.hear(heard('b2'));
+    await settled();
+    expect(r.told).toEqual(['b1', 'b2']);
+  });
+
+  test('a build with no PDF, or a failed one, is not asked about', async () => {
+    const r = rig();
+    r.hear({
+      url: '/projects/p/builds',
+      latest: build('b3', { status: 'failed' }),
+      lastGood: null,
+    });
+    r.hear({
+      url: '/projects/p/builds',
+      latest: build('b4'),
+      lastGood: build('b4', { hasPdf: false }),
+    });
+    r.hear(null);
+    await settled();
+    expect(r.asked).toEqual([]);
+  });
+
+  test('a map not made yet (202) is asked for again, and given up on after a minute', async () => {
+    let status = 202;
+    const r = rig({
+      fetch: async (url) => {
+        r.asked.push(url);
+        return { status, json: async () => MAP };
+      },
+    });
+    r.hear(heard('b1'));
+    await settled();
+    expect(r.tasks.map((t) => t.ms)).toEqual([RETRY_MS]);
+    r.tasks.shift()!.fn();
+    await settled();
+    expect(r.asked).toHaveLength(2);
+    expect(r.told).toEqual([]);
+    status = 200;
+    r.tasks.shift()!.fn();
+    await settled();
+    expect(r.told).toEqual(['b1']);
+
+    // Never made: after a minute the keys stand in, and the page is told so.
+    status = 202;
+    r.hear(heard('b2'));
+    await settled();
+    r.tick(GIVE_UP_MS + 1);
+    r.tasks.shift()!.fn();
+    await settled();
+    expect(r.told).toEqual(['b1', 'b2']);
+  });
+
+  test('what goes wrong in reading a build leaves the page as it is, and says so', async () => {
+    const r = rig({
+      fetch: async () => ({ status: 200, json: async () => Promise.reject(new Error('x')) }),
+    });
+    r.hear(heard('b1'));
+    await settled();
+    expect(r.told).toEqual(['b1']);
+    expect(r.feed.get().size).toBe(0);
+  });
+
+  test('stopped, it says nothing more', async () => {
+    const r = rig();
+    r.hear(heard('b1'));
+    r.feed.stop();
+    await settled();
+    expect(r.told).toEqual([]);
+  });
+});

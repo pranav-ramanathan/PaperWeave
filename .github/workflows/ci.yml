@@ -151,15 +151,17 @@ jobs:
           echo "sandbox-part: ${{ needs.sandbox-part.result }}"
           test "${{ needs.sandbox-part.result }}" = success
 
-  # The browser tests, in three shards that run side
-  # by side, each with its own containers.
-  browser:
+  # The browser tests, in six shards that run side by side, each with its own containers and
+  # servers. (Six since there are runners to spare: every shard pays about two and a half minutes
+  # to set up, and the tests are shared out over more of them. The required checks `browser (1)`
+  # to `(3)` report all six, below.)
+  browser-part:
     runs-on: ubuntu-latest
     strategy:
       # A failure in one shard does not hide the other's result.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     # Took about 35 minutes with the browser tests one at a time (27.5 of them measured on a
     # fast machine, 15.6 with two at a time, 11.5 with three). Two workers per shard run now: with
     # three, the one build worker's queue made a test wait too long for a build.
@@ -172,11 +174,12 @@ jobs:
     # mail-down.spec.ts pauses the mail container, so its project depends on the e2e project and
     # runs after it. Sharding with that dependency kept the whole chain in one group: shard 1 ran
     # all 265 tests and the others ran none (it took about 18 minutes either way). So each shard
-    # runs its share of the e2e project, and the last one then runs mail-down alone (--no-deps),
-    # after its own share and against its own mail container.
+    # runs its share of the e2e project, and shard 3 then runs mail-down alone (--no-deps), after
+    # its own share and against its own mail container.
     # Each shard loads the TeX image (.github/actions/tex-image) and starts its own containers.
-    # E2E_SHARD_ALSO is how long each shard spends in its steps after the first (pdf-edit, VERSIONS=0,
-    # mail-down), so that the shards end together.
+    # E2E_SHARD_ALSO is how long each shard spends in its steps after the first: pdf-edit on shard
+    # 1, VERSIONS=0 on 2, mail-down on 3, nothing on 4 to 6. The shards with a step after are
+    # given that much less to run first, so that all six end together.
     # 45 leaves room for a slow runner.
     timeout-minutes: 45
     steps:
@@ -208,12 +211,15 @@ jobs:
       - if: steps.changes.outputs.e2e != 'none'
         run: pnpm e2e --project=e2e --pass-with-no-tests ${{ steps.changes.outputs.e2e != 'all' && steps.changes.outputs.e2e || '' }}
         env:
-          E2E_SHARD: ${{ matrix.shard }}/3
-          E2E_SHARD_ALSO: 45,25,25
-          E2E_WORKERS: 2
+          E2E_SHARD: ${{ matrix.shard }}/6
+          E2E_SHARD_ALSO: 45,25,25,0,0,0
+          # Two build workers (playwright.config.ts), so that three tests at a time do not wait
+          # on one queue of builds.
+          E2E_BUILD_WORKERS: 2
+          E2E_WORKERS: 4
       # Editing in the PDF is off in the run above: with it on, the build worker makes an edit map
       # (a second, marked build) after every build, and other tests' builds wait behind it. Its
-      # spec runs here, against servers started with it on. Shard 1 only: it has no other step.
+      # spec runs here, against servers started with it on. Shard 1 only.
       - if: (steps.changes.outputs.e2e != 'none') && (steps.changes.outputs.e2e == 'all' && matrix.shard == 1)
         run: pnpm e2e --project=e2e tests/e2e/pdf-edit.spec.ts
         env:
@@ -223,8 +229,8 @@ jobs:
         run: pnpm e2e --project=mail-down --no-deps
       # Versions are on by default (T45), and the suite above runs that way. These three specs
       # also have tests for a server with VERSIONS=0 (that nothing of versions shows), which only
-      # run against such a server. Shard 2 only: it is the lightest, and the three take about a
-      # minute. (Until T52 the browser-classic job ran the whole suite with VERSIONS=0.)
+      # run against such a server. Shard 2 only (E2E_SHARD_ALSO gives it less to run first), and
+      # the three take about a minute. (Until T52 the browser-classic job ran the whole suite with VERSIONS=0.)
       - if: (steps.changes.outputs.e2e != 'none') && (steps.changes.outputs.e2e == 'all' && matrix.shard == 2)
         run: pnpm e2e --project=e2e tests/e2e/versions.spec.ts tests/e2e/merge.spec.ts tests/e2e/history-versions.spec.ts
         env:
@@ -238,6 +244,56 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The names branch protection requires for the browser tests: `browser (1)`, `(2)` and `(3)`,
+  # from when there were three shards. The tests now run in six (browser-part), and `browser (n)`
+  # reports parts 2n-1 and 2n: it reads this run's jobs and fails unless both of them succeeded, so
+  # one part's failure turns one check red, not three. (`needs` gives only one result for the whole
+  # matrix; a part skipped, cancelled or missing fails the check too.)
+  browser-1:
+    name: browser (1)
+    needs: [browser-part]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "browser-part (1)" or .name == "browser-part (2)") | "\(.name): \(.conclusion)"' > parts.txt
+          cat parts.txt
+          test "$(wc -l < parts.txt)" -eq 2 && ! grep -qv ': success$' parts.txt
+
+  browser-2:
+    name: browser (2)
+    needs: [browser-part]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "browser-part (3)" or .name == "browser-part (4)") | "\(.name): \(.conclusion)"' > parts.txt
+          cat parts.txt
+          test "$(wc -l < parts.txt)" -eq 2 && ! grep -qv ': success$' parts.txt
+
+  browser-3:
+    name: browser (3)
+    needs: [browser-part]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "browser-part (5)" or .name == "browser-part (6)") | "\(.name): \(.conclusion)"' > parts.txt
+          cat parts.txt
+          test "$(wc -l < parts.txt)" -eq 2 && ! grep -qv ': success$' parts.txt
 
   # The new look in dark: every person starts with the cookie `pw_theme=dark` (E2E_THEME,
   # tests/e2e/helpers.ts), so that `audit` (axe: contrast above all) runs on each of them in dark.
@@ -395,11 +451,11 @@ jobs:
   # cancelled job would otherwise leave this one skipped, which counts as passing) and fails
   # unless all of them succeeded. `slow` succeeds when it had nothing to run.
   sandbox-and-browser:
-    needs: [sandbox, browser, slow]
+    needs: [sandbox, browser-part, slow]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - run: |
-          echo "sandbox: ${{ needs.sandbox.result }}, browser: ${{ needs.browser.result }}, slow: ${{ needs.slow.result }}"
-          test "${{ needs.sandbox.result }}" = success && test "${{ needs.browser.result }}" = success && test "${{ needs.slow.result }}" = success
+          echo "sandbox: ${{ needs.sandbox.result }}, browser-part: ${{ needs.browser-part.result }}, slow: ${{ needs.slow.result }}"
+          test "${{ needs.sandbox.result }}" = success && test "${{ needs.browser-part.result }}" = success && test "${{ needs.slow.result }}" = success

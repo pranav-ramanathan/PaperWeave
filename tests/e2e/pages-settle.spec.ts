@@ -49,12 +49,19 @@ function prose(seed: number, words: number) {
   return `${out.join(' ')}.`;
 }
 
-/** A one-file `article` paper of about three pages: paragraph 3 ends "Quince.", 8 "Plum." */
+/**
+ * A one-file `article` paper of about three pages: paragraph 3 ends "Quince.", 8 "Plum." Its
+ * seeds are chosen so that first fit, in the paper's own face (Latin Modern, at 11pt), gives the
+ * paragraphs above "Plum." four lines more than TeX's ends do (TeX's own build, counted from its
+ * PDF): settling moves the lines above the caret. With the seeds before (from 11), the two gave
+ * the same number of lines in each of those paragraphs, and only a page drawn in a stand-in face
+ * moved them.
+ */
 function article() {
   const parts = ['\\documentclass[11pt]{article}', '\\begin{document}', ''];
   for (let i = 0; i < 11; i++) {
     if (i % 4 === 0) parts.push(`\\section{Part ${i / 4 + 1}}`, '');
-    let text = prose(i + 11, 75 + (i % 5) * 9);
+    let text = prose(i + 14, 75 + (i % 5) * 9);
     if (i === 3) text = text.replace(/\.$/, ' and ends with Quince.');
     if (i === 8) text = text.replace(/\.$/, ' and ends with Plum.');
     parts.push(text, '');
