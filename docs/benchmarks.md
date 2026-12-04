@@ -74,13 +74,13 @@ removes `test.fixme`. A ceiling is the table's, and the test fails above it.
 
 | What | Target | Ceiling | Took | Where |
 | --- | --- | --- | --- | --- |
-| Key press to painted character, mid-paper (p95; no long task over 50 ms) | 16 ms | 50 ms | not built (P17) | `pages.perf.spec.ts`, fixme |
-| Edit on page 3 adding a line: window correct | same frame | 50 ms | not built (P17) | `pages.perf.spec.ts`, fixme |
-| ... the other 27 pages correct | 150 ms | 500 ms | not built (P16) | `pages.perf.spec.ts`, fixme |
-| First page readable, warm | 400 ms | 2 s | not built (P17) | `pages.perf.spec.ts`, fixme |
-| First page readable, cold | 1.2 s | 4 s | not built (P17) | `pages.perf.spec.ts`, fixme |
-| Scrolling through 30 pages: slowest frame | 32 ms | 100 ms | not built (P17) | `pages.perf.spec.ts`, fixme |
-| Memory: JS heap / DOM nodes / canvases and bitmaps | 150 MB / 25,000 / 60 MB | 300 MB / 50,000 / 150 MB | not built (P17, P28) | `pages.perf.spec.ts`, fixme |
+| Key press to painted character, mid-paper (p95; no long task over 50 ms) | 16 ms | 50 ms | local, load 9: p95 80 ms, long task 122 ms (over; CI to judge) | `pages.perf.spec.ts` |
+| Edit on page 3 adding a line: window correct | same frame | 50 ms | local, load 10: 142 ms (over; CI to judge) | `pages.perf.spec.ts` |
+| ... the other 27 pages correct | 150 ms | 500 ms | local, load 14: 1049 ms (over; CI to judge) | `pages.perf.spec.ts` |
+| First page readable, warm | 400 ms | 2 s | local, load 11: 1824 ms | `pages.perf.spec.ts` |
+| First page readable, cold | 1.2 s | 4 s | local, load 11: 1418 ms | `pages.perf.spec.ts` |
+| Scrolling through 30 pages: slowest frame | 32 ms | 100 ms | local, load 10: 550 ms, 433 ms at load 1 (over) | `pages.perf.spec.ts` |
+| Memory: JS heap / DOM nodes / canvases and bitmaps | 150 MB / 25,000 / 60 MB | 300 MB / 50,000 / 150 MB | local: 60 MB / 13,079 / 0 MB | `pages.perf.spec.ts` |
 | Build finished to page settled | 400 ms | 2 s | not built (P21) | `pages.perf.spec.ts`, fixme |
 | Another person's keystroke to my page | 250 ms | 250 ms | not built (P17) | `pages.perf.spec.ts`, fixme (today: `spike.spec.ts`) |
 | Break one 120-word paragraph (`tex` policy) | 1 ms median | 5 ms | not built (P14) | `packages/layout/src/breaker.bench.test.ts`, P14's |
