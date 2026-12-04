@@ -2,6 +2,7 @@
 // and as a kind, for the new look to draw (a sign and a colour). No React here, so that every
 // case can be tested with a made-up answer and a made-up time.
 import type { Builds } from './autobuild';
+import { pdfState } from './pdfstate';
 
 /** A build takes a minute at most once it starts. Waiting twice that, it has not started. */
 export const STUCK_AFTER_MS = 120_000;
@@ -14,8 +15,16 @@ export function buildStatus(
   paused: string,
   /** The box "Compile automatically". */
   auto: boolean,
+  /**
+   * The text changed here since the latest poll could have seen it (lib/pdfstate.ts): the PDF is
+   * behind it, as Pages says, before the server can say so.
+   */
+  edited = false,
 ) {
   const latest = builds?.latest ?? null;
+  // The same answer Pages and the PDF overlay give (lib/pdfstate.ts).
+  const pdf = pdfState(builds, edited);
+  const behind = pdf === 'ahead';
   const building = latest?.status === 'queued';
   // A build that has waited this long is not being built: the worker that builds is busy with
   // a long queue, or is not running. "Compiling" for ever would say nothing was wrong.
@@ -32,14 +41,14 @@ export function buildStatus(
           ? latest.timedOut
             ? 'The latest build ran out of time.'
             : 'The latest build failed.'
-          : latest.stale
+          : behind
             ? 'The PDF is behind the text.'
             : 'The PDF is up to date.';
   const kind =
     builds && !building && latest
       ? latest.status === 'failed'
         ? 'failed'
-        : latest.stale
+        : behind
           ? 'behind'
           : 'ok'
       : stuck
@@ -48,5 +57,5 @@ export function buildStatus(
   // In the status itself, so it is read out, and in words, not only a colour.
   const state =
     paused && !building && auto ? `${status} Automatic compiling is paused: ${paused}` : status;
-  return { building, stuck, state, kind } as const;
+  return { building, stuck, state, kind, pdf } as const;
 }

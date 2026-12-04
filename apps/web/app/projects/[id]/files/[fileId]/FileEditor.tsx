@@ -84,6 +84,7 @@ import { type Held, type HeldEdits, heldEdits, notSavedWords } from '../../../..
 import { PagesPdfButton } from '../../../../../components/pages-pdf';
 import { setTyping } from '../../../../../lib/typing';
 import { type Unsaved, unsavedFlag } from '../../../../../lib/unsaved';
+import { textChanged } from '../../../../../lib/pdfstate';
 import { createVisual, type Visual, VISUAL_SHORTCUTS } from '../../../../../lib/visual';
 import type { LanguageFinding, Proposal, RestoreNote, Thread } from '@paperweave/server';
 import { ReviewPanel } from '../../../../../components/review-card';
@@ -1666,6 +1667,13 @@ export default function FileEditor(props: {
       counting = setTimeout(publish, 400);
     };
     text.observe(schedule);
+    // A change of the text, anyone's, once the file has arrived (its arrival is not a change):
+    // the PDF is behind it until the server can say so (lib/pdfstate.ts, which Source's status
+    // and Pages' read alike). Not an edit refused: that changes nothing here.
+    const edited = () => {
+      if (arrived) textChanged();
+    };
+    text.observe(edited);
 
     /** Switch views, carrying the selection across. */
     const show = (next: Mode, from?: number, to?: number) => {
@@ -1991,6 +1999,7 @@ export default function FileEditor(props: {
     window.addEventListener('online', online);
     return () => {
       text.unobserve(schedule);
+      text.unobserve(edited);
       if (counting) clearTimeout(counting);
       publishOutline([]);
       publishWordCount(null);

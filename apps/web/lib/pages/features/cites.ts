@@ -24,6 +24,13 @@ export const cites: PagesFeature = {
     const { root, source, frame: f } = env;
     let feed: ReturnType<typeof printedFeed> | null = null;
     const printed = () => feed?.get() ?? new Map<string, string>();
+    /** The build whose printed text the atoms are drawn with. */
+    let printedBy: string | null = null;
+    const kinds = [
+      citeKind(printed, bibliography),
+      refKind(printed, numbers),
+      commandKind(() => feed?.runs() ?? new Map()),
+    ];
     const atoms = createAtoms(
       {
         root,
@@ -41,11 +48,7 @@ export const cites: PagesFeature = {
           env.relayout('rebreak');
         },
       },
-      [
-        citeKind(printed, bibliography),
-        refKind(printed, numbers),
-        commandKind(() => feed?.runs() ?? new Map()),
-      ],
+      kinds,
     );
 
     /** What an atom shows has changed: draw them again, and break the blocks that hold them. */
@@ -81,12 +84,31 @@ export const cites: PagesFeature = {
           here: () => textBlocks(env.bridge, view.state.doc),
           file: () => source.path ?? null,
           told(build, differs) {
+            printedBy = build;
             if (differs) changed();
             // After the redraw: a test, or a person, may look.
             queueMicrotask(() => queueMicrotask(() => void (root.dataset.printed = build)));
           },
         });
       },
+      // An atom drawn as its key or its LaTeX is not what the PDF printed there (G1-F7).
+      unlike(node) {
+        let said: string | null = null;
+        node.descendants((child) => {
+          if (said) return false;
+          const kind = kinds.find(
+            (k) => k.type === child.type.name && (!k.draws || k.draws(child)),
+          );
+          if (!kind) return true;
+          const { how } = kind.shown(child.attrs.src as string);
+          if (how === 'key' || how === 'unknown')
+            said = `a ${kind.noun} is shown by its key, not as the PDF prints it`;
+          else if (how === 'source') said = `a ${kind.noun} is shown as its LaTeX`;
+          return false;
+        });
+        return said;
+      },
+      caughtUp: (build) => printedBy === build,
       destroy() {
         feed?.stop();
         for (const off of offs) off();

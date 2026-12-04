@@ -1085,7 +1085,30 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       },
       slices: () => now().placement.slices,
       block: (b) => ({ start: now().blocks[b].start, node: now().blocks[b].node }),
+      placed(b) {
+        const l = now();
+        const laid = l.blocks[b];
+        return {
+          node: laid.node,
+          text: laid.kind === 'text',
+          pinned: laid.parts.length > 0 && laid.parts.every((part) => part.pinned),
+          fixed: l.placement.pag.places[b]?.fixed !== undefined,
+          changed: laid.settled.changed,
+          role: roleOf(parts, laid.node)?.kind,
+          rows: laid.rows,
+          lh: laid.lh,
+        };
+      },
+      rough: () => now().rough >= 0,
     },
+    unlike(node) {
+      for (const unlike of parts.unlike) {
+        const said = unlike(node);
+        if (said) return said;
+      }
+      return null;
+    },
+    caughtUp: (build) => parts.caughtUp.every((up) => up(build)),
     forget: (node) => void ctx.texts.delete(node),
     relayout: (why) => layAgain(why === 'rebreak' ? { rebreak: true } : { settle: true }),
   };
