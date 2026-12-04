@@ -28,10 +28,11 @@ const REST = 60;
 const tagOf = (level: number) => `h${Math.min(level + 1, 6)}`;
 
 /** The number as drawn: text in the heading's face, in a box of the width the breaker was told. */
-function widget(text: string, width: number, level: number): HTMLElement {
+function widget(text: string, from: string, width: number, level: number): HTMLElement {
   const el = document.createElement('span');
   el.className = 'pg-hnum';
   el.dataset.level = String(level);
+  el.dataset.from = from;
   el.contentEditable = 'false';
   el.textContent = text;
   const s = el.style;
@@ -67,7 +68,7 @@ export const headings: PagesFeature = {
     };
 
     // The number of each heading node of the document, as laid out.
-    const numberOf = new WeakMap<PMNode, string | null>();
+    const numberOf = new WeakMap<PMNode, HeadingNumber>();
     /** Give the document's headings their numbers; whether any heading's number changed. */
     const assign = (doc: PMNode): boolean => {
       if (!numbered) count();
@@ -85,8 +86,9 @@ export const headings: PagesFeature = {
         return false;
       let changed = false;
       nodes.forEach((node, i) => {
-        if ((numberOf.get(node) ?? null) !== list[i].number) changed = true;
-        numberOf.set(node, list[i].number);
+        const had = numberOf.get(node);
+        if (had?.number !== list[i].number || had?.from !== list[i].from) changed = true;
+        numberOf.set(node, list[i]);
       });
       return changed;
     };
@@ -133,15 +135,16 @@ export const headings: PagesFeature = {
           assign(state.doc);
           const out: Decoration[] = [];
           state.doc.forEach((node, pos) => {
-            const number = node.type.name === 'heading' ? numberOf.get(node) : null;
-            if (!number) return;
+            const had = node.type.name === 'heading' ? numberOf.get(node) : undefined;
+            if (!had?.number) return;
+            const { number, from } = had;
             const level = node.attrs.level as number;
             const width = widthOf(number, level);
             out.push(
-              Decoration.widget(pos + 1, () => widget(number, width, level), {
+              Decoration.widget(pos + 1, () => widget(number, from, width, level), {
                 side: -1,
                 ignoreSelection: true,
-                key: `pg-hnum|${number}|${width}|${level}`,
+                key: `pg-hnum|${number}|${from}|${width}|${level}`,
               }),
             );
           });
@@ -155,7 +158,7 @@ export const headings: PagesFeature = {
       layout: {
         begin: (doc) => void assign(doc),
         lead(node) {
-          const number = node.type.name === 'heading' ? numberOf.get(node) : null;
+          const number = node.type.name === 'heading' ? numberOf.get(node)?.number : null;
           return number ? widthOf(number, node.attrs.level) : 0;
         },
       },
