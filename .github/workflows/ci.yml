@@ -110,11 +110,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The new look in dark: every person starts with the cookie
-  # `pw_theme=dark` (E2E_THEME, tests/e2e/helpers.ts), so that `audit` (axe: contrast above all)
-  # runs on each of them in dark. A small job, not the whole suite: the specs below are the ones
-  # that open a page of the new look and audit it (the editor is not here: its dark theme is
-  # not built yet). Not a required check.
+  # The new look in dark: every person starts with the cookie `pw_theme=dark` (E2E_THEME,
+  # tests/e2e/helpers.ts), so that `audit` (axe: contrast above all) runs on each of them in dark.
+  # Only the tests that audit a page run here, tagged @a11y; the rest do not depend on the colours.
+  # theme.spec.ts chooses dark itself, and sweep.spec.ts checks every page in both colours, so
+  # neither is tagged. Not a required check.
   browser-dark:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -129,7 +129,7 @@ jobs:
       - run: docker build -t paperweave-tex infra/tex
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e --project=e2e tests/e2e/theme.spec.ts tests/e2e/a11y.spec.ts tests/e2e/projects.spec.ts tests/e2e/look.spec.ts tests/e2e/zoom.spec.ts tests/e2e/titles.spec.ts tests/e2e/history.spec.ts tests/e2e/charts.spec.ts tests/e2e/submit.spec.ts tests/e2e/revisions.spec.ts tests/e2e/paper-look.spec.ts tests/e2e/labels.spec.ts tests/e2e/data.spec.ts
+      - run: pnpm e2e --project=e2e --grep @a11y
         env:
           E2E_WORKERS: 2
           E2E_THEME: dark
