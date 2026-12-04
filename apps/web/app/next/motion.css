@@ -100,6 +100,21 @@ dialog.tool[open]::backdrop {
   animation: pw-halo var(--pw-base) var(--ease-pw) backwards;
 }
 
+/*
+ * Pages, settling (lib/pages/settle.ts, DESIGN 4.5): the lines of a paragraph whose line ends the
+ * build moved come in from faint ink over 120 ms, once, as they are drawn on TeX's ends. Only
+ * opacity: a line is an inline box (translate would not move it), and nothing may move the caret's
+ * line, which settling holds still. Under reduced motion they are drawn at once (below).
+ */
+@keyframes pw-settle {
+  from {
+    opacity: 0.35;
+  }
+}
+.pg-settled [data-line] {
+  animation: pw-settle var(--pw-fast) var(--ease-pw) backwards;
+}
+
 /* Reduced motion: no animation runs at all (the durations above are 0 too). */
 @media (prefers-reduced-motion: reduce) {
   *,

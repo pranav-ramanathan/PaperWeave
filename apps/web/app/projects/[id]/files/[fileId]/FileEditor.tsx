@@ -1318,7 +1318,8 @@ export default function FileEditor(props: {
     // Like the source view, shut until the file has arrived.
     visual?.editor.setEditable(false);
     live.current = { view, visual, undo };
-    if (visual) setPagesSource({ ytext: text, undo, prose: prose.current, say: setNote });
+    if (visual)
+      setPagesSource({ ytext: text, undo, prose: prose.current, say: setNote, path: props.path });
     visual?.editor.on('selectionUpdate', reportSelection);
     visual?.editor.on('focus', reportSelection);
     visual?.editor.on('blur', reportSelection);

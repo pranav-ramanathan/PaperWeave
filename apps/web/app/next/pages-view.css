@@ -199,3 +199,22 @@
 .pg-x .c1 {
   margin-left: var(--pg-c1);
 }
+
+/* The status line of settling (lib/pages/settle.ts): what the page is against the PDF, in words.
+   Above the sheets at their right; the chip of the PDF pane's status (pdf.css). */
+.pg-status {
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  min-height: 1.5rem;
+  margin: 0 1rem 0.75rem auto;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+.pg-status:empty {
+  visibility: hidden;
+}
