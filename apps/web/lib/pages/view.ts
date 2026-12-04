@@ -118,9 +118,9 @@ type Laid = {
   flush: boolean;
   /**
    * Where a build set it (DESIGN 4.2, "Vertical glue"; anchors.ts): its rows' places from the
-   * line map and how far right of the galley's place its lines are drawn, when every one of its
-   * text blocks is pinned; or whether it changed since. The paginator says whether the pages
-   * before it let it be where the build set it.
+   * line map and how far right of the galley's place its lines are drawn, when its text blocks
+   * are as the build saw them and the first is pinned; or whether it changed since. The paginator
+   * says whether the pages before it let it be where the build set it.
    */
   settled: Settled;
 };
