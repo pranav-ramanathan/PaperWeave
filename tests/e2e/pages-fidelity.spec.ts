@@ -259,14 +259,25 @@ async function pdfOf(page: Page, build: string, map: LineMap): Promise<Pdf> {
 
 // ------------------------------------------------------------------ The page's side
 
-/** Whether the page may hear that a build's line map is made. */
-const gates = new WeakMap<Page, { open: boolean }>();
+/**
+ * What the page hears of a build's line map: `held`, that it is not made yet (202); `rects`, the
+ * map with its blocks taken out, so that the hard blocks get their pictures (their rectangles come
+ * in the same answer) and no paragraph is pinned: the page as typed in, with everything else the
+ * build gives; `open`, the map as it is.
+ */
+type Gate = { mode: 'held' | 'rects' | 'open' };
+const gates = new WeakMap<Page, Gate>();
 async function gateLines(page: Page) {
-  const gate = { open: false };
+  const gate: Gate = { mode: 'held' };
   gates.set(page, gate);
-  await page.route('**/projects/*/builds/*/lines', (route) =>
-    gate.open ? route.fallback() : route.fulfill({ status: 202, json: { pending: true } }),
-  );
+  await page.route('**/projects/*/builds/*/lines', async (route) => {
+    if (gate.mode === 'open') return route.fallback();
+    if (gate.mode === 'held') return route.fulfill({ status: 202, json: { pending: true } });
+    const res = await route.fetch();
+    if (res.status() !== 200) return route.fulfill({ response: res });
+    const map = (await res.json()) as LineMap;
+    return route.fulfill({ response: res, json: { ...map, blocks: [] } });
+  });
 }
 
 /** Every text block as drawn: its lines' text, hyphen, sheet, baseline and left edge (points). */
@@ -438,18 +449,50 @@ async function still(page: Page) {
   });
 }
 
-/** Open the paper's file in Pages with a policy on, its line map held back. */
-async function openWith(page: Page, editor: string, policy: Policy) {
-  gates.get(page)!.open = false;
+/** The hard blocks' states (picture or source) have not changed for a few of their feed's asks. */
+async function hardStill(page: Page) {
+  let last = '';
+  let since = Date.now();
+  await expect
+    .poll(
+      async () => {
+        const now = (
+          await page
+            .locator(`${GALLEY} .pg-hard-wrap`)
+            .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.state).join(','))
+        ).toString();
+        if (now !== last) [last, since] = [now, Date.now()];
+        return Date.now() - since > 4000;
+      },
+      { message: 'the hard blocks are drawn', timeout: 60_000, intervals: [500] },
+    )
+    .toBe(true);
+}
+
+/**
+ * Open the paper's file in Pages with a policy on, settled on `build` either without its line
+ * ends (`rects`: live) or with them (`open`: settled).
+ */
+async function openWith(
+  page: Page,
+  editor: string,
+  policy: Policy,
+  build: string,
+  mode: 'rects' | 'open',
+) {
+  gates.get(page)!.mode = mode;
   await page.goto(`${editor}?breaker=${policy}`);
   await expect(page.locator(ROOT)).toHaveAttribute('data-breaker', policy, { timeout: 30_000 });
+  await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 30_000 });
+  await hardStill(page);
   await still(page);
 }
 
 /** Let the map through and wait until the page has settled on the build. */
 async function settle(page: Page, build: string) {
-  gates.get(page)!.open = true;
+  gates.get(page)!.mode = 'open';
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 30_000 });
+  await hardStill(page);
   await still(page);
 }
 
@@ -562,13 +605,13 @@ for (const fixture of FIXTURES)
     expect(pdf.blocks.length, 'the line map proves some blocks').toBeGreaterThan(0);
     expect(pdf.blocks.every((b) => b.lines.every((l) => l.text))).toBe(true);
     for (const policy of POLICIES) {
-      await openWith(page, editor, policy);
+      await openWith(page, editor, policy, build, 'rects');
       fonts[fixture.name] ??= await fontsDrawn(page);
       const liveDrawn = await drawn(page);
       keep(fixture.name, policy, 'live', pdf, liveDrawn);
       const live = measure(pdf, liveDrawn);
       rows.push({ fixture: fixture.name, policy, phase: 'live', m: live });
-      await settle(page, build);
+      await openWith(page, editor, policy, build, 'open');
       const settledDrawn = await drawn(page);
       // The first sheets as settled, to look at beside the PDF (test-results/).
       for (let i = 0; i < Math.min(2, settledDrawn.pages); i++)
@@ -703,11 +746,10 @@ for (const policy of POLICIES)
     const { page, editor } = await openPaper(browser, `session ${policy}`, articleLong());
     let build = await nextBuild(page, null);
     await mapOf(page, build);
-    await openWith(page, editor, policy);
-    await settle(page, build);
+    await openWith(page, editor, policy, build, 'open');
     const steps: Session['steps'] = [];
     for (const step of SESSION) {
-      gates.get(page)!.open = false;
+      gates.get(page)!.mode = 'held';
       await caretAfter(page, step.at);
       await step.keys(page);
       build = await freshBuild(page, build);
@@ -720,10 +762,7 @@ for (const policy of POLICIES)
       const pdfPages = (await pdfText(new Uint8Array(bytes))).length;
       steps.push({ edit: step.edit, drawn: drawnPages, pdf: pdfPages });
       await mapOf(page, build);
-      gates.get(page)!.open = true;
-      await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, {
-        timeout: 30_000,
-      });
+      await settle(page, build);
     }
     sessions.push({ fixture: 'article-long (generated)', policy, steps });
     console.log(`pages fidelity session ${policy}: ${JSON.stringify(steps)}`);
