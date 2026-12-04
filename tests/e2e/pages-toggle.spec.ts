@@ -88,3 +88,43 @@ test('Mod+Shift+L at once after the caret moved carries the caret as shown', asy
   await expect(code).toBeFocused();
   await expect.poll(() => inWord(page)).toBe('zyzzyva');
 });
+
+// Pages is drawn in the class's look until the paper's own arrives, and then drawn again in it.
+// The place the toggle carried, and the keyboard, stay through that: here the paper's look is
+// held back (answered "still being made") until the toggle is done, so it arrives after.
+test('the caret the toggle carried stays when the paper’s own look arrives', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { page, email } = await person(browser, 'pages-toggle-look');
+  let held = true;
+  await page.route(/\/projects\/[0-9a-f-]+\/builds\/[0-9a-f-]+\/look$/, (route) =>
+    held ? route.fulfill({ status: 202, json: {} }) : route.fallback(),
+  );
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await newPaper(page, 'Pages toggle look', 'article');
+
+  const pagesView = page.getByTestId('pages-view');
+  await expect(pagesView.locator('.pg-sheet').first()).toBeVisible();
+  const galley = pagesView.locator('.pg-galley');
+  await galley.locator('p').first().click();
+  await page.keyboard.type(' zyzzyva ');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Control+Shift+L');
+  await expect(page.locator('.editor .cm-content')).toBeFocused();
+  await page.keyboard.press('Control+Shift+L');
+  await expect(galley).toBeFocused();
+  await expect.poll(() => inWord(page)).toBe('zyzzyva');
+
+  // The paper's look comes (once its build is done): the page is drawn again, in a new galley.
+  const before = await galley.elementHandle();
+  held = false;
+  await expect
+    .poll(() => before!.evaluate((node) => node.isConnected), { timeout: 60_000 })
+    .toBe(false);
+  await expect(galley).toBeFocused();
+  await expect.poll(() => inWord(page)).toBe('zyzzyva');
+});

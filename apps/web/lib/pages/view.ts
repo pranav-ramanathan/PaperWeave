@@ -635,8 +635,11 @@ export type Mounted = {
    * shown: a caret the browser has just moved is taken first.
    */
   place(): { anchor: number; head: number };
-  /** Select between two places in the file's text, and bring them into view (P23). */
-  select(anchor: number, head: number): void;
+  /**
+   * Select between two places in the file's text, and bring them into view (P23); with `focus`
+   * (the default) the view takes the keyboard too.
+   */
+  select(anchor: number, head: number, focus?: boolean): void;
   destroy(): void;
 };
 
@@ -1060,12 +1063,12 @@ export function mountPages(
       const anchor = selection.empty ? head : toSrc(bridge.model, doc, selection.anchor, -1);
       return { anchor, head };
     },
-    select(anchor, head) {
+    select(anchor, head, focus = true) {
       const { doc } = view.state;
       const at = (off: number) => Selection.near(doc.resolve(fromSrc(bridge.model, doc, off)));
       const [a, h] = [at(anchor), at(head)];
       const sel = a.eq(h) ? a : TextSelection.between(a.$anchor, h.$head);
-      view.focus();
+      if (focus) view.focus();
       view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
     },
     destroy() {
