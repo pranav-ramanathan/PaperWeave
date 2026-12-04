@@ -57,14 +57,15 @@ export type Unprinteds = {
 const key = new PluginKey('pages-unprinted');
 
 const CSS = `
-.pg-galley .pg-nil{position:relative;height:0;overflow:visible;content-visibility:visible;text-indent:0;white-space:normal}
-.pg-galley .pg-nil.ProseMirror-selectednode .pg-mark{box-shadow:0 0 0 2px rgb(20 110 220 / 60%)}
+.pg-galley div.pw-atom.pg-nil{position:relative;height:0;overflow:visible;content-visibility:visible;text-indent:0;white-space:normal}
+.pg-galley div.pg-nil.ProseMirror-selectednode .pg-mark{box-shadow:0 0 0 2px rgb(20 110 220 / 60%)}
 .pg-mark{position:absolute;left:-30px;top:-9px;box-sizing:border-box;width:18px;height:18px;margin:0;padding:0;border:1px solid #b7c0d3;border-radius:9px;background:#f3f5fa;color:#44506f;font:600 11px/16px var(--pw-font-sans,system-ui),sans-serif;text-align:center;text-indent:0;cursor:pointer;opacity:.85}
+.pg-mark::before{content:attr(data-mark)}
 .pg-mark:hover,.pg-mark:focus-visible{opacity:1;background:#e5ebf8;outline:2px solid rgb(20 110 220 / 60%);outline-offset:1px}
-.pg-galley .pg-nil-inline{display:inline-block;width:0;height:var(--pg-line);overflow:hidden;vertical-align:top;text-indent:0;white-space:nowrap;font-size:0}
+.pg-galley span.pw-atom.pg-nil-inline{display:inline-block;width:0;height:var(--pg-line);overflow:hidden;vertical-align:top;text-indent:0;white-space:nowrap;font-size:0}
 .pg-galley p.pg-abs{font-size:var(--pg-abstract-size);line-height:var(--pg-abstract-line)}
 .pg-galley p.pg-b.pg-abs{margin:0 var(--pg-abstract-margin);text-indent:var(--pg-abstract-margin)}
-.pg-galley .pg-abs-title{font:700 var(--pg-abstract-size)/var(--pg-line) var(--pages-font-body,var(--pw-font-serif)),serif;text-align:center;text-indent:0;white-space:normal;color:#111}
+.pg-galley div.pw-atom.pg-abs-title{font:700 var(--pg-abstract-size)/var(--pg-line) var(--pages-font-body,var(--pw-font-serif)),serif;text-align:center;text-indent:0;white-space:normal;color:#111}
 .pg-setup{box-sizing:border-box;display:flex;gap:12px;align-items:baseline;width:fit-content;max-width:calc(100% - 2rem);margin:0 auto 12px;padding:4px 10px;border-radius:4px;background:var(--panel,rgb(0 0 0 / 6%));color:var(--ink-soft,#555);font:400 13px/1.4 var(--pw-font-sans,system-ui),sans-serif}
 .pg-setup[hidden]{display:none}
 .pg-setup-sum{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -267,7 +268,7 @@ export function createUnprinted(env: UnprintedEnv): Unprinteds {
         const b = (this.button = document.createElement('button'));
         b.type = 'button';
         b.className = 'pg-mark';
-        b.textContent = MARK[this.kind] ?? '';
+        b.dataset.mark = MARK[this.kind] ?? '';
         b.addEventListener('click', (e) => {
           e.preventDefault();
           const pos = this.getPos();
