@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The merge queue tests each PR together with main and the PRs queued ahead of it, and merges
+  # only when that run is green; without this trigger its checks never start.
+  merge_group:
 
 # Several PRs are updated in quick succession, and superseded runs held runners for nothing.
 # A newer run for the same PR cancels the older one; pushes to main are never cancelled.
