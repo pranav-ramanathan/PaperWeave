@@ -86,6 +86,8 @@ const CSS = `
 .pw-m .pw-mini{box-sizing:border-box;display:block;margin:0;padding:0 ${PAD}px;border:0;border-radius:2px;resize:none;overflow:hidden;white-space:pre;text-indent:0;color:#14325c;background:#e8effa;box-shadow:0 0 0 1.5px #2f6fd0;font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;font-style:normal;word-spacing:0}
 .pw-m-i .pw-mini{height:var(--pg-line)}
 .pw-m-d.pw-open{display:block}
+/* A block's own box clips what floats above its first line; off while a formula in it is open. */
+.pg-b:has(.pw-open){content-visibility:visible}
 .pw-m-d .pw-mini{width:100%;overflow-x:auto;overflow-y:hidden}
 .pw-m-pre{color:#111;text-indent:0;line-height:normal;pointer-events:none}
 .pw-m-i .pw-m-pre{position:absolute;left:0;bottom:calc(100% + 3px);z-index:6;background:#fff;border:1px solid #8aa3c8;border-radius:3px;box-shadow:0 2px 8px rgb(0 0 0 / 22%);padding:2px 8px;white-space:nowrap}
@@ -94,7 +96,6 @@ const CSS = `
 .pw-m-note{font:400 .8em/1.3 var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c;text-indent:0;white-space:normal}
 .pw-m-i .pw-m-note{position:absolute;left:0;top:calc(100% + 3px);z-index:6;width:max-content;max-width:300px;background:#fff;border:1px solid #c58b8b;border-radius:3px;padding:2px 6px}
 .pw-m-d .pw-m-note{display:block;overflow:clip;white-space:nowrap;text-overflow:ellipsis;padding:0 ${PAD}px}
-.pg-b:has(.pw-open){content-visibility:visible}
 `;
 
 type OpenState = {
@@ -542,22 +543,52 @@ export function createMaths(env: MathEnv): Maths {
       .replace(/^KaTeX parse error:\s*/, 'Not valid LaTeX yet: ')
       .replace(/\s+at position \d+.*$/s, '');
 
+  /** Where the caret is on the screen, as a position in the document, or null. */
+  const caretOf = (view: EditorView) => {
+    const sel = view.dom.ownerDocument.getSelection();
+    if (!sel?.anchorNode || !sel.isCollapsed || !view.dom.contains(sel.anchorNode)) return null;
+    try {
+      return view.posAtDOM(sel.anchorNode, sel.anchorOffset);
+    } catch {
+      return null;
+    }
+  };
+
   // ---- the plugin: how a formula is opened ---------------------------------------------------
   /** An arrow key or Enter was just pressed: a formula selected by it opens. */
   let armed: { dir: 'start' | 'end'; at: number } | null = null;
   const plugin = new Plugin({
     key,
     props: {
-      handleKeyDown(_view, event) {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+      handleKeyDown(view, event) {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || view.composing)
+          return false;
         const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
         const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          // The caret is read from the screen: a key pressed hard on the heels of another finds
+          // the editor's own selection a step behind, and the browser would carry the caret over
+          // the formula.
+          const at = caretOf(view);
+          if (at !== null) {
+            const $ = view.state.doc.resolve(at);
+            const next = forward ? $.nodeAfter : $.nodeBefore;
+            if (next?.type.name === 'math_inline' && $.textOffset === 0) {
+              const mv = byDom.get(view.nodeDOM(forward ? at : at - next.nodeSize) as Node);
+              if (mv) {
+                event.preventDefault();
+                mv.openAt(forward ? 'start' : 'end');
+                return true;
+              }
+            }
+          }
+        }
         if (forward || backward) armed = { dir: forward ? 'start' : 'end', at: performance.now() };
         else if (event.key === 'Enter') {
-          const sel = _view.state.selection;
+          const sel = view.state.selection;
           if (!(sel instanceof NodeSelection) || !sel.node.type.name.startsWith('math_'))
             return false;
-          const mv = byDom.get(_view.nodeDOM(sel.from) as Node);
+          const mv = byDom.get(view.nodeDOM(sel.from) as Node);
           if (!mv) return false;
           event.preventDefault();
           mv.openAt('end');
