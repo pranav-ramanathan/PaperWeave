@@ -2,7 +2,7 @@
 // is in that word in the source, with the PDF pane beside the code; and back, to the full-width
 // page with the caret in the same word. From the keyboard only. Runs only where the web server
 // was started with PAGES=1.
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type Route, test } from '@playwright/test';
 import { newPaper, person, signIn } from './helpers';
 
 /** The word the caret is in, as the page shows it. */
@@ -127,4 +127,51 @@ test('the caret the toggle carried stays when the paper’s own look arrives', a
     .toBe(false);
   await expect(galley).toBeFocused();
   await expect.poll(() => inWord(page)).toBe('zyzzyva');
+});
+
+// The paper's look arrives while a word is being typed: the view is drawn again, the caret
+// carried over, and every key lands, in the order typed. The view brought the carried caret into
+// view again two frames after the redraw, by putting it back where it was carried to: a key typed
+// in those two frames was left behind it, and the rest typed in front of it (pages-reflow's
+// "reflowed words" came out as "eflowed words ... r").
+test('keys typed as the paper’s own look arrives all land, in the order typed', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { page, email } = await person(browser, 'pages-toggle-look-keys');
+  // The view's first ask for the paper's look is held until the test lets it through.
+  let held: Route | null = null;
+  let letThrough = false;
+  await page.route(/\/projects\/[0-9a-f-]+\/builds\/[0-9a-f-]+\/look$/, (route) => {
+    if (letThrough) return route.fallback();
+    held = route;
+  });
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await newPaper(page, 'Pages look keys', 'article');
+
+  const galley = page.getByTestId('pages-view').locator('.pg-galley');
+  const first = galley.locator('p').first();
+  await expect(first).toBeVisible();
+  // The build is done and the view has asked for its look.
+  await expect.poll(() => held !== null, { timeout: 60_000 }).toBe(true);
+  const before = await galley.elementHandle();
+  await first.click();
+
+  // Let the look through, and keep typing through the redraw, in runs of keys, so that some fall
+  // in the frames just after it.
+  letThrough = true;
+  await held!.fallback();
+  let typed = '';
+  for (let i = 0; i < 100 && (await before!.evaluate((n) => n.isConnected)); i++) {
+    const run = ` ${String.fromCharCode(97 + (i % 26))}abcdefghijklmnopqrstuvwxyz`;
+    await page.keyboard.type(run);
+    typed += run;
+  }
+  expect(await before!.evaluate((n) => n.isConnected), 'the view was drawn again').toBe(false);
+  await page.keyboard.type(' zyzzyva ');
+  typed += ' zyzzyva ';
+
+  await expect(galley).toBeFocused();
+  await expect(first).toContainText(typed);
 });

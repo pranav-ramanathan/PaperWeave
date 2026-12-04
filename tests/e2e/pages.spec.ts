@@ -21,6 +21,17 @@ const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley`;
 const SOURCE = '.editor .cm-content';
 
+/**
+ * The page is told that no build's line map is made yet (202), so it is never settled: it stays as
+ * its own breaker and paginator set it, which is what this test measures. Settled, a page's lines
+ * and pages are TeX's (G1-F1, pages-settle.spec.ts), and a build that lands part-way through the
+ * test would move them under it.
+ */
+const unsettled = (page: Page) =>
+  page.route('**/projects/*/builds/*/lines', (route) =>
+    route.fulfill({ status: 202, json: { pending: true } }),
+  );
+
 /** Prose that reads as prose, the same every run. */
 function prose(seed: number, words: number) {
   const vocabulary = (
@@ -165,10 +176,21 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
 }) => {
   test.setTimeout(150_000);
   const { page, email } = await person(browser, 'pages-lines');
+  await unsettled(page);
   await page.goto('/sign-in');
   await signIn(page, email);
   await openPaper(page, await zipOf('Pages lines', linesPaper()));
   await expect(page.locator(`${VIEW} .pg-sheet`)).toHaveCount(3);
+  // The body is set in the font service's Latin Modern, loaded in the page, not in whatever the
+  // machine has installed: on a machine without Latin Modern the lines were Literata's.
+  const body = await page.locator(`${VIEW} .pg-root`).evaluate((root) => ({
+    family: getComputedStyle(root.querySelector('.pg-galley')!).fontFamily.split(',')[0]!.trim(),
+    loaded: [...document.fonts]
+      .filter((f) => f.family.replace(/["']/g, '') === 'PW Latin Modern' && f.status === 'loaded')
+      .map((f) => `${f.style} ${f.weight}`),
+  }));
+  expect(body.family).toBe('"PW Latin Modern"');
+  expect(body.loaded).toContain('normal 400');
   await expect(page.locator(`${VIEW}`)).toHaveAttribute('data-pending', 'false');
 
   // Every line's box, from the top left of the view's root (the first sheet's corner), so that
@@ -370,9 +392,13 @@ async function observeKeys(page: Page) {
 test('key to painted character, typing mid-paper: within the budget', async ({ browser }) => {
   test.setTimeout(240_000);
   const { page, email } = await person(browser, 'pages-keys');
+  await unsettled(page);
   await page.goto('/sign-in');
   await signIn(page, email);
-  await openPaper(page, await zipOf('Pages keys', article(36)));
+  // In the paper's own look, with Latin Modern, 36 pages' worth of text set on 27 sheets, too few
+  // for the wait below; 38 set on 29 (about 33 with the wider stand-in face of a runner without
+  // the TeX fonts, under the 34 below).
+  await openPaper(page, await zipOf('Pages keys', article(38)));
   // About 30 pages (DESIGN 5's paper is 30).
   await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
   const sheets = await page.locator(`${VIEW} .pg-sheet`).count();

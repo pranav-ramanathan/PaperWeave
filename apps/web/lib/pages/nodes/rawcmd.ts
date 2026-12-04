@@ -1,0 +1,44 @@
+// Pages: any inline command that prints text, drawn as what the build printed (G1; DESIGN 2.3).
+// A paper's own `\newcommand{\method}{...}` used as `\method{}`, `\lstinline|x|`, `\LaTeX`: each is
+// a `raw_inline` atom of the parse, and each was drawn as its LaTeX, which is wider than what TeX
+// printed and makes a pinned line wrap. Once a build has printed it (printed.ts proves where), the
+// page draws those characters and the breaker measures exactly them (command.ts); before that, or
+// where the line map could not prove it, the LaTeX stands in as it always has.
+//
+// Which atoms: control words only (printed.ts `isCommand`). A comment, a group, `&`, a quiet
+// command and a footnote are drawn as they were. Math, citations, references, emphasis and hard
+// blocks are drawn by their own code and are not here.
+//
+// The face: the body's, or the monospaced one where the PDF set the characters in a fixed-pitch
+// face (`\newcommand{\code}[1]{\texttt{#1}}` used as `\code{x}`). Bold, italic and small caps are
+// not told by the PDF's text layer (pdf.js says only serif, sans-serif or monospace), so a macro
+// that prints those (`\textsc{Weave}`) is drawn in the body face, as plain text: the characters
+// are TeX's, the weight and the capitals are not. (`\lstinline` is set in the body's face by the
+// listings package's default style, and so is drawn in it.)
+import type { Node as PMNode } from '@tiptap/pm/model';
+import type { Run } from '../printed';
+import { isCommand } from '../printed';
+import { type Kind, type Shown, oneAtom } from './command';
+
+/** Whether this raw atom is one the page draws as what it printed. */
+export const isCommandNode = (node: PMNode) =>
+  node.type.name === 'raw_inline' &&
+  typeof node.attrs.src === 'string' &&
+  isCommand(node.attrs.src);
+
+/** What a command shows: what the build printed, or its LaTeX until one has. */
+export function commandShown(src: string, runs: ReadonlyMap<string, Run>): Shown {
+  const run = runs.get(src);
+  if (run) return { text: run.text, how: 'build', says: src, mono: run.mono };
+  return { text: src, how: 'source', says: src };
+}
+
+/** The command as a kind of atom the page draws. */
+export const commandKind = (runs: () => ReadonlyMap<string, Run>): Kind => ({
+  type: 'raw_inline',
+  noun: 'command',
+  shown: (src) => commandShown(src, runs()),
+  draws: isCommandNode,
+  accepts: (next) => isCommand(next) && oneAtom(next, (type) => type === 'raw', true),
+  one: 'one command',
+});

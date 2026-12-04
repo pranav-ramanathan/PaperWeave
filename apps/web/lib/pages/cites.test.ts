@@ -6,16 +6,20 @@ import type { Bibliography } from '../bibliography';
 import type { Numbers } from '../numbers';
 import { citeKeys, citeShown } from './nodes/cite';
 import { oneCommand } from './nodes/command';
+import { commandKind, commandShown, isCommandNode } from './nodes/rawcmd';
 import { refKeys, refShown } from './nodes/ref';
 import { type FeedDeps, GIVE_UP_MS, printedFeed, RETRY_MS } from './printedfeed';
 
 // What a build printed is read in printed.ts, tested there; the feed is tested on what it does
 // with the answers: which builds it asks about, when it says it has them, and what it keeps.
-const answers: Map<string, string>[] = [];
-vi.mock('./printed', () => ({
+const answers: Map<string, Run>[] = [];
+vi.mock('./printed', async (actual) => ({
+  ...(await actual<typeof import('./printed')>()),
   pagesNeeded: () => new Set([1]),
-  printedAtoms: () => answers.shift() ?? new Map(),
+  printedRuns: () => answers.shift() ?? new Map(),
 }));
+import type { Run } from './printed';
+const run = (text: string, mono = false): Run => ({ text, mono });
 import type { Heard } from './settle';
 import type { Build } from '@paperweave/server';
 
@@ -116,6 +120,70 @@ describe('the command that replaces one', () => {
   });
 });
 
+describe('any other inline command (G1)', () => {
+  const runs = new Map([
+    ['\\method{}', { text: 'Weave', mono: false }],
+    ['\\lstinline|q.len|', { text: 'q.len', mono: true }],
+  ]);
+
+  test('before a build its LaTeX stands in, as the page has always drawn it; after, what printed', () => {
+    expect(commandShown('\\method{}', new Map())).toEqual({
+      text: '\\method{}',
+      how: 'source',
+      says: '\\method{}',
+    });
+    expect(commandShown('\\method{}', runs)).toEqual({
+      text: 'Weave',
+      how: 'build',
+      says: '\\method{}',
+      mono: false,
+    });
+    expect(commandShown('\\lstinline|q.len|', runs).mono).toBe(true);
+    // Not told by the build: still its LaTeX.
+    expect(commandShown('\\other{}', runs).how).toBe('source');
+  });
+
+  test('the command kind: one command by itself replaces one', () => {
+    const k = commandKind(() => runs);
+    expect(k.accepts('\\method{}')).toBe(true);
+    expect(k.accepts('\\lstinline|q.len|')).toBe(true);
+    expect(k.accepts('\\LaTeX')).toBe(true);
+    expect(k.accepts('\\method{} and more')).toBe(false);
+    expect(k.accepts('\\method{}\\method{}')).toBe(false);
+    expect(k.accepts('\\method{')).toBe(false);
+    expect(k.accepts('\\cite{a}')).toBe(false);
+    expect(k.accepts('$x$')).toBe(false);
+    expect(k.accepts('words')).toBe(false);
+    expect(k.accepts('\\noindent')).toBe(false);
+    expect(k.accepts('% a note')).toBe(false);
+  });
+
+  test('which raw atoms the kind draws: control words, not comments, groups or footnotes', () => {
+    const atom = (src: string) => ({ type: { name: 'raw_inline' }, attrs: { src } }) as never;
+    expect(isCommandNode(atom('\\method{}'))).toBe(true);
+    expect(isCommandNode(atom('% TODO'))).toBe(false);
+    expect(isCommandNode(atom('{\\small x}'))).toBe(false);
+    expect(isCommandNode(atom('\\footnote{x}'))).toBe(false);
+    expect(isCommandNode({ type: { name: 'cite' }, attrs: { src: '\\cite{a}' } } as never)).toBe(
+      false,
+    );
+  });
+
+  test('the feed keeps what a build printed for commands, and the face', async () => {
+    const r = rig();
+    answers.push(new Map([['\\method{}', run('Weave')]]));
+    r.hear(heard('b1'));
+    await settled();
+    answers.push(new Map([['\\method{}', run('Weave', true)]]));
+    r.hear(heard('b2'));
+    await settled();
+    // The same characters in another face is a change: the node is drawn and measured again.
+    expect(r.differed).toEqual([true, true]);
+    expect([...r.feed.runs()]).toEqual([['\\method{}', { text: 'Weave', mono: true }]]);
+    expect([...r.feed.get()]).toEqual([['\\method{}', 'Weave']]);
+  });
+});
+
 // ---------------------------------------------------------------- The feed, under every order
 const build = (id: string, over: Partial<Build> = {}) =>
   ({ id, status: 'succeeded', hasPdf: true, stale: false, ...over }) as Build;
@@ -178,16 +246,16 @@ const settled = () => new Promise((r) => setTimeout(r, 0));
 describe('the feed', () => {
   test('what builds printed is kept, a later build over an earlier one; it says when that changed', async () => {
     const r = rig();
-    answers.push(new Map([['\\cite{k}', '[1]']]));
+    answers.push(new Map([['\\cite{k}', run('[1]')]]));
     r.hear(heard('b1'));
     await settled();
-    answers.push(new Map([['\\cite{k}', '[1]']]));
+    answers.push(new Map([['\\cite{k}', run('[1]')]]));
     r.hear(heard('b2'));
     await settled();
-    answers.push(new Map([['\\ref{a}', '2']]));
+    answers.push(new Map([['\\ref{a}', run('2')]]));
     r.hear(heard('b3'));
     await settled();
-    answers.push(new Map([['\\cite{k}', '[3]']]));
+    answers.push(new Map([['\\cite{k}', run('[3]')]]));
     r.hear(heard('b4'));
     await settled();
     // The first build said something new; the second said the same; the third added a command and

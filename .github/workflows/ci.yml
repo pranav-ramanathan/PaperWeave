@@ -260,8 +260,14 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
-            --jq '.jobs[] | select(.name == "browser-part (1)" or .name == "browser-part (2)") | "\(.name): \(.conclusion)"' > parts.txt
+          # The parts have ended (needs), but the jobs API can still say `null` for a part's
+          # conclusion for a few seconds after it ends. Read again until both are recorded.
+          for i in $(seq 1 30); do
+            gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "browser-part (1)" or .name == "browser-part (2)") | "\(.name): \(.conclusion)"' > parts.txt
+            [ "$(wc -l < parts.txt)" -eq 2 ] && ! grep -q ': null$' parts.txt && break
+            sleep 2
+          done
           cat parts.txt
           test "$(wc -l < parts.txt)" -eq 2 && ! grep -qv ': success$' parts.txt
 
@@ -275,8 +281,14 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
-            --jq '.jobs[] | select(.name == "browser-part (3)" or .name == "browser-part (4)") | "\(.name): \(.conclusion)"' > parts.txt
+          # The parts have ended (needs), but the jobs API can still say `null` for a part's
+          # conclusion for a few seconds after it ends. Read again until both are recorded.
+          for i in $(seq 1 30); do
+            gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "browser-part (3)" or .name == "browser-part (4)") | "\(.name): \(.conclusion)"' > parts.txt
+            [ "$(wc -l < parts.txt)" -eq 2 ] && ! grep -q ': null$' parts.txt && break
+            sleep 2
+          done
           cat parts.txt
           test "$(wc -l < parts.txt)" -eq 2 && ! grep -qv ': success$' parts.txt
 
@@ -290,8 +302,14 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
-            --jq '.jobs[] | select(.name == "browser-part (5)" or .name == "browser-part (6)") | "\(.name): \(.conclusion)"' > parts.txt
+          # The parts have ended (needs), but the jobs API can still say `null` for a part's
+          # conclusion for a few seconds after it ends. Read again until both are recorded.
+          for i in $(seq 1 30); do
+            gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "browser-part (5)" or .name == "browser-part (6)") | "\(.name): \(.conclusion)"' > parts.txt
+            [ "$(wc -l < parts.txt)" -eq 2 ] && ! grep -q ': null$' parts.txt && break
+            sleep 2
+          done
           cat parts.txt
           test "$(wc -l < parts.txt)" -eq 2 && ! grep -qv ': success$' parts.txt
 
@@ -379,6 +397,49 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pages-perf-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The Pages browser tests skip themselves unless PAGES=1, so the browser shards above only see
+  # them skip. This job runs every Pages spec except the timing rows (pages-perf has those), with
+  # the switch on, when the run tests everything or the pull request changes Pages.
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # What this run tests (.github/actions/changes).
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: ${{ !(steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')) }}
+        run: |
+          echo "skipped: no relevant changes (no Pages change)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        uses: pnpm/action-setup@v4
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        run: pnpm install --frozen-lockfile
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        run: pnpm exec playwright install --with-deps chromium
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        uses: ./.github/actions/tex-image
+      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
+        run: pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts
+        env:
+          PAGES: 1
+          E2E_WORKERS: 2
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-results
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
