@@ -249,10 +249,10 @@ export function PagesView({
         note.hidden = false;
       }
       const was = onScreen.current;
-      // A redraw leaves the page where it was on screen. Without this the page moved under the
-      // pointer as the paper's look arrived: the old view taken down, the pane was scrolled back
-      // as far as the new one's height then allowed (321 px), or to the caret, a click on page 2
-      // went to page 1, and what was typed after it with it.
+      // A redraw leaves the page where it was on screen. Before, the page moved under the pointer
+      // as the paper's look arrived: with the old view taken down the page was scrolled back as
+      // far as the new one's height then allowed (321 px in one run), and then to the caret, so
+      // a press meant for a line on page 2 put the caret on page 1.
       const scrolled = was ? keepScroll(host) : null;
       if (was) {
         const old = was.mounted;
