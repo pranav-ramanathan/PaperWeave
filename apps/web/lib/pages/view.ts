@@ -1494,6 +1494,12 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   };
   const leave = (e: FocusEvent) => {
     if (e.relatedTarget instanceof Node && root.contains(e.relatedTarget)) return;
+    // The selection as the screen has it. The browser says where Shift+Arrow moved it in a task
+    // of its own (`selectionchange`), and Shift+Tab pressed straight after can take the keyboard
+    // away first; the editor, no longer focused, then ignores that word. The selection kept was
+    // the one from before the keys, and Emphasise found nothing selected (G1-F6, seen in CI).
+    // The screen's selection stays in the text as the keyboard leaves it, so it is read here.
+    catchUp(view);
     keep();
   };
   root.addEventListener('focusout', leave);

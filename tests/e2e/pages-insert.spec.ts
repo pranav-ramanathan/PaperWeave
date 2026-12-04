@@ -189,6 +189,22 @@ async function toolByKeyboard(page: Page, tool: string) {
   await page.keyboard.press('Enter');
 }
 
+/**
+ * Hold back the browser's word that the selection moved (`selectionchange`) from the editor, or
+ * let it through again. Taken on the window, before the document's listeners hear it.
+ */
+const unheard = (page: Page, on: boolean) =>
+  page.evaluate((hold) => {
+    const w = window as unknown as { __unheard?: (e: Event) => void };
+    if (hold && !w.__unheard) {
+      w.__unheard = (e) => e.stopImmediatePropagation();
+      window.addEventListener('selectionchange', w.__unheard, true);
+    } else if (!hold && w.__unheard) {
+      window.removeEventListener('selectionchange', w.__unheard, true);
+      delete w.__unheard;
+    }
+  }, on);
+
 /** The note the toolbar reads out. */
 const said = (page: Page) => page.getByRole('toolbar', { name: 'Editor tools' }).locator('.note');
 
@@ -311,13 +327,19 @@ for (const way of ['mouse', 'keyboard'] as const)
     await expect(said(page)).toHaveText('Figure inserted.');
 
     // Emphasis, on a word selected inside one paragraph; the keyboard is back in the text.
+    // From the keyboard, Shift+Tab can take the keyboard away before the browser has told the
+    // editor where Shift+Arrow put the selection (`selectionchange` comes in a task of its own;
+    // CI saw it, and Emphasise found nothing selected). That moment is made certain here: the
+    // word is held back from the editor until the toolbar has the keyboard.
     if (way === 'mouse') await selectWord(page, GALLEY, 'Wren');
     else {
       await caretAfter(page, way, 'Wren');
+      await unheard(page, true);
       for (let i = 0; i < 'Wren'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
     }
     await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('Wren');
     await ask(page, way, 'Emphasise');
+    if (way === 'keyboard') await unheard(page, false);
     await expect(page.locator(GALLEY)).toBeFocused();
     want = change(want, 'Wren', (p) => p.replace('Wren', '\\emph{Wren}'));
     await savedAs(page, want);
