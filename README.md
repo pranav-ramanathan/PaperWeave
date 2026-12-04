@@ -296,7 +296,9 @@ tests at the same time as another run, use another slot: its own ports and its o
 | F    | 3600           | 4600            | `paperweave_f` |
 
 Start a slot with a fresh database (slot B shown), check that its two ports are free (`ss -ltn`),
-and use `--project=e2e` (the `mail-down` project pauses the shared mail container):
+and use `--project=e2e` (the `mail-down` project pauses the shared mail container). Tests tagged
+`@timing` hold a time to a ceiling and are in the `timing` project, one at a time: run them on
+their own, after the others, with `--project=timing`.
 
 ```bash
 docker exec infra-postgres-1 dropdb -U paperweave --if-exists paperweave_b
