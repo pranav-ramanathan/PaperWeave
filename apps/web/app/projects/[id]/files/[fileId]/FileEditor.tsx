@@ -32,15 +32,7 @@ import {
 import { extractOutline } from '@paperweave/latex';
 import { TextSelection } from '@tiptap/pm/state';
 import { useRouter } from 'next/navigation';
-import {
-  startTransition,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
 import * as Y from 'yjs';
@@ -84,6 +76,7 @@ import { type PagesHandle, PagesView, type PagesSource } from '../../../../../li
 import { type Held, type HeldEdits, heldEdits, notSavedWords } from '../../../../../lib/pages/held';
 import { PagesPdfButton } from '../../../../../components/pages-pdf';
 import { setTyping } from '../../../../../lib/typing';
+import { type Unsaved, unsavedFlag } from '../../../../../lib/unsaved';
 import { createVisual, type Visual, VISUAL_SHORTCUTS } from '../../../../../lib/visual';
 import type { LanguageFinding, Proposal, RestoreNote, Thread } from '@paperweave/server';
 import { ReviewPanel } from '../../../../../components/review-card';
@@ -182,8 +175,6 @@ const colourFor = (name: string) =>
 type Sync = {
   connected: boolean;
   loaded: boolean;
-  /** This person has made changes that the server has not confirmed it holds. */
-  unsaved: boolean;
   refused: boolean;
   /** The paper was restored while this person was offline with edits of their own. */
   held: boolean;
@@ -712,7 +703,6 @@ export default function FileEditor(props: {
   const [sync, setSync] = useState<Sync>({
     connected: false,
     loaded: false,
-    unsaved: false,
     refused: false,
     held: false,
     tooLarge: false,
@@ -721,6 +711,9 @@ export default function FileEditor(props: {
     signedOut: false,
     role: null,
   });
+  // Whether this person has edits the server has not confirmed: not in `sync`, so that saying it
+  // at a key draws the status line alone, in that key's task (lib/unsaved.ts).
+  const [unsaved] = useState(unsavedFlag);
   const keepEdits = useRef(() => {});
   const discardEdits = useRef(() => {});
   const [others, setOthers] = useState<string[]>([]);
@@ -762,8 +755,9 @@ export default function FileEditor(props: {
   useEffect(() => {
     const doc = new Y.Doc();
     const text = doc.getText(TEXT);
-    // The same state when nothing changes: the save status says "unsaved" at every key, and a new
-    // object each time drew this whole editor again in every keystroke's task.
+    // A new file's text: nothing of it is unsaved yet.
+    unsaved.set(false);
+    // The same state when nothing changes: a new object each time draws this whole editor again.
     const update = (change: Partial<Sync>) =>
       setSync((s) =>
         (Object.keys(change) as (keyof Sync)[]).every((k) => Object.is(s[k], change[k]))
@@ -837,7 +831,7 @@ export default function FileEditor(props: {
         restoreSeen = Math.max(restoreSeen ?? 0, restoreOffered ?? 0);
         // Synced with nothing unsent: a pause that was for the reconnect's own payload (what an
         // idle tab sends when it connects) is over. With edits unsent, the saved-check ends it.
-        setSync((s) => ({ ...s, loaded: true, paused: s.unsaved ? s.paused : false }));
+        setSync((s) => ({ ...s, loaded: true, paused: saving.unsaved ? s.paused : false }));
         synced.current.yes = true;
         // A moment later, once the editors have taken the text in: shown at once, the selection
         // is made over a view that has not caught up.
@@ -966,13 +960,16 @@ export default function FileEditor(props: {
     const saving = watchSaved(doc, {
       send: (question) => provider.sendStateless(question),
       ready: () => provider.synced,
-      say: (unsaved) => {
-        if (unsaved) lastChange = Date.now();
-        // Everything is held by the server again: the pause, if there was one, is over. Said at
-        // every key and at every answer to it: drawn after the key has been, not in its task.
-        startTransition(() => update(unsaved ? { unsaved } : { unsaved, paused: false }));
+      say: (now) => {
+        if (now) lastChange = Date.now();
+        // Said at every key and at every answer to it. Only the status line reads it, and is
+        // drawn again, in this task: never a moment after (lib/unsaved.ts).
+        unsaved.set(now);
+        // Everything is held by the server again: the pause, if there was one, is over. (No
+        // change, and nothing drawn, when there was none.)
+        if (!now) update({ paused: false });
         // The build pane builds soon after this editor's edits are saved and it has gone quiet.
-        setTyping(unsaved);
+        setTyping(now);
       },
     });
     /** The paper's newest restore when this tab last connected, and one found since, if held. */
@@ -1877,7 +1874,7 @@ export default function FileEditor(props: {
       doc.destroy();
     };
     // The editor is rebuilt only when a different file is opened.
-  }, [projectId, fileId, canWrite, user, syncUrl, props.visual, sourceOnly]);
+  }, [projectId, fileId, canWrite, user, syncUrl, props.visual, sourceOnly, unsaved]);
 
   /** Go to the place of the caret in the PDF. */
   const showHereInPdf = () =>
@@ -1966,31 +1963,6 @@ export default function FileEditor(props: {
   // The review lists go in the workspace's drawer when the page has one, and beside the text
   // when it does not. Read after hydration: the server draws them beside the text.
   const reviewDrawer = useSyncExternalStore(noWatch, reviewHost, noHost);
-  const status = sync.refused
-    ? `You no longer have access to this file, or it has been deleted.${sync.unsaved ? ' What you typed here was not saved. Copy what you need from it.' : ''}`
-    : sync.tooLarge
-      ? 'An edit of yours is too large to save, so your unsaved edits cannot be kept. Copy what you need from them, then discard them. To add a large file to the paper, upload it.'
-      : sync.held
-        ? heldWords(restore)
-        : sync.signedOut
-          ? `You are signed out. Sign in again in another tab and this page will carry on. ${sync.unsaved ? 'Your edits are kept here until then.' : ''}`.trim()
-          : sync.role
-            ? `You are now ${/^[aeiou]/.test(sync.role.now) ? 'an' : 'a'} ${sync.role.now} on this paper${sync.role.lost ? ` and can no longer edit. ${sync.unsaved ? 'What you typed last was not saved. ' : ''}` : '. '}Reload the page to carry on.`
-            : sync.crowded
-              ? 'This file is open in too many of your windows. Close one and this one will connect by itself.'
-              : sync.paused
-                ? 'Saving is paused for a moment: too many edits at once. Your edits are kept and will be saved.'
-                : !sync.loaded
-                  ? 'Opening…'
-                  : heldList.length
-                    ? notSavedWords(heldList)
-                    : !sync.connected
-                      ? `Offline. ${sync.unsaved ? 'Your edits are waiting to be saved.' : 'Nothing is waiting to be saved.'}`
-                      : !canWrite
-                        ? 'Read only. You can read along but not edit.'
-                        : sync.unsaved
-                          ? 'Saving your edits…'
-                          : 'All edits saved.';
   // The restore a note is about: the one that took this file out, or the one made under it.
   const about = left ? (left.why === 'restore' ? left.restore : null) : restore;
   const changes = about && restoreChanges(projectId, about);
@@ -2033,7 +2005,8 @@ export default function FileEditor(props: {
           fileId={fileId}
           canWrite={canWrite && !sync.refused}
           canPropose={props.canComment}
-          unsaved={!sync.loaded || sync.unsaved}
+          loaded={sync.loaded}
+          unsaved={unsaved}
           change={(from, to, expected, replacement) =>
             changeText.current(from, to, expected, replacement)
           }
@@ -2071,9 +2044,13 @@ export default function FileEditor(props: {
       }}
     >
       <div className="editor-bar">
-        <span role="status" aria-live="polite" data-state={sync.connected ? 'online' : 'offline'}>
-          {status}
-        </span>
+        <SaveStatus
+          sync={sync}
+          unsaved={unsaved}
+          canWrite={canWrite}
+          restore={restore}
+          held={heldList}
+        />
         {heldList.length > 0 && !sync.refused && (
           <span role="group" aria-label="Your edit that is not saved">
             <button
@@ -2343,6 +2320,59 @@ export default function FileEditor(props: {
     </section>
   );
 }
+
+/**
+ * The editor's status line. It alone reads whether this person's edits are saved, and reads it
+ * as it is now: drawn in the task that changed it, so that it never says "All edits saved." over
+ * an edit the server does not have, nor "not saved" of one it has (lib/unsaved.ts).
+ */
+function SaveStatus({
+  sync,
+  unsaved,
+  canWrite,
+  restore,
+  held,
+}: {
+  sync: Sync;
+  unsaved: Unsaved;
+  canWrite: boolean;
+  restore: RestoreNote | null;
+  /** Edits refused on the page and held for their author: never "saved" while there are any. */
+  held: readonly Held[];
+}) {
+  const mine = useSyncExternalStore(unsaved.subscribe, unsaved.get, noEdits);
+  const status = sync.refused
+    ? `You no longer have access to this file, or it has been deleted.${mine ? ' What you typed here was not saved. Copy what you need from it.' : ''}`
+    : sync.tooLarge
+      ? 'An edit of yours is too large to save, so your unsaved edits cannot be kept. Copy what you need from them, then discard them. To add a large file to the paper, upload it.'
+      : sync.held
+        ? heldWords(restore)
+        : sync.signedOut
+          ? `You are signed out. Sign in again in another tab and this page will carry on. ${mine ? 'Your edits are kept here until then.' : ''}`.trim()
+          : sync.role
+            ? `You are now ${/^[aeiou]/.test(sync.role.now) ? 'an' : 'a'} ${sync.role.now} on this paper${sync.role.lost ? ` and can no longer edit. ${mine ? 'What you typed last was not saved. ' : ''}` : '. '}Reload the page to carry on.`
+            : sync.crowded
+              ? 'This file is open in too many of your windows. Close one and this one will connect by itself.'
+              : sync.paused
+                ? 'Saving is paused for a moment: too many edits at once. Your edits are kept and will be saved.'
+                : !sync.loaded
+                  ? 'Opening…'
+                  : held.length
+                    ? notSavedWords(held)
+                    : !sync.connected
+                      ? `Offline. ${mine ? 'Your edits are waiting to be saved.' : 'Nothing is waiting to be saved.'}`
+                      : !canWrite
+                        ? 'Read only. You can read along but not edit.'
+                        : mine
+                          ? 'Saving your edits…'
+                          : 'All edits saved.';
+  return (
+    <span role="status" aria-live="polite" data-state={sync.connected ? 'online' : 'offline'}>
+      {status}
+    </span>
+  );
+}
+const noEdits = () => false;
 
 /**
  * Find and replace in the visual view: a bar above the text. The keyboard stays in it; the match
