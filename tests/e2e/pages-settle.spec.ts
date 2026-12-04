@@ -272,6 +272,9 @@ test('type, build, settle: pinned lines are the PDF lines; the caret stays; a pa
   test.setTimeout(480_000);
   const { page, email } = await person(browser, 'pages-settle');
   await gateLines(page);
+  // First fit, which is not TeX, so that settling moves lines (TeX's breaker is the default,
+  // policy.ts): chosen in this browser as the switch keeps it, before the page reads it.
+  await page.addInitScript(() => localStorage.setItem('pw:pages:breaker', 'first-fit'));
   await page.goto('/sign-in');
   await signIn(page, email);
   await openPaper(page, 'Settle');
@@ -353,6 +356,8 @@ test('reduced motion: settling changes the lines and animates nothing', async ({
   const { page, email } = await person(browser, 'pages-settle-still');
   await gateLines(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // First fit, so that settling changes lines (see the test above).
+  await page.addInitScript(() => localStorage.setItem('pw:pages:breaker', 'first-fit'));
   await page.goto('/sign-in');
   await signIn(page, email);
   await openPaper(page, 'Settle still');
