@@ -52,6 +52,7 @@
   "specimen.spec.ts": 3,
   "spike.spec.ts": 16,
   "submit.spec.ts": 33,
+  "sweep.spec.ts": 200,
   "synctex.spec.ts": 172,
   "tables.spec.ts": 20,
   "templates.spec.ts": 15,
@@ -62,5 +63,5 @@
   "versions.spec.ts": 43,
   "visual.spec.ts": 139,
   "waiting.spec.ts": 20,
-  "zoom.spec.ts": 67
+  "zoom.spec.ts": 1
 }

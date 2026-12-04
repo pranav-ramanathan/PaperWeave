@@ -34,9 +34,12 @@ export type Mini = {
   destroy(): void;
 };
 
+/** The class of every open field: a formula's or a hard block's LaTeX, open where it sits. */
+export const MINI_CLASS = 'pw-mini';
+
 export function miniEditor(o: MiniOptions): Mini {
   const dom = document.createElement('textarea');
-  dom.className = 'pw-mini';
+  dom.className = MINI_CLASS;
   dom.value = o.value;
   dom.readOnly = o.readOnly;
   dom.rows = 1;

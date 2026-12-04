@@ -49,39 +49,41 @@ async function paperWithEverything(page: Page, email: string) {
   return page.url().split('?')[0];
 }
 
-test('the paper page is in the new look, passes the audit, and has not got wider than the window', async ({
-  browser,
-}) => {
-  test.setTimeout(180_000);
-  const { page, email } = await person(browser, 'paper-look');
-  const paper = await paperWithEverything(page, email);
-  await page.goto(paper);
-  await expect(page.locator('main')).toHaveAttribute('data-ui', 'next');
-  await audit(page, 'paper, new look');
+test(
+  'the paper page is in the new look, passes the audit, and has not got wider than the window',
+  { tag: '@a11y' },
+  async ({ browser }) => {
+    test.setTimeout(180_000);
+    const { page, email } = await person(browser, 'paper-look');
+    const paper = await paperWithEverything(page, email);
+    await page.goto(paper);
+    await expect(page.locator('main')).toHaveAttribute('data-ui', 'next');
+    await audit(page, 'paper, new look');
 
-  // Where you are, and the one way out: one link named "All papers", no second one.
-  await expect(page.getByRole('link', { name: 'All papers' })).toHaveCount(1);
-  const bar = page.getByRole('navigation', { name: 'Where you are' });
-  await expect(bar.getByRole('link', { name: 'All papers' })).toBeVisible();
-  // The first stop in the page is that link.
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'All papers' })).toBeFocused();
+    // Where you are, and the one way out: one link named "All papers", no second one.
+    await expect(page.getByRole('link', { name: 'All papers' })).toHaveCount(1);
+    const bar = page.getByRole('navigation', { name: 'Where you are' });
+    await expect(bar.getByRole('link', { name: 'All papers' })).toBeVisible();
+    // The first stop in the page is that link.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'All papers' })).toBeFocused();
 
-  if (SHOTS) {
-    mkdirSync(SHOTS, { recursive: true });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.mouse.move(1438, 2);
-    await page.screenshot({ path: join(SHOTS, 'paper-1440-full.png'), fullPage: true });
-    await page.screenshot({ path: join(SHOTS, 'paper-1440-top.png') });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: join(SHOTS, 'paper-390-full.png'), fullPage: true });
-  }
+    if (SHOTS) {
+      mkdirSync(SHOTS, { recursive: true });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.mouse.move(1438, 2);
+      await page.screenshot({ path: join(SHOTS, 'paper-1440-full.png'), fullPage: true });
+      await page.screenshot({ path: join(SHOTS, 'paper-1440-top.png') });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: join(SHOTS, 'paper-390-full.png'), fullPage: true });
+    }
 
-  await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto(paper);
-  await expect(page.getByRole('heading', { name: 'Language' })).toBeVisible();
-  expect(await sticksOut(page)).toEqual([]);
-});
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(paper);
+    await expect(page.getByRole('heading', { name: 'Language' })).toBeVisible();
+    expect(await sticksOut(page)).toEqual([]);
+  },
+);
 
 test('the paper page loses nothing when the text is spaced or made twice as big', async ({
   browser,

@@ -239,7 +239,8 @@
   visibility: hidden;
 }
 /* D7: the look is poor (a class new to PaperWeave, bitmap fonts, stand-in faces): said once, above
-   the sheets, in the app's own type. */
+   the sheets, in the app's own type and colours. It sits on the desk, not on the page (which is
+   white in either theme, D10), so it takes the app's muted pair, which is legible in both. */
 .pages-note {
   margin: 0 auto 12px;
   width: fit-content;
@@ -249,6 +250,6 @@
   font:
     400 13px / 1.4 var(--pw-font-sans, system-ui),
     sans-serif;
-  color: var(--ink-soft, #555);
-  background: var(--panel, rgb(0 0 0 / 6%));
+  color: var(--muted-foreground);
+  background: var(--muted);
 }
