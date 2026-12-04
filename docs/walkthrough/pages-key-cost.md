@@ -24,7 +24,6 @@ CI's own runners by the measuring branch `wip/pages/key-cost-ci`.
 | `apps/web/app/projects/[id]/files/[fileId]/BuildPane.tsx`  | PDF.js is fetched and evaluated the first time the page is idle.                                                        |
 | `apps/web/lib/note.ts`, `FileEditor.tsx` (`Note`)          | The toolbar's line of news is a store of its own, drawn by a component of its own.                                      |
 | `apps/web/app/projects/[id]/files/[fileId]/Language.tsx`   | A check's findings are drawn 25 cards a frame.                                                                          |
-| `tests/e2e/pages-typing.spec.ts`, `pages.spec.ts`          | The timing tests type once the paper's own look is in (`data-look=final`).                                              |
 
 ## 1. The review's marks (FileEditor.tsx)
 
@@ -191,17 +190,3 @@ once with those before it. The cards, once all are drawn, are the ones drawn bef
 
 **What would break.** A test or a person looking for a card in the first frames after a long
 check might not find it yet; the cards arrive within a frame per 25. grammar.spec.ts passes.
-
-## 9. The timing tests start once the look is in (tests)
-
-The paper's own look arrives 20 to 30 s after the import, when the look job has read the first
-build. Its arrival takes the view down and mounts it again in the new look (PagesView.ts): 50 to
-80 ms of one task on CI, and then the new view's first scroll brings the screen's pages up to
-date (25 to 60 ms, far.ts). It is not a key, but it landed in the TeX pass of pages-typing:323 and
-in pages:466's window: the profiles put it in every one of 10 TeX passes. The two tests now wait
-for `data-look="final"` (PagesView: the view is drawn in the look it keeps) before they type, as
-pages-reflow waits on it to read the page at rest. Nothing about what they time or their ceilings
-changes.
-
-What would make this wrong: if the look could arrive more than once (a new look per build), the
-tests would wait for the first only. Today a view learns the look once (`learn`).
