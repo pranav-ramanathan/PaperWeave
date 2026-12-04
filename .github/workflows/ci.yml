@@ -82,6 +82,7 @@ jobs:
           path: ${{ runner.temp }}
       - run: zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load && rm "$RUNNER_TEMP/tex-image.tar.zst"
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:sandbox
 
   # The browser tests, in three shards that run side
