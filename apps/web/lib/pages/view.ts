@@ -47,7 +47,7 @@ import { VISUAL_SHORTCUTS } from '../visual';
 import { requestCompile } from '../workspace-bus';
 import { type FeatureEnv, leadOf, mountFeatures, type Parts, roleOf } from './feature';
 import { FEATURES } from './features';
-import { watchFar } from './far';
+import { nearOf, roughLines, watchFar } from './far';
 import {
   breakLines,
   breakText,
@@ -103,6 +103,8 @@ type Part = {
   width: number;
   /** Its lines are TeX's, from a build's pin (settle.ts). */
   pinned: boolean;
+  /** Its lines are an estimate (far.ts): it is far from the screen and not broken yet. */
+  rough?: boolean;
 };
 
 type Laid = {
@@ -123,21 +125,25 @@ type Laid = {
    * says whether the pages before it let it be where the build set it.
    */
   settled: Settled;
+  /** Laid out on an estimate (far.ts): estimated lines, or a box's height not asked for yet. */
+  rough?: boolean;
 };
 
 type Layout = {
   blocks: Laid[];
   placement: Placement;
   decos: DecorationSet;
-  /** Per block node: what its decorations were made from. */
-  made: Map<PMNode, { from: string; lines: Line[][] }>;
+  /** Per block node: what its decorations were made from; `far`: drawn in the cheap form. */
+  made: Map<PMNode, { from: string; lines: Line[][]; far?: boolean }>;
   /** The first block whose decorations are behind the layout, or -1. */
   stale: number;
+  /** The first block laid out on estimated lines (far.ts), or -1. */
+  rough: number;
 };
 
 /** What a transaction may tell the layout. */
 type Told =
-  | { flush: number }
+  | { flush: number; budget?: number }
   | { rebreak: true }
   | { remeasure: true }
   | { policy: BreakPolicy }
@@ -198,11 +204,35 @@ type Ctx = {
   moved: Set<PMNode>;
   /** The features' parts (features.ts): sizes of atoms they draw, and words before a layout. */
   parts: Parts;
+  /** An average character's width in a font, for estimated lines (`roughLines`). */
+  charW: Map<FontKey, number>;
+  /** A block atom's height as a feature last gave it, and when (`sizes`). */
+  boxH: WeakMap<PMNode, { v: number; h: number }>;
+  /** Changes when a feature may have changed a size: the faces, or a relayout it asked for. */
+  sizes: number;
 };
 
-/** A text block's lines as cached: `key` says what they were broken for, `pin` from what (and
- * `pinned`, whether they are the pin's). */
-type Cached = { key: string; para: Para; lines: Line[]; pin?: Pin; pinned: boolean };
+/**
+ * A text block's lines as cached: `key` says what they were broken for, `pin` from what (and
+ * `pinned`, whether they are the pin's). `rough`: an estimate (far.ts), to be broken.
+ */
+type Cached = {
+  key: string;
+  para: Para;
+  lines: Line[];
+  pin?: Pin;
+  pinned: boolean;
+  rough?: boolean;
+};
+
+/** Text whose width, over its length, is an average character's in a font. */
+const SAMPLE = 'the measured value of a signal improves when its noise is estimated well';
+
+function charWidth(ctx: Ctx, font: FontKey) {
+  let w = ctx.charW.get(font);
+  if (w === undefined) ctx.charW.set(font, (w = ctx.measure(SAMPLE, font) / SAMPLE.length));
+  return w;
+}
 
 /**
  * The text block the caret is in after a change, where in it, and its lines before the change:
@@ -366,13 +396,30 @@ function partOf(
   hold: Hold | null,
   typing: Typing | null,
   tag = tagOf(node),
+  exact = true,
 ): Omit<Part, 'row'> {
   const key = `${set.width}|${set.indent}|${set.justify}|${set.space?.width}|${set.space?.shrink}|${ctx.policy}|${ctx.version}|${tag}`;
   const width = set.width;
   const had = ctx.texts.get(node);
   const pin = ctx.pins.get(node);
-  if (had && had.key === key && had.pin === pin)
+  if (had && !had.rough && had.key === key && had.pin === pin)
     return { node, pos, para: had.para, lines: had.lines, width, pinned: had.pinned };
+  const caret = typing !== null && typing.node === node;
+  // Far from the screen and not broken for this setting: the lines it had stand for now, or an
+  // estimate (far.ts). It is broken in a later step, or once it comes near.
+  if (!exact && !caret && !hold) {
+    if (had)
+      return { node, pos, para: had.para, lines: had.lines, width, pinned: false, rough: true };
+    const guess = readPara(
+      node,
+      (marks) => ctx.fonts.of(tag, marks),
+      (atom) =>
+        ((atom.attrs.src as string | undefined)?.length ?? 1) * charWidth(ctx, ctx.fonts.atom),
+    );
+    const lines = roughLines(guess, set, (font) => charWidth(ctx, font));
+    ctx.texts.set(node, { key: '', para: guess, lines, pin, pinned: false, rough: true });
+    return { node, pos, para: guess, lines, width, pinned: false, rough: true };
+  }
   const para = readPara(
     node,
     (marks) => ctx.fonts.of(tag, marks),
@@ -384,7 +431,6 @@ function partOf(
   const kept = hold?.(pos, para, set) ?? null;
   if (kept) ctx.held.add(node);
   let lines = kept;
-  const caret = typing !== null && typing.node === node;
   // On TeX's lines, where a build pinned the block (settle.ts); marked if that moved a line end.
   let pinned = false;
   if (!lines && pin) {
@@ -392,7 +438,7 @@ function partOf(
     const tex = pin.lines?.[0]?.width;
     lines = pinnedLines(para, pin.ends, tex ? { ...set, width: pxOf(tex) } : set, ctx.measure);
     pinned = !!lines;
-    if (lines && had && !sameEnds(had.lines, lines)) ctx.moved.add(node);
+    if (lines && had && !had.rough && !sameEnds(had.lines, lines)) ctx.moved.add(node);
   }
   if (!lines) {
     // In the caret's block, the lines above the caret stay as they are (DESIGN 4.2).
@@ -428,9 +474,14 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
 }
 
 /**
- * Lay the document out and bring the decorations up to date: all of them for a block whose lines
- * changed, and for the others only before slice `upTo`. A later block whose place changed keeps
- * its old decorations for now (`stale`).
+ * Lay the document out and bring the decorations up to date before slice `upTo`: all of them for
+ * a block whose lines changed, and for the others only before slice `upTo`. A later block whose
+ * place or lines changed keeps its old decorations for now, or is drawn in the cheap form
+ * (`stale`; far.ts).
+ *
+ * Text blocks are broken up to `upTo`, and after that for `budget` milliseconds more, counted from
+ * the first block (so that a step always breaks one at least); the others are laid out on the
+ * lines they had, or on an estimate (`rough`).
  */
 function lay(
   doc: PMNode,
@@ -440,6 +491,7 @@ function lay(
   upTo: number,
   composing: Mapping | null,
   typing: Typing | null = null,
+  budget = 0,
 ): Layout {
   const { f } = ctx;
   for (const begin of ctx.parts.begin) begin(doc);
@@ -457,154 +509,246 @@ function lay(
     };
   }
 
-  const blocks: Laid[] = [];
-  const units: Block[] = [];
-  let prev: Laid | null = null;
-  doc.forEach((node, start) => {
-    const name = node.type.name;
-    const role = roleOf(ctx.parts, node);
-    // Printed nothing: no room, no glue, and not between the blocks around it. It stays in the
-    // document (a box of no height), and the next block is set as if it were not there.
-    if (role?.kind === 'unprinted') {
-      units.push(unitOf(node, { kind: 'box', height: 0, space: 0 }, ctx));
-      const settled = { changed: false };
-      blocks.push({ node, start, kind: 'box', parts: [], rows: 1, lh: 0, flush: false, settled });
-      return;
-    }
-    const flush = !prev || prev.kind === 'heading' || prev.node.type.name === 'math_block';
-    let laid: Laid;
-    if (name === 'paragraph' || name === 'heading') {
-      const style = name === 'paragraph' && role?.kind === 'text' ? role.style : null;
-      const base: Setting = style
-        ? { width: f.colW - style.left - style.right, indent: style.indent, justify: true }
-        : settingOf(node, flush, f);
-      // A heading's number is drawn before its text, in the room its first line gives it.
-      const set: Setting =
-        name === 'heading' ? { ...base, indent: base.indent + leadOf(ctx.parts, node) } : base;
-      const part = partOf(node, start + 1, set, ctx, hold, typing, style?.tag);
-      const lh = style
-        ? style.lineH
-        : name === 'heading'
-          ? headOf(f, node.attrs.level).lineH
-          : f.lineH;
-      const settled = settledOf(node, [part], ctx, {
-        f,
-        text: name === 'paragraph',
-        baseline: ctx.fonts.baseline(style?.tag ?? 'p'),
-        inset: style?.left ?? 0,
-      });
-      laid = {
-        node,
-        start,
-        kind: name === 'heading' ? 'heading' : 'text',
-        parts: [{ ...part, row: 0 }],
-        rows: part.lines.length,
-        lh,
-        flush,
-        settled,
-      };
-    } else if (name === 'list') {
-      const parts: Part[] = [];
-      let row = 0;
-      node.forEach((item, off) => {
-        const part = partOf(
-          item,
-          start + 1 + off + 1,
-          settingOf(item, false, f),
+  // Blocks are broken while the column they are about to fall in (their height so far over a
+  // column's: an estimate) is before `upTo`, and always to `through`; one the estimate put
+  // before `upTo` after all is broken in a second pass (below).
+  const horizon = upTo;
+  const measured = (through: number) => {
+    const until = budget > 0 ? performance.now() + budget : 0;
+    const blocks: Laid[] = [];
+    const units: Block[] = [];
+    let prev: Laid | null = null;
+    let height = 0;
+    doc.forEach((node, start) => {
+      const name = node.type.name;
+      const role = roleOf(ctx.parts, node);
+      const bi = blocks.length;
+      const exact =
+        bi <= through ||
+        Math.floor(height / f.colH) < horizon ||
+        (until > 0 && performance.now() < until);
+      // Printed nothing: no room, no glue, and not between the blocks around it. It stays in the
+      // document (a box of no height), and the next block is set as if it were not there.
+      if (role?.kind === 'unprinted') {
+        units.push(unitOf(node, { kind: 'box', height: 0, space: 0 }, ctx));
+        const settled = { changed: false };
+        blocks.push({ node, start, kind: 'box', parts: [], rows: 1, lh: 0, flush: false, settled });
+        return;
+      }
+      const flush = !prev || prev.kind === 'heading' || prev.node.type.name === 'math_block';
+      let laid: Laid;
+      if (name === 'paragraph' || name === 'heading') {
+        const style = name === 'paragraph' && role?.kind === 'text' ? role.style : null;
+        const base: Setting = style
+          ? { width: f.colW - style.left - style.right, indent: style.indent, justify: true }
+          : settingOf(node, flush, f);
+        // A heading's number is drawn before its text, in the room its first line gives it.
+        const set: Setting =
+          name === 'heading' ? { ...base, indent: base.indent + leadOf(ctx.parts, node) } : base;
+        const part = partOf(node, start + 1, set, ctx, hold, typing, style?.tag, exact);
+        const lh = style
+          ? style.lineH
+          : name === 'heading'
+            ? headOf(f, node.attrs.level).lineH
+            : f.lineH;
+        const settled = settledOf(node, [part], ctx, {
+          f,
+          text: name === 'paragraph',
+          baseline: ctx.fonts.baseline(style?.tag ?? 'p'),
+          inset: style?.left ?? 0,
+        });
+        laid = {
+          node,
+          start,
+          kind: name === 'heading' ? 'heading' : 'text',
+          parts: [{ ...part, row: 0 }],
+          rows: part.lines.length,
+          lh,
+          flush,
+          settled,
+        };
+      } else if (name === 'list') {
+        const parts: Part[] = [];
+        let row = 0;
+        node.forEach((item, off) => {
+          const part = partOf(
+            item,
+            start + 1 + off + 1,
+            settingOf(item, false, f),
+            ctx,
+            hold,
+            typing,
+            undefined,
+            exact,
+          );
+          parts.push({ ...part, row });
+          row += part.lines.length;
+        });
+        const settled = settledOf(node, parts, ctx, {
+          f,
+          text: true,
+          baseline: ctx.fonts.baseline('li'),
+          inset: listIndent(f),
+        });
+        laid = {
+          node,
+          start,
+          kind: 'text',
+          parts,
+          rows: Math.max(1, row),
+          lh: f.lineH,
+          flush,
+          settled,
+        };
+      } else {
+        // An atom block (a display, a float, raw LaTeX): a box of known height, as the feature
+        // that draws it says, or its LaTeX drawn in it. Never taller than a column.
+        // Far from the screen, one whose feature has not sized it for these faces stands at the
+        // height it had, or at its LaTeX's rows, until a step asks (a formula is drawn to be
+        // measured).
+        const sized = ctx.parts.blockHeight.get(name);
+        const v = ctx.sizes;
+        const had = ctx.boxH.get(node);
+        let h: number;
+        let rough = false;
+        if (role?.kind === 'box') h = role.height;
+        else if (!sized) h = boxRows(node, ctx) * f.lineH;
+        else if (exact) {
+          h = sized(node);
+          ctx.boxH.set(node, { v, h });
+        } else if (had?.v === v) h = had.h;
+        else {
+          h = had?.h ?? boxRows(node, ctx) * f.lineH;
+          rough = true;
+        }
+        const settled = settledOf(node, [], ctx, { f, text: false, baseline: 0, inset: 0 });
+        laid = {
+          node,
+          start,
+          kind: 'box',
+          parts: [],
+          rows: 1,
+          lh: Math.min(f.colH, h),
+          flush,
+          rough,
+          settled,
+        };
+      }
+      // The glue above: a heading's, the room below the heading before, half a line around a list
+      // or a box (`\topsep`, `\abovedisplayskip`, roughly; the look will say, P18).
+      const loose = (l: Laid) => l.kind === 'box' || l.node.type.name === 'list';
+      let space = 0;
+      if (!prev) space = 0;
+      else if (laid.kind === 'heading') space = headOf(f, node.attrs.level).above;
+      else if (prev.kind === 'heading') space = headOf(f, prev.node.attrs.level).below;
+      else if (loose(laid) || loose(prev)) space = q(f.lineH / 2);
+      height += space + laid.rows * laid.lh;
+      const { at, changed } = laid.settled;
+      units.push(
+        unitOf(
+          node,
+          laid.kind === 'box'
+            ? { kind: 'box', height: laid.lh, space, changed }
+            : {
+                kind: laid.kind,
+                lines: laid.rows,
+                lineHeight: laid.lh,
+                space,
+                penalty: laid.kind === 'heading' && node.attrs.level === 1 ? -300 : 0,
+                at,
+                changed,
+              },
           ctx,
-          hold,
-          typing,
-        );
-        parts.push({ ...part, row });
-        row += part.lines.length;
-      });
-      const settled = settledOf(node, parts, ctx, {
-        f,
-        text: true,
-        baseline: ctx.fonts.baseline('li'),
-        inset: listIndent(f),
-      });
-      laid = {
-        node,
-        start,
-        kind: 'text',
-        parts,
-        rows: Math.max(1, row),
-        lh: f.lineH,
-        flush,
-        settled,
-      };
-    } else {
-      // An atom block (a display, a float, raw LaTeX): a box of known height, as the feature
-      // that draws it says, or its LaTeX drawn in it. Never taller than a column.
-      const sized = ctx.parts.blockHeight.get(name);
-      const lh = Math.min(
-        f.colH,
-        role?.kind === 'box' ? role.height : sized ? sized(node) : boxRows(node, ctx) * f.lineH,
+        ),
       );
-      const settled = settledOf(node, [], ctx, { f, text: false, baseline: 0, inset: 0 });
-      laid = { node, start, kind: 'box', parts: [], rows: 1, lh, flush, settled };
-    }
-    // The glue above: a heading's, the room below the heading before, half a line around a list
-    // or a box (`\topsep`, `\abovedisplayskip`, roughly; the look will say, P18).
-    const loose = (l: Laid) => l.kind === 'box' || l.node.type.name === 'list';
-    let space = 0;
-    if (!prev) space = 0;
-    else if (laid.kind === 'heading') space = headOf(f, node.attrs.level).above;
-    else if (prev.kind === 'heading') space = headOf(f, prev.node.attrs.level).below;
-    else if (loose(laid) || loose(prev)) space = q(f.lineH / 2);
-    const { at, changed } = laid.settled;
-    units.push(
-      unitOf(
-        node,
-        laid.kind === 'box'
-          ? { kind: 'box', height: laid.lh, space, changed }
-          : {
-              kind: laid.kind,
-              lines: laid.rows,
-              lineHeight: laid.lh,
-              space,
-              penalty: laid.kind === 'heading' && node.attrs.level === 1 ? -300 : 0,
-              at,
-              changed,
-            },
-        ctx,
-      ),
-    );
-    blocks.push(laid);
-    prev = laid;
-  });
+      blocks.push(laid);
+      prev = laid;
+    });
+    return { blocks, units };
+  };
 
   const rules: Rules = { leading: f.lineH, club: f.club, widow: f.widow };
-  const placement = place(units, rules, f, before?.placement);
+  let { blocks, units } = measured(-1);
+  let placement = place(units, rules, f, before?.placement);
+  // A block on estimated lines that the estimate put before `upTo` after all is broken now, with
+  // every block before it: the slices before `upTo` are drawn, on their lines.
+  for (;;) {
+    let last = -1;
+    blocks.forEach((laid, b) => {
+      if (placement.blocks[b].slice < upTo && roughOf(laid)) last = b;
+    });
+    if (last < 0) break;
+    ({ blocks, units } = measured(last));
+    placement = place(units, rules, f, placement);
+  }
+
   const made: Layout['made'] = new Map();
   const drop: Decoration[] = [];
   const add: Decoration[] = [];
   let stale = -1;
+  let rough = -1;
   blocks.forEach((laid, b) => {
     const p = placement.blocks[b];
+    if (rough < 0 && roughOf(laid)) rough = b;
     const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}`;
     const lines = laid.parts.map((part) => part.lines);
     const was = made.has(laid.node) ? undefined : before?.made.get(laid.node);
-    if (was && was.lines.length === lines.length && was.lines.every((l, i) => l === lines[i])) {
+    const same =
+      was && was.lines.length === lines.length && was.lines.every((l, i) => l === lines[i]);
+    const far = p.slice >= upTo;
+    if (was && same) {
       if (was.from === from) return void made.set(laid.node, was);
-      if (p.slice >= upTo) {
+      if (far) {
         if (stale < 0) stale = b;
         return void made.set(laid.node, was);
       }
+    } else if (far && was?.far) {
+      // Already drawn in the cheap form, which does not show the lines: it stays as it is.
+      if (stale < 0) stale = b;
+      return void made.set(laid.node, was);
     }
-    made.set(laid.node, { from, lines });
     const end = laid.start + laid.node.nodeSize;
     for (const d of mapped.find(laid.start, end))
       if (d.from >= laid.start && d.to <= end) drop.push(d);
+    if (far) {
+      // Far from the screen, and new or changed: the cheap form, brought up to date later.
+      if (stale < 0) stale = b;
+      made.set(laid.node, { from: '', lines, far: true });
+      add.push(decorateFar(laid, p));
+      return;
+    }
+    made.set(laid.node, { from, lines });
     const pinned = laid.parts.some((part) => ctx.pins.has(part.node));
     const moved = laid.parts.some((part) => ctx.moved.has(part.node));
     add.push(...decorate(laid, p, f, pinned, moved));
   });
   ctx.moved.clear();
   const decos = drop.length || add.length ? mapped.remove(drop).add(doc, add) : mapped;
-  return { blocks, placement, decos, made, stale };
+  return { blocks, placement, decos, made, stale, rough };
 }
+
+/** Whether a block is laid out on an estimate. */
+const roughOf = (laid: Laid) => !!laid.rough || laid.parts.some((part) => part.rough);
+
+/**
+ * A block far from the screen, drawn cheaply (far.ts): its slice and box only. Its text wraps as
+ * the browser likes, in a box of its height that is neither laid out nor painted off the screen.
+ */
+function decorateFar(laid: Laid, p: Placement['blocks'][number]): Decoration {
+  return Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
+    class: `pg-b pg-far s${p.slice}${laid.flush ? ' pg-ni' : ''}`,
+    style: placeOf(p),
+  });
+}
+
+/**
+ * A block's box where the layout put it. Set where a build set it (slices.ts): a padding less
+ * than nothing is a margin, and its lines start where TeX's do.
+ */
+const placeOf = (p: Placement['blocks'][number]) =>
+  p.pad < 0
+    ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
+    : `height:${p.height}px;padding-top:${p.pad}px`;
 
 /** The decorations of one block: its slice and box, and the lines of its text blocks. */
 function decorate(
@@ -615,12 +759,7 @@ function decorate(
   moved = false,
 ): Decoration[] {
   const split = p.splits.length > 0;
-  // Set where a build set it (slices.ts): a padding less than nothing is a margin, and its lines
-  // start where TeX's do.
-  const where =
-    p.pad < 0
-      ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
-      : `height:${p.height}px;padding-top:${p.pad}px`;
+  const where = placeOf(p);
   // A paragraph's box is TeX's line box too: as wide as its lines (the abstract's is narrower).
   const { shift, width } = laid.settled;
   const left = p.shown && shift ? `;left:${target(p.slice, f).x + shift}px` : '';
@@ -858,7 +997,12 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const host = document.createElement('div');
   root.append(host);
 
-  let near = () => Infinity;
+  // Where the screen ends, before anything is drawn (far.ts). The first layout breaks the lines
+  // on the screen and a page past it, and draws the rest cheaply: the next steps bring the pages
+  // after it up to date before a key would.
+  const near0 = nearOf(root, f);
+  const first = nearOf(root, f, 0);
+  let near = () => near0;
   // A press in the text, whose caret the editor may not have heard of at the next key.
   let pressed = false;
   // When a key was last pressed in the text: settling holds the caret's block back after one.
@@ -946,26 +1090,33 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     built,
     moved: new Set(),
     parts,
+    charW: new Map(),
+    boxH: new WeakMap(),
+    sizes: 0,
   };
   root.dataset.breaker = ctx.policy;
 
   const layout = new Plugin<Layout>({
     key: layoutKey,
     state: {
-      init: (_, state) => lay(state.doc, null, DecorationSet.empty, ctx, Infinity, null),
+      init: (_, state) => lay(state.doc, null, DecorationSet.empty, ctx, first, null),
       apply(tr, before, old, state) {
         const told = tr.getMeta(layoutKey) as Told | undefined;
         if (told && ('remeasure' in told || 'policy' in told)) {
           if ('remeasure' in told) {
             ctx.measure.clear();
+            ctx.charW.clear();
             ctx.fonts = readFonts(root);
           } else ctx.policy = told.policy;
           ctx.version++;
+          ctx.sizes++;
           ctx.frozen = null;
-          return lay(state.doc, null, DecorationSet.empty, ctx, Infinity, null);
+          // Broken again near the screen; elsewhere on the lines they had until a step comes.
+          return lay(state.doc, before, before.decos, ctx, near(), null);
         }
         let next = before;
         if (told && 'rebreak' in told) {
+          ctx.sizes++;
           const typing = typingOf(old, state);
           for (const node of ctx.held) ctx.texts.delete(node);
           ctx.held.clear();
@@ -983,7 +1134,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           );
         } else if (told && 'settle' in told)
           next = lay(state.doc, before, before.decos, ctx, near(), null);
-        else if (told) next = lay(state.doc, before, before.decos, ctx, told.flush, null);
+        else if (told)
+          next = lay(state.doc, before, before.decos, ctx, told.flush, null, null, told.budget);
         // The caret has left the block it was typing in: that block is broken whole again.
         if (ctx.frozen && ctx.frozen !== state.selection.$head.parent) {
           ctx.texts.delete(ctx.frozen);
@@ -1011,14 +1163,24 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         root,
         marked: opts.marked ?? root,
         frame: () => f,
+        near: near0,
         behind: () => {
           const l = layoutKey.getState(view.state)!;
-          return l.stale < 0 ? null : l.placement.blocks[l.stale].slice;
+          const at = [l.stale, l.rough]
+            .filter((b) => b >= 0)
+            .map((b) => l.placement.blocks[b].slice);
+          if (fontsDue) at.push(0);
+          return at.length ? Math.min(...at) : null;
         },
-        flush: (upTo) =>
-          view.dispatch(view.state.tr.setMeta(layoutKey, { flush: upTo } satisfies Told)),
-        busy: () => view.composing,
+        rough: () => layoutKey.getState(view.state)!.rough >= 0,
+        flush: (upTo, budget) =>
+          view.dispatch(view.state.tr.setMeta(layoutKey, { flush: upTo, budget } satisfies Told)),
+        busy: () => view.composing || fontsDue !== null,
+        lastKey: () => lastKey,
       });
+      // Faces that arrived since the last layout, not laid out for yet (`fontsChanged`).
+      let fontsDue: 'all' | 'maths' | null = null;
+      let fontsFrame = 0;
       near = far.near;
       far.later();
       // A press that is not on a line's own text (a margin, after a short line, below a column's
@@ -1060,15 +1222,32 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // if it is a face of the galley's text. KaTeX's faces change only the formulas: those and
       // the blocks they are in are measured again. Any other (pdf.js's, for the pictures of hard
       // blocks) changes nothing measured here, and is not a reason to lay the paper out again.
+      //
+      // Laid out again after the next paint, not in the task the faces arrive in: they arrive
+      // just after the paper is first laid out, and the two in one frame made the longest frame
+      // of its opening. Until then the view says a page is behind (`busy`, far.ts).
       const fontsChanged = (event: Event) => {
         if (view.isDestroyed) return;
         const loaded = (event as FontFaceSetLoadEvent).fontfaces;
         const names = loaded?.map((face) => familyName(face.family));
-        if (!names || names.some((name) => ctx.fonts.families.has(name)))
-          return view.dispatch(
-            view.state.tr.setMeta(layoutKey, { remeasure: true } satisfies Told),
-          );
-        if (!names.some((name) => name.startsWith('katex_'))) return;
+        const all = !names || names.some((name) => ctx.fonts.families.has(name));
+        if (!all && !names.some((name) => name.startsWith('katex_'))) return;
+        fontsDue = fontsDue === 'all' || all ? 'all' : 'maths';
+        if (fontsFrame) return;
+        fontsFrame = requestAnimationFrame(() => {
+          fontsFrame = window.setTimeout(() => {
+            const due = fontsDue;
+            fontsFrame = 0;
+            fontsDue = null;
+            if (view.isDestroyed || !due) return;
+            if (due === 'all')
+              view.dispatch(view.state.tr.setMeta(layoutKey, { remeasure: true } satisfies Told));
+            else facesOfMaths();
+          });
+        });
+        far.later();
+      };
+      const facesOfMaths = () => {
         ctx.mathsVersion++;
         view.state.doc.descendants((node) => {
           if (!node.isTextblock) return true;
@@ -1096,6 +1275,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         },
         destroy() {
           clearTimeout(rebreak);
+          cancelAnimationFrame(fontsFrame);
+          clearTimeout(fontsFrame);
           offPolicy();
           far.destroy();
           root.removeEventListener('mousedown', press);

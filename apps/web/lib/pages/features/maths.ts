@@ -10,6 +10,7 @@ export const maths: PagesFeature = {
   name: 'maths',
   mount(env) {
     const { source, frame: f } = env;
+    let doc: PMNode | null = null;
     const m = createMaths({
       root: env.root,
       nonce: env.opts.nonce,
@@ -32,16 +33,36 @@ export const maths: PagesFeature = {
       plugins: [m.plugin],
       nodeViews: m.nodeViews,
       layout: {
-        // The displays not measured yet are measured together, not one forced layout each.
-        begin(doc) {
-          const displays: PMNode[] = [];
-          doc.forEach((node) => void (node.type.name === 'math_block' && displays.push(node)));
-          m.measureAll(displays);
+        begin(d) {
+          doc = d;
         },
-        blockHeight: { math_block: m.height },
+        // A display not measured yet is measured with the others near it in the paper that are
+        // not either, together: one forced layout, not one each. The layout asks only for those
+        // it lays out on their real heights (near the screen, or in a step between keys); the
+        // others stand at an estimate until then (view.ts, far.ts).
+        blockHeight: {
+          math_block(node) {
+            if (doc && !m.measured(node)) m.measureAll(displaysAfter(doc, node));
+            return m.height(node);
+          },
+        },
         inlineWidth: { math_inline: m.width },
       },
       destroy: m.destroy,
     };
   },
 };
+
+/** How many blocks after a display the displays measured with it are found in. */
+const NEAR_BLOCKS = 40;
+
+/** A display, and the displays in the `NEAR_BLOCKS` blocks after it. */
+function displaysAfter(doc: PMNode, display: PMNode): PMNode[] {
+  const out: PMNode[] = [];
+  let from = -1;
+  doc.forEach((node, _, i) => {
+    if (node === display) from = i;
+    if (from >= 0 && i - from <= NEAR_BLOCKS && node.type.name === 'math_block') out.push(node);
+  });
+  return out.length ? out : [display];
+}

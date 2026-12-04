@@ -16,6 +16,13 @@ export const model = (parsed: Parsed, phantom: Phantom | null = null): Model => 
 });
 
 export const markKey = (marks: readonly string[]) => [...new Set(marks)].sort().join(',');
+/**
+ * Whether two lists of marks are the same set, as `markKey` compares them. Most pieces in a row
+ * have the very same list, or none: those are answered without making the keys (a paper's
+ * projection compared every piece's key with the last one's).
+ */
+const sameMarks = (a: readonly string[], b: readonly string[]) =>
+  a === b || (a.length === b.length && a.every((m, i) => m === b[i])) || markKey(a) === markKey(b);
 /** How many positions a piece takes up in the visual document. */
 export const width = (p: Piece) =>
   p.k === 'text' ? p.e - p.s : p.k === 'ws' || p.k === 'esc' || p.k === 'atom' ? 1 : 0;
@@ -53,7 +60,7 @@ export function projector(schema: Schema): (m: Model) => PMNode {
       const shown =
         p.k === 'text' ? text.slice(p.s, p.e) : p.k === 'ws' ? ' ' : p.k === 'esc' ? p.ch! : '';
       if (!shown) continue;
-      if (markKey(p.marks) !== markKey(bufMarks)) flush();
+      if (!sameMarks(p.marks, bufMarks)) flush();
       buf += shown;
       bufMarks = p.marks;
     }
