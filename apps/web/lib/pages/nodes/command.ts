@@ -1,6 +1,9 @@
 // Pages: a command that prints a short text, drawn as the text and opened into the command (P26;
-// DESIGN 2.3 and 3.2). Citations and references (cite.ts, ref.ts) are the two kinds. Each is an
-// inline atom whose text is what the build printed for it, or its key, muted, where it has not.
+// DESIGN 2.3 and 3.2). Citations and references (cite.ts, ref.ts) are two kinds; the third is any
+// other inline command (rawcmd.ts: a paper's own macro, `\lstinline`, `\LaTeX`), which is a
+// `raw_inline` atom of which this file draws only those the kind says (`draws`), the rest being
+// drawn by whoever draws the type. Each is an inline atom whose text is what the build printed for
+// it, or its key (a command: its LaTeX, as the page has always drawn it), where it has not.
 //
 // How it is drawn: one unbreakable run of text, in the paper's face, with no stretch of its own
 // (the line's word spacing is not added to the space in "[1, 2]": TeX's line was not stretched
@@ -27,17 +30,29 @@ import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 export type Shown = {
   text: string;
   /** `build`: printed by the build; `key`: not yet, the key stands in; `unknown`: the build or the
-   * bibliography knows no such thing; `quiet`: it prints nothing. */
-  how: 'build' | 'key' | 'unknown' | 'quiet';
+   * bibliography knows no such thing; `quiet`: it prints nothing; `source`: not yet, its LaTeX
+   * stands in, drawn and measured as the page draws LaTeX (a command only). */
+  how: 'build' | 'key' | 'unknown' | 'quiet' | 'source';
   /** For a screen reader: what it names. */
   says: string;
+  /** The build set it in a fixed-pitch face: it is drawn in the galley's monospaced one. */
+  mono?: boolean;
 };
 
 /** One kind of atom: its node type and what it shows for its command. */
 export type Kind = {
-  type: 'cite' | 'ref';
-  noun: 'citation' | 'reference';
+  type: 'cite' | 'ref' | 'raw_inline';
+  noun: 'citation' | 'reference' | 'command';
   shown(src: string): Shown;
+  /**
+   * Which nodes of the type this kind draws (the type is shared with whoever draws the others);
+   * absent: all of them, and the kind owns the type.
+   */
+  draws?(node: PMNode): boolean;
+  /** Whether `next` is one such command by itself, as the parser reads it. */
+  accepts(next: string): boolean;
+  /** What the field says it must be: "one citation or reference", "one command". */
+  one: string;
 };
 
 export type AtomEnv = {
@@ -61,13 +76,21 @@ export type AtomEnv = {
 };
 
 export type Atoms = {
+  /** The node views for the types this owns. */
   nodeViews: Record<
     string,
     (node: PMNode, view: EditorView, getPos: () => number | undefined) => NodeView
   >;
   plugin: Plugin;
-  /** The width of an atom as drawn, by node type. */
+  /** The width of an atom as drawn, by node type, for the types this owns. */
   widths: Record<string, (node: PMNode) => number>;
+  /** The same for a type that is shared: undefined for a node of it that this does not draw. */
+  sharedWidths: Record<string, (node: PMNode) => number | undefined>;
+  /** The node views for a type that is shared: undefined for a node this does not draw. */
+  sharedNodeViews: Record<
+    string,
+    (node: PMNode, view: EditorView, getPos: () => number | undefined) => NodeView | undefined
+  >;
   /** What an atom shows has changed (a build, the bibliography): draw them all again. */
   redraw(): void;
   destroy(): void;
@@ -87,6 +110,7 @@ const CSS = `
 .pw-c-probe code{font-family:var(--pw-font-mono),monospace}
 .pw-c{position:relative;white-space:nowrap;word-spacing:0!important;letter-spacing:0;text-indent:0}
 .pw-c-key,.pw-c-unknown{color:${MUTED}}
+.pg-galley .pw-c.pw-c-mono{font-family:var(--pw-font-mono),monospace;font-style:normal}
 .pw-c-quiet{display:inline-block;width:0;overflow:visible}
 .pw-c-quiet::before{content:'\\00b7';color:${MUTED};position:absolute;left:0}
 .pw-c.pw-open{display:inline-block;vertical-align:top;height:var(--pg-line)}
@@ -98,22 +122,36 @@ const CSS = `
 const CHANGED =
   'That text changed before the edit arrived. Your version is kept here; press Escape again to drop it.';
 
-/** Whether `next` is one citation or reference by itself, as the parser reads it. */
-export function oneCommand(next: string): boolean {
+/**
+ * Whether `next` is one atom of a kind `accept` takes, by itself, as the parser reads it. A
+ * command that is alone in a block is read as a block of its own (`\method{}` is not a text
+ * block), so with `inText` it is read between two words, as it stands in a paragraph.
+ */
+export function oneAtom(
+  next: string,
+  accept: (type: string | undefined) => boolean,
+  inText = false,
+): boolean {
   if (next !== next.trim() || !next) return false;
-  const blocks = parse(next).blocks.filter((b) => b.body.kind !== 'ws');
+  const [before, after] = inText ? ['xx ', ' yy'] : ['', ''];
+  const blocks = parse(before + next + after).blocks.filter((b) => b.body.kind !== 'ws');
   if (blocks.length !== 1) return false;
   const body = blocks[0].body;
   if (body.kind !== 'para') return false;
   const pieces = body.pieces.filter((p) => p.k !== 'ws');
+  const atoms = pieces.filter((p) => p.k === 'atom');
   return (
-    pieces.length === 1 &&
-    pieces[0].k === 'atom' &&
-    (pieces[0].type === 'cite' || pieces[0].type === 'ref') &&
-    pieces[0].s === 0 &&
-    pieces[0].e === next.length
+    atoms.length === 1 &&
+    pieces.every((p) => p === atoms[0] || (inText && p.k === 'text')) &&
+    accept(atoms[0].type) &&
+    atoms[0].s === before.length &&
+    atoms[0].e === before.length + next.length
   );
 }
+
+/** Whether `next` is one citation or reference by itself, as the parser reads it. */
+export const oneCommand = (next: string) =>
+  oneAtom(next, (type) => type === 'cite' || type === 'ref');
 
 type OpenState = {
   mini: Mini;
@@ -149,19 +187,24 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const sizes = new Map<string, number>();
   let sizesFor = -1;
   /** The width of `text` as drawn, in the faces of the marks it is under. */
-  const measure = (text: string, marks: readonly string[]) => {
+  const measure = (text: string, marks: readonly string[], mono = false) => {
     const v = env.version();
     if (v !== sizesFor) {
       sizes.clear();
       sizesFor = v;
     }
-    const k = `${marks.join(',')}|${text}`;
+    const k = `${marks.join(',')}${mono ? ',mono' : ''}|${text}`;
     let n = sizes.get(k);
     if (n === undefined) {
       const holder = document.createElement('span');
       holder.className = 'pw-c';
       holder.textContent = text;
       let top: HTMLElement = holder;
+      if (mono) {
+        const wrap = document.createElement('code');
+        wrap.append(top);
+        top = wrap;
+      }
       for (const m of marks) {
         const wrap = document.createElement(
           m === 'textbf' ? 'strong' : m === 'texttt' ? 'code' : 'em',
@@ -180,11 +223,20 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const marksOf = (node: PMNode) => node.marks.map((m) => m.type.name);
   const fieldWidth = (draft: string) =>
     Math.min(env.colW, Math.max(FIELD_MIN, Math.ceil(env.source(draft || ' ')) + 2 * PAD + 2));
+  /** The kind that draws this node, if one does. */
+  const kindOf = (node: PMNode) => {
+    const k = byType.get(node.type.name as Kind['type']);
+    return k && (!k.draws || k.draws(node)) ? k : undefined;
+  };
   const width = (node: PMNode) => {
+    const kind = kindOf(node);
+    if (!kind) return undefined;
     if (current && current.node === node && current.open)
       return fieldWidth(current.open.mini.value());
-    const shown = byType.get(node.type.name as Kind['type'])!.shown(node.attrs.src);
-    return shown.how === 'quiet' ? 0 : measure(shown.text, marksOf(node));
+    const shown = kind.shown(node.attrs.src);
+    // The LaTeX of a command, as the page draws LaTeX: in the width the layout has always had.
+    if (shown.how === 'source') return env.source(shown.text);
+    return shown.how === 'quiet' ? 0 : measure(shown.text, marksOf(node), shown.mono);
   };
 
   // ---- the node view -------------------------------------------------------------------------
@@ -213,9 +265,18 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       const src: string = this.node.attrs.src;
       const shown = this.kind.shown(src);
       const dom = this.dom;
-      dom.className = `pw-c pw-${this.kind.type} pw-c-${shown.how}`;
+      // Its LaTeX stands in as every raw atom has been drawn: by the galley's atom style.
+      dom.className =
+        shown.how === 'source'
+          ? `pw-atom pw-${this.kind.type} pw-c pw-c-source`
+          : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}`;
       dom.textContent = shown.text;
       dom.title = src;
+      if (shown.how === 'source') {
+        dom.removeAttribute('role');
+        dom.removeAttribute('aria-label');
+        return;
+      }
       dom.setAttribute('role', 'group');
       dom.setAttribute(
         'aria-label',
@@ -228,7 +289,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     }
 
     update(node: PMNode) {
-      if (node.type !== this.node.type) return false;
+      if (node.type !== this.node.type || (this.kind.draws && !this.kind.draws(node))) return false;
       const was = this.node;
       this.node = node;
       if (this.open) {
@@ -365,8 +426,8 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       // The text under it changed since it was opened: the command would name the new text as its
       // own and overwrite it. Not that.
       if (this.node.attrs.src !== o.base) return CHANGED;
-      if (!oneCommand(next))
-        return 'This is not one citation or reference by itself: a brace that does not close, or other text with it. Fix it here, or edit it in the source.';
+      if (!this.kind.accepts(next))
+        return `This is not ${this.kind.one} by itself: a brace that does not close, or other text with it. Fix it here, or edit it in the source.`;
       const c = env.bridge.atomCommand(this.view.state, pos, next);
       if (!c) return `This ${this.kind.noun} cannot be edited here. Edit it in the source.`;
       const made = env.bridge.rewriteCommand(c, next);
@@ -405,7 +466,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   }
 
   // ---- the plugin: how an atom is opened -----------------------------------------------------
-  const mine = (node: PMNode) => byType.has(node.type.name as Kind['type']);
+  const mine = (node: PMNode) => !!kindOf(node);
   const plugin = new Plugin({
     key,
     props: {
@@ -431,12 +492,22 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     },
   });
 
+  const owned = kinds.filter((k) => !k.draws);
+  const shared = kinds.filter((k) => k.draws);
   return {
     nodeViews: Object.fromEntries(
-      kinds.map((k) => [k.type, (node, view, getPos) => new AtomView(node, view, getPos)]),
+      owned.map((k) => [k.type, (node, view, getPos) => new AtomView(node, view, getPos)]),
+    ),
+    sharedNodeViews: Object.fromEntries(
+      shared.map((k) => [
+        k.type,
+        (node: PMNode, view: EditorView, getPos: () => number | undefined) =>
+          k.draws!(node) ? new AtomView(node, view, getPos) : undefined,
+      ]),
     ),
     plugin,
-    widths: Object.fromEntries(kinds.map((k) => [k.type, width])),
+    widths: Object.fromEntries(owned.map((k) => [k.type, (node: PMNode) => width(node) ?? 0])),
+    sharedWidths: Object.fromEntries(shared.map((k) => [k.type, width])),
     redraw() {
       for (const a of live) if (!a.open) a.show();
     },

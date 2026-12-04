@@ -102,6 +102,12 @@ export type FeatureLayout = {
   blockHeight?: Record<string, (node: PMNode) => number>;
   /** An inline atom's width. */
   inlineWidth?: Record<string, (node: PMNode) => number>;
+  /**
+   * An inline atom's width, for some of the nodes of a type another feature sizes the rest of
+   * (CORE, as `sharedNodeViews` is for drawing): undefined for a node it does not size. The
+   * features are asked in the list's order, then the one that owns the type, which must exist.
+   */
+  sharedInlineWidth?: Record<string, (node: PMNode) => number | undefined>;
 };
 
 /** A node view for some of the nodes of a type: undefined for the others. */
@@ -188,6 +194,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
   };
   const owner = new Map<string, string>();
   const shared = new Map<string, SharedNodeView[]>();
+  const sharedWidth = new Map<string, ((node: PMNode) => number | undefined)[]>();
   const claim = (what: string, type: string, name: string) => {
     const had = owner.get(`${what}|${type}`);
     if (had) throw new Error(`Pages features ${had} and ${name} both give the ${what} of ${type}`);
@@ -213,6 +220,8 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
       claim('width', type, name);
       parts.inlineWidth.set(type, size);
     }
+    for (const [type, size] of Object.entries(m.layout?.sharedInlineWidth ?? {}))
+      sharedWidth.set(type, [...(sharedWidth.get(type) ?? []), size]);
     if (m.keys?.moves) parts.moves.push(m.keys.moves);
     if (m.keys) parts.keyDown.push(m.keys.down);
     if (m.start) parts.start.push(m.start);
@@ -231,6 +240,19 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
       // The editor's own drawing stands where nobody draws it (a node view that is undefined).
       return owned?.(node, view, getPos, deco, inner) as ReturnType<NodeViewConstructor>;
     };
+  }
+  // A width some features give only for some nodes of a type: they are asked in the list's order,
+  // then the owner of the type (a type nobody owns has no width to fall back to: a mistake).
+  for (const [type, sizes] of sharedWidth) {
+    const owned = parts.inlineWidth.get(type);
+    if (!owned) throw new Error(`Pages feature gives some widths of ${type}, which nobody owns`);
+    parts.inlineWidth.set(type, (node) => {
+      for (const size of sizes) {
+        const n = size(node);
+        if (n !== undefined) return n;
+      }
+      return owned(node);
+    });
   }
   return parts;
 }

@@ -6,14 +6,14 @@ import { lineMap, parse, parseSyncTeX } from '@paperweave/latex';
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import { describe, expect, test } from 'vitest';
 import type { Here } from './carry';
-import { type PageText, pagesNeeded, printedAtoms } from './printed';
+import { isCommand, type PageText, pagesNeeded, printedAtoms, printedRuns } from './printed';
 
 const pt = (n: number) => Math.round(n * 65781.76);
 const at = (x: number, y: number) => `${pt(x)},${pt(y)}`;
 const HEIGHT = 792;
-type Word = { t: string; line: number };
+type Word = { t: string; line: number; mono?: boolean };
 type TLine = { y: number; box: number; words: Word[] };
-const w = (t: string, line: number): Word => ({ t, line });
+const w = (t: string, line: number, mono = false): Word => ({ t, line, mono });
 
 /** A page of the PDF as the build wrote it: words are items, with the spaces pdf.js puts in. */
 function built(src: string, lines: TLine[]): { map: LineMap; pages: PageText[] } {
@@ -27,15 +27,21 @@ function built(src: string, lines: TLine[]): { map: LineMap; pages: PageText[] }
     '{1',
     `[1,1:${at(72, 700)}:${pt(300)},${pt(650)},0`,
   ];
-  const items: LineMapPage['items'] = [];
+  const items: PageText['items'] = [];
   for (const line of lines) {
-    sync.push(`(1,${line.box}:${at(72, line.y)}:${pt(300)},${pt(8)},${pt(2)}`);
+    sync.push(`(1,${line.box}:${at(72, line.y)}:${pt(460)},${pt(8)},${pt(2)}`);
     let x = 72;
     line.words.forEach((word, i) => {
       const str = i < line.words.length - 1 ? `${word.t} ` : word.t;
       const width = 5 * str.length;
       sync.push(`x1,${word.line}:${at(x, line.y)}`, `g1,${word.line}:${at(x + width, line.y)}`);
-      items.push({ str, transform: [10, 0, 0, 10, x, HEIGHT - line.y], width, height: 10 });
+      items.push({
+        str,
+        transform: [10, 0, 0, 10, x, HEIGHT - line.y],
+        width,
+        height: 10,
+        mono: word.mono,
+      });
       x += width;
     });
     sync.push(')');
@@ -45,7 +51,17 @@ function built(src: string, lines: TLine[]): { map: LineMap; pages: PageText[] }
   const map = lineMap({
     revision: 'rev',
     sync: parseSyncTeX(sync.join('\n')),
-    pages: [page],
+    pages: [
+      {
+        view: page.view,
+        items: items.map(({ str, transform, width, height }) => ({
+          str,
+          transform,
+          width,
+          height,
+        })),
+      } satisfies LineMapPage,
+    ],
     texts: { 'main.tex': src },
   });
   return { map, pages: [page] };
@@ -268,5 +284,175 @@ describe('printedAtoms', () => {
     expect([...printedAtoms(b.map, b.pages, here(tail), 'main.tex')]).toEqual([
       ['\\cite{k}', '[3]'],
     ]);
+  });
+});
+
+// Any other inline command: a paper's own macro, `\lstinline`, `\LaTeX`. What lies between two
+// proven runs, with one command between them, is what it printed.
+describe('printedRuns: inline commands that are not citations', () => {
+  const prose = (...ws: Word[]) => ws;
+  const SRC1 = 'Alpha beta gamma we call it \\method{} and then delta epsilon zeta.\n';
+  const words1 = (printed: Word[]) =>
+    prose(
+      w('Alpha', 1),
+      w('beta', 1),
+      w('gamma', 1),
+      w('we', 1),
+      w('call', 1),
+      w('it', 1),
+      ...printed,
+      w('and', 1),
+      w('then', 1),
+      w('delta', 1),
+      w('epsilon', 1),
+      w('zeta.', 1),
+    );
+  const one = (src: string, words: Word[]) => {
+    const b = built(src, [{ y: 100, box: 3, words }]);
+    expect(b.map.blocks[0].confidence).toBe('exact');
+    return printedRuns(b.map, b.pages, here(src), 'main.tex');
+  };
+
+  test('a user macro: what the PDF has where it stands', () => {
+    const got = one(SRC1, words1([w('Weave', 1)]));
+    expect([...got]).toEqual([['\\method{}', { text: 'Weave', mono: false }]]);
+  });
+
+  test('printedAtoms says the same text, for the places that only want the text', () => {
+    const b = built(SRC1, [{ y: 100, box: 3, words: words1([w('Weave', 1)]) }]);
+    expect([...printedAtoms(b.map, b.pages, here(SRC1), 'main.tex')]).toEqual([
+      ['\\method{}', 'Weave'],
+    ]);
+  });
+
+  test('a printed text of several words, spaces kept', () => {
+    const got = one(SRC1, words1([w('Weave Core', 1)]));
+    expect(got.get('\\method{}')?.text).toBe('Weave Core');
+  });
+
+  test('lstinline: its characters, and that the PDF set them fixed-pitch', () => {
+    const src = 'Alpha beta gamma the call \\lstinline|push(q, x % 8)| keeps delta epsilon zeta.\n';
+    const got = one(src, [
+      w('Alpha', 1),
+      w('beta', 1),
+      w('gamma', 1),
+      w('the', 1),
+      w('call', 1),
+      w('push(q, x % 8)', 1, true),
+      w('keeps', 1),
+      w('delta', 1),
+      w('epsilon', 1),
+      w('zeta.', 1),
+    ]);
+    expect([...got]).toEqual([
+      ['\\lstinline|push(q, x % 8)|', { text: 'push(q, x % 8)', mono: true }],
+    ]);
+  });
+
+  test('a run only partly fixed-pitch is in the body face', () => {
+    const got = one(SRC1, words1([w('We', 1, true), w('ave', 1)]));
+    expect(got.get('\\method{}')).toEqual({ text: 'We ave', mono: false });
+  });
+
+  test('a command at the end of its block is read to the end of the last line', () => {
+    const src = 'Alpha beta gamma delta epsilon as written in \\LaTeX\n';
+    const got = one(src, [
+      ...['Alpha', 'beta', 'gamma', 'delta', 'epsilon', 'as', 'written', 'in'].map((t) => w(t, 1)),
+      w('LaTeX', 1),
+    ]);
+    expect([...got.keys()]).toEqual(['\\LaTeX']);
+  });
+
+  test('printed across a line end: it is not one box, so nothing is said', () => {
+    const src = 'Alpha beta gamma we call it \\method{} and then delta epsilon zeta.\n';
+    const b = built(src, [
+      {
+        y: 100,
+        box: 3,
+        words: [
+          ...['Alpha', 'beta', 'gamma', 'we', 'call', 'it'].map((t) => w(t, 1)),
+          w('Weave', 1),
+        ],
+      },
+      {
+        y: 112,
+        box: 3,
+        words: [w('Core', 1), ...['and', 'then', 'delta', 'epsilon', 'zeta.'].map((t) => w(t, 1))],
+      },
+    ]);
+    // The line map does not prove a line end inside a command (so the block is not `exact`),
+    // and printedRuns would not read a run across two lines in any case.
+    expect(b.map.blocks[0].confidence).not.toBe('exact');
+    expect(printedRuns(b.map, b.pages, here(src), 'main.tex').size).toBe(0);
+  });
+
+  test('a command that printed nothing says nothing', () => {
+    const src = 'Alpha beta gamma we call it \\mbox{} and then delta epsilon zeta.\n';
+    expect(one(src, words1([])).size).toBe(0);
+  });
+
+  test('glyphs the text layer cannot spell are not said', () => {
+    expect(one(SRC1, words1([w('We\uE001ve', 1)])).size).toBe(0);
+    expect(one(SRC1, words1([w('We\uFFFDve', 1)])).size).toBe(0);
+  });
+
+  test('a command printed twice the same is said; printed differently, not at all', () => {
+    const twice =
+      'Alpha beta gamma we call \\method{} then delta.\n\nNext beta gamma we call \\method{} then iota.\n';
+    const lines = (second: string): TLine[] => [
+      {
+        y: 100,
+        box: 3,
+        words: ['Alpha', 'beta', 'gamma', 'we', 'call', 'Weave', 'then', 'delta.'].map((t) =>
+          w(t, 1),
+        ),
+      },
+      {
+        y: 124,
+        box: 5,
+        words: ['Next', 'beta', 'gamma', 'we', 'call', second, 'then', 'iota.'].map((t) => w(t, 3)),
+      },
+    ];
+    const same = built(twice, lines('Weave'));
+    expect(same.map.blocks.map((x) => x.confidence)).toEqual(['exact', 'exact']);
+    expect([...printedRuns(same.map, same.pages, here(twice), 'main.tex').keys()]).toEqual([
+      '\\method{}',
+    ]);
+    const diff = built(twice, lines('Other'));
+    expect(printedRuns(diff.map, diff.pages, here(twice), 'main.tex').size).toBe(0);
+  });
+
+  test('a command next to a formula or another command is not told apart', () => {
+    const src = 'Alpha beta gamma we call it \\method{}$x$ and then delta epsilon zeta.\n';
+    expect(one(src, words1([w('Weave', 1), w('x', 1)])).size).toBe(0);
+  });
+
+  test('which pages are needed: those of blocks with a command', () => {
+    const b = built(SRC1, [{ y: 100, box: 3, words: words1([w('Weave', 1)]) }]);
+    expect([...pagesNeeded(b.map, here(SRC1), 'main.tex')]).toEqual([1]);
+  });
+
+  test('only blocks the build saw unchanged are read', () => {
+    const b = built(SRC1, [{ y: 100, box: 3, words: words1([w('Weave', 1)]) }]);
+    const edited = SRC1.replace('Alpha', 'Brand new Alpha');
+    expect(printedRuns(b.map, b.pages, here(edited), 'main.tex').size).toBe(0);
+  });
+
+  test('which commands are read as text', () => {
+    for (const src of ['\\method{}', '\\LaTeX', '\\lstinline|x|', '\\url{a.b}', '\\textsc{Ab}'])
+      expect(isCommand(src), src).toBe(true);
+    for (const src of [
+      '\\footnote{x}',
+      '\\footnotemark',
+      '\\label{a}',
+      '\\noindent',
+      '\\\\',
+      '\\,',
+      '% note',
+      '{a b}',
+      '&',
+      '_',
+    ])
+      expect(isCommand(src), src).toBe(false);
   });
 });
