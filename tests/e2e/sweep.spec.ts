@@ -75,8 +75,22 @@ type Stop = {
   also?: (theme: Theme, at: string) => Promise<string[]>;
 };
 
+/**
+ * Two frames for the change to be drawn, then until the colours and sizes it set going have
+ * finished moving: the page's parts change colour with a transition (--pw-fast), so straight after
+ * the colours are switched a badge is still part-way from light to dark. What is checked is the
+ * page as it settles, which is what a page opened in those colours shows from the start.
+ */
 const frame = (page: Page) =>
-  page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a instanceof CSSTransition)
+        .map((a) => a.finished.catch(() => undefined)),
+    );
+  });
 
 /**
  * The page as it stands, in light and then in dark (the colours are the attribute the layout puts
@@ -105,9 +119,11 @@ async function checks(page: Page, found: string[], what: string, stop: Stop) {
     }
     found.push(...(await axeFound(page, at)));
     await spaced(page);
+    await frame(page);
     found.push(...(await lostNow()).map((s) => `${at}, spaced text: ${s}`));
     await unspaced(page);
     await enlarged(page);
+    await frame(page);
     found.push(...(await lostNow()).map((s) => `${at}, text twice as big: ${s}`));
     await unenlarged(page);
     await page.setViewportSize({ width: 320, height: 800 });
