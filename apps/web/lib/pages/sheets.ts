@@ -61,9 +61,6 @@ export type LookNumbers = Pick<
   | 'headings'
 >;
 
-/** TeX points to PDF points. */
-const BP = 72 / 72.27;
-
 /** Computer Modern's word space, as `cmr10.tfm` has it: a third, a sixth and a ninth of an em. */
 const CM_GLUE = { width: 1 / 3, stretch: 1 / 6, shrink: 1 / 9, extra: 1 / 9 };
 

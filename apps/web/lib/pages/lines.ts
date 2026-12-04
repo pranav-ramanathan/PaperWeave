@@ -612,9 +612,11 @@ export function lineDecorations(
         );
     }
     const style = line.space !== 0 ? { style: `word-spacing:${line.space.toFixed(3)}px` } : {};
-    // In a split block, one element for the whole line, the spaces it ends in too: it is set in
-    // to its column once. Elsewhere the spaces after a line are outside it, where it may wrap.
-    const to = s.split || !s.soft ? line.to : line.to - line.trail;
+    // The spaces a line ends in are outside its element, in the block (`pre-wrap`), where they
+    // hang past the column. Inside it (`pre`) they would not: the line would be a space wider
+    // than its column and wrap where it changes font, at an emphasis (G1-F2). With every end a
+    // `<br>` (`soft` off), the element is the whole line.
+    const to = !s.soft ? line.to : line.to - line.trail;
     if (to > line.from)
       out.push(
         Decoration.inline(pos + line.from, pos + to, {
