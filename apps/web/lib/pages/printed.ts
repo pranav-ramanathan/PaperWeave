@@ -2,6 +2,13 @@
 // 2.3). `\cite{k}` is "[1]" or "(Knuth, 1984)" in the PDF, `\ref{l}` is "2" or "Section 2": the
 // page draws that, not the command, and its breaker measures exactly those characters.
 //
+// The same reading holds for any other inline command (G1: a paper's own `\newcommand{\method}`
+// used as `\method{}`, `\lstinline|x|`, `\LaTeX`, `\url{..}`): where one stands alone between two
+// proven runs, what lies between them is what it printed. It is said only if it is one line of the
+// PDF (a command TeX broke across lines is not one box), has no stray glyphs of a font the text
+// layer cannot spell, and is the same each time the command is written. Whether the characters
+// are set in a fixed-pitch face is said too, where the text layer says so (`PageItem.mono`).
+//
 // The source of truth is the PDF itself: the characters TeX set where the command stands. The
 // line map (packages/latex/src/linemap.ts) proves, for each paragraph it calls `exact`, which of
 // the PDF's characters on its lines are the block's own literal text. What lies between two such
@@ -19,20 +26,55 @@
 //
 // Pure: no DOM, no network. The text of the PDF's pages, the line map and the text blocks as they
 // are now go in; the printed texts, by the LaTeX of the command, come out.
-import type { LineMap, Piece } from '@paperweave/latex';
+import { type LineMap, type Piece, quietOf } from '@paperweave/latex';
 // Not in the package's index; the spelling the line map compares the PDF and the source in.
 import { canon } from '../../../../packages/latex/src/linemap.ts';
 import { carry, type Here } from './carry';
 
 /** A text item of a page as pdf.js gives it: `transform[4]`, `transform[5]` is its origin. */
-export type PageItem = { str: string; transform: number[]; width: number; height: number };
+export type PageItem = {
+  str: string;
+  transform: number[];
+  width: number;
+  height: number;
+  /** The font is fixed-pitch (pdf.js's `styles[fontName].fontFamily` is "monospace"). */
+  mono?: boolean;
+};
 /** A page of the PDF: its view box (pdf.js `page.view`, PDF points) and its text. */
 export type PageText = { view: number[]; items: PageItem[] };
 
-/** What the build printed, by the LaTeX of the command (`\cite{k}`, `\ref{l}`). */
+/** What the build printed, by the LaTeX of the command (`\cite{k}`, `\ref{l}`, `\method{}`). */
 export type Printed = ReadonlyMap<string, string>;
 
-/** The pages (1-based) whose text `printedAtoms` reads: the blocks that have a citation or reference. */
+/** What a command printed, and whether the PDF set it in a fixed-pitch face. */
+export type Run = { text: string; mono: boolean };
+
+/**
+ * Commands that are not read as text however they print: a footnote's mark is raised and its text
+ * is at the page's foot, `\thanks` likewise, `\label` and `\index` print nothing.
+ */
+const NOT_TEXT = new Set([
+  'footnote',
+  'footnotemark',
+  'footnotetext',
+  'thanks',
+  'label',
+  'index',
+  'glossary',
+  'marginpar',
+]);
+
+/**
+ * Whether `src`, the LaTeX of a raw atom in a text block, is a command whose printing can be read
+ * from the PDF: a control word (`\method{}`, `\lstinline|x|`), not a quiet one (`\noindent`,
+ * `\\`), not a footnote, not a comment, a group, `&`, `#`, `^` or `_`.
+ */
+export function isCommand(src: string): boolean {
+  const m = /^\\([a-zA-Z]+)/.exec(src);
+  return !!m && !NOT_TEXT.has(m[1]) && !quietOf(src);
+}
+
+/** The pages (1-based) whose text `printedRuns` reads: the blocks that have a citation, a reference or a command. */
 export function pagesNeeded(map: LineMap, here: readonly Here<unknown>[], file?: string | null) {
   const pages = new Set<number>();
   const byNode = new Map<unknown, Here<unknown>>();
@@ -42,8 +84,11 @@ export function pagesNeeded(map: LineMap, here: readonly Here<unknown>[], file?:
   return pages;
 }
 
-const isPrinted = (p: Piece) => p.k === 'atom' && (p.type === 'cite' || p.type === 'ref');
-const hasPrintedAtom = (h: Here<unknown> | undefined) => !!h && h.pieces.some(isPrinted);
+const isCite = (p: Piece) => p.k === 'atom' && (p.type === 'cite' || p.type === 'ref');
+const isCmd = (p: Piece, text: string) =>
+  p.k === 'atom' && p.type === 'raw' && isCommand(text.slice(p.s, p.e));
+const hasPrintedAtom = (h: Here<unknown> | undefined) =>
+  !!h && h.pieces.some((p) => isCite(p) || isCmd(p, h.text));
 
 /** A character of the block's lines in the spelling of `canon`, and where its text is in the line. */
 type PChar = { c: string; line: number; at: number };
@@ -74,20 +119,21 @@ function unitsOf(text: string, pieces: readonly Piece[]): Unit[] {
 
 /**
  * The text the PDF has on one line of the map: the page's items whose baseline is the line's, and
- * that start inside it, in the order the page gives them (pdf.js writes the spaces itself).
+ * that start inside it, in the order the page gives them (pdf.js writes the spaces itself); and,
+ * for each character, whether its item is fixed-pitch.
  */
 function lineText(page: PageText | undefined, line: { x: number; y: number; width: number }) {
   if (!page) return null;
   const top = page.view[3];
   let text = '';
-  let any = false;
+  const mono: boolean[] = [];
   for (const item of page.items) {
     const [x, y] = [item.transform[4], top - item.transform[5]];
     if (Math.abs(y - line.y) > 1.5 || x < line.x - 2 || x > line.x + line.width + 2) continue;
     text += item.str;
-    any = true;
+    for (let i = 0; i < item.str.length; i++) mono.push(!!item.mono);
   }
-  return any ? text : null;
+  return text ? { text, mono } : null;
 }
 
 /** Where units lo..hi can be read in `P` from `pos` on, character for character (a hyphen at a line's end is TeX's). */
@@ -106,9 +152,7 @@ function matchAt(U: Unit[], lo: number, hi: number, P: PChar[], pos: number) {
 
 /**
  * What the build printed for the citations and references of the blocks of `map` that are in the
- * text as it is now. `here` are the text blocks as the view has them, `pages` the PDF's text by
- * page (1-based: `pages[0]` is page 1; a page not given is not read). A command printed twice
- * with different results keeps the first: the page cannot tell which one a copy of it is.
+ * text as it is now, by the LaTeX of the command. See `printedRuns`.
  */
 export function printedAtoms(
   map: LineMap,
@@ -116,34 +160,70 @@ export function printedAtoms(
   here: readonly Here<unknown>[],
   file?: string | null,
 ): Map<string, string> {
-  const out = new Map<string, string>();
+  return new Map([...printedRuns(map, pages, here, file)].map(([k, r]) => [k, r.text]));
+}
+
+/**
+ * What the build printed for the citations, references and other inline commands of the blocks of
+ * `map` that are in the text as it is now. `here` are the text blocks as the view has them,
+ * `pages` the PDF's text by page (1-based: `pages[0]` is page 1; a page not given is not read).
+ * A citation or reference printed twice with different results keeps the first: the page cannot
+ * tell which one a copy of it is. Any other command printed twice with different results is not
+ * said at all.
+ */
+export function printedRuns(
+  map: LineMap,
+  pages: readonly (PageText | undefined)[],
+  here: readonly Here<unknown>[],
+  file?: string | null,
+): Map<string, Run> {
+  const out = new Map<string, Run>();
+  const unsure = new Set<string>();
   const byNode = new Map<unknown, Here<unknown>>();
   for (const h of here) byNode.set(h.node, h);
   for (const c of carry(map.blocks, here, file)) {
     const h = byNode.get(c.node);
     if (!h || !hasPrintedAtom(h)) continue;
-    for (const [src, text] of printedIn(c.block.lines, c.block.lead ?? 0, h, pages))
-      if (!out.has(src)) out.set(src, text);
+    for (const [src, run, cmd] of printedIn(c.block.lines, c.block.lead ?? 0, h, pages)) {
+      const had = out.get(src);
+      if (!had) out.set(src, run);
+      else if (cmd && (had.text !== run.text || had.mono !== run.mono)) unsure.add(src);
+    }
   }
+  for (const src of unsure) out.delete(src);
   return out;
 }
 
-/** The citations and references of one block, with what the PDF has between its literal runs. */
+/** The characters TeX cannot have meant as text: controls, private use, the replacement char. */
+const STRAY = /[\p{Cc}\p{Co}\p{Cs}\uFFFD]/u;
+
+/** The citations, references and commands of one block, with what the PDF has between its literal runs. */
 function printedIn(
   lines: LineMap['blocks'][number]['lines'],
   lead: number,
   h: Here<unknown>,
   pages: readonly (PageText | undefined)[],
-): [string, string][] {
+): [string, Run, boolean][] {
   // The PDF's characters on the block's lines: the line's text, one space between lines.
   let raw = '';
   const P: PChar[] = [];
+  // For each character of `raw`: its line (-1 for the space between lines) and whether it is mono.
+  const lineOf: number[] = [];
+  const monoOf: boolean[] = [];
   for (const [li, l] of lines.entries()) {
-    const text = lineText(pages[l.page - 1], l);
-    if (text === null) return [];
-    if (li > 0) raw += ' ';
-    for (let i = 0; i < text.length; i++)
+    const got = lineText(pages[l.page - 1], l);
+    if (got === null) return [];
+    const { text } = got;
+    if (li > 0) {
+      raw += ' ';
+      lineOf.push(-1);
+      monoOf.push(false);
+    }
+    for (let i = 0; i < text.length; i++) {
       for (const ch of canon(text[i])) P.push({ c: ch, line: li, at: raw.length + i });
+      lineOf.push(li);
+      monoOf.push(got.mono[i]);
+    }
     raw += text;
   }
   const U = unitsOf(h.text, h.pieces);
@@ -191,13 +271,28 @@ function printedIn(
     bound = s.right;
   }
   const pinned = (i: number) => segs[i].left === segs[i].right;
-  const out: [string, string][] = [];
+  const out: [string, Run, boolean][] = [];
   const say = (between: Unit[], from: number, to: number) => {
-    // One citation or reference alone between two anchors; nothing else printed there.
-    if (between.length !== 1 || !between[0].piece || !isPrinted(between[0].piece)) return;
-    const text = raw.slice(from, to).trim();
-    const src = h.text.slice(between[0].piece.s, between[0].piece.e);
-    if (text) out.push([src, text]);
+    // One citation, reference or command alone between two anchors; nothing else printed there.
+    if (between.length !== 1 || !between[0].piece) return;
+    const piece = between[0].piece;
+    const src = h.text.slice(piece.s, piece.e);
+    if (isCite(piece)) {
+      const text = raw.slice(from, to).trim();
+      if (text) out.push([src, { text, mono: false }, false]);
+    } else if (isCmd(piece, h.text)) {
+      // Trimmed to its first and last printed character, which are on one line of the PDF.
+      let a = from;
+      let b = to;
+      while (a < b && /\s/.test(raw[a])) a++;
+      while (b > a && /\s/.test(raw[b - 1])) b--;
+      if (a >= b) return;
+      const text = raw.slice(a, b);
+      if (STRAY.test(text) || lineOf[a] < 0 || lineOf[a] !== lineOf[b - 1]) return;
+      let mono = true;
+      for (let i = a; i < b; i++) if (raw[i] !== ' ' && !monoOf[i]) mono = false;
+      out.push([src, { text, mono }, true]);
+    }
   };
   const start = (i: number) => P[segs[i].left].at;
   const stop = (i: number) => (segs[i].end < P.length ? P[segs[i].end].at : raw.length);

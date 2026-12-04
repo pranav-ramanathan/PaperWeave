@@ -11,6 +11,7 @@ import {
   fontFile,
   paperFonts,
   sharedFont,
+  sharedFonts,
   storePaperFont,
   storeSharedFont,
   type FontInfo,
@@ -90,6 +91,31 @@ test('a free font is stored once by content hash and is the same file for every 
     new Uint8Array(bytes('cmr10')),
   );
   expect((await fontFile(t.pool, store, stranger.id, first.digest)).shared).toBe(true);
+});
+
+test('two workers storing the same free font at once keep one row, and both are given it', async () => {
+  // Each worker made its own copy (the same font, made twice: the bytes may differ).
+  const [one, two] = await Promise.all([
+    storeSharedFont(t.pool, store, info('cmbx10', { weight: 700 }), bytes('cmbx10 one')),
+    storeSharedFont(t.pool, store, info('cmbx10', { weight: 700 }), bytes('cmbx10 two')),
+  ]);
+  expect(two.digest).toBe(one.digest);
+  expect([sha256(bytes('cmbx10 one')), sha256(bytes('cmbx10 two'))]).toContain(one.digest);
+  expect(
+    (await t.pool.query("select count(*)::int n from fonts where tex_name = 'cmbx10'")).rows[0].n,
+  ).toBe(1);
+  // The file the row names is the one given out.
+  expect((await fontFile(t.pool, store, null, one.digest)).shared).toBe(true);
+});
+
+test('the shared fonts of some names: those stored, in the order asked, and no paper’s own', async () => {
+  const p = await paper(owner, 'Own cmti10');
+  await storeSharedFont(t.pool, store, info('cmr10'), bytes('cmr10'));
+  await storeSharedFont(t.pool, store, info('cmti10', { style: 'italic' }), bytes('cmti10'));
+  await storePaperFont(t.pool, store, owner.id, p, info('cmtt10'), bytes('own cmtt10'));
+  const got = await sharedFonts(t.pool, ['cmti10', 'cmtt10', 'cmr10', 'nothing10']);
+  expect(got.map((f) => f.texName)).toEqual(['cmti10', 'cmr10']);
+  expect(got.every((f) => f.projectId === null)).toBe(true);
 });
 
 test('a font under a licence that does not allow sharing is not stored for every paper', async () => {

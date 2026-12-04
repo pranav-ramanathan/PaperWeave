@@ -104,3 +104,39 @@ test('slices are off at 320 px and at 400% zoom, and the text is still typed in'
   await page.setViewportSize({ width: 1280, height: 900 });
   await reading(page, false);
 });
+
+// A key typed straight after a click, before the browser has told the editor where the click put
+// the caret (it says so in a task of its own, and Chromium handles input first), goes in at the
+// click. In the reading layout it went to the caret from before the click, where the bridge refused
+// it as an edit of the LaTeX around the text: the first letters typed were lost, and the rest went
+// in at the click once the browser had said (the test above, on a busy machine).
+test('in the reading layout, keys typed straight after a click go in at the click', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { page, email } = await person(browser, 'pages-reflow-press');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await newPaper(page, 'Pages reflow press', 'article');
+  await expect(page.getByTestId('pages-view').locator('.pg-sheet').first()).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 700 });
+  await reading(page, true);
+
+  const first = page.getByTestId('pages-view').locator('.pg-galley p').first();
+  await first.scrollIntoViewIfNeeded();
+  const box = (await first.locator('.pg-l').first().boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  // Pressed, released and typed in one go, so that the keys come before the browser's word on
+  // the caret, as they can for a person typing at once on a busy machine.
+  const cdp = await page.context().newCDPSession(page);
+  const mouse = (type: 'mousePressed' | 'mouseReleased') =>
+    cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+  const key = (text: string) => [
+    cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: text, text }),
+    cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: text }),
+  ];
+  await Promise.all([mouse('mousePressed'), mouse('mouseReleased'), ...[...'zyz'].flatMap(key)]);
+  await page.keyboard.type('zyva');
+  await expect(first).toContainText('zyzzyva');
+});

@@ -379,3 +379,72 @@ test('reduced motion: settling changes the lines and animates nothing', async ({
   expect(await animations(page)).toBe(0);
   lineForLine(await paragraphs(page), await pdfLines(page, b0));
 });
+
+/** Every paragraph: where its first line is drawn, from the view's root, and whether pinned. */
+const tops = (page: Page) =>
+  page.evaluate(
+    ({ galley, root }) => {
+      const o = document.querySelector(root)!.getBoundingClientRect();
+      return [...document.querySelectorAll(`${galley} p`)].map((p) => ({
+        marker: p.textContent!.slice(-12),
+        pinned: p.hasAttribute('data-pinned'),
+        top: p.querySelector('[data-line]')!.getBoundingClientRect().top - o.top,
+      }));
+    },
+    { galley: GALLEY, root: ROOT },
+  );
+
+test('an edit inside a settled page unpins its block and re-flows the page only from there (G1-F1)', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-settle-reflow');
+  await gateLines(page);
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await openPaper(page, 'Settle reflow');
+  // The paper's own look is made from its build, and the view is drawn again in it when it comes,
+  // which lets go of the pins: the view settled on is to be the one typed in, so the spec waits
+  // for that first.
+  const first = await page.locator(GALLEY).elementHandle();
+  const b0 = await nextBuild(page, null);
+  await expect
+    .poll(() => first!.evaluate((el) => el.isConnected), {
+      message: 'the view is drawn in the paper’s own look',
+      timeout: 90_000,
+    })
+    .toBe(false);
+  await expect(page.locator(GALLEY)).toContainText('Plum.');
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  const s0 = await settleOn(page, b0, 'Matches the PDF');
+  settleMs.push(s0.ms);
+  const galley = await page.locator(GALLEY).elementHandle();
+  const before = await tops(page);
+  expect(before.every((p) => p.pinned)).toBe(true);
+  const at = before.findIndex((p) => p.marker.endsWith('Quince.'));
+  expect(at).toBeGreaterThan(0);
+
+  // Thirty words more in the paragraph that ends "Quince.": it takes more lines than TeX gave it.
+  await clickAfter(page, GALLEY, 'Quince.');
+  await page.keyboard.type(` ${prose(99, 30)}`);
+  await expect(page.locator(STATUS)).toHaveText('Your text is ahead of the PDF.');
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  // The same view as before: it was not drawn again.
+  expect(await galley!.evaluate((el) => el.isConnected)).toBe(true);
+  const after = await tops(page);
+  const line = await page
+    .locator(ROOT)
+    .evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--pg-line')));
+  console.log(
+    `pages settle, edit in a settled page: ${JSON.stringify({ at, moved: after.map((p, i) => +(p.top - before[i].top).toFixed(3)) })}`,
+  );
+  // The paragraphs before it are where the build set them, to the layout unit.
+  for (let i = 0; i < at; i++) expect(Math.abs(after[i].top - before[i].top)).toBeLessThan(0.02);
+  // It is live again, and starts below the one before it, where it started.
+  expect(after[at].pinned).toBe(false);
+  expect(Math.abs(after[at].top - before[at].top)).toBeLessThan(1);
+  // The paragraphs after it keep TeX's lines (the build saw them as they are) but not its places:
+  // the page builder sets them below the longer paragraph.
+  for (let i = at + 1; i < after.length; i++) expect(after[i].pinned).toBe(true);
+  expect(after[at + 1].top - before[at + 1].top).toBeGreaterThan(line / 2);
+});

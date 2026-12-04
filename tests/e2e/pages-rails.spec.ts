@@ -52,6 +52,10 @@ test('with PAGES on the editor shows the pages at the full width and no PDF pane
   ];
   expect(code!.x + code!.width).toBeLessThanOrEqual(pdf!.x);
   await expect(status).toHaveText('The PDF is up to date.');
+  // Nothing was selected in Pages, so nothing is selected in the code (and no selection's menu
+  // stands over the toolbar).
+  expect(await page.evaluate(() => getSelection()!.isCollapsed)).toBe(true);
+  await expect(page.getByRole('toolbar', { name: 'Selection actions' })).toHaveCount(0);
 
   // And back: the PDF pane steps aside again.
   await view.getByRole('button', { name: 'Pages' }).click();
