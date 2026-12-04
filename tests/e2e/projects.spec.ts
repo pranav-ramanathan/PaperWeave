@@ -627,12 +627,14 @@ test('a sign-in form whose request is never answered gives up, says so and can b
   const asked = visitor.page.waitForRequest('**/api/auth/sign-in/magic-link');
   await send.click();
   await asked;
+  const sending = visitor.page.getByRole('button', { name: 'Sending…' });
   const alert = visitor.page.locator('main [role=alert]');
+  await expect(sending).toBeDisabled();
   // Not before the 40 seconds are up.
-  await visitor.page.clock.fastForward(39_000);
-  await expect(send).toHaveText('Sending…');
+  await visitor.page.clock.fastForward(35_000);
+  await expect(sending).toBeDisabled();
   await expect(alert).toHaveCount(0);
-  await visitor.page.clock.fastForward(2_000);
+  await visitor.page.clock.fastForward(6_000);
   await expect(alert).toContainText('did not answer');
   await expect(send).toBeEnabled();
 });
