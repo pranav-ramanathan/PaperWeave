@@ -9,7 +9,7 @@ import { readZip, writeZip } from '../../packages/server/src/archive';
 import {
   dropOn,
   EDITOR,
-  importPaper,
+  importPaperByDialog,
   person,
   run,
   showSource,
@@ -168,7 +168,7 @@ test('files dropped on the editor’s sidebar are uploaded into the paper; one o
   const page = await signedIn(browser, 'uploaddrop');
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Dropped ${run}.zip`);
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await importPaper(page, zip);
+  await importPaperByDialog(page, zip);
   await expect(page).toHaveURL(EDITOR);
   const tree = page.getByRole('navigation', { name: 'Files' });
   const text = (words: string) => ({

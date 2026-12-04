@@ -45,7 +45,7 @@ import { Decoration, DecorationSet, EditorView } from '@tiptap/pm/view';
 import type * as Y from 'yjs';
 import { VISUAL_SHORTCUTS } from '../visual';
 import { requestCompile } from '../workspace-bus';
-import { type FeatureEnv, mountFeatures, type Parts } from './feature';
+import { type FeatureEnv, mountFeatures, type Parts, roleOf } from './feature';
 import { FEATURES } from './features';
 import { watchFar } from './far';
 import {
@@ -98,6 +98,8 @@ type Part = {
   lines: Line[];
   /** Its first line's row in the block. */
   row: number;
+  /** The width its lines are set to. */
+  width: number;
 };
 
 type Laid = {
@@ -202,6 +204,12 @@ function frozenOf(typing: Typing, para: Para): Line[] {
   return keep;
 }
 
+/**
+ * The text styles a feature may set a block in (`TextStyle.tag`), and the copy of the galley's
+ * element each is measured from: the style sheet gives the face, as it does the body's.
+ */
+const FONT_PROBES: Record<string, string> = { abstract: 'p.pg-abs' };
+
 const fontOfStyle = (cs: CSSStyleDeclaration) =>
   `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
 
@@ -215,16 +223,19 @@ function readFonts(root: HTMLElement): Fonts {
   probe.setAttribute('aria-hidden', 'true');
   probe.innerHTML =
     '<p>x<code>x</code><strong>x</strong><span class="pw-atom">x</span></p>' +
-    '<ul><li>x</li></ul><h2>x</h2><h3>x</h3><h4>x</h4><h5>x</h5><h6>x</h6>';
+    '<ul><li>x</li></ul><h2>x</h2><h3>x</h3><h4>x</h4><h5>x</h5><h6>x</h6>' +
+    Object.values(FONT_PROBES)
+      .map((sel) => `<p class="${sel.split('.')[1]}">x</p>`)
+      .join('');
   root.append(probe);
   const read = (sel: string) => getComputedStyle(probe.querySelector(sel)!);
   const bold = read('strong').fontWeight;
   const mono = read('code').fontFamily;
   type Face = { fontStyle: string; fontWeight: string; fontSize: string; fontFamily: string };
   const bases = new Map<string, Face>();
-  for (const tag of ['p', 'li', 'h2', 'h3', 'h4', 'h5', 'h6']) {
+  for (const tag of ['p', 'li', 'h2', 'h3', 'h4', 'h5', 'h6', ...Object.keys(FONT_PROBES)]) {
     // Copied: a computed style follows its element, which is removed below.
-    const { fontStyle, fontWeight, fontSize, fontFamily } = read(tag);
+    const { fontStyle, fontWeight, fontSize, fontFamily } = read(FONT_PROBES[tag] ?? tag);
     bases.set(tag, { fontStyle, fontWeight, fontSize, fontFamily });
   }
   const atom = fontOfStyle(read('.pw-atom'));
@@ -290,13 +301,14 @@ function partOf(
   ctx: Ctx,
   hold: Hold | null,
   typing: Typing | null,
+  tag = tagOf(node),
 ): Omit<Part, 'row'> {
-  const key = `${set.width}|${set.indent}|${set.justify}|${set.space?.width}|${set.space?.shrink}|${ctx.policy}|${ctx.version}`;
+  const key = `${set.width}|${set.indent}|${set.justify}|${set.space?.width}|${set.space?.shrink}|${ctx.policy}|${ctx.version}|${tag}`;
+  const width = set.width;
   const had = ctx.texts.get(node);
   const pin = ctx.pins.get(node);
   if (had && had.key === key && had.pin === pin)
-    return { node, pos, para: had.para, lines: had.lines };
-  const tag = tagOf(node);
+    return { node, pos, para: had.para, lines: had.lines, width };
   const para = readPara(
     node,
     (marks) => ctx.fonts.of(tag, marks),
@@ -322,7 +334,7 @@ function partOf(
     if (caret) ctx.frozen = broken.frozen ? node : null;
   } else if (caret && ctx.frozen) ctx.frozen = node;
   ctx.texts.set(node, { key, para, lines, pin });
-  return { node, pos, para, lines };
+  return { node, pos, para, lines, width };
 }
 
 /** The paginator's block for a document block: the same object while nothing in it changed. */
@@ -380,11 +392,27 @@ function lay(
   let prev: Laid | null = null;
   doc.forEach((node, start) => {
     const name = node.type.name;
+    const role = roleOf(ctx.parts, node);
+    // Printed nothing: no room, no glue, and not between the blocks around it. It stays in the
+    // document (a box of no height), and the next block is set as if it were not there.
+    if (role?.kind === 'unprinted') {
+      units.push(unitOf(node, { kind: 'box', height: 0, space: 0 }, ctx));
+      blocks.push({ node, start, kind: 'box', parts: [], rows: 1, lh: 0, flush: false });
+      return;
+    }
     const flush = !prev || prev.kind === 'heading' || prev.node.type.name === 'math_block';
     let laid: Laid;
     if (name === 'paragraph' || name === 'heading') {
-      const part = partOf(node, start + 1, settingOf(node, flush, f), ctx, hold, typing);
-      const lh = name === 'heading' ? headOf(f, node.attrs.level).lineH : f.lineH;
+      const style = name === 'paragraph' && role?.kind === 'text' ? role.style : null;
+      const set: Setting = style
+        ? { width: f.colW - style.left - style.right, indent: style.indent, justify: true }
+        : settingOf(node, flush, f);
+      const part = partOf(node, start + 1, set, ctx, hold, typing, style?.tag);
+      const lh = style
+        ? style.lineH
+        : name === 'heading'
+          ? headOf(f, node.attrs.level).lineH
+          : f.lineH;
       laid = {
         node,
         start,
@@ -414,7 +442,10 @@ function lay(
       // An atom block (a display, a float, raw LaTeX): a box of known height, as the feature
       // that draws it says, or its LaTeX drawn in it. Never taller than a column.
       const sized = ctx.parts.blockHeight.get(name);
-      const lh = Math.min(f.colH, sized ? sized(node) : boxRows(node, ctx) * f.lineH);
+      const lh = Math.min(
+        f.colH,
+        role?.kind === 'box' ? role.height : sized ? sized(node) : boxRows(node, ctx) * f.lineH,
+      );
       laid = { node, start, kind: 'box', parts: [], rows: 1, lh, flush };
     }
     // The glue above: a heading's, the room below the heading before, half a line around a list
@@ -500,7 +531,7 @@ function decorate(
         {
           soft: true,
           split,
-          width: settingOf(part.node, laid.flush, f).width,
+          width: part.width,
           jumpBefore: (li) => p.splits.find((s) => s.row === part.row + li)?.jump ?? null,
           column: (li) => target(sliceOfRow(p, part.row + li).slice, f).col,
         },

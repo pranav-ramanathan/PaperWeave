@@ -253,6 +253,16 @@ export function styleVariables(s: PageStyles): Record<string, string> {
   return v;
 }
 
+/** The abstract's three variables alone, for a paper whose styles are not known yet. */
+export function applyAbstract(
+  root: HTMLElement,
+  a: { size: number; lineH: number; margin: number },
+): void {
+  root.style.setProperty('--pg-abstract-size', px(a.size));
+  root.style.setProperty('--pg-abstract-line', px(a.lineH));
+  root.style.setProperty('--pg-abstract-margin', px(a.margin));
+}
+
 /** Write the styles onto the view's root. Replaces the size and line variables of the frame. */
 export function applyStyles(root: HTMLElement, s: PageStyles): void {
   for (const [k, val] of Object.entries(styleVariables(s))) root.style.setProperty(k, val);
