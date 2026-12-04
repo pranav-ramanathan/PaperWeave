@@ -1,0 +1,66 @@
+# Measuring only (never merged): the spread of the timing rows on CI's runners, before and after
+# fix/pages-typing-longtask (the pages job and the pages-perf rows).
+# Each sample is a job of its own, on a runner of its own. "before" is main 16d146b's files.
+name: Pages timing (measure)
+on:
+  push:
+    branches: [wip/pages/timing-measure-ci]
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [perf-before, perf-after]
+        rep: [1, 2, 3, 4, 5]
+        exclude:
+          - what: perf-before
+            rep: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - run: pnpm exec playwright install --with-deps chromium
+      - uses: ./.github/actions/tex-image
+      - if: matrix.what == 'pages-before'
+        run: |
+          git checkout 16d146b -- playwright.config.ts tests/e2e/pages.spec.ts tests/e2e/pages-typing.spec.ts
+          pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts || true
+        env: { PAGES: 1, E2E_WORKERS: 2 }
+      - if: matrix.what == 'pages-after'
+        run: |
+          pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts || true
+          pnpm e2e --project=timing tests/e2e/pages- tests/e2e/pages.spec.ts || true
+        env: { PAGES: 1, E2E_WORKERS: 2 }
+      - if: matrix.what == 'perf-before'
+        run: |
+          git checkout 16d146b -- tests/e2e/pages.perf.spec.ts
+          pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts || true
+        env: { PAGES: 1 }
+      # The timing project alone, with the probe (pages-typing:322's scenario, traced) after it.
+      - if: matrix.what == 'timing-traced'
+        run: |
+          pnpm e2e --project=timing tests/e2e/pages- tests/e2e/pages.spec.ts || true
+          pnpm e2e --project=e2e tests/e2e/measure-typing.spec.ts || true
+        env: { PAGES: 1, PROBE_TRACE: span }
+      - if: matrix.what == 'perf-after-traced'
+        run: pnpm e2e --project=e2e tests/e2e/measure-perfrows2.spec.ts -g "typing mid-paper|window correct" || true
+        env: { PAGES: 1 }
+      - if: matrix.what == 'perf-after'
+        run: pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts || true
+        env: { PAGES: 1 }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: measure-${{ matrix.what }}-${{ matrix.rep }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 3
