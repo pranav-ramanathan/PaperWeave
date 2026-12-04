@@ -184,6 +184,117 @@ test('an inline atom is a box of its own width inside its word', () => {
   expect(holder.natural).toBeGreaterThan(140);
 });
 
+// ---------------------------------------------------------------- first fit, measured less
+
+/** First fit as it was before it summed words: every line measured whole at every word. */
+function firstFitByLine(p: Para, s: Setting, m: Measure): Line[] {
+  const { text } = p;
+  const n = text.length;
+  const out: Line[] = [];
+  const width = (a: number, b: number) => {
+    let w = 0;
+    for (const r of p.runs) {
+      if (r.to <= a) continue;
+      if (r.from >= b) break;
+      w += r.atom ?? m(text.slice(Math.max(a, r.from), Math.min(b, r.to)), r.font);
+    }
+    return b > a ? w : 0;
+  };
+  let from = 0;
+  let avail = s.width - s.indent;
+  let x = 0;
+  const end = (to: number, trail: number, last: boolean) => {
+    let gaps = 0;
+    for (let c = from; c < to - trail; c++) if (text[c] === ' ' || text[c] === ' ') gaps++;
+    const stretch = s.justify && !last;
+    const space = stretch && gaps ? Math.max(0, (avail - x - 0.02) / gaps) : 0;
+    out.push({ from, to, trail, hyphen: false, space, natural: x });
+    from = to;
+    avail = s.width;
+    x = 0;
+  };
+  let i = 0;
+  while (i < n) {
+    let j = i;
+    while (j < n && text[j] === ' ') j++;
+    let k = j;
+    while (k < n && text[k] !== ' ') k++;
+    const w = width(from, k);
+    if (i !== from && w > avail + 0.01) {
+      end(j, j - i, false);
+      i = j;
+      continue;
+    }
+    x = w;
+    i = k;
+  }
+  end(n, 0, true);
+  return out;
+}
+
+/**
+ * A face that is not additive, as a real one is not: a kern after some letters when a space
+ * follows, and every measurement rounded to 1/64 px as the browser's text is. Counts the strings
+ * longer than a word it was asked to measure (the canvas does not cache those).
+ */
+function kerned() {
+  let long = 0;
+  const m: Measure = (text) => {
+    if (text.length > 24) long++;
+    let w = 0;
+    for (let c = 0; c < text.length; c++) {
+      const ch = text[c];
+      w += ch === ' ' ? 3.3 : 6 + ((ch.charCodeAt(0) * 7) % 5) * 0.37;
+      if (ch === ' ' && c > 0 && 'aeoy'.includes(text[c - 1])) w -= 0.4;
+    }
+    return Math.round(w * 64) / 64;
+  };
+  return { m, long: () => long };
+}
+
+test('first fit: the same lines as measuring the whole line at every word', () => {
+  const rnd = seeded(41);
+  for (let t = 0; t < 400; t++) {
+    const text = (t % 7 === 0 ? '  ' : '') + prose(rnd, 5 + Math.floor(rnd() * 120));
+    const s: Setting = {
+      width: 120 + Math.floor(rnd() * 400) + rnd(),
+      indent: Math.floor(rnd() * 30),
+      justify: rnd() < 0.8,
+    };
+    const bold = Math.floor(rnd() * text.length);
+    const p: Para = {
+      text,
+      runs: [
+        { from: 0, to: bold, font: 'f' },
+        { from: bold, to: text.length, font: 'b' },
+      ].filter((r) => r.to > r.from),
+    };
+    const { m } = kerned();
+    const got = breakText(p, s, m, { policy: 'first-fit' }).lines;
+    const want = firstFitByLine(p, s, m);
+    expect(got.map((l) => [l.from, l.to, l.trail])).toEqual(
+      want.map((l) => [l.from, l.to, l.trail]),
+    );
+    got.forEach((l, li) => {
+      expect(l.natural).toBe(want[li].natural);
+      expect(l.space).toBeCloseTo(want[li].space, 9);
+    });
+  }
+});
+
+test('first fit: a line is measured whole about once, not once a word', () => {
+  const rnd = seeded(43);
+  const { m, long } = kerned();
+  let lines = 0;
+  for (let t = 0; t < 50; t++) {
+    const p = para(prose(rnd, 80));
+    lines += breakText(p, set, m, { policy: 'first-fit' }).lines.length;
+  }
+  // Measuring the line whole at every word was about 8 a line here (lines of 420 px); now one for
+  // each line's natural width, and one more where a word ends near the edge.
+  expect(long() / lines).toBeLessThan(2);
+});
+
 test('tex: the word space is TeX’s glue from the setting, not the face’s space character', () => {
   // A stand-in face (the app's serif before the paper's look is known): its space is narrow,
   // 1.5 px beside letters of 7 px. Breaking with that as the glue leaves a paragraph too little
