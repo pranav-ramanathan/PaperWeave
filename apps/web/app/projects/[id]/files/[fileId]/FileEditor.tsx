@@ -31,7 +31,15 @@ import {
 import { extractOutline } from '@paperweave/latex';
 import { TextSelection } from '@tiptap/pm/state';
 import { useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  startTransition,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
 import * as Y from 'yjs';
@@ -949,8 +957,9 @@ export default function FileEditor(props: {
       ready: () => provider.synced,
       say: (unsaved) => {
         if (unsaved) lastChange = Date.now();
-        // Everything is held by the server again: the pause, if there was one, is over.
-        update(unsaved ? { unsaved } : { unsaved, paused: false });
+        // Everything is held by the server again: the pause, if there was one, is over. Said at
+        // every key and at every answer to it: drawn after the key has been, not in its task.
+        startTransition(() => update(unsaved ? { unsaved } : { unsaved, paused: false }));
         // The build pane builds soon after this editor's edits are saved and it has gone quiet.
         setTyping(unsaved);
       },
@@ -1077,6 +1086,8 @@ export default function FileEditor(props: {
       if (hide === parked) return;
       parked = hide;
       view.dispatch({ effects: shown.reconfigure(hide ? [] : drawn) });
+      // The review's marks are not placed in it while it is hidden (`markThreads`).
+      if (!hide) markThreads.current();
     };
     // The text is always a tab stop (see its contentAttributes below), so locked it still
     // takes the keyboard: someone who cannot edit can scroll it, move through it and select
@@ -1615,7 +1626,10 @@ export default function FileEditor(props: {
         reviewCount = count;
         window.dispatchEvent(new CustomEvent(REVIEW_COUNT_EVENT, { detail: count }));
       }
-      view.dispatch({ effects: setMarks.of(ranges) });
+      // Not in the source editor while it is hidden: hidden, it draws every line of the file, and
+      // marking them all (the checker's findings on a long paper) took longer than a frame, at
+      // every check and after every change to the text. Marked when it is shown (`parkSource`).
+      if (!parked) view.dispatch({ effects: setMarks.of(ranges) });
       visual?.setMarks(ranges);
     };
     changeText.current = async (a, b, expected, replacement) => {
