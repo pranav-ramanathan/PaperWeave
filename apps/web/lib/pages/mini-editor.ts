@@ -31,6 +31,8 @@ export type Mini = {
   focus(at: 'start' | 'end'): void;
   /** The leaving was refused and the field stays: it may be left again. */
   stay(): void;
+  /** Put other text in the field (a co-author's), the caret kept as near where it was. */
+  set(value: string): void;
   destroy(): void;
 };
 
@@ -89,6 +91,12 @@ export function miniEditor(o: MiniOptions): Mini {
     },
     stay() {
       done = false;
+    },
+    set(value) {
+      if (value === dom.value) return;
+      const [a, b] = [dom.selectionStart, dom.selectionEnd];
+      dom.value = value;
+      dom.setSelectionRange(Math.min(a, value.length), Math.min(b, value.length));
     },
     destroy() {
       done = true;

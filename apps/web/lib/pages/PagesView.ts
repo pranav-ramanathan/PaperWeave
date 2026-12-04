@@ -18,6 +18,9 @@ import {
 } from './styles';
 import { type Mounted, mountPages, type PagesSource } from './view';
 
+/** Whether a field (a formula's or a hard block's LaTeX) is open in the view under `host`. */
+const fieldOpen = (host: HTMLElement) => !!host.querySelector(`.${MINI_CLASS}`);
+
 /** What a paper's look makes of the view: its page, its type, and the note when it is poor. */
 type Learned = { frame: Frame; styles: PageStyles; note: string | null };
 
@@ -217,10 +220,9 @@ export function PagesView({
   useEffect(() => {
     if (learned === shown) return;
     const host = frame.current;
-    const open = () => !!host?.querySelector(`.${MINI_CLASS}`);
-    if (!host || !open()) return setShown(learned);
+    if (!host || !fieldOpen(host)) return setShown(learned);
     const watch = new MutationObserver(() => {
-      if (!open()) setShown(learned);
+      if (!fieldOpen(host)) setShown(learned);
     });
     watch.observe(host, { childList: true, subtree: true });
     return () => watch.disconnect();
@@ -247,6 +249,7 @@ export function PagesView({
     // Nothing to show: nothing shown.
     if (!source || !host || shown === undefined) return clear();
     let gone = false;
+    let watch: MutationObserver | null = null;
     const root = document.createElement('div');
     const note = document.createElement('p');
     note.className = 'pages-note';
@@ -260,68 +263,83 @@ export function PagesView({
         note.textContent = APPROXIMATE_FONTS;
         note.hidden = false;
       }
-      const was = onScreen.current;
-      // A redraw leaves the page where it was on screen. Before, the page moved under the pointer
-      // as the paper's look arrived: with the old view taken down the page was scrolled back as
-      // far as the new one's height then allowed (321 px in one run), and then to the caret, so
-      // a press meant for a line on page 2 put the caret on page 1.
-      const scrolled = was ? keepScroll(host) : null;
-      if (was) {
-        const old = was.mounted;
-        kept.current = { source: was.source, ...old.place(), focus: old.view.hasFocus() };
-        takeDown(was);
-      }
-      host.prepend(note);
-      host.append(root);
-      const m = (mounted.current = mountPages(root, source, {
-        frame: shown?.frame,
-        styles: shown?.styles,
-        label: now.current.label,
-        editable: now.current.editable,
-        nonce: pageNonce(),
-        marked: host,
-        feed,
-        path: path?.replace(/^\/+/, ''),
-      }));
-      onScreen.current = { mounted: m, root, note, source };
-      setDrawn(shown);
-      const at = handle?.current;
-      if (at) {
-        at.read = () => m.place();
-        at.held = () => m.held();
-        at.land = (p) => (p ? m.select(p.anchor, p.head) : m.view.focus());
-      }
-      // The toggle's place; or else, where this view replaces one drawn in another look (the
-      // paper's own look arrives after the class's), the caret where it was in that one, with the
-      // keyboard if it had it. Without it the caret, and the keyboard, were lost on the redraw.
-      const again = kept.current?.source === source ? kept.current : null;
-      kept.current = null;
-      const toggled = !!at?.start;
-      const start = at?.start ? { ...at.start, focus: true } : again;
-      if (at) at.start = null;
-      // The toggle's place is brought into view. The caret of a redraw is kept, and not scrolled
-      // to: the page stays where the person had it, whether the caret is on screen or not.
-      if (start && !toggled) m.select(start.anchor, start.head, start.focus, false);
-      scrolled?.();
-      if (start && toggled) {
-        m.select(start.anchor, start.head, start.focus);
-        // The sheets are laid out a moment after the first draw: the place is brought into
-        // view again once they are where they will stay. Only if nothing has moved it since: a
-        // key typed in those two frames (the view is drawn again as the paper's look arrives,
-        // often mid-word) was otherwise left behind, the caret put back before it, and the rest
-        // of the word typed in front of it.
-        const { doc, selection } = m.view.state;
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            const now = m.view.state;
-            if (gone || now.doc !== doc || !now.selection.eq(selection)) return;
-            m.select(start.anchor, start.head, start.focus);
-          }),
-        );
-      }
+      // A field opened in the view on screen while the faces loaded (the look had arrived with
+      // none open): it is taken down with the view, and what the person was doing in it with it
+      // (G1-F9: a formula clicked open in that moment closed under them). The redraw waits until
+      // it is closed, as the look's arrival does.
+      const swap = () => {
+        const was = onScreen.current;
+        // A redraw leaves the page where it was on screen. Before, the page moved under the pointer
+        // as the paper's look arrived: with the old view taken down the page was scrolled back as
+        // far as the new one's height then allowed (321 px in one run), and then to the caret, so
+        // a press meant for a line on page 2 put the caret on page 1.
+        const scrolled = was ? keepScroll(host) : null;
+        if (was) {
+          const old = was.mounted;
+          kept.current = { source: was.source, ...old.place(), focus: old.view.hasFocus() };
+          takeDown(was);
+        }
+        host.prepend(note);
+        host.append(root);
+        const m = (mounted.current = mountPages(root, source, {
+          frame: shown?.frame,
+          styles: shown?.styles,
+          label: now.current.label,
+          editable: now.current.editable,
+          nonce: pageNonce(),
+          marked: host,
+          feed,
+          path: path?.replace(/^\/+/, ''),
+        }));
+        onScreen.current = { mounted: m, root, note, source };
+        setDrawn(shown);
+        const at = handle?.current;
+        if (at) {
+          at.read = () => m.place();
+          at.held = () => m.held();
+          at.land = (p) => (p ? m.select(p.anchor, p.head) : m.view.focus());
+        }
+        // The toggle's place; or else, where this view replaces one drawn in another look (the
+        // paper's own look arrives after the class's), the caret where it was in that one, with the
+        // keyboard if it had it. Without it the caret, and the keyboard, were lost on the redraw.
+        const again = kept.current?.source === source ? kept.current : null;
+        kept.current = null;
+        const toggled = !!at?.start;
+        const start = at?.start ? { ...at.start, focus: true } : again;
+        if (at) at.start = null;
+        // The toggle's place is brought into view. The caret of a redraw is kept, and not scrolled
+        // to: the page stays where the person had it, whether the caret is on screen or not.
+        if (start && !toggled) m.select(start.anchor, start.head, start.focus, false);
+        scrolled?.();
+        if (start && toggled) {
+          m.select(start.anchor, start.head, start.focus);
+          // The sheets are laid out a moment after the first draw: the place is brought into
+          // view again once they are where they will stay. Only if nothing has moved it since: a
+          // key typed in those two frames (the view is drawn again as the paper's look arrives,
+          // often mid-word) was otherwise left behind, the caret put back before it, and the rest
+          // of the word typed in front of it.
+          const { doc, selection } = m.view.state;
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              const now = m.view.state;
+              if (gone || now.doc !== doc || !now.selection.eq(selection)) return;
+              m.select(start.anchor, start.head, start.focus);
+            }),
+          );
+        }
+      };
+      if (!onScreen.current || !fieldOpen(host)) return swap();
+      watch = new MutationObserver(() => {
+        if (fieldOpen(host)) return;
+        watch?.disconnect();
+        watch = null;
+        if (!gone) swap();
+      });
+      watch.observe(host, { childList: true, subtree: true });
     });
     return () => {
       gone = true;
+      watch?.disconnect();
     };
   }, [source, shown, feed]);
 

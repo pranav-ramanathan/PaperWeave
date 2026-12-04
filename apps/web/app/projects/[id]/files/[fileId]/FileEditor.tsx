@@ -27,6 +27,7 @@ import {
   LATEX_TYPE,
   pasteable,
   watchSaved,
+  wholeSpans,
 } from '@paperweave/bridge';
 import { extractOutline } from '@paperweave/latex';
 import { TextSelection } from '@tiptap/pm/state';
@@ -77,6 +78,7 @@ import {
   PagesView,
   type PagesSource,
 } from '../../../../../lib/pages';
+import { type Held, type HeldEdits, heldEdits, notSavedWords } from '../../../../../lib/pages/held';
 import { PagesPdfButton } from '../../../../../components/pages-pdf';
 import { setTyping } from '../../../../../lib/typing';
 import { type Unsaved, unsavedFlag } from '../../../../../lib/unsaved';
@@ -489,6 +491,15 @@ export default function FileEditor(props: {
   }, [pagesOn]);
   /** What Pages edits (the shared text and the person's history), once the editors exist. */
   const [pagesSource, setPagesSource] = useState<PagesSource | null>(null);
+  /**
+   * Edits made on the page and refused (a co-author changed the same text first), held until the
+   * person chooses (lib/pages/held.ts). While there is one the status never says "saved".
+   */
+  const [heldList, setHeldList] = useState<readonly Held[]>([]);
+  const heldNow = useRef<{ board: HeldEdits | null; list: readonly Held[] }>({
+    board: null,
+    list: [],
+  });
   /** Where the caret is in Pages, and where to put it when Pages is drawn again (the toggle). */
   const pagesHandle = useRef<PagesHandle>({
     start: null,
@@ -1152,8 +1163,10 @@ export default function FileEditor(props: {
     };
     window.addEventListener('scroll', reportSelection, true);
 
-    // One undo history per person, for both views: undo never takes back someone else's edit.
-    const undo = new Y.UndoManager(text);
+    // One undo history per person, for both views: undo never takes back someone else's edit,
+    // except what a co-author wrote inside an insertion being taken back, which goes with it
+    // rather than stay as a piece of a word (wholeSpans, packages/bridge/src/undo.ts).
+    const undo = wholeSpans(new Y.UndoManager(text));
     const writable = new Compartment();
     // Hidden behind the visual view or Pages, the source editor cannot measure what is in view:
     // it keeps every line of the file drawn, and its gutters and colours were redrawn over all of
@@ -1449,6 +1462,22 @@ export default function FileEditor(props: {
             }),
         })
       : null;
+    const held = heldEdits({
+      ytext: text,
+      run,
+      // Open in Source: the source view, with the held edit's place selected in it.
+      showSource(from, to) {
+        switchTo.current('source');
+        view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true });
+        view.focus();
+      },
+      say: setNote,
+      changed(list) {
+        heldNow.current.list = list;
+        setHeldList(list);
+      },
+    });
+    heldNow.current.board = held;
     // Like the source view, shut until the file has arrived.
     visual?.editor.setEditable(false);
     live.current = { view, visual, undo };
@@ -1459,6 +1488,7 @@ export default function FileEditor(props: {
         prose: prose.current,
         say: setNote,
         run,
+        held,
         macros: () => macros.current,
         path: props.path,
         // The toolbar's shortcuts, pressed on the page.
@@ -1875,7 +1905,8 @@ export default function FileEditor(props: {
     wentTo(went);
     const warn = (e: BeforeUnloadEvent) => {
       // Not again straight after the person has said to leave.
-      if (saving.unsaved && !discarding && Date.now() - agreed > 10_000) e.preventDefault();
+      const unsaved = saving.unsaved || heldNow.current.list.length > 0;
+      if (unsaved && !discarding && Date.now() - agreed > 10_000) e.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     // An open socket can sit silent for a long time after the network goes. When the browser
@@ -1922,6 +1953,8 @@ export default function FileEditor(props: {
       // The awareness listener reaches the editor through this; provider.destroy() below fires it.
       live.current = null;
       setPagesSource(null);
+      heldNow.current = { board: null, list: [] };
+      setHeldList([]);
       setLockedState(true);
       saving.destroy();
       visual?.destroy();
@@ -2103,7 +2136,31 @@ export default function FileEditor(props: {
       }}
     >
       <div className="editor-bar">
-        <SaveStatus sync={sync} unsaved={unsaved} canWrite={canWrite} restore={restore} />
+        <SaveStatus
+          sync={sync}
+          unsaved={unsaved}
+          canWrite={canWrite}
+          restore={restore}
+          held={heldList}
+        />
+        {heldList.length > 0 && !sync.refused && (
+          <span role="group" aria-label="Your edit that is not saved">
+            <button
+              type="button"
+              onClick={() => void heldNow.current.board?.mine(heldList[0]!.key)}
+            >
+              Use mine
+            </button>
+            <button type="button" onClick={() => heldNow.current.board?.theirs(heldList[0]!.key)}>
+              {heldList[0]!.conflict ? 'Use theirs' : 'Drop mine'}
+            </button>
+            {mode !== 'source' && (
+              <button type="button" onClick={() => heldNow.current.board?.source(heldList[0]!.key)}>
+                Open in Source
+              </button>
+            )}
+          </span>
+        )}
         {sync.role && !sync.refused && !sync.tooLarge && !sync.held && (
           <button type="button" onClick={() => location.reload()}>
             Reload the page
@@ -2366,11 +2423,14 @@ function SaveStatus({
   unsaved,
   canWrite,
   restore,
+  held,
 }: {
   sync: Sync;
   unsaved: Unsaved;
   canWrite: boolean;
   restore: RestoreNote | null;
+  /** Edits refused on the page and held for their author: never "saved" while there are any. */
+  held: readonly Held[];
 }) {
   const mine = useSyncExternalStore(unsaved.subscribe, unsaved.get, noEdits);
   const status = sync.refused
@@ -2389,13 +2449,15 @@ function SaveStatus({
                 ? 'Saving is paused for a moment: too many edits at once. Your edits are kept and will be saved.'
                 : !sync.loaded
                   ? 'Opening…'
-                  : !sync.connected
-                    ? `Offline. ${mine ? 'Your edits are waiting to be saved.' : 'Nothing is waiting to be saved.'}`
-                    : !canWrite
-                      ? 'Read only. You can read along but not edit.'
-                      : mine
-                        ? 'Saving your edits…'
-                        : 'All edits saved.';
+                  : held.length
+                    ? notSavedWords(held)
+                    : !sync.connected
+                      ? `Offline. ${mine ? 'Your edits are waiting to be saved.' : 'Nothing is waiting to be saved.'}`
+                      : !canWrite
+                        ? 'Read only. You can read along but not edit.'
+                        : mine
+                          ? 'Saving your edits…'
+                          : 'All edits saved.';
   return (
     <span role="status" aria-live="polite" data-state={sync.connected ? 'online' : 'offline'}>
       {status}
