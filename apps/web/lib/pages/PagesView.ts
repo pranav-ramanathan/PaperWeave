@@ -3,8 +3,9 @@
 // view of lib/pages/view.ts, made once the file's text and the paper's faces are there.
 import { createElement, useEffect, useRef, useState } from 'react';
 import { pageNonce } from '../nonce';
-import { hardFeed } from './hardfeed';
-import { classFile, classLook } from './classlooks';
+import { type HardFeed, hardFeed } from './hardfeed';
+import { MINI_CLASS } from './mini-editor';
+import { type ClassFile, classLook, watchClass } from './classlooks';
 import { frameFromLook, type Frame } from './sheets';
 import {
   approximateNote,
@@ -70,6 +71,15 @@ async function facesReady() {
   );
 }
 
+/** The view on screen, with what it was drawn in. */
+type OnScreen = { mounted: Mounted; root: HTMLElement; note: HTMLElement; source: PagesSource };
+
+function takeDown(v: OnScreen) {
+  v.mounted.destroy();
+  v.root.remove();
+  v.note.remove();
+}
+
 /** A place in the file's text, as the toggle carries it between Pages and Source. */
 export type PagesPlace = { anchor: number; head: number };
 /**
@@ -111,9 +121,9 @@ export function PagesView({
   const now = useRef({ editable, label });
   now.current = { editable, label };
 
-  // undefined until the first answer; null for none. A look still being made is asked again, and
-  // the page is drawn again in it when it comes.
-  const [learned, setLearned] = useState<Learned | null | undefined>(projectId ? undefined : null);
+  // The paper's own look (the build's): undefined until the first answer, null for none. A look
+  // still being made is asked again, and the page is drawn again in it when it comes.
+  const [own, setOwn] = useState<Learned | null | undefined>(projectId ? undefined : null);
   useEffect(() => {
     if (!projectId) return;
     const stop = new AbortController();
@@ -121,46 +131,113 @@ export function PagesView({
       for (let tries = 0; tries < 20 && !stop.signal.aborted; tries++) {
         const got = await learn(projectId, stop.signal);
         if (stop.signal.aborted) return;
-        if (got.learned || !got.pending) return setLearned(got.learned);
-        if (tries === 0) {
-          // No look of its own yet: the class's checked-in one, if there is one.
-          const checked = await classLook(classFile(source?.ytext.toString() ?? ''));
-          if (stop.signal.aborted) return;
-          setLearned(checked ? from(checked) : null);
-        }
+        if (got.learned || !got.pending) return setOwn(got.learned);
         await pause(3000);
       }
     })();
     return () => stop.abort();
-  }, [projectId, source]);
+  }, [projectId]);
+
+  // The class's checked-in look, for the page until the paper has a look of its own. The class
+  // is read from the text, and the text arrives after the source is made (the file is shut until
+  // it has arrived): so it is read again as the text changes, until there is a text to read.
+  const [file, setFile] = useState<ClassFile | null | undefined>(undefined);
+  useEffect(() => {
+    if (!source) return setFile(undefined);
+    // An empty file that has arrived (it is open to writing) is empty: no class, for now.
+    return watchClass(source.ytext, setFile, editable ? null : undefined);
+  }, [source, editable]);
+  const [checked, setChecked] = useState<Learned | null | undefined>(undefined);
+  useEffect(() => {
+    if (file === undefined) return setChecked(undefined);
+    let gone = false;
+    void classLook(file).then((look) => {
+      if (!gone) setChecked(look ? from(look) : null);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [file]);
+
+  // The look the page is drawn in: the paper's own when it has one, else the class's. Undefined,
+  // and the page not yet drawn, while neither is known.
+  const learned = own ?? checked;
+
+  // The builds of the paper, for the pictures of the blocks Pages cannot draw (P31): one feed for
+  // as long as the paper is shown. A view drawn again (in a new look) starts from the pictures the
+  // last one had; with a feed of its own it started from none, and showed every block's source
+  // until its first answer came.
+  const [feed, setFeed] = useState<HardFeed | undefined>(undefined);
+  useEffect(() => {
+    if (!projectId) return;
+    const made = hardFeed({ url: `/projects/${projectId}/builds` });
+    setFeed(made);
+    return () => {
+      made.stop();
+      setFeed(undefined);
+    };
+  }, [projectId]);
+
+  // The look the view is drawn in. A new one is drawn by taking the view down and making it again,
+  // and that would take an open field (a formula's or a hard block's LaTeX) down with it, and what
+  // was typed in it: a look that arrives while one is open waits until it is closed.
+  const [shown, setShown] = useState(learned);
+  useEffect(() => {
+    if (learned === shown) return;
+    const host = frame.current;
+    const open = () => !!host?.querySelector(`.${MINI_CLASS}`);
+    if (!host || !open()) return setShown(learned);
+    const watch = new MutationObserver(() => {
+      if (!open()) setShown(learned);
+    });
+    watch.observe(host, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, [learned, shown]);
+
+  // The view on screen. A redraw (a new look, a new file) leaves it there, taking clicks and keys,
+  // until the new one is drawn, and takes it down in the same task. The new one waits for its
+  // faces first; taken down before that, there was a moment with no view at all, and a click or a
+  // key in it went nowhere.
+  const onScreen = useRef<OnScreen | null>(null);
+  const clear = () => {
+    if (onScreen.current) takeDown(onScreen.current);
+    onScreen.current = null;
+    mounted.current = null;
+    if (handle?.current) handle.current.read = () => null;
+  };
 
   useEffect(() => {
     const host = frame.current;
-    if (!source || !host || learned === undefined) return;
+    // Nothing to show: nothing shown.
+    if (!source || !host || shown === undefined) return clear();
     let gone = false;
     const root = document.createElement('div');
-    host.append(root);
-    // The builds of the paper, for the pictures of the blocks Pages cannot draw (P31).
-    const feed = projectId ? hardFeed({ url: `/projects/${projectId}/builds` }) : undefined;
     const note = document.createElement('p');
     note.className = 'pages-note';
     note.setAttribute('role', 'status');
-    note.hidden = !learned?.note;
-    note.textContent = learned?.note ?? '';
-    host.prepend(note);
+    note.hidden = !shown?.note;
+    note.textContent = shown?.note ?? '';
     void facesReady().then(() => {
       if (gone) return;
-      mounted.current = mountPages(root, source, {
-        frame: learned?.frame,
-        styles: learned?.styles,
+      const was = onScreen.current;
+      if (was) {
+        const old = was.mounted;
+        kept.current = { source: was.source, ...old.place(), focus: old.view.hasFocus() };
+        takeDown(was);
+      }
+      host.prepend(note);
+      host.append(root);
+      const m = (mounted.current = mountPages(root, source, {
+        frame: shown?.frame,
+        styles: shown?.styles,
         label: now.current.label,
         editable: now.current.editable,
         nonce: pageNonce(),
         marked: host,
         feed,
         path: path?.replace(/^\/+/, ''),
-      });
-      const m = mounted.current;
+      }));
+      onScreen.current = { mounted: m, root, note, source };
       const at = handle?.current;
       if (at) at.read = () => m.place();
       // The toggle's place; or else, where this view replaces one drawn in another look (the
@@ -183,16 +260,11 @@ export function PagesView({
     });
     return () => {
       gone = true;
-      feed?.stop();
-      if (handle?.current) handle.current.read = () => null;
-      const m = mounted.current;
-      if (m) kept.current = { source, ...m.place(), focus: m.view.hasFocus() };
-      mounted.current?.destroy();
-      mounted.current = null;
-      root.remove();
-      note.remove();
     };
-  }, [source, learned]);
+  }, [source, shown, feed]);
+
+  // The frame goes: the view on screen goes with it.
+  useEffect(() => clear, []);
 
   useEffect(() => mounted.current?.setEditable(editable), [editable]);
 

@@ -15,6 +15,7 @@ import {
   showSource,
   showVisual,
   signIn,
+  signInByEmail,
   slowPaper,
   sticksOut,
   SYNC_SOCKET,
@@ -354,7 +355,7 @@ test('an editor whose sign-in has ended says so, keeps what is typed, and carrie
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Signed out ${run}.zip`);
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await page.goto('/sign-in');
-  await signIn(page, email);
+  await signInByEmail(page, email);
   await importPaper(page, zip);
   // A paper of one archive opens in its editor; this test starts on its overview.
   await toOverview(page);
@@ -385,7 +386,7 @@ test('an editor whose sign-in has ended says so, keeps what is typed, and carrie
     .getByRole('region', { name: /^Editor for/ })
     .getByRole('link', { name: 'Sign in (opens a new tab)' });
   const [tab] = await Promise.all([page.context().waitForEvent('page'), link.click()]);
-  await signIn(tab, email);
+  await signInByEmail(tab, email);
 
   // The page left open carries on by itself, and what was typed is saved.
   await expect(status(page)).toHaveText('All edits saved.', { timeout: 20_000 });
@@ -403,7 +404,7 @@ test('a page left open by one person does not carry on as the next person to sig
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Shared ${run}.zip`);
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await page.goto('/sign-in');
-  await signIn(page, first.email);
+  await signInByEmail(page, first.email);
   await importPaper(page, zip);
   // A paper of one archive opens in its editor; this test starts on its overview.
   await toOverview(page);
@@ -414,7 +415,7 @@ test('a page left open by one person does not carry on as the next person to sig
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toContainText(second.email);
   await second.page.goto(await emailedLink(second.email, '/invitations/'));
-  await signIn(second.page, second.email);
+  await signInByEmail(second.page, second.email);
   await joinPaper(second.page);
 
   await page.getByRole('link', { name: 'main.tex' }).first().click();
@@ -432,7 +433,7 @@ test('a page left open by one person does not carry on as the next person to sig
   // The second person signs in on the same browser.
   const tab = await page.context().newPage();
   await tab.goto('/sign-in');
-  await signIn(tab, second.email);
+  await signInByEmail(tab, second.email);
   // The first person's page stops. What they typed is not saved under the second's name.
   // (It also says what was typed was not saved, as for any locked editor with edits unsent.)
   await expect(status(page)).toHaveText(
@@ -454,7 +455,7 @@ test('what the browser kept of a paper is not handed to whoever uses it after a 
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Kept ${run}.zip`);
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await page.goto('/sign-in');
-  await signIn(page, email);
+  await signInByEmail(page, email);
   await importPaper(page, zip);
   // A paper of one archive opens in its editor; this test starts on its overview.
   await toOverview(page);
@@ -518,7 +519,7 @@ test('after "Sign out" the same browser is sent to sign in at once, though the s
 }) => {
   const { page, email } = await person(browser, 'rec-cache-out');
   await page.goto('/sign-in');
-  await signIn(page, email);
+  await signInByEmail(page, email);
   await page.goto('/projects');
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   // The session is kept in the browser for a minute, so that the database need not be asked.

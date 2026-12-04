@@ -9,7 +9,7 @@ import { readZip, writeZip } from '../../packages/server/src/archive';
 import {
   dropOn,
   EDITOR,
-  importPaper,
+  importPaperByDialog,
   person,
   run,
   showSource,
@@ -112,15 +112,24 @@ test("an upload that does not reach the store, or is not started, says so in the
 });
 
 test('an upload that stops is given up', async ({ browser }) => {
-  test.setTimeout(90_000);
   const page = await signedIn(browser, 'uploadstops');
-  await page.route(`${STORE}/**`, (route) =>
-    route.request().method() === 'PUT' ? new Promise<void>(() => {}) : route.fallback(),
-  );
-  await importZip(page, await bigZip(`Upload stops ${run}`));
-  await expect(page.getByRole('alert').filter({ hasText: 'did not reach the store' })).toBeVisible({
-    timeout: 45_000,
+  // The page's clock, moved by the test: the upload is given up after 30 seconds of it without a
+  // byte leaving, not of the test's.
+  await page.clock.install();
+  await page.reload();
+  let put: () => void = () => {};
+  const putting = new Promise<void>((done) => (put = done));
+  await page.route(`${STORE}/**`, (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    put();
+    return new Promise<void>(() => {});
   });
+  await importZip(page, await bigZip(`Upload stops ${run}`));
+  await putting;
+  const alert = page.getByRole('alert').filter({ hasText: 'did not reach the store' });
+  // Within 45 seconds of the page's clock, as when this test waited them out.
+  for (let s = 0; s < 45 && !(await alert.isVisible()); s += 5) await page.clock.fastForward(5_000);
+  await expect(alert).toBeVisible();
 });
 
 test('a page restored after a large upload was posted is a form that can be used again', async ({
@@ -159,7 +168,7 @@ test('files dropped on the editor’s sidebar are uploaded into the paper; one o
   const page = await signedIn(browser, 'uploaddrop');
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Dropped ${run}.zip`);
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
-  await importPaper(page, zip);
+  await importPaperByDialog(page, zip);
   await expect(page).toHaveURL(EDITOR);
   const tree = page.getByRole('navigation', { name: 'Files' });
   const text = (words: string) => ({

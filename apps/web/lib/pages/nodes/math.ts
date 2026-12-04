@@ -118,6 +118,38 @@ type OpenState = {
   drawn: string;
 };
 
+/**
+ * The room a measured display is given: whole body lines, never less than the box KaTeX drew
+ * (what is under it starts below it).
+ */
+export const reservedRows = (measured: number, lineH: number) =>
+  Math.max(1, Math.ceil(measured / lineH));
+
+/**
+ * Sizes measured from KaTeX's own output, by what was measured. They are of the faces there were
+ * when they were measured: once the faces change (`version`), every size is measured again, so
+ * that a display measured before its fonts arrived is not the room it keeps.
+ */
+export function sizeCache(version: () => number, limit = 2000) {
+  const sizes = new Map<string, number>();
+  let sizesFor = -1;
+  return (kind: 'w' | 'h', src: string, make: () => number) => {
+    const v = version();
+    if (v !== sizesFor) {
+      sizes.clear();
+      sizesFor = v;
+    }
+    const k = `${kind}|${src}`;
+    let n = sizes.get(k);
+    if (n === undefined) {
+      n = make();
+      sizes.set(k, n);
+      if (sizes.size > limit) sizes.delete(sizes.keys().next().value!);
+    }
+    return n;
+  };
+}
+
 export function createMaths(env: MathEnv): Maths {
   const style = document.createElement('style');
   style.nonce = env.nonce;
@@ -160,23 +192,7 @@ export function createMaths(env: MathEnv): Maths {
   };
 
   // ---- sizes ---------------------------------------------------------------------------------
-  const sizes = new Map<string, number>();
-  let sizesFor = -1;
-  const sized = (kind: 'w' | 'h', src: string, make: () => number) => {
-    const v = env.version();
-    if (v !== sizesFor) {
-      sizes.clear();
-      sizesFor = v;
-    }
-    const k = `${kind}|${src}`;
-    let n = sizes.get(k);
-    if (n === undefined) {
-      n = make();
-      sizes.set(k, n);
-      if (sizes.size > 2000) sizes.delete(sizes.keys().next().value!);
-    }
-    return n;
-  };
+  const sized = sizeCache(env.version);
   /** KaTeX's own box for a LaTeX string, measured where the galley's type is. */
   const measure = (src: string, display: boolean) => {
     const holder = document.createElement(display ? 'div' : 'span');
@@ -195,7 +211,10 @@ export function createMaths(env: MathEnv): Maths {
   /** Lines of a display's open field, and the room under them for the rendering or the note. */
   const openRows = (draft: string) => draft.split('\n').length;
   const previewRows = (draft: string) =>
-    Math.max(1, Math.ceil(sized('h', draft, () => measure(draft, true).h) / env.lineH));
+    reservedRows(
+      sized('h', draft, () => measure(draft, true).h),
+      env.lineH,
+    );
 
   const width = (node: PMNode) => {
     if (current && current.node === node && current.open)
@@ -217,14 +236,12 @@ export function createMaths(env: MathEnv): Maths {
       const below = o.error === null && o.problem === null ? previewRows(draft) : 1;
       return (openRows(draft) + below) * env.lineH;
     }
-    const rows = Math.max(
-      1,
-      Math.ceil(
-        sized('h', src, () => {
-          const m = measure(src, true);
-          return m.how === 'raw' ? src.split('\n').length * env.lineH : m.h;
-        }) / env.lineH,
-      ),
+    const rows = reservedRows(
+      sized('h', src, () => {
+        const m = measure(src, true);
+        return m.how === 'raw' ? src.split('\n').length * env.lineH : m.h;
+      }),
+      env.lineH,
     );
     return rows * env.lineH;
   };

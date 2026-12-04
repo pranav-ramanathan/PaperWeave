@@ -21,3 +21,6 @@ research/pdf-edit/results*/builds/
 .orchestra/
 .omc/
 .pnpm-store/
+
+# Python bytecode (.github/scripts)
+__pycache__/
