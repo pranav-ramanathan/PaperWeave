@@ -109,3 +109,72 @@ export function settledOf(
   }
   return { changed: !built };
 }
+
+/** How a block with no text is set (`settledOf`): one object per frame. */
+const noText = new WeakMap<Frame, SetAs>();
+export const NO_TEXT = (f: Frame): SetAs => {
+  let set = noText.get(f);
+  if (!set) noText.set(f, (set = { f, text: false, baseline: 0, inset: 0 }));
+  return set;
+};
+
+/** How the view draws a block, as `settledOf` is told. */
+type SetAs = { f: Frame; text: boolean; baseline: number; inset: number };
+
+/** What `settledOf` read to say what it said of a block (`settledFor`). */
+export type SettledFrom = {
+  parts: { node: PMNode; lines: readonly unknown[]; pinned: boolean; pin?: Pin; built: boolean }[];
+  /** Whether the build saw the block itself (what a box is settled by). */
+  built: boolean;
+  set: SetAs;
+  said: Settled;
+};
+
+/**
+ * `settledOf`, the same object for a block while nothing it reads has changed (`memo` keeps what
+ * it read). A key changes one block; making the rows' places of every other block again at each
+ * key (a few thousand small objects on a long paper, kept until the next key) kept the collector
+ * busy, up to a pause of 170 ms in one key's task on CI. With it the paginator's blocks stay the
+ * same objects too (view.ts `unitOf`).
+ */
+export function settledFor(
+  memo: WeakMap<PMNode, SettledFrom>,
+  node: PMNode,
+  parts: readonly LaidText[],
+  state: { pins: WeakMap<PMNode, Pin>; built: WeakSet<PMNode> },
+  set: SetAs,
+): Settled {
+  const had = memo.get(node);
+  if (
+    had &&
+    had.set.f === set.f &&
+    had.set.text === set.text &&
+    had.set.baseline === set.baseline &&
+    had.set.inset === set.inset &&
+    had.built === state.built.has(node) &&
+    had.parts.length === parts.length &&
+    had.parts.every(
+      (p, i) =>
+        p.node === parts[i].node &&
+        p.lines === parts[i].lines &&
+        p.pinned === parts[i].pinned &&
+        p.pin === state.pins.get(p.node) &&
+        p.built === state.built.has(p.node),
+    )
+  )
+    return had.said;
+  const said = settledOf(node, parts, state, set);
+  memo.set(node, {
+    parts: parts.map((p) => ({
+      node: p.node,
+      lines: p.lines,
+      pinned: p.pinned,
+      pin: state.pins.get(p.node),
+      built: state.built.has(p.node),
+    })),
+    built: state.built.has(node),
+    set,
+    said,
+  });
+  return said;
+}

@@ -159,6 +159,11 @@ test('TikZ, an algorithm and an unknown environment: picture, Enter opens, edit,
 
   // Built: a picture each, at the size the build gave it.
   await built(page);
+  // The paper's own look is made from that build, and the view is drawn again in it when it comes
+  // (PagesView): every block is made anew, and the old ones are taken down. Playwright finds the
+  // blocks and reads them in two steps; a reading that straddled the redraw read the old blocks,
+  // taken down, with no picture: 0 px wide. The pictures are read in the view as it stays.
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
   await expect
     .poll(async () => (await shown(page)).map((s) => s.state), { timeout: 60_000 })
     .toEqual(['fresh', 'fresh', 'fresh']);

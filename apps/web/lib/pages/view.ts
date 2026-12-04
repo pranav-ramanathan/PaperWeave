@@ -68,10 +68,11 @@ import {
   POLICY_NAMES,
   setBreakPolicy,
 } from './policy';
-import { pxOf, type Settled, settledOf } from './anchors';
+import { NO_TEXT, pxOf, type Settled, settledFor, type SettledFrom } from './anchors';
 import { type Pin, pinnedLines, sameEnds } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
+import type { HeldEdits } from './held';
 import { altTool, type Held, hold, type PagesTool, TOOL_KEYS, whereHeld } from './tools';
 
 /** The file the view shows, and the person's history of it. */
@@ -87,6 +88,8 @@ export type PagesSource = {
   path?: string;
   /** Carry out a structural edit on the server (a formula's new LaTeX, P25). */
   run?(command: Command): Promise<CommandResult>;
+  /** Where an edit made on the page and refused is held until the person chooses (held.ts). */
+  held?: HeldEdits;
   /** The paper's own macros, for drawing formulas that use them. */
   macros?(): Record<string, string> | undefined;
   /** The person asked for a tool of the editor's toolbar by its shortcut (tools.ts, G1-F6). */
@@ -213,6 +216,8 @@ type Ctx = {
   boxH: WeakMap<PMNode, { v: number; h: number }>;
   /** Changes when a feature may have changed a size: the faces, or a relayout it asked for. */
   sizes: number;
+  /** What `settledOf` last said of each block, and from what (`settledFor`). */
+  settled: WeakMap<PMNode, SettledFrom>;
 };
 
 /**
@@ -554,7 +559,7 @@ function lay(
           : name === 'heading'
             ? headOf(f, node.attrs.level).lineH
             : f.lineH;
-        const settled = settledOf(node, [part], ctx, {
+        const settled = settledFor(ctx.settled, node, [part], ctx, {
           f,
           text: name === 'paragraph',
           baseline: ctx.fonts.baseline(style?.tag ?? 'p'),
@@ -587,7 +592,7 @@ function lay(
           parts.push({ ...part, row });
           row += part.lines.length;
         });
-        const settled = settledOf(node, parts, ctx, {
+        const settled = settledFor(ctx.settled, node, parts, ctx, {
           f,
           text: true,
           baseline: ctx.fonts.baseline('li'),
@@ -624,7 +629,7 @@ function lay(
           h = had?.h ?? boxRows(node, ctx) * f.lineH;
           rough = true;
         }
-        const settled = settledOf(node, [], ctx, { f, text: false, baseline: 0, inset: 0 });
+        const settled = settledFor(ctx.settled, node, [], ctx, NO_TEXT(f));
         laid = {
           node,
           start,
@@ -1031,6 +1036,17 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const pins = new WeakMap<PMNode, Pin>();
   const built = new WeakSet<PMNode>();
   const now = () => layoutKey.getState(view.state)!;
+  /**
+   * Lay the view out again: a transaction that changes nothing but what is drawn. Every
+   * transaction writes the editor's selection to the screen, and the browser may have moved the
+   * selection since the editor last heard of it (it says where Shift+Arrow took it in a task of
+   * its own). That move is read first; without it, a relayout landing between the keys put the
+   * screen's selection back where it was, and Mod+B made "G\\textbf{annet}" of "Gannet".
+   */
+  const layAgain = (told: Told) => {
+    if (!view.composing) readScreen(view);
+    view.dispatch(view.state.tr.setMeta(layoutKey, told));
+  };
   const env: FeatureEnv = {
     root,
     source,
@@ -1069,15 +1085,32 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       },
       slices: () => now().placement.slices,
       block: (b) => ({ start: now().blocks[b].start, node: now().blocks[b].node }),
+      placed(b) {
+        const l = now();
+        const laid = l.blocks[b];
+        return {
+          node: laid.node,
+          text: laid.kind === 'text',
+          pinned: laid.parts.length > 0 && laid.parts.every((part) => part.pinned),
+          fixed: l.placement.pag.places[b]?.fixed !== undefined,
+          changed: laid.settled.changed,
+          role: roleOf(parts, laid.node)?.kind,
+          rows: laid.rows,
+          lh: laid.lh,
+        };
+      },
+      rough: () => now().rough >= 0,
     },
+    unlike(node) {
+      for (const unlike of parts.unlike) {
+        const said = unlike(node);
+        if (said) return said;
+      }
+      return null;
+    },
+    caughtUp: (build) => parts.caughtUp.every((up) => up(build)),
     forget: (node) => void ctx.texts.delete(node),
-    relayout: (why) =>
-      view.dispatch(
-        view.state.tr.setMeta(
-          layoutKey,
-          (why === 'rebreak' ? { rebreak: true } : { settle: true }) satisfies Told,
-        ),
-      ),
+    relayout: (why) => layAgain(why === 'rebreak' ? { rebreak: true } : { settle: true }),
   };
   const parts = mountFeatures(FEATURES, env);
 
@@ -1103,6 +1136,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     charW: new Map(),
     boxH: new WeakMap(),
     sizes: 0,
+    settled: new WeakMap(),
   };
   root.dataset.breaker = ctx.policy;
 
@@ -1183,8 +1217,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           return at.length ? Math.min(...at) : null;
         },
         rough: () => layoutKey.getState(view.state)!.rough >= 0,
-        flush: (upTo, budget) =>
-          view.dispatch(view.state.tr.setMeta(layoutKey, { flush: upTo, budget } satisfies Told)),
+        flush: (upTo, budget) => layAgain({ flush: upTo, budget }),
         busy: () => view.composing || fontsDue !== null,
         lastKey: () => lastKey,
       });
@@ -1224,8 +1257,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       const composed = () => {
         clearTimeout(rebreak);
         rebreak = window.setTimeout(() => {
-          if (ctx.held.size && !view.isDestroyed)
-            view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told));
+          if (ctx.held.size && !view.isDestroyed) layAgain({ rebreak: true });
         }, 60);
       };
       // A face that arrives after the first layout changes the widths drawn in it: every width,
@@ -1250,8 +1282,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
             fontsFrame = 0;
             fontsDue = null;
             if (view.isDestroyed || !due) return;
-            if (due === 'all')
-              view.dispatch(view.state.tr.setMeta(layoutKey, { remeasure: true } satisfies Told));
+            if (due === 'all') layAgain({ remeasure: true });
             else facesOfMaths();
           });
         });
@@ -1266,13 +1297,13 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           if (maths) ctx.texts.delete(node);
           return false;
         });
-        view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told));
+        layAgain({ rebreak: true });
       };
       // The other line breaker, switched on here or anywhere else in this browser.
       const offPolicy = onBreakPolicy((policy) => {
         if (view.isDestroyed) return;
         root.dataset.breaker = policy;
-        view.dispatch(view.state.tr.setMeta(layoutKey, { policy } satisfies Told));
+        layAgain({ policy });
         source.say?.(`Line breaking: ${POLICY_NAMES[policy]}.`);
       });
       root.addEventListener('mousedown', press);

@@ -9,7 +9,7 @@
 // (README.md, "Test slots").
 import { expect, type Page, test } from '@playwright/test';
 import { readZip } from '../../packages/server/src/archive';
-import { clickAfter, person, run, selectWord } from './helpers';
+import { person, pointAfter, run, selectWord } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -160,9 +160,42 @@ const beforeCaret = (page: Page) =>
     return { text: range.toString(), collapsed: sel.isCollapsed };
   });
 
+/**
+ * Where the last press in the text was made. The editor counts a person's double and triple
+ * clicks by the place on the screen and the time (ProseMirror: a press within 10 px and 500 ms of
+ * the last), not by what is under the pointer. Each word is scrolled to the middle of the window
+ * before it is pressed, so the presses of quick steps all land on one spot: on a fast machine
+ * (CI) a third press within the half second was a triple click, and selected the whole paragraph.
+ */
+const lastPress = new WeakMap<Page, { x: number; y: number }>();
+
 /** A click just after `word`, on page 2, and the caret is there. */
 async function clickAfterWord(page: Page, word: string) {
-  await clickAfter(page, GALLEY, word);
+  const at = await pointAfter(page, GALLEY, word);
+  const was = lastPress.get(page);
+  if (was && Math.hypot(at.x - was.x, at.y - was.y) < 10) {
+    // A press on the paragraph's first letter first, away from the last press: then the press
+    // after the word is a click of its own, as a person's next click would be.
+    const start = await page.evaluate(({ x, y }) => {
+      // The first letter of the paragraph, where it is drawn.
+      const block = document.elementFromPoint(x, y)?.closest('p');
+      const first = block && document.createTreeWalker(block, 4).nextNode();
+      if (!first) return null;
+      const range = document.createRange();
+      range.setStart(first, 0);
+      range.setEnd(first, 1);
+      const r = range.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }, at);
+    expect(start, 'the word is in a paragraph').not.toBeNull();
+    expect(
+      Math.hypot(start!.x - at.x, start!.y - at.y),
+      'its first letter is away',
+    ).toBeGreaterThan(10);
+    await page.mouse.click(start!.x, start!.y);
+  }
+  await page.mouse.click(at.x, at.y);
+  lastPress.set(page, at);
   await expect(page.locator(GALLEY)).toBeFocused();
   await expect.poll(async () => (await beforeCaret(page))?.text.endsWith(word)).toBe(true);
 }
@@ -204,6 +237,20 @@ const unheard = (page: Page, on: boolean) =>
       delete w.__unheard;
     }
   }, on);
+
+/**
+ * Have the page laid out again now, as it is when a face it draws with arrives (view.ts
+ * `fontsChanged`: after the next paint, in a task of its own). Resolves once that task has run:
+ * it is queued, in the frame, before this one's.
+ */
+const layOutAgain = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        document.fonts.dispatchEvent(new Event('loadingdone'));
+        requestAnimationFrame(() => setTimeout(done));
+      }),
+  );
 
 /** The note the toolbar reads out. */
 const said = (page: Page) => page.getByRole('toolbar', { name: 'Editor tools' }).locator('.note');
@@ -428,10 +475,17 @@ test('the shortcuts the toolbar advertises work on the page, at the caret', asyn
   }
   await savedAs(page, want);
 
-  // Mod+B and Mod+I: bold and emphasis, on a selected word.
+  // Mod+B and Mod+I: bold and emphasis, on a selected word. The bold one is selected while the
+  // page is laid out again (as faces arriving, a build settling or the far pages being broken do,
+  // at any moment) before the editor has heard where Shift+Arrow took the selection: on a loaded
+  // machine Mod+B once bolded "annet" of "Gannet". Both are made certain here.
   await clickAfterWord(page, 'Gannet');
+  await unheard(page, true);
   for (let i = 0; i < 'Gannet'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await layOutAgain(page);
+  await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('Gannet');
   await page.keyboard.press('Control+B');
+  await unheard(page, false);
   want = change(want, 'Gannet', (p) => p.replace('Gannet', '\\textbf{Gannet}'));
   await savedAs(page, want);
   await clickAfterWord(page, 'Tern');
@@ -448,7 +502,11 @@ test('the shortcuts the toolbar advertises work on the page, at the caret', asyn
   want = change(want, 'Swift', after('Swift', '\\ref{sec:intro} five'));
   await savedAs(page, want);
 
-  // Alt+C: a citation (where Alt leaves the key as it is).
+  // Alt+C: a citation (where Alt leaves the key as it is). Pressed straight after presses on
+  // two other words, as fast steps on CI did: each on the same spot of the screen, all within half
+  // a second. Each must still be a click of its own (`lastPress`).
+  await clickAfterWord(page, 'Tern');
+  await clickAfterWord(page, 'Swift');
   await clickAfterWord(page, 'Wren');
   await page.keyboard.press('Alt+c');
   await insertCitation(page);

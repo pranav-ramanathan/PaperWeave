@@ -179,17 +179,29 @@ export function sourceOnly(src: string): Parsed {
 }
 
 /**
+ * What the caller knows of an edit: the old and the new text are the same for their first `same`
+ * characters and for their last `tail`. It may know less than is so (the edit wrote back a letter
+ * that was there), never more.
+ */
+export type Unchanged = { same: number; tail: number };
+
+/**
  * Reparse after an edit, reusing every block the edit could not have affected. Parsing a block is a
  * pure function of the text from its start onward, so once a new block boundary lines up with an
  * old one past the edit, the rest of the old blocks are reused.
+ *
+ * The edit is found by comparing the two texts from each end. `known` says how far each end is
+ * already known to be the same (a shared text's change event says where the change is), and the
+ * comparison starts there: on a long paper it was most of the cost of a key, and the answer is
+ * the same either way.
  */
-export function reparse(prev: Parsed, src: string): Parsed {
+export function reparse(prev: Parsed, src: string, known?: Unchanged): Parsed {
   const old = prev.src;
   if (old === src) return prev;
   const max = Math.min(old.length, src.length);
-  let p = 0;
+  let p = Math.max(0, Math.min(known?.same ?? 0, max));
   while (p < max && old.charCodeAt(p) === src.charCodeAt(p)) p++;
-  let s = 0;
+  let s = Math.max(0, Math.min(known?.tail ?? 0, max - p));
   while (s < max - p && old.charCodeAt(old.length - 1 - s) === src.charCodeAt(src.length - 1 - s))
     s++;
   // The preamble is the one block decided by text before it, so re-decide it from scratch.

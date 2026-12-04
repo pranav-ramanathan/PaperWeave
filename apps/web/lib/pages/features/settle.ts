@@ -2,29 +2,61 @@
 // map pins the text blocks it can carry to TeX's own line ends; the layout sets a pinned block on
 // them (view.ts reads `pins`), and where the build set them (G1-F1; `built` says which blocks the
 // build saw as they are, so that the layout knows from where its places no longer hold). The eye
-// is kept still while that moves lines, and a status line says what the page is against the PDF.
+// is kept still while that moves lines.
+//
+// And the status (G1-F7, honest.ts): what the page is against the PDF, worked out from what the
+// page shows. It reads the PDF against the text from lib/pdfstate.ts (the answer Source's status
+// gives too), and once the page is settled on a build that read the text as it is, it looks at
+// every block of the layout: placed from the build, overlapping none, drawn as the build drew it
+// (each feature says where what it draws is not: `unlike`). It is looked at again, once a frame at
+// most, whenever the layout changes, the builds are heard, the look changes or the text does.
 import type { Bridge } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { NodeSelection, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
+import { builds, onPdf, pdfNow } from '../../pdfstate';
 import type { Here } from '../carry';
-import type { PagesFeature } from '../feature';
+import type { FeatureEnv, PagesFeature } from '../feature';
+import {
+  hasLigature,
+  lookNow,
+  onLook,
+  overlaps,
+  type PageFacts,
+  pageSays,
+  pageStatus,
+  partWords,
+  type Row,
+  type Unlike,
+} from '../honest';
+import { isHard } from '../nodes/hardview';
 import { settler } from '../settle';
+
+declare module '../view' {
+  interface PagesOptions {
+    /**
+     * Where the status is shown: a bar that stays on screen as the pages scroll, kept from one view
+     * to the next (PagesView), so that a view drawn again does not say its status again. Without
+     * one, a status line is put above the view.
+     */
+    bar?: HTMLElement;
+  }
+}
 
 export const settle: PagesFeature = {
   name: 'settle',
   mount(env) {
     const { root } = env;
-    let status: HTMLParagraphElement | null = null;
+    let status: Status | null = null;
     let settling: ReturnType<typeof settler<PMNode>> | null = null;
+    const offs: (() => void)[] = [];
+    let frame = 0;
+    /** Look at the page again, in the next frame (once, whatever asked). */
+    let later = () => {};
     return {
       // Once the editor has the file's text: the text it read first is not a change.
       start(view) {
-        // The status line: what the page is against the PDF, in words (DESIGN 4.5, step 5). Not
-        // a live region: settling says nothing (DESIGN 3.4), and the editor's one status is its
-        // save status.
-        const line = (status = document.createElement('p'));
-        line.className = 'pg-status';
-        root.before(line);
+        status = statusLine(env, view);
         settling = settler<PMNode>({
           here: () => textBlocks(env.bridge, view.state.doc),
           path: () => env.source.path ?? null,
@@ -57,20 +89,262 @@ export const settle: PagesFeature = {
                 scrollerOf(root).scrollBy({ top: moved, behavior: 'instant' });
             }
           },
-          settledOn: (build) => void (root.dataset.settled = build),
-          say: (words) => void (line.textContent = words),
+          settledOn: (build) => {
+            root.dataset.settled = build;
+            later();
+          },
         });
+        const settledOf = () => settling?.settled() ?? null;
+        /**
+         * Look at the page now. The newest PDF the page has heard of is put on the root
+         * (`data-newest`), beside the build it is settled on (`data-settled`): until they are the
+         * same, a settle is still to come and will move lines (tests read the page at rest so).
+         */
+        const look = () => {
+          const last = builds()?.lastGood;
+          const newest = last?.status === 'succeeded' && last.hasPdf ? last.id : '';
+          if (root.dataset.newest !== newest) root.dataset.newest = newest;
+          status?.show(facts(env, settledOf()));
+        };
+        later = () => {
+          if (frame) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            if (!view.isDestroyed) look();
+          });
+        };
+        const reading = new MutationObserver(() => later());
+        reading.observe(root, { attributes: true, attributeFilter: ['data-reading'] });
+        offs.push(
+          onPdf(() => later()),
+          onLook(() => later()),
+          () => reading.disconnect(),
+        );
+        look();
       },
-      applied(tr) {
-        if (tr.docChanged) settling?.changed();
+      // Every transaction: the layout may have changed.
+      applied() {
+        later();
       },
       destroy() {
+        cancelAnimationFrame(frame);
+        for (const off of offs) off();
         settling?.stop();
-        status?.remove();
+        status?.destroy();
       },
     };
   },
 };
+
+// ------------------------------------------------------------------ The facts
+
+/** How the status names a block of the layout: "the paragraph “Each replica holds…”". */
+function nounOf(node: PMNode): string {
+  const words = node.textContent.trim().split(/\s+/).filter(Boolean);
+  const quote = words.length
+    ? `“${words.slice(0, 4).join(' ')}${words.length > 4 ? '…' : ''}”`
+    : '';
+  switch (node.type.name) {
+    case 'paragraph':
+      return quote ? `the paragraph ${quote}` : 'a paragraph';
+    case 'heading':
+      return quote ? `the heading ${quote}` : 'a heading';
+    case 'list':
+      return 'a list';
+    case 'math_block':
+      return 'an equation';
+    case 'raw_block': {
+      const first = String(node.attrs.src ?? '')
+        .trim()
+        .split('\n')[0];
+      return first
+        ? `the LaTeX “${first.length > 40 ? `${first.slice(0, 40)}…` : first}”`
+        : 'a block';
+    }
+    default:
+      return 'a block';
+  }
+}
+
+/**
+ * The facts the status is worked out from (honest.ts `PageFacts`). The page itself is looked at
+ * only when the claim could hold: the PDF is the text as it is, and the page is settled on it.
+ */
+export function facts(env: FeatureEnv, settled: string | null): PageFacts {
+  const pdf = pdfNow();
+  const latest = builds()?.latest?.id ?? null;
+  const reading = env.root.hasAttribute('data-reading');
+  const base: PageFacts = { pdf, latest, settled, caughtUp: false, reading, unlike: [] };
+  if (pdf !== 'current' || !latest || settled !== latest) return base;
+  // The look, the pictures and the printed text are this build's, and nothing is laid out on an
+  // estimate (far.ts brings the pages far from the screen up to date between keys).
+  const look = lookNow();
+  const caughtUp = look.build === latest && !env.layout.rough() && env.caughtUp(latest);
+  if (!caughtUp) return base;
+  return { ...base, caughtUp, unlike: unlikeOf(env, look) };
+}
+
+/** Every part of the page not drawn as the build drew it (honest.ts, 3 to 6). */
+function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
+  const L = env.layout;
+  const cols = env.frame.cols;
+  const said = new Map<number, string[]>();
+  const pageOf = (b: number) => Math.floor(L.shown(b, 0).slice / cols) + 1;
+  const tell = (b: number, what: string) => said.set(b, [...(said.get(b) ?? []), what]);
+  const rows: Row[] = [];
+  const n = L.count();
+  for (let b = 0; b < n; b++) {
+    const p = L.placed(b);
+    // Printed nothing (the preamble, a label): no room, nothing to compare.
+    if (p.lh <= 0) continue;
+    for (let row = 0; row < p.rows; row++) {
+      const r = L.shown(b, row);
+      rows.push({ block: b, slice: r.slice, top: r.y, height: r.h });
+    }
+    const noun = nounOf(p.node);
+    if (p.changed) tell(b, `${noun} has changed since the build`);
+    else if (p.text && !p.pinned) tell(b, `${noun} is not on the PDF’s lines yet`);
+    else if (p.text && !p.fixed) tell(b, `${noun} is not where the PDF has it`);
+    // A box a feature sets for itself (the abstract's heading) is that feature's drawing.
+    const own = p.role === 'box' ? null : env.unlike(p.node);
+    if (own) tell(b, own);
+    // LaTeX that the page shows as it is written (the end of an environment, a command it does
+    // not know): the PDF prints something else there, or nothing.
+    else if (p.node.type.name === 'raw_block' && !p.role && !isHard(p.node))
+      tell(b, 'LaTeX is shown here as it is written, not as the PDF prints it');
+    if (p.node.isTextblock || p.node.type.name === 'list')
+      if (hasLigature(p.node.textContent))
+        tell(b, `${noun} shows -- or \`\` where the PDF has – or “`);
+  }
+  for (const [a, b] of overlaps(rows))
+    tell(b, `${nounOf(L.placed(b).node)} is drawn over ${nounOf(L.placed(a).node)}`);
+  const out: Unlike[] = [];
+  if (!look.own)
+    out.push({
+      pos: null,
+      page: null,
+      what: 'the page is not drawn in the look of the latest build (its class’s usual look, or an older one)',
+    });
+  if (look.note) out.push({ pos: null, page: null, what: `the paper’s look: ${look.note}` });
+  for (const [b, whats] of [...said].sort((x, y) => x[0] - y[0]))
+    out.push({ pos: L.block(b).start, page: pageOf(b), what: whats.join('; ') });
+  return out;
+}
+
+// ------------------------------------------------------------------ The status line
+
+type Status = { show(f: PageFacts): void; destroy(): void };
+
+/**
+ * The status as it is shown: a chip that is a status (read out when it changes, and only then),
+ * and while the page is approximate, "Show which" with the list of what is not drawn as in the
+ * PDF, each a way to the part it names.
+ */
+function statusLine(env: FeatureEnv, view: EditorView): Status {
+  const own = !env.opts.bar;
+  const bar = env.opts.bar ?? document.createElement('div');
+  if (own) {
+    bar.className = 'pages-bar';
+    env.root.before(bar);
+  }
+  const find = <T extends HTMLElement>(cls: string, make: () => T) =>
+    (bar.querySelector<T>(`.${cls}`) ?? bar.appendChild(make())) as T;
+  const line = find('pg-status', () => {
+    // Not a <p>: the paper's paragraphs are the only paragraphs of the view.
+    const p = document.createElement('div');
+    p.className = 'pg-status';
+    // A status: read out politely when it changes (DESIGN 3.4), the whole of it.
+    p.setAttribute('role', 'status');
+    p.setAttribute('aria-live', 'polite');
+    p.setAttribute('aria-atomic', 'true');
+    return p;
+  });
+  const list = find('pg-unlike', () => {
+    const ul = document.createElement('ul');
+    ul.className = 'pg-unlike';
+    ul.id = `pg-unlike-${Math.random().toString(36).slice(2)}`;
+    ul.setAttribute('aria-label', 'Not drawn as in the PDF');
+    ul.hidden = true;
+    return ul;
+  });
+  const which = find('pg-which', () => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pg-which';
+    b.textContent = 'Show which';
+    b.hidden = true;
+    b.setAttribute('aria-expanded', 'false');
+    b.setAttribute('aria-controls', list.id);
+    return b;
+  });
+  // The list goes after the button whatever order they were found in.
+  which.after(list);
+  let parts: readonly Unlike[] = [];
+  let listed = '';
+  const draw = () => {
+    const open = which.getAttribute('aria-expanded') === 'true' && parts.length > 0;
+    list.hidden = !open;
+    const key = open ? parts.map(partWords).join('\n') : '';
+    if (key === listed) return;
+    listed = key;
+    list.replaceChildren(
+      ...(open ? parts : []).map((u) => {
+        const li = document.createElement('li');
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.textContent = partWords(u);
+        if (u.pos === null) go.disabled = true;
+        else go.addEventListener('click', () => goTo(view, u.pos!));
+        li.append(go);
+        return li;
+      }),
+    );
+  };
+  const toggle = () => {
+    which.setAttribute('aria-expanded', String(which.getAttribute('aria-expanded') !== 'true'));
+    which.textContent =
+      which.getAttribute('aria-expanded') === 'true' ? 'Hide which' : 'Show which';
+    draw();
+  };
+  which.addEventListener('click', toggle);
+  return {
+    show(f) {
+      const { state, words } = pageStatus(f);
+      // Written only when it changes: a status says a thing once.
+      if (line.textContent !== words) line.textContent = words;
+      line.dataset.state = state;
+      line.dataset.pdf = f.pdf;
+      parts = state === 'approximate' ? f.unlike : [];
+      which.hidden = parts.length === 0;
+      if (!parts.length) {
+        which.setAttribute('aria-expanded', 'false');
+        which.textContent = 'Show which';
+      }
+      draw();
+      pageSays({ state, words });
+    },
+    destroy() {
+      which.removeEventListener('click', toggle);
+      pageSays(null);
+      // A bar of the view's own goes with it; one kept from view to view keeps what it says.
+      if (own) bar.remove();
+    },
+  };
+}
+
+/** Put the caret on a part of the page the list names, and bring it into view. */
+function goTo(view: EditorView, pos: number) {
+  if (view.isDestroyed) return;
+  const { doc } = view.state;
+  const at = Math.min(pos, doc.content.size);
+  const node = doc.nodeAt(at);
+  const sel =
+    node && node.isAtom && node.isBlock
+      ? NodeSelection.create(doc, at)
+      : Selection.near(doc.resolve(Math.min(at + 1, doc.content.size)));
+  view.focus();
+  view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
+}
 
 /**
  * The text blocks of the document with their source, as the bridge's model has them: what

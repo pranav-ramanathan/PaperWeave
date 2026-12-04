@@ -359,7 +359,12 @@ export async function typingSaved(page: Page) {
       { message: 'the database holds the text the editor holds', timeout: 15_000 },
     )
     .toBe(true);
-  const status = page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
+  // The save status in the editor's bar: Pages has statuses of its own under it (its status chip,
+  // and a note on the paper's look, "Approximate layout: …", shown or not as the look arrives).
+  const status = page
+    .getByRole('region', { name: /^Editor for/ })
+    .locator('.editor-bar')
+    .getByRole('status');
   await expect(status).toHaveText('All edits saved.', { timeout: 15_000 });
 }
 
@@ -368,32 +373,64 @@ export async function selectWord(page: Page, within: string, word: string) {
   // The file's text arrives a moment after its page does.
   await expect(page.locator(within)).toContainText(word);
   const selected = () => page.evaluate(() => getSelection()!.toString());
+  // Where the middle of the word is, once it stays there: at the same place in two frames running,
+  // and with nothing drawn over it. As the file opens, its text is drawn for a frame below where it
+  // stays (the preamble's block 60 px tall, then 32: the text moves up 28 px). A word measured in
+  // that frame and pressed in the next was missed: the press fell below the line and selected its
+  // last word, whose menu (Comment, Suggest…) is drawn above the line, over this word; pressed
+  // again at the word, the press went to the menu's Comment, which opened a comment on the wrong
+  // word in place of the button the test went on to press (mail-down:43, on a fast machine).
+  const place = () =>
+    page.evaluate(
+      async ([sel, w]) => {
+        const host = document.querySelector(sel);
+        const middle = () => {
+          if (!host) return null;
+          const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            const i = n.textContent!.indexOf(w);
+            if (i < 0) continue;
+            n.parentElement!.scrollIntoView({ block: 'center' });
+            const range = document.createRange();
+            range.setStart(n, i);
+            range.setEnd(n, i + w.length);
+            const r = range.getBoundingClientRect();
+            return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+          }
+          return null;
+        };
+        const before = middle();
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const at = middle();
+        if (!before || !at) return { at, state: 'not shown' };
+        if (before.x !== at.x || before.y !== at.y) return { at, state: 'moving' };
+        const top = document.elementFromPoint(at.x, at.y);
+        if (!top || !host!.contains(top))
+          return {
+            at,
+            state: `under <${top?.tagName.toLowerCase()}> "${top?.textContent?.trim().slice(0, 30)}"`,
+          };
+        return { at, state: 'still' };
+      },
+      [within, word] as const,
+    );
   // Measured, then pressed. Something drawn above the text a moment later (a panel that has just
   // changed, a note) can move it between the two, and the press lands beside the word: then it is
   // measured and pressed again.
   for (let attempt = 1; ; attempt++) {
-    const at = await page.evaluate(
-      ([sel, w]) => {
-        const walker = document.createTreeWalker(
-          document.querySelector(sel)!,
-          NodeFilter.SHOW_TEXT,
-        );
-        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-          const i = n.textContent!.indexOf(w);
-          if (i < 0) continue;
-          n.parentElement!.scrollIntoView({ block: 'center' });
-          const range = document.createRange();
-          range.setStart(n, i);
-          range.setEnd(n, i + w.length);
-          const r = range.getBoundingClientRect();
-          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-        }
-        return null;
-      },
-      [within, word] as const,
-    );
-    if (!at) throw new Error(`"${word}" is not shown in ${within}`);
-    await page.mouse.dblclick(at.x, at.y);
+    let at: { x: number; y: number } | null = null;
+    await expect
+      .poll(
+        async () => {
+          const got = await place();
+          at = got.at;
+          return got.state;
+        },
+        { message: `"${word}" in ${within}, still and with nothing over it` },
+      )
+      .toBe('still');
+    const { x, y } = at!;
+    await page.mouse.dblclick(x, y);
     if (attempt === 3) break;
     try {
       await expect.poll(selected, { timeout: 1500 }).toBe(word);
@@ -531,11 +568,57 @@ export async function audit(page: Page, what: string) {
   expect(await axeFound(page, what)).toEqual([]);
 }
 
+/**
+ * Pages at rest: the page as it stays, for axe (and anything else that reads colours) to read.
+ * A build that comes in settles the page on TeX's lines, and the lines that moves fade in from
+ * faint ink (settle.ts, motion.css); so does every line of a new view, which is made when the
+ * paper's own look arrives. axe waits for no fade running as it starts (`axeFound`), but one that
+ * starts while it reads was read part-way, at 0.35 opacity: color-contrast on those lines
+ * (pages-reflow:32, pages-cite:233, pages-pdf:8). So, where a Pages view is on the page, this
+ * waits until no settle is still to come:
+ *
+ * - no build is running, and the text is not ahead of the PDF (a build is then on its way), as
+ *   the page's status says (`data-pdf`, lib/pdfstate.ts);
+ * - the page is settled on the newest PDF it has heard of (`data-settled` = `data-newest`), and
+ *   drawn in the look it keeps (`data-look`);
+ * - nothing is left to lay out (`data-pending`).
+ *
+ * Where the page has heard of no PDF there is nothing to settle on. A spec that holds the page's
+ * line maps back says so (`held`): a map held is never applied, so the page cannot settle and
+ * nothing moves until the spec lets it through.
+ */
+export async function atRest(page: Page, { held = false }: { held?: boolean } = {}) {
+  if (!(await page.getByTestId('pages-view').count())) return;
+  await expect
+    .poll(
+      () =>
+        page.evaluate((held) => {
+          const view = document.querySelector('[data-testid="pages-view"]');
+          if (!view) return 'at rest';
+          const root = view.querySelector('.pg-root');
+          const pdf = view.querySelector('.pg-status')?.getAttribute('data-pdf');
+          if (!root) return 'not drawn yet';
+          if (pdf === 'building') return 'a build is running';
+          if (pdf === 'ahead') return 'the text is ahead of the PDF: a build is on its way';
+          const newest = root.getAttribute('data-newest') ?? '';
+          if (newest && view.getAttribute('data-look') !== 'final') return 'its look is to come';
+          if (newest && !held && root.getAttribute('data-settled') !== newest)
+            return `not settled on ${newest} yet`;
+          if (view.getAttribute('data-pending') === 'true') return 'still laying out';
+          return 'at rest';
+        }, held),
+      { message: 'Pages is at rest', timeout: 180_000, intervals: [250] },
+    )
+    .toBe('at rest');
+}
+
 /** What axe finds on the page (WCAG 2.1 A and AA), one line each, named for `what`. */
 export async function axeFound(page: Page, what: string) {
   // On a client-side navigation the new page is drawn a moment (tens of milliseconds) before its
   // <title> is put in; a full load has it from the first byte. Audit the page once it is whole.
   await expect(page).toHaveTitle(/\S/);
+  // Pages: the page as it stays, no settle still to come (`atRest`).
+  await atRest(page);
   // axe reads each colour as it stands. A change of theme (or a hover) starts the colour
   // transitions of the buttons and the file tree (120 ms), and Pages fades in the lines the build
   // settled (120 ms); these only move when the page draws a frame. On a busy machine none may
@@ -716,10 +799,12 @@ export async function slowPaper(browser: Browser, who: string) {
   const line = await slowLine(page);
   await page.goto(paper);
   await expect(page.locator('.editor .visual .ProseMirror')).toContainText('charlieend');
-  await expect(page.getByRole('region', { name: /^Editor for/ }).getByRole('status')).toHaveText(
-    'All edits saved.',
-    { timeout: 30_000 },
-  );
+  await expect(
+    page
+      .getByRole('region', { name: /^Editor for/ })
+      .locator('.editor-bar')
+      .getByRole('status'),
+  ).toHaveText('All edits saved.', { timeout: 30_000 });
   return { page, line };
 }
 

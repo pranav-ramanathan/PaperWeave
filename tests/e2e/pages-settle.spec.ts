@@ -297,6 +297,13 @@ test('type, build, settle: pinned lines are the PDF lines; the caret stays; a pa
   );
   const b0 = await nextBuild(page, null);
   hold = true;
+  // The paper's own look is made from that build, and the view is drawn again in it when it comes
+  // (PagesView: taken down and made anew, the caret put back where it was). Its page is not the
+  // class's look's to the pixel: the caret's line moved 17.7 px with it. Arriving after the caret
+  // was read below, that was taken for the settle moving the caret; arriving after the settle, it
+  // left a new view that was not settled at all (its map held back again by the spec). So the
+  // caret is read, and the page settled, in the view as it stays: drawn in the look it keeps.
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
 
   // The build has read the text; its line map is on its way. The "Plum." paragraph is typed in
   // meanwhile, and the caret left there a second, so that it is not held back for being typed in.
