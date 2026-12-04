@@ -8,7 +8,10 @@
 //    or while an input method composes, keeps what it has. It is pinned once it is left alone
 //    (checked again every second) or by a later build.
 // 3. Apply, in one animation frame: the view swaps the lines of the blocks whose pin changed and
-//    lays the paper out again (view.ts).
+//    lays the paper out again (view.ts). A pin also says where TeX set each line (its page, left
+//    edge and baseline), and the layout draws the line there while the pages before it are as
+//    the build made them (DESIGN 4.2, "Vertical glue"; packages/layout/src/settled.ts): blocks
+//    the build saw as they are now (`built`) let it, an edited or new block does not.
 // 4. Keep the eye still: the caret's line (or, without focus, the first line in sight) stays at
 //    the same height in the window; the scroll is moved by what it moved, in the same frame.
 //    Blocks whose line ends changed are marked for the style sheet (motion.css, 120 ms, nothing
@@ -24,7 +27,8 @@
 // hidden, in Pages): `heardBuilds` is its one call into this file.
 import type { BlockLines, LineMap } from '@paperweave/latex';
 import type { Build } from '@paperweave/server';
-import { carry, type End, type Here } from './carry';
+import type { BuiltLine } from './anchors';
+import { asBuilt, carry, type End, type Here } from './carry';
 import { type FontKey, type Line, type Measure, type Para, type Setting, widthOf } from './lines';
 
 // ------------------------------------------------------------------ What the builds are
@@ -141,8 +145,11 @@ export function statusOf(s: { heard: Heard | null; settled: string | null; ahead
 
 // ------------------------------------------------------------------ The settler
 
-/** A block's pin: the build its line ends are from, and the ends, in its content. */
-export type Pin = { build: string; ends: End[] };
+/**
+ * A block's pin: the build its line ends are from, the ends, in its content, and where the build
+ * set each of its lines (one more than the ends).
+ */
+export type Pin = { build: string; ends: End[]; lines?: BuiltLine[] };
 
 /** What the settler needs of the view. `T` is the view's handle on a text block (its node). */
 export type SettleHost<T> = {
@@ -160,6 +167,11 @@ export type SettleHost<T> = {
   pins: { get(node: T): Pin | undefined };
   /** Pin these blocks and unpin those (`undefined`) in one frame, keeping the eye still. */
   apply(changes: Map<T, Pin | undefined>, build: string): void;
+  /**
+   * The text blocks the build saw as they are now, proven or not: told before `apply`, at every
+   * settle on a map.
+   */
+  built?(blocks: Set<T>): void;
   /** Say the status. */
   say(status: string): void;
   /** The page is settled on this build now (whether or not anything changed). */
@@ -244,19 +256,25 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
       const caret = host.caret();
       const holding =
         caret !== null && (host.busy() || deps.now() - host.lastKey() < HOLD_MS) ? caret : null;
-      const want = new Map<T, End[]>();
-      for (const c of carried) want.set(c.node, c.ends);
+      host.built?.(asBuilt(m.blocks, blocks, host.path()));
+      const want = new Map<T, { ends: End[]; lines: BuiltLine[] }>();
+      for (const c of carried)
+        want.set(c.node, {
+          ends: c.ends,
+          lines: c.block.lines.map(({ page, x, y }) => ({ page, x, y })),
+        });
       // Blocks pinned before that this map does not pin are let go (they are live again), all
       // but the one held back, which keeps what it has.
       for (const { node } of blocks) {
         const had = host.pins.get(node);
-        const ends = want.get(node);
+        const pin = want.get(node);
+        const same = !!had && !!pin && sameEndList(had.ends, pin.ends) && sameLines(had, pin);
         if (node === holding) {
-          if (ends && !(had && sameEndList(had.ends, ends))) held = true;
+          if (pin && !same) held = true;
           continue;
         }
-        if (ends) {
-          if (!had || !sameEndList(had.ends, ends)) changes.set(node, { build, ends });
+        if (pin) {
+          if (!same) changes.set(node, { build, ...pin });
         } else if (had) changes.set(node, undefined);
       }
     }
@@ -341,6 +359,13 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
 
 const sameEndList = (a: readonly End[], b: readonly End[]) =>
   a.length === b.length && a.every((e, i) => e.to === b[i].to && e.hyphen === b[i].hyphen);
+
+/** Whether two pins set their lines in the same places. */
+const sameLines = (a: { lines?: BuiltLine[] }, b: { lines?: BuiltLine[] }) =>
+  a.lines?.length === b.lines?.length &&
+  (a.lines ?? []).every(
+    (l, i) => l.page === b.lines![i].page && l.x === b.lines![i].x && l.y === b.lines![i].y,
+  );
 
 /** A map this page can read: version 1, with blocks. Anything else is treated as none. */
 function valid(m: unknown): m is LineMap {

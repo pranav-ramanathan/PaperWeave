@@ -19,6 +19,9 @@
 //
 // Not here yet (P15b, P15c): several columns, a title block across them, floats, footnotes,
 // stretching the gaps of a `\flushbottom` page. Glue never shrinks.
+//
+// A paper a build has settled is paginated by settled.ts, which puts the blocks the build proved
+// where the build put them and uses `buildColumn` below for the rest.
 import { INF_PENALTY, type Slice } from './types.ts';
 
 /** A block of the galley, as the paginator sees it. Lengths are points. Treated as immutable:
@@ -41,7 +44,16 @@ export type Block = {
   /** Penalty for ending a page just before this block: −300 before a section, 10000 before a
    * display, −10000 or less to force a new page. */
   penalty?: number;
+  /** Where a build set each of the block's rows (one per row), when it proved them: read only by
+   * `paginateSettled` (settled.ts). */
+  at?: readonly Anchor[];
+  /** The block is not as the build that set the others saw it (edited, or new): the pages after
+   * it are the page builder's again, until one starts where the build's did (settled.ts). */
+  changed?: boolean;
 };
+
+/** Where a build set a row: the slice it is in, and its top there, from the slice's head. */
+export type Anchor = { slice: number; top: number };
 
 /** What the look says about how pages are built. */
 export type Rules = {
@@ -67,7 +79,12 @@ export type ColumnStart = { block: number; line: number; seen: number };
 
 /** The slices a block lies in: from `slice`, and `splits[k]` is the line that starts slice
  * `slice + k + 1`. A block on one page has no splits. */
-export type Place = { slice: number; splits: number[] };
+export type Place = {
+  slice: number;
+  splits: number[];
+  /** The rows from this one on are where the build set them (`Block.at`; settled.ts). */
+  fixed?: number;
+};
 
 export type Pagination = {
   /** One slice per page, in order: `slices[i].page === i`. */
@@ -84,6 +101,9 @@ export type Pagination = {
   /** What this run did: the first column it laid out, how many it laid out by searching for a
    * break (`fresh`) and how many it took over from the previous pagination (`reused`). */
   stats: { from: number; fresh: number; reused: number };
+  /** Made by `paginateSettled` with blocks where a build set them: not a pagination `paginate`
+   * can continue from. */
+  settled?: boolean;
 };
 
 // TeX's constants (tex.web §108, §974).
@@ -109,13 +129,16 @@ export function pageCost(natural: number, height: number, stretch: number, penal
   return DEPLORABLE;
 }
 
-const isBox = (b: Block) => b.kind === 'box';
+export const isBox = (b: Block) => b.kind === 'box';
 const keeps = (b: Block | undefined) => b?.kind === 'heading';
-const rowsOf = (b: Block) => (isBox(b) ? 1 : b.lines!);
+export const rowsOf = (b: Block) => (isBox(b) ? 1 : b.lines!);
+/** The height of one of a block's rows: a line, or a box's whole height. */
+export const rowHeight = (b: Block, rules: Rules) =>
+  isBox(b) ? b.height! : (b.lineHeight ?? rules.leading);
 const blockHeight = (b: Block, rules: Rules) =>
   isBox(b) ? b.height! : b.lines! * (b.lineHeight ?? rules.leading);
 
-function check(blocks: readonly Block[]) {
+export function check(blocks: readonly Block[]) {
   for (const [i, b] of blocks.entries()) {
     if (isBox(b)) {
       if (!(b.height! >= 0)) throw new RangeError(`block ${i} (${b.id}): a box needs a height`);
@@ -127,7 +150,7 @@ function check(blocks: readonly Block[]) {
 
 /** The penalty for a page break just before line `line` of block `b` (`INF_PENALTY` or more:
  * not a breakpoint). Reads block `b` and the block before it, nothing else. */
-function penaltyAt(blocks: readonly Block[], b: number, line: number, rules: Rules) {
+export function penaltyAt(blocks: readonly Block[], b: number, line: number, rules: Rules) {
   const block = blocks[b];
   if (line === 0) return keeps(blocks[b - 1]) ? INF_PENALTY : (block.penalty ?? 0);
   if (block.kind !== 'text') return INF_PENALTY; // a heading's lines stay together
@@ -144,19 +167,33 @@ function penaltyAt(blocks: readonly Block[], b: number, line: number, rules: Rul
  * Lays out one page from line `line` of block `start`: walks its breakpoints, prices each, and
  * stops at the first overfull or forced one. Returns where the next page starts (`block ===
  * blocks.length` at the end) and the last block it looked at.
+ *
+ * `used`: the page already holds this much above (rows a build set, settled.ts), so `start` is
+ * not at its head: the glue above `start` is kept, and ending the page before `start`, with
+ * nothing more on it, is a breakpoint too.
  */
-function buildColumn(
+export function buildColumn(
   blocks: readonly Block[],
   start: number,
   line: number,
   height: number,
   rules: Rules,
+  used = 0,
 ) {
   const n = blocks.length;
   let best: [number, number] | null = null;
   let least = AWFUL_BAD;
-  let natural = 0; // the page's height so far, from the top of its first row
+  let natural = used; // the page's height so far, from the top of its first row
   let stretch = 0;
+  if (used > 0 && start < n) {
+    const p = penaltyAt(blocks, start, line, rules);
+    if (p < INF_PENALTY) {
+      [best, least] = [[start, line], pageCost(used, height, 0, p)];
+      // Already full: nothing more goes on this page.
+      if (least === AWFUL_BAD) return { block: start, line, seen: start };
+    }
+    if (line === 0) natural += blocks[start].space ?? 0;
+  }
   let b = start;
   let l = line;
   for (;;) {
@@ -186,7 +223,7 @@ function buildColumn(
   }
 }
 
-const shapeOf = (shape: Shape, page: number) => shape.first[page] ?? shape.rest;
+export const shapeOf = (shape: Shape, page: number) => shape.first[page] ?? shape.rest;
 const sameShape = (shape: Shape, a: number, b: number) =>
   a === b || (a >= shape.first.length && b >= shape.first.length);
 

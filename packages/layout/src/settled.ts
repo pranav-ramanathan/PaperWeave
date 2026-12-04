@@ -1,0 +1,261 @@
+// The pages of a settled paper (DESIGN 4.2, "Vertical glue"; 4.5, "Settling"): the blocks a build
+// proved are put where the build put them, row by row, and the rest flow around them. Pure, like
+// the paginator it calls (paginate.ts).
+//
+// A block's rows are where the build set them (`Block.at`: per row, its slice and its top there)
+// only while the pages before them are as the build made them. The walk is in one of two modes:
+//
+// - In step with the build (from the start of the paper): a block with `at` is put there. The
+//   blocks between two such blocks (a heading, a display, a paragraph the build did not prove)
+//   are set from the bottom of the one before, the glue above each kept; if the next proven block
+//   is on a later page, they are cut where the page builder may cut (a heading stays with what
+//   follows it, a display with what is before it), as much as fits staying on the earlier page.
+// - Out of step, from a block that `changed` (or one whose place the build's pages cannot give
+//   any more): the page builder lays the blocks out from the bottom of the last one set, as it
+//   does a paper no build has seen (`buildColumn`). It is in step again from a page that starts
+//   where the build's page of the same number started (a block and line with `at`), as the
+//   paginator's incremental run stops where a page starts where it did before.
+//
+// The answer has the shape of `paginate`'s, with `Place.fixed` on the blocks set where the build
+// set them, so that the view (apps/web/lib/pages/slices.ts) can place every row. It is laid out
+// whole each time: a settled paper's pages cost no search where the build gave them.
+import {
+  type Anchor,
+  type Block,
+  buildColumn,
+  check,
+  type ColumnStart,
+  type Pagination,
+  paginate,
+  penaltyAt,
+  type Place,
+  rowHeight,
+  rowsOf,
+  type Rules,
+  type Shape,
+  shapeOf,
+} from './paginate.ts';
+import { INF_PENALTY, type Slice } from './types.ts';
+
+/** Slack for heights the look can only estimate (a heading's glue): this much over still fits. */
+const FIT = 0.5;
+
+/**
+ * A block's anchors, if they can be used: one per row, in reading order (a later row is on a
+ * later slice, or lower on the same one). Otherwise none: the block flows.
+ */
+export function anchorsOf(b: Block): readonly Anchor[] | null {
+  const at = b.at;
+  if (!at || b.changed || at.length !== rowsOf(b)) return null;
+  for (let r = 0; r < at.length; r++) {
+    const a = at[r];
+    if (!Number.isInteger(a.slice) || a.slice < 0 || !Number.isFinite(a.top)) return null;
+    const p = at[r - 1];
+    if (p && (a.slice < p.slice || (a.slice === p.slice && a.top <= p.top))) return null;
+  }
+  return at;
+}
+
+/**
+ * Cuts `blocks` into pages with the rows of proven blocks where a build set them (see the top of
+ * this file). Without any such block, this is `paginate` (incremental from `prev`, unless `prev`
+ * was itself settled).
+ */
+export function paginateSettled(
+  blocks: readonly Block[],
+  rules: Rules,
+  shape: Shape,
+  prev?: Pagination,
+): Pagination {
+  const anchors = blocks.map(anchorsOf);
+  if (!anchors.some(Boolean))
+    return paginate(blocks, rules, shape, prev?.settled ? undefined : prev);
+  check(blocks);
+  const n = blocks.length;
+  const places: Place[] = new Array(n);
+  const columns: ColumnStart[] = [];
+  const height = (k: number) => shapeOf(shape, k).height;
+
+  // Where the walk is: the slice being filled, the bottom of what is in it (from its head), and
+  // whether it is empty (the glue above the next block is then dropped, as at any page's head).
+  let k = 0;
+  let y = 0;
+  let empty = true;
+  /** The last row set where the build set it. */
+  let mark: Anchor | null = null;
+  /** Slice `to` (and any before it not yet started) starts with row `line` of block `b`. */
+  const open = (to: number, b: number, line: number) => {
+    while (columns.length <= to) columns.push({ block: b, line, seen: n });
+    if (to > k) [k, y, empty] = [to, 0, true];
+  };
+  /** Row `line` of block `b` is in slice `s`: the block's place says so. */
+  const enter = (b: number, line: number, s: number) => {
+    if (line === 0) places[b] = { slice: s, splits: [] };
+    else
+      for (let at = places[b].slice + places[b].splits.length; at < s; at++)
+        places[b].splits.push(line);
+  };
+  /** Set row `line` of block `b` below what is in the slice being filled. */
+  const stack = (b: number, line: number) => {
+    open(k, b, line);
+    if (line === 0 && !empty) y += blocks[b].space ?? 0;
+    enter(b, line, k);
+    y += rowHeight(blocks[b], rules);
+    empty = false;
+  };
+  /** Set block `b`'s rows from `from` on where the build set them. */
+  const fix = (b: number, from: number) => {
+    const at = anchors[b]!;
+    for (let r = from; r < at.length; r++) {
+      open(at[r].slice, b, r);
+      enter(b, r, at[r].slice);
+      y = at[r].top + rowHeight(blocks[b], rules);
+      empty = false;
+      mark = at[r];
+    }
+    places[b].fixed = from;
+  };
+  /** Whether a slice starting with row `line` of block `b` starts where the build's did. */
+  const inStep = (b: number, line: number, s: number) => {
+    const at = anchors[b];
+    return !!at && at[line].slice === s && (line === 0 || at[line - 1].slice < s);
+  };
+  /**
+   * Lay blocks out by the page builder from row `line` of block `b`, below what is in the slice
+   * being filled: up to the end (null), or to a slice that starts in step with the build, whose
+   * block and line are returned.
+   */
+  const flow = (b: number, line: number): [number, number] | null => {
+    for (;;) {
+      if (b >= n) return null;
+      open(k, b, line);
+      const next = buildColumn(blocks, b, line, height(k), rules, empty ? 0 : y);
+      for (let i = b; i <= next.block && i < n; i++) {
+        const from = i === b ? line : 0;
+        const to = i === next.block ? next.line : rowsOf(blocks[i]);
+        for (let r = from; r < to; r++) stack(i, r);
+      }
+      if (next.block >= n) return null;
+      open(k + 1, next.block, next.line);
+      [b, line] = [next.block, next.line];
+      if (inStep(b, line, k)) return [b, line];
+    }
+  };
+  /**
+   * Set the blocks waiting between two proven ones (`wait`), before row `line` of block `b`,
+   * which the build set at `to`. On the same slice, below what is there; on a later one, cut
+   * where the page builder may cut, as much as fits staying on this slice and the rest at the
+   * head of `to`'s.
+   */
+  const between = (wait: number[], b: number, line: number, to: Anchor) => {
+    const rows: [number, number][] = [];
+    for (const w of wait) for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
+    if (to.slice === k || !rows.length) return rows.forEach(([w, r]) => stack(w, r));
+    // Breakpoint i is before rows[i] (rows.length: before `b` itself).
+    const at = (i: number): [number, number] => (i < rows.length ? rows[i] : [b, line]);
+    const legal = (i: number) => penaltyAt(blocks, ...at(i), rules) < INF_PENALTY;
+    const tall = (from: number, to: number, head: boolean) => {
+      let h = 0;
+      for (let i = from; i < to; i++) {
+        const [w, r] = rows[i];
+        if (r === 0 && !(head && i === from)) h += blocks[w].space ?? 0;
+        h += rowHeight(blocks[w], rules);
+      }
+      return h;
+    };
+    let cut = -1;
+    let fallback = -1;
+    for (let i = rows.length; i >= 0 && cut < 0; i--) {
+      if (!legal(i)) continue;
+      if (tall(i, rows.length, true) > to.top + FIT) continue;
+      if (fallback < 0) fallback = i;
+      if ((empty ? 0 : y) + tall(0, i, empty) <= height(k) + FIT) cut = i;
+    }
+    if (cut < 0) cut = fallback >= 0 ? fallback : rows.length;
+    rows.slice(0, cut).forEach(([w, r]) => stack(w, r));
+    open(to.slice, ...at(cut));
+    rows.slice(cut).forEach(([w, r]) => stack(w, r));
+  };
+
+  let b = 0;
+  let line = 0;
+  let wait: number[] = [];
+  /** Whether the build's place for a row can still be had: not above what is set already. */
+  const behind = (a: Anchor) =>
+    a.slice < k || (!!mark && a.slice === mark.slice && a.top <= mark.top);
+  while (b < n) {
+    const at = anchors[b];
+    if (blocks[b].changed || (at && behind(at[line]))) {
+      // Out of step: from the first block waiting (they are as the build saw them, but where
+      // they go now is the page builder's), or this one.
+      const back = wait.length ? flow(wait[0], 0) : flow(b, line);
+      wait = [];
+      if (!back) break;
+      [b, line] = back;
+      fix(b, line);
+      [b, line] = [b + 1, 0];
+    } else if (!at) {
+      wait.push(b);
+      b++;
+    } else {
+      between(wait, b, line, at[line]);
+      wait = [];
+      fix(b, line);
+      [b, line] = [b + 1, 0];
+    }
+  }
+  if (wait.length) flow(wait[0], 0);
+  if (!columns.length) columns.push({ block: 0, line: 0, seen: n });
+  return finish(blocks, rules, shape, columns, places);
+}
+
+/**
+ * The slices and the galley's tops of a settled pagination. Its galley is the view's: slice k
+ * starts where the slices before it end (each one a column high), and a row is where the build set
+ * it, or below the row before it in its slice (the glue between blocks kept), or at its head.
+ */
+function finish(
+  blocks: readonly Block[],
+  rules: Rules,
+  shape: Shape,
+  columns: ColumnStart[],
+  places: Place[],
+): Pagination {
+  const n = blocks.length;
+  const tops: number[] = new Array(n).fill(0);
+  const slices: Slice[] = [];
+  let head = 0;
+  columns.forEach((c, k) => {
+    const next = columns[k + 1] ?? { block: n, line: 0 };
+    let y = 0;
+    let empty = true;
+    for (
+      let b = c.block, line = c.line;
+      b < next.block || (b === next.block && line < next.line);
+    ) {
+      const block = blocks[b];
+      const p = places[b];
+      const at = p.fixed !== undefined && line >= p.fixed ? block.at![line].top : null;
+      if (at !== null) y = at;
+      else if (line === 0 && !empty) y += block.space ?? 0;
+      if (line === 0) tops[b] = head + y;
+      y += rowHeight(block, rules);
+      empty = false;
+      if (++line >= rowsOf(block)) [b, line] = [b + 1, 0];
+    }
+    const { x, y: sy } = shapeOf(shape, k);
+    slices.push({ top: head, bottom: head + y, page: k, x, y: sy });
+    head += shapeOf(shape, k).height;
+  });
+  return {
+    slices,
+    places,
+    tops,
+    columns,
+    blocks,
+    rules,
+    shape,
+    stats: { from: 0, fresh: columns.length, reused: 0 },
+    settled: true,
+  };
+}

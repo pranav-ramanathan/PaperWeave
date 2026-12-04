@@ -4,7 +4,7 @@
 import type { Look, SpaceGlue } from '@paperweave/layout';
 
 /** Points to CSS pixels. */
-const PX = 96 / 72;
+export const PX = 96 / 72;
 
 /** A length the browser keeps exactly: layout works in 1/64 px, so heights that are multiples
  * of it add up in the galley as they do here, and slices land where they are computed to. */

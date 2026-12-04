@@ -14,7 +14,19 @@
 //
 // Where each page ends is the paginator's (`packages/layout/src/paginate.ts`): this file only
 // turns its slices of any length into slices of one length.
-import { type Block, paginate, type Pagination, type Rules, type Shape } from '@paperweave/layout';
+//
+// A block a build proved is set where the build set it (`packages/layout/src/settled.ts`, DESIGN
+// 4.2 "Vertical glue"): its first row where its padding puts it (a margin above it where that is
+// less than nothing: TeX's lines are a little closer than the look's), and each row after it by a
+// jump in the flow at the line end before it (`jumps`), or the margin above a list item. Every
+// place is a number from the line map; nothing is measured.
+import {
+  type Block,
+  type Pagination,
+  paginateSettled,
+  type Rules,
+  type Shape,
+} from '@paperweave/layout';
 import type { Frame } from './sheets';
 
 /** Where the paginator's columns are: for now one column a page, every page alike. */
@@ -51,6 +63,13 @@ export type Placed = {
   height: number;
   /** For a block in several slices, one entry for each later slice. */
   splits: Split[];
+  /**
+   * A block set where a build set it: the jump in the flow before each row (`undefined` for the
+   * first, and for a row that flows on from the one before), and where each row is shown, from
+   * the top left of the first sheet. The padding may then be less than nothing.
+   */
+  jumps?: (number | undefined)[];
+  shown?: number[];
 };
 
 export type Placement = {
@@ -71,13 +90,18 @@ export function place(
   f: Frame,
   prev?: Placement,
 ): Placement {
-  const pag = paginate(blocks, rules, shapeOf(f), prev?.pag);
+  const pag = paginateSettled(blocks, rules, shapeOf(f), prev?.pag);
   const H = f.colH;
   const out: Placed[] = new Array(blocks.length);
   let g = 0; // the galley's bottom so far
   for (let b = 0; b < blocks.length; b++) {
     const block = blocks[b];
-    const { slice: k, splits } = pag.places[b];
+    const { slice: k, splits, fixed } = pag.places[b];
+    if (fixed !== undefined) {
+      out[b] = placeSet(block, pag, b, g, rules, f);
+      g = out[b].top + out[b].height;
+      continue;
+    }
     const col = pag.columns[k];
     const starts = col.block === b && col.line === 0;
     // At a slice's head: down to it (the glue above is dropped there, as TeX drops it). A box
@@ -104,6 +128,59 @@ export function place(
   return { pag, blocks: out, slices: Math.max(1, pag.slices.length) };
 }
 
+/**
+ * A block with rows a build set (`Place.fixed` on: those rows are at `Block.at`), its top at `g`:
+ * every row's place on the sheets, and the jumps in the flow and the padding that put it there.
+ * The rows before `fixed` (a block the pages come back in step with partway) flow as any other's.
+ */
+function placeSet(block: Block, pag: Pagination, b: number, g: number, rules: Rules, f: Frame) {
+  const { slice: k, splits, fixed } = pag.places[b];
+  const box = block.kind === 'box';
+  const rows = box ? 1 : block.lines!;
+  const step = box ? block.height! : (block.lineHeight ?? rules.leading);
+  const at = block.at!;
+  const H = f.colH;
+  const col = pag.columns[k];
+  const starts = col.block === b && col.line === 0;
+  const top = g;
+  const shownTop = top + offset(k, f).y;
+  const first =
+    fixed === 0
+      ? target(k, f).y + at[0].top
+      : shownTop + (starts ? Math.max(0, k * H - g) : (block.space ?? 0));
+  const shown = [first];
+  const jumps: (number | undefined)[] = [undefined];
+  const placed: Split[] = [];
+  let slice = k;
+  let s = 0;
+  for (let row = 1; row < rows; row++) {
+    let next = slice;
+    while (s < splits.length && splits[s] === row) [next, s] = [next + 1, s + 1];
+    const was = shown[row - 1] + step;
+    const want =
+      row >= fixed! ? target(next, f).y + at[row].top : next !== slice ? target(next, f).y : was;
+    if (next !== slice) placed.push({ row, slice: next, jump: want - was });
+    jumps.push(want === was && next === slice ? undefined : want - was);
+    shown.push(want);
+    slice = next;
+  }
+  // The galley's bottom below the block: its last row's, in the slice that row is in.
+  const bottom = slice * H + (shown[rows - 1] + step - target(slice, f).y);
+  return {
+    slice: k,
+    top,
+    pad: first - shownTop,
+    height: bottom - top,
+    splits: placed,
+    jumps,
+    shown,
+  };
+}
+
+/** The jump in the flow just before a block's row, if there is one. */
+export const jumpAt = (p: Placed, row: number) =>
+  p.jumps ? (p.jumps[row] ?? null) : (p.splits.find((s) => s.row === row)?.jump ?? null);
+
 /** The slice a block's row is in, and the row that slice starts with (0 for its first). */
 export function sliceOfRow(p: Placed, row: number) {
   let slice = p.slice;
@@ -123,6 +200,7 @@ export function sliceOfRow(p: Placed, row: number) {
 export function rowBox(p: Placed, row: number, lh: number, f: Frame) {
   const { slice, base } = sliceOfRow(p, row);
   const to = target(slice, f);
+  if (p.shown) return { slice, x: to.x, y: p.shown[row], col: to.col };
   const y =
     slice === p.slice ? p.top + p.pad + row * lh + offset(p.slice, f).y : to.y + (row - base) * lh;
   return { slice, x: to.x, y, col: to.col };

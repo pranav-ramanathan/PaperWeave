@@ -1,0 +1,156 @@
+// Pages: PDF points to the view's pixels, for the lines a build set (anchors.ts).
+import { schema } from '@paperweave/bridge';
+import { type Block, paginateSettled } from '@paperweave/layout';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { EditorState } from '@tiptap/pm/state';
+import { expect, test } from 'vitest';
+import { anchorOf, pxOf, type Settled, settledOf, shiftOf, sliceOf } from './anchors';
+import type { Pin } from './settle';
+import { ARTICLE, type Frame, q } from './sheets';
+import { target } from './slices';
+
+test('a point is the sheet’s own scale: the page’s width in points is the sheet’s in pixels', () => {
+  expect(pxOf(595.28)).toBeCloseTo(ARTICLE.pageW, 9);
+  expect(pxOf(841.89)).toBeCloseTo(ARTICLE.pageH, 9);
+  expect(pxOf(72)).toBe(96);
+});
+
+test('a line’s row starts its baseline above the PDF’s baseline, from its slice’s head', () => {
+  const f = ARTICLE;
+  const baseline = 14.25;
+  // The first line of page 2, 3 pt below the text block's top line.
+  const line = { page: 2, x: 125.75, y: 300 };
+  const a = anchorOf(line, f, baseline);
+  expect(a.slice).toBe(1);
+  // Drawn: the row's top on the sheet is the slice's head plus `top`; its baseline is
+  // `baseline` below that, which is the PDF's, in pixels, to the layout unit.
+  const shown = target(a.slice, f).y + a.top + baseline;
+  const sheetTop = (line.page - 1) * (f.pageH + f.gap);
+  expect(Math.abs(shown - sheetTop - pxOf(line.y))).toBeLessThanOrEqual(1 / 128);
+  expect(a.top * 64).toBe(Math.round(a.top * 64));
+  // In points, that is far inside half a point.
+  expect(Math.abs((shown - sheetTop) * 0.75 - line.y)).toBeLessThan(0.01);
+});
+
+test('lines on two columns of a page are on two slices', () => {
+  const two: Frame = { ...ARTICLE, cols: 2, colW: 240, colGap: 18 };
+  const left = { page: 3, x: two.x / (96 / 72), y: 200 };
+  const right = { page: 3, x: (two.x + 258) / (96 / 72), y: 200 };
+  expect(sliceOf(left, two)).toBe(4);
+  expect(sliceOf(right, two)).toBe(5);
+  expect(sliceOf({ page: 1, x: 125.75, y: 0 }, ARTICLE)).toBe(0);
+});
+
+test('a block’s lines are drawn from the left edge of the build’s line boxes', () => {
+  const f = ARTICLE;
+  // The galley sets a paragraph at the column's left: the build's left edge, 0.06 pt off it.
+  expect(shiftOf({ page: 1, x: 125.81, y: 0 }, f, 0)).toBe(q(pxOf(125.81) - f.x));
+  expect(Math.abs(shiftOf({ page: 1, x: 125.75, y: 0 }, f, 0))).toBeLessThan(1 / 64);
+  // A list item is set in by its indent; the build's item lines start there too.
+  const inset = 36.5;
+  const x = (f.x + inset) / pxOf(1);
+  expect(Math.abs(shiftOf({ page: 4, x, y: 0 }, f, inset))).toBeLessThan(1 / 64);
+});
+
+// ------------------------------------------------------------------ Unpinned by an edit
+
+const para = (text: string) => schema.nodes.paragraph!.create(null, schema.text(text));
+
+test('an edit unpins only the block edited; the pages are the build’s up to it and flow from it', () => {
+  const f = ARTICLE;
+  const baseline = 14;
+  const texts = ['First block here.', 'Second block, edited.', 'Third block.', 'Fourth block.'];
+  const doc = schema.nodes.doc!.create(null, texts.map(para));
+  // Settled: each paragraph is one line, the build set them 18 px apart from the top of page 1,
+  // and the build saw them all (settle.ts tells the view so: `pins`, `built`).
+  const pins = new WeakMap<PMNode, Pin>();
+  const built = new WeakSet<PMNode>();
+  doc.forEach((node, _, i) => {
+    pins.set(node, { build: 'b1', ends: [], lines: [{ page: 1, x: 125.75, y: 160 + 13.5 * i }] });
+    built.add(node);
+  });
+  const laidOut = (d: PMNode) => {
+    const out: { node: PMNode; s: Settled }[] = [];
+    d.forEach((node) => {
+      const pinned = pins.has(node);
+      const parts = [{ node, lines: [{}], pinned }];
+      out.push({
+        node,
+        s: settledOf(node, parts, { pins, built }, { f, text: true, baseline, inset: 0 }),
+      });
+    });
+    return out;
+  };
+  const pages = (laid: { s: Settled }[]) =>
+    paginateSettled(
+      laid.map(({ s }, i): Block => ({
+        id: `p${i}`,
+        kind: 'text',
+        lines: 1,
+        lineHeight: f.lineH,
+        at: s.at,
+        changed: s.changed,
+      })),
+      { leading: f.lineH, club: 150, widow: 150 },
+      { first: [], rest: { x: f.x, y: f.y, height: f.colH } },
+    );
+  const before = laidOut(doc);
+  expect(before.every(({ s }) => s.at && !s.changed)).toBe(true);
+  expect(pages(before).places.map((p) => p.fixed)).toEqual([0, 0, 0, 0]);
+
+  // A word typed into the second paragraph: a new node for it, the others are the same objects.
+  const state = EditorState.create({ doc });
+  const at = 1 + doc.child(0).nodeSize + 'Second block'.length;
+  const edited = state.apply(state.tr.insertText(' newly', at)).doc;
+  expect(edited.child(0)).toBe(doc.child(0));
+  expect(edited.child(1)).not.toBe(doc.child(1));
+  expect(edited.child(2)).toBe(doc.child(2));
+  const after = laidOut(edited);
+  // Only the edited block is unpinned, and changed; the blocks after it are still pinned...
+  expect(after.map(({ node }) => pins.has(node))).toEqual([true, false, true, true]);
+  expect(after.map(({ s }) => s.changed)).toEqual([false, true, false, false]);
+  // ...but where they go is the page builder's, from the bottom of the one before the edit.
+  const pag = pages(after);
+  expect(pag.places.map((p) => p.fixed)).toEqual([0, undefined, undefined, undefined]);
+  expect(pag.tops[1] - pag.tops[0]).toBeCloseTo(f.lineH, 9);
+});
+
+test('a block whose lines are not its pin’s, or that the build did not see, is not set by it', () => {
+  const f = ARTICLE;
+  const node = para('Some words.');
+  const pins = new WeakMap<PMNode, Pin>([
+    [node, { build: 'b', ends: [], lines: [{ page: 1, x: 125.75, y: 200 }] }],
+  ]);
+  const set = { f, text: true, baseline: 14, inset: 0 };
+  // Lines held through a composition, not the pin's: not set, and as built.
+  expect(
+    settledOf(
+      node,
+      [{ node, lines: [{}], pinned: false }],
+      { pins, built: new WeakSet([node]) },
+      set,
+    ),
+  ).toEqual({ changed: false });
+  // The pin has another number of lines: not set.
+  expect(
+    settledOf(node, [{ node, lines: [{}, {}], pinned: true }], { pins, built: new WeakSet() }, set)
+      .at,
+  ).toBeUndefined();
+  // Not seen by the build, not pinned: changed. A heading is never set, only seen or not.
+  expect(
+    settledOf(
+      node,
+      [{ node, lines: [{}], pinned: false }],
+      { pins: new WeakMap(), built: new WeakSet() },
+      set,
+    ),
+  ).toEqual({ changed: true });
+  expect(
+    settledOf(
+      node,
+      [{ node, lines: [{}], pinned: true }],
+      { pins, built: new WeakSet() },
+      { ...set, text: false },
+    ),
+  ).toEqual({ changed: false });
+});

@@ -68,9 +68,10 @@ import {
   POLICY_NAMES,
   setBreakPolicy,
 } from './policy';
+import { type Settled, settledOf } from './anchors';
 import { type Pin, pinnedLines, sameEnds } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
-import { place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
+import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
 
 /** The file the view shows, and the person's history of it. */
 export type PagesSource = {
@@ -100,6 +101,8 @@ type Part = {
   row: number;
   /** The width its lines are set to. */
   width: number;
+  /** Its lines are TeX's, from a build's pin (settle.ts). */
+  pinned: boolean;
 };
 
 type Laid = {
@@ -113,6 +116,13 @@ type Laid = {
   lh: number;
   /** No indent on its first line (after a heading or a display). */
   flush: boolean;
+  /**
+   * Where a build set it (DESIGN 4.2, "Vertical glue"; anchors.ts): its rows' places from the
+   * line map and how far right of the galley's place its lines are drawn, when every one of its
+   * text blocks is pinned; or whether it changed since. The paginator says whether the pages
+   * before it let it be where the build set it.
+   */
+  settled: Settled;
 };
 
 type Layout = {
@@ -144,6 +154,8 @@ type Fonts = {
   /** Every family named in those fonts, as `familyName` writes it: a face that loads in one of
    * them can change a width the layout measured. */
   families: ReadonlySet<string>;
+  /** How far below the top of a line's row its baseline is, in a block of the kind given. */
+  baseline(tag: string): number;
 };
 
 /** A font family's name, compared without quotes or case. */
@@ -178,14 +190,17 @@ type Ctx = {
   frozen: PMNode | null;
   /** Text blocks pinned to TeX's lines by a build (settle.ts): layout, never in the text. */
   pins: WeakMap<PMNode, Pin>;
+  /** Blocks as a settled build saw them (settle.ts): the others changed since. */
+  built: WeakSet<PMNode>;
   /** Text blocks whose line ends the last settle moved, for the style sheet to mark. */
   moved: Set<PMNode>;
   /** The features' parts (features.ts): sizes of atoms they draw, and words before a layout. */
   parts: Parts;
 };
 
-/** A text block's lines as cached: `key` says what they were broken for, `pin` from what. */
-type Cached = { key: string; para: Para; lines: Line[]; pin?: Pin };
+/** A text block's lines as cached: `key` says what they were broken for, `pin` from what (and
+ * `pinned`, whether they are the pin's). */
+type Cached = { key: string; para: Para; lines: Line[]; pin?: Pin; pinned: boolean };
 
 /**
  * The text block the caret is in after a change, where in it, and its lines before the change:
@@ -241,7 +256,27 @@ function readFonts(root: HTMLElement): Fonts {
     Object.values(FONT_PROBES)
       .map((sel) => `<p class="${sel.split('.')[1]}">x</p>`)
       .join('');
+  // A line of one letter in each kind of text block, with a mark of no size on its baseline: how
+  // far below the top of its row the baseline is (settling sets a line's row so that its baseline
+  // is the PDF's). Read once for each face, never for a line.
+  const lines = new Map<string, HTMLElement>();
+  for (const tag of ['p', 'li', ...Object.keys(FONT_PROBES)]) {
+    const [name, cls] = (FONT_PROBES[tag] ?? tag).split('.');
+    const el = document.createElement(name);
+    if (cls) el.className = cls;
+    const mark = document.createElement('span');
+    mark.style.cssText = 'display:inline-block;width:0;height:0';
+    el.append('x', mark);
+    if (name === 'li') probe.append(document.createElement('ul'));
+    (name === 'li' ? probe.lastElementChild! : probe).append(el);
+    lines.set(tag, el);
+  }
   root.append(probe);
+  const baselines = new Map<string, number>();
+  for (const [tag, el] of lines) {
+    const mark = el.lastElementChild!.getBoundingClientRect();
+    baselines.set(tag, mark.bottom - el.getBoundingClientRect().top);
+  }
   const read = (sel: string) => getComputedStyle(probe.querySelector(sel)!);
   const bold = read('strong').fontWeight;
   const mono = read('code').fontFamily;
@@ -261,6 +296,7 @@ function readFonts(root: HTMLElement): Fonts {
   return {
     atom,
     families,
+    baseline: (tag) => baselines.get(tag) ?? baselines.get('p')!,
     of(tag, marks) {
       const key = `${tag}|${marks.join(',')}`;
       let font = cache.get(key);
@@ -333,7 +369,7 @@ function partOf(
   const had = ctx.texts.get(node);
   const pin = ctx.pins.get(node);
   if (had && had.key === key && had.pin === pin)
-    return { node, pos, para: had.para, lines: had.lines, width };
+    return { node, pos, para: had.para, lines: had.lines, width, pinned: had.pinned };
   const para = readPara(
     node,
     (marks) => ctx.fonts.of(tag, marks),
@@ -347,8 +383,10 @@ function partOf(
   let lines = kept;
   const caret = typing !== null && typing.node === node;
   // On TeX's lines, where a build pinned the block (settle.ts); marked if that moved a line end.
+  let pinned = false;
   if (!lines && pin) {
     lines = pinnedLines(para, pin.ends, set, ctx.measure);
+    pinned = !!lines;
     if (lines && had && !sameEnds(had.lines, lines)) ctx.moved.add(node);
   }
   if (!lines) {
@@ -358,8 +396,8 @@ function partOf(
     lines = broken.lines;
     if (caret) ctx.frozen = broken.frozen ? node : null;
   } else if (caret && ctx.frozen) ctx.frozen = node;
-  ctx.texts.set(node, { key, para, lines, pin });
-  return { node, pos, para, lines, width };
+  ctx.texts.set(node, { key, para, lines, pin, pinned });
+  return { node, pos, para, lines, width, pinned };
 }
 
 /** The paginator's block for a document block: the same object while nothing in it changed. */
@@ -372,7 +410,9 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
     had.lineHeight === want.lineHeight &&
     had.height === want.height &&
     had.space === want.space &&
-    had.penalty === want.penalty
+    had.penalty === want.penalty &&
+    had.at === want.at &&
+    had.changed === want.changed
   )
     return had;
   let id = ctx.ids.get(node);
@@ -422,7 +462,8 @@ function lay(
     // document (a box of no height), and the next block is set as if it were not there.
     if (role?.kind === 'unprinted') {
       units.push(unitOf(node, { kind: 'box', height: 0, space: 0 }, ctx));
-      blocks.push({ node, start, kind: 'box', parts: [], rows: 1, lh: 0, flush: false });
+      const settled = { changed: false };
+      blocks.push({ node, start, kind: 'box', parts: [], rows: 1, lh: 0, flush: false, settled });
       return;
     }
     const flush = !prev || prev.kind === 'heading' || prev.node.type.name === 'math_block';
@@ -438,6 +479,12 @@ function lay(
         : name === 'heading'
           ? headOf(f, node.attrs.level).lineH
           : f.lineH;
+      const settled = settledOf(node, [part], ctx, {
+        f,
+        text: name === 'paragraph',
+        baseline: ctx.fonts.baseline(style?.tag ?? 'p'),
+        inset: style?.left ?? 0,
+      });
       laid = {
         node,
         start,
@@ -446,6 +493,7 @@ function lay(
         rows: part.lines.length,
         lh,
         flush,
+        settled,
       };
     } else if (name === 'list') {
       const parts: Part[] = [];
@@ -462,7 +510,22 @@ function lay(
         parts.push({ ...part, row });
         row += part.lines.length;
       });
-      laid = { node, start, kind: 'text', parts, rows: Math.max(1, row), lh: f.lineH, flush };
+      const settled = settledOf(node, parts, ctx, {
+        f,
+        text: true,
+        baseline: ctx.fonts.baseline('li'),
+        inset: listIndent(f),
+      });
+      laid = {
+        node,
+        start,
+        kind: 'text',
+        parts,
+        rows: Math.max(1, row),
+        lh: f.lineH,
+        flush,
+        settled,
+      };
     } else {
       // An atom block (a display, a float, raw LaTeX): a box of known height, as the feature
       // that draws it says, or its LaTeX drawn in it. Never taller than a column.
@@ -471,7 +534,8 @@ function lay(
         f.colH,
         role?.kind === 'box' ? role.height : sized ? sized(node) : boxRows(node, ctx) * f.lineH,
       );
-      laid = { node, start, kind: 'box', parts: [], rows: 1, lh, flush };
+      const settled = settledOf(node, [], ctx, { f, text: false, baseline: 0, inset: 0 });
+      laid = { node, start, kind: 'box', parts: [], rows: 1, lh, flush, settled };
     }
     // The glue above: a heading's, the room below the heading before, half a line around a list
     // or a box (`\topsep`, `\abovedisplayskip`, roughly; the look will say, P18).
@@ -481,17 +545,20 @@ function lay(
     else if (laid.kind === 'heading') space = headOf(f, node.attrs.level).above;
     else if (prev.kind === 'heading') space = headOf(f, prev.node.attrs.level).below;
     else if (loose(laid) || loose(prev)) space = q(f.lineH / 2);
+    const { at, changed } = laid.settled;
     units.push(
       unitOf(
         node,
         laid.kind === 'box'
-          ? { kind: 'box', height: laid.lh, space }
+          ? { kind: 'box', height: laid.lh, space, changed }
           : {
               kind: laid.kind,
               lines: laid.rows,
               lineHeight: laid.lh,
               space,
               penalty: laid.kind === 'heading' && node.attrs.level === 1 ? -300 : 0,
+              at,
+              changed,
             },
         ctx,
       ),
@@ -508,7 +575,7 @@ function lay(
   let stale = -1;
   blocks.forEach((laid, b) => {
     const p = placement.blocks[b];
-    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}`;
+    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}`;
     const lines = laid.parts.map((part) => part.lines);
     const was = made.has(laid.node) ? undefined : before?.made.get(laid.node);
     if (was && was.lines.length === lines.length && was.lines.every((l, i) => l === lines[i])) {
@@ -540,24 +607,41 @@ function decorate(
   moved = false,
 ): Decoration[] {
   const split = p.splits.length > 0;
+  // Set where a build set it (slices.ts): a padding less than nothing is a margin, and its lines
+  // start where TeX's do.
+  const where =
+    p.pad < 0
+      ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
+      : `height:${p.height}px;padding-top:${p.pad}px`;
+  const { shift } = laid.settled;
+  const left = p.shown && shift ? `;left:${target(p.slice, f).x + shift}px` : '';
   const out = [
     Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
       class: `pg-b s${p.slice}${split ? ' pg-x' : ''}${laid.flush ? ' pg-ni' : ''}${moved ? ' pg-settled' : ''}`,
-      style: `height:${p.height}px;padding-top:${p.pad}px`,
+      style: where + left,
       // On TeX's lines from a build (settle.ts).
       ...(pinned ? { 'data-pinned': '' } : {}),
     }),
   ];
-  for (const part of laid.parts)
+  laid.parts.forEach((part, i) => {
+    // A list item after the first starts where its row goes by the margin above it.
+    const jump = i > 0 ? jumpAt(p, part.row) : null;
+    if (jump !== null)
+      out.push(
+        Decoration.node(part.pos - 1, part.pos - 1 + part.node.nodeSize, {
+          style: `margin-top:${jump}px`,
+        }),
+      );
     out.push(
       ...lineDecorations(part.pos, part.lines, {
         soft: true,
         split,
         width: part.width,
-        jumpBefore: (li) => p.splits.find((s) => s.row === part.row + li)?.jump ?? null,
+        jumpBefore: (li) => jumpAt(p, part.row + li),
         column: (li) => target(sliceOfRow(p, part.row + li).slice, f).col,
       }),
     );
+  });
   return out;
 }
 
@@ -772,6 +856,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   // The features (features.ts), in their order. The view tells them nothing but what they ask
   // for; they tell it when a size or a pin changes.
   const pins = new WeakMap<PMNode, Pin>();
+  const built = new WeakSet<PMNode>();
   const now = () => layoutKey.getState(view.state)!;
   const env: FeatureEnv = {
     root,
@@ -787,6 +872,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     version: () => ctx.version + ctx.mathsVersion,
     lastKey: () => lastKey,
     pins,
+    built,
     layout: {
       count: () => now().blocks.length,
       rows: (b) => now().blocks[b].rows,
@@ -834,6 +920,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     policy: breakPolicy(),
     frozen: null,
     pins,
+    built,
     moved: new Set(),
     parts,
   };

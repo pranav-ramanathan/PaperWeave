@@ -125,6 +125,27 @@ export function carry<T>(
 }
 
 /**
+ * The text blocks the build saw as they are now: those whose printed text hashes to the hash of
+ * a block of the map (of `file`, when given), whatever the map could prove of its lines. A block
+ * edited since, or new, is not one of them.
+ */
+export function asBuilt<T>(
+  blocks: readonly BlockLines[],
+  here: readonly Here<T>[],
+  file?: string | null,
+): Set<T> {
+  const hashes = new Set<string>();
+  for (const b of blocks) if (!file || b.file === file) hashes.add(b.hash);
+  const out = new Set<T>();
+  for (const h of here) {
+    const span = printedSpan(h.text, h.pieces, h.start);
+    if (span && hashes.has(blockHash(h.text.slice(span.from - h.start, span.to - h.start))))
+      out.add(h.node);
+  }
+  return out;
+}
+
+/**
  * A block's line ends moved to where the block is now (`shift`), as offsets into its text block's
  * content: where each line but the last ends. Null if they are not strictly increasing inside the
  * block (a map this page cannot use).

@@ -302,6 +302,7 @@ function rig(src0 = SRC) {
   let t = 0;
   const pins = new Map<string, Pin>();
   const applied: { build: string; pinned: string[]; unpinned: string[] }[] = [];
+  const builts: string[][] = [];
   const said: string[] = [];
   const answers = new Map<string, { status: number; body?: unknown }>();
   const asked: string[] = [];
@@ -346,6 +347,7 @@ function rig(src0 = SRC) {
         }
         applied.push({ build: b, pinned, unpinned });
       },
+      built: (blocks) => void builts.push([...blocks]),
       say: (x) => void said.push(x),
     },
     deps,
@@ -377,6 +379,7 @@ function rig(src0 = SRC) {
     s,
     pins,
     applied,
+    builts,
     said,
     asked,
     answer: (b: string, status: number, body?: unknown) =>
@@ -560,5 +563,62 @@ describe('the settler', () => {
       expect(r.pins.has('Alpha'), order.join(', ')).toBe(true);
       r.s.stop();
     }
+  });
+});
+
+describe('where the build set the lines (G1-F1)', () => {
+  test('a pin says where the build set each line; the blocks the build saw are told, an edited one not', async () => {
+    const r = rig();
+    r.edit(SRC.replace('Next para', 'Next long para'));
+    r.answer('b1', 200, MAP);
+    heardBuilds(heard(build('b1')));
+    await r.run();
+    expect(r.applied).toEqual([{ build: 'b1', pinned: ['Alpha'], unpinned: [] }]);
+    // Page 1, the line boxes' left edge and baselines, in PDF points from the top left.
+    expect(r.pins.get('Alpha')!.lines).toEqual([
+      { page: 1, x: 72, y: 100 },
+      { page: 1, x: 72, y: 112 },
+      { page: 1, x: 72, y: 124 },
+    ]);
+    expect(r.builts).toEqual([['Alpha']]);
+    r.s.stop();
+  });
+
+  test('a block the next build set lower, on the same line ends, is pinned again where it is now', async () => {
+    const r = rig();
+    r.answer('b1', 200, MAP);
+    heardBuilds(heard(build('b1')));
+    await r.run();
+    expect(r.applied.at(-1)!.pinned).toEqual(['Alpha', 'Next']);
+    // The same text, the second paragraph a line lower (something above it grew, say).
+    const lower = built(SRC, [...LINES.slice(0, 3), { ...LINES[3], y: LINES[3].y + 12 }]);
+    r.answer('b2', 200, lower);
+    heardBuilds(heard(build('b2')));
+    await r.run();
+    expect(r.applied.at(-1)).toEqual({ build: 'b2', pinned: ['Next'], unpinned: [] });
+    expect(r.pins.get('Next')!.lines).toEqual([{ page: 1, x: 72, y: 160 }]);
+    // And the same map once more changes nothing.
+    r.answer('b3', 200, lower);
+    heardBuilds(heard(build('b3')));
+    await r.run();
+    expect(r.applied).toHaveLength(2);
+    r.s.stop();
+  });
+
+  test('an edited block is unpinned by the next settle, the others keep their pins', async () => {
+    const r = rig();
+    r.answer('b1', 200, MAP);
+    heardBuilds(heard(build('b1')));
+    await r.run();
+    const alpha = r.pins.get('Alpha');
+    // Edited after the build, before the next one's map: that block alone is let go.
+    r.edit(SRC.replace('Next para', 'Next long para'));
+    r.answer('b2', 200, MAP);
+    heardBuilds(heard(build('b2')));
+    await r.run();
+    expect(r.applied.at(-1)).toEqual({ build: 'b2', pinned: [], unpinned: ['Next'] });
+    expect(r.pins.get('Alpha')).toBe(alpha);
+    expect(r.builts.at(-1)).toEqual(['Alpha']);
+    r.s.stop();
   });
 });
