@@ -54,8 +54,9 @@ export type LaidText = { node: PMNode; lines: readonly unknown[]; pinned: boolea
 
 /** What settling says of a document block, for the paginator (packages/layout/src/settled.ts). */
 export type Settled = {
-  /** Its rows where the build set them, and how far right its lines are drawn (`shiftOf`). */
-  at?: Anchor[];
+  /** Its rows where the build set them (none for a row it did not prove), and how far right its
+   * lines are drawn (`shiftOf`). */
+  at?: (Anchor | null)[];
   shift?: number;
   /** It is not as the settled build saw it: edited, or new. */
   changed: boolean;
@@ -67,9 +68,10 @@ export type Settled = {
  * list a line map can have (not a heading), its rows' `baseline` and how far in the galley sets
  * its lines (`inset`).
  *
- * A block is set where the build set it when every one of its text blocks is on its pin's lines
- * and the pin says where each is. An edit makes a new node, which has no pin and is not `built`:
- * it is unpinned, and changed; the nodes around it are the same objects, still pinned.
+ * A block is set where the build set it when the build saw all of it as it is and its first text
+ * block is on its pin's lines, the pin saying where each is. An edit makes a new node, which has no
+ * pin and is not `built`: it is unpinned, and changed; the nodes around it are the same objects,
+ * still pinned.
  */
 export function settledOf(
   node: PMNode,
@@ -77,20 +79,23 @@ export function settledOf(
   state: { pins: WeakMap<PMNode, Pin>; built: WeakSet<PMNode> },
   set: { f: Frame; text: boolean; baseline: number; inset: number },
 ): Settled {
-  if (set.text && parts.length) {
-    const at: Anchor[] = [];
-    for (const part of parts) {
-      const lines = state.pins.get(part.node)?.lines;
-      if (!part.pinned || !lines || lines.length !== part.lines.length) break;
-      for (const line of lines) at.push(anchorOf(line, set.f, set.baseline));
-    }
-    if (at.length && at.length === parts.reduce((n, p) => n + p.lines.length, 0)) {
-      const first = state.pins.get(parts[0].node)!.lines![0];
-      return { at, shift: shiftOf(first, set.f, set.inset), changed: false };
-    }
-  }
   const built = parts.length
     ? parts.every((part) => part.pinned || state.built.has(part.node))
     : state.built.has(node);
+  const lines = (part: LaidText) => {
+    const pin = part.pinned ? state.pins.get(part.node)?.lines : undefined;
+    return pin && pin.length === part.lines.length ? pin : null;
+  };
+  // A part the build saw but could not prove (a list item it could not read) goes under the part
+  // before it; the block is set where the build set it if it starts with a part it proved.
+  if (set.text && built && parts.length && lines(parts[0])) {
+    const at: (Anchor | null)[] = [];
+    for (const part of parts) {
+      const pin = lines(part);
+      for (let i = 0; i < part.lines.length; i++)
+        at.push(pin ? anchorOf(pin[i], set.f, set.baseline) : null);
+    }
+    return { at, shift: shiftOf(lines(parts[0])![0], set.f, set.inset), changed: false };
+  }
   return { changed: !built };
 }

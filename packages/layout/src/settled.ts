@@ -2,8 +2,9 @@
 // proved are put where the build put them, row by row, and the rest flow around them. Pure, like
 // the paginator it calls (paginate.ts).
 //
-// A block's rows are where the build set them (`Block.at`: per row, its slice and its top there)
-// only while the pages before them are as the build made them. The walk is in one of two modes:
+// A block's rows are where the build set them (`Block.at`: per row, its slice and its top there;
+// none for a row the build did not prove, such as a list item's whose lines it could not read,
+// which goes under the row before it) only while the pages before them are as the build made them. The walk is in one of two modes:
 //
 // - In step with the build (from the start of the paper): a block with `at` is put there. The
 //   blocks between two such blocks (a heading, a display, a paragraph the build did not prove)
@@ -41,17 +42,18 @@ import { INF_PENALTY, type Slice } from './types.ts';
 const FIT = 0.5;
 
 /**
- * A block's anchors, if they can be used: one per row, in reading order (a later row is on a
- * later slice, or lower on the same one). Otherwise none: the block flows.
+ * A block's anchors, if they can be used: one per row (the first one proven), in reading order (a
+ * later row is on a later slice, or lower on the same one). Otherwise none: the block flows.
  */
-export function anchorsOf(b: Block): readonly Anchor[] | null {
+export function anchorsOf(b: Block): Block['at'] | null {
   const at = b.at;
-  if (!at || b.changed || at.length !== rowsOf(b)) return null;
-  for (let r = 0; r < at.length; r++) {
-    const a = at[r];
+  if (!at || b.changed || at.length !== rowsOf(b) || !at[0]) return null;
+  let p: Anchor | null = null;
+  for (const a of at) {
+    if (!a) continue;
     if (!Number.isInteger(a.slice) || a.slice < 0 || !Number.isFinite(a.top)) return null;
-    const p = at[r - 1];
     if (p && (a.slice < p.slice || (a.slice === p.slice && a.top <= p.top))) return null;
+    p = a;
   }
   return at;
 }
@@ -103,22 +105,30 @@ export function paginateSettled(
     y += rowHeight(blocks[b], rules);
     empty = false;
   };
-  /** Set block `b`'s rows from `from` on where the build set them. */
+  /** Set block `b`'s rows from `from` on where the build set them (one it did not prove, below). */
   const fix = (b: number, from: number) => {
     const at = anchors[b]!;
     for (let r = from; r < at.length; r++) {
-      open(at[r].slice, b, r);
-      enter(b, r, at[r].slice);
-      y = at[r].top + rowHeight(blocks[b], rules);
+      const a = at[r];
+      if (!a) {
+        stack(b, r);
+        continue;
+      }
+      open(a.slice, b, r);
+      enter(b, r, a.slice);
+      y = a.top + rowHeight(blocks[b], rules);
       empty = false;
-      mark = at[r];
+      mark = a;
     }
     places[b].fixed = from;
   };
   /** Whether a slice starting with row `line` of block `b` starts where the build's did. */
   const inStep = (b: number, line: number, s: number) => {
     const at = anchors[b];
-    return !!at && at[line].slice === s && (line === 0 || at[line - 1].slice < s);
+    const a = at?.[line];
+    if (!at || !a || a.slice !== s) return false;
+    const before = line > 0 ? at[line - 1] : null;
+    return line === 0 || (!!before && before.slice < s);
   };
   /**
    * Lay blocks out by the page builder from row `line` of block `b`, below what is in the slice
@@ -185,7 +195,7 @@ export function paginateSettled(
     a.slice < k || (!!mark && a.slice === mark.slice && a.top <= mark.top);
   while (b < n) {
     const at = anchors[b];
-    if (blocks[b].changed || (at && behind(at[line]))) {
+    if (blocks[b].changed || (at && behind(at[line]!))) {
       // Out of step: from the first block waiting (they are as the build saw them, but where
       // they go now is the page builder's), or this one.
       const back = wait.length ? flow(wait[0], 0) : flow(b, line);
@@ -198,7 +208,7 @@ export function paginateSettled(
       wait.push(b);
       b++;
     } else {
-      between(wait, b, line, at[line]);
+      between(wait, b, line, at[line]!);
       wait = [];
       fix(b, line);
       [b, line] = [b + 1, 0];
@@ -235,7 +245,7 @@ function finish(
     ) {
       const block = blocks[b];
       const p = places[b];
-      const at = p.fixed !== undefined && line >= p.fixed ? block.at![line].top : null;
+      const at = p.fixed !== undefined && line >= p.fixed ? (block.at![line]?.top ?? null) : null;
       if (at !== null) y = at;
       else if (line === 0 && !empty) y += block.space ?? 0;
       if (line === 0) tops[b] = head + y;

@@ -154,3 +154,29 @@ test('a block whose lines are not its pin’s, or that the build did not see, is
     ),
   ).toEqual({ changed: false });
 });
+
+test('a list item the build could not prove goes under the item before it; its list is still set', () => {
+  const f = ARTICLE;
+  const item = (text: string) => schema.nodes.list_item!.create(null, schema.text(text));
+  const [a, b, c] = [item('First item.'), item('Second item.'), item('Third item.')];
+  const list = schema.nodes.list!.create(null, [a, b, c]);
+  const line = (y: number) => ({ page: 1, x: 153.07, y });
+  const pins = new WeakMap<PMNode, Pin>([
+    [a, { build: 'b', ends: [], lines: [line(400)] }],
+    [c, { build: 'b', ends: [], lines: [line(445)] }],
+  ]);
+  const parts = [a, b, c].map((node) => ({ node, lines: [{}], pinned: node !== b }));
+  const set = { f, text: true, baseline: 14, inset: 36.5 };
+  // The second item is as the build saw it (its map block was partial): set, its row unproven.
+  const s = settledOf(list, parts, { pins, built: new WeakSet([b]) }, set);
+  expect(s.changed).toBe(false);
+  expect(s.at!.map((x) => x && x.slice)).toEqual([0, null, 0]);
+  expect(s.at![2]!.top - s.at![0]!.top).toBeCloseTo(pxOf(45), 9);
+  // Edited since: the list is changed, and not set.
+  expect(settledOf(list, parts, { pins, built: new WeakSet() }, set)).toEqual({ changed: true });
+  // Its first item not proven: not set (it starts where the page builder says).
+  const first = [{ node: a, lines: [{}], pinned: false }, ...parts.slice(1)];
+  expect(settledOf(list, first, { pins, built: new WeakSet([a, b]) }, set)).toEqual({
+    changed: false,
+  });
+});

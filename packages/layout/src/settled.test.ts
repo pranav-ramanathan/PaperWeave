@@ -132,6 +132,19 @@ describe('paginateSettled', () => {
     expect(pag.places[2].fixed).toBeUndefined();
   });
 
+  test('a row the build did not prove goes under the one before it; the rows after are the build’s', () => {
+    // A list: its first item proven (2 rows), its second not (1 row), its third proven again.
+    const at = [...rows(0, 10, 2, 9.5), null, ...rows(0, 50, 2, 9.5)];
+    const blocks = [text('l', 5, { at }), text('p', 1)];
+    expect(anchorsOf(blocks[0])).toBe(at);
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(pag.places[0]).toEqual({ slice: 0, splits: [], fixed: 0 });
+    // The block after it is below its last row, the build's.
+    expect(pag.tops[1] - pag.slices[0].top).toBeCloseTo(69.5);
+    // A block whose first row the build did not prove is not set by it.
+    expect(anchorsOf(text('l', 2, { at: [null, { slice: 0, top: 5 }] }))).toBeNull();
+  });
+
   test('anchors that cannot be used are not', () => {
     expect(anchorsOf(text('a', 3, { at: rows(0, 0, 2) }))).toBeNull();
     expect(

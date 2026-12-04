@@ -178,11 +178,16 @@ test('rows a build set are shown where it set them, by the padding and the jumps
         const top = pag.tops[i] + l * b.lineHeight! - pag.slices[slice].top;
         return { slice, top: q(top * 0.996) };
       });
-      return { ...b, at };
+      // Now and then a row the build did not prove (in the slice of the row before it).
+      const proven = at.map((a, l) =>
+        l > 0 && i % 7 === 0 && a.slice === at[l - 1].slice ? null : a,
+      );
+      return { ...b, at: proven };
     });
     const { blocks: placed } = place(blocks, rules, f);
     let set = 0;
     let negative = 0;
+    let unproven = 0;
     placed.forEach((p, b) => {
       // The galley is still the blocks' boxes one after another.
       if (b > 0) expect(p.top).toBeCloseTo(placed[b - 1].top + placed[b - 1].height, 9);
@@ -194,20 +199,26 @@ test('rows a build set are shown where it set them, by the padding and the jumps
       // As the browser lays the block out: its padding (or margin), then each row a line high,
       // after the jump in the flow before it.
       let y = p.top + offset(p.slice, f).y + p.pad;
+      let was = y;
       for (let row = 0; row < at.length; row++) {
         if (row > 0) y += lh + (jumpAt(p, row) ?? 0);
-        const want = target(at[row].slice, f).y + at[row].top;
+        // Where the build set it; a row it did not prove right under the one before.
+        const a = at[row];
+        const want = a ? target(a.slice, f).y + a.top : was + lh;
+        if (!a) unproven++;
         expect(y).toBeCloseTo(want, 9);
         expect(rowBox(p, row, lh, f).y).toBeCloseTo(want, 9);
-        expect(sliceOfRow(p, row).slice).toBe(at[row].slice);
+        if (a) expect(sliceOfRow(p, row).slice).toBe(a.slice);
+        was = want;
       }
       // Inside a slice every jump is in the browser's layout unit: nothing adds up to a drift.
       p.jumps!.forEach((j, row) => {
-        if (j !== undefined && at[row].slice === at[row - 1].slice)
+        if (j !== undefined && sliceOfRow(p, row).slice === sliceOfRow(p, row - 1).slice)
           expect(j * 64).toBeCloseTo(Math.round(j * 64), 6);
       });
     });
     expect(set).toBeGreaterThan(100);
     expect(negative).toBeGreaterThan(0);
+    expect(unproven).toBeGreaterThan(0);
   }
 });

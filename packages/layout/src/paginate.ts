@@ -44,9 +44,9 @@ export type Block = {
   /** Penalty for ending a page just before this block: −300 before a section, 10000 before a
    * display, −10000 or less to force a new page. */
   penalty?: number;
-  /** Where a build set each of the block's rows (one per row), when it proved them: read only by
-   * `paginateSettled` (settled.ts). */
-  at?: readonly Anchor[];
+  /** Where a build set each of the block's rows (one per row; null for a row it did not prove),
+   * when it proved them: read only by `paginateSettled` (settled.ts). */
+  at?: readonly (Anchor | null)[];
   /** The block is not as the build that set the others saw it (edited, or new): the pages after
    * it are the page builder's again, until one starts where the build's did (settled.ts). */
   changed?: boolean;

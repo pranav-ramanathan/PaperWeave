@@ -146,7 +146,7 @@ function placeSet(block: Block, pag: Pagination, b: number, g: number, rules: Ru
   const shownTop = top + offset(k, f).y;
   const first =
     fixed === 0
-      ? target(k, f).y + at[0].top
+      ? target(k, f).y + at[0]!.top
       : shownTop + (starts ? Math.max(0, k * H - g) : (block.space ?? 0));
   const shown = [first];
   const jumps: (number | undefined)[] = [undefined];
@@ -157,11 +157,12 @@ function placeSet(block: Block, pag: Pagination, b: number, g: number, rules: Ru
     let next = slice;
     while (s < splits.length && splits[s] === row) [next, s] = [next + 1, s + 1];
     const was = shown[row - 1] + step;
-    const want =
-      row >= fixed! ? target(next, f).y + at[row].top : next !== slice ? target(next, f).y : was;
+    // Where the build set it; a row it did not prove under the row before, or at its slice's head.
+    const a = row >= fixed! ? at[row] : null;
+    const want = a ? target(next, f).y + a.top : next !== slice ? target(next, f).y : was;
     if (next !== slice) placed.push({ row, slice: next, jump: want - was });
-    // A row the build set always has its jump, if only of nothing: its line ends in a block of
-    // its own, never where the browser would wrap.
+    // A row of the part the build set always has its jump, if only of nothing: its line ends in a
+    // block of its own, never where the browser would wrap.
     jumps.push(row >= fixed! || want !== was || next !== slice ? want - was : undefined);
     shown.push(want);
     slice = next;
