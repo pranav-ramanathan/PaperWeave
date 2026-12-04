@@ -54,10 +54,19 @@ function tfmFile(
       out[at + 3] = start.get(c)!;
     }
   }
-  for (const w of widths) (out.writeInt32BE(fix(w), at), (at += 4));
+  for (const w of widths) {
+    out.writeInt32BE(fix(w), at);
+    at += 4;
+  }
   at += 12;
-  for (const s of steps) (Buffer.from(s).copy(out, at), (at += 4));
-  for (const k of kerns) (out.writeInt32BE(fix(k), at), (at += 4));
+  for (const s of steps) {
+    Buffer.from(s).copy(out, at);
+    at += 4;
+  }
+  for (const k of kerns) {
+    out.writeInt32BE(fix(k), at);
+    at += 4;
+  }
   return out;
 }
 

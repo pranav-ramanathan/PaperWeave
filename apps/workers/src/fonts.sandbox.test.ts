@@ -113,7 +113,7 @@ describe.skipIf(!RUN)('the font service on the TeX image', () => {
               .flatMap((a) => letters.slice(0, 26).map((b) => [a, b] as const))
               .filter(([a, b]) => !tfm.kerns.has(`${a} ${b}`) && !tfm.ligs.has(`${a} ${b}`));
             const joined = [...tfm.ligs]
-              .filter(([key, to]) => to >= 0 && tfm.widths.has(to))
+              .filter(([, to]) => to >= 0 && tfm.widths.has(to))
               .map(([key, to]) => [...key.split(' ').map(Number), to] as [number, number, number])
               .filter(([a, b]) => letters.includes(a) && letters.includes(b));
             const measured = await page.evaluate(
