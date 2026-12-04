@@ -45,7 +45,7 @@ import { Decoration, DecorationSet, EditorView } from '@tiptap/pm/view';
 import type * as Y from 'yjs';
 import { VISUAL_SHORTCUTS } from '../visual';
 import { requestCompile } from '../workspace-bus';
-import { type FeatureEnv, mountFeatures, type Parts, roleOf } from './feature';
+import { type FeatureEnv, leadOf, mountFeatures, type Parts, roleOf } from './feature';
 import { FEATURES } from './features';
 import { watchFar } from './far';
 import {
@@ -141,6 +141,8 @@ type Fonts = {
   of(tag: string, marks: readonly string[]): FontKey;
   /** Inline and block atoms (their LaTeX, until P25 and P22 draw them). */
   atom: FontKey;
+  /** The size, in CSS pixels, of a block of a tag. */
+  size(tag: string): number;
 };
 
 type Ctx = {
@@ -243,6 +245,7 @@ function readFonts(root: HTMLElement): Fonts {
   const cache = new Map<string, FontKey>();
   return {
     atom,
+    size: (tag) => parseFloat((bases.get(tag) ?? bases.get('p')!).fontSize),
     of(tag, marks) {
       const key = `${tag}|${marks.join(',')}`;
       let font = cache.get(key);
@@ -404,9 +407,12 @@ function lay(
     let laid: Laid;
     if (name === 'paragraph' || name === 'heading') {
       const style = name === 'paragraph' && role?.kind === 'text' ? role.style : null;
-      const set: Setting = style
+      const base: Setting = style
         ? { width: f.colW - style.left - style.right, indent: style.indent, justify: true }
         : settingOf(node, flush, f);
+      // A heading's number is drawn before its text, in the room its first line gives it.
+      const set: Setting =
+        name === 'heading' ? { ...base, indent: base.indent + leadOf(ctx.parts, node) } : base;
       const part = partOf(node, start + 1, set, ctx, hold, typing, style?.tag);
       const lh = style
         ? style.lineH
@@ -758,6 +764,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     view: () => view,
     sourceWidth: (text) => ctx.measure(text, ctx.fonts.atom),
     sourceRows: (node) => boxRows(node, ctx),
+    face: (tag) => ({
+      width: (text) => ctx.measure(text, ctx.fonts.of(tag, [])),
+      size: ctx.fonts.size(tag),
+    }),
     version: () => ctx.version,
     lastKey: () => lastKey,
     pins,

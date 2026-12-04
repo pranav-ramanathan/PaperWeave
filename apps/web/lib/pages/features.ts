@@ -6,6 +6,7 @@
 // on ONE line, at the end of its group. view.ts is not edited for it.
 import type { PagesFeature } from './feature';
 import { hard } from './features/hard';
+import { headings } from './features/headings';
 import { keys } from './features/keys';
 import { maths } from './features/maths';
 import { pageOne } from './features/pageone';
@@ -22,6 +23,8 @@ export const FEATURES: readonly PagesFeature[] = [
   // -- Blocks and atoms drawn in place, sized for the layout. New ones at the end of this group.
   maths,
   hard,
+  // -- Headings: what is drawn before their text. New ones at the end of this group.
+  headings,
   // -- Page one: what is not printed, and the abstract. New ones at the end of this group.
   pageOne,
   // -- Against the build: what the PDF says of the page. New ones at the end of this group.
