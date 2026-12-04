@@ -465,7 +465,11 @@ export function createVisual(opts: {
   const unseen = new Set<() => void>();
   const hidden = () => opts.element.hidden;
   const onShown = new MutationObserver(() => {
-    if (hidden() || !unseen.size) return;
+    if (hidden()) return;
+    // The review's marks, not placed while hidden (drawMarks).
+    if (marked.length)
+      queueMicrotask(() => editor.view.dispatch(editor.state.tr.setMeta('marks', true)));
+    if (!unseen.size) return;
     const draws = [...unseen];
     unseen.clear();
     for (const draw of draws) draw();
@@ -1030,9 +1034,13 @@ export function createVisual(opts: {
     kind: 'thread' | 'proposal' | 'finding';
     id?: string;
   }[] = [];
-  /** The marked stretches as they stand in the document now. */
+  /**
+   * The marked stretches as they stand in the document now. None while the editor is hidden:
+   * placing them is a walk of the document for each, after every change to the text (in Pages,
+   * at every key), for an editor nobody sees. They are placed when it is shown.
+   */
   const drawMarks = (doc: PMNode) => {
-    if (!bridge || !marked.length) return DecorationSet.empty;
+    if (!bridge || !marked.length || hidden()) return DecorationSet.empty;
     const size = doc.content.size;
     const at = (off: number) => Math.min(size, fromSrc(bridge.model, doc, off));
     return DecorationSet.create(
