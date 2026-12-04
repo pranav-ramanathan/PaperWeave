@@ -1460,3 +1460,4 @@ test('a file the restore takes out says so in its editor, and the list of files 
   await expect(notice(watch)).toContainText('You restored this paper to revision 1 (Good) at ');
   await expect(fileLinks(watch)).toHaveText(['main.tex']);
 });
+// probe: CI timing
