@@ -403,9 +403,22 @@ test('an edit inside a settled page unpins its block and re-flows the page only 
   await page.goto('/sign-in');
   await signIn(page, email);
   await openPaper(page, 'Settle reflow');
+  // The paper's own look is made from its build, and the view is drawn again in it when it comes,
+  // which lets go of the pins: the view settled on is to be the one typed in, so the spec waits
+  // for that first.
+  const first = await page.locator(GALLEY).elementHandle();
   const b0 = await nextBuild(page, null);
+  await expect
+    .poll(() => first!.evaluate((el) => el.isConnected), {
+      message: 'the view is drawn in the paper’s own look',
+      timeout: 90_000,
+    })
+    .toBe(false);
+  await expect(page.locator(GALLEY)).toContainText('Plum.');
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
   const s0 = await settleOn(page, b0, 'Matches the PDF');
   settleMs.push(s0.ms);
+  const galley = await page.locator(GALLEY).elementHandle();
   const before = await tops(page);
   expect(before.every((p) => p.pinned)).toBe(true);
   const at = before.findIndex((p) => p.marker.endsWith('Quince.'));
@@ -416,6 +429,8 @@ test('an edit inside a settled page unpins its block and re-flows the page only 
   await page.keyboard.type(` ${prose(99, 30)}`);
   await expect(page.locator(STATUS)).toHaveText('Your text is ahead of the PDF.');
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  // The same view as before: it was not drawn again.
+  expect(await galley!.evaluate((el) => el.isConnected)).toBe(true);
   const after = await tops(page);
   const line = await page
     .locator(ROOT)
