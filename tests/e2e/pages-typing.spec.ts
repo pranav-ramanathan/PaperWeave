@@ -20,6 +20,17 @@ test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1'
 
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley`;
+
+/**
+ * The page is told that no build's line map is made yet (202), so it is never settled: it stays as
+ * its own breaker and paginator set it, which is what this test measures. Settled, a page's lines
+ * and pages are TeX's (G1-F1, pages-settle.spec.ts), and a build that lands part-way through the
+ * test would move them under it.
+ */
+const unsettled = (page: Page) =>
+  page.route('**/projects/*/builds/*/lines', (route) =>
+    route.fulfill({ status: 202, json: { pending: true } }),
+  );
 const ROOT = `${VIEW} .pg-root`;
 const SWITCH = 'ControlOrMeta+Alt+Shift+KeyB';
 
@@ -313,6 +324,7 @@ test('key to painted character, typing mid-paper: within the budget with either 
 }) => {
   test.setTimeout(300_000);
   const { page, email } = await person(browser, 'pages-typing-keys');
+  await unsettled(page);
   await page.goto('/sign-in');
   await signIn(page, email);
   // In the paper's own look (its build's) 36 pages' worth of text set on 27 sheets; 40 sets on 30.

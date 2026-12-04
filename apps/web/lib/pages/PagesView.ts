@@ -7,7 +7,9 @@ import { type HardFeed, hardFeed } from './hardfeed';
 import { MINI_CLASS } from './mini-editor';
 import { type ClassFile, classLook, watchClass } from './classlooks';
 import { frameFromLook, type Frame } from './sheets';
+import { declareServedFaces, facesOf, loadFaces, type WantedFace } from './servedfonts';
 import {
+  APPROXIMATE_FONTS,
   approximateNote,
   type PageStyles,
   reportOf,
@@ -54,8 +56,13 @@ function from(look: ServedLook): Learned {
   return { frame: frameFromLook(file), styles, note: approximateNote(look, styles) };
 }
 
-/** The faces the galley measures with are loaded before the first layout (and again on change). */
-async function facesReady() {
+/**
+ * The faces the galley measures with are loaded before the first layout (and again on change):
+ * the app's own, and the served faces of the look (servedfonts.ts). Gives back the look's faces
+ * that are not there to draw with, which are then drawn in their stand-ins; it waits for them at
+ * most `FACES_WAIT_MS`, and never for ever.
+ */
+async function facesReady(styles: PageStyles | undefined): Promise<WantedFace[]> {
   await document.fonts.ready;
   const css = getComputedStyle(document.documentElement);
   const first = (name: string) => css.getPropertyValue(name).split(',')[0].trim();
@@ -69,6 +76,10 @@ async function facesReady() {
       ),
     ),
   );
+  const wanted = facesOf(styles);
+  if (!wanted.length) return [];
+  if (!(await declareServedFaces(pageNonce()))) return wanted;
+  return loadFaces(wanted);
 }
 
 /** The view on screen, with what it was drawn in. */
@@ -217,8 +228,13 @@ export function PagesView({
     note.setAttribute('role', 'status');
     note.hidden = !shown?.note;
     note.textContent = shown?.note ?? '';
-    void facesReady().then(() => {
+    void facesReady(shown?.styles).then((missing) => {
       if (gone) return;
+      // A face of the look that is not here is drawn in its stand-in, and that is said (D7).
+      if (missing.length && note.hidden) {
+        note.textContent = APPROXIMATE_FONTS;
+        note.hidden = false;
+      }
       const was = onScreen.current;
       if (was) {
         const old = was.mounted;

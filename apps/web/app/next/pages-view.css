@@ -202,6 +202,14 @@
 .pg-jump {
   display: block;
 }
+/* A block set where a build set it (view.ts, slices.ts): each of its lines ends in a jump to the
+   next one's row, and none wraps, not even inside an atom drawn wider than TeX's text (a citation
+   as its source runs on past the column instead of onto the row below). Not in the reading
+   layout, where the lines are joined and wrap to the window. */
+.pg-root:not([data-reading]) .pg-set,
+.pg-root:not([data-reading]) .pg-set * {
+  text-wrap-mode: nowrap !important;
+}
 /* Every block knows its height from the layout: off the screen it is neither laid out nor
    painted, and still takes its room. A split block shows lines outside its box, so it cannot. */
 .pg-b {
