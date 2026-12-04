@@ -31,11 +31,11 @@ export const BUDGET_MS = 8;
 /** How long after a key the first step waits: keys typed faster than this all come first. */
 const STEP_DELAY = 30;
 
-/** The first slice past the screen and `NEAR_PAGES` after it, for a view whose root is `root`. */
-export function nearOf(root: HTMLElement, f: Frame): number {
+/** The first slice past the screen and `pages` after it, for a view whose root is `root`. */
+export function nearOf(root: HTMLElement, f: Frame, pages = NEAR_PAGES): number {
   const top = root.getBoundingClientRect().top;
   const page = Math.floor((innerHeight - top) / (f.pageH + f.gap));
-  return (Math.max(0, page) + 1 + NEAR_PAGES) * f.cols;
+  return (Math.max(0, page) + 1 + pages) * f.cols;
 }
 
 /**

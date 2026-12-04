@@ -852,9 +852,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const host = document.createElement('div');
   root.append(host);
 
-  // Where the screen ends, before anything is drawn (far.ts): the first layout breaks the lines
-  // up to it, and draws the rest cheaply.
+  // Where the screen ends, before anything is drawn (far.ts). The first layout breaks the lines
+  // on the screen and a page past it, and draws the rest cheaply: the next steps bring the pages
+  // after it up to date before a key would.
   const near0 = nearOf(root, f);
+  const first = nearOf(root, f, 0);
   let near = () => near0;
   // A press in the text, whose caret the editor may not have heard of at the next key.
   let pressed = false;
@@ -943,7 +945,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const layout = new Plugin<Layout>({
     key: layoutKey,
     state: {
-      init: (_, state) => lay(state.doc, null, DecorationSet.empty, ctx, near(), null),
+      init: (_, state) => lay(state.doc, null, DecorationSet.empty, ctx, first, null),
       apply(tr, before, old, state) {
         const told = tr.getMeta(layoutKey) as Told | undefined;
         if (told && ('remeasure' in told || 'policy' in told)) {
