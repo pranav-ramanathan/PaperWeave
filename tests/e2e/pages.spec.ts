@@ -181,6 +181,22 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
   await signIn(page, email);
   await openPaper(page, await zipOf('Pages lines', linesPaper()));
   await expect(page.locator(`${VIEW} .pg-sheet`)).toHaveCount(3);
+  // The paper's own look is made from its first build, and the view is drawn again in it when it
+  // comes, as a new root: what is measured here is the view that stays. Measured in the first,
+  // the redraw came part-way through, between the lines and the press beside one of them (the
+  // hold above is of the line map, not of the look).
+  const first = await page.locator(GALLEY).elementHandle();
+  await expect(page.locator('.build').getByRole('status', { includeHidden: true })).toHaveText(
+    'The PDF is up to date.',
+    { timeout: 120_000 },
+  );
+  await expect
+    .poll(() => first!.evaluate((el) => el.isConnected), {
+      message: 'the view is drawn in the paper’s own look',
+      timeout: 60_000,
+    })
+    .toBe(false);
+  await expect(page.locator(`${VIEW} .pg-sheet`)).toHaveCount(3);
   // The body is set in the font service's Latin Modern, loaded in the page, not in whatever the
   // machine has installed: on a machine without Latin Modern the lines were Literata's.
   const body = await page.locator(`${VIEW} .pg-root`).evaluate((root) => ({
@@ -283,10 +299,6 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
   // Where a line sticks out, TeX's build of this same paper says the same: an `Overfull \hbox` in
   // that line's paragraph, and as many of them as lines of ours (the build is of the paper as
   // opened; nothing has been typed yet). The log says the source lines of the paragraph.
-  await expect(page.locator('.build').getByRole('status', { includeHidden: true })).toHaveText(
-    'The PDF is up to date.',
-    { timeout: 120_000 },
-  );
   const href = await page
     .locator('.build')
     .getByRole('link', { name: 'Logs', includeHidden: true })
@@ -372,6 +384,67 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
   const now = (await page.locator(`${VIEW} .pg-root`).boundingBox())!;
   expect(Math.abs(zebra!.top - (now.y + line.top))).toBeLessThanOrEqual(4);
   expect(Math.abs(zebra!.left - (now.x + left))).toBeLessThanOrEqual(1);
+});
+
+// The paper's own look comes after its first build, and the view is drawn again in it. The page
+// stays where the person had it, though the caret is elsewhere: what was on screen is where it was,
+// and a press beside a line then puts the caret on that line. The look is held back ("still being
+// made") until the build is done and the second sheet is on screen; the caret is on the first,
+// where an untouched view has it. Before, the pane was scrolled to the caret (or as far back as the
+// new view's height allowed while it was made), and the press went to the first sheet.
+test('the paper’s own look arriving leaves the page where it was on screen', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { page, email } = await person(browser, 'pages-look-scroll');
+  await unsettled(page);
+  let held = true;
+  await page.route(/\/projects\/[0-9a-f-]+\/builds\/[0-9a-f-]+\/look$/, (route) =>
+    held ? route.fulfill({ status: 202, json: {} }) : route.fallback(),
+  );
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await openPaper(page, await zipOf('Pages look scroll', linesPaper()));
+  await expect(page.locator(`${VIEW} .pg-sheet`)).toHaveCount(3);
+  await expect(page.locator('.build').getByRole('status', { includeHidden: true })).toHaveText(
+    'The PDF is up to date.',
+    { timeout: 120_000 },
+  );
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+
+  // A line in the middle of the second sheet, in the middle of the screen.
+  const LINES = `${GALLEY} p [data-line]`;
+  const at = await page.locator(VIEW).evaluate((view, lines) => {
+    // A block out of sight is not laid out (content-visibility): the sheet is brought into view.
+    view.querySelectorAll('.pg-sheet')[1]!.scrollIntoView({ block: 'center' });
+    const sheet = view.querySelectorAll('.pg-sheet')[1]!.getBoundingClientRect();
+    const spans = [...document.querySelectorAll(lines)];
+    const i = spans.findIndex((s) => s.getBoundingClientRect().top > sheet.top + sheet.height / 2);
+    spans[i]!.scrollIntoView({ block: 'center' });
+    return i;
+  }, LINES);
+  const line = page.locator(LINES).nth(at);
+  const text = await line.textContent();
+  const before = (await line.boundingBox())!;
+  const galley = await page.locator(GALLEY).elementHandle();
+
+  held = false;
+  await expect
+    .poll(() => galley!.evaluate((el) => el.isConnected), {
+      message: 'the view is drawn in the paper’s own look',
+      timeout: 60_000,
+    })
+    .toBe(false);
+  // The same line (the class's look and this paper's are the same page), where it was.
+  await expect(line).toHaveText(text!);
+  const after = (await line.boundingBox())!;
+  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
+
+  // A press in the left margin beside it, and typing: the words go at the start of that line.
+  const sheet = (await page.locator(`${VIEW} .pg-sheet`).nth(1).boundingBox())!;
+  await page.mouse.click(sheet.x + 20, after.y + after.height / 2);
+  await page.keyboard.type('Yak ');
+  await expect(line).toHaveText(/^Yak /);
 });
 
 /** Event Timing: each keydown's duration from the press to the next paint (16 ms and more). */
