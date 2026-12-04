@@ -150,11 +150,10 @@ export function pagesKeys(L: KeyLayout) {
   };
 
   /** Put the selection's head at `to` (keeping its anchor with Shift), and the caret in view. */
-  const go = (view: EditorView, to: number, shift: boolean, scroll = true) => {
+  const go = (view: EditorView, to: number, shift: boolean) => {
     const { doc, selection } = view.state;
     const sel = TextSelection.create(doc, shift ? selection.anchor : to, to);
-    const tr = view.state.tr.setSelection(sel);
-    view.dispatch(scroll ? tr.scrollIntoView() : tr);
+    view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
     return true;
   };
 
