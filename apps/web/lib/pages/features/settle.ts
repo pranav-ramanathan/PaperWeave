@@ -76,7 +76,7 @@ export const settle: PagesFeature = {
  * The text blocks of the document with their source, as the bridge's model has them: what
  * settling carries a build's line map to (settle.ts, carry.ts). Headings are not in a line map.
  */
-function textBlocks(bridge: Bridge, doc: PMNode): Here<PMNode>[] {
+export function textBlocks(bridge: Bridge, doc: PMNode): Here<PMNode>[] {
   const m = bridge.model;
   const out: Here<PMNode>[] = [];
   m.blocks.forEach((b, i) => {

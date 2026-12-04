@@ -10,6 +10,7 @@
 // - the keys they answer (`keys`), after the view's own and before the editor's keymaps;
 // - sizes for the layout: the height of a block atom, the width of an inline one, by node type,
 //   and a word before each layout (`begin`);
+// - room for what a text block starts with that is not its text (`lead`): a heading's number;
 // - roles for the layout: a block that is not set as its type says (printed nothing, a box of
 //   its own height, text in a style of its own), by node, whatever its type (`role`);
 // - a word once the editor has the file's text (`start`), and after every transaction (`applied`);
@@ -47,6 +48,11 @@ export type FeatureEnv = {
   sourceWidth(text: string): number;
   /** Rows of a block atom's LaTeX as the style sheet sets it. */
   sourceRows(node: PMNode): number;
+  /**
+   * The face a text block of a tag (`p`, `li`, `h2` to `h6`) is set in, as the layout measures
+   * it: the width of a string in it, and its size, in CSS pixels. Not to be asked while mounting.
+   */
+  face(tag: string): { width(text: string): number; size: number };
   /** Changes when the faces do: every size measured before is stale. */
   version(): number;
   /** When a key was last pressed in the text. */
@@ -99,6 +105,13 @@ export type BlockRole =
 export type FeatureLayout = {
   /** Before each layout of the document. */
   begin?(doc: PMNode): void;
+  /**
+   * Room taken at the start of a heading's first line by something drawn there that is not its
+   * text (CORE: a heading's number, which a widget draws): the line is broken as if the first
+   * line were this much narrower. CSS pixels; the sum over the features is taken. Asked after
+   * `begin`, for every heading laid out, and again whenever the layout is.
+   */
+  lead?(node: PMNode): number;
   /**
    * How a block of the document being laid out is set, when it is not as its type says. The
    * first feature (in the list's order) that answers is taken. Asked after `begin`.
@@ -163,6 +176,7 @@ export type Parts = {
   nodeViews: Record<string, NodeViewConstructor>;
   begin: ((doc: PMNode) => void)[];
   role: ((node: PMNode) => BlockRole | undefined)[];
+  lead: ((node: PMNode) => number)[];
   blockHeight: Map<string, (node: PMNode) => number>;
   inlineWidth: Map<string, (node: PMNode) => number>;
   moves: ((event: KeyboardEvent) => boolean)[];
@@ -183,6 +197,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     nodeViews: {},
     begin: [],
     role: [],
+    lead: [],
     blockHeight: new Map(),
     inlineWidth: new Map(),
     moves: [],
@@ -211,6 +226,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
       shared.set(type, [...(shared.get(type) ?? []), make]);
     if (m.layout?.begin) parts.begin.push(m.layout.begin);
     if (m.layout?.role) parts.role.push(m.layout.role);
+    if (m.layout?.lead) parts.lead.push(m.layout.lead);
     for (const [type, size] of Object.entries(m.layout?.blockHeight ?? {})) {
       claim('height', type, name);
       parts.blockHeight.set(type, size);
@@ -239,6 +255,13 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     };
   }
   return parts;
+}
+
+/** Room a heading's first line gives to what is drawn before its text: the features' sum. */
+export function leadOf(parts: Pick<Parts, 'lead'>, node: PMNode): number {
+  let room = 0;
+  for (const lead of parts.lead) room += lead(node);
+  return room;
 }
 
 /** The role of a block: the first feature's answer, or undefined for a block as its type says. */

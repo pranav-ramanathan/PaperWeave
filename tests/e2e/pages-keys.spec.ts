@@ -327,7 +327,9 @@ test('Page Down and Page Up move a screen and keep the caret where it was on the
 }) => {
   test.setTimeout(180_000);
   const page = await openPages(browser, 'pages-keys-page', article(3));
-  const start = await clickInto(page, 3, 0.4);
+  // A fifth of the way in: the line a screen below is the short last line of a paragraph (at the
+  // body's size in TeX points since G1-F2), and the caret can only keep a place that line has.
+  const start = await clickInto(page, 3, 0.2);
   const h = page.viewportSize()!.height;
   // The distance from one line to the next, in the paragraph the caret is in.
   const { lines } = await measure(page);

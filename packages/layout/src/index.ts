@@ -18,4 +18,5 @@ export {
 } from './paginate.ts';
 export * from './breaker.ts';
 export * from './items.ts';
+export * from './texfonts.ts';
 export { anchorsOf, paginateSettled } from './settled.ts';
