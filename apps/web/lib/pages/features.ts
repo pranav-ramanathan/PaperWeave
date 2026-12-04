@@ -6,6 +6,7 @@
 // on ONE line, at the end of its group. view.ts is not edited for it.
 import type { PagesFeature } from './feature';
 import { hard } from './features/hard';
+import { keys } from './features/keys';
 import { maths } from './features/maths';
 import { reading } from './features/reading';
 import { settle } from './features/settle';
@@ -15,6 +16,8 @@ export const FEATURES: readonly PagesFeature[] = [
   // -- The look: before anything is measured. New ones at the end of this group.
   styles,
   reading,
+  // -- Places from the layout: keys that move the caret. New ones at the end of this group.
+  keys,
   // -- Blocks and atoms drawn in place, sized for the layout. New ones at the end of this group.
   maths,
   hard,

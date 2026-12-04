@@ -1,0 +1,242 @@
+// The keys of the Pages view (keys.ts, P24) over a layout of two columns a page, which the app
+// does not draw yet (one column until P15b): Up and Down across the gutter and from a page's
+// last column to the next page's first, a box met on the way, Mod+Alt by page, Home and End on
+// the line as shown, Mod+Home and Mod+End. The view is a stand-in: every letter is 10 px wide.
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { schema } from '@paperweave/bridge';
+import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
+import { expect, test } from 'vitest';
+import { type KeyLayout, pagesKeys, type Row } from './keys';
+import type { Line } from './lines';
+import { ARTICLE, type Frame } from './sheets';
+import { target } from './slices';
+
+const f: Frame = { ...ARTICLE, cols: 2, colW: 100, colGap: 20, x: 50, y: 40, pageH: 400, gap: 20 };
+const W = 10;
+
+// Three lines of ten places: "aaaaaaaaa " "bbbbbbbbb " "ccccccccc".
+const TEXT = 'aaaaaaaaa bbbbbbbbb ccccccccc';
+const LINES: Line[] = [0, 10, 20].map((from, i) => ({
+  from,
+  to: i < 2 ? from + 10 : 29,
+  trail: i < 2 ? 1 : 0,
+  hyphen: false,
+  space: 0,
+  natural: 90,
+}));
+const para = () => schema.node('paragraph', null, [schema.text(TEXT)]);
+// Paragraph, box, paragraph, paragraph: their content at P0, P2 and P3; the box at BOX.
+const doc = schema.node('doc', null, [
+  para(),
+  schema.node('raw_block', { src: '\\begin{tikzpicture}' }),
+  para(),
+  para(),
+]);
+const STARTS = [0, 31, 32, 63];
+const [P0, BOX, P2, P3] = [1, 31, 33, 64];
+
+// Where each row is shown: [slice, y]. Slice k is page k >> 1, column k & 1.
+//   page 1:  column 1: b0 r0-r2        column 2: the box, b2 r0-r1
+//   page 2:  column 1: b2 r2, b3 r0    column 2: b3 r1-r2
+const ROWS: [number, number][][] = [
+  [
+    [0, 40],
+    [0, 50],
+    [0, 60],
+  ],
+  [[1, 40]],
+  [
+    [1, 50],
+    [1, 60],
+    [2, 460],
+  ],
+  [
+    [2, 470],
+    [3, 460],
+    [3, 470],
+  ],
+];
+const HEADS: Row[] = [
+  { b: 0, row: 0 },
+  { b: 1, row: 0 },
+  { b: 2, row: 2 },
+  { b: 3, row: 1 },
+];
+const isBox = (b: number) => b === 1;
+
+const rowAt = (pos: number): Row => {
+  let b = 0;
+  while (b + 1 < STARTS.length && STARTS[b + 1] <= pos) b++;
+  if (isBox(b)) return { b, row: 0 };
+  const o = pos - STARTS[b] - 1;
+  let row = 0;
+  while (row < 2 && LINES[row].to <= o) row++;
+  return { b, row };
+};
+
+const L: KeyLayout = {
+  frame: f,
+  count: () => 4,
+  rows: (b) => ROWS[b].length,
+  rowAt,
+  line: (b, row) => (isBox(b) ? null : { pos: STARTS[b] + 1, li: row, lines: LINES }),
+  shown(b, row) {
+    const [slice, y] = ROWS[b][row];
+    return { slice, x: target(slice, f).x, y, h: 10 };
+  },
+  head: (k) => HEADS[k] ?? null,
+  slices: () => 4,
+  block: (b) => ({ start: STARTS[b], node: doc.child(b) as PMNode }),
+};
+
+/** A stand-in for the editor: its state, and where a place is drawn. */
+function viewAt(anchor: number, head = anchor, node = false) {
+  let state = EditorState.create({
+    doc,
+    selection: node ? NodeSelection.create(doc, anchor) : TextSelection.create(doc, anchor, head),
+  });
+  const view = {
+    get state() {
+      return state;
+    },
+    composing: false,
+    dispatch: (tr: Parameters<EditorView['dispatch']>[0]) => (state = state.apply(tr)),
+    dom: {
+      getBoundingClientRect: () => ({ left: 0, top: 0 }),
+      ownerDocument: { getSelection: () => null },
+    },
+    coordsAtPos(pos: number, side = 1) {
+      const { b } = rowAt(pos);
+      let { row } = rowAt(pos);
+      const start = STARTS[b] + 1;
+      // A line's first place, asked for from before it, is the end of the line before.
+      if (side < 0 && row > 0 && pos === start + LINES[row].from) row--;
+      const s = L.shown(b, row);
+      return { left: s.x + (pos - start - LINES[row].from) * W, top: s.y, bottom: s.y + 10 };
+    },
+  };
+  return view as unknown as EditorView & { state: EditorState };
+}
+
+const mac = /Mac|iP(hone|[oa]d)/.test(globalThis.navigator?.platform ?? '');
+const key = (k: string, mods: { shift?: boolean; mod?: boolean; alt?: boolean } = {}) =>
+  ({
+    key: k,
+    shiftKey: !!mods.shift,
+    altKey: !!mods.alt,
+    ctrlKey: !mac && !!mods.mod,
+    metaKey: mac && !!mods.mod,
+  }) as KeyboardEvent;
+
+const sel = (view: EditorView) => {
+  const { anchor, head } = view.state.selection;
+  return { anchor, head };
+};
+
+test('Down from the foot of a column lands on the head of the next at the nearest place; Up comes back', () => {
+  const keys = pagesKeys(L);
+  // Across the gutter of page 2: b3 r0 (column 1) to b3 r1 (column 2), four places in.
+  const view = viewAt(P3 + 4);
+  expect(keys.down(view, key('ArrowDown'))).toBe(true);
+  expect(sel(view)).toEqual({ anchor: P3 + 14, head: P3 + 14 });
+  expect(keys.down(view, key('ArrowUp'))).toBe(true);
+  expect(sel(view)).toEqual({ anchor: P3 + 4, head: P3 + 4 });
+  // From page 1's last column to page 2's first: b2 r1 to b2 r2.
+  const other = viewAt(P2 + 10 + 4);
+  expect(keys.down(other, key('ArrowDown'))).toBe(true);
+  expect(sel(other).head).toBe(P2 + 20 + 4);
+});
+
+test('inside one column the browser moves the caret', () => {
+  const keys = pagesKeys(L);
+  expect(keys.down(viewAt(P0 + 4), key('ArrowDown'))).toBe(false);
+  expect(keys.down(viewAt(P3 + 14), key('ArrowDown'))).toBe(false);
+  // Off either end of the text.
+  expect(keys.down(viewAt(P3 + 24), key('ArrowDown'))).toBe(false);
+  expect(keys.down(viewAt(P0 + 4), key('ArrowUp'))).toBe(false);
+});
+
+test('Shift+Down selects across the gutter, keeping the anchor and the distance from the edge', () => {
+  const keys = pagesKeys(L);
+  const view = viewAt(P3 + 3);
+  expect(keys.down(view, key('ArrowDown', { shift: true }))).toBe(true);
+  expect(sel(view)).toEqual({ anchor: P3 + 3, head: P3 + 13 });
+  expect(keys.down(view, key('ArrowUp', { shift: true }))).toBe(true);
+  expect(sel(view)).toEqual({ anchor: P3 + 3, head: P3 + 3 });
+});
+
+test('a box at the head of the next column is selected whole; with Shift it is passed over', () => {
+  const keys = pagesKeys(L);
+  const view = viewAt(P0 + 24);
+  expect(keys.down(view, key('ArrowDown'))).toBe(true);
+  expect(view.state.selection).toBeInstanceOf(NodeSelection);
+  expect(view.state.selection.from).toBe(BOX);
+  // Up from the box goes back to the foot of the column before, at the same place.
+  expect(keys.down(view, key('ArrowUp'))).toBe(true);
+  expect(sel(view)).toEqual({ anchor: P0 + 24, head: P0 + 24 });
+  const shifted = viewAt(P0 + 24);
+  expect(keys.down(shifted, key('ArrowDown', { shift: true }))).toBe(true);
+  expect(sel(shifted)).toEqual({ anchor: P0 + 24, head: P2 + 4 });
+});
+
+test('the nearest place on a shorter line is its end', () => {
+  const keys = pagesKeys(L);
+  // From the end of b2 r1 (x = 100, after the space) down to b2 r2, nine letters long.
+  const view = viewAt(P2 + 19);
+  expect(keys.down(view, key('ArrowDown'))).toBe(true);
+  expect(sel(view).head).toBe(P2 + 20 + 9);
+});
+
+test('Mod+Alt+Down and Up go to the head of a page', () => {
+  const keys = pagesKeys(L);
+  const view = viewAt(P0 + 4);
+  const byPage = (k: string, shift = false) =>
+    keys.down(view, key(k, { mod: true, alt: true, shift }));
+  expect(byPage('ArrowDown')).toBe(true);
+  // Page 2 starts with b2 r2.
+  expect(sel(view).head).toBe(P2 + 20);
+  // From the last page on, to the end of the text.
+  expect(byPage('ArrowDown')).toBe(true);
+  expect(sel(view).head).toBe(P3 + 29);
+  // Up: to the head of this page, and from there to the head of the one before.
+  expect(byPage('ArrowUp')).toBe(true);
+  expect(sel(view).head).toBe(P2 + 20);
+  expect(byPage('ArrowUp')).toBe(true);
+  expect(sel(view).head).toBe(P0);
+  // With Shift the selection grows.
+  expect(byPage('ArrowDown', true)).toBe(true);
+  expect(sel(view)).toEqual({ anchor: P0, head: P2 + 20 });
+});
+
+test('Home and End go to the ends of the line as shown; End stops before the space', () => {
+  const keys = pagesKeys(L);
+  const view = viewAt(P2 + 20 + 4);
+  expect(keys.down(view, key('Home'))).toBe(true);
+  expect(sel(view).head).toBe(P2 + 20);
+  const first = viewAt(P0 + 3);
+  expect(keys.down(first, key('End', { shift: true }))).toBe(true);
+  expect(sel(first)).toEqual({ anchor: P0 + 3, head: P0 + 9 });
+  // A paragraph's last line ends where the paragraph does: the browser's End.
+  expect(keys.down(viewAt(P0 + 23), key('End'))).toBe(false);
+  // A box selected: the browser's.
+  expect(keys.down(viewAt(BOX, BOX, true), key('Home'))).toBe(false);
+});
+
+test('Mod+Home and Mod+End go to the ends of the text, with Shift they select', () => {
+  const keys = pagesKeys(L);
+  const view = viewAt(P2 + 5);
+  expect(keys.down(view, key('End', { mod: true }))).toBe(true);
+  expect(sel(view)).toEqual({ anchor: P3 + 29, head: P3 + 29 });
+  expect(keys.down(view, key('Home', { mod: true, shift: true }))).toBe(true);
+  expect(sel(view)).toEqual({ anchor: P3 + 29, head: P0 });
+});
+
+test('nothing is taken while an input method composes, or with other modifiers', () => {
+  const keys = pagesKeys(L);
+  const view = viewAt(P3 + 4);
+  (view as unknown as { composing: boolean }).composing = true;
+  expect(keys.down(view, key('ArrowDown'))).toBe(false);
+  expect(keys.down(viewAt(P3 + 4), key('ArrowDown', { alt: true }))).toBe(false);
+  expect(keys.down(viewAt(P3 + 4), key('ArrowLeft'))).toBe(false);
+});

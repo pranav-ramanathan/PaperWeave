@@ -10,9 +10,9 @@
 //   paginated (packages/layout) and placed on the grid of slices (slices.ts), and the result as
 //   decorations. Far slices are brought up to date between keys (far.ts).
 // - Where the browser or the editor answers from the galley as laid out, not as shown, the layout
-//   answers instead (spike change 5): Up and Down across a slice's edge, End, a press beside the
-//   text, `posAtCoords` (a click while a change is pending, a drop), and the line ends held while
-//   an input method composes.
+//   answers instead (spike change 5): the keys that move by lines and pages (keys.ts), a press
+//   beside the text, `posAtCoords` (a click while a change is pending, a drop), and the line ends
+//   held while an input method composes.
 // - What else takes part (formulas drawn in place, the paper's type, settling on the builds...)
 //   is a feature, mounted from the one ordered list in features.ts (feature.ts says what a
 //   feature is): the view asks each for its plugins, node views, sizes and teardown.
@@ -549,16 +549,6 @@ function rowRange(layout: Layout, b: number, row: number) {
   return { first, last: Math.max(first, last) };
 }
 
-/** Where a row is shown, in the window. */
-function rowRect(view: EditorView, f: Frame, b: number, row: number) {
-  const layout = layoutKey.getState(view.state)!;
-  const origin = view.dom.getBoundingClientRect();
-  const laid = layout.blocks[b];
-  const box = rowBox(layout.placement.blocks[b], row, laid.lh, f);
-  // The galley's left edge is the root's; the box's x is from the sheet's left, as is the root's.
-  return { left: origin.left + box.x, top: origin.top + box.y, slice: box.slice, h: laid.lh };
-}
-
 /**
  * Whether a feature shows the galley as it is laid out (the reading layout, P44a): the layout's
  * own answers about places are then off.
@@ -625,9 +615,11 @@ function posAtPoint(view: EditorView, ctx: Ctx, left: number, top: number) {
  * pressed just after a click would split the paragraph the caret was in before. The visual view
  * does the same before its commands (`catchUp` in lib/visual.ts).
  *
- * Only for the first key after a press: at any other key the editor's selection is the newer
- * one. While text typed into an empty paragraph is being redrawn the browser's caret stands
- * before it for a moment, and taking that put the rest of a word in front of its first letter.
+ * Only for the first key after a press, and for a key that moves the caret (keys.ts), which may
+ * follow a move the browser made itself just as closely (Down inside a column, then Home). At
+ * any other key the editor's selection is the newer one: while text typed into an empty
+ * paragraph is being redrawn the browser's caret stands before it for a moment, and taking that
+ * put the rest of a word in front of its first letter.
  */
 function catchUp(view: EditorView) {
   const sel = view.dom.ownerDocument.getSelection();
@@ -710,8 +702,6 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   let pressed = false;
   // When a key was last pressed in the text: settling holds the caret's block back after one.
   let lastKey = -Infinity;
-  // Up and Down keep to one distance from the column's edge while they follow each other.
-  let goal: { x: number; at: number } | null = null;
 
   const transparent: ReadonlySet<string> = source.prose?.length
     ? new Set([...DEFAULT_TRANSPARENT, ...source.prose])
@@ -724,6 +714,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   // The features (features.ts), in their order. The view tells them nothing but what they ask
   // for; they tell it when a size or a pin changes.
   const pins = new WeakMap<PMNode, Pin>();
+  const now = () => layoutKey.getState(view.state)!;
   const env: FeatureEnv = {
     root,
     source,
@@ -737,6 +728,26 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     version: () => ctx.version,
     lastKey: () => lastKey,
     pins,
+    layout: {
+      count: () => now().blocks.length,
+      rows: (b) => now().blocks[b].rows,
+      rowAt: (pos) => rowAt(now(), pos),
+      line(b, row) {
+        const at = lineOfRow(now().blocks[b], row);
+        return at && { pos: at.part.pos, li: at.li, lines: at.part.lines };
+      },
+      shown(b, row) {
+        const l = now();
+        const box = rowBox(l.placement.blocks[b], row, l.blocks[b].lh, f);
+        return { slice: box.slice, x: box.x, y: box.y, h: l.blocks[b].lh };
+      },
+      head(k) {
+        const c = now().placement.pag.columns[k];
+        return c ? { b: c.block, row: c.line } : null;
+      },
+      slices: () => now().placement.slices,
+      block: (b) => ({ start: now().blocks[b].start, node: now().blocks[b].node }),
+    },
     forget: (node) => void ctx.texts.delete(node),
     relayout: (why) =>
       view.dispatch(
@@ -937,74 +948,12 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     return true;
   };
 
-  /** Up and Down across a slice's edge, and End: answered from the layout (spike finding 3). */
+  /** The keys that move by lines and pages: the features' (keys.ts), off as laid out. */
   const keyDown = (view: EditorView, event: KeyboardEvent) => {
     if (asLaidOut(ctx)) return false;
-    if (pressed && !view.composing) catchUp(view);
+    if ((pressed || parts.moves.some((moves) => moves(event))) && !view.composing) catchUp(view);
     pressed = false;
-    if (event.altKey || event.ctrlKey || event.metaKey) return false;
-    const l = layoutKey.getState(view.state)!;
-    const { head, anchor } = view.state.selection;
-    if (event.key === 'End') {
-      // The browser's End goes behind the spaces a line ends in, which in the text is the next
-      // line's first place, and is drawn there. Before the spaces it is drawn at this line's end.
-      const { b, row } = rowAt(l, head);
-      const at = lineOfRow(l.blocks[b], row);
-      if (!at || at.li === at.part.lines.length - 1 || at.part.lines[at.li].hyphen) return false;
-      const line = at.part.lines[at.li];
-      const to = at.part.pos + line.to - line.trail;
-      view.dispatch(
-        view.state.tr.setSelection(
-          TextSelection.create(view.state.doc, event.shiftKey ? anchor : to, to),
-        ),
-      );
-      return true;
-    }
-    const down = event.key === 'ArrowDown';
-    if ((!down && event.key !== 'ArrowUp') || view.composing) return false;
-    const at = rowAt(l, head);
-    let row = at.row;
-    const b = at.b;
-    const laid = l.blocks[b];
-    if (!laid) return false;
-    // After End the caret is behind the space a line ends in: the next line's first place in the
-    // text, but drawn on this line.
-    const line = lineOfRow(laid, row);
-    const sel = document.getSelection();
-    if (
-      line &&
-      line.li > 0 &&
-      head === line.part.pos + line.part.lines[line.li].from &&
-      line.part.lines[line.li - 1].trail > 0 &&
-      sel?.focusNode?.nodeType === 3 &&
-      sel.focusOffset === (sel.focusNode as Text).length
-    )
-      row--;
-    // The next row in the text, which may be the next block's first.
-    let nb = b;
-    let nrow = row + (down ? 1 : -1);
-    if (nrow < 0 || nrow >= laid.rows) {
-      nb = b + (down ? 1 : -1);
-      if (nb < 0 || nb >= l.blocks.length) return false;
-      nrow = down ? 0 : l.blocks[nb].rows - 1;
-    }
-    const here = rowRect(view, f, b, row);
-    const there = rowRect(view, f, nb, nrow);
-    // Inside one column the browser moves the caret itself, and well.
-    if (here.slice === there.slice) return false;
-    const range = rowRange(l, nb, nrow);
-    if (!range) return false;
-    const x = goal && goal.at === head ? goal.x : view.coordsAtPos(head).left - here.left;
-    const found =
-      posAtPoint(view, ctx, there.left + x, there.top + there.h / 2)?.pos ?? range.first;
-    const to = Math.min(range.last, Math.max(range.first, found));
-    goal = { x, at: to };
-    view.dispatch(
-      view.state.tr
-        .setSelection(TextSelection.create(view.state.doc, event.shiftKey ? anchor : to, to))
-        .scrollIntoView(),
-    );
-    return true;
+    return parts.keyDown.some((down) => down(view, event));
   };
 
   // The person's own undo history, shared with the source view (as the visual view does).
