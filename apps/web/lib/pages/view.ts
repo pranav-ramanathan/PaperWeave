@@ -43,7 +43,9 @@ import type * as Y from 'yjs';
 import { VISUAL_SHORTCUTS } from '../visual';
 import { requestCompile } from '../workspace-bus';
 import { watchFar } from './far';
+import { createHard, type Hards } from './nodes/hardview';
 import { createMaths, type Maths } from './nodes/math';
+import type { HardFeed } from './hardfeed';
 import {
   breakLines,
   breakText,
@@ -150,6 +152,8 @@ type Ctx = {
   frozen: PMNode | null;
   /** Formulas as drawn: their widths and heights (nodes/math.ts). */
   maths: Maths | null;
+  /** Blocks drawn from the build's PDF (nodes/hardview.ts), where there is a paper to ask. */
+  hard: Hards | null;
 };
 
 /** A text block's lines as cached: `key` says what they were broken for. */
@@ -335,6 +339,8 @@ function lay(
   typing: Typing | null = null,
 ): Layout {
   const { f } = ctx;
+  // The build's rectangles are matched to the blocks about to be laid out (P31).
+  ctx.hard?.begin(doc);
   // While composing, a text block keeps its line ends, moved with the text (spike finding 8).
   let hold: Hold | null = null;
   if (composing && before) {
@@ -389,7 +395,11 @@ function lay(
       // in it until P22 and P25 draw it. Never taller than a column.
       const lh = Math.min(
         f.colH,
-        name === 'math_block' && ctx.maths ? ctx.maths.height(node) : boxRows(node, ctx) * f.lineH,
+        name === 'math_block' && ctx.maths
+          ? ctx.maths.height(node)
+          : name === 'raw_block' && ctx.hard
+            ? ctx.hard.height(node)
+            : boxRows(node, ctx) * f.lineH,
       );
       laid = { node, start, kind: 'box', parts: [], rows: 1, lh, flush };
     }
@@ -620,7 +630,16 @@ export type Mounted = {
 export function mountPages(
   root: HTMLElement,
   source: PagesSource,
-  opts: { label: string; editable: boolean; nonce: string; frame?: Frame; marked?: HTMLElement },
+  opts: {
+    label: string;
+    editable: boolean;
+    nonce: string;
+    frame?: Frame;
+    marked?: HTMLElement;
+    /** Where the pictures of hard blocks come from, and the file's path as the build names it. */
+    feed?: HardFeed;
+    path?: string;
+  },
 ): Mounted {
   const f = opts.frame ?? ARTICLE;
   const { undo } = source;
@@ -643,6 +662,7 @@ export function mountPages(
     policy: breakPolicy(),
     frozen: null,
     maths: null,
+    hard: null,
   };
   root.dataset.breaker = ctx.policy;
   let near = () => Infinity;
@@ -681,6 +701,27 @@ export function mountPages(
     },
   });
   ctx.maths = maths;
+
+  // Raw blocks (TikZ, algorithms, unknown environments) show their rectangle of the latest build
+  // and open into their source under it (P31). Without a paper to ask there are no pictures: the
+  // blocks show their source, as before.
+  const hard = createHard({
+    root,
+    nonce: opts.nonce,
+    bridge,
+    editable: () => editable,
+    run: source.run,
+    say: source.say,
+    feed: opts.feed ?? null,
+    path: opts.path ?? 'main.tex',
+    doc: () => view.state.doc,
+    lineH: f.lineH,
+    colW: f.colW,
+    x0: f.x,
+    rows: (node) => boxRows(node, ctx),
+    resize: () => view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told)),
+  });
+  ctx.hard = hard;
 
   const layout = new Plugin<Layout>({
     key: layoutKey,
@@ -964,6 +1005,7 @@ export function mountPages(
         layout,
         guard,
         maths.plugin,
+        hard.plugin,
         keymap({
           [VISUAL_SHORTCUTS.undo]: undoKey,
           'Mod-y': redoKey,
@@ -979,7 +1021,7 @@ export function mountPages(
       ],
     }),
     editable: () => editable,
-    nodeViews: maths.nodeViews,
+    nodeViews: { ...maths.nodeViews, ...hard.nodeViews },
     attributes: () => ({
       class: 'pg-galley',
       role: 'textbox',
@@ -1039,6 +1081,7 @@ export function mountPages(
       bridge.destroy();
       view.destroy();
       maths.destroy();
+      hard.destroy();
       host.remove();
     },
   };

@@ -3,6 +3,7 @@
 // view of lib/pages/view.ts, made once the file's text and the paper's faces are there.
 import { createElement, useEffect, useRef } from 'react';
 import { pageNonce } from '../nonce';
+import { hardFeed } from './hardfeed';
 import { type Mounted, mountPages, type PagesSource } from './view';
 
 /** The faces the galley measures with are loaded before the first layout (and again on change). */
@@ -41,11 +42,16 @@ export function PagesView({
   editable = false,
   label = 'Pages',
   handle,
+  projectId,
+  path,
 }: {
   source?: PagesSource | null;
   editable?: boolean;
   label?: string;
   handle?: { current: PagesHandle };
+  /** The paper and the file shown: where the pictures of hard blocks are asked for. */
+  projectId?: string;
+  path?: string;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const mounted = useRef<Mounted | null>(null);
@@ -58,6 +64,8 @@ export function PagesView({
     let gone = false;
     const root = document.createElement('div');
     host.append(root);
+    // The builds of the paper, for the pictures of the blocks Pages cannot draw (P31).
+    const feed = projectId ? hardFeed({ url: `/projects/${projectId}/builds` }) : undefined;
     void facesReady().then(() => {
       if (gone) return;
       mounted.current = mountPages(root, source, {
@@ -65,6 +73,8 @@ export function PagesView({
         editable: now.current.editable,
         nonce: pageNonce(),
         marked: host,
+        feed,
+        path: path?.replace(/^\/+/, ''),
       });
       const m = mounted.current;
       const at = handle?.current;
@@ -84,6 +94,7 @@ export function PagesView({
     });
     return () => {
       gone = true;
+      feed?.stop();
       if (handle?.current) handle.current.read = () => null;
       mounted.current?.destroy();
       mounted.current = null;

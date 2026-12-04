@@ -41,6 +41,8 @@ export type HardProps = {
   /** False while the block is far from the window. */
   near: boolean;
   env: string;
+  /** How far in from the column's left edge a piece is drawn, in CSS pixels (default none). */
+  offset?: (piece: Rect) => number;
 };
 
 export type Hard = {
@@ -79,20 +81,26 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   };
 
   const shapeOf = (pieces: readonly Rect[]) =>
-    pieces.map((r) => `${r.page}:${r.w}x${r.h}`).join(',') + `@${props.pxPerPt}`;
+    pieces.map((r) => `${r.page}:${r.w}x${r.h}:${props.offset?.(r) ?? 0}`).join(',') +
+    `@${props.pxPerPt}`;
 
   /** Canvases for the pieces, sized as the build gave them and empty. */
   function makeCanvases(pieces: readonly Rect[]) {
     return pieces.map((r) => {
       const c = el('canvas', 'pg-hard-crop');
       c.setAttribute('role', 'img');
-      c.setAttribute('aria-label', `${props.env} block, drawn from the compiled PDF`);
+      c.setAttribute(
+        'aria-label',
+        `LaTeX: ${props.env || 'block'}, ${props.source.split('\n').length} lines, drawn from the compiled PDF`,
+      );
       // No pixels until a picture is painted (a canvas starts at 300 by 150).
       c.width = c.height = 0;
       c.style.display = 'block';
       c.style.width = `${r.w * props.pxPerPt}px`;
       c.style.height = `${r.h * props.pxPerPt}px`;
       c.style.background = '#fff';
+      const off = props.offset?.(r) ?? 0;
+      if (off > 0) c.style.marginLeft = `${off}px`;
       return c;
     });
   }
