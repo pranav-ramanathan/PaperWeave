@@ -239,6 +239,7 @@ test('Down from the last line of a column lands on the first of the next at the 
   const page = await openPages(browser, 'pages-keys-down', article(3));
   const ends = await columnEnds(page);
   expect(ends.length, 'column ends between two lines').toBeGreaterThanOrEqual(2);
+  const report = { crossings: 0, worstDownPx: 0, worstUpPx: 0 };
   for (const i of ends) {
     for (const along of [0.15, 0.55, 0.9]) {
       const before = await clickInto(page, i, along);
@@ -254,15 +255,19 @@ test('Down from the last line of a column lands on the first of the next at the 
       const xs = await placesOn(page, i + 1);
       const best = xs.reduce((a, x) => (Math.abs(x - before.x) < Math.abs(a - before.x) ? x : a));
       expect(Math.abs(down.x - best), `the nearest place to x=${before.x}`).toBeLessThanOrEqual(1);
+      report.crossings++;
+      report.worstDownPx = Math.max(report.worstDownPx, Math.abs(down.x - best));
       expect(await inView(page), 'the caret is in view').toBe(true);
       await press(page, 'ArrowUp');
       const up = await caret(page);
       ({ lines } = await measure(page));
       expect(lineAt(lines, up.y), 'Up comes back over the column’s end').toBe(i);
       expect(Math.abs(up.x - before.x)).toBeLessThanOrEqual(1);
+      report.worstUpPx = Math.max(report.worstUpPx, Math.abs(up.x - before.x));
       expect(await inView(page)).toBe(true);
     }
   }
+  console.log(`pages keys, Down and Up over a column end: ${JSON.stringify(report)}`);
 });
 
 test('Shift+Down selects across the gap between columns, and only the columns are painted', async ({
