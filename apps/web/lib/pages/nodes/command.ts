@@ -19,11 +19,17 @@
 // concurrent change to the same command is refused and never overwritten. Either way the field
 // stays open with the problem named, and what was typed is kept in it. Nothing is written while it
 // is open.
+//
+// With a co-author (G1-F9), as a formula's field (math.ts): untouched, the open field follows their
+// changes; typed in, their change is named, and a refused edit is held (held.ts) until the person
+// chooses Use mine, Use theirs or Open in Source.
 import { type Bridge, type Command, type CommandResult } from '@paperweave/bridge';
 import { parse } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
+import type * as Y from 'yjs';
+import type { HeldEdits } from '../held';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 
 /** What an atom shows, and where that came from. */
@@ -65,6 +71,8 @@ export type AtomEnv = {
   /** Carry out a structural edit on the server; absent where nothing can be changed. */
   run?(command: Command): Promise<CommandResult>;
   say?(message: string): void;
+  /** Where an edit that is refused is held until the person chooses (held.ts). */
+  held?: HeldEdits;
   /** The width of one line of LaTeX as the page sets it (monospaced). */
   source(text: string): number;
   /** Changes when the faces do: every size measured before is stale. */
@@ -116,11 +124,12 @@ const CSS = `
 .pw-c.pw-open{display:inline-block;vertical-align:top;height:var(--pg-line)}
 .pg-galley .pw-c.pw-open.ProseMirror-selectednode{outline:none}
 .pw-c .pw-mini{box-sizing:border-box;display:block;margin:0;padding:0 ${PAD}px;border:0;border-radius:2px;resize:none;overflow:hidden;white-space:pre;text-indent:0;color:#14325c;background:#e8effa;box-shadow:0 0 0 1.5px #2f6fd0;font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;font-style:normal;word-spacing:0;height:var(--pg-line)}
-.pw-c-note{position:absolute;left:0;top:calc(100% + 3px);z-index:6;width:max-content;max-width:300px;background:#fff;border:1px solid #c58b8b;border-radius:3px;padding:2px 6px;font:400 .8em/1.3 var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c;text-indent:0;white-space:normal}
+.pw-c.pw-held .pw-mini{background:#fdf0ef;box-shadow:0 0 0 1.5px #b3261e}
+.pw-c-note{position:absolute;left:0;top:calc(100% + 3px);z-index:6;box-sizing:border-box;width:max-content;max-width:min(300px,var(--pw-c-room,300px));word-spacing:normal;letter-spacing:normal;overflow-wrap:anywhere;background:#fff;border:1px solid #c58b8b;border-radius:3px;padding:2px 6px;font:400 .8em/1.3 var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c;text-indent:0;white-space:normal}
 `;
 
 const CHANGED =
-  'That text changed before the edit arrived. Your version is kept here; press Escape again to drop it.';
+  'That text changed before the edit arrived. Your version is kept here: choose in the status line, or press Escape again to drop it.';
 
 /**
  * Whether `next` is one atom of a kind `accept` takes, by itself, as the parser reads it. A
@@ -163,6 +172,11 @@ type OpenState = {
   busy: boolean;
   /** Leaving was refused: Escape again drops what was typed. */
   refused: boolean;
+  /** The last refusal was a conflict: a co-author changed the same text first. */
+  conflict: boolean;
+  /** Where the command's text was when it was opened, for a held edit (held.ts). */
+  from: Y.RelativePosition | null;
+  to: Y.RelativePosition | null;
 };
 
 export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
@@ -292,14 +306,25 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       if (node.type !== this.node.type || (this.kind.draws && !this.kind.draws(node))) return false;
       const was = this.node;
       this.node = node;
-      if (this.open) {
-        // A co-author changed this very command while it is open. Nothing typed here is touched;
-        // leaving will find the text changed and refuse to overwrite it.
-        if (node.attrs.src !== this.open.base && !this.open.changed) {
-          this.open.changed = true;
-          this.say(
-            'This was changed by someone else while it was open. What you type is not applied over it.',
-          );
+      const o = this.open;
+      const src: string = node.attrs.src;
+      if (o) {
+        // A co-author changed this very command while it is open (not this person's own edit on
+        // its way in, while leaving).
+        if (src !== was.attrs.src && src !== o.base && !o.busy) {
+          if (o.mini.value() === o.base || o.mini.value() === src) {
+            // Nothing typed here (or what they wrote is what was typed): the field follows them.
+            o.base = src;
+            o.mini.set(src);
+            o.mini.dom.style.width = `${fieldWidth(src)}px`;
+          } else {
+            // Typed here: nothing typed is touched, and leaving will find the text changed and
+            // refuse to overwrite it.
+            o.changed = true;
+            this.say(
+              `${o.refused ? 'Not saved. ' : ''}This was changed by someone else while it was open, to ${src}. What you type is not applied over it.`,
+            );
+          }
         }
         // The layout was made for the node that was; ask for it again for this one.
         if (was !== node) this.later(() => this.size());
@@ -320,6 +345,10 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       return true;
     }
     destroy() {
+      // A field going with something typed in it that is not in the paper: kept in memory.
+      const o = this.open;
+      if (o && o.mini.value() !== o.base)
+        this.hold(o, o.mini.value(), o.changed || o.conflict, false);
       this.dead = true;
       live.delete(this);
       if (current === this) current = null;
@@ -341,7 +370,41 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       o.problem = text;
       o.note.textContent = text;
       o.note.hidden = !text;
+      this.dom.classList.toggle('pw-held', o.refused);
+      if (text && this.dom.isConnected) {
+        // Inside the column: no wider than it, and moved left to end inside it.
+        const col = (this.dom.closest('.pg-b') ?? env.root).getBoundingClientRect();
+        o.note.style.left = '0px';
+        o.note.style.setProperty('--pw-c-room', `${Math.floor(col.width)}px`);
+        const over = o.note.getBoundingClientRect().right - col.right;
+        const room = this.dom.getBoundingClientRect().left - col.left;
+        if (over > 0) o.note.style.left = `${-Math.min(over, room)}px`;
+      }
       this.later(() => this.size());
+    }
+
+    /** Hold a refused (or orphaned) edit until the person chooses (held.ts). */
+    private hold(o: OpenState, draft: string, conflict: boolean, shown: boolean) {
+      if (!env.held) return;
+      const pos = this.getPos();
+      const at =
+        shown && pos !== undefined ? env.bridge.atomCommand(this.view.state, pos, draft) : null;
+      env.held.hold(
+        this,
+        { what: this.kind.noun, draft, conflict, from: at?.from ?? o.from, to: at?.to ?? o.to },
+        shown ? { mine: () => this.useMine(), theirs: () => this.close('blur') } : null,
+      );
+    }
+
+    /** Use mine: what was typed goes in over what is there now. */
+    private useMine() {
+      const o = this.open;
+      if (!o || o.busy) return;
+      o.base = this.node.attrs.src;
+      o.changed = false;
+      o.refused = false;
+      this.say('');
+      void this.leave('blur');
     }
 
     /** Open into the command, with the caret at one end. */
@@ -364,7 +427,19 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       note.className = 'pw-c-note';
       note.setAttribute('role', 'status');
       note.hidden = true;
-      this.open = { mini, base, note, problem: null, changed: false, busy: false, refused: false };
+      const place = env.bridge.atomCommand(this.view.state, pos, base);
+      this.open = {
+        mini,
+        base,
+        note,
+        problem: null,
+        changed: false,
+        busy: false,
+        refused: false,
+        conflict: false,
+        from: place?.from ?? null,
+        to: place?.to ?? null,
+      };
       current = byDom.get(this.dom) ?? null;
       const dom = this.dom;
       dom.className = `pw-c pw-${this.kind.type} pw-open`;
@@ -389,8 +464,9 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       const o = this.open;
       if (!o) return;
       // Typing again after a refusal: the refusal was about the text it was.
-      if (o.problem !== null && !o.changed) this.say('');
       o.refused = false;
+      this.dom.classList.remove('pw-held');
+      if (o.problem !== null && !o.changed) this.say('');
       o.mini.dom.style.width = `${fieldWidth(o.mini.value())}px`;
       this.size();
     }
@@ -409,8 +485,10 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
         if (this.dead) return;
         if (problem) {
           o.refused = true;
+          o.conflict = problem === CHANGED;
+          this.hold(o, next, o.conflict, true);
           o.mini.stay();
-          this.say(problem);
+          this.say(`Not saved. ${problem}`);
           if (how !== 'blur') o.mini.focus('end');
           return;
         }
@@ -445,6 +523,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     private close(how: MiniExit) {
       const o = this.open;
       if (!o) return;
+      env.held?.release(this);
       o.mini.destroy();
       this.open = null;
       if (current === this) current = null;

@@ -72,6 +72,7 @@ import { pxOf, type Settled, settledOf } from './anchors';
 import { type Pin, pinnedLines, sameEnds } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
+import type { HeldEdits } from './held';
 import { altTool, type Held, hold, type PagesTool, TOOL_KEYS, whereHeld } from './tools';
 
 /** The file the view shows, and the person's history of it. */
@@ -87,6 +88,8 @@ export type PagesSource = {
   path?: string;
   /** Carry out a structural edit on the server (a formula's new LaTeX, P25). */
   run?(command: Command): Promise<CommandResult>;
+  /** Where an edit made on the page and refused is held until the person chooses (held.ts). */
+  held?: HeldEdits;
   /** The paper's own macros, for drawing formulas that use them. */
   macros?(): Record<string, string> | undefined;
   /** The person asked for a tool of the editor's toolbar by its shortcut (tools.ts, G1-F6). */

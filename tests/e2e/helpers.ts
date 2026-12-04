@@ -359,7 +359,8 @@ export async function typingSaved(page: Page) {
       { message: 'the database holds the text the editor holds', timeout: 15_000 },
     )
     .toBe(true);
-  // The editor bar's status (in Pages the page's status chip is a status of the region too).
+  // The save status in the editor's bar: Pages has statuses of its own under it (its status chip,
+  // and a note on the paper's look, "Approximate layout: …", shown or not as the look arrives).
   const status = page
     .getByRole('region', { name: /^Editor for/ })
     .locator('.editor-bar')
@@ -372,32 +373,64 @@ export async function selectWord(page: Page, within: string, word: string) {
   // The file's text arrives a moment after its page does.
   await expect(page.locator(within)).toContainText(word);
   const selected = () => page.evaluate(() => getSelection()!.toString());
+  // Where the middle of the word is, once it stays there: at the same place in two frames running,
+  // and with nothing drawn over it. As the file opens, its text is drawn for a frame below where it
+  // stays (the preamble's block 60 px tall, then 32: the text moves up 28 px). A word measured in
+  // that frame and pressed in the next was missed: the press fell below the line and selected its
+  // last word, whose menu (Comment, Suggest…) is drawn above the line, over this word; pressed
+  // again at the word, the press went to the menu's Comment, which opened a comment on the wrong
+  // word in place of the button the test went on to press (mail-down:43, on a fast machine).
+  const place = () =>
+    page.evaluate(
+      async ([sel, w]) => {
+        const host = document.querySelector(sel);
+        const middle = () => {
+          if (!host) return null;
+          const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            const i = n.textContent!.indexOf(w);
+            if (i < 0) continue;
+            n.parentElement!.scrollIntoView({ block: 'center' });
+            const range = document.createRange();
+            range.setStart(n, i);
+            range.setEnd(n, i + w.length);
+            const r = range.getBoundingClientRect();
+            return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+          }
+          return null;
+        };
+        const before = middle();
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const at = middle();
+        if (!before || !at) return { at, state: 'not shown' };
+        if (before.x !== at.x || before.y !== at.y) return { at, state: 'moving' };
+        const top = document.elementFromPoint(at.x, at.y);
+        if (!top || !host!.contains(top))
+          return {
+            at,
+            state: `under <${top?.tagName.toLowerCase()}> "${top?.textContent?.trim().slice(0, 30)}"`,
+          };
+        return { at, state: 'still' };
+      },
+      [within, word] as const,
+    );
   // Measured, then pressed. Something drawn above the text a moment later (a panel that has just
   // changed, a note) can move it between the two, and the press lands beside the word: then it is
   // measured and pressed again.
   for (let attempt = 1; ; attempt++) {
-    const at = await page.evaluate(
-      ([sel, w]) => {
-        const walker = document.createTreeWalker(
-          document.querySelector(sel)!,
-          NodeFilter.SHOW_TEXT,
-        );
-        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-          const i = n.textContent!.indexOf(w);
-          if (i < 0) continue;
-          n.parentElement!.scrollIntoView({ block: 'center' });
-          const range = document.createRange();
-          range.setStart(n, i);
-          range.setEnd(n, i + w.length);
-          const r = range.getBoundingClientRect();
-          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-        }
-        return null;
-      },
-      [within, word] as const,
-    );
-    if (!at) throw new Error(`"${word}" is not shown in ${within}`);
-    await page.mouse.dblclick(at.x, at.y);
+    let at: { x: number; y: number } | null = null;
+    await expect
+      .poll(
+        async () => {
+          const got = await place();
+          at = got.at;
+          return got.state;
+        },
+        { message: `"${word}" in ${within}, still and with nothing over it` },
+      )
+      .toBe('still');
+    const { x, y } = at!;
+    await page.mouse.dblclick(x, y);
     if (attempt === 3) break;
     try {
       await expect.poll(selected, { timeout: 1500 }).toBe(word);

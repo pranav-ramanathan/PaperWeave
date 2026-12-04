@@ -82,6 +82,13 @@ citation, a reference, a macro) that the PDF prints as its result.
 | article-long (generated) | PW-cmr10 (832)                | PW-cmti10 (16) |
 | real-tikz                | PW-cmr10 (96)                 | –              |
 
+## Page count right before the build (replayed session)
+
+| Fixture                  | Policy    | Edits with the page count right | Each edit: sheets / PDF pages                                                                                                                                                          |
+| ------------------------ | --------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| article-long (generated) | tex       | 100% (8/8)                      | +12 words: 11/11; +40 words: 11/11; new paragraph, 80 words: 11/11; −150 characters: 11/11; +25 words: 11/11; new paragraph, 120 words: 11/11; −60 characters: 11/11; +70 words: 11/11 |
+| article-long (generated) | first-fit | 100% (8/8)                      | +12 words: 11/11; +40 words: 11/11; new paragraph, 80 words: 11/11; −150 characters: 11/11; +25 words: 11/11; new paragraph, 120 words: 11/11; −60 characters: 11/11; +70 words: 11/11 |
+
 ## Not yet measured
 
 - **ieee-multifile, pages-perf (P43, IEEEtran)**: two columns are M2 (P15b): the paginator lays out one column, so lines, pages and baselines would be measured against a layout Pages does not attempt yet.

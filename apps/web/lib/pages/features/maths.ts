@@ -21,6 +21,7 @@ export const maths: PagesFeature = {
       run: source.run,
       macros: source.macros,
       say: source.say,
+      held: source.held,
       source: env.sourceWidth,
       lineH: f.lineH,
       colW: f.colW,
