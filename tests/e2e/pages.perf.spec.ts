@@ -191,7 +191,7 @@ test('the generated paper has its shape and builds to 30 pages', async ({ browse
 test.describe('the Pages view', () => {
   test.skip(!pagesOn, 'needs the web server started with PAGES=1');
 
-  test.fixme('key to painted character, typing mid-paper (P17)', async ({ browser }) => {
+  test('key to painted character, typing mid-paper (P17)', async ({ browser }) => {
     const page = await open(browser, 'perf-key');
     const view = page.getByTestId('pages-view');
     await expect(view).toBeVisible();
@@ -205,48 +205,75 @@ test.describe('the Pages view', () => {
     expect(r.longTaskMaxMs).toBeLessThanOrEqual(CEILING.longTaskMs);
   });
 
-  test.fixme('an edit on page 3 that adds a line: window correct (P17)', async ({ browser }) => {
-    const page = await open(browser, 'perf-window');
+  /**
+   * Type into the paragraph (page 3) until a key adds a line to it, and time that key: from the
+   * press to the next frame, and (`others`) to the view having no page behind (`data-pending`
+   * false). The keys before it are not in the number.
+   */
+  async function keyThatAddsALine(page: Page, others: boolean) {
     const view = page.getByTestId('pages-view');
-    await page.locator('[data-testid="pages-view"] p').nth(20).click();
-    const before = await view.screenshot();
-    const t0 = Date.now();
-    await page.keyboard.type('x'.repeat(90));
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
-    const ms = Date.now() - t0;
-    tell('edit on page 3: window', {
-      ms,
-      changed: String(!(await view.screenshot()).equals(before)),
-    });
-    expect(ms).toBeLessThanOrEqual(CEILING.windowMs + 90 * 70);
-  });
-
-  test.fixme('an edit on page 3: the other 27 pages correct (P16)', async ({ browser }) => {
-    const page = await open(browser, 'perf-others');
-    await page.locator('[data-testid="pages-view"] p').nth(20).click();
-    const t0 = Date.now();
-    await page.keyboard.type('x'.repeat(90));
-    // The view says when no page is behind; the name is P16's to fix when it lands.
+    const para = page.locator('[data-testid="pages-view"] p').nth(20);
+    await para.click();
+    await page.keyboard.press('End');
     await page.waitForFunction(
       () =>
         document.querySelector('[data-testid="pages-view"]')?.getAttribute('data-pending') ===
         'false',
       null,
-      { timeout: 5000 },
+      { timeout: 30_000 },
     );
-    const ms = Date.now() - t0 - 90 * 0;
-    tell('edit on page 3: other pages', { ms });
-    expect(ms).toBeLessThanOrEqual(CEILING.otherPagesMs);
+    const before = await view.screenshot();
+    const lines = () => para.locator('[data-line]').count();
+    const n = await lines();
+    for (let i = 0; i < 400; i++) {
+      const t0 = Date.now();
+      await page.keyboard.press(i % 6 === 5 ? 'Space' : 'x');
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+      const frameMs = Date.now() - t0;
+      if ((await lines()) > n) {
+        if (others)
+          await page.waitForFunction(
+            () =>
+              document.querySelector('[data-testid="pages-view"]')?.getAttribute('data-pending') ===
+              'false',
+            null,
+            { timeout: 5000 },
+          );
+        return {
+          keys: i + 1,
+          ms: others ? Date.now() - t0 : frameMs,
+          changed: String(!(await view.screenshot()).equals(before)),
+        };
+      }
+      await page.waitForTimeout(40);
+    }
+    throw new Error('no key added a line');
+  }
+
+  test('an edit on page 3 that adds a line: window correct (P17)', async ({ browser }) => {
+    const page = await open(browser, 'perf-window');
+    const r = await keyThatAddsALine(page, false);
+    tell('edit on page 3: window', r);
+    expect(r.ms).toBeLessThanOrEqual(CEILING.windowMs);
+  });
+
+  test('an edit on page 3: the other 27 pages correct (P16)', async ({ browser }) => {
+    const page = await open(browser, 'perf-others');
+    const r = await keyThatAddsALine(page, true);
+    tell('edit on page 3: other pages', r);
+    expect(r.ms).toBeLessThanOrEqual(CEILING.otherPagesMs);
   });
 
   for (const [name, warm, ceiling] of [
     ['first page readable, warm (P17)', true, CEILING.firstPageWarmMs],
     ['first page readable, cold (P17)', false, CEILING.firstPageColdMs],
   ] as const) {
-    test.fixme(name, async ({ browser }) => {
+    test(name, async ({ browser }) => {
       // Cold: the paper was imported a moment ago, with no build for its revision. Warm: the build
       // is done and the page has been open once, so the look, line map and fonts are cached.
       const page = await open(browser, `perf-first-${warm ? 'warm' : 'cold'}`);
+      // The link was only clicked: the address is the file's once the view is up.
+      await expect(page.getByTestId('pages-view')).toBeVisible();
       const url = page.url();
       if (warm) {
         await expect(
@@ -263,7 +290,7 @@ test.describe('the Pages view', () => {
     });
   }
 
-  test.fixme('scrolling through 30 pages (P17)', async ({ browser }) => {
+  test('scrolling through 30 pages (P17)', async ({ browser }) => {
     const page = await open(browser, 'perf-scroll');
     await expect(page.getByTestId('pages-view')).toBeVisible();
     const frames = await scrollFrames(page);
@@ -276,7 +303,7 @@ test.describe('the Pages view', () => {
     expect(r.maxMs).toBeLessThanOrEqual(CEILING.frameMs);
   });
 
-  test.fixme('memory, 30 pages open (P17, P28)', async ({ browser }) => {
+  test('memory, 30 pages open (P17, P28)', async ({ browser }) => {
     const page = await open(browser, 'perf-memory');
     await expect(page.getByTestId('pages-view')).toBeVisible();
     await scrollFrames(page, 60);
