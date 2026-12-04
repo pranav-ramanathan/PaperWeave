@@ -15,6 +15,9 @@
 .pages-scroll {
   min-width: 0;
   overflow-x: auto;
+  /* Never up and down: the pane scrolls the pages, and settling keeps the eye still by scrolling
+     the nearest box that scrolls that way (features/settle.ts), which must be the pane. */
+  overflow-y: hidden;
 }
 /* In Pages the text takes the whole width: the PDF pane and its handle are not shown (they stay
    mounted, so that the build goes on). The library gives the panels inline sizes; with the others

@@ -545,7 +545,8 @@ export function createHard(env: HardEnv): Hards {
       if (state !== 'fresh') return `${article(what)} is drawn from an older build`;
       return null;
     },
-    caughtUp: (build) => !env.feed || now()?.build === build,
+    // With no hard block on the page there is no picture to wait for.
+    caughtUp: (build) => !env.feed || live.size === 0 || now()?.build === build,
     destroy() {
       offPdf();
       unsubscribe?.();

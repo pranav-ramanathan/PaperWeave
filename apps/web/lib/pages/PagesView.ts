@@ -42,8 +42,8 @@ type Own = { build: string; learned: Learned | null };
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** How often, and how many times, a look the worker is still making is asked for again. */
-const LOOK_AGAIN_MS = 1500;
-const LOOK_TRIES = 40;
+const LOOK_AGAIN_MS = 500;
+const LOOK_TRIES = 120;
 
 /**
  * The look of a build (P07's route), made into a frame and styles. Null where it has none, or one
