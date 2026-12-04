@@ -3,6 +3,7 @@
 // view of lib/pages/view.ts, made once the file's text and the paper's faces are there.
 import { createElement, useEffect, useRef, useState } from 'react';
 import { pageNonce } from '../nonce';
+import { classFile, classLook } from './classlooks';
 import { frameFromLook, type Frame } from './sheets';
 import {
   approximateNote,
@@ -38,15 +39,17 @@ async function learn(
     if (!res.ok) return none;
     const look = (await res.json()) as ServedLook;
     if (!look.usable) return none;
-    const file = { look, report: reportOf(look) };
-    const styles = stylesFromLook(file);
-    return {
-      learned: { frame: frameFromLook(file), styles, note: approximateNote(look, styles) },
-      pending: false,
-    };
+    return { learned: from(look), pending: false };
   } catch {
     return none;
   }
+}
+
+/** A look made into a frame and styles, with the note when it is poor. */
+function from(look: ServedLook): Learned {
+  const file = { look, report: reportOf(look) };
+  const styles = stylesFromLook(file);
+  return { frame: frameFromLook(file), styles, note: approximateNote(look, styles) };
 }
 
 /** The faces the galley measures with are loaded before the first layout (and again on change). */
@@ -110,12 +113,17 @@ export function PagesView({
         const got = await learn(projectId, stop.signal);
         if (stop.signal.aborted) return;
         if (got.learned || !got.pending) return setLearned(got.learned);
-        if (tries === 0) setLearned(null);
+        if (tries === 0) {
+          // No look of its own yet: the class's checked-in one, if there is one.
+          const checked = await classLook(classFile(source?.ytext.toString() ?? ''));
+          if (stop.signal.aborted) return;
+          setLearned(checked ? from(checked) : null);
+        }
         await pause(3000);
       }
     })();
     return () => stop.abort();
-  }, [projectId]);
+  }, [projectId, source]);
 
   useEffect(() => {
     const host = frame.current;
