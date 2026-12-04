@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 // The ports of the two servers this run starts. Slot A (3100, 4100) is what CI uses; another
 // slot sets both, and DATABASE_URL, so that two runs do not meet (README.md, "Test slots").
@@ -82,8 +84,8 @@ export default defineConfig({
   globalSetup: './tests/e2e-global-setup.ts',
   timeout: 90_000,
   // One at a time unless E2E_WORKERS says otherwise, so that the timing tests are not competing
-  // with the others for the CPU. CI sets 2: measured on one machine, 3 let the single build
-  // worker's queue make a test wait longer than its five seconds for a build.
+  // with the others for the CPU. With one build worker, 3 let its queue make a test wait longer
+  // than its five seconds for a build; CI's shards run two build workers (E2E_BUILD_WORKERS).
   workers: Number(process.env.E2E_WORKERS) || 1,
   reporter: 'list',
   use: {
@@ -112,14 +114,19 @@ export default defineConfig({
       timeout: 300_000,
       env: services,
     },
-    {
-      // Needs Docker and the TeX image.
+    // The build workers: one unless E2E_BUILD_WORKERS says more. They share the queue as the
+    // service's workers do (a build is taken `for update skip locked`), and each keeps its own
+    // warm folder (BUILD_WARM_DIR), so that two never use one paper's folder at the same time.
+    // Needs Docker and the TeX image.
+    ...Array.from({ length: Number(process.env.E2E_BUILD_WORKERS) || 1 }, (_, i) => ({
       command: 'pnpm --filter @paperweave/workers start',
       wait: { stdout: /build worker ready/ },
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
-      env: services,
-    },
+      env: i
+        ? { ...services, BUILD_WARM_DIR: join(tmpdir(), `paperweave-warm-${i + 1}`) }
+        : services,
+    })),
     {
       command: 'pnpm --filter @paperweave/sync start',
       url: `http://localhost:${syncPort}`,

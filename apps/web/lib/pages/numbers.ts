@@ -119,6 +119,8 @@ export type Numbered = {
   items: Item[];
   /** The number each label will have. */
   labels: Record<string, string>;
+  /** The paper's `\documentclass`, as the text names it. */
+  documentClass?: string;
 };
 
 const ROMAN: [number, string][] = [
@@ -540,7 +542,7 @@ export function provisional(
     const s = agreement(trial, truth);
     if (s > score) [best, score] = [trial, s];
   }
-  return best;
+  return { ...best, documentClass };
 }
 
 /** The item a command made, by where it stands. */

@@ -315,7 +315,8 @@ export function reportOf(look: ServedLook): { what: string; tex: number | null }
   return [
     { what: 'line spacing (\\baselineskip)', tex: bp(t.baselineskip?.width) },
     { what: 'paragraph indent (\\parindent)', tex: bp(t.parindent) },
-    { what: 'body size (\\f@size, nominal)', tex: t.fsize ?? null },
+    // \f@size is in TeX points too (`11pt` is 10.95pt, 10.91 PDF points), like every length here.
+    { what: 'body size (\\f@size, nominal)', tex: bp(t.fsize) },
     { what: 'word space (\\fontdimen2)', tex: bp(t.space) },
     { what: 'word stretch (\\fontdimen3)', tex: bp(t.stretch) },
     { what: 'word shrink (\\fontdimen4)', tex: bp(t.shrink) },
