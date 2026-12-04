@@ -36,7 +36,7 @@ class Decide(unittest.TestCase):
             self.assertEqual(picks(f)[:2], ('all', 'all'), f)
 
     def test_pages_only_runs_the_pages_specs(self):
-        e2e, sandbox, _ = picks('apps/web/lib/pages/view.ts', 'apps/web/app/next/pages.css')
+        e2e, sandbox, _ = picks('apps/web/lib/pages/far.ts', 'apps/web/app/next/pages.css')
         self.assertEqual(sandbox, 'none')
         specs = e2e.split()
         self.assertIn('tests/e2e/pages.perf.spec.ts', specs)
@@ -48,8 +48,69 @@ class Decide(unittest.TestCase):
     def test_a_shared_package_runs_everything(self):
         self.assertEqual(picks('packages/layout/src/breaker.ts')[:2], ('all', 'all'))
 
+    def test_the_core_runs_everything(self):
+        # What every editing session runs through: a change there has broken specs far from the
+        # files it touched, so it runs every browser spec and every sandbox test.
+        for f in (
+            'apps/web/app/projects/[id]/files/[fileId]/FileEditor.tsx',
+            'apps/web/app/projects/[id]/files/[fileId]/BuildPane.tsx',
+            'apps/web/app/projects/[id]/files/[fileId]/PdfView.tsx',
+            'apps/web/app/projects/[id]/files/[fileId]/Panes.tsx',
+            'apps/web/lib/pages/PagesView.ts',
+            'apps/web/lib/pages/view.ts',
+            'apps/web/lib/visual.ts',
+            'apps/web/components/workspace-shell.tsx',
+            'packages/bridge/src/project.ts',
+            'packages/latex/src/prelude.ts',
+            'packages/server/src/sync.ts',
+            'apps/sync/src/server.ts',
+            'apps/workers/src/compile.ts',
+        ):
+            self.assertEqual(picks(f)[:2], ('all', 'all'), f)
+
+    def test_a_core_file_beside_pages_files_runs_everything(self):
+        # #419: Pages files and the view FileEditor mounts.
+        self.assertEqual(
+            picks('apps/web/lib/pages/far.ts', 'apps/web/lib/pages/view.ts')[:2], ('all', 'all')
+        )
+
     def test_a_file_no_rule_names_runs_everything(self):
         self.assertEqual(picks('playwright.config.ts')[:2], ('all', 'all'))
+
+
+def plan(*files):
+    return areas.repeat_plan(areas.yaml.safe_load(open(MAP)), list(files))
+
+
+class Repeat(unittest.TestCase):
+    """The repeat job: the specs a pull request adds or changes, each in the run it needs."""
+
+    def test_no_spec_changed_runs_nothing(self):
+        p = plan('apps/web/lib/visual.ts', 'tests/e2e/helpers.ts', 'docs/status.md')
+        self.assertEqual(p['any'], 'false')
+        self.assertEqual([p[k] for k in ('pages', 'e2e', 'versions0', 'pdf_edit', 'mail_down')], [''] * 5)
+        self.assertEqual(p['why'], ['no spec added or changed'])
+
+    def test_pages_specs_run_with_pages_on_and_the_rest_in_e2e(self):
+        p = plan('tests/e2e/recover.spec.ts', 'tests/e2e/pages-crops.spec.ts', 'tests/e2e/pages.spec.ts')
+        self.assertEqual(p['pages'], 'tests/e2e/pages-crops.spec.ts tests/e2e/pages.spec.ts')
+        self.assertEqual(p['e2e'], 'tests/e2e/recover.spec.ts')
+        self.assertEqual(p['any'], 'true')
+
+    def test_the_timing_spec_is_not_repeated(self):
+        p = plan('tests/e2e/pages.perf.spec.ts')
+        self.assertEqual((p['any'], p['pages']), ('false', ''))
+        self.assertIn('not repeated', p['why'][0])
+
+    def test_specs_with_a_step_of_their_own_keep_it(self):
+        p = plan('tests/e2e/pdf-edit.spec.ts', 'tests/e2e/mail-down.spec.ts', 'tests/e2e/merge.spec.ts')
+        self.assertEqual(p['pdf_edit'], 'tests/e2e/pdf-edit.spec.ts')
+        self.assertEqual(p['mail_down'], 'tests/e2e/mail-down.spec.ts')
+        self.assertEqual(p['e2e'], 'tests/e2e/merge.spec.ts')
+        self.assertEqual(p['versions0'], 'tests/e2e/merge.spec.ts')
+
+    def test_a_spec_outside_the_browser_tests_is_not_one(self):
+        self.assertEqual(plan('tests/ui-shots.spec.ts', 'apps/web/lib/visual.test.ts')['any'], 'false')
 
 
 class Fallback(unittest.TestCase):
@@ -88,6 +149,23 @@ class Fallback(unittest.TestCase):
     def test_a_good_base_gives_an_answer(self):
         out = self.answer('HEAD')
         self.assertEqual(out[:3], ['full=false', 'e2e=none', 'sandbox=none'])
+
+    def repeat(self, base, map_path=MAP):
+        old = os.getcwd()
+        os.chdir(ROOT)
+        try:
+            return areas.answer_repeat(map_path, base)
+        finally:
+            os.chdir(old)
+
+    def test_repeat_with_a_good_base_says_no_specs(self):
+        out = self.repeat('HEAD')
+        self.assertEqual(out[:7], ['ok=true', 'pages=', 'e2e=', 'versions0=', 'pdf_edit=', 'mail_down=', 'any=false'])
+
+    def test_repeat_that_cannot_tell_fails_rather_than_runs_nothing(self):
+        out = self.repeat('0' * 40)
+        self.assertEqual((out[0], out[6]), ('ok=false', 'any=false'))
+        self.assertIn('could not tell what changed', out[8])
 
 
 if __name__ == '__main__':

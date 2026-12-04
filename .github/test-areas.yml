@@ -36,6 +36,27 @@ rules:
       ['.github/workflows/**', '.github/actions/**', '.github/test-areas.yml', '.github/scripts/**']
     e2e: all
     sandbox: all
+  # The core: what every editing session runs through, where a change has broken specs far from
+  # the files it touched (#419 changed the Pages view and FileEditor; recover.spec.ts then failed
+  # on main). Everything. This rule names only the core files a later rule would have run less
+  # for; the rest of the core already runs everything below (apps/web/app/projects/[id]/files/**,
+  # apps/web/components/**, packages/bridge, latex and server), and test_test_areas.py holds the
+  # whole list to it.
+  - paths:
+      # The Pages view, which FileEditor imports and mounts: the Pages rule below gave it only the
+      # Pages specs.
+      - 'apps/web/lib/pages/PagesView.ts'
+      - 'apps/web/lib/pages/view.ts'
+      # The visual editor's state, shared by FileEditor, Tools, the workspace bus and the Pages
+      # view: the web app's rule gave it only the web sandbox file.
+      - 'apps/web/lib/visual.ts'
+      # The build worker: packages/server's files and import sandbox tests and the web app's csp
+      # one import it, which its own rule (sandbox: [workers]) did not run.
+      - 'apps/workers/**'
+      # The sync server every editor connects to: its rule ran only its own sandbox tests.
+      - 'apps/sync/**'
+    e2e: all
+    sandbox: all
   # Pages modules that the editor loads with Pages off are shared: everything.
   - paths:
       [
@@ -77,13 +98,10 @@ rules:
   - paths: ['packages/server/**', 'packages/latex/**', 'packages/bridge/**', 'packages/layout/**']
     e2e: all
     sandbox: all
-  # The build worker and its TeX image, and the sync server: the browser tests, and their own
-  # sandbox tests.
-  - paths: ['apps/workers/**', 'infra/tex/**']
+  # The build worker's TeX image: the browser tests, and the worker's sandbox tests. (The worker
+  # itself and the sync server are core, above.)
+  - paths: ['infra/tex/**']
     e2e: all
     sandbox: [workers]
-  - paths: ['apps/sync/**']
-    e2e: all
-    sandbox: [sync]
   # Anything else (the playwright config, the test helpers, package.json and the lockfile, the
   # rest of infra, a spec file): no rule, so everything.

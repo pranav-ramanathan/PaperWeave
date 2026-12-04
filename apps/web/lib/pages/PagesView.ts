@@ -167,6 +167,8 @@ export function PagesView({
         if (got.learned || !got.pending) return setOwn(got.learned);
         await pause(3000);
       }
+      // Still being made after a minute: none, for this view. The class's look stays.
+      if (!stop.signal.aborted) setOwn(null);
     })();
     return () => stop.abort();
   }, [projectId]);
@@ -231,9 +233,12 @@ export function PagesView({
   // faces first; taken down before that, there was a moment with no view at all, and a click or a
   // key in it went nowhere.
   const onScreen = useRef<OnScreen | null>(null);
+  /** The look the view on screen was drawn in; undefined while there is none. */
+  const [drawn, setDrawn] = useState<Learned | null | undefined>(undefined);
   const clear = () => {
     if (onScreen.current) takeDown(onScreen.current);
     onScreen.current = null;
+    setDrawn(undefined);
     mounted.current = null;
     if (handle?.current)
       Object.assign(handle.current, { read: () => null, held: () => null, land: () => {} });
@@ -287,6 +292,7 @@ export function PagesView({
           path: path?.replace(/^\/+/, ''),
         }));
         onScreen.current = { mounted: m, root, note, source };
+        setDrawn(shown);
         const at = handle?.current;
         if (at) {
           at.read = () => m.place();
@@ -342,10 +348,18 @@ export function PagesView({
 
   useEffect(() => mounted.current?.setEditable(editable), [editable]);
 
+  // Whether the view on screen is in the look it keeps: `final` once the paper's own look is known
+  // (one, or none to be had) and the view is drawn in it; `pending` while a redraw in a new look is
+  // still to come. That redraw is a new view, which settles on the builds again and fades in the
+  // lines it moves (settle.ts): what is on screen before it is not the page as it stays. Tests
+  // wait on it to read the page at rest (pages-reflow's axe).
+  const look = own !== undefined && drawn !== undefined && drawn === learned ? 'final' : 'pending';
+
   return createElement('div', {
     ref: frame,
     className: 'pages-view',
     'data-testid': 'pages-view',
+    'data-look': look,
     role: 'group',
     'aria-label': 'Pages',
   });
