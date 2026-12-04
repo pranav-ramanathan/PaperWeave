@@ -1,5 +1,7 @@
-// What an editor left open asks of the server when nothing is happening, and that what another
-// person does still reaches it soon. Needs the services, the sync server and the build worker.
+// What another person does reaches an editor left open, soon. (How little an editor left open
+// asks for is in building.spec.ts, on the page's clock; a hidden tab asking for nothing and
+// catching up when shown is in lib/autobuild.test.ts, lib/shown.test.ts and lib/builds.test.ts.)
+// Needs the services, the sync server and the build worker.
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -41,32 +43,6 @@ async function paperWith(browser: Parameters<typeof person>[0], who: string, rol
   return { owner, reviewer };
 }
 
-test('an editor left open and shown asks the server for little', async ({ browser }) => {
-  test.setTimeout(180_000);
-  const { owner } = await paperWith(browser, 'idle');
-  const page = owner.page;
-  await page.getByRole('link', { name: 'main.tex' }).first().click();
-  await openReview(page);
-  await expect(page.getByRole('region', { name: 'Comments' })).toBeVisible();
-  // Let the first build finish, and the polls settle down after it.
-  await expect(page.locator('.build').getByRole('status')).toHaveText('The PDF is up to date.', {
-    timeout: 90_000,
-  });
-  await page.waitForTimeout(8000);
-  const asked: string[] = [];
-  page.on('request', (r) => {
-    const u = new URL(r.url());
-    if (u.pathname.startsWith('/projects/')) asked.push(`${r.method()} ${u.pathname}`);
-  });
-  await page.waitForTimeout(30_000);
-  const count = (re: RegExp) => asked.filter((a) => re.test(a)).length;
-  // Every five seconds how the builds stand: six. The comments and proposals are not asked for
-  // at all while nothing has changed. (The first version asked for about 27.)
-  expect(count(/\/builds$/), asked.join('\n')).toBeLessThanOrEqual(8);
-  expect(count(/\/(threads|proposals)$/), asked.join('\n')).toBe(0);
-  expect(asked.length, asked.join('\n')).toBeLessThanOrEqual(10);
-});
-
 test('what another person comments reaches an open editor within the poll', async ({ browser }) => {
   test.setTimeout(180_000);
   const { owner, reviewer } = await paperWith(browser, 'noticed', 'reviewer');
@@ -95,35 +71,4 @@ test('what another person comments reaches an open editor within the poll', asyn
   await expect(
     owner.page.getByRole('region', { name: 'Proposed changes' }).getByRole('article'),
   ).toContainText('Proposed: thirty', { timeout: 10_000 });
-});
-
-test('a tab behind others catches up on comments when it is shown again', async ({ browser }) => {
-  test.setTimeout(180_000);
-  const { owner, reviewer } = await paperWith(browser, 'behind', 'reviewer');
-  await owner.page.getByRole('link', { name: 'main.tex' }).first().click();
-  await openReview(owner.page);
-  const mine = owner.page.getByRole('region', { name: 'Comments' });
-  await expect(mine.getByText('No open threads on this file.')).toBeVisible();
-  const show = (hidden: boolean) =>
-    owner.page.evaluate((h) => {
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
-      document.dispatchEvent(new Event('visibilitychange'));
-    }, hidden);
-  await show(true);
-  await reviewer!.page.getByRole('link', { name: 'main.tex' }).first().click();
-  await openReview(reviewer!.page);
-  const theirs = reviewer!.page.getByRole('region', { name: 'Comments' });
-  await selectWord(reviewer!.page, VISUAL, 'forty');
-  await theirs.getByRole('button', { name: 'Comment on the selected text' }).click();
-  await theirs.getByLabel('Comment', { exact: true }).fill('Median or tail?');
-  await theirs.getByRole('button', { name: 'Start thread' }).click();
-  await expect(theirs.getByRole('article', { name: 'Thread on “forty”' })).toBeVisible();
-  // Nobody is looking at the owner's tab: it has not asked, and shows nothing new.
-  await owner.page.waitForTimeout(7000);
-  await expect(mine.getByText('No open threads on this file.')).toBeVisible();
-  await show(false);
-  await expect(mine.getByRole('article', { name: 'Thread on “forty”' })).toContainText(
-    'Median or tail?',
-    { timeout: 3000 },
-  );
 });
