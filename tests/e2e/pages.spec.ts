@@ -53,6 +53,23 @@ function article(pages: number) {
   return parts.join('\n');
 }
 
+/**
+ * The paper of the lines test. `article` at the class's own size (10 pt): the size of the class's
+ * checked-in look, which draws the page until the paper's own look arrives (classlooks.ts), so the
+ * sheets are the same before the first build and after it. (`article`'s [11pt] is drawn at 10 pt,
+ * on two sheets, until then.) Its first paragraph is taller than a column, so a page break falls
+ * inside it whatever the fonts measure; in `article` that was left to where the breaks fell.
+ */
+function linesPaper() {
+  const parts = ['\\documentclass{article}', '\\begin{document}', ''];
+  for (let i = 0; i < 10; i++) {
+    if (i % 4 === 0) parts.push(`\\section{Part ${i / 4 + 1}}`, '');
+    parts.push(i === 0 ? prose(101, 720) : prose(i + 1, 70 + (i % 5) * 9), '');
+  }
+  parts.push('\\end{document}', '');
+  return parts.join('\n');
+}
+
 async function zipOf(name: string, main: string) {
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `${name} ${run}.zip`);
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
@@ -150,7 +167,7 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
   const { page, email } = await person(browser, 'pages-lines');
   await page.goto('/sign-in');
   await signIn(page, email);
-  await openPaper(page, await zipOf('Pages lines', article(3)));
+  await openPaper(page, await zipOf('Pages lines', linesPaper()));
   await expect(page.locator(`${VIEW} .pg-sheet`)).toHaveCount(3);
   await expect(page.locator(`${VIEW}`)).toHaveAttribute('data-pending', 'false');
 
@@ -253,7 +270,7 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
     .getByRole('link', { name: 'Logs', includeHidden: true })
     .getAttribute('href');
   const log = await (await page.request.get(href!)).text();
-  const sourceLines = article(3).split('\n');
+  const sourceLines = linesPaper().split('\n');
   const reported = new Map<number, number>();
   for (const m of log.matchAll(
     /Overfull \\hbox \(([\d.]+)pt too wide\) in paragraph at lines (\d+)--(\d+)/g,
