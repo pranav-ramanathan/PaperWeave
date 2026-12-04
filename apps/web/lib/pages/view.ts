@@ -1094,9 +1094,14 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     },
   });
 
+  const opening = bridge.doc();
   const view: EditorView = new EditorView(host, {
     state: EditorState.create({
-      doc: bridge.doc(),
+      doc: opening,
+      // The caret before the first text, where a person starts. ProseMirror's own start selects
+      // the first block whole when it is an atom (the preamble), and the view toggle carried that
+      // to Source: the preamble selected, never chosen, with the selection's menu over the toolbar.
+      selection: Selection.findFrom(opening.resolve(0), 1, true) ?? undefined,
       plugins: [
         layout,
         guard,
