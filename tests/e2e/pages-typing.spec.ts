@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
 import { clickAfter, person, run, signIn, typingSaved } from './helpers';
+import { tellFrames, traced, watchFrames } from './loaf';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -287,6 +288,7 @@ async function observeKeys(page: Page) {
 }
 
 async function typeTimed(page: Page, n: number) {
+  const from = await page.evaluate(() => performance.now() - 3000);
   await page.evaluate(() => {
     const w = window as unknown as { __keys: number[]; __long: number[] };
     w.__keys.length = 0;
@@ -303,6 +305,7 @@ async function typeTimed(page: Page, n: number) {
     const w = window as unknown as { __keys: number[]; __long: number[] };
     return { keys: [...w.__keys], long: [...w.__long] };
   });
+  await tellFrames(page, `typing-${n}`, from);
   // A key that is not reported took under 16 ms; it is counted as 16.
   const times = [...got.keys, ...Array(Math.max(0, n - got.keys.length)).fill(16)].sort(
     (a, b) => a - b,
@@ -335,6 +338,7 @@ test(
     await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
     const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
     await observeKeys(page);
+    await watchFrames(page);
     const rows: Record<string, Awaited<ReturnType<typeof typeTimed>>> = {};
     for (const [policy, nth] of [
       ['first-fit', 65],
@@ -345,7 +349,7 @@ test(
       const para = page.locator(`${GALLEY} p`).nth(nth);
       await para.scrollIntoViewIfNeeded();
       await para.locator('[data-line]').first().click();
-      const r = await typeTimed(page, 200);
+      const r = await traced(page, `typing-${policy}`, () => typeTimed(page, 200));
       rows[policy] = r;
       console.log(
         `pages, key to painted character (${sheets} pages, ${policy}): ${JSON.stringify(r)}`,

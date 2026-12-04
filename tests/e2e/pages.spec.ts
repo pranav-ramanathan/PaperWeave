@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readZip, writeZip } from '../../packages/server/src/archive';
 import { clickAfter, person, run, showSource, signIn, typingSaved } from './helpers';
+import { tellFrames, traced, watchFrames } from './loaf';
 import { importZip, openOverview } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -485,18 +486,23 @@ test(
     await para.scrollIntoViewIfNeeded();
     await para.locator('[data-line]').first().click();
     await observeKeys(page);
+    await watchFrames(page);
+    const from = await page.evaluate(() => performance.now() - 3000);
     const n = 200;
     const text = 'measured signal improves ';
-    for (let i = 0; i < n; i++) {
-      const k = text[i % text.length];
-      await page.keyboard.press(k === ' ' ? 'Space' : k);
-      await page.waitForTimeout(70);
-    }
-    await page.waitForTimeout(200);
+    await traced(page, 'pages-392', async () => {
+      for (let i = 0; i < n; i++) {
+        const k = text[i % text.length];
+        await page.keyboard.press(k === ' ' ? 'Space' : k);
+        await page.waitForTimeout(70);
+      }
+      await page.waitForTimeout(200);
+    });
     const got = await page.evaluate(() => {
       const w = window as unknown as { __keys: number[]; __long: number[] };
       return { keys: w.__keys, long: w.__long };
     });
+    await tellFrames(page, 'pages-392', from);
     // A key that is not reported took under 16 ms; it is counted as 16.
     const times = [...got.keys, ...Array(Math.max(0, n - got.keys.length)).fill(16)].sort(
       (a, b) => a - b,

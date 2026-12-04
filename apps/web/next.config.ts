@@ -12,6 +12,8 @@ const config: NextConfig = {
   // One copy of Yjs on the server, shared by pages and route handlers.
   serverExternalPackages: ['yjs'],
   agentRules: false,
+  // Measuring only (wip/pages/key-cost-ci): source maps, to name what a CPU profile ran.
+  productionBrowserSourceMaps: process.env.PW_SOURCEMAPS === '1',
   // Sent with every answer. HSTS is for whatever terminates TLS in front of this.
   // Pages get a fuller policy, saying which scripts may run on them: see proxy.ts.
   headers: async () => [
