@@ -92,9 +92,7 @@ const where = (page: Page) =>
     const sel = getSelection();
     const inside = (n: Node | null) => !!n && !!text?.contains(n);
     const block = (n: Node | null) =>
-      (n instanceof Element ? n : n?.parentElement)?.closest(
-        `${galley} > *`,
-      );
+      (n instanceof Element ? n : n?.parentElement)?.closest(`${galley} > *`);
     const head = block(sel?.focusNode ?? null);
     return {
       focused: document.activeElement === text,
@@ -243,6 +241,7 @@ test('Down and Up pass over what prints nothing', async ({ browser }) => {
   // The last paragraph, then Down: past the bibliography style and the end of the document
   // there is no more text, and the caret stays in the paragraph.
   await text.locator('p').last().click();
+  await page.keyboard.press('Control+End');
   await pressSays(page, 'ArrowDown', 'End of paper');
   expect(await where(page)).toMatchObject({ focused: true, selectionInText: true, atom: false });
 });
@@ -260,17 +259,21 @@ test('Mod+Alt+Down and Up say the page, and leave the caret in the upper third',
   await expect.poll(() => where(page)).toMatchObject({ focused: true, selectionInText: true });
 
   const height = page.viewportSize()!.height;
+  const inUpperThird = (y: number) => y > 0 && y < height / 3;
   for (const n of [2, 3]) {
     await pressSays(page, 'Control+Alt+ArrowDown', `Page ${n} of ${pages}`);
     // The line is in the upper third of the window (the bar and the toolbar are above it).
     await expect
-      .poll(() => caretY(page), { message: `page ${n} starts in the upper third of the view` })
-      .toBeLessThan(height / 3);
-    expect(await caretY(page)).toBeGreaterThan(0);
+      .poll(async () => inUpperThird(await caretY(page)), {
+        message: `page ${n} starts in the upper third of the view`,
+      })
+      .toBe(true);
   }
   await pressSays(page, 'Control+Alt+ArrowUp', 'Page 3 of ' + pages);
   await pressSays(page, 'Control+Alt+ArrowUp', `Page 2 of ${pages}`);
   await expect
-    .poll(() => caretY(page), { message: 'page 2 starts in the upper third of the view' })
-    .toBeLessThan(height / 3);
+    .poll(async () => inUpperThird(await caretY(page)), {
+      message: 'page 2 starts in the upper third of the view',
+    })
+    .toBe(true);
 });

@@ -16,6 +16,14 @@
 // - Home and End: the first and last place of the line as shown. End stops before the spaces the
 //   line ends in: behind them is the next line's first place, drawn there.
 // - Mod+Home and Mod+End: the first and last place of the text, as in the visual view.
+// - At either end of the text the four vertical keys stop: the caret goes to the first or last
+//   place of the text, and "Start of paper" or "End of paper" is said (G1-F12). The browser's own
+//   move there took its selection out of the text, into the page's script elements, while the
+//   text kept the focus, and what was typed went nowhere.
+// - Up and Down pass over the blocks that print nothing (the end of the abstract, a label under
+//   a heading, the bibliography style): they take no room, and a stop on one is a stop where
+//   the caret is not drawn. Page jumps say "Page n of m" and bring the caret's line to the upper
+//   third of the view.
 //
 // With Shift each of them extends the selection from its anchor. Each brings the caret into view.
 // And tabbed into, the view puts its caret in the text, so that these keys have one to move.
@@ -27,6 +35,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import type { Line } from './lines';
+import { unprintedOf } from './pageone';
 import { target } from './slices';
 import type { Frame } from './sheets';
 
@@ -102,7 +111,7 @@ function band(scroller: HTMLElement) {
  * `moves`, whether a key is one `down` may take (before which the editor's selection should be
  * the one on the screen: the browser may just have moved it, and told the editor only later).
  */
-export function pagesKeys(L: KeyLayout) {
+export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {}) {
   const f = L.frame;
   // Up, Down, Page Up and Page Down keep to one distance from the column's edge while they follow
   // each other: `at` is where the last of them left the caret.
@@ -157,11 +166,26 @@ export function pagesKeys(L: KeyLayout) {
   };
 
   /** Put the selection's head at `to` (keeping its anchor with Shift), and the caret in view. */
-  const go = (view: EditorView, to: number, shift: boolean) => {
+  const go = (view: EditorView, to: number, shift: boolean, scroll = true) => {
     const { doc, selection } = view.state;
     const sel = TextSelection.create(doc, shift ? selection.anchor : to, to);
-    view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
+    const tr = view.state.tr.setSelection(sel);
+    view.dispatch(scroll ? tr.scrollIntoView() : tr);
     return true;
+  };
+
+  /** Scroll the view so that the caret's line is in the upper third of what it shows. */
+  const lineToUpperThird = (view: EditorView) => {
+    const scroller = scrollerOf(view.dom);
+    const { top, bottom } = band(scroller);
+    const want = top + (bottom - top) / 4;
+    // Sheets far from the view are laid out on an estimate until they are drawn (content-
+    // visibility): after a long scroll the line is not where it was measured. Measure again.
+    for (let i = 0; i < 4; i++) {
+      const by = view.coordsAtPos(view.state.selection.head).top - want;
+      if (Math.abs(by) < 2) break;
+      scroller.scrollTop += by;
+    }
   };
 
   /** The first text row from `r` on in direction `dir`, passing over boxes. */
@@ -170,13 +194,45 @@ export function pagesKeys(L: KeyLayout) {
     return r;
   };
 
-  /** Up and Down: only where the next row is in another slice. */
+  /** The row from `r` on in direction `dir` that is not a block that prints nothing, if any. */
+  const printed = (r: Row | null, dir: 1 | -1) => {
+    let skipped = false;
+    while (r && unprintedOf(L.block(r.b).node)) {
+      skipped = true;
+      r = step(L, r, dir);
+    }
+    return { row: r, skipped };
+  };
+
+  /** The first (`dir` -1) or last place of the text. */
+  const edgeOf = (view: EditorView, dir: 1 | -1) => {
+    const { doc } = view.state;
+    return Selection.findFrom(doc.resolve(dir > 0 ? doc.content.size : 0), -dir, true);
+  };
+
+  /**
+   * The caret has no further to go that way: it goes to the first or last place of the text (a
+   * selected box stays selected), and the page says so. Taken always, so that the browser has no
+   * move of its own to take the selection out of the text.
+   */
+  const stop = (view: EditorView, dir: 1 | -1, shift: boolean) => {
+    const edge = edgeOf(view, dir);
+    goal = null;
+    if (edge && view.state.selection instanceof TextSelection) go(view, edge.head, shift);
+    say(dir > 0 ? 'End of paper' : 'Start of paper');
+    return true;
+  };
+
+  /** Up and Down: where the next row is in another slice, or what prints nothing is passed over. */
   const vertical = (view: EditorView, dir: 1 | -1, shift: boolean) => {
     const here = caretRow(view);
-    let next = step(L, here, dir);
-    if (!next) return false;
+    const after = step(L, here, dir);
+    const { row: next0, skipped } = printed(after, dir);
+    // No text further that way (what is left is a box, or prints nothing): the end of the text.
+    if (!next0 || !textRow(next0, dir)) return stop(view, dir, shift);
+    let next: Row | null = next0;
     const from = L.shown(here.b, here.row);
-    if (from.slice === L.shown(next.b, next.row).slice) return false;
+    if (!skipped && from.slice === L.shown(next.b, next.row).slice) return false;
     const { selection } = view.state;
     const x = caretX(view, here, selection.head);
     if (!L.line(next.b, next.row)) {
@@ -224,9 +280,11 @@ export function pagesKeys(L: KeyLayout) {
     } else {
       // No row further that way: to the edge of the text.
       const edge = Selection.findFrom(doc.resolve(dir > 0 ? doc.content.size : 0), -dir, true);
-      if (!edge || edge.head === selection.head) return false;
+      if (!edge) return false;
+      if (edge.head === selection.head) return stop(view, dir, shift);
       pos = edge.head;
       to = L.rowAt(pos);
+      say(dir > 0 ? 'End of paper' : 'Start of paper');
     }
     scroller.scrollTop += L.shown(to.b, to.row).y - L.shown(here.b, here.row).y;
     return go(view, pos, shift);
@@ -256,7 +314,11 @@ export function pagesKeys(L: KeyLayout) {
       to = edge.head;
     }
     goal = null;
-    return go(view, to, shift);
+    go(view, to, shift, false);
+    lineToUpperThird(view);
+    const at = L.rowAt(to);
+    say(`Page ${target(L.shown(at.b, at.row).slice, f).page + 1} of ${pages}`);
+    return true;
   };
 
   /** Home and End on the line as shown. */
