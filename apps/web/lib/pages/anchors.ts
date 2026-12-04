@@ -14,8 +14,11 @@ import type { Pin } from './settle';
 import { type Frame, PX, q } from './sheets';
 import { target } from './slices';
 
-/** A line of a pinned block as the build set it: its page (1 is the first), left edge, baseline. */
-export type BuiltLine = { page: number; x: number; y: number };
+/**
+ * A line of a pinned block as the build set it: its page (1 is the first), its box's left edge,
+ * baseline and width (TeX's line width: the column's, or less in a list or the abstract).
+ */
+export type BuiltLine = { page: number; x: number; y: number; width: number };
 
 /** PDF points to the view's CSS pixels, at the scale the sheets are drawn at. */
 export const pxOf = (pt: number) => pt * PX;
@@ -54,10 +57,11 @@ export type LaidText = { node: PMNode; lines: readonly unknown[]; pinned: boolea
 
 /** What settling says of a document block, for the paginator (packages/layout/src/settled.ts). */
 export type Settled = {
-  /** Its rows where the build set them (none for a row it did not prove), and how far right its
-   * lines are drawn (`shiftOf`). */
+  /** Its rows where the build set them (none for a row it did not prove), how far right its
+   * lines are drawn (`shiftOf`), and how wide its lines' box is (TeX's, in pixels). */
   at?: (Anchor | null)[];
   shift?: number;
+  width?: number;
   /** It is not as the settled build saw it: edited, or new. */
   changed: boolean;
 };
@@ -95,7 +99,13 @@ export function settledOf(
       for (let i = 0; i < part.lines.length; i++)
         at.push(pin ? anchorOf(pin[i], set.f, set.baseline) : null);
     }
-    return { at, shift: shiftOf(lines(parts[0])![0], set.f, set.inset), changed: false };
+    const first = lines(parts[0])![0];
+    return {
+      at,
+      shift: shiftOf(first, set.f, set.inset),
+      width: pxOf(first.width),
+      changed: false,
+    };
   }
   return { changed: !built };
 }

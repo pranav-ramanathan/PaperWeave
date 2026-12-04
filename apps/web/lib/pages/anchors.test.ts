@@ -19,7 +19,7 @@ test('a line’s row starts its baseline above the PDF’s baseline, from its sl
   const f = ARTICLE;
   const baseline = 14.25;
   // The first line of page 2, 3 pt below the text block's top line.
-  const line = { page: 2, x: 125.75, y: 300 };
+  const line = { page: 2, x: 125.75, y: 300, width: 358.7 };
   const a = anchorOf(line, f, baseline);
   expect(a.slice).toBe(1);
   // Drawn: the row's top on the sheet is the slice's head plus `top`; its baseline is
@@ -34,22 +34,22 @@ test('a line’s row starts its baseline above the PDF’s baseline, from its sl
 
 test('lines on two columns of a page are on two slices', () => {
   const two: Frame = { ...ARTICLE, cols: 2, colW: 240, colGap: 18 };
-  const left = { page: 3, x: two.x / (96 / 72), y: 200 };
-  const right = { page: 3, x: (two.x + 258) / (96 / 72), y: 200 };
+  const left = { page: 3, x: two.x / (96 / 72), y: 200, width: 358.7 };
+  const right = { page: 3, x: (two.x + 258) / (96 / 72), y: 200, width: 358.7 };
   expect(sliceOf(left, two)).toBe(4);
   expect(sliceOf(right, two)).toBe(5);
-  expect(sliceOf({ page: 1, x: 125.75, y: 0 }, ARTICLE)).toBe(0);
+  expect(sliceOf({ page: 1, x: 125.75, y: 0, width: 358.7 }, ARTICLE)).toBe(0);
 });
 
 test('a block’s lines are drawn from the left edge of the build’s line boxes', () => {
   const f = ARTICLE;
   // The galley sets a paragraph at the column's left: the build's left edge, 0.06 pt off it.
-  expect(shiftOf({ page: 1, x: 125.81, y: 0 }, f, 0)).toBe(q(pxOf(125.81) - f.x));
-  expect(Math.abs(shiftOf({ page: 1, x: 125.75, y: 0 }, f, 0))).toBeLessThan(1 / 64);
+  expect(shiftOf({ page: 1, x: 125.81, y: 0, width: 358.7 }, f, 0)).toBe(q(pxOf(125.81) - f.x));
+  expect(Math.abs(shiftOf({ page: 1, x: 125.75, y: 0, width: 358.7 }, f, 0))).toBeLessThan(1 / 64);
   // A list item is set in by its indent; the build's item lines start there too.
   const inset = 36.5;
   const x = (f.x + inset) / pxOf(1);
-  expect(Math.abs(shiftOf({ page: 4, x, y: 0 }, f, inset))).toBeLessThan(1 / 64);
+  expect(Math.abs(shiftOf({ page: 4, x, y: 0, width: 331.43 }, f, inset))).toBeLessThan(1 / 64);
 });
 
 // ------------------------------------------------------------------ Unpinned by an edit
@@ -66,7 +66,11 @@ test('an edit unpins only the block edited; the pages are the build’s up to it
   const pins = new WeakMap<PMNode, Pin>();
   const built = new WeakSet<PMNode>();
   doc.forEach((node, _, i) => {
-    pins.set(node, { build: 'b1', ends: [], lines: [{ page: 1, x: 125.75, y: 160 + 13.5 * i }] });
+    pins.set(node, {
+      build: 'b1',
+      ends: [],
+      lines: [{ page: 1, x: 125.75, y: 160 + 13.5 * i, width: 358.7 }],
+    });
     built.add(node);
   });
   const laidOut = (d: PMNode) => {
@@ -119,7 +123,7 @@ test('a block whose lines are not its pin’s, or that the build did not see, is
   const f = ARTICLE;
   const node = para('Some words.');
   const pins = new WeakMap<PMNode, Pin>([
-    [node, { build: 'b', ends: [], lines: [{ page: 1, x: 125.75, y: 200 }] }],
+    [node, { build: 'b', ends: [], lines: [{ page: 1, x: 125.75, y: 200, width: 358.7 }] }],
   ]);
   const set = { f, text: true, baseline: 14, inset: 0 };
   // Lines held through a composition, not the pin's: not set, and as built.
@@ -160,7 +164,7 @@ test('a list item the build could not prove goes under the item before it; its l
   const item = (text: string) => schema.nodes.list_item!.create(null, schema.text(text));
   const [a, b, c] = [item('First item.'), item('Second item.'), item('Third item.')];
   const list = schema.nodes.list!.create(null, [a, b, c]);
-  const line = (y: number) => ({ page: 1, x: 153.07, y });
+  const line = (y: number) => ({ page: 1, x: 153.07, y, width: 331.43 });
   const pins = new WeakMap<PMNode, Pin>([
     [a, { build: 'b', ends: [], lines: [line(400)] }],
     [c, { build: 'b', ends: [], lines: [line(445)] }],
@@ -172,6 +176,8 @@ test('a list item the build could not prove goes under the item before it; its l
   expect(s.changed).toBe(false);
   expect(s.at!.map((x) => x && x.slice)).toEqual([0, null, 0]);
   expect(s.at![2]!.top - s.at![0]!.top).toBeCloseTo(pxOf(45), 9);
+  // Its lines' box is TeX's: the item's width, in pixels.
+  expect(s.width).toBeCloseTo(pxOf(331.43), 9);
   // Edited since: the list is changed, and not set.
   expect(settledOf(list, parts, { pins, built: new WeakSet() }, set)).toEqual({ changed: true });
   // Its first item not proven: not set (it starts where the page builder says).

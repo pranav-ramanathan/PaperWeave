@@ -576,9 +576,9 @@ describe('where the build set the lines (G1-F1)', () => {
     expect(r.applied).toEqual([{ build: 'b1', pinned: ['Alpha'], unpinned: [] }]);
     // Page 1, the line boxes' left edge and baselines, in PDF points from the top left.
     expect(r.pins.get('Alpha')!.lines).toEqual([
-      { page: 1, x: 72, y: 100 },
-      { page: 1, x: 72, y: 112 },
-      { page: 1, x: 72, y: 124 },
+      { page: 1, x: 72, y: 100, width: 300 },
+      { page: 1, x: 72, y: 112, width: 300 },
+      { page: 1, x: 72, y: 124, width: 300 },
     ]);
     expect(r.builts).toEqual([['Alpha']]);
     r.s.stop();
@@ -596,7 +596,7 @@ describe('where the build set the lines (G1-F1)', () => {
     heardBuilds(heard(build('b2')));
     await r.run();
     expect(r.applied.at(-1)).toEqual({ build: 'b2', pinned: ['Next'], unpinned: [] });
-    expect(r.pins.get('Next')!.lines).toEqual([{ page: 1, x: 72, y: 160 }]);
+    expect(r.pins.get('Next')!.lines).toEqual([{ page: 1, x: 72, y: 160, width: 300 }]);
     // And the same map once more changes nothing.
     r.answer('b3', 200, lower);
     heardBuilds(heard(build('b3')));

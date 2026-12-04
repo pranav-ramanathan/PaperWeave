@@ -68,7 +68,7 @@ import {
   POLICY_NAMES,
   setBreakPolicy,
 } from './policy';
-import { type Settled, settledOf } from './anchors';
+import { pxOf, type Settled, settledOf } from './anchors';
 import { type Pin, pinnedLines, sameEnds } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
@@ -388,7 +388,9 @@ function partOf(
   // On TeX's lines, where a build pinned the block (settle.ts); marked if that moved a line end.
   let pinned = false;
   if (!lines && pin) {
-    lines = pinnedLines(para, pin.ends, set, ctx.measure);
+    // Justified to TeX's line width where the pin says it (a list's, the abstract's).
+    const tex = pin.lines?.[0]?.width;
+    lines = pinnedLines(para, pin.ends, tex ? { ...set, width: pxOf(tex) } : set, ctx.measure);
     pinned = !!lines;
     if (lines && had && !sameEnds(had.lines, lines)) ctx.moved.add(node);
   }
@@ -581,7 +583,7 @@ function lay(
   let stale = -1;
   blocks.forEach((laid, b) => {
     const p = placement.blocks[b];
-    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}`;
+    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}`;
     const lines = laid.parts.map((part) => part.lines);
     const was = made.has(laid.node) ? undefined : before?.made.get(laid.node);
     if (was && was.lines.length === lines.length && was.lines.every((l, i) => l === lines[i])) {
@@ -619,8 +621,10 @@ function decorate(
     p.pad < 0
       ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
       : `height:${p.height}px;padding-top:${p.pad}px`;
-  const { shift } = laid.settled;
+  // A paragraph's box is TeX's line box too: as wide as its lines (the abstract's is narrower).
+  const { shift, width } = laid.settled;
   const left = p.shown && shift ? `;left:${target(p.slice, f).x + shift}px` : '';
+  const wide = p.shown && width && laid.node.type.name === 'paragraph' ? `;width:${width}px` : '';
   // Every line of it ends in a jump (slices.ts): a line wider on the page than TeX's (a citation
   // drawn as its source) runs on past the column rather than wrap onto the next line's row
   // (`pg-set`, pages-view.css).
@@ -628,7 +632,7 @@ function decorate(
   const out = [
     Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
       class: `pg-b s${p.slice}${split ? ' pg-x' : ''}${laid.flush ? ' pg-ni' : ''}${moved ? ' pg-settled' : ''}${whole ? ' pg-set' : ''}`,
-      style: where + left,
+      style: where + left + wide,
       // On TeX's lines from a build (settle.ts).
       ...(pinned ? { 'data-pinned': '' } : {}),
     }),
