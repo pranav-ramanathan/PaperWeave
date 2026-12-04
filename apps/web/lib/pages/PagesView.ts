@@ -3,7 +3,8 @@
 // view of lib/pages/view.ts, made once the file's text and the paper's faces are there.
 import { createElement, useEffect, useRef, useState } from 'react';
 import { pageNonce } from '../nonce';
-import { hardFeed } from './hardfeed';
+import { type HardFeed, hardFeed } from './hardfeed';
+import { MINI_CLASS } from './mini-editor';
 import { classFile, classLook } from './classlooks';
 import { frameFromLook, type Frame } from './sheets';
 import {
@@ -134,25 +135,54 @@ export function PagesView({
     return () => stop.abort();
   }, [projectId, source]);
 
+  // The builds of the paper, for the pictures of the blocks Pages cannot draw (P31): one feed for
+  // as long as the paper is shown. A view drawn again (in a new look) starts from the pictures the
+  // last one had; with a feed of its own it started from none, and showed every block's source
+  // until its first answer came.
+  const [feed, setFeed] = useState<HardFeed | undefined>(undefined);
+  useEffect(() => {
+    if (!projectId) return;
+    const made = hardFeed({ url: `/projects/${projectId}/builds` });
+    setFeed(made);
+    return () => {
+      made.stop();
+      setFeed(undefined);
+    };
+  }, [projectId]);
+
+  // The look the view is drawn in. A new one is drawn by taking the view down and making it again,
+  // and that would take an open field (a formula's or a hard block's LaTeX) down with it, and what
+  // was typed in it: a look that arrives while one is open waits until it is closed.
+  const [shown, setShown] = useState(learned);
+  useEffect(() => {
+    if (learned === shown) return;
+    const host = frame.current;
+    const open = () => !!host?.querySelector(`.${MINI_CLASS}`);
+    if (!host || !open()) return setShown(learned);
+    const watch = new MutationObserver(() => {
+      if (!open()) setShown(learned);
+    });
+    watch.observe(host, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, [learned, shown]);
+
   useEffect(() => {
     const host = frame.current;
-    if (!source || !host || learned === undefined) return;
+    if (!source || !host || shown === undefined) return;
     let gone = false;
     const root = document.createElement('div');
     host.append(root);
-    // The builds of the paper, for the pictures of the blocks Pages cannot draw (P31).
-    const feed = projectId ? hardFeed({ url: `/projects/${projectId}/builds` }) : undefined;
     const note = document.createElement('p');
     note.className = 'pages-note';
     note.setAttribute('role', 'status');
-    note.hidden = !learned?.note;
-    note.textContent = learned?.note ?? '';
+    note.hidden = !shown?.note;
+    note.textContent = shown?.note ?? '';
     host.prepend(note);
     void facesReady().then(() => {
       if (gone) return;
       mounted.current = mountPages(root, source, {
-        frame: learned?.frame,
-        styles: learned?.styles,
+        frame: shown?.frame,
+        styles: shown?.styles,
         label: now.current.label,
         editable: now.current.editable,
         nonce: pageNonce(),
@@ -183,7 +213,6 @@ export function PagesView({
     });
     return () => {
       gone = true;
-      feed?.stop();
       if (handle?.current) handle.current.read = () => null;
       const m = mounted.current;
       if (m) kept.current = { source, ...m.place(), focus: m.view.hasFocus() };
@@ -192,7 +221,7 @@ export function PagesView({
       root.remove();
       note.remove();
     };
-  }, [source, learned]);
+  }, [source, shown, feed]);
 
   useEffect(() => mounted.current?.setEditable(editable), [editable]);
 

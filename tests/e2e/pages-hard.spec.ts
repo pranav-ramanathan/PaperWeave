@@ -213,3 +213,52 @@ test('TikZ, an algorithm and an unknown environment: picture, Enter opens, edit,
   expect(await wrong(page)).toEqual([]);
   expect(await fileText(page)).toContain('circle (0.5)');
 });
+
+test('the paper’s look arriving while a block is open waits until it is closed', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const { page, email } = await person(browser, 'pages-hard-look');
+  // The look is held back ("still being made") until the block is open.
+  const LOOK = /\/projects\/[^/]+\/builds\/[^/]+\/look$/;
+  let hold = true;
+  await page.route(LOOK, (route) =>
+    hold ? route.fulfill({ status: 202, json: { state: 'pending' } }) : route.fallback(),
+  );
+  await open(page, email);
+  await built(page);
+  // Asked afresh from here: the view asks for the look every few seconds while it is being made.
+  await page.reload();
+  await expect(page.locator(GALLEY)).toContainText('Closing words', { timeout: 30_000 });
+  await expect
+    .poll(async () => (await shown(page)).map((s) => s.state), { timeout: 60_000 })
+    .toEqual(['fresh', 'fresh', 'fresh']);
+  // The view as drawn now: a new look draws it again, as a new root.
+  const ROOT = `${VIEW} .pg-root`;
+  await page.locator(ROOT).evaluate((r) => r.setAttribute('data-was', ''));
+  const same = () => page.locator(`${ROOT}[data-was]`).count();
+
+  await clickAfter(page, GALLEY, 'Opening words');
+  await page.locator(HARD).first().locator('canvas').first().click();
+  await page.keyboard.press('Enter');
+  const tikz = field(page, 'tikzpicture');
+  await expect(tikz).toBeFocused();
+  const next = TIKZ.replace('0.3', '0.5');
+  await tikz.fill(next);
+
+  // The look arrives while the block is open: the view is not drawn again under it.
+  hold = false;
+  await page.waitForResponse((r) => LOOK.test(r.url()) && r.status() === 200, { timeout: 30_000 });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 500))));
+  await expect(tikz).toBeFocused();
+  await expect(tikz).toHaveValue(next);
+  expect(await same()).toBe(1);
+
+  // Left: the edit is written, and then the page is drawn in the paper's own look.
+  await page.keyboard.press('Escape');
+  await expect(tikz).toHaveCount(0);
+  await expect.poll(() => fileText(page)).toContain('circle (0.5)');
+  await expect.poll(same).toBe(0);
+  await expect(page.locator(ROOT)).toHaveCount(1);
+  expect((await shown(page))[0]!.state).not.toBe('source');
+});
