@@ -4,11 +4,16 @@
 // one opens its command. Each build that has a PDF is asked what it printed (printedfeed.ts); when
 // that is in, every citation and reference is drawn again, and the text blocks that hold one are
 // broken again with their new widths.
+//
+// G1: the same for any other inline command (nodes/rawcmd.ts), which is a `raw_inline` atom: a
+// paper's own macro, `\lstinline`. The page owns that type's drawing and width (features/pageone.ts),
+// so this draws and sizes only the commands, through the shared node view and width of the type.
 import { bibliography, onBibliography } from '../../bibliography';
 import { numbers, onNumbers } from '../../numbers';
 import type { PagesFeature } from '../feature';
 import { createAtoms } from '../nodes/command';
 import { citeKind } from '../nodes/cite';
+import { commandKind, isCommandNode } from '../nodes/rawcmd';
 import { refKind } from '../nodes/ref';
 import { printedFeed } from '../printedfeed';
 import { textBlocks } from './settle';
@@ -35,7 +40,11 @@ export const cites: PagesFeature = {
           env.relayout('rebreak');
         },
       },
-      [citeKind(printed, bibliography), refKind(printed, numbers)],
+      [
+        citeKind(printed, bibliography),
+        refKind(printed, numbers),
+        commandKind(() => feed?.runs() ?? new Map()),
+      ],
     );
 
     /** What an atom shows has changed: draw them again, and break the blocks that hold them. */
@@ -51,7 +60,7 @@ export const cites: PagesFeature = {
         const { doc } = view.state;
         let any = false;
         doc.descendants((node, pos) => {
-          if (node.type.name !== 'cite' && node.type.name !== 'ref') return;
+          if (node.type.name !== 'cite' && node.type.name !== 'ref' && !isCommandNode(node)) return;
           env.forget(doc.resolve(pos).parent);
           any = true;
         });
@@ -63,7 +72,8 @@ export const cites: PagesFeature = {
     return {
       plugins: [atoms.plugin],
       nodeViews: atoms.nodeViews,
-      layout: { inlineWidth: atoms.widths },
+      sharedNodeViews: atoms.sharedNodeViews,
+      layout: { inlineWidth: atoms.widths, sharedInlineWidth: atoms.sharedWidths },
       // Once the editor has the file's text: the builds are asked what they printed.
       start(view) {
         feed = printedFeed({
