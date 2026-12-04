@@ -831,9 +831,9 @@ export type Mounted = {
   place(): { anchor: number; head: number };
   /**
    * Select between two places in the file's text, and bring them into view (P23); with `focus`
-   * (the default) the view takes the keyboard too.
+   * (the default) the view takes the keyboard too. With `scroll` false the view is not moved.
    */
-  select(anchor: number, head: number, focus?: boolean): void;
+  select(anchor: number, head: number, focus?: boolean, scroll?: boolean): void;
   destroy(): void;
 };
 
@@ -1268,13 +1268,14 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       const anchor = selection.empty ? head : toSrc(bridge.model, doc, selection.anchor, -1);
       return { anchor, head };
     },
-    select(anchor, head, focus = true) {
+    select(anchor, head, focus = true, scroll = true) {
       const { doc } = view.state;
       const at = (off: number) => Selection.near(doc.resolve(fromSrc(bridge.model, doc, off)));
       const [a, h] = [at(anchor), at(head)];
       const sel = a.eq(h) ? a : TextSelection.between(a.$anchor, h.$head);
       if (focus) view.focus();
-      view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
+      const tr = view.state.tr.setSelection(sel);
+      view.dispatch(scroll ? tr.scrollIntoView() : tr);
     },
     destroy() {
       undo.removeTrackedOrigin(bridge);
