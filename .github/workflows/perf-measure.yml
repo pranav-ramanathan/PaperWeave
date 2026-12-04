@@ -26,7 +26,8 @@ jobs:
       - if: matrix.what == 'rows'
         run: |
           pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts || true
-          pnpm e2e --project=e2e tests/e2e/perfprobe.spec.ts -g noprof --repeat-each=3
+          pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts -g "Pages view" || true
+          pnpm e2e --project=e2e tests/e2e/perfprobe.spec.ts -g noprof --repeat-each=4
         env:
           PAGES: 1
       - if: matrix.what == 'probe'
