@@ -1,1 +1,20 @@
 /* Source mode in the Overleaf arrangement (P23b writes here). */
+
+/* Syntax colours of lib/cm-latex-highlight.ts, from the look's tokens. On the sheet (#fff light,
+   #1a1f1c dark) each passes 4.5: command (--primary) 7.3 / 7.1, heading (--primary, bold), env
+   (--model) 6.3 / 8.5, key (--ok) 6.0 / 9.3, math (--comment) 6.8 / 9.4, brace and option and
+   comment (--muted-foreground) 6.5 / 7.2. */
+.cm-editor .pw-src-heading {
+  color: var(--primary);
+  font-weight: 700;
+}
+.cm-editor .pw-src-env {
+  color: var(--model);
+}
+.cm-editor .pw-src-key {
+  color: var(--ok);
+}
+.cm-editor .pw-src-brace,
+.cm-editor .pw-src-option {
+  color: var(--muted-foreground);
+}
