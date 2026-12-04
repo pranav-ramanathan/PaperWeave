@@ -513,3 +513,4 @@ test('key to painted character, typing mid-paper: within the budget', async ({ b
   expect(r.p95Ms).toBeLessThanOrEqual(50);
   expect(r.longTaskMaxMs).toBeLessThanOrEqual(50);
 });
+// probe: CI timing
