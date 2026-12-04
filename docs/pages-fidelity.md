@@ -26,27 +26,27 @@ citation, a reference, a macro) that the PDF prints as its result.
 
 | Fixture                  | Policy    | Phase   | Exact blocks (of map) | Pinned | Paragraphs equal | Lines equal   | Lines on their page | Sheets / PDF pages | dy median / max (pt) | dx max (pt) | Pinned pages within 0.5 pt | Pinned blocks wrapped | Lines showing LaTeX |
 | ------------------------ | --------- | ------- | --------------------- | ------ | ---------------- | ------------- | ------------------- | ------------------ | -------------------- | ----------- | -------------------------- | --------------------- | ------------------- |
-| article-basic            | tex       | live    | 11 of 11 (found 11)   | 0      | 55% (6/11)       | 44% (8/18)    | 83% (15/18)         | 2 / 2              | – / –                | –           | none pinned                | 0                     | 7                   |
-| article-basic            | tex       | settled | 11 of 11 (found 11)   | 11     | 73% (8/11)       | 72% (13/18)   | 83% (15/18)         | 2 / 2              | 92.53 / 209.53       | 27.28       | 0% (0/2)                   | 3                     | 6                   |
-| article-basic            | first-fit | live    | 11 of 11 (found 11)   | 0      | 55% (6/11)       | 44% (8/18)    | 78% (14/18)         | 2 / 2              | – / –                | –           | none pinned                | 0                     | 6                   |
-| article-basic            | first-fit | settled | 11 of 11 (found 11)   | 11     | 73% (8/11)       | 72% (13/18)   | 83% (15/18)         | 2 / 2              | 92.53 / 209.53       | 27.28       | 0% (0/2)                   | 3                     | 6                   |
+| article-basic            | tex       | live    | 11 of 11 (found 11)   | 0      | 55% (6/11)       | 44% (8/18)    | 72% (13/18)         | 3 / 2              | – / –                | –           | none pinned                | 0                     | 7                   |
+| article-basic            | tex       | settled | 11 of 11 (found 11)   | 11     | 73% (8/11)       | 72% (13/18)   | 72% (13/18)         | 2 / 2              | 146.72 / 186.78      | 27.28       | 0% (0/2)                   | 3                     | 6                   |
+| article-basic            | first-fit | live    | 11 of 11 (found 11)   | 0      | 55% (6/11)       | 44% (8/18)    | 72% (13/18)         | 3 / 2              | – / –                | –           | none pinned                | 0                     | 6                   |
+| article-basic            | first-fit | settled | 11 of 11 (found 11)   | 11     | 73% (8/11)       | 72% (13/18)   | 72% (13/18)         | 2 / 2              | 146.72 / 186.78      | 27.28       | 0% (0/2)                   | 3                     | 6                   |
 | article-long (generated) | tex       | live    | 35 of 36 (found 35)   | 0      | 51% (18/35)      | 77% (291/378) | 89% (338/378)       | 11 / 11            | – / –                | –           | none pinned                | 0                     | 0                   |
 | article-long (generated) | tex       | settled | 35 of 36 (found 35)   | 35     | 80% (28/35)      | 98% (371/378) | 90% (342/378)       | 11 / 11            | 55.35 / 82.47        | 3.75        | 0% (0/11)                  | 7                     | 0                   |
 | article-long (generated) | first-fit | live    | 35 of 36 (found 35)   | 0      | 0% (0/35)        | 3% (11/378)   | 63% (239/378)       | 11 / 11            | – / –                | –           | none pinned                | 0                     | 0                   |
 | article-long (generated) | first-fit | settled | 35 of 36 (found 35)   | 35     | 80% (28/35)      | 98% (371/378) | 90% (342/378)       | 11 / 11            | 55.35 / 82.47        | 3.75        | 0% (0/11)                  | 7                     | 0                   |
 | real-tikz                | tex       | live    | 4 of 4 (found 4)      | 0      | 0% (0/4)         | 0% (0/6)      | 100% (6/6)          | 2 / 2              | – / –                | –           | none pinned                | 0                     | 5                   |
-| real-tikz                | tex       | settled | 4 of 4 (found 4)      | 4      | 25% (1/4)        | 33% (2/6)     | 100% (6/6)          | 2 / 2              | 164.82 / 165.19      | 0.00        | 0% (0/2)                   | 2                     | 5                   |
+| real-tikz                | tex       | settled | 4 of 4 (found 4)      | 4      | 25% (1/4)        | 33% (2/6)     | 100% (6/6)          | 2 / 2              | 200.68 / 201.05      | 0.00        | 0% (0/2)                   | 2                     | 5                   |
 | real-tikz                | first-fit | live    | 4 of 4 (found 4)      | 0      | 0% (0/4)         | 0% (0/6)      | 100% (6/6)          | 2 / 2              | – / –                | –           | none pinned                | 0                     | 5                   |
-| real-tikz                | first-fit | settled | 4 of 4 (found 4)      | 4      | 25% (1/4)        | 33% (2/6)     | 100% (6/6)          | 2 / 2              | 164.82 / 165.19      | 0.00        | 0% (0/2)                   | 2                     | 5                   |
+| real-tikz                | first-fit | settled | 4 of 4 (found 4)      | 4      | 25% (1/4)        | 33% (2/6)     | 100% (6/6)          | 2 / 2              | 200.68 / 201.05      | 0.00        | 0% (0/2)                   | 2                     | 5                   |
 
 ### Pinned pages, settled
 
 | Fixture                  | Policy    | Page | Every line equal and on its page | Worst error (pt) |
 | ------------------------ | --------- | ---- | -------------------------------- | ---------------- |
-| article-basic            | tex       | 1    | no                               | 109.77           |
-| article-basic            | tex       | 2    | yes                              | 209.53           |
-| article-basic            | first-fit | 1    | no                               | 109.77           |
-| article-basic            | first-fit | 2    | yes                              | 209.53           |
+| article-basic            | tex       | 1    | no                               | 163.96           |
+| article-basic            | tex       | 2    | yes                              | 186.78           |
+| article-basic            | first-fit | 1    | no                               | 163.96           |
+| article-basic            | first-fit | 2    | yes                              | 186.78           |
 | article-long (generated) | tex       | 1    | no                               | 48.45            |
 | article-long (generated) | tex       | 2    | no                               | 68.92            |
 | article-long (generated) | tex       | 3    | no                               | 68.86            |
@@ -69,9 +69,9 @@ citation, a reference, a macro) that the PDF prints as its result.
 | article-long (generated) | first-fit | 9    | no                               | 81.75            |
 | article-long (generated) | first-fit | 10   | no                               | 82.47            |
 | article-long (generated) | first-fit | 11   | yes                              | 62.16            |
-| real-tikz                | tex       | 1    | no                               | 165.19           |
+| real-tikz                | tex       | 1    | no                               | 201.05           |
 | real-tikz                | tex       | 2    | no                               | –                |
-| real-tikz                | first-fit | 1    | no                               | 165.19           |
+| real-tikz                | first-fit | 1    | no                               | 201.05           |
 | real-tikz                | first-fit | 2    | no                               | –                |
 
 ## Fonts the page was drawn in
@@ -99,11 +99,11 @@ citation, a reference, a macro) that the PDF prints as its result.
 ## Where it falls short
 
 - article-basic, tex: 6 of 11 paragraphs typed in equal TeX's (budget 85%).
-- article-basic, tex: 2 of 2 pinned pages are not within 0.5 pt (worst line 209.5 pt off); on 1 of them a pinned line is not drawn as TeX's or not on its page. Pinning sets TeX's line ends; where a line stands on the page is still the paginator's (the look's baseline skip and heading spaces), not TeX's baselines from the line map.
+- article-basic, tex: 2 of 2 pinned pages are not within 0.5 pt (worst line 186.8 pt off); on 1 of them a pinned line is not drawn as TeX's or not on its page. Pinning sets TeX's line ends; where a line stands on the page is still the paginator's (the look's baseline skip and heading spaces), not TeX's baselines from the line map.
 - article-basic, tex: 3 of 11 pinned blocks are drawn on more rows than TeX's lines: a line set on TeX's ends is wider on the page than the column, and wraps.
 - article-basic, tex: 6 drawn lines show LaTeX source (citations, references, macros) where the PDF prints the result.
 - article-basic, first-fit: 6 of 11 paragraphs typed in equal TeX's (budget 85%).
-- article-basic, first-fit: 2 of 2 pinned pages are not within 0.5 pt (worst line 209.5 pt off); on 1 of them a pinned line is not drawn as TeX's or not on its page. Pinning sets TeX's line ends; where a line stands on the page is still the paginator's (the look's baseline skip and heading spaces), not TeX's baselines from the line map.
+- article-basic, first-fit: 2 of 2 pinned pages are not within 0.5 pt (worst line 186.8 pt off); on 1 of them a pinned line is not drawn as TeX's or not on its page. Pinning sets TeX's line ends; where a line stands on the page is still the paginator's (the look's baseline skip and heading spaces), not TeX's baselines from the line map.
 - article-basic, first-fit: 3 of 11 pinned blocks are drawn on more rows than TeX's lines: a line set on TeX's ends is wider on the page than the column, and wraps.
 - article-basic, first-fit: 6 drawn lines show LaTeX source (citations, references, macros) where the PDF prints the result.
 - article-long (generated), tex: 18 of 35 paragraphs typed in equal TeX's (budget 85%).
@@ -113,11 +113,11 @@ citation, a reference, a macro) that the PDF prints as its result.
 - article-long (generated), first-fit: 11 of 11 pinned pages are not within 0.5 pt (worst line 82.5 pt off); on 10 of them a pinned line is not drawn as TeX's or not on its page. Pinning sets TeX's line ends; where a line stands on the page is still the paginator's (the look's baseline skip and heading spaces), not TeX's baselines from the line map.
 - article-long (generated), first-fit: 7 of 35 pinned blocks are drawn on more rows than TeX's lines: a line set on TeX's ends is wider on the page than the column, and wraps.
 - real-tikz, tex: 0 of 4 paragraphs typed in equal TeX's (budget 85%).
-- real-tikz, tex: 2 of 2 pinned pages are not within 0.5 pt (worst line 165.2 pt off); on 2 of them a pinned line is not drawn as TeX's or not on its page. Pinning sets TeX's line ends; where a line stands on the page is still the paginator's (the look's baseline skip and heading spaces), not TeX's baselines from the line map.
+- real-tikz, tex: 2 of 2 pinned pages are not within 0.5 pt (worst line 201.1 pt off); on 2 of them a pinned line is not drawn as TeX's or not on its page. Pinning sets TeX's line ends; where a line stands on the page is still the paginator's (the look's baseline skip and heading spaces), not TeX's baselines from the line map.
 - real-tikz, tex: 2 of 4 pinned blocks are drawn on more rows than TeX's lines: a line set on TeX's ends is wider on the page than the column, and wraps.
 - real-tikz, tex: 5 drawn lines show LaTeX source (citations, references, macros) where the PDF prints the result.
 - real-tikz, first-fit: 0 of 4 paragraphs typed in equal TeX's (budget 85%).
-- real-tikz, first-fit: 2 of 2 pinned pages are not within 0.5 pt (worst line 165.2 pt off); on 2 of them a pinned line is not drawn as TeX's or not on its page. Pinning sets TeX's line ends; where a line stands on the page is still the paginator's (the look's baseline skip and heading spaces), not TeX's baselines from the line map.
+- real-tikz, first-fit: 2 of 2 pinned pages are not within 0.5 pt (worst line 201.1 pt off); on 2 of them a pinned line is not drawn as TeX's or not on its page. Pinning sets TeX's line ends; where a line stands on the page is still the paginator's (the look's baseline skip and heading spaces), not TeX's baselines from the line map.
 - real-tikz, first-fit: 2 of 4 pinned blocks are drawn on more rows than TeX's lines: a line set on TeX's ends is wider on the page than the column, and wraps.
 - real-tikz, first-fit: 5 drawn lines show LaTeX source (citations, references, macros) where the PDF prints the result.
 - article-long (generated), tex: the page count was right before 5 of 8 builds (budget 90%).
