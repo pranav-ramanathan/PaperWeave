@@ -4,7 +4,7 @@
 import { createElement, useEffect, useRef, useState } from 'react';
 import { pageNonce } from '../nonce';
 import { hardFeed } from './hardfeed';
-import { classFile, classLook } from './classlooks';
+import { type ClassFile, classLook, watchClass } from './classlooks';
 import { frameFromLook, type Frame } from './sheets';
 import {
   approximateNote,
@@ -111,9 +111,9 @@ export function PagesView({
   const now = useRef({ editable, label });
   now.current = { editable, label };
 
-  // undefined until the first answer; null for none. A look still being made is asked again, and
-  // the page is drawn again in it when it comes.
-  const [learned, setLearned] = useState<Learned | null | undefined>(projectId ? undefined : null);
+  // The paper's own look (the build's): undefined until the first answer, null for none. A look
+  // still being made is asked again, and the page is drawn again in it when it comes.
+  const [own, setOwn] = useState<Learned | null | undefined>(projectId ? undefined : null);
   useEffect(() => {
     if (!projectId) return;
     const stop = new AbortController();
@@ -121,18 +121,37 @@ export function PagesView({
       for (let tries = 0; tries < 20 && !stop.signal.aborted; tries++) {
         const got = await learn(projectId, stop.signal);
         if (stop.signal.aborted) return;
-        if (got.learned || !got.pending) return setLearned(got.learned);
-        if (tries === 0) {
-          // No look of its own yet: the class's checked-in one, if there is one.
-          const checked = await classLook(classFile(source?.ytext.toString() ?? ''));
-          if (stop.signal.aborted) return;
-          setLearned(checked ? from(checked) : null);
-        }
+        if (got.learned || !got.pending) return setOwn(got.learned);
         await pause(3000);
       }
     })();
     return () => stop.abort();
-  }, [projectId, source]);
+  }, [projectId]);
+
+  // The class's checked-in look, for the page until the paper has a look of its own. The class
+  // is read from the text, and the text arrives after the source is made (the file is shut until
+  // it has arrived): so it is read again as the text changes, until there is a text to read.
+  const [file, setFile] = useState<ClassFile | null | undefined>(undefined);
+  useEffect(() => {
+    if (!source) return setFile(undefined);
+    // An empty file that has arrived (it is open to writing) is empty: no class, for now.
+    return watchClass(source.ytext, setFile, editable ? null : undefined);
+  }, [source, editable]);
+  const [checked, setChecked] = useState<Learned | null | undefined>(undefined);
+  useEffect(() => {
+    if (file === undefined) return setChecked(undefined);
+    let gone = false;
+    void classLook(file).then((look) => {
+      if (!gone) setChecked(look ? from(look) : null);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [file]);
+
+  // The look the page is drawn in: the paper's own when it has one, else the class's. Undefined,
+  // and the page not yet drawn, while neither is known.
+  const learned = own ?? checked;
 
   useEffect(() => {
     const host = frame.current;
