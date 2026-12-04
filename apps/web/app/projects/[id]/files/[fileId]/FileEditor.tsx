@@ -79,7 +79,12 @@ import {
   applyWords,
   whyGone,
 } from '../../../../../lib/restored';
-import { type PagesHandle, PagesView, type PagesSource } from '../../../../../lib/pages';
+import {
+  type PagesHandle,
+  type PagesPlace,
+  PagesView,
+  type PagesSource,
+} from '../../../../../lib/pages';
 import { PagesPdfButton } from '../../../../../components/pages-pdf';
 import { setTyping } from '../../../../../lib/typing';
 import { createVisual, type Visual, VISUAL_SHORTCUTS } from '../../../../../lib/visual';
@@ -494,7 +499,12 @@ export default function FileEditor(props: {
   /** What Pages edits (the shared text and the person's history), once the editors exist. */
   const [pagesSource, setPagesSource] = useState<PagesSource | null>(null);
   /** Where the caret is in Pages, and where to put it when Pages is drawn again (the toggle). */
-  const pagesHandle = useRef<PagesHandle>({ start: null, read: () => null });
+  const pagesHandle = useRef<PagesHandle>({
+    start: null,
+    read: () => null,
+    held: () => null,
+    land: () => {},
+  });
   /** The file is shut, as the editors are while it has not arrived. */
   const [locked, setLockedState] = useState(true);
   useEffect(() => {
@@ -568,24 +578,91 @@ export default function FileEditor(props: {
   } | null>(null);
   /** Start inserting something where the caret is. The place is fixed now, not when it is done. */
   const inSource = () => modeNow.current === 'source' || !live.current?.visual;
+  const inPages = () => pagesOn && modeNow.current === 'visual';
+  /**
+   * In Pages the tools act through the visual editor, made and hidden as the bridge to the text
+   * (G1-F6). Its own caret is not the person's: it stood where the file's text arrived (the
+   * start of the abstract), and every insert went there. So it is first put where Pages' caret
+   * is, or was when the keyboard left the text for the toolbar. False, and why said, where there
+   * is no such place: none chosen yet, or the text it stood by deleted since (not guessed at).
+   */
+  const aim = (): boolean => {
+    if (!inPages()) return true;
+    const held = pagesHandle.current.held();
+    const visual = live.current?.visual;
+    if (held === 'gone') {
+      setNote(
+        'The text where the caret was has changed since. Nothing was changed: put the caret where it should go, then try again.',
+      );
+      return false;
+    }
+    if (!held || !visual) {
+      setNote('Put the caret in the text where it should go, then try again.');
+      return false;
+    }
+    visual.aim(held.anchor, held.head);
+    return true;
+  };
+  // The editors are made once; what they call must be what this render means.
+  const aimNow = useRef(aim);
+  aimNow.current = aim;
+  /** In Pages, where the caret goes once what a window inserts is in: just after it. */
+  const landing = useRef<PagesPlace | null>(null);
+  /**
+   * In Pages, an insert's `apply`, which once it is in also says so and leaves the caret for
+   * Pages just after it (the visual editor's caret is put there by the insert). One the server
+   * turned away, because the text there changed meanwhile, is said too: nothing was inserted.
+   */
+  const landed = <A extends unknown[], R>(name: string, apply: (...a: A) => Promise<R>) =>
+    !inPages()
+      ? apply
+      : async (...a: A) => {
+          const result = await apply(...a);
+          const visual = live.current?.visual;
+          if (result === 'conflict')
+            setNote(
+              `The text there changed before the ${name.toLowerCase()} went in. Nothing was inserted: try again.`,
+            );
+          else if ((result === 'applied' || result === 'duplicate') && visual) {
+            const { from, to } = visual.editor.state.selection;
+            landing.current = { anchor: visual.toSource(from, -1), head: visual.toSource(to, -1) };
+            setNote(`${name} inserted.`);
+          }
+          return result;
+        };
+  /** The keyboard back to the text, after a window or a tool: in Pages, just after what went in. */
+  const backToText = () => {
+    if (!inPages()) return live.current?.visual?.focus();
+    const at = landing.current;
+    landing.current = null;
+    pagesHandle.current.land(at);
+  };
   /** In the source view, the LaTeX goes in as it is, where the selection was when asked. */
   const sourceApply = (): FormulaRequest['apply'] | null => {
     const put = source.current?.fix();
     return put ? async (latex) => (put(latex) ? 'applied' : 'conflict') : null;
   };
   const insertHere = (
+    name: string,
     then: (apply: FormulaRequest['apply']) => void,
     block = false,
     formula = false,
   ) => {
+    if (!aim()) return;
     const apply = inSource() ? sourceApply() : live.current?.visual?.insertion({ block, formula });
-    if (apply) then(apply);
+    if (apply) then(landed(name, apply));
     else setNote('Put the caret in the text where it should go, then try again.');
   };
   /** Bold or emphasis: in the source view, the command round what is selected. */
   const wrap = (command: string) => {
-    if (!inSource())
-      return command === 'textbf' ? live.current?.visual?.bold() : live.current?.visual?.emph();
+    if (!inSource()) {
+      if (!aim()) return;
+      if (command === 'textbf') live.current?.visual?.bold();
+      else live.current?.visual?.emph();
+      // In Pages, the keyboard goes back to the text, on what was selected.
+      if (inPages()) backToText();
+      return;
+    }
     const words = source.current?.selected() ?? '';
     const put = source.current?.fix();
     const latex = `\\${command}{${words}}`;
@@ -593,9 +670,9 @@ export default function FileEditor(props: {
     if (put?.(latex, words ? latex.length : latex.length - 1)) source.current?.focus();
   };
   const askEquation = () =>
-    insertHere((apply) => setFormula({ src: '', place: 'inline', apply }), false, true);
-  const askReference = () => insertHere((apply) => setPicker({ apply }));
-  const askCitation = () => insertHere((apply) => setCiting({ apply }));
+    insertHere('Equation', (apply) => setFormula({ src: '', place: 'inline', apply }), false, true);
+  const askReference = () => insertHere('Reference', (apply) => setPicker({ apply }));
+  const askCitation = () => insertHere('Citation', (apply) => setCiting({ apply }));
   const askFootnote = () => {
     if (inSource()) {
       const put = source.current?.fix();
@@ -605,14 +682,16 @@ export default function FileEditor(props: {
         });
       return;
     }
+    if (!aim()) return;
     const apply = live.current?.visual?.footnote();
     if (apply === 'heading')
       setNote('A footnote in a heading stops the build. Put the caret in the text below it.');
-    else if (apply) setFootnote({ apply });
+    else if (apply) setFootnote({ apply: landed('Footnote', apply) });
     else setNote('Put the caret in the text where it should go, then try again.');
   };
-  const askFigure = () => insertHere((apply) => setFloat({ kind: 'figure', apply }), true);
-  const askTable = () => insertHere((apply) => setFloat({ kind: 'table', apply }), true);
+  const askFigure = () =>
+    insertHere('Figure', (apply) => setFloat({ kind: 'figure', apply }), true);
+  const askTable = () => insertHere('Table', (apply) => setFloat({ kind: 'table', apply }), true);
   const askHeading = () => {
     if (inSource()) {
       const put = source.current?.fix();
@@ -623,8 +702,9 @@ export default function FileEditor(props: {
         });
       return;
     }
+    if (!aim()) return;
     const apply = live.current?.visual?.heading();
-    if (apply) setHeading({ apply });
+    if (apply) setHeading({ apply: landed('Heading', apply) });
     else setNote('Put the caret in a paragraph to add a heading.');
   };
   const askList = (ordered: boolean) => {
@@ -635,13 +715,14 @@ export default function FileEditor(props: {
         source.current.focus();
       return;
     }
+    if (!aim()) return;
     const apply = live.current?.visual?.list(ordered);
     if (!apply) return setNote('Put the caret in a paragraph to add a list.');
     // Applied at once, with no window: the keyboard goes back to the text, in the new item.
-    apply().then(
+    landed(ordered ? 'Numbered list' : 'Bulleted list', apply)().then(
       (result) => {
         if (result === 'conflict') setNote('That text changed before the edit arrived. Try again.');
-        live.current?.visual?.focus();
+        backToText();
       },
       () => setNote('That edit could not be made. Check the connection and try again.'),
     );
@@ -671,7 +752,7 @@ export default function FileEditor(props: {
   const hadWindow = useRef(false);
   useLayoutEffect(() => {
     if (hadWindow.current && !windowOpen)
-      if (mode === 'visual') live.current?.visual?.focus();
+      if (mode === 'visual') backToText();
       else live.current?.view.focus();
     hadWindow.current = windowOpen;
   }, [windowOpen, mode]);
@@ -1376,6 +1457,8 @@ export default function FileEditor(props: {
         run,
         macros: () => macros.current,
         path: props.path,
+        // The toolbar's shortcuts, pressed on the page.
+        tool: (what) => asks.current[what](),
       });
     visual?.editor.on('selectionUpdate', reportSelection);
     visual?.editor.on('focus', reportSelection);
@@ -1483,6 +1566,7 @@ export default function FileEditor(props: {
     };
     insertAt.current = (latex) => {
       if (visual && modeNow.current === 'visual') {
+        if (!aimNow.current()) return;
         const apply = visual.insertion();
         if (apply)
           void apply(latex).catch(() =>
@@ -2027,7 +2111,8 @@ export default function FileEditor(props: {
           !e.shiftKey &&
           e.key.toLowerCase() === 'f' &&
           mode === 'visual' &&
-          visualHost.current?.contains(e.target as Node)
+          (visualHost.current?.contains(e.target as Node) ||
+            (pagesOn && e.target instanceof Element && !!e.target.closest('.pages-view')))
         ) {
           e.preventDefault();
           e.stopPropagation();

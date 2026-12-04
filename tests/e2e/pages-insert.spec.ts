@@ -9,7 +9,7 @@
 // (README.md, "Test slots").
 import { expect, type Page, test } from '@playwright/test';
 import { readZip } from '../../packages/server/src/archive';
-import { clickAfter, person, run, selectWord, typingSaved } from './helpers';
+import { clickAfter, person, run, selectWord } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -238,7 +238,7 @@ async function insertReference(page: Page) {
 
 async function insertFigure(page: Page, way: Way, caption: string) {
   const box = page.getByRole('dialog', { name: 'Insert a figure' });
-  await expect(box.getByLabel('Picture')).toHaveValue('');
+  await expect(box.getByRole('combobox')).toHaveValue('');
   await box.getByLabel('Caption').fill(caption);
   const insert = box.getByRole('button', { name: 'Insert' });
   if (way === 'mouse') await insert.click();
@@ -270,14 +270,25 @@ const FIGURE = (caption: string, label: string) =>
     '\\end{figure}',
   ].join('\n');
 
-/** The file is saved as `want`: the database has what the page has, and the export gives it. */
+/**
+ * The file is saved as `want`: the paper's export gives it, and the editor says its edits are
+ * saved. (Not helpers.ts `typingSaved`: in Pages a note about the page's fonts is a status too.)
+ */
 async function savedAs(page: Page, want: string) {
-  await typingSaved(page);
-  expect(await exported(page)).toBe(want);
+  await expect.poll(() => exported(page), { timeout: 15_000 }).toBe(want);
+  await expect(page.locator('.editor-bar > [role="status"][data-state]')).toHaveText(
+    'All edits saved.',
+    {
+      timeout: 15_000,
+    },
+  );
 }
 
+// Each step works on a paragraph above the last one's. A click moves the caret out of the
+// paragraph just typed in, which is then broken into lines again (it may gain one); what is below
+// it moves down as the press lands, and the press becomes a drag. Above it, nothing moves.
 for (const way of ['mouse', 'keyboard'] as const)
-  test(`${way}: Equation, Citation, Reference, Emphasise and Figure act at the caret on page 2, and typing goes on after`, async ({
+  test(`${way}: Figure, Emphasise, Reference, Citation and Equation act at the caret on page 2, and typing goes on after`, async ({
     browser,
   }) => {
     test.setTimeout(360_000);
@@ -286,32 +297,14 @@ for (const way of ['mouse', 'keyboard'] as const)
     let want = await exported(page);
     expect(want).toBe(MAIN);
 
-    // An equation in the line. What is typed straight after it follows it.
-    await caretAfter(page, way, 'Kestrel');
-    await ask(page, way, 'Equation');
-    await insertEquation(page, way, 'x^2');
-    await typeOn(page, ' kept');
-    want = change(want, 'Kestrel', after('Kestrel', '$x^2$ kept'));
+    // A figure: after the paragraph, and the caret where the next one starts.
+    await caretAfter(page, way, 'Osprey');
+    await ask(page, way, 'Figure');
+    await insertFigure(page, way, `Osprey ${way}`);
+    await typeOn(page, 'Next ');
+    want = change(want, 'Swift', (p) => `${FIGURE(`Osprey ${way}`, `osprey-${way}`)}\n\nNext ${p}`);
     await savedAs(page, want);
-    await expect(said(page)).toHaveText('Equation inserted.');
-
-    // A citation.
-    await caretAfter(page, way, 'Heron');
-    await ask(page, way, 'Citation');
-    await insertCitation(page);
-    await typeOn(page, ' kept');
-    want = change(want, 'Heron', after('Heron', '\\cite{knuth1984} kept'));
-    await savedAs(page, want);
-    await expect(said(page)).toHaveText('Citation inserted.');
-
-    // A reference.
-    await caretAfter(page, way, 'Plover');
-    await ask(page, way, 'Reference');
-    await insertReference(page);
-    await typeOn(page, ' kept');
-    want = change(want, 'Plover', after('Plover', '\\ref{sec:intro} kept'));
-    await savedAs(page, want);
-    await expect(said(page)).toHaveText('Reference inserted.');
+    await expect(said(page)).toHaveText('Figure inserted.');
 
     // Emphasis, on a word selected inside one paragraph; the keyboard is back in the text.
     if (way === 'mouse') await selectWord(page, GALLEY, 'Wren');
@@ -325,77 +318,40 @@ for (const way of ['mouse', 'keyboard'] as const)
     want = change(want, 'Wren', (p) => p.replace('Wren', '\\emph{Wren}'));
     await savedAs(page, want);
 
-    // A figure: after the paragraph, and the caret where the next one starts.
-    await caretAfter(page, way, 'Osprey');
-    await ask(page, way, 'Figure');
-    await insertFigure(page, way, `Osprey ${way}`);
-    await typeOn(page, 'Next ');
-    want = change(want, 'Swift', (p) => `${FIGURE(`Osprey ${way}`, `osprey-${way}`)}\n\nNext ${p}`);
+    // A reference. What is typed straight after it follows it.
+    await caretAfter(page, way, 'Plover');
+    await ask(page, way, 'Reference');
+    await insertReference(page);
+    await typeOn(page, ' kept');
+    want = change(want, 'Plover', after('Plover', '\\ref{sec:intro} kept'));
     await savedAs(page, want);
-    await expect(said(page)).toHaveText('Figure inserted.');
+    await expect(said(page)).toHaveText('Reference inserted.');
+
+    // A citation.
+    await caretAfter(page, way, 'Heron');
+    await ask(page, way, 'Citation');
+    await insertCitation(page);
+    await typeOn(page, ' kept');
+    want = change(want, 'Heron', after('Heron', '\\cite{knuth1984} kept'));
+    await savedAs(page, want);
+    await expect(said(page)).toHaveText('Citation inserted.');
+
+    // An equation in the line.
+    await caretAfter(page, way, 'Kestrel');
+    await ask(page, way, 'Equation');
+    await insertEquation(page, way, 'x^2');
+    await typeOn(page, ' kept');
+    want = change(want, 'Kestrel', after('Kestrel', '$x^2$ kept'));
+    await savedAs(page, want);
+    await expect(said(page)).toHaveText('Equation inserted.');
   });
 
 test('the shortcuts the toolbar advertises work on the page, at the caret', async ({ browser }) => {
   test.setTimeout(360_000);
   const { page, email } = await person(browser, 'pages-insert-keys');
   await open(page, email, 'Pages insert keys');
-  const original = await exported(page);
-
-  // Mod+Shift+E: an equation.
-  await clickAfterWord(page, 'Kestrel');
-  await page.keyboard.press('Control+Shift+E');
-  await insertEquation(page, 'keyboard', 'a+b');
-  await typeOn(page, ' one');
-
-  // Alt+=: an equation too (where Alt leaves the key as it is).
-  await clickAfterWord(page, 'Heron');
-  await page.keyboard.press('Alt+=');
-  await insertEquation(page, 'keyboard', 'c');
-  await typeOn(page, ' two');
-
-  // Mod+Alt+K: a citation.
-  await clickAfterWord(page, 'Plover');
-  await page.keyboard.press('Control+Alt+K');
-  await insertCitation(page);
-  await typeOn(page, ' three');
-
-  // Alt+C: a citation too.
-  await clickAfterWord(page, 'Wren');
-  await page.keyboard.press('Alt+c');
-  await insertCitation(page);
-  await typeOn(page, ' four');
-
-  // Mod+Alt+R: a reference.
-  await clickAfterWord(page, 'Swift');
-  await page.keyboard.press('Control+Alt+R');
-  await insertReference(page);
-  await typeOn(page, ' five');
-
-  // Mod+I and Mod+B: emphasis and bold, on a selected word.
-  await clickAfterWord(page, 'Tern');
-  for (let i = 0; i < 'Tern'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
-  await page.keyboard.press('Control+I');
-  await clickAfterWord(page, 'Gannet');
-  for (let i = 0; i < 'Gannet'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
-  await page.keyboard.press('Control+B');
-
-  // The tools with a window: each opens it, and Escape gives the keyboard back to the text with
-  // nothing changed.
-  for (const [keys, name] of [
-    ['Control+Alt+F', 'Insert a footnote'],
-    ['Control+Alt+G', 'Insert a figure'],
-    ['Control+Alt+T', 'Insert a table'],
-    ['Control+Alt+1', 'Insert a heading'],
-  ] as const) {
-    await clickAfterWord(page, 'Petrel');
-    await page.keyboard.press(keys);
-    const box = page.getByRole('dialog', { name });
-    await expect(box, `${keys} opens "${name}"`).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(box).toBeHidden();
-    await expect(page.locator(GALLEY)).toBeFocused();
-    await expect.poll(async () => (await beforeCaret(page))?.text.endsWith('Petrel')).toBe(true);
-  }
+  let want = await exported(page);
+  expect(want).toBe(MAIN);
 
   // Mod+F: the find bar, with the keyboard in it.
   await clickAfterWord(page, 'Puffin');
@@ -405,16 +361,79 @@ test('the shortcuts the toolbar advertises work on the page, at the caret', asyn
       .getByRole('search', { name: 'Find and replace in the text' })
       .getByRole('searchbox', { name: 'Find' }),
   ).toBeFocused();
-
   await page.keyboard.press('Escape');
-  await typingSaved(page);
-  let want = original;
-  want = change(want, 'Kestrel', after('Kestrel', '$a+b$ one'));
-  want = change(want, 'Heron', after('Heron', '$c$ two'));
-  want = change(want, 'Plover', after('Plover', '\\cite{knuth1984} three'));
-  want = change(want, 'Wren', after('Wren', '\\cite{knuth1984} four'));
-  want = change(want, 'Swift', after('Swift', '\\ref{sec:intro} five'));
-  want = change(want, 'Tern', (p) => p.replace('Tern', '\\emph{Tern}'));
+  // Put away, it no longer pushes the page down: the next press is measured on the page as it stays.
+  await expect(page.getByRole('search', { name: 'Find and replace in the text' })).toBeHidden();
+
+  // The tools with a window: each opens it, and Escape gives the keyboard back to the text where
+  // it was, with nothing changed.
+  // (One press: presses on one place in quick turn are a double and a triple click.)
+  await clickAfterWord(page, 'Petrel');
+  for (const [keys, name] of [
+    ['Control+Alt+F', 'Insert a footnote'],
+    ['Control+Alt+G', 'Insert a figure'],
+    ['Control+Alt+T', 'Insert a table'],
+    ['Control+Alt+1', 'Insert a heading'],
+  ] as const) {
+    await page.keyboard.press(keys);
+    const box = page.getByRole('dialog', { name });
+    await expect(box, `${keys} opens "${name}"`).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(box).toBeHidden();
+    await expect(page.locator(GALLEY)).toBeFocused();
+    await expect.poll(async () => (await beforeCaret(page))?.text.endsWith('Petrel')).toBe(true);
+  }
+  await savedAs(page, want);
+
+  // Mod+B and Mod+I: bold and emphasis, on a selected word.
+  await clickAfterWord(page, 'Gannet');
+  for (let i = 0; i < 'Gannet'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Control+B');
   want = change(want, 'Gannet', (p) => p.replace('Gannet', '\\textbf{Gannet}'));
-  expect(await exported(page)).toBe(want);
+  await savedAs(page, want);
+  await clickAfterWord(page, 'Tern');
+  for (let i = 0; i < 'Tern'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Control+I');
+  want = change(want, 'Tern', (p) => p.replace('Tern', '\\emph{Tern}'));
+  await savedAs(page, want);
+
+  // Mod+Alt+R: a reference.
+  await clickAfterWord(page, 'Swift');
+  await page.keyboard.press('Control+Alt+R');
+  await insertReference(page);
+  await typeOn(page, ' five');
+  want = change(want, 'Swift', after('Swift', '\\ref{sec:intro} five'));
+  await savedAs(page, want);
+
+  // Alt+C: a citation (where Alt leaves the key as it is).
+  await clickAfterWord(page, 'Wren');
+  await page.keyboard.press('Alt+c');
+  await insertCitation(page);
+  await typeOn(page, ' four');
+  want = change(want, 'Wren', after('Wren', '\\cite{knuth1984} four'));
+  await savedAs(page, want);
+
+  // Mod+Alt+K: a citation.
+  await clickAfterWord(page, 'Plover');
+  await page.keyboard.press('Control+Alt+K');
+  await insertCitation(page);
+  await typeOn(page, ' three');
+  want = change(want, 'Plover', after('Plover', '\\cite{knuth1984} three'));
+  await savedAs(page, want);
+
+  // Alt+=: an equation.
+  await clickAfterWord(page, 'Heron');
+  await page.keyboard.press('Alt+=');
+  await insertEquation(page, 'keyboard', 'c');
+  await typeOn(page, ' two');
+  want = change(want, 'Heron', after('Heron', '$c$ two'));
+  await savedAs(page, want);
+
+  // Mod+Shift+E: an equation.
+  await clickAfterWord(page, 'Kestrel');
+  await page.keyboard.press('Control+Shift+E');
+  await insertEquation(page, 'keyboard', 'a+b');
+  await typeOn(page, ' one');
+  want = change(want, 'Kestrel', after('Kestrel', '$a+b$ one'));
+  await savedAs(page, want);
 });
