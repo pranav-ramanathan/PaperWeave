@@ -217,9 +217,9 @@ test('the switch changes the policy without a reload, and back', async ({ browse
   await signIn(page, email);
   await openPaper(page, 'Pages switch', article(3));
   const root = page.locator(ROOT);
-  // First fit until gate G1 (policy.ts says why).
-  await expect(root).toHaveAttribute('data-breaker', 'first-fit');
-  const firstFit = await allLines(page);
+  // TeX's breaker is the default (decision D1; policy.ts).
+  await expect(root).toHaveAttribute('data-breaker', 'tex');
+  const tex = await allLines(page);
   const text = await page.locator(GALLEY).textContent();
   const url = page.url();
 
@@ -227,10 +227,10 @@ test('the switch changes the policy without a reload, and back', async ({ browse
   await clickAfter(page, GALLEY, 'Quince.');
   const t0 = Date.now();
   await page.keyboard.press(SWITCH);
-  await expect(root).toHaveAttribute('data-breaker', 'tex');
+  await expect(root).toHaveAttribute('data-breaker', 'first-fit');
   const switchMs = Date.now() - t0;
-  await expect(page.getByText('Line breaking: TeX')).toBeVisible();
-  const tex = await allLines(page);
+  await expect(page.getByText('Line breaking: first fit')).toBeVisible();
+  const firstFit = await allLines(page);
   // Not reloaded: the page's own state is still there, and so is the address.
   expect(await page.evaluate(() => (window as unknown as { __here?: boolean }).__here)).toBe(true);
   expect(page.url()).toBe(url);
@@ -245,19 +245,19 @@ test('the switch changes the policy without a reload, and back', async ({ browse
 
   // And back: exactly the lines there were.
   await page.keyboard.press(SWITCH);
-  await expect(root).toHaveAttribute('data-breaker', 'first-fit');
-  await expect(page.getByText('Line breaking: first fit')).toBeVisible();
-  expect(await allLines(page)).toEqual(firstFit);
-
-  // What the switch drew is what a page opened with TeX's breaker draws.
-  await page.goto(`${url}${url.includes('?') ? '&' : '?'}breaker=tex`);
-  await settled(page, 'Quince.');
   await expect(root).toHaveAttribute('data-breaker', 'tex');
+  await expect(page.getByText('Line breaking: TeX')).toBeVisible();
   expect(await allLines(page)).toEqual(tex);
+
+  // What the switch drew is what a page opened with first fit draws.
+  await page.goto(`${url}${url.includes('?') ? '&' : '?'}breaker=first-fit`);
+  await settled(page, 'Quince.');
+  await expect(root).toHaveAttribute('data-breaker', 'first-fit');
+  expect(await allLines(page)).toEqual(firstFit);
   // Remembered in this browser.
   await page.goto(url);
   await settled(page, 'Quince.');
-  await expect(root).toHaveAttribute('data-breaker', 'tex');
+  await expect(root).toHaveAttribute('data-breaker', 'first-fit');
 });
 
 /** Event Timing: each keydown's duration from the press to the next paint (16 ms and more). */

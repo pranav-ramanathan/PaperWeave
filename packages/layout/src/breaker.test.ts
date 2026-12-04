@@ -343,6 +343,61 @@ describe('frozen lines above the caret', () => {
   });
 });
 
+// ---------------------------------------------------------------- the Pages lines paper
+
+// The first paragraph of `tests/e2e/pages.spec.ts`'s `article(3)` (its source line 6, the first
+// after `\section{Part 1}`, so not indented), as pdfLaTeX broke it: `\documentclass[11pt]{article}`,
+// cmr10 at 10.95pt, `\hsize` 360pt, LaTeX's parameters, US English patterns. TeX's own record, from
+// `\tracingparagraphs=1` in a build of that paper (the chosen breaks; `b` is each line's badness):
+//
+//   @firstpass ... (no feasible breaks at \pretolerance 100)
+//   @secondpass
+//   ... and the one second            @ via @@0 b=0 p=0 d=100     @@2: line 1.2 t=100
+//   ... run of weighed im-            @\discretionary via @@2 b=5 p=50 d=2725   @@4: line 2.2- t=2825
+//   ... against site floor can so site   @ via @@4 b=0 p=0 d=100     @@8: line 3.2 t=2925
+//   ... its that window one repeats   @ via @@8 b=0 p=0 d=100     @@13: line 4.2 t=3025
+//   ... the improves while that when  @ via @@13 b=15 p=0 d=625    @@16: line 5.3 t=3650
+//   change while data the a site while.  @\par via @@16 b=0 d=100  @@17: line 6.2- t=3750
+//
+// The page's TeX breaker drew this paragraph with an overfull second line ("sec-" / "ond ...")
+// because the face it measured (the app's serif, before the paper's look arrived) has a space of
+// 0.2 em, and it took that for TeX's interword glue; with TeX's widths and glue it breaks as TeX.
+describe('the Pages lines paper, as TeX broke it', () => {
+  const PARA =
+    'Steady noise a the measured noise table follow the the and the one second steady another experiment weighed moves reader held run of weighed improves result how floor every the fresh window against site floor can so site repeats result from another when noise moves its that window one repeats against a from steady second a floor measured the improves while that when change while data the a site while.';
+  const font = { name: 'cmr10', size: 10.95 };
+  const words = (): WordInput[] => {
+    let at = 0;
+    return PARA.split(' ').map((text) => {
+      const w = { runs: [{ text, font }], from: at, to: at + text.length };
+      at += text.length + 1;
+      return w;
+    });
+  };
+  const lines = (r: BreakResult, items: Item[]) =>
+    r.lines.map((l) => {
+      const first = items[l.start]!;
+      return `${PARA.slice(first.kind === 'box' ? first.from! : 0, l.to)}${l.hyphen ? '-' : ''}`;
+    });
+
+  test('the same lines, badness and demerits as TeX’s trace', () => {
+    const items = paragraphItems(words(), { metrics, hyphenate: hyphenateEnglish, body: font });
+    const r = breakParagraph(items, 360);
+    expect(lines(r, items)).toEqual([
+      'Steady noise a the measured noise table follow the the and the one second',
+      'steady another experiment weighed moves reader held run of weighed im-',
+      'proves result how floor every the fresh window against site floor can so site',
+      'repeats result from another when noise moves its that window one repeats',
+      'against a from steady second a floor measured the improves while that when',
+      'change while data the a site while.',
+    ]);
+    expect(r.lines.map((l) => l.badness)).toEqual([0, 5, 0, 0, 15, 0]);
+    expect(r.pass).toBe('second');
+    expect(r.demerits).toBe(3750);
+    expect(r.overfull).toBe(0);
+  });
+});
+
 // ---------------------------------------------------------------- the algorithm itself
 
 describe('TeX rules', () => {
