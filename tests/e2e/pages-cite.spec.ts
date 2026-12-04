@@ -281,21 +281,27 @@ test('a citation is its key until the build prints it; Enter opens the command; 
   // Set on TeX's lines, each is a line of the PDF word for word: what the breaker measured for
   // each citation and reference is what TeX printed, and no line wrapped.
   const pdf = await pdfLines(page, build);
-  const pinned = (await paragraphs(page)).filter((p) => p.pinned);
-  expect(pinned.length).toBeGreaterThanOrEqual(2);
-  let at = 0;
-  for (const p of pinned) {
-    const want = p.lines.map((l) => canon(l.text) + (l.hyphen ? '-' : ''));
-    const first = pdf.indexOf(want[0], at);
-    expect(
-      first,
-      `the first line of the paragraph ending "${p.marker}" is a line of the PDF: ${JSON.stringify({ drawn: want, pdf })}`,
-    ).toBeGreaterThanOrEqual(0);
-    expect(pdf.slice(first, first + want.length), `the paragraph ending "${p.marker}"`).toEqual(
-      want,
-    );
-    at = first + want.length;
-  }
+  // (Polled: the lines are drawn a frame after the page says it has settled, and more slowly on a
+  // machine that is busy. What is asked of them is the same.)
+  await expect
+    .poll(
+      async () => {
+        const rows = (await paragraphs(page)).filter((p) => p.pinned);
+        let at = 0;
+        const wrong: string[] = rows.length < 2 ? [`${rows.length} paragraphs are pinned`] : [];
+        for (const p of rows) {
+          const want = p.lines.map((l) => canon(l.text) + (l.hyphen ? '-' : ''));
+          const first = pdf.indexOf(want[0], at);
+          if (first < 0 || want.some((l, i) => pdf[first + i] !== l))
+            wrong.push(`the paragraph ending "${p.marker}": ${JSON.stringify(want)}`);
+          else at = first + want.length;
+        }
+        return wrong;
+      },
+      { message: "each pinned paragraph's lines are lines of the PDF", timeout: 15_000 },
+    )
+    .toEqual([]);
+
   // Enter on a selected citation opens its command; nothing is written while it is open.
   await page.locator(CITES).nth(2).click();
   await page.keyboard.press('Enter');
