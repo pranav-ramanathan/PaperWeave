@@ -127,7 +127,7 @@ async function aTypes(a: Page, digit: string) {
   await a.keyboard.type(digit);
 }
 
-test('an open formula follows a co-author until typed in; then their change is held, not saved', async ({
+test('an open formula follows a co-author until typed in, and the edit made on it is saved', async ({
   browser,
 }) => {
   test.setTimeout(300_000);
@@ -147,21 +147,28 @@ test('an open formula follows a co-author until typed in; then their change is h
   await expect.poll(() => fileText(b)).toContain('rate of $2 \\times 10^{-4}$ for 40');
   await typingSaved(b);
   await typingSaved(a);
+});
+
+test('a collision with a co-author is held, never saved: Use mine, Use theirs, Open in Source', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { a, b } = await together(browser, 'pages-collide');
 
   // 2. A types in the field; B then changes the same formula. A's field says it changed.
   await aTypes(a, '3');
-  await expect(field(a)).toHaveValue('$2 \\times 10^{-3}$');
-  await bChanges(b, '4', '7');
+  await expect(field(a)).toHaveValue('$3 \\times 10^{-3}$');
+  await bChanges(b, '5', '7');
   await expect.poll(() => fileText(a)).toContain('10^{-7}');
   await expect(a.locator(`${INLINE} .pw-m-note`)).toContainText('changed by someone else');
-  await expect(field(a)).toHaveValue('$2 \\times 10^{-3}$');
+  await expect(field(a)).toHaveValue('$3 \\times 10^{-3}$');
 
   // A clicks elsewhere on the page, moving on. The paper keeps B's version; A's is held: the
   // status line says so, and goes on saying so (never "All edits saved").
   await clickAfter(a, GALLEY, 'Closing words');
   await expect(status(a)).toContainText('1 edit not saved: conflict');
   await typingSaved(b);
-  expect(await fileText(a)).toContain('rate of $2 \\times 10^{-7}$ for 40');
+  expect(await fileText(a)).toContain('rate of $3 \\times 10^{-7}$ for 40');
   expect(await fileText(a)).not.toContain('10^{-3}');
   await expect(status(a)).toContainText('1 edit not saved: conflict');
   await expect(status(a)).not.toContainText('saved.');
@@ -191,7 +198,7 @@ test('an open formula follows a co-author until typed in; then their change is h
   // 3. Use mine: A's version goes in over B's, and then it is saved.
   await choices(a).getByRole('button', { name: 'Use mine' }).click();
   await expect(field(a)).toHaveCount(0);
-  await expect.poll(() => fileText(b)).toContain('rate of $2 \\times 10^{-3}$ for 40');
+  await expect.poll(() => fileText(b)).toContain('rate of $3 \\times 10^{-3}$ for 40');
   await typingSaved(a);
   await typingSaved(b);
 
@@ -207,7 +214,7 @@ test('an open formula follows a co-author until typed in; then their change is h
   await expect(field(a)).toHaveCount(0);
   await expect(a.locator(`${INLINE} .katex`)).toHaveCount(1);
   await typingSaved(a);
-  expect(await fileText(a)).toContain('rate of $2 \\times 10^{-8}$ for 40');
+  expect(await fileText(a)).toContain('rate of $3 \\times 10^{-8}$ for 40');
 
   // 5. Open in Source: A sees the place in the source. The edit is still held (in memory, the
   // field is gone with the page), and Use mine still puts it in.
@@ -219,17 +226,17 @@ test('an open formula follows a co-author until typed in; then their change is h
   await expect(status(a)).toContainText('1 edit not saved: conflict');
   await choices(a).getByRole('button', { name: 'Open in Source' }).click();
   await expect(a.locator(SOURCE)).toBeVisible();
-  await expect.poll(() => selected(a)).toBe('$2 \\times 10^{-2}$');
+  await expect.poll(() => selected(a)).toBe('$3 \\times 10^{-2}$');
   await expect(status(a)).toContainText('1 edit not saved: conflict');
   await choices(a).getByRole('button', { name: 'Use mine' }).click();
-  await expect.poll(() => fileText(b)).toContain('rate of $2 \\times 10^{-9}$ for 40');
+  await expect.poll(() => fileText(b)).toContain('rate of $3 \\times 10^{-9}$ for 40');
   await typingSaved(a);
   await typingSaved(b);
 
   // A reload of A's page finds what the paper holds.
   await a.reload();
   await expect(a.locator(SOURCE)).toContainText('epochs', { timeout: 30_000 });
-  expect(await fileText(a)).toContain('rate of $2 \\times 10^{-9}$ for 40');
+  expect(await fileText(a)).toContain('rate of $3 \\times 10^{-9}$ for 40');
 });
 
 test('undo of a sentence a co-author edited inside leaves no piece of a word; redo brings it back', async ({
