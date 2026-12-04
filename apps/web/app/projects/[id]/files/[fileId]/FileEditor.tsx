@@ -152,27 +152,6 @@ const marks = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field),
 });
 
-/**
- * While the source editor is hidden, every line after the first is one block it does not draw.
- * Hidden, it cannot measure what is in view, so it took every line of the file as in view: the
- * file's arrival drew them all, in the task that also lays out Pages, and every key typed in
- * Pages compared their decorations again. Taken away when it is shown (`parkSource`): it draws
- * the lines then, and keeps those in view once it has measured.
- */
-const parkedLines = StateField.define<DecorationSet>({
-  create: (state) =>
-    hideAfterFirst(state.doc.lines, (n) => state.doc.line(n).from, state.doc.length),
-  update: (set, tr) =>
-    tr.docChanged
-      ? hideAfterFirst(tr.newDoc.lines, (n) => tr.newDoc.line(n).from, tr.newDoc.length)
-      : set,
-  provide: (field) => EditorView.decorations.from(field),
-});
-const hideAfterFirst = (lines: number, start: (n: number) => number, end: number) =>
-  lines < 2
-    ? Decoration.none
-    : Decoration.set(Decoration.replace({ block: true }).range(start(2), end));
-
 // Must match TEXT in packages/server/src/sync.ts.
 const TEXT = 'source';
 // Must match the reason apps/sync/src/server.ts gives when it closes a file.
@@ -1106,7 +1085,7 @@ export default function FileEditor(props: {
     parkSource.current = (hide) => {
       if (hide === parked) return;
       parked = hide;
-      view.dispatch({ effects: shown.reconfigure(hide ? parkedLines : drawn) });
+      view.dispatch({ effects: shown.reconfigure(hide ? [] : drawn) });
     };
     // The text is always a tab stop (see its contentAttributes below), so locked it still
     // takes the keyboard: someone who cannot edit can scroll it, move through it and select
@@ -1155,9 +1134,8 @@ export default function FileEditor(props: {
             },
           }),
           // What is only drawn: the line numbers, the fold gutter's markers and, with Pages on, the
-          // syntax colours. Only while the source is shown (`parkSource`); while it is hidden, its
-          // lines after the first are not drawn either (`parkedLines`).
-          shown.of(modeNow.current === 'source' ? drawn : parkedLines),
+          // syntax colours. Only while the source is shown (`parkSource`).
+          shown.of(modeNow.current === 'source' ? drawn : []),
           // With Pages on, the syntax colours of lib/cm-latex-highlight.ts (above); otherwise the
           // three token colours.
           ...(props.pages ? [nextBase] : nextTheme),

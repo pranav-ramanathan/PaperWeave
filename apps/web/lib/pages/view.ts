@@ -115,6 +115,8 @@ type Laid = {
   lh: number;
   /** No indent on its first line (after a heading or a display). */
   flush: boolean;
+  /** Laid out on an estimate (far.ts): estimated lines, or a box's height not asked for yet. */
+  rough?: boolean;
 };
 
 type Layout = {
@@ -188,6 +190,10 @@ type Ctx = {
   parts: Parts;
   /** An average character's width in a font, for estimated lines (`roughLines`). */
   charW: Map<FontKey, number>;
+  /** A block atom's height as a feature last gave it, and when (`sizes`). */
+  boxH: WeakMap<PMNode, { v: number; h: number }>;
+  /** Changes when a feature may have changed a size: the faces, or a relayout it asked for. */
+  sizes: number;
 };
 
 /**
@@ -361,7 +367,8 @@ function partOf(
     const guess = readPara(
       node,
       (marks) => ctx.fonts.of(tag, marks),
-      (atom) => ((atom.attrs.src as string | undefined)?.length ?? 1) * charWidth(ctx, ctx.fonts.atom),
+      (atom) =>
+        ((atom.attrs.src as string | undefined)?.length ?? 1) * charWidth(ctx, ctx.fonts.atom),
     );
     const lines = roughLines(guess, set, (font) => charWidth(ctx, font));
     ctx.texts.set(node, { key: '', para: guess, lines, pin, rough: true });
@@ -450,8 +457,9 @@ function lay(
   }
 
   // Blocks are broken while the column they are about to fall in (their height so far over a
-  // column's: an estimate) is less than a page past `upTo`, and always to `through`.
-  const horizon = upTo + f.cols;
+  // column's: an estimate) is before `upTo`, and always to `through`; one the estimate put
+  // before `upTo` after all is broken in a second pass (below).
+  const horizon = upTo;
   const measured = (through: number) => {
     const blocks: Laid[] = [];
     const units: Block[] = [];
@@ -515,12 +523,34 @@ function lay(
       } else {
         // An atom block (a display, a float, raw LaTeX): a box of known height, as the feature
         // that draws it says, or its LaTeX drawn in it. Never taller than a column.
+        // Far from the screen, one whose feature has not sized it for these faces stands at the
+        // height it had, or at its LaTeX's rows, until a step asks (a formula is drawn to be
+        // measured).
         const sized = ctx.parts.blockHeight.get(name);
-        const lh = Math.min(
-          f.colH,
-          role?.kind === 'box' ? role.height : sized ? sized(node) : boxRows(node, ctx) * f.lineH,
-        );
-        laid = { node, start, kind: 'box', parts: [], rows: 1, lh, flush };
+        const v = ctx.sizes;
+        const had = ctx.boxH.get(node);
+        let h: number;
+        let rough = false;
+        if (role?.kind === 'box') h = role.height;
+        else if (!sized) h = boxRows(node, ctx) * f.lineH;
+        else if (exact) {
+          h = sized(node);
+          ctx.boxH.set(node, { v, h });
+        } else if (had?.v === v) h = had.h;
+        else {
+          h = had?.h ?? boxRows(node, ctx) * f.lineH;
+          rough = true;
+        }
+        laid = {
+          node,
+          start,
+          kind: 'box',
+          parts: [],
+          rows: 1,
+          lh: Math.min(f.colH, h),
+          flush,
+          rough,
+        };
       }
       // The glue above: a heading's, the room below the heading before, half a line around a list
       // or a box (`\topsep`, `\abovedisplayskip`, roughly; the look will say, P18).
@@ -560,7 +590,7 @@ function lay(
   for (;;) {
     let last = -1;
     blocks.forEach((laid, b) => {
-      if (placement.blocks[b].slice < upTo && laid.parts.some((p) => p.rough)) last = b;
+      if (placement.blocks[b].slice < upTo && roughOf(laid)) last = b;
     });
     if (last < 0) break;
     ({ blocks, units } = measured(last));
@@ -574,7 +604,7 @@ function lay(
   let rough = -1;
   blocks.forEach((laid, b) => {
     const p = placement.blocks[b];
-    if (rough < 0 && laid.parts.some((part) => part.rough)) rough = b;
+    if (rough < 0 && roughOf(laid)) rough = b;
     const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}`;
     const lines = laid.parts.map((part) => part.lines);
     const was = made.has(laid.node) ? undefined : before?.made.get(laid.node);
@@ -611,6 +641,9 @@ function lay(
   const decos = drop.length || add.length ? mapped.remove(drop).add(doc, add) : mapped;
   return { blocks, placement, decos, made, stale, rough };
 }
+
+/** Whether a block is laid out on an estimate. */
+const roughOf = (laid: Laid) => !!laid.rough || laid.parts.some((part) => part.rough);
 
 /**
  * A block far from the screen, drawn cheaply (far.ts): its slice and box only. Its text wraps as
@@ -939,6 +972,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     moved: new Set(),
     parts,
     charW: new Map(),
+    boxH: new WeakMap(),
+    sizes: 0,
   };
   root.dataset.breaker = ctx.policy;
 
@@ -955,12 +990,14 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
             ctx.fonts = readFonts(root);
           } else ctx.policy = told.policy;
           ctx.version++;
+          ctx.sizes++;
           ctx.frozen = null;
           // Broken again near the screen; elsewhere on the lines they had until a step comes.
           return lay(state.doc, before, before.decos, ctx, near(), null);
         }
         let next = before;
         if (told && 'rebreak' in told) {
+          ctx.sizes++;
           const typing = typingOf(old, state);
           for (const node of ctx.held) ctx.texts.delete(node);
           ctx.held.clear();
@@ -1010,7 +1047,9 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         near: near0,
         behind: () => {
           const l = layoutKey.getState(view.state)!;
-          const at = [l.stale, l.rough].filter((b) => b >= 0).map((b) => l.placement.blocks[b].slice);
+          const at = [l.stale, l.rough]
+            .filter((b) => b >= 0)
+            .map((b) => l.placement.blocks[b].slice);
           return at.length ? Math.min(...at) : null;
         },
         rough: () => layoutKey.getState(view.state)!.rough >= 0,
