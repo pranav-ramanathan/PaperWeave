@@ -70,7 +70,7 @@ started with `PAGES=1`, alone on their slot, headless Chromium; each prints
 Timing, which reports nothing under 16 ms, so a key not reported counts as 16. The rows that time
 typing and scrolling start once the paper is open and settled (its build done, its faces loaded,
 no page behind, a second with no long task), and a row that one slow frame decides (a key's time,
-the longest task, the slowest frame of a scroll) is measured in three passes and is the median
+the longest task, the slowest frame of a scroll) is measured in five passes and is the median
 pass; every pass is printed beside it. The window of an edit that adds a line is that key's
 Event Timing too (the test's own clock, printed as `clockMs`, also counted its round trips to the
 browser).

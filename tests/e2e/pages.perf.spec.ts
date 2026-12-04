@@ -9,7 +9,7 @@
 // The rows that time typing and scrolling are about a paper that is open, not one being opened
 // (the "first page readable" rows time that): they start once the page is settled (`settled`),
 // and a row that one slow frame decides (a key's time, the longest task, the slowest frame) is
-// measured in PASSES passes and is the median pass. Every pass is printed.
+// measured in PASSES (five) passes and is the median pass. Every pass is printed.
 //
 // Run alone on its slot with nothing else building (TASKGRAPH "Running it in parallel"), with the
 // web server started with PAGES=1. Without it the Pages rows are not run: the one test that is
@@ -154,11 +154,11 @@ const memory = (page: Page) =>
 /**
  * How many passes a row that one slow frame decides is measured in; the row is the median pass.
  * On CI's runners a key that takes 10 ms of the renderer's CPU has taken 50 to 80 ms on the clock
- * now and then, the renderer waiting for a CPU: one pass in three may have such a frame, and the
- * row's number is what the page does, not what the runner did once. Work the page does in every
- * pass is in every pass, and so in the median.
+ * now and then, the renderer waiting for a CPU, and a busy runner does it in more than one pass:
+ * with five, three would have to be hit. The row's number is what the page does, not what the
+ * runner did once; work the page does in every pass is in every pass, and so in the median.
  */
-const PASSES = 3;
+const PASSES = 5;
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 const pagesOn = process.env.PAGES === '1';
@@ -287,9 +287,9 @@ test.describe('the Pages view', () => {
    * the view having no page behind (`data-pending` false), by the test's. The keys before it are
    * not in the number.
    */
-  async function keyThatAddsALine(page: Page, others: boolean, nth = 20) {
+  async function keyThatAddsALine(page: Page, others: boolean) {
     const view = page.getByTestId('pages-view');
-    const para = page.locator('[data-testid="pages-view"] p').nth(nth);
+    const para = page.locator('[data-testid="pages-view"] p').nth(20);
     await para.click();
     await page.keyboard.press('End');
     await page.waitForFunction(
@@ -348,11 +348,11 @@ test.describe('the Pages view', () => {
     test.setTimeout(360_000);
     const page = await open(browser, 'perf-window');
     await settled(page);
-    // Each pass in a paragraph of its own, near the first (page 3).
+    // Each pass types on at the end of the same paragraph until it has one line more.
     const passes = [];
     for (let i = 0; i < PASSES; i++) {
       await quiet(page);
-      passes.push(await keyThatAddsALine(page, false, 20 + 2 * i));
+      passes.push(await keyThatAddsALine(page, false));
     }
     const r = { ms: median(passes.map((p) => p.ms)), passes: JSON.stringify(passes) };
     tell('edit on page 3: window', r);
