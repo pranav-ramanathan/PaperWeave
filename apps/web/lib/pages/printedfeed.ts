@@ -1,0 +1,167 @@
+// Pages: asking each build what it printed (P26). When the build pane hears a build with a PDF,
+// this asks for its line map (the same answer the settler asks for: `/builds/<id>/lines`, 202
+// while the worker is still making it), reads from the PDF the pages that hold a citation or a
+// reference of a block the map proves, and hands over what the build printed for each command
+// (printed.ts). Nothing is written, and nothing is asked of a build twice.
+//
+// What is handed over is merged with what the builds before it printed: a command written since
+// the last build keeps the print an earlier build gave it until a build has seen it. A later
+// build's word is better than an earlier one's.
+import type { LineMap } from '@paperweave/latex';
+import { pdfjsLoader } from './pdfdoc';
+import type { Here } from './carry';
+import { type PageText, pagesNeeded, printedAtoms } from './printed';
+import { type Heard, onBuilds } from './settle';
+
+/** How the feed meets the world: the network, the PDF and the clock, given so tests can drive them. */
+export type FeedDeps = {
+  fetch(url: string): Promise<{ status: number; json(): Promise<unknown> }>;
+  /** The text of these pages (1-based) of the PDF at `url`; the others are left out. */
+  pages(url: string, wanted: ReadonlySet<number>): Promise<(PageText | undefined)[]>;
+  later(fn: () => void, ms: number): () => void;
+  now(): number;
+};
+
+/** A map not made yet is asked for again this often, for this long after the build was heard. */
+export const RETRY_MS = 250;
+export const GIVE_UP_MS = 60_000;
+
+/** pdf.js's text of some pages of a PDF, read in the browser. */
+async function pdfPages(url: string, wanted: ReadonlySet<number>) {
+  type Page = {
+    view: number[];
+    getTextContent(): Promise<{ items: unknown[] }>;
+    cleanup?(): void;
+  };
+  const task = pdfjsLoader(url);
+  try {
+    const doc = (await task.promise) as unknown as { getPage(n: number): Promise<Page> };
+    const out: (PageText | undefined)[] = [];
+    for (const n of [...wanted].sort((a, b) => a - b)) {
+      const page = await doc.getPage(n);
+      const content = await page.getTextContent();
+      out[n - 1] = {
+        view: page.view,
+        items: content.items.flatMap((i) => {
+          const t = i as { str?: string; transform: number[]; width: number; height: number };
+          return typeof t.str === 'string'
+            ? [{ str: t.str, transform: t.transform, width: t.width, height: t.height }]
+            : [];
+        }),
+      };
+      page.cleanup?.();
+    }
+    return out;
+  } finally {
+    await task.destroy();
+  }
+}
+
+export const browserFeedDeps = (): FeedDeps => ({
+  fetch: (url) => fetch(url),
+  pages: pdfPages,
+  later: (fn, ms) => {
+    const t = setTimeout(fn, ms);
+    return () => clearTimeout(t);
+  },
+  now: () => performance.now(),
+});
+
+const valid = (m: unknown): m is LineMap => {
+  const x = m as Partial<LineMap> | null;
+  return !!x && x.v === 1 && Array.isArray(x.blocks);
+};
+
+export type PrintedFeed = {
+  /** What the builds printed so far, by the LaTeX of the command. */
+  get(): ReadonlyMap<string, string>;
+  stop(): void;
+};
+
+/**
+ * Listen to the builds the build pane hears. `here` gives the text blocks as they are now, `file`
+ * the file the view shows, and `told` is called, with the build, each time what is printed was
+ * brought up to date by one: also by a build that printed nothing the page can use, or nothing
+ * new (`changed` is then false, and nothing need be drawn again).
+ */
+export function printedFeed(
+  o: {
+    here(): Here<unknown>[];
+    file(): string | null;
+    told(build: string, changed: boolean): void;
+    /** Where the builds are heard from; the build pane's, unless a test says otherwise. */
+    builds?: (tell: (h: Heard | null) => void) => () => void;
+  },
+  deps: FeedDeps = browserFeedDeps(),
+): PrintedFeed {
+  let printed = new Map<string, string>();
+  let h: Heard | null = null;
+  let done: string | null = null;
+  let asking: string | null = null;
+  let askedAt = 0;
+  let cancel: (() => void) | null = null;
+  let stopped = false;
+
+  const finish = (build: string, got: Map<string, string>) => {
+    if (stopped) return;
+    asking = null;
+    done = build;
+    const next = new Map([...printed, ...got]);
+    const changed = next.size !== printed.size || [...next].some(([k, v]) => printed.get(k) !== v);
+    printed = next;
+    o.told(build, changed);
+  };
+
+  const ask = (build: string) => {
+    if (stopped || !h || asking !== build) return;
+    const base = `${h.url}/${build}`;
+    const answered = async (res: { status: number; json(): Promise<unknown> }) => {
+      if (stopped || asking !== build) return;
+      if (res.status === 202 && deps.now() - askedAt < GIVE_UP_MS) {
+        cancel = deps.later(() => ask(build), RETRY_MS);
+        return;
+      }
+      const map = res.status === 200 ? await res.json().catch(() => null) : null;
+      if (stopped || asking !== build) return;
+      if (!valid(map)) return finish(build, new Map());
+      const wanted = pagesNeeded(map, o.here(), o.file());
+      if (!wanted.size) return finish(build, new Map());
+      const pages = await deps.pages(`${base}/pdf`, wanted).catch(() => null);
+      if (stopped || asking !== build) return;
+      // The text blocks are read again: they are the ones the print is carried to.
+      finish(build, pages ? printedAtoms(map, pages, o.here(), o.file()) : new Map());
+    };
+    deps.fetch(`${base}/lines`).then(
+      (res) =>
+        // Whatever goes wrong in reading it, the page keeps what it has: the keys stand in.
+        answered(res).catch(() => {
+          if (!stopped && asking === build) finish(build, new Map());
+        }),
+      () => {
+        if (stopped || asking !== build) return;
+        cancel = deps.later(() => ask(build), RETRY_MS * 4);
+      },
+    );
+  };
+
+  const hear = (next: Heard | null) => {
+    h = next;
+    const last = next?.lastGood;
+    const good = last?.status === 'succeeded' && last.hasPdf ? last.id : null;
+    if (good && good !== done && good !== asking) {
+      cancel?.();
+      asking = good;
+      askedAt = deps.now();
+      ask(good);
+    }
+  };
+  const off = (o.builds ?? onBuilds)(hear);
+  return {
+    get: () => printed,
+    stop() {
+      stopped = true;
+      off();
+      cancel?.();
+    },
+  };
+}
