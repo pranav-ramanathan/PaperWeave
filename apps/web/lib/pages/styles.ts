@@ -253,6 +253,16 @@ export function styleVariables(s: PageStyles): Record<string, string> {
   return v;
 }
 
+/** The abstract's three variables alone, for a paper whose styles are not known yet. */
+export function applyAbstract(
+  root: HTMLElement,
+  a: { size: number; lineH: number; margin: number },
+): void {
+  root.style.setProperty('--pg-abstract-size', px(a.size));
+  root.style.setProperty('--pg-abstract-line', px(a.lineH));
+  root.style.setProperty('--pg-abstract-margin', px(a.margin));
+}
+
 /** Write the styles onto the view's root. Replaces the size and line variables of the frame. */
 export function applyStyles(root: HTMLElement, s: PageStyles): void {
   for (const [k, val] of Object.entries(styleVariables(s))) root.style.setProperty(k, val);
@@ -289,6 +299,11 @@ export type ServedLook = Pick<
     baselineskip?: { width: number };
     parindent?: number;
     fsize?: number;
+    /** The body font's \fontdimen2, 3, 4 and 7, in TeX points. */
+    space?: number;
+    stretch?: number;
+    shrink?: number;
+    extraspace?: number;
   } | null;
 };
 
@@ -300,7 +315,12 @@ export function reportOf(look: ServedLook): { what: string; tex: number | null }
   return [
     { what: 'line spacing (\\baselineskip)', tex: bp(t.baselineskip?.width) },
     { what: 'paragraph indent (\\parindent)', tex: bp(t.parindent) },
-    { what: 'body size (\\f@size, nominal)', tex: t.fsize ?? null },
+    // \f@size is in TeX points too (`11pt` is 10.95pt, 10.91 PDF points), like every length here.
+    { what: 'body size (\\f@size, nominal)', tex: bp(t.fsize) },
+    { what: 'word space (\\fontdimen2)', tex: bp(t.space) },
+    { what: 'word stretch (\\fontdimen3)', tex: bp(t.stretch) },
+    { what: 'word shrink (\\fontdimen4)', tex: bp(t.shrink) },
+    { what: 'extra space (\\fontdimen7)', tex: bp(t.extraspace) },
   ];
 }
 

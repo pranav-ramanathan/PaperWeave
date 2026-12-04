@@ -12,6 +12,7 @@ import {
   selectWord,
   showSource,
   signIn,
+  signInByEmail,
   typingSaved,
 } from './helpers';
 import {
@@ -406,13 +407,13 @@ test('the link in a mention email survives signing in first', async ({ browser }
   const guest = await person(browser, tag);
   await guest.page.goto(linkTo(openId));
   await expect(guest.page).toHaveURL(/\/sign-in\?next=.*thread%3D/);
-  await signIn(guest.page, owner.email);
+  await signInByEmail(guest.page, owner.email);
   await seen(guest.page, 'forty', openId);
 
   // The resolved one: the list of resolved threads is opened for it.
   const resolved = await person(browser, tag);
   await resolved.page.goto(linkTo(resolvedId));
-  await signIn(resolved.page, owner.email);
+  await signInByEmail(resolved.page, owner.email);
   await seen(resolved.page, 'edits', resolvedId);
   await expect(resolved.page.locator('details[open]')).toContainText('Resolved (1)');
 });

@@ -1,0 +1,268 @@
+// Pages: what a feature of the view is, and how the view asks its features for their parts.
+//
+// The view (view.ts) is the galley, its layout, the bridge and the editor. Everything else that
+// takes part in it (formulas drawn in place, the paper's type, settling on the builds...) is a
+// feature: a module exporting a `PagesFeature`, listed once in features.ts. The view mounts the
+// features in that list's order and asks them for:
+//
+// - their editor plugins, which go between the view's own (layout, guard) and its keymaps;
+// - their node views;
+// - the keys they answer (`keys`), after the view's own and before the editor's keymaps;
+// - sizes for the layout: the height of a block atom, the width of an inline one, by node type,
+//   and a word before each layout (`begin`);
+// - room for what a text block starts with that is not its text (`lead`): a heading's number;
+// - roles for the layout: a block that is not set as its type says (printed nothing, a box of
+//   its own height, text in a style of its own), by node, whatever its type (`role`);
+// - a word once the editor has the file's text (`start`), and after every transaction (`applied`);
+// - whether the galley is shown as it is laid out (`asLaidOut`): the layout's own answers about
+//   places (a press beside the text, the keys that move by lines) are then off;
+// - their teardown, run after the editor's, in the list's order.
+//
+// A feature never edits view.ts: it says what it needs through this file's `FeatureEnv`, and
+// declares its own options on `PagesOptions` from its own module (see features/styles.ts).
+import type { Bridge } from '@paperweave/bridge';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import type { Plugin, Transaction } from '@tiptap/pm/state';
+import type { EditorView, NodeViewConstructor } from '@tiptap/pm/view';
+import type { KeyLayout } from './keys';
+import type { Pin } from './settle';
+import type { Frame } from './sheets';
+import type { PagesOptions, PagesSource } from './view';
+
+/** What the view gives a feature as it mounts. */
+export type FeatureEnv = {
+  /** The view's root: the galley, its sheets and any hidden copies that measure go in it. */
+  root: HTMLElement;
+  source: PagesSource;
+  opts: PagesOptions;
+  frame: Frame;
+  bridge: Bridge;
+  /** A person who may change the paper. */
+  editable(): boolean;
+  /** The editor: there from `start` on (plugins and node views are given it by the editor). */
+  view(): EditorView;
+  /**
+   * The width of one line of LaTeX as an atom shows it (the galley's monospaced face). Not to
+   * be asked while mounting: the faces are read once every feature has mounted.
+   */
+  sourceWidth(text: string): number;
+  /** Rows of a block atom's LaTeX as the style sheet sets it. */
+  sourceRows(node: PMNode): number;
+  /**
+   * The face a text block of a tag (`p`, `li`, `h2` to `h6`) is set in, as the layout measures
+   * it: the width of a string in it, and its size, in CSS pixels. Not to be asked while mounting.
+   */
+  face(tag: string): { width(text: string): number; size: number };
+  /** Changes when the faces do: every size measured before is stale. */
+  version(): number;
+  /** When a key was last pressed in the text. */
+  lastKey(): number;
+  /** Text blocks pinned to TeX's lines by a build (settle.ts): the layout sets them so. */
+  pins: WeakMap<PMNode, Pin>;
+  /** The layout as it is now, by blocks and rows (keys.ts says what each answers). */
+  layout: Omit<KeyLayout, 'frame'>;
+  /** Forget a text block's lines: the next layout breaks it again. */
+  forget(node: PMNode): void;
+  /**
+   * Lay out again: `rebreak` after a size changed (text blocks forgotten are broken again),
+   * `settle` after the pins changed.
+   */
+  relayout(why: 'rebreak' | 'settle'): void;
+};
+
+/**
+ * How a text block is set where it is not the body's: the font it is measured in (a tag the view
+ * reads from a copy of the galley: see `FONT_PROBES` in view.ts), its line height, how far it is
+ * set in from each side and the indent of its paragraphs. In CSS pixels.
+ */
+export type TextStyle = {
+  tag: string;
+  lineH: number;
+  left: number;
+  right: number;
+  indent: number;
+};
+
+/**
+ * What the layout does with a block that is not as its type says (CORE: this is the one way a
+ * feature changes how a block is laid out, beyond the size of an atom):
+ *
+ * - `unprinted`: TeX prints nothing for it (the preamble, a `\label`, a comment). It takes no row
+ *   and no glue, and does not stand between the blocks around it. It stays in the document.
+ * - `box`: a box of this height, drawn by the feature (the abstract's heading).
+ * - `text`: a paragraph set in a style of its own (the abstract's text).
+ */
+export type BlockRole =
+  { kind: 'unprinted' } | { kind: 'box'; height: number } | { kind: 'text'; style: TextStyle };
+
+/** The sizes a feature gives the layout, by node type: in CSS pixels. */
+export type FeatureLayout = {
+  /** Before each layout of the document. */
+  begin?(doc: PMNode): void;
+  /**
+   * Room taken at the start of a heading's first line by something drawn there that is not its
+   * text (CORE: a heading's number, which a widget draws): the line is broken as if the first
+   * line were this much narrower. CSS pixels; the sum over the features is taken. Asked after
+   * `begin`, for every heading laid out, and again whenever the layout is.
+   */
+  lead?(node: PMNode): number;
+  /**
+   * How a block of the document being laid out is set, when it is not as its type says. The
+   * first feature (in the list's order) that answers is taken. Asked after `begin`.
+   */
+  role?(node: PMNode): BlockRole | undefined;
+  /** A block atom's height (a column's at most is taken). */
+  blockHeight?: Record<string, (node: PMNode) => number>;
+  /** An inline atom's width. */
+  inlineWidth?: Record<string, (node: PMNode) => number>;
+};
+
+/** A node view for some of the nodes of a type: undefined for the others. */
+export type SharedNodeView = (
+  ...args: Parameters<NodeViewConstructor>
+) => ReturnType<NodeViewConstructor> | undefined;
+
+/** A feature as mounted in one view: its parts, each optional. */
+export type MountedFeature = {
+  plugins?: Plugin[];
+  nodeViews?: Record<string, NodeViewConstructor>;
+  /**
+   * Node views for some of the nodes of a type another feature draws the rest of (CORE): the
+   * constructor returns undefined for a node it does not draw, and the next feature in the list,
+   * then the one that owns the type, is asked.
+   */
+  sharedNodeViews?: Record<string, SharedNodeView>;
+  layout?: FeatureLayout;
+  /**
+   * Keys the feature answers, from the layout: `down` takes a key (true: taken); `moves` says
+   * whether it may move the caret, before which the editor's selection is made the screen's.
+   */
+  keys?: {
+    moves?(event: KeyboardEvent): boolean;
+    down(view: EditorView, event: KeyboardEvent): boolean;
+  };
+  /** The editor is made and has the file's text. */
+  start?(view: EditorView): void;
+  /** A transaction the editor has taken (the bridge has heard of it first). */
+  applied?(tr: Transaction): void;
+  /**
+   * The galley is shown as it is laid out, not moved onto sheets: the browser's own answers about
+   * places hold, and the layout's are off.
+   */
+  asLaidOut?(): boolean;
+  destroy?(): void;
+};
+
+export type PagesFeature = {
+  /** For errors, and for the reader. */
+  readonly name: string;
+  /**
+   * Mount the feature in one view: called in features.ts order, once the bridge exists and
+   * before the galley's faces are read (so a feature that changes the look does so here), and
+   * before the editor is made.
+   */
+  mount(env: FeatureEnv): MountedFeature;
+};
+
+/** The features' parts, put together as the view uses them. */
+export type Parts = {
+  plugins: Plugin[];
+  nodeViews: Record<string, NodeViewConstructor>;
+  begin: ((doc: PMNode) => void)[];
+  role: ((node: PMNode) => BlockRole | undefined)[];
+  lead: ((node: PMNode) => number)[];
+  blockHeight: Map<string, (node: PMNode) => number>;
+  inlineWidth: Map<string, (node: PMNode) => number>;
+  moves: ((event: KeyboardEvent) => boolean)[];
+  keyDown: ((view: EditorView, event: KeyboardEvent) => boolean)[];
+  start: ((view: EditorView) => void)[];
+  applied: ((tr: Transaction) => void)[];
+  asLaidOut: (() => boolean)[];
+  destroy: (() => void)[];
+};
+
+/**
+ * Mount `features` in order and put their parts together. Two features that answer for the same
+ * node type (a node view or a size) are a mistake in the list, and said so at once.
+ */
+export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv): Parts {
+  const parts: Parts = {
+    plugins: [],
+    nodeViews: {},
+    begin: [],
+    role: [],
+    lead: [],
+    blockHeight: new Map(),
+    inlineWidth: new Map(),
+    moves: [],
+    keyDown: [],
+    start: [],
+    applied: [],
+    asLaidOut: [],
+    destroy: [],
+  };
+  const owner = new Map<string, string>();
+  const shared = new Map<string, SharedNodeView[]>();
+  const claim = (what: string, type: string, name: string) => {
+    const had = owner.get(`${what}|${type}`);
+    if (had) throw new Error(`Pages features ${had} and ${name} both give the ${what} of ${type}`);
+    owner.set(`${what}|${type}`, name);
+  };
+  for (const feature of features) {
+    const m = feature.mount(env);
+    const { name } = feature;
+    if (m.plugins) parts.plugins.push(...m.plugins);
+    for (const [type, make] of Object.entries(m.nodeViews ?? {})) {
+      claim('node view', type, name);
+      parts.nodeViews[type] = make;
+    }
+    for (const [type, make] of Object.entries(m.sharedNodeViews ?? {}))
+      shared.set(type, [...(shared.get(type) ?? []), make]);
+    if (m.layout?.begin) parts.begin.push(m.layout.begin);
+    if (m.layout?.role) parts.role.push(m.layout.role);
+    if (m.layout?.lead) parts.lead.push(m.layout.lead);
+    for (const [type, size] of Object.entries(m.layout?.blockHeight ?? {})) {
+      claim('height', type, name);
+      parts.blockHeight.set(type, size);
+    }
+    for (const [type, size] of Object.entries(m.layout?.inlineWidth ?? {})) {
+      claim('width', type, name);
+      parts.inlineWidth.set(type, size);
+    }
+    if (m.keys?.moves) parts.moves.push(m.keys.moves);
+    if (m.keys) parts.keyDown.push(m.keys.down);
+    if (m.start) parts.start.push(m.start);
+    if (m.applied) parts.applied.push(m.applied);
+    if (m.asLaidOut) parts.asLaidOut.push(m.asLaidOut);
+    if (m.destroy) parts.destroy.push(m.destroy);
+  }
+  // A type some features draw only some of: they are asked in the list's order, then the owner.
+  for (const [type, makes] of shared) {
+    const owned = parts.nodeViews[type];
+    parts.nodeViews[type] = (node, view, getPos, deco, inner) => {
+      for (const make of makes) {
+        const nv = make(node, view, getPos, deco, inner);
+        if (nv) return nv;
+      }
+      // The editor's own drawing stands where nobody draws it (a node view that is undefined).
+      return owned?.(node, view, getPos, deco, inner) as ReturnType<NodeViewConstructor>;
+    };
+  }
+  return parts;
+}
+
+/** Room a heading's first line gives to what is drawn before its text: the features' sum. */
+export function leadOf(parts: Pick<Parts, 'lead'>, node: PMNode): number {
+  let room = 0;
+  for (const lead of parts.lead) room += lead(node);
+  return room;
+}
+
+/** The role of a block: the first feature's answer, or undefined for a block as its type says. */
+export function roleOf(parts: Pick<Parts, 'role'>, node: PMNode): BlockRole | undefined {
+  for (const role of parts.role) {
+    const r = role(node);
+    if (r) return r;
+  }
+  return undefined;
+}

@@ -1,15 +1,92 @@
-// Section headings. P19 fills in the number; the rest of the node (its style, editing) comes with
-// the heading task that owns it.
-import { type Numbered, numberAt } from '../numbers';
+// Section numbers drawn before headings (G1-F4). P19 (numbers.ts) counts the way LaTeX does; this
+// says which number a heading is drawn with, and where it comes from. Pure: no DOM, no Yjs.
+//
+// A heading is drawn with its number when the paper is an `article` and the command is
+// `\section`, `\subsection` or `\subsubsection` without a star. The number is not text of the
+// paper: the feature that draws it (features/headings.ts) puts it in a widget, never in the
+// document, so it cannot be edited, selected as source or written into the file.
+//
+// Where the number comes from, in this order:
+//
+// 1. The build's own, while it is the build of this very text: the number LaTeX gave the heading's
+//    `\label` (the .aux, `numbers().labels`). It is the only per-heading number a build gives the
+//    page (the line map has no headings, and the look keeps three samples per command), so a
+//    heading without a label has none from the build. The build is trusted only while the paper's
+//    sectioning is as it was when the build arrived (`structureOf`): add or remove a heading and
+//    every number is counted again at once.
+// 2. P19's count from the text as it is now (`provisional`): the numbers the next build gives.
+import type { Item, Numbered } from '../numbers';
 
 export type HeadingPiece = { readonly kind: 'heading' };
 
+/** The level the editor gives each sectioning command (a heading node's `level`). */
+const LEVEL: Record<string, number> = {
+  part: 1,
+  chapter: 1,
+  section: 1,
+  subsection: 2,
+  subsubsection: 3,
+  paragraph: 4,
+  subparagraph: 5,
+};
+
+/** The commands drawn with a number: `\section`, `\subsection` and `\subsubsection`. */
+const DRAWN = new Set(['section', 'subsection', 'subsubsection']);
+
 /**
- * The number to draw before the heading whose command stands at `at` in `file`: the build's
- * where the text has not moved since, otherwise the count the next build will give. Null for a
- * starred heading, or one the class does not number. The number is not text: it is never selected
- * or edited, and the build corrects it at settle.
+ * The room after the number, in ems of the heading's own face: `article` sets
+ * `\thesection\quad` (`\@seccntformat`), and a `\quad` is one em.
  */
-export function headingNumber(numbered: Numbered, file: string, at: number): string | null {
-  return numberAt(numbered, file, at);
+export const GAP_EM = 1;
+
+/** What the build gave: the number of each label. */
+export type Built = { labels: Record<string, { number: string }> };
+
+export type HeadingNumber = {
+  /** The heading node's `level` the command makes. */
+  level: number;
+  /** What is drawn before the heading, or null for none (starred, or not drawn at all). */
+  number: string | null;
+  /** The build's, or P19's count. */
+  from: 'build' | 'count';
+};
+
+/** The sectioning commands of the text, in order: starred ones and those not drawn included. */
+export const sectionsOf = (numbered: Numbered): Item[] =>
+  numbered.items.filter((i) => i.kind === 'section');
+
+/**
+ * The paper's sectioning as the numbers see it: each command, and whether it is counted. Equal
+ * while no heading is added, removed, starred or moved to another level.
+ */
+export const structureOf = (numbered: Numbered): string =>
+  sectionsOf(numbered)
+    .map((i) => `${i.counter}${i.number === null ? '*' : ''}`)
+    .join(' ');
+
+/**
+ * The number to draw for each sectioning command, in the order of the text. `built` is the build
+ * of this text, or null where there is none or it is of other text (then every number is counted).
+ */
+export function headingNumbers(numbered: Numbered, built: Built | null): HeadingNumber[] {
+  const article = numbered.documentClass === 'article';
+  return sectionsOf(numbered).map((item) => {
+    const level = LEVEL[item.counter] ?? 0;
+    if (!article || !DRAWN.has(item.counter) || item.number === null)
+      return { level, number: null, from: 'count' };
+    for (const key of item.labels) {
+      const given = built?.labels[key]?.number;
+      if (given) return { level, number: given, from: 'build' };
+    }
+    return { level, number: item.number, from: 'count' };
+  });
+}
+
+/**
+ * Whether the headings of the document (their levels, in order) are those of the text: as many,
+ * each at the level its command makes. Only then does the n-th heading of one stand for the n-th
+ * of the other; a text a moment behind the document (or ahead of it) is not read as it is.
+ */
+export function agrees(levels: readonly number[], numbers: readonly HeadingNumber[]): boolean {
+  return levels.length === numbers.length && numbers.every((n, i) => n.level === levels[i]);
 }

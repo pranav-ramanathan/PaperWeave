@@ -10,6 +10,7 @@ import {
 import { looks, paragraphs } from './fixtures/index.ts';
 import cmr9 from './fixtures/metrics/cmr9.json';
 import cmr10 from './fixtures/metrics/cmr10.json';
+import cmti10 from './fixtures/metrics/cmti10.json';
 import ptmr7t from './fixtures/metrics/ptmr7t.json';
 import ptmri7t from './fixtures/metrics/ptmri7t.json';
 import { hyphenateEnglish } from './hyphenate.ts';
@@ -343,6 +344,61 @@ describe('frozen lines above the caret', () => {
   });
 });
 
+// ---------------------------------------------------------------- the Pages lines paper
+
+// The first paragraph of `tests/e2e/pages.spec.ts`'s `article(3)` (its source line 6, the first
+// after `\section{Part 1}`, so not indented), as pdfLaTeX broke it: `\documentclass[11pt]{article}`,
+// cmr10 at 10.95pt, `\hsize` 360pt, LaTeX's parameters, US English patterns. TeX's own record, from
+// `\tracingparagraphs=1` in a build of that paper (the chosen breaks; `b` is each line's badness):
+//
+//   @firstpass ... (no feasible breaks at \pretolerance 100)
+//   @secondpass
+//   ... and the one second            @ via @@0 b=0 p=0 d=100     @@2: line 1.2 t=100
+//   ... run of weighed im-            @\discretionary via @@2 b=5 p=50 d=2725   @@4: line 2.2- t=2825
+//   ... against site floor can so site   @ via @@4 b=0 p=0 d=100     @@8: line 3.2 t=2925
+//   ... its that window one repeats   @ via @@8 b=0 p=0 d=100     @@13: line 4.2 t=3025
+//   ... the improves while that when  @ via @@13 b=15 p=0 d=625    @@16: line 5.3 t=3650
+//   change while data the a site while.  @\par via @@16 b=0 d=100  @@17: line 6.2- t=3750
+//
+// The page's TeX breaker drew this paragraph with an overfull second line ("sec-" / "ond ...")
+// because the face it measured (the app's serif, before the paper's look arrived) has a space of
+// 0.2 em, and it took that for TeX's interword glue; with TeX's widths and glue it breaks as TeX.
+describe('the Pages lines paper, as TeX broke it', () => {
+  const PARA =
+    'Steady noise a the measured noise table follow the the and the one second steady another experiment weighed moves reader held run of weighed improves result how floor every the fresh window against site floor can so site repeats result from another when noise moves its that window one repeats against a from steady second a floor measured the improves while that when change while data the a site while.';
+  const font = { name: 'cmr10', size: 10.95 };
+  const words = (): WordInput[] => {
+    let at = 0;
+    return PARA.split(' ').map((text) => {
+      const w = { runs: [{ text, font }], from: at, to: at + text.length };
+      at += text.length + 1;
+      return w;
+    });
+  };
+  const lines = (r: BreakResult, items: Item[]) =>
+    r.lines.map((l) => {
+      const first = items[l.start]!;
+      return `${PARA.slice(first.kind === 'box' ? first.from! : 0, l.to)}${l.hyphen ? '-' : ''}`;
+    });
+
+  test('the same lines, badness and demerits as TeX’s trace', () => {
+    const items = paragraphItems(words(), { metrics, hyphenate: hyphenateEnglish, body: font });
+    const r = breakParagraph(items, 360);
+    expect(lines(r, items)).toEqual([
+      'Steady noise a the measured noise table follow the the and the one second',
+      'steady another experiment weighed moves reader held run of weighed im-',
+      'proves result how floor every the fresh window against site floor can so site',
+      'repeats result from another when noise moves its that window one repeats',
+      'against a from steady second a floor measured the improves while that when',
+      'change while data the a site while.',
+    ]);
+    expect(r.lines.map((l) => l.badness)).toEqual([0, 5, 0, 0, 15, 0]);
+    expect(r.pass).toBe('second');
+    expect(r.demerits).toBe(3750);
+    expect(r.overfull).toBe(0);
+  });
+});
+
 // ---------------------------------------------------------------- the algorithm itself
 
 describe('TeX rules', () => {
@@ -457,5 +513,92 @@ describe('TeX rules', () => {
         });
       }
     }
+  });
+});
+
+// G1-F2: `\emph` in `article` at 11pt (cmr10 and cmti10 at 10.95pt, \hsize 360pt, LaTeX's
+// defaults). The numbers are TeX's own, from pdflatex on these paragraphs: `\showbox` of the
+// lines and of `\hbox{\emph{latency different} the}`, and `\tracingparagraphs=1`.
+describe('emphasis, as TeX sets and breaks it', () => {
+  const tm = new TableMetrics([cmr10, cmti10] as unknown as FontTable[]);
+  const R: FontRef = { name: 'cmr10', size: 10.95 };
+  const I: FontRef = { name: 'cmti10', size: 10.95 };
+  /** Words of a paragraph, `\emph{…}` as italic runs, the last one ending the emphasis; source
+   * offsets as if the words were joined by single spaces. */
+  const wordsOfTex = (source: string): WordInput[] => {
+    let italic = false;
+    let at = 0;
+    return source.split(' ').map((token) => {
+      let text = token;
+      if (text.startsWith('\\emph{')) [text, italic] = [text.slice(6), true];
+      const [inside, after] = text.split('}') as [string, string | undefined];
+      const runs: WordInput['runs'] = [
+        { text: inside, font: italic ? I : R, ...(after === undefined ? {} : { italic: true }) },
+      ];
+      if (after !== undefined) [italic, text] = [false, inside + after];
+      if (after) runs.push({ text: after, font: R });
+      const word = { runs, from: at, to: at + text.length };
+      at += text.length + 1;
+      return word;
+    });
+  };
+  const itemsOf = (source: string, hyphenate = true) =>
+    paragraphItems(wordsOfTex(source), {
+      metrics: tm,
+      body: R,
+      ...(hyphenate ? { hyphenate: hyphenateEnglish } : {}),
+    });
+  /** The last word of each line, as TeX's lines end. */
+  const lineEnds = (source: string, r: BreakResult) => {
+    const plain = source.replace(/\\emph\{([^}]*)\}/g, '$1');
+    return r.lines.map((l) => plain.slice(0, l.to).split(' ').at(-1)! + (l.hyphen ? '-' : ''));
+  };
+
+  test('the italic correction after it is in the items, a kern before the space', () => {
+    const items = itemsOf('Only single single persistence \\emph{latency different} the', false);
+    const at = items.findIndex((it) => it.kind === 'box' && it.text === 'different');
+    const glue = (i: number) => {
+      const it = items[i]!;
+      if (it.kind !== 'glue') throw new Error(`item ${i} is not glue`);
+      return [it.width, it.stretch, it.shrink];
+    };
+    // \hbox{\itshape latency} is 33.57974pt and \hbox{\itshape different} 39.59612pt.
+    expect(items[at - 2]!.width).toBeCloseTo(33.57974, 3);
+    expect(items[at]!.width).toBeCloseTo(39.59612, 3);
+    // Between them, cmti10's space: 3.91763pt plus 1.67899pt minus 1.11932pt.
+    glue(at - 1).forEach((v, i) => expect(v).toBeCloseTo([3.91763, 1.67899, 1.11932][i]!, 4));
+    // After them, \kern 1.03873 (the italic correction of t), then cmr10's space.
+    glue(at + 1).forEach((v, i) => expect(v).toBeCloseTo([1.03873, 0, 0][i]!, 4));
+    glue(at + 2).forEach((v, i) => expect(v).toBeCloseTo([3.65, 1.825, 1.21666][i]!, 4));
+    // None before a full stop or a comma (\nocorrlist): \emph{latency different}. is 80.13516pt.
+    const dot = itemsOf('\\emph{latency different}.', false);
+    const width = dot.filter((it) => it.kind !== 'penalty').reduce((w, it) => w + it.width, 0);
+    expect(width).toBeCloseTo(80.13516, 3);
+  });
+
+  test('a line that goes on past the emphasis has the kern: the line ends TeX chose', () => {
+    // TeX: first pass fails; second pass, `sequentially` b=182 (glue set 1.22238), then
+    // `channel.` b=0; total demerits 46864. Without the kern, `sequentially chan-` fits.
+    const source =
+      'Only single single persistence \\emph{latency different} the versions sequentially channel.';
+    const r = breakParagraph(itemsOf(source), 360, { policy: 'tex' });
+    expect(lineEnds(source, r)).toEqual(['sequentially', 'channel.']);
+    expect(r.pass).toBe('second');
+    expect(r.lines.map((l) => l.badness)).toEqual([182, 0]);
+    expect(r.demerits).toBe(46864);
+    expect(r.lines[0]!.ratio).toBeCloseTo(1.22238, 3);
+  });
+
+  test('a line that ends at the emphasis breaks at the kern, and leaves it out', () => {
+    // TeX: `@\kern via @@0 b=0`, first pass, total demerits 200. The kern stays in the line at
+    // width 0, so the line is set with glue set 0.09222 (0.04 with the kern's width in it).
+    const source =
+      'Are sequence same were the every region for clients within \\emph{persistence that} insertions guarantees only writers.';
+    const r = breakParagraph(itemsOf(source), 360, { policy: 'tex' });
+    expect(lineEnds(source, r)).toEqual(['that', 'writers.']);
+    expect(r.pass).toBe('first');
+    expect(r.lines.map((l) => l.badness)).toEqual([0, 0]);
+    expect(r.demerits).toBe(200);
+    expect(r.lines[0]!.ratio).toBeCloseTo(0.09222, 3);
   });
 });

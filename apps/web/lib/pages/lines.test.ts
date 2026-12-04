@@ -1,7 +1,19 @@
 // The line policies of the Pages view (lines.ts, P17b): TeX's total fit read through the page's own
 // measure, and the lines above the caret kept frozen while a block is typed in.
+import { schema } from '@paperweave/bridge';
 import { expect, test } from 'vitest';
-import { breakText, type Line, type Measure, type Para, type Setting } from './lines';
+import {
+  breakText,
+  type Line,
+  lineDecorations,
+  type LineSetting,
+  type Measure,
+  type Para,
+  readPara,
+  type Setting,
+  slackOf,
+  widthOf,
+} from './lines';
 
 // A font where every character is 7 px wide and a space 3 px: widths are easy to check.
 const measure: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 3 : 7), 0);
@@ -182,4 +194,228 @@ test('an inline atom is a box of its own width inside its word', () => {
   for (const l of lines.slice(0, -1)) expect([at, at + 1]).not.toContain(l.to);
   const holder = lines.find((l) => l.from <= at && at < l.to)!;
   expect(holder.natural).toBeGreaterThan(140);
+});
+
+// ---------------------------------------------------------------- first fit, measured less
+
+/** First fit as it was before it summed words: every line measured whole at every word. */
+function firstFitByLine(p: Para, s: Setting, m: Measure): Line[] {
+  const { text } = p;
+  const n = text.length;
+  const out: Line[] = [];
+  const width = (a: number, b: number) => {
+    let w = 0;
+    for (const r of p.runs) {
+      if (r.to <= a) continue;
+      if (r.from >= b) break;
+      w += r.atom ?? m(text.slice(Math.max(a, r.from), Math.min(b, r.to)), r.font);
+    }
+    return b > a ? w : 0;
+  };
+  let from = 0;
+  let avail = s.width - s.indent;
+  let x = 0;
+  const end = (to: number, trail: number, last: boolean) => {
+    let gaps = 0;
+    for (let c = from; c < to - trail; c++) if (text[c] === ' ' || text[c] === ' ') gaps++;
+    const stretch = s.justify && !last;
+    // The room a line keeps at its end: 0.02 px for each box it is drawn in (lines.ts slackOf).
+    const room = avail - x - slackOf(p, from, to - trail);
+    const space = stretch && gaps ? Math.max(0, room / gaps) : 0;
+    out.push({ from, to, trail, hyphen: false, space, natural: x });
+    from = to;
+    avail = s.width;
+    x = 0;
+  };
+  let i = 0;
+  while (i < n) {
+    let j = i;
+    while (j < n && text[j] === ' ') j++;
+    let k = j;
+    while (k < n && text[k] !== ' ') k++;
+    const w = width(from, k);
+    if (i !== from && w > avail + 0.01) {
+      end(j, j - i, false);
+      i = j;
+      continue;
+    }
+    x = w;
+    i = k;
+  }
+  end(n, 0, true);
+  return out;
+}
+
+/**
+ * A face that is not additive, as a real one is not: a kern after some letters when a space
+ * follows, and every measurement rounded to 1/64 px as the browser's text is. Counts the strings
+ * longer than a word it was asked to measure (the canvas does not cache those).
+ */
+function kerned() {
+  let long = 0;
+  const m: Measure = (text) => {
+    if (text.length > 24) long++;
+    let w = 0;
+    for (let c = 0; c < text.length; c++) {
+      const ch = text[c];
+      w += ch === ' ' ? 3.3 : 6 + ((ch.charCodeAt(0) * 7) % 5) * 0.37;
+      if (ch === ' ' && c > 0 && 'aeoy'.includes(text[c - 1])) w -= 0.4;
+    }
+    return Math.round(w * 64) / 64;
+  };
+  return { m, long: () => long };
+}
+
+test('first fit: the same lines as measuring the whole line at every word', () => {
+  const rnd = seeded(41);
+  for (let t = 0; t < 400; t++) {
+    const text = (t % 7 === 0 ? '  ' : '') + prose(rnd, 5 + Math.floor(rnd() * 120));
+    const s: Setting = {
+      width: 120 + Math.floor(rnd() * 400) + rnd(),
+      indent: Math.floor(rnd() * 30),
+      justify: rnd() < 0.8,
+    };
+    const bold = Math.floor(rnd() * text.length);
+    const p: Para = {
+      text,
+      runs: [
+        { from: 0, to: bold, font: 'f' },
+        { from: bold, to: text.length, font: 'b' },
+      ].filter((r) => r.to > r.from),
+    };
+    const { m } = kerned();
+    const got = breakText(p, s, m, { policy: 'first-fit' }).lines;
+    const want = firstFitByLine(p, s, m);
+    expect(got.map((l) => [l.from, l.to, l.trail])).toEqual(
+      want.map((l) => [l.from, l.to, l.trail]),
+    );
+    got.forEach((l, li) => {
+      expect(l.natural).toBe(want[li].natural);
+      expect(l.space).toBeCloseTo(want[li].space, 9);
+    });
+  }
+});
+
+test('first fit: a line is measured whole about once, not once a word', () => {
+  const rnd = seeded(43);
+  const { m, long } = kerned();
+  let lines = 0;
+  for (let t = 0; t < 50; t++) {
+    const p = para(prose(rnd, 80));
+    lines += breakText(p, set, m, { policy: 'first-fit' }).lines.length;
+  }
+  // Measuring the line whole at every word was about 8 a line here (lines of 420 px); now one for
+  // each line's natural width, and one more where a word ends near the edge.
+  expect(long() / lines).toBeLessThan(2);
+});
+
+test('tex: the word space is TeX’s glue from the setting, not the face’s space character', () => {
+  // A stand-in face (the app's serif before the paper's look is known): its space is narrow,
+  // 1.5 px beside letters of 7 px. Breaking with that as the glue leaves a paragraph too little
+  // stretch and shrink for TeX's tolerance, and the last pass keeps overfull lines, drawn past
+  // the column. With TeX's own glue for the body (a third of an em, as Computer Modern's), the
+  // same words fit, every line but the last filled to the column.
+  const narrow: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 1.5 : 7), 0);
+  const em = 13;
+  const glue = { width: em / 3, stretch: em / 6, shrink: em / 9, extra: em / 9 };
+  const rnd = seeded(11);
+  let overfullFace = 0;
+  let overfullTex = 0;
+  for (let k = 0; k < 40; k++) {
+    const p = para(prose(rnd, 60 + Math.floor(rnd() * 60)));
+    const past = (s: Setting) =>
+      breakText(p, s, narrow, { policy: 'tex' })
+        .lines.slice(0, -1)
+        .filter((l, i) => {
+          const gaps = [...p.text.slice(l.from, l.to - l.trail)].filter((c) => c === ' ').length;
+          return l.natural + gaps * l.space > s.width - (i === 0 ? s.indent : 0) + 0.01;
+        }).length;
+    overfullFace += past(set);
+    overfullTex += past({ ...set, space: glue });
+  }
+  expect(overfullFace).toBeGreaterThan(0);
+  expect(overfullTex).toBe(0);
+});
+
+// ---------------------------------------------------------------- Emphasis (G1-F2)
+
+/** The galley's fonts as view.ts writes them, in the served Latin Modern at 11pt (14.545 px). */
+const LM = '"PW Latin Modern", "Latin Modern Roman", serif';
+const fontOfMarks = (marks: readonly string[]) =>
+  `${marks.some((m) => m === 'emph' || m === 'textit') ? 'italic' : 'normal'} 400 14.545px ${LM}`;
+const emph = (text: string) => schema.text(text, [schema.marks.emph.create()]);
+const block = (...parts: (string | ReturnType<typeof emph>)[]) =>
+  schema.nodes.paragraph.create(
+    null,
+    parts.map((x) => (typeof x === 'string' ? schema.text(x) : x)),
+  );
+
+test("emphasis: TeX's italic correction after it, where LaTeX puts one", () => {
+  // \emph{latency different} the: cmti10's correction of `t` is 0.094861 of the size.
+  const read = (node: ReturnType<typeof block>) => readPara(node, fontOfMarks, () => 0);
+  const p = read(block('Only single ', emph('latency different'), ' the'));
+  expect(p.runs.map((r) => r.italic)).toEqual([undefined, expect.any(Number), undefined]);
+  expect(p.runs[1].italic).toBeCloseTo(0.094861 * 14.545, 9);
+  // At the end of the block too (\par is not in \nocorrlist); `ff` ends in its ligature's.
+  expect(read(block('so ', emph('stuff'))).runs[1].italic).toBeCloseTo(0.211945 * 14.545, 9);
+  // None before a full stop or a comma, none in a face whose numbers are not known (the app's
+  // serif before the paper's look), and none after upright type.
+  expect(read(block(emph('different'), '. The')).runs[0].italic).toBeUndefined();
+  expect(read(block(emph('different'), ', the')).runs[0].italic).toBeUndefined();
+  const literata = readPara(
+    block(emph('different'), ' the'),
+    (m) => `${m.length ? 'italic' : 'normal'} 400 16px literata, serif`,
+    () => 0,
+  );
+  expect(literata.runs[0].italic).toBeUndefined();
+  expect(read(block('upright', ' the')).runs.every((r) => r.italic === undefined)).toBe(true);
+});
+
+test('emphasis: the correction counts where a line goes on, and is drawn there only', () => {
+  // `aaa bbb ccc ddd`, `bbb` italic with a correction of 10 px.
+  const p: Para = {
+    text: 'aaa bbb ccc ddd',
+    runs: [
+      { from: 0, to: 4, font: 'f' },
+      { from: 4, to: 7, font: 'i', italic: 10 },
+      { from: 7, to: 15, font: 'f' },
+    ],
+  };
+  // On a line that goes on past it, the kern is in the width; a line that ends right after it
+  // ends at the kern, as TeX breaks there, and leaves it out. The block's end keeps it.
+  expect(widthOf(p, 0, 11, measure)).toBe(measure('aaa bbb ccc', 'f') + 10);
+  expect(widthOf(p, 0, 7, measure)).toBe(measure('aaa bbb', 'f'));
+  const end: Para = { text: 'aaa bbb', runs: [p.runs[0], { ...p.runs[1] }] };
+  expect(widthOf(end, 0, 7, measure)).toBe(measure('aaa bbb', 'f') + 10);
+  // Each font change is one more box, and the letter with the margin one more.
+  expect(slackOf(p, 0, 11)).toBeCloseTo(4 * 0.02, 9);
+  expect(slackOf(p, 0, 7)).toBeCloseTo(2 * 0.02, 9);
+  expect(slackOf(p, 8, 15)).toBeCloseTo(0.02, 9);
+
+  const s: LineSetting = {
+    soft: false,
+    split: false,
+    width: 1000,
+    jumpBefore: () => null,
+    column: () => 0,
+  };
+  const line = (from: number, to: number, trail: number): Line => ({
+    from,
+    to,
+    trail,
+    hyphen: false,
+    space: 0,
+    natural: 0,
+  });
+  const margins = (lines: Line[]) =>
+    lineDecorations(0, lines, s, p)
+      .filter(
+        (d) =>
+          (d as unknown as { type: { attrs?: { class?: string } } }).type.attrs?.class === 'pg-ic',
+      )
+      .map((d) => [d.from, d.to]);
+  // The line goes on past `bbb`: its last letter carries the margin.
+  expect(margins([line(0, 12, 1), line(12, 15, 0)])).toEqual([[6, 7]]);
+  // The line ends after `bbb`: no margin, as no kern.
+  expect(margins([line(0, 8, 1), line(8, 15, 0)])).toEqual([]);
 });
