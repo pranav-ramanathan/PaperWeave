@@ -54,6 +54,7 @@ import {
   stepsBack,
   wentTo,
 } from '../../../../../lib/leaving';
+import { latexHighlight } from '../../../../../lib/cm-latex-highlight';
 import { carry, onShow, showInPdf, taken } from '../../../../../lib/pdfsync';
 import { wordAt } from '../../../../../lib/pdfword';
 import { onFiles, refreshFiles } from '../../../../../lib/paperfiles';
@@ -233,20 +234,21 @@ const nextDecorator = new MatchDecorator({
   decoration: (m) =>
     m[0][0] === '%' ? nextTokens.comment : m[0][0] === '\\' ? nextTokens.command : nextTokens.math,
 });
+const nextBase = EditorView.theme({
+  '&': { color: 'var(--foreground)', backgroundColor: 'var(--card)' },
+  '.cm-scroller': { fontFamily: 'var(--font-mono)' },
+  '.cm-gutters': {
+    color: 'var(--muted-foreground)',
+    backgroundColor: 'var(--background)',
+    borderRight: '1px solid var(--border)',
+  },
+  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--src-active-line)' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--foreground)' },
+  '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground':
+    { backgroundColor: 'var(--accent)' },
+});
 const nextTheme = [
-  EditorView.theme({
-    '&': { color: 'var(--foreground)', backgroundColor: 'var(--card)' },
-    '.cm-scroller': { fontFamily: 'var(--font-mono)' },
-    '.cm-gutters': {
-      color: 'var(--muted-foreground)',
-      backgroundColor: 'var(--background)',
-      borderRight: '1px solid var(--border)',
-    },
-    '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--src-active-line)' },
-    '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--foreground)' },
-    '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground':
-      { backgroundColor: 'var(--accent)' },
-  }),
+  nextBase,
   ViewPlugin.fromClass(
     class {
       tokens: DecorationSet;
@@ -1051,6 +1053,20 @@ export default function FileEditor(props: {
         extensions: [
           EditorView.cspNonce.of(pageNonce()),
           EditorView.domEventHandlers({
+            // Source mode with Pages on: a double-click shows that place in the PDF. The word is
+            // selected as a double-click always does; Mod+Shift+Enter stays.
+            dblclick: (e, v) => {
+              if (!props.pages || modeNow.current !== 'source') return false;
+              const at = v.posAtCoords({ x: e.clientX, y: e.clientY });
+              if (at === null) return false;
+              const line = v.state.doc.lineAt(at);
+              showInPdf({
+                fileId,
+                line: line.number,
+                share: line.length ? (at - line.from) / line.length : 0,
+              });
+              return false;
+            },
             // LaTeX copied from the visual view goes in as it is: `<` as \textless{}, a formula
             // as its source. Anything else is pasted as the browser would.
             paste: (e, v) => {
@@ -1074,7 +1090,8 @@ export default function FileEditor(props: {
             },
           }),
           lineNumbers(),
-          ...nextTheme,
+          // With Pages on, the syntax colours of lib/cm-latex-highlight.ts; otherwise the three token colours.
+          ...(props.pages ? [nextBase, latexHighlight] : nextTheme),
           // Spaces and zero-width characters that pdfLaTeX stops at are shown as a red dot, with
           // their code on hover. U+00A0, U+200C, U+200D and U+3000 build and are left alone.
           highlightSpecialChars({
