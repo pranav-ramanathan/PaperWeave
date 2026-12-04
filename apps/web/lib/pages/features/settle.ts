@@ -212,7 +212,7 @@ function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
     out.push({
       pos: null,
       page: null,
-      what: 'the page is drawn in its class’s usual look, not the paper’s own',
+      what: 'the page is not drawn in the look of the latest build (its class’s usual look, or an older one)',
     });
   if (look.note) out.push({ pos: null, page: null, what: `the paper’s look: ${look.note}` });
   for (const [b, whats] of [...said].sort((x, y) => x[0] - y[0]))

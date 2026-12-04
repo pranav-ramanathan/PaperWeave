@@ -23,13 +23,27 @@ async function reading(page: Page, on: boolean) {
  * build after the first). axe waits for no fade that is running as it starts (axeFound), but one
  * that starts while it reads (a few seconds here) was read part-way, faint: color-contrast on
  * those lines. So the page is audited once it is drawn in the look it keeps (`data-look`) and
- * settled on the build of the text as it is (the status line), with nothing left to bring up to
- * date (`data-pending`).
+ * settled on the build of the text as it is (the status line's state, and `data-settled` the
+ * latest build), with nothing left to bring up to date (`data-pending`).
  */
 async function atRest(page: Page) {
   const view = page.getByTestId('pages-view');
   await expect(view).toHaveAttribute('data-look', 'final', { timeout: 120_000 });
-  await expect(page.locator('.pg-status')).toHaveText('Matches the PDF', { timeout: 120_000 });
+  // Settled on the build of the text as it is, with its look, pictures and printed text in: the
+  // status is past "Building…" and "ahead" (G1-F7). In the reading layout it says so ("Reading
+  // layout: …", state `reading`) rather than "Matches the PDF"; on the pages, `matches` or
+  // `approximate`. Each of the three holds only once the page is settled on the latest build.
+  await expect(page.locator('.pg-status')).toHaveAttribute(
+    'data-state',
+    /^(matches|approximate|reading)$/,
+    { timeout: 120_000 },
+  );
+  const settled = await view.locator('.pg-root').getAttribute('data-settled');
+  const id = /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1];
+  const { latest } = (await (await page.request.get(`/projects/${id}/builds`)).json()) as {
+    latest: { id: string; stale: boolean } | null;
+  };
+  expect(latest && !latest.stale ? latest.id : null).toBe(settled);
   await expect(view).toHaveAttribute('data-pending', 'false');
 }
 

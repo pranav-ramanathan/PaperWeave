@@ -37,7 +37,16 @@ type Learned = { frame: Frame; styles: PageStyles; note: string | null; same: st
  * `learned` what it makes of the view (null: that build has no look that can be drawn as pages,
  * D7: no usable columns).
  */
-type Own = { build: string; learned: Learned | null };
+type Own = {
+  build: string;
+  learned: Learned | null;
+  /**
+   * The look of `build` never came (still being made after a minute): `learned` is the look of a
+   * build before it, kept so that nothing is drawn again, but not known to be this build's. The
+   * status does not say "Matches the PDF" over it (honest.ts).
+   */
+  unknown?: boolean;
+};
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -214,9 +223,12 @@ export function PagesView({
         await pause(LOOK_AGAIN_MS);
         if (stop.signal.aborted || wanted !== build) return;
       }
-      // Still being made after a minute: none, for this build. The class's look stays, and the
-      // page is final in it (pages-reflow waits on that), rather than pending for ever.
-      if (!stop.signal.aborted && wanted === build) setOwn({ build, learned: null });
+      // Still being made after a minute: the page is final in the look it has (pages-reflow waits
+      // on that), rather than pending for ever. The look of a build before stays (a paper's look
+      // rarely changes, and taking it away would draw the page again in the class's), but it is
+      // not known to be this build's: the status says the page is approximate, never "Matches".
+      if (!stop.signal.aborted && wanted === build)
+        setOwn((was) => ({ build, learned: was?.learned ?? null, unknown: true }));
     };
     const off = onBuilds((h) => {
       const last = h?.lastGood;
@@ -329,7 +341,7 @@ export function PagesView({
   const tellLook = () =>
     lookShown({
       build: own?.build ?? null,
-      own: !!own?.learned && drawnIn.current?.look === own.learned,
+      own: !!own?.learned && !own.unknown && drawnIn.current?.look === own.learned,
       note: drawnIn.current?.note ?? null,
     });
   const tell = useRef(tellLook);
