@@ -1709,13 +1709,21 @@ export default function FileEditor(props: {
         );
       return { from: place(from, 0), to: place(to, -1), words: text.toString().slice(from, to) };
     };
-    const whereIs = (encoded: string) =>
-      Y.createAbsolutePositionFromRelativePosition(
-        Y.decodeRelativePosition(fromBase64(encoded)),
-        doc,
-      )?.index ?? -1;
+    // The stretches' places, decoded once: the checker's findings on a long paper are hundreds,
+    // and decoding them all again was most of marking them. Only those of the stretches marked
+    // last are kept (`markThreads`).
+    let decoded = new Map<string, Y.RelativePosition>();
+    const whereIs = (encoded: string, keep?: Map<string, Y.RelativePosition>) => {
+      let at = decoded.get(encoded);
+      if (!at) at = Y.decodeRelativePosition(fromBase64(encoded));
+      keep?.set(encoded, at);
+      return Y.createAbsolutePositionFromRelativePosition(at, doc)?.index ?? -1;
+    };
     let reviewCount = -1;
+    // Whether the text has changed since the stretches were last marked (`remark`).
+    let unmarked = false;
     markThreads.current = () => {
+      unmarked = false;
       // Each with the id the review drawer knows it by: a click on its mark opens it there.
       const open = [
         ...threadsNow.current.map((t) => ({ ...t, kind: 'thread' as const, mark: String(t.id) })),
@@ -1731,12 +1739,14 @@ export default function FileEditor(props: {
           mark: String(f.from),
         })),
       ];
+      const keep = new Map<string, Y.RelativePosition>();
       const ranges = open.flatMap((x) => {
-        const [from, to] = [whereIs(x.from), whereIs(x.to)];
+        const [from, to] = [whereIs(x.from, keep), whereIs(x.to, keep)];
         return x.status === 'open' && from >= 0 && to > from
           ? [{ from, to, kind: x.kind, id: x.mark }]
           : [];
       });
+      decoded = keep;
       const count = [...threadsNow.current, ...proposalsNow.current].filter(
         (x) => x.status === 'open',
       ).length;
@@ -1761,9 +1771,22 @@ export default function FileEditor(props: {
       }).catch(() => 'conflict' as const);
       return done !== 'conflict';
     };
-    // The stretches move as the text does. Marked again once every view has caught up with it.
-    const remark = () => queueMicrotask(() => markThreads.current());
+    // The stretches move as the text does. Marked again once every view has caught up with it;
+    // but only in an editor that is shown. In Pages both are hidden (the source parked, the visual
+    // editor behind the page), so the marks were placed nowhere, and placing them took 5 ms of a
+    // key on a long paper with the checker's findings. They are marked when either is shown again:
+    // the source by `parkSource`, the visual editor here.
+    const marksShown = () => !parked || (!!visual && !visualHost.current?.hidden);
+    const remark = () => {
+      if (!marksShown()) unmarked = true;
+      else queueMicrotask(() => markThreads.current());
+    };
     text.observe(remark);
+    const visualShown = new MutationObserver(() => {
+      if (unmarked && marksShown()) markThreads.current();
+    });
+    if (visualHost.current)
+      visualShown.observe(visualHost.current, { attributes: true, attributeFilter: ['hidden'] });
     showStretch.current = (a, b) => {
       const [from, to] = [whereIs(a), whereIs(b)];
       if (from < 0 || to < from) return false;
@@ -1944,6 +1967,7 @@ export default function FileEditor(props: {
       mayLeave.current = () => true;
       // A stretch still waiting to be marked has no view to be marked in.
       markThreads.current = () => {};
+      visualShown.disconnect();
       for (const t of pending) {
         clearTimeout(t);
         clearInterval(t);
