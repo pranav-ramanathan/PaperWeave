@@ -16,6 +16,15 @@
 //    tried (never the paragraph's first word), only its letters in one font, from its first
 //    letter up to the first character that is not one, and not at all if the word also has a
 //    typed hyphen. Each point is `\hyphenpenalty` with the hyphen's width, marked `auto`.
+//  - Where `\emph{…}` or `\textit{…}` ends before upright type, LaTeX adds TeX's italic
+//    correction (`\/`: a kern, the last italic letter's lean), unless the next character is a
+//    `.` or a `,` (`\nocorrlist`; ltfntcmd's `\maybe@ic`). It is an explicit kern, so where a
+//    space follows it TeX may break AT the kern, and not at the space after it (glue after an
+//    explicit kern is no breakpoint): a line that ends after the emphasis leaves the kern out,
+//    and one that goes on has it. That kern is a glue item of its width with no stretch or
+//    shrink, before the space. Inside a word, or before a tie or the paragraph's end, the kern is
+//    no breakpoint and is part of the box. The space after it is the upright font's, with the
+//    space factor of the word's last character (a kern leaves the space factor alone).
 //  - The end of the paragraph is `\penalty10000 \hskip\parfillskip` and a forced break.
 //
 // Widths across a cut. A word cut into pieces at its hyphenation points has piece widths that
@@ -30,7 +39,16 @@ import type { FontRef, MetricsProvider, SpaceGlue } from './metrics.ts';
 import { INF_PENALTY, type Item } from './types.ts';
 
 /** A stretch of text in one font. */
-export type TextRun = { text: string; font: FontRef };
+export type TextRun = {
+  text: string;
+  font: FontRef;
+  /** `\emph{…}` or `\textit{…}` ends after this run, before upright type: TeX's italic
+   * correction follows it, unless the next character is in `\nocorrlist` (see `NOCORR`). */
+  italic?: boolean;
+};
+
+/** LaTeX's `\nocorrlist`: before these, `\emph` and `\textit` add no italic correction. */
+export const NOCORR = '.,';
 
 /** One word of a paragraph: text between two spaces, perhaps in several fonts. */
 export type WordInput = {
@@ -232,17 +250,30 @@ export function paragraphItems(words: readonly WordInput[], options: ItemOptions
   words.forEach((word, wi) => {
     const text = word.runs.map((r) => r.text).join('');
     if (text.length === 0) return;
-    // Width of the word up to character `at`, each run in its own font.
+    // The italic correction after each run that has one: the next character, in this word or
+    // after it (a space, or the end of the paragraph), is not in \nocorrlist.
+    const kerns = word.runs.map((r, ri) => {
+      if (!r.italic || !m.italic) return 0;
+      const next = word.runs[ri + 1]?.text[0] ?? '';
+      return next && NOCORR.includes(next) ? 0 : m.italic(r.text, r.font);
+    });
+    // The one after the word, before a space that may break: an item of its own (see above).
+    const last = word.runs.length - 1;
+    const breakable = wi < words.length - 1 && !word.tie ? kerns[last]! : 0;
+    if (breakable) kerns[last] = 0;
+    // Width of the word up to character `at`, each run in its own font, with the italic
+    // correction of every run that ends by then.
     const upTo = (at: number, extra = '') => {
       let w = 0;
       let n = 0;
-      for (const r of word.runs) {
-        if (n >= at) break;
+      word.runs.forEach((r, ri) => {
+        if (n >= at) return;
         const part = r.text.slice(0, at - n);
         const last = n + r.text.length >= at;
         w += m.width(last ? part + extra : part, r.font);
         n += r.text.length;
-      }
+        if (n <= at) w += kerns[ri]!;
+      });
       return w;
     };
     const offset = (at: number) =>
@@ -277,6 +308,7 @@ export function paragraphItems(words: readonly WordInput[], options: ItemOptions
       to: word.to ?? offset(text.length),
     });
 
+    if (breakable) out.push({ kind: 'glue', width: breakable, stretch: 0, shrink: 0 });
     if (wi === words.length - 1) return;
     const next = words[wi + 1]!;
     const before = word.runs.at(-1)!.font;
