@@ -657,14 +657,39 @@ function catchUp(view: EditorView) {
   }
 }
 
+/**
+ * Have the editor read the screen now, as it does when the browser tells it the caret moved.
+ * The browser moves the caret itself for an arrow key or a click and says so in a task of its
+ * own (`selectionchange`); input comes first in Chromium, so a key pressed just after can be
+ * handled before that, while the editor's selection is still the one from before the move.
+ * Mod+Shift+L pressed just after ArrowLeft carried the caret from before the arrow to Source.
+ *
+ * This is the editor's own reading (prosemirror-view's DOM observer, which that event runs; it is
+ * not in the package's types), not `catchUp`'s: it takes the screen's caret only where the browser
+ * moved it, not where the screen is behind a change the editor made itself.
+ */
+function readScreen(view: EditorView) {
+  const observer = (view as unknown as { domObserver: { forceFlush(): void; flush(): void } })
+    .domObserver;
+  // A reading already due (after typed text) is done now; otherwise read the caret.
+  observer.forceFlush();
+  observer.flush();
+}
+
 /** What the view gives its owner. */
 export type Mounted = {
   view: EditorView;
   setEditable(on: boolean): void;
-  /** The selection as two places in the file's text (for the toggle to Source, P23). */
+  /**
+   * The selection as two places in the file's text (for the toggle to Source, P23), as it is
+   * shown: a caret the browser has just moved is taken first.
+   */
   place(): { anchor: number; head: number };
-  /** Select between two places in the file's text, and bring them into view (P23). */
-  select(anchor: number, head: number): void;
+  /**
+   * Select between two places in the file's text, and bring them into view (P23); with `focus`
+   * (the default) the view takes the keyboard too.
+   */
+  select(anchor: number, head: number, focus?: boolean): void;
   destroy(): void;
 };
 
@@ -1151,17 +1176,19 @@ export function mountPages(
       view.setProps({});
     },
     place() {
+      // The caret as it is shown, which the editor may not have heard of yet (`readScreen`).
+      readScreen(view);
       const { doc, selection } = view.state;
       const head = toSrc(bridge.model, doc, selection.head, -1);
       const anchor = selection.empty ? head : toSrc(bridge.model, doc, selection.anchor, -1);
       return { anchor, head };
     },
-    select(anchor, head) {
+    select(anchor, head, focus = true) {
       const { doc } = view.state;
       const at = (off: number) => Selection.near(doc.resolve(fromSrc(bridge.model, doc, off)));
       const [a, h] = [at(anchor), at(head)];
       const sel = a.eq(h) ? a : TextSelection.between(a.$anchor, h.$head);
-      view.focus();
+      if (focus) view.focus();
       view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
     },
     destroy() {

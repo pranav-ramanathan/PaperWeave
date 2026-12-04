@@ -2,8 +2,18 @@
 // is in that word in the source, with the PDF pane beside the code; and back, to the full-width
 // page with the caret in the same word. From the keyboard only. Runs only where the web server
 // was started with PAGES=1.
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { newPaper, person, signIn } from './helpers';
+
+/** The word the caret is in, as the page shows it. */
+const inWord = (page: Page) =>
+  page.evaluate(() => {
+    const sel = getSelection();
+    const text = sel?.anchorNode?.textContent ?? '';
+    const at = sel?.anchorOffset ?? 0;
+    const [before, after] = [text.slice(0, at).match(/\w*$/)![0], text.slice(at).match(/^\w*/)![0]];
+    return before + after;
+  });
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
@@ -35,18 +45,7 @@ test('Mod+Shift+L swaps Pages and Source with the caret in the same word', async
   await expect(pdfPane).toBeVisible();
   await expect(handle).toBeVisible();
   await expect(code).toBeFocused();
-  const inWord = () =>
-    page.evaluate(() => {
-      const sel = getSelection();
-      const text = sel?.anchorNode?.textContent ?? '';
-      const at = sel?.anchorOffset ?? 0;
-      const [before, after] = [
-        text.slice(0, at).match(/\w*$/)![0],
-        text.slice(at).match(/^\w*/)![0],
-      ];
-      return before + after;
-    });
-  await expect.poll(inWord).toBe('zyzzyva');
+  await expect.poll(() => inWord(page)).toBe('zyzzyva');
   const [box, pdf] = [await code.boundingBox(), await pdfPane.boundingBox()];
   expect(box!.x + box!.width).toBeLessThanOrEqual(pdf!.x);
 
@@ -55,6 +54,77 @@ test('Mod+Shift+L swaps Pages and Source with the caret in the same word', async
   await expect(pagesView).toBeVisible();
   await expect(pdfPane).toBeHidden();
   await expect(handle).toBeHidden();
-  await expect.poll(inWord).toBe('zyzzyva');
+  await expect.poll(() => inWord(page)).toBe('zyzzyva');
   await expect(galley).toBeFocused();
+});
+
+// The browser says that an arrow key moved the caret in a task of its own (`selectionchange`),
+// and a key pressed just after can be handled first. Here the caret is moved and Mod+Shift+L
+// pressed in one task, so the key always comes first: what it carries to Source is the caret as
+// the page shows it, not the one from before the move.
+test('Mod+Shift+L at once after the caret moved carries the caret as shown', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { page, email } = await person(browser, 'pages-toggle-moved');
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await newPaper(page, 'Pages toggle moved', 'article');
+
+  const pagesView = page.getByTestId('pages-view');
+  await expect(pagesView.locator('.pg-sheet').first()).toBeVisible();
+  await pagesView.locator('.pg-galley p').first().click();
+  await page.keyboard.type(' zyzzyva ');
+  // Back into the word as ArrowLeft does, and the toggle's key in the same task.
+  await page.evaluate(() => {
+    const sel = getSelection()!;
+    for (let i = 0; i < 3; i++) sel.modify('move', 'backward', 'character');
+    const key = { key: 'L', code: 'KeyL', ctrlKey: true, shiftKey: true };
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { ...key, bubbles: true, cancelable: true }),
+    );
+  });
+  const code = page.locator('.editor .cm-content');
+  await expect(code).toBeFocused();
+  await expect.poll(() => inWord(page)).toBe('zyzzyva');
+});
+
+// Pages is drawn in the class's look until the paper's own arrives, and then drawn again in it.
+// The place the toggle carried, and the keyboard, stay through that: here the paper's look is
+// held back (answered "still being made") until the toggle is done, so it arrives after.
+test('the caret the toggle carried stays when the paper’s own look arrives', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { page, email } = await person(browser, 'pages-toggle-look');
+  let held = true;
+  await page.route(/\/projects\/[0-9a-f-]+\/builds\/[0-9a-f-]+\/look$/, (route) =>
+    held ? route.fulfill({ status: 202, json: {} }) : route.fallback(),
+  );
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await newPaper(page, 'Pages toggle look', 'article');
+
+  const pagesView = page.getByTestId('pages-view');
+  await expect(pagesView.locator('.pg-sheet').first()).toBeVisible();
+  const galley = pagesView.locator('.pg-galley');
+  await galley.locator('p').first().click();
+  await page.keyboard.type(' zyzzyva ');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Control+Shift+L');
+  await expect(page.locator('.editor .cm-content')).toBeFocused();
+  await page.keyboard.press('Control+Shift+L');
+  await expect(galley).toBeFocused();
+  await expect.poll(() => inWord(page)).toBe('zyzzyva');
+
+  // The paper's look comes (once its build is done): the page is drawn again, in a new galley.
+  const before = await galley.elementHandle();
+  held = false;
+  await expect
+    .poll(() => before!.evaluate((node) => node.isConnected), { timeout: 60_000 })
+    .toBe(false);
+  await expect(galley).toBeFocused();
+  await expect.poll(() => inWord(page)).toBe('zyzzyva');
 });
