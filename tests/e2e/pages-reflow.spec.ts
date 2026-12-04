@@ -16,6 +16,23 @@ async function reading(page: Page, on: boolean) {
   await expect(page.locator('.pg-sheet').first())[on ? 'toBeHidden' : 'toBeVisible']();
 }
 
+/**
+ * The page as it stays, for axe to read. A build that comes in settles the page on TeX's lines,
+ * and the lines that moves come in from faint ink (settle.ts, motion.css); so does every line a
+ * new view moves as it settles, and the view is made again when the paper's own look arrives (a
+ * build after the first). axe waits for no fade that is running as it starts (axeFound), but one
+ * that starts while it reads (a few seconds here) was read part-way, faint: color-contrast on
+ * those lines. So the page is audited once it is drawn in the look it keeps (`data-look`) and
+ * settled on the build of the text as it is (the status line), with nothing left to bring up to
+ * date (`data-pending`).
+ */
+async function atRest(page: Page) {
+  const view = page.getByTestId('pages-view');
+  await expect(view).toHaveAttribute('data-look', 'final', { timeout: 120_000 });
+  await expect(page.locator('.pg-status')).toHaveText('Matches the PDF', { timeout: 120_000 });
+  await expect(view).toHaveAttribute('data-pending', 'false');
+}
+
 /** The colours of the app, light or dark, and the desk behind the page proves they changed. */
 const DESK = 'rgb(18, 22, 20)'; // --background, dark (as theme.spec reads it)
 async function dark(page: Page, on: boolean) {
@@ -74,7 +91,8 @@ test('slices are off at 320 px and at 400% zoom, and the text is still typed in'
   );
   expect(lines).toBeGreaterThan(1.5);
 
-  // axe at 320 px, light and dark.
+  // axe at 320 px, light and dark, on the page as it stays.
+  await atRest(page);
   await dark(page, false);
   await audit(page, 'pages reading layout, 320 px, light');
   await dark(page, true);
@@ -93,6 +111,7 @@ test('slices are off at 320 px and at 400% zoom, and the text is still typed in'
   expect(await page.evaluate(() => [innerWidth, devicePixelRatio])).toEqual([320, 4]);
   await reading(page, true);
   expect(await sticksOut(page)).toEqual([]);
+  await atRest(page);
   await dark(page, false);
   await audit(page, 'pages reading layout, 400% zoom, light');
   await dark(page, true);
