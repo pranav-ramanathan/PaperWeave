@@ -1,9 +1,12 @@
 import { defineConfig } from '@playwright/test';
+import { readdirSync, readFileSync } from 'node:fs';
 
 // The ports of the two servers this run starts. Slot A (3100, 4100) is what CI uses; another
 // slot sets both, and DATABASE_URL, so that two runs do not meet (README.md, "Test slots").
 const webPort = Number(process.env.E2E_WEB_PORT) || 3100;
 const syncPort = Number(process.env.E2E_SYNC_PORT) || 4100;
+
+const pdfEdit = process.env.PAPERWEAVE_PDF_EDIT === '1';
 
 // The services in infra/compose.yaml. The environment overrides these.
 const services = {
@@ -24,13 +27,50 @@ const services = {
   GRAMMAR_URL: 'http://127.0.0.1:8010',
   // The editor workbench at /spike, which the spike tests use. Off anywhere people use.
   SPIKE: '1',
-  PAPERWEAVE_PDF_EDIT: '1',
-  NEXT_PUBLIC_PDF_EDIT: '1',
+  // Editing in the PDF stays off (as it ships) unless the run sets PAPERWEAVE_PDF_EDIT=1: with it
+  // on, the one build worker makes a second, marked build after every successful build, which
+  // holds up the builds other tests wait for. Only pdf-edit.spec.ts needs it (and only runs with
+  // it); CI runs that spec in a step of its own.
+  ...(pdfEdit ? { NEXT_PUBLIC_PDF_EDIT: '1' } : {}),
   ...(process.env as Record<string, string>),
 };
 
+// Specs that run in a step of their own, never in the e2e project's shards.
+const apart = [/mail-down\.spec\.ts$/, ...(pdfEdit ? [] : [/pdf-edit\.spec\.ts$/])];
+
+/**
+ * CI's browser shards: E2E_SHARD=k/n runs the k-th of n. Playwright's own --shard cuts the tests,
+ * in file order, into runs of equal count, and the long specs sit near the start of the alphabet,
+ * so one shard had half again the test time of another. Here whole spec files are dealt out by
+ * the seconds they took in CI (tests/e2e/shard-weights.json, written by scripts/e2e-weights.ts),
+ * the longest first, each to the shard with the least so far; a spec not listed yet counts as
+ * UNWEIGHED seconds. Inside a shard, fullyParallel spreads the tests over the workers.
+ */
+function shardSpecs(shard: string): RegExp[] {
+  const [k, n] = shard.split('/').map(Number);
+  if (!(n >= 1 && k >= 1 && k <= n)) throw new Error(`E2E_SHARD=${shard}: expected k/n`);
+  const UNWEIGHED = 10;
+  const weights: Record<string, number> = JSON.parse(
+    readFileSync(new URL('./tests/e2e/shard-weights.json', import.meta.url), 'utf8'),
+  );
+  const specs = readdirSync(new URL('./tests/e2e/', import.meta.url))
+    .filter((f) => f.endsWith('.spec.ts') && !apart.some((r) => r.test(f)))
+    .map((f) => ({ f, s: weights[f] ?? UNWEIGHED }))
+    .sort((a, b) => b.s - a.s || a.f.localeCompare(b.f));
+  const shards = Array.from({ length: n }, () => ({ s: 0, specs: [] as string[] }));
+  for (const { f, s } of specs) {
+    const least = shards.reduce((a, b) => (b.s < a.s ? b : a));
+    least.s += s;
+    least.specs.push(f);
+  }
+  return shards[k - 1].specs.map((f) => new RegExp(`/${f.replace(/\./g, '\\.')}$`));
+}
+
 export default defineConfig({
   testDir: 'tests/e2e',
+  // Tests, not files, are what the workers share out. A spec whose tests must run in order, in
+  // one worker, says so with test.describe.configure({ mode: 'default' }) (or 'serial').
+  fullyParallel: true,
   globalSetup: './tests/e2e-global-setup.ts',
   timeout: 90_000,
   // One at a time unless E2E_WORKERS says otherwise, so that the timing tests are not competing
@@ -40,7 +80,11 @@ export default defineConfig({
   reporter: 'list',
   use: { baseURL: `http://localhost:${webPort}`, trace: 'off' },
   projects: [
-    { name: 'e2e', testIgnore: /mail-down\.spec\.ts/ },
+    {
+      name: 'e2e',
+      testIgnore: apart,
+      ...(process.env.E2E_SHARD ? { testMatch: shardSpecs(process.env.E2E_SHARD) } : {}),
+    },
     // Pauses the one mail container for everyone, so it runs when nothing else is running.
     { name: 'mail-down', testMatch: /mail-down\.spec\.ts/, dependencies: ['e2e'] },
   ],
