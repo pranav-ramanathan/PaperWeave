@@ -44,7 +44,9 @@ import { VISUAL_SHORTCUTS } from '../visual';
 import { requestCompile } from '../workspace-bus';
 import { watchFar } from './far';
 import { pagesKeys } from './keys';
+import { createHard, type Hards } from './nodes/hardview';
 import { createMaths, type Maths } from './nodes/math';
+import type { HardFeed } from './hardfeed';
 import {
   breakLines,
   breakText,
@@ -173,6 +175,8 @@ type Ctx = {
   moved: Set<PMNode>;
   /** Formulas as drawn: their widths and heights (nodes/math.ts). */
   maths: Maths | null;
+  /** Blocks drawn from the build's PDF (nodes/hardview.ts), where there is a paper to ask. */
+  hard: Hards | null;
 };
 
 /** A text block's lines as cached: `key` says what they were broken for, `pin` from what. */
@@ -365,6 +369,8 @@ function lay(
   typing: Typing | null = null,
 ): Layout {
   const { f } = ctx;
+  // The build's rectangles are matched to the blocks about to be laid out (P31).
+  ctx.hard?.begin(doc);
   // While composing, a text block keeps its line ends, moved with the text (spike finding 8).
   let hold: Hold | null = null;
   if (composing && before) {
@@ -419,7 +425,11 @@ function lay(
       // in it until P22 and P25 draw it. Never taller than a column.
       const lh = Math.min(
         f.colH,
-        name === 'math_block' && ctx.maths ? ctx.maths.height(node) : boxRows(node, ctx) * f.lineH,
+        name === 'math_block' && ctx.maths
+          ? ctx.maths.height(node)
+          : name === 'raw_block' && ctx.hard
+            ? ctx.hard.height(node)
+            : boxRows(node, ctx) * f.lineH,
       );
       laid = { node, start, kind: 'box', parts: [], rows: 1, lh, flush };
     }
@@ -640,14 +650,39 @@ function catchUp(view: EditorView) {
   }
 }
 
+/**
+ * Have the editor read the screen now, as it does when the browser tells it the caret moved.
+ * The browser moves the caret itself for an arrow key or a click and says so in a task of its
+ * own (`selectionchange`); input comes first in Chromium, so a key pressed just after can be
+ * handled before that, while the editor's selection is still the one from before the move.
+ * Mod+Shift+L pressed just after ArrowLeft carried the caret from before the arrow to Source.
+ *
+ * This is the editor's own reading (prosemirror-view's DOM observer, which that event runs; it is
+ * not in the package's types), not `catchUp`'s: it takes the screen's caret only where the browser
+ * moved it, not where the screen is behind a change the editor made itself.
+ */
+function readScreen(view: EditorView) {
+  const observer = (view as unknown as { domObserver: { forceFlush(): void; flush(): void } })
+    .domObserver;
+  // A reading already due (after typed text) is done now; otherwise read the caret.
+  observer.forceFlush();
+  observer.flush();
+}
+
 /** What the view gives its owner. */
 export type Mounted = {
   view: EditorView;
   setEditable(on: boolean): void;
-  /** The selection as two places in the file's text (for the toggle to Source, P23). */
+  /**
+   * The selection as two places in the file's text (for the toggle to Source, P23), as it is
+   * shown: a caret the browser has just moved is taken first.
+   */
   place(): { anchor: number; head: number };
-  /** Select between two places in the file's text, and bring them into view (P23). */
-  select(anchor: number, head: number): void;
+  /**
+   * Select between two places in the file's text, and bring them into view (P23); with `focus`
+   * (the default) the view takes the keyboard too.
+   */
+  select(anchor: number, head: number, focus?: boolean): void;
   destroy(): void;
 };
 
@@ -662,6 +697,9 @@ export function mountPages(
     /** The paper's type from its look (styles.ts); the class's defaults when absent. */
     styles?: PageStyles;
     marked?: HTMLElement;
+    /** Where the pictures of hard blocks come from, and the file's path as the build names it. */
+    feed?: HardFeed;
+    path?: string;
   },
 ): Mounted {
   const f = opts.frame ?? ARTICLE;
@@ -690,6 +728,7 @@ export function mountPages(
     pins: new WeakMap(),
     moved: new Set(),
     maths: null,
+    hard: null,
   };
   root.dataset.breaker = ctx.policy;
   let near = () => Infinity;
@@ -730,6 +769,27 @@ export function mountPages(
     },
   });
   ctx.maths = maths;
+
+  // Raw blocks (TikZ, algorithms, unknown environments) show their rectangle of the latest build
+  // and open into their source under it (P31). Without a paper to ask there are no pictures: the
+  // blocks show their source, as before.
+  const hard = createHard({
+    root,
+    nonce: opts.nonce,
+    bridge,
+    editable: () => editable,
+    run: source.run,
+    say: source.say,
+    feed: opts.feed ?? null,
+    path: opts.path ?? 'main.tex',
+    doc: () => view.state.doc,
+    lineH: f.lineH,
+    colW: f.colW,
+    x0: f.x,
+    rows: (node) => boxRows(node, ctx),
+    resize: () => view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told)),
+  });
+  ctx.hard = hard;
 
   const layout = new Plugin<Layout>({
     key: layoutKey,
@@ -978,6 +1038,7 @@ export function mountPages(
         guard,
         new Plugin({ view: (v) => ({ destroy: keys.watch(v) }) }),
         maths.plugin,
+        hard.plugin,
         keymap({
           [VISUAL_SHORTCUTS.undo]: undoKey,
           'Mod-y': redoKey,
@@ -993,7 +1054,7 @@ export function mountPages(
       ],
     }),
     editable: () => editable,
-    nodeViews: maths.nodeViews,
+    nodeViews: { ...maths.nodeViews, ...hard.nodeViews },
     attributes: () => ({
       class: 'pg-galley',
       role: 'textbox',
@@ -1068,17 +1129,19 @@ export function mountPages(
       view.setProps({});
     },
     place() {
+      // The caret as it is shown, which the editor may not have heard of yet (`readScreen`).
+      readScreen(view);
       const { doc, selection } = view.state;
       const head = toSrc(bridge.model, doc, selection.head, -1);
       const anchor = selection.empty ? head : toSrc(bridge.model, doc, selection.anchor, -1);
       return { anchor, head };
     },
-    select(anchor, head) {
+    select(anchor, head, focus = true) {
       const { doc } = view.state;
       const at = (off: number) => Selection.near(doc.resolve(fromSrc(bridge.model, doc, off)));
       const [a, h] = [at(anchor), at(head)];
       const sel = a.eq(h) ? a : TextSelection.between(a.$anchor, h.$head);
-      view.focus();
+      if (focus) view.focus();
       view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
     },
     destroy() {
@@ -1089,6 +1152,7 @@ export function mountPages(
       view.destroy();
       reading.destroy();
       maths.destroy();
+      hard.destroy();
       host.remove();
     },
   };
