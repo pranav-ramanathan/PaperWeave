@@ -12,7 +12,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readZip, writeZip } from '../../packages/server/src/archive';
-import { clickAfter, person, run, showSource, signIn, typingSaved } from './helpers';
+import { atRest, clickAfter, person, run, showSource, signIn, typingSaved } from './helpers';
 import { importZip, openOverview } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -447,6 +447,32 @@ test('the paper’s own look arriving leaves the page where it was on screen', a
   await expect(line).toHaveText(/^Yak /);
 });
 
+/**
+ * The view drawn in the paper's own look and at rest, and that drawing painted: where a timed
+ * window starts. The look comes with the paper's first build, which the editor asks for once the
+ * paper has been still for a moment; where that moment fell before the first key (a slower
+ * runner), the look landed inside the window, and its redraw (PagesView.ts: a new view made in one
+ * task, the scroll put back) was a long task of 52 to 93 ms, timed as a key's.
+ *
+ * At rest (helpers.ts `atRest`): no build is running and the text is not ahead of the PDF, so no
+ * build lands in the window (one is asked for only after a still moment, and the keys come every
+ * 70 ms), and nothing is left to lay out. The line maps are held (`unsettled`), so the page never
+ * settles: `held`. A later build's look is read again, but draws the view again only if the
+ * paper's setup changed (`setupOf`, PagesView.ts), which typing prose does not: `sameView` checks.
+ */
+async function inItsLook(page: Page) {
+  // At most a minute of asking for the look (PagesView.ts), after a build of a second or two.
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
+  await atRest(page, { held: true });
+  // Two frames: the first is painted once the second begins.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  // The view the window starts in, to see that no new look drew it again under the keys.
+  const root = (await page.locator(`${VIEW} .pg-root`).elementHandle())!;
+  return { sameView: () => root.evaluate((r) => r.isConnected) };
+}
+
 /** Event Timing: each keydown's duration from the press to the next paint (16 ms and more). */
 async function observeKeys(page: Page) {
   await page.evaluate(() => {
@@ -476,6 +502,7 @@ test(
     // for the wait below; 38 set on 29 (about 33 with the wider stand-in face of a runner without
     // the TeX fonts, under the 34 below).
     await openPaper(page, await zipOf('Pages keys', article(38)));
+    await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
     // About 30 pages (DESIGN 5's paper is 30).
     await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
     const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
@@ -484,6 +511,7 @@ test(
     const para = page.locator(`${GALLEY} p`).nth(65);
     await para.scrollIntoViewIfNeeded();
     await para.locator('[data-line]').first().click();
+    const drawn = await inItsLook(page);
     await observeKeys(page);
     const n = 200;
     const text = 'measured signal improves ';
@@ -513,6 +541,7 @@ test(
     };
     console.log(`pages, key to painted character (${sheets} pages): ${JSON.stringify(r)}`);
     await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+    expect(await drawn.sameView(), 'the view was not drawn again in the window').toBe(true);
     // DESIGN 5: the CI ceiling of the row (the target is one frame, 16 ms).
     expect(r.p95Ms).toBeLessThanOrEqual(50);
     expect(r.longTaskMaxMs).toBeLessThanOrEqual(50);

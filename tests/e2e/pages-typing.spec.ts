@@ -13,7 +13,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
-import { clickAfter, person, run, signIn, typingSaved } from './helpers';
+import { atRest, clickAfter, person, run, signIn, typingSaved } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -271,6 +271,26 @@ test('the switch changes the policy without a reload, and back', async ({ browse
   await expect(root).toHaveAttribute('data-breaker', 'first-fit');
 });
 
+/**
+ * The view drawn in the paper's own look and at rest, and that drawing painted: where a timed
+ * window starts (pages.spec.ts's `inItsLook`, where the why is). The look comes with the paper's
+ * first build, asked for once the paper has been still for a moment, as it is between the two
+ * windows: it landed in a window, and its redraw was a long task timed as a key's. A switch of
+ * policy breaks every paragraph again, the far ones between keys: at rest, those are done too.
+ */
+async function inItsLook(page: Page) {
+  // At most a minute of asking for the look (PagesView.ts), after a build of a second or two.
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
+  await atRest(page, { held: true });
+  // Two frames: the first is painted once the second begins.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  // The view the window starts in, to see that no new look drew it again under the keys.
+  const root = (await page.locator(`${VIEW} .pg-root`).elementHandle())!;
+  return { sameView: () => root.evaluate((r) => r.isConnected) };
+}
+
 /** Event Timing: each keydown's duration from the press to the next paint (16 ms and more). */
 async function observeKeys(page: Page) {
   await page.evaluate(() => {
@@ -332,6 +352,7 @@ test(
     // In the paper's own look, with Latin Modern, 36 pages' worth of text set on 27 sheets, too few
     // for the wait below; 40 set on 30.
     await openPaper(page, 'Pages typing keys', article(40));
+    await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
     await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
     const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
     await observeKeys(page);
@@ -345,12 +366,14 @@ test(
       const para = page.locator(`${GALLEY} p`).nth(nth);
       await para.scrollIntoViewIfNeeded();
       await para.locator('[data-line]').first().click();
+      const drawn = await inItsLook(page);
       const r = await typeTimed(page, 200);
       rows[policy] = r;
       console.log(
         `pages, key to painted character (${sheets} pages, ${policy}): ${JSON.stringify(r)}`,
       );
       await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+      expect(await drawn.sameView(), 'the view was not drawn again in the window').toBe(true);
     }
     for (const r of Object.values(rows)) {
       // DESIGN 5: the CI ceiling of the row (the target is one frame, 16 ms).
