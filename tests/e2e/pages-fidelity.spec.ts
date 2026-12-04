@@ -35,7 +35,7 @@ import {
   type Session,
   TOLERANCE_PT,
 } from '../../scripts/pages/fidelity';
-import { clickAfter, person, run, signIn } from './helpers';
+import { person, run, signIn } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -391,6 +391,28 @@ const drawn = (page: Page): Promise<Drawn> =>
     { galley: GALLEY, root: ROOT },
   );
 
+/** The fonts Chromium actually draws a paragraph and its emphasis in (by the DevTools protocol). */
+async function fontsDrawn(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
+    const used = async (selector: string) => {
+      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+      if (!nodeId) return '–';
+      const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+      return fonts.map((f) => `${f.postScriptName || f.familyName} (${f.glyphCount})`).join(', ');
+    };
+    return {
+      body: await used(`${GALLEY} p.pg-b`),
+      emphasis: await used(`${GALLEY} p em`),
+    };
+  } finally {
+    await cdp.detach();
+  }
+}
+
 /** The page is laid out, its fonts loaded, nothing pending and nothing moving. */
 async function still(page: Page) {
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 30_000 });
@@ -441,14 +463,17 @@ async function openPaper(browser: Browser, files: { path: string; bytes: Buffer 
 
 const rows: Row[] = [];
 
+const slug = (name: string) => name.replace(/\W+/g, '-').replace(/-$/, '');
+
 /** What each measure was made from, kept beside the report to look at (test-results/). */
 function keep(fixture: string, policy: string, phase: string, pdf: Pdf, page: Drawn) {
   const dir = join(REPO, 'test-results/pages-fidelity');
   mkdirSync(dir, { recursive: true });
-  const name = `${fixture.replace(/\W+/g, '-')}.${policy}.${phase}.json`;
+  const name = `${slug(fixture)}.${policy}.${phase}.json`;
   writeFileSync(join(dir, name), JSON.stringify({ pdf, page }, null, 1));
 }
 const sessions: Session[] = [];
+const fonts: Record<string, { body: string; emphasis: string }> = {};
 
 test.afterAll(() => {
   if (!rows.length) return;
@@ -483,6 +508,7 @@ test.afterAll(() => {
     when: new Date().toISOString().slice(0, 10),
     rows,
     sessions,
+    fonts,
     notYet: NOT_YET,
     notes,
   });
@@ -490,7 +516,7 @@ test.afterAll(() => {
   mkdirSync(join(REPO, 'test-results'), { recursive: true });
   writeFileSync(
     join(REPO, 'test-results/pages-fidelity.json'),
-    JSON.stringify({ rows, sessions }, null, 2),
+    JSON.stringify({ rows, sessions, fonts }, null, 2),
   );
   console.log(text);
 });
@@ -507,12 +533,21 @@ for (const fixture of FIXTURES)
     expect(pdf.blocks.every((b) => b.lines.every((l) => l.text))).toBe(true);
     for (const policy of POLICIES) {
       await openWith(page, editor, policy);
+      fonts[fixture.name] ??= await fontsDrawn(page);
       const liveDrawn = await drawn(page);
       keep(fixture.name, policy, 'live', pdf, liveDrawn);
       const live = measure(pdf, liveDrawn);
       rows.push({ fixture: fixture.name, policy, phase: 'live', m: live });
       await settle(page, build);
       const settledDrawn = await drawn(page);
+      // The first sheets as settled, to look at beside the PDF (test-results/).
+      for (let i = 0; i < Math.min(2, settledDrawn.pages); i++)
+        await page
+          .locator(`${ROOT} .pg-sheet`)
+          .nth(i)
+          .screenshot({
+            path: join(REPO, `test-results/pages-fidelity/${slug(fixture.name)}.${policy}.p${i + 1}.png`),
+          });
       keep(fixture.name, policy, 'settled', pdf, settledDrawn);
       const settled = measure(pdf, settledDrawn);
       rows.push({ fixture: fixture.name, policy, phase: 'settled', m: settled });
@@ -569,6 +604,45 @@ const SESSION: { at: string; edit: string; keys: (page: Page) => Promise<void> }
   { at: 'Bravo.', edit: '+70 words', keys: (p) => p.keyboard.type(` ${words(8, 70)}`) },
 ];
 
+/**
+ * Put the caret just after a word, as a click there would, but through the selection: a click is
+ * refused where lines drawn over each other leave the word under another line (a defect this suite
+ * reports; it is not the session's to trip over).
+ */
+async function caretAfter(page: Page, word: string) {
+  await page.evaluate(
+    ({ galley, word }) => {
+      const root = document.querySelector<HTMLElement>(galley)!;
+      root.focus();
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const at = (n as Text).data.indexOf(word);
+        if (at < 0) continue;
+        (n.parentElement as HTMLElement).scrollIntoView({ block: 'center' });
+        const r = document.createRange();
+        r.setStart(n, at + word.length);
+        r.collapse(true);
+        const sel = document.getSelection()!;
+        sel.removeAllRanges();
+        sel.addRange(r);
+        return;
+      }
+      throw new Error(`"${word}" is not on the page`);
+    },
+    { galley: GALLEY, word },
+  );
+  // The editor has taken the selection: the caret's block is the word's.
+  await expect
+    .poll(() =>
+      page.evaluate((w) => {
+        const sel = document.getSelection()!;
+        return sel.anchorNode?.textContent?.includes(w) ?? false;
+      }, word),
+    )
+    .toBe(true);
+  await page.waitForTimeout(100);
+}
+
 /** The newest build, once it has succeeded and read the text as it is now. */
 async function freshBuild(page: Page, after: string) {
   let id = '';
@@ -601,7 +675,7 @@ for (const policy of POLICIES)
     const steps: Session['steps'] = [];
     for (const step of SESSION) {
       gates.get(page)!.open = false;
-      await clickAfter(page, GALLEY, step.at);
+      await caretAfter(page, step.at);
       await step.keys(page);
       build = await freshBuild(page, build);
       // The page as it is when the build lands: laid out, its map not yet applied.

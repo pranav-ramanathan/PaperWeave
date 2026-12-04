@@ -290,6 +290,8 @@ export function report(r: {
   when: string;
   rows: Row[];
   sessions: Session[];
+  /** Per fixture, the fonts Chromium drew a paragraph and its emphasis in. */
+  fonts: Record<string, { body: string; emphasis: string }>;
   notYet: NotYet[];
   notes: string[];
 }): string {
@@ -334,6 +336,11 @@ export function report(r: {
         out.push(
           `| ${fixture} | ${policy} | ${p.page} | ${p.complete ? 'yes' : 'no'} | ${pt(p.worst)} |`,
         );
+  }
+  if (Object.keys(r.fonts).length) {
+    out.push('', '## Fonts the page was drawn in', '');
+    out.push('| Fixture | A paragraph | Its emphasis |', '| --- | --- | --- |');
+    for (const [f, x] of Object.entries(r.fonts)) out.push(`| ${f} | ${x.body} | ${x.emphasis} |`);
   }
   if (r.sessions.length) {
     out.push('', '## Page count right before the build (replayed session)', '');
