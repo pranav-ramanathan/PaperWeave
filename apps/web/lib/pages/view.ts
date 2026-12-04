@@ -13,6 +13,9 @@
 //   answers instead (spike change 5): the keys that move by lines and pages (keys.ts), a press
 //   beside the text, `posAtCoords` (a click while a change is pending, a drop), and the line ends
 //   held while an input method composes.
+// - What else takes part (formulas drawn in place, the paper's type, settling on the builds...)
+//   is a feature, mounted from the one ordered list in features.ts (feature.ts says what a
+//   feature is): the view asks each for its plugins, node views, sizes and teardown.
 //
 // Why each piece is shaped as it is: docs/pages-spike-view.md.
 import {
@@ -42,11 +45,9 @@ import { Decoration, DecorationSet, EditorView } from '@tiptap/pm/view';
 import type * as Y from 'yjs';
 import { VISUAL_SHORTCUTS } from '../visual';
 import { requestCompile } from '../workspace-bus';
+import { type FeatureEnv, mountFeatures, type Parts } from './feature';
+import { FEATURES } from './features';
 import { watchFar } from './far';
-import { pagesKeys } from './keys';
-import { createHard, type Hards } from './nodes/hardview';
-import { createMaths, type Maths } from './nodes/math';
-import type { HardFeed } from './hardfeed';
 import {
   breakLines,
   breakText,
@@ -67,19 +68,9 @@ import {
   POLICY_NAMES,
   setBreakPolicy,
 } from './policy';
-import type { Here } from './carry';
-import { type Pin, pinnedLines, sameEnds, settler } from './settle';
-import { applyStyles, type PageStyles } from './styles';
+import { type Pin, pinnedLines, sameEnds } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
-import {
-  place,
-  type Placement,
-  rowBox,
-  sliceOfRow,
-  sliceRules,
-  target,
-  watchReading,
-} from './slices';
+import { place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
 
 /** The file the view shows, and the person's history of it. */
 export type PagesSource = {
@@ -173,10 +164,8 @@ type Ctx = {
   pins: WeakMap<PMNode, Pin>;
   /** Text blocks whose line ends the last settle moved, for the style sheet to mark. */
   moved: Set<PMNode>;
-  /** Formulas as drawn: their widths and heights (nodes/math.ts). */
-  maths: Maths | null;
-  /** Blocks drawn from the build's PDF (nodes/hardview.ts), where there is a paper to ask. */
-  hard: Hards | null;
+  /** The features' parts (features.ts): sizes of atoms they draw, and words before a layout. */
+  parts: Parts;
 };
 
 /** A text block's lines as cached: `key` says what they were broken for, `pin` from what. */
@@ -309,10 +298,10 @@ function partOf(
   const para = readPara(
     node,
     (marks) => ctx.fonts.of(tag, marks),
-    (atom) =>
-      atom.type.name === 'math_inline' && ctx.maths
-        ? ctx.maths.width(atom)
-        : ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom),
+    (atom) => {
+      const sized = ctx.parts.inlineWidth.get(atom.type.name);
+      return sized ? sized(atom) : ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom);
+    },
   );
   const kept = hold?.(pos, para, set) ?? null;
   if (kept) ctx.held.add(node);
@@ -369,8 +358,7 @@ function lay(
   typing: Typing | null = null,
 ): Layout {
   const { f } = ctx;
-  // The build's rectangles are matched to the blocks about to be laid out (P31).
-  ctx.hard?.begin(doc);
+  for (const begin of ctx.parts.begin) begin(doc);
   // While composing, a text block keeps its line ends, moved with the text (spike finding 8).
   let hold: Hold | null = null;
   if (composing && before) {
@@ -421,16 +409,10 @@ function lay(
       });
       laid = { node, start, kind: 'text', parts, rows: Math.max(1, row), lh: f.lineH, flush };
     } else {
-      // An atom block (a display, a float, raw LaTeX): a box of known height, its LaTeX drawn
-      // in it until P22 and P25 draw it. Never taller than a column.
-      const lh = Math.min(
-        f.colH,
-        name === 'math_block' && ctx.maths
-          ? ctx.maths.height(node)
-          : name === 'raw_block' && ctx.hard
-            ? ctx.hard.height(node)
-            : boxRows(node, ctx) * f.lineH,
-      );
+      // An atom block (a display, a float, raw LaTeX): a box of known height, as the feature
+      // that draws it says, or its LaTeX drawn in it. Never taller than a column.
+      const sized = ctx.parts.blockHeight.get(name);
+      const lh = Math.min(f.colH, sized ? sized(node) : boxRows(node, ctx) * f.lineH);
       laid = { node, start, kind: 'box', parts: [], rows: 1, lh, flush };
     }
     // The glue above: a heading's, the room below the heading before, half a line around a list
@@ -568,12 +550,20 @@ function rowRange(layout: Layout, b: number, row: number) {
 }
 
 /**
+ * Whether a feature shows the galley as it is laid out (the reading layout, P44a): the layout's
+ * own answers about places are then off.
+ */
+const asLaidOut = (ctx: Ctx) => ctx.parts.asLaidOut.some((on) => on());
+
+/**
  * The place in the text nearest a point of the window, found from the layout: which sheet and
  * column, which row of it, and only then, from the text's own boxes, which letter of the row.
- * Null where the point is on a box (the editor's own answer is right there) or off the sheets.
+ * Null where the point is on a box (the editor's own answer is right there) or off the sheets,
+ * or while the galley is shown as laid out.
  */
-function posAtPoint(view: EditorView, f: Frame, left: number, top: number) {
-  if (view.dom.closest('[data-reading]')) return null;
+function posAtPoint(view: EditorView, ctx: Ctx, left: number, top: number) {
+  if (asLaidOut(ctx)) return null;
+  const { f } = ctx;
   const layout = layoutKey.getState(view.state)!;
   const { placement, blocks } = layout;
   if (!blocks.length) return null;
@@ -686,33 +676,90 @@ export type Mounted = {
   destroy(): void;
 };
 
-export function mountPages(
-  root: HTMLElement,
-  source: PagesSource,
-  opts: {
-    label: string;
-    editable: boolean;
-    nonce: string;
-    frame?: Frame;
-    /** The paper's type from its look (styles.ts); the class's defaults when absent. */
-    styles?: PageStyles;
-    marked?: HTMLElement;
-    /** Where the pictures of hard blocks come from, and the file's path as the build names it. */
-    feed?: HardFeed;
-    path?: string;
-  },
-): Mounted {
+/**
+ * How the view is mounted. A feature declares its own options here from its own module
+ * (`declare module '../view'`, as features/styles.ts does).
+ */
+export interface PagesOptions {
+  label: string;
+  editable: boolean;
+  nonce: string;
+  frame?: Frame;
+  marked?: HTMLElement;
+}
+
+export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOptions): Mounted {
   const f = opts.frame ?? ARTICLE;
   const { undo } = source;
   let editable = opts.editable;
   root.classList.add('pg-root');
   setVariables(root, f);
-  if (opts.styles) applyStyles(root, opts.styles);
-  // The reading layout (slices.ts): while it is on, the layout's own answers about places are off.
-  const reading = watchReading(root, opts.marked ?? root, opts.nonce);
   const host = document.createElement('div');
   root.append(host);
 
+  let near = () => Infinity;
+  // A press in the text, whose caret the editor may not have heard of at the next key.
+  let pressed = false;
+  // When a key was last pressed in the text: settling holds the caret's block back after one.
+  let lastKey = -Infinity;
+
+  const transparent: ReadonlySet<string> = source.prose?.length
+    ? new Set([...DEFAULT_TRANSPARENT, ...source.prose])
+    : DEFAULT_TRANSPARENT;
+  const bridge = new Bridge(source.ytext, schema, { transparent });
+  undo.addTrackedOrigin(bridge);
+  bridge.onReject = () =>
+    source.say?.('That edit spans LaTeX structure. Make it in the source editor.');
+
+  // The features (features.ts), in their order. The view tells them nothing but what they ask
+  // for; they tell it when a size or a pin changes.
+  const pins = new WeakMap<PMNode, Pin>();
+  const now = () => layoutKey.getState(view.state)!;
+  const env: FeatureEnv = {
+    root,
+    source,
+    opts,
+    frame: f,
+    bridge,
+    editable: () => editable,
+    view: () => view,
+    sourceWidth: (text) => ctx.measure(text, ctx.fonts.atom),
+    sourceRows: (node) => boxRows(node, ctx),
+    version: () => ctx.version,
+    lastKey: () => lastKey,
+    pins,
+    layout: {
+      count: () => now().blocks.length,
+      rows: (b) => now().blocks[b].rows,
+      rowAt: (pos) => rowAt(now(), pos),
+      line(b, row) {
+        const at = lineOfRow(now().blocks[b], row);
+        return at && { pos: at.part.pos, li: at.li, lines: at.part.lines };
+      },
+      shown(b, row) {
+        const l = now();
+        const box = rowBox(l.placement.blocks[b], row, l.blocks[b].lh, f);
+        return { slice: box.slice, x: box.x, y: box.y, h: l.blocks[b].lh };
+      },
+      head(k) {
+        const c = now().placement.pag.columns[k];
+        return c ? { b: c.block, row: c.line } : null;
+      },
+      slices: () => now().placement.slices,
+      block: (b) => ({ start: now().blocks[b].start, node: now().blocks[b].node }),
+    },
+    forget: (node) => void ctx.texts.delete(node),
+    relayout: (why) =>
+      view.dispatch(
+        view.state.tr.setMeta(
+          layoutKey,
+          (why === 'rebreak' ? { rebreak: true } : { settle: true }) satisfies Told,
+        ),
+      ),
+  };
+  const parts = mountFeatures(FEATURES, env);
+
+  // The faces are read once the features have set the look.
   const ctx: Ctx = {
     f,
     measure: canvasMeasure(),
@@ -725,71 +772,11 @@ export function mountPages(
     held: new Set(),
     policy: breakPolicy(),
     frozen: null,
-    pins: new WeakMap(),
+    pins,
     moved: new Set(),
-    maths: null,
-    hard: null,
+    parts,
   };
   root.dataset.breaker = ctx.policy;
-  let near = () => Infinity;
-  // A press in the text, whose caret the editor may not have heard of at the next key.
-  let pressed = false;
-  // When a key was last pressed in the text: settling holds the caret's block back after one.
-  let lastKey = -Infinity;
-  // Settling on the builds as they come (settle.ts), and the status line it keeps.
-  let settling: ReturnType<typeof settler<PMNode>> | null = null;
-
-  const transparent: ReadonlySet<string> = source.prose?.length
-    ? new Set([...DEFAULT_TRANSPARENT, ...source.prose])
-    : DEFAULT_TRANSPARENT;
-  const bridge = new Bridge(source.ytext, schema, { transparent });
-  undo.addTrackedOrigin(bridge);
-  bridge.onReject = () =>
-    source.say?.('That edit spans LaTeX structure. Make it in the source editor.');
-
-  // Formulas are drawn by KaTeX and open into their LaTeX where they sit (P25). The view tells
-  // them nothing but what they ask for; they tell it when their size changes.
-  const maths = createMaths({
-    root,
-    nonce: opts.nonce,
-    bridge,
-    ytext: source.ytext,
-    editable: () => editable,
-    run: source.run,
-    macros: source.macros,
-    say: source.say,
-    source: (text) => ctx.measure(text, ctx.fonts.atom),
-    lineH: f.lineH,
-    colW: f.colW,
-    version: () => ctx.version,
-    resize(pos) {
-      // The text block the formula is in is broken again (a display is a box, sized afresh).
-      ctx.texts.delete(view.state.doc.resolve(pos).parent);
-      view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told));
-    },
-  });
-  ctx.maths = maths;
-
-  // Raw blocks (TikZ, algorithms, unknown environments) show their rectangle of the latest build
-  // and open into their source under it (P31). Without a paper to ask there are no pictures: the
-  // blocks show their source, as before.
-  const hard = createHard({
-    root,
-    nonce: opts.nonce,
-    bridge,
-    editable: () => editable,
-    run: source.run,
-    say: source.say,
-    feed: opts.feed ?? null,
-    path: opts.path ?? 'main.tex',
-    doc: () => view.state.doc,
-    lineH: f.lineH,
-    colW: f.colW,
-    x0: f.x,
-    rows: (node) => boxRows(node, ctx),
-    resize: () => view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told)),
-  });
-  ctx.hard = hard;
 
   const layout = new Plugin<Layout>({
     key: layoutKey,
@@ -869,7 +856,7 @@ export function mountPages(
       const press = (event: MouseEvent) => {
         pressed = true;
         if (event.button !== 0 || event.detail > 1) return;
-        const want = posAtPoint(view, f, event.clientX, event.clientY);
+        const want = posAtPoint(view, ctx, event.clientX, event.clientY);
         if (!want) return;
         const l = layoutKey.getState(view.state)!;
         const hit = document.caretPositionFromPoint?.(event.clientX, event.clientY);
@@ -961,34 +948,12 @@ export function mountPages(
     return true;
   };
 
-  /** The keys that move by lines and pages, answered from the layout (keys.ts). */
-  const now = () => layoutKey.getState(view.state)!;
-  const keys = pagesKeys({
-    frame: f,
-    count: () => now().blocks.length,
-    rows: (b) => now().blocks[b].rows,
-    rowAt: (pos) => rowAt(now(), pos),
-    line(b, row) {
-      const at = lineOfRow(now().blocks[b], row);
-      return at && { pos: at.part.pos, li: at.li, lines: at.part.lines };
-    },
-    shown(b, row) {
-      const l = now();
-      const box = rowBox(l.placement.blocks[b], row, l.blocks[b].lh, f);
-      return { slice: box.slice, x: box.x, y: box.y, h: l.blocks[b].lh };
-    },
-    head(k) {
-      const c = now().placement.pag.columns[k];
-      return c ? { b: c.block, row: c.line } : null;
-    },
-    slices: () => now().placement.slices,
-    block: (b) => ({ start: now().blocks[b].start, node: now().blocks[b].node }),
-  });
+  /** The keys that move by lines and pages: the features' (keys.ts), off as laid out. */
   const keyDown = (view: EditorView, event: KeyboardEvent) => {
-    if (reading.reading()) return false;
-    if ((pressed || keys.moves(event)) && !view.composing) catchUp(view);
+    if (asLaidOut(ctx)) return false;
+    if ((pressed || parts.moves.some((moves) => moves(event))) && !view.composing) catchUp(view);
     pressed = false;
-    return keys.down(view, event);
+    return parts.keyDown.some((down) => down(view, event));
   };
 
   // The person's own undo history, shared with the source view (as the visual view does).
@@ -1036,9 +1001,7 @@ export function mountPages(
       plugins: [
         layout,
         guard,
-        new Plugin({ view: (v) => ({ destroy: keys.watch(v) }) }),
-        maths.plugin,
-        hard.plugin,
+        ...parts.plugins,
         keymap({
           [VISUAL_SHORTCUTS.undo]: undoKey,
           'Mod-y': redoKey,
@@ -1054,7 +1017,7 @@ export function mountPages(
       ],
     }),
     editable: () => editable,
-    nodeViews: { ...maths.nodeViews, ...hard.nodeViews },
+    nodeViews: parts.nodeViews,
     attributes: () => ({
       class: 'pg-galley',
       role: 'textbox',
@@ -1067,7 +1030,7 @@ export function mountPages(
       const { state } = view.state.applyTransaction(tr);
       view.updateState(state);
       bridge.applied(tr);
-      if (tr.docChanged) settling?.changed();
+      for (const applied of parts.applied) applied(tr);
     },
   });
   // The editor asks for a place under a point when a click lands while a change is pending, and
@@ -1077,7 +1040,7 @@ export function mountPages(
   const native = view.posAtCoords.bind(view);
   view.posAtCoords = (coords) => {
     const own = native(coords);
-    const want = posAtPoint(view, f, coords.left, coords.top);
+    const want = posAtPoint(view, ctx, coords.left, coords.top);
     if (!want) return own;
     if (own) {
       const l = layoutKey.getState(view.state)!;
@@ -1089,37 +1052,7 @@ export function mountPages(
   bridge.attach({ getState: () => view.state, dispatch: (tr) => view.dispatch(tr) });
   bridge.sync();
 
-  // The status line: what the page is against the PDF, in words (DESIGN 4.5, step 5). Not a live
-  // region: settling says nothing (DESIGN 3.4), and the editor's one status is its save status.
-  const status = document.createElement('p');
-  status.className = 'pg-status';
-  root.before(status);
-  settling = settler<PMNode>({
-    here: () => textBlocks(bridge, view.state.doc),
-    path: () => source.path ?? null,
-    caret: () => {
-      const { $head } = view.state.selection;
-      return view.hasFocus() && $head.parent.inlineContent ? $head.parent : null;
-    },
-    busy: () => view.composing,
-    lastKey: () => lastKey,
-    pins: ctx.pins,
-    apply(changes) {
-      // The eye is kept still: what it is on is put back at the same height in the window.
-      const eye = eyeOn(view);
-      for (const [node, pin] of changes) {
-        if (pin) ctx.pins.set(node, pin);
-        else ctx.pins.delete(node);
-      }
-      view.dispatch(view.state.tr.setMeta(layoutKey, { settle: true } satisfies Told));
-      if (eye) {
-        const moved = eye.top() - eye.was;
-        if (Math.abs(moved) > 0.01) scrollerOf(root).scrollBy({ top: moved, behavior: 'instant' });
-      }
-    },
-    settledOn: (build) => void (root.dataset.settled = build),
-    say: (words) => void (status.textContent = words),
-  });
+  for (const start of parts.start) start(view);
 
   return {
     view,
@@ -1145,75 +1078,13 @@ export function mountPages(
       view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
     },
     destroy() {
-      settling?.stop();
-      status.remove();
       undo.removeTrackedOrigin(bridge);
       bridge.destroy();
       view.destroy();
-      reading.destroy();
-      maths.destroy();
-      hard.destroy();
+      for (const destroy of parts.destroy) destroy();
       host.remove();
     },
   };
-}
-
-/**
- * The text blocks of the document with their source, as the bridge's model has them: what
- * settling carries a build's line map to (settle.ts, carry.ts). Headings are not in a line map.
- */
-function textBlocks(bridge: Bridge, doc: PMNode): Here<PMNode>[] {
-  const m = bridge.model;
-  const out: Here<PMNode>[] = [];
-  m.blocks.forEach((b, i) => {
-    const child = m.phantom && i >= m.phantom.index ? i + 1 : i;
-    if (child >= doc.childCount) return;
-    const node = doc.child(child);
-    const { body, start } = b;
-    if (body.kind === 'para' && node.type.name === 'paragraph')
-      out.push({ node, text: body.text, pieces: body.pieces, start });
-    else if (body.kind === 'list' && node.type.name === 'list')
-      body.items.forEach((item, k) => {
-        if (k < node.childCount)
-          out.push({ node: node.child(k), text: body.text, pieces: item.pieces, start });
-      });
-  });
-  return out;
-}
-
-/** The nearest box that scrolls the view up and down: the window's, if none inside it does. */
-function scrollerOf(el: HTMLElement): Element {
-  for (let at = el.parentElement; at; at = at.parentElement) {
-    const { overflowY } = getComputedStyle(at);
-    if ((overflowY === 'auto' || overflowY === 'scroll') && at.scrollHeight > at.clientHeight)
-      return at;
-  }
-  return document.scrollingElement ?? document.documentElement;
-}
-
-/**
- * What the eye is on: the caret, with focus, or else the first line in sight. `top` measures it
- * again (after a settle) and `was` is where it was.
- */
-function eyeOn(view: EditorView): { was: number; top: () => number } | null {
-  const at = (pos: number) => () => view.coordsAtPos(pos).top;
-  if (view.hasFocus()) {
-    const top = at(view.state.selection.head);
-    return { was: top(), top };
-  }
-  const box = scrollerOf(view.dom as HTMLElement);
-  const sight = box === document.scrollingElement ? 0 : box.getBoundingClientRect().top;
-  for (const line of view.dom.querySelectorAll<HTMLElement>('[data-line]')) {
-    const r = line.getBoundingClientRect();
-    if (r.bottom <= sight) continue;
-    try {
-      const top = at(view.posAtDOM(line, 0));
-      return { was: top(), top };
-    } catch {
-      return null;
-    }
-  }
-  return null;
 }
 
 /** The frame's numbers as the style sheet reads them. */
