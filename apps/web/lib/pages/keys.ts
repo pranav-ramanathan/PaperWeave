@@ -178,7 +178,7 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
   const lineToUpperThird = (view: EditorView) => {
     const scroller = scrollerOf(view.dom);
     const { top, bottom } = band(scroller);
-    const want = top + (bottom - top) / 4;
+    const want = top + (bottom - top) / 5;
     // Sheets far from the view are laid out on an estimate until they are drawn (content-
     // visibility): after a long scroll the line is not where it was measured. Measure again.
     for (let i = 0; i < 4; i++) {

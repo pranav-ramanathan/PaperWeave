@@ -289,7 +289,9 @@ test('Mod+Alt+Down and Up say the page, and leave the caret in the upper third',
       })
       .toBe(true);
   }
-  await pressSays(page, 'Control+Alt+ArrowUp', 'Page 3 of ' + pages);
+  // Up goes to the head of this page first, if the caret is not there yet, and then to the one before.
+  await page.keyboard.press('ArrowDown');
+  await pressSays(page, 'Control+Alt+ArrowUp', `Page 3 of ${pages}`);
   await pressSays(page, 'Control+Alt+ArrowUp', `Page 2 of ${pages}`);
   await expect
     .poll(async () => inUpperThird(await caretY(page)), {
