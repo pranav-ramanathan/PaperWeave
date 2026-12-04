@@ -1485,3 +1485,4 @@ function setVariables(root: HTMLElement, f: Frame) {
   }
   for (let c = 0; c < f.cols; c++) set(`--pg-c${c}`, c * (f.colW + f.colGap));
 }
+// probe: CI timing
