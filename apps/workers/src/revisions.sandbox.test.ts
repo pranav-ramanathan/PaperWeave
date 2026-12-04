@@ -290,6 +290,13 @@ test('building the live paper cuts a revision, and the build says when it is beh
     [2, true],
     [1, true],
   ]);
+  // The old revision's build is now the newest one, and it is behind the paper as it stands:
+  // the build pane builds the paper again without anything typed (lib/autobuild.test.ts).
+  expect((await latestBuilds(t.pool, owner.id, p.id)).latest).toMatchObject({
+    revisionId: first.id,
+    status: 'succeeded',
+    stale: true,
+  });
 });
 
 /** A paper of its own files: the fixture's, if one is named, and these. */
