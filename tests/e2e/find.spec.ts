@@ -2,10 +2,10 @@
 // everyone as one undo step, and a reviewer who can look but not change. Needs the services in
 // infra/compose.yaml and the sync server.
 import { expect, type Page, test } from '@playwright/test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { writeZip } from '../../packages/server/src/archive';
+import { readZip, writeZip } from '../../packages/server/src/archive';
 import {
   audit,
   clickAfter,
@@ -113,6 +113,81 @@ test('finds text that is not drawn', async ({ browser }) => {
   await expect(source(page)).toContainText('needle-far');
   await page.keyboard.press('F3');
   await expect(source(page)).toContainText('needle-far');
+});
+
+/** The panel reads its field on keyup and change, so a value is typed, not filled. */
+async function typeFind(page: Page, text: string) {
+  await findBox(page).clear();
+  await findBox(page).pressSequentially(text);
+}
+
+test('source find is literal: a backslash is not an escape', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { page, email } = await person(browser, 'find-literal');
+  const main = [
+    '\\documentclass{article}',
+    '\\newcommand{\\x}{y}',
+    '\\begin{document}',
+    '\\textbf{One} and \\textbf{Two} and \\textbf{Three}.',
+    'See Theorem~\\ref{a} and Figure~\\ref{b}.',
+    'PLACEHOLDER and PLACEHOLDER.',
+    '\\end{document}',
+    '',
+  ].join('\n');
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Find literal ${run}.zip`);
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await showSource(page);
+  await expect(source(page)).toContainText('PLACEHOLDER');
+
+  await source(page).click();
+  await page.keyboard.press('ControlOrMeta+f');
+  const matches = page.locator('.editor .cm-content .cm-searchMatch');
+  // \r, \n and \t in a plain search are the letters themselves, not a return, a line break or a tab.
+  for (const [word, n] of [
+    ['PLACEHOLDER', 2],
+    ['\\ref{', 2],
+    ['\\newcommand', 1],
+    ['\\textbf', 3],
+  ] as const) {
+    await typeFind(page, word);
+    await expect(matches).toHaveCount(n);
+  }
+
+  // The options still work: match case, and a regular expression.
+  await typeFind(page, '\\TEXTBF');
+  await expect(matches).toHaveCount(3);
+  await panel(page).getByRole('checkbox', { name: 'Match case' }).check();
+  await expect(matches).toHaveCount(0);
+  await panel(page).getByRole('checkbox', { name: 'Match case' }).uncheck();
+  await panel(page).getByRole('checkbox', { name: 'Regular expression' }).check();
+  await typeFind(page, '\\\\(newcommand|textbf)');
+  await expect(matches).toHaveCount(4);
+  await typeFind(page, '\\\\ref\\{');
+  await expect(matches).toHaveCount(2);
+  await panel(page).getByRole('checkbox', { name: 'Regular expression' }).uncheck();
+
+  // Replace all with text that holds \ref, \n and \t: those characters, and no line break.
+  const replacement = 'Theorem~\\ref{thm:bound}.\\n\\t';
+  await typeFind(page, 'PLACEHOLDER');
+  await page.getByRole('textbox', { name: 'Replace' }).pressSequentially(replacement);
+  await page.getByRole('button', { name: 'Replace all' }).click();
+  await typingSaved(page);
+
+  await openOverview(page);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Download ZIP' }).click(),
+  ]);
+  const back = await readZip(readFileSync(await download.path()));
+  const saved = Buffer.from(back.entries.find((e) => e.path === 'main.tex')!.bytes).toString();
+  expect(saved).toBe(
+    main.replace('PLACEHOLDER and PLACEHOLDER', `${replacement} and ${replacement}`),
+  );
+  expect(saved).toContain('Theorem~\\ref{thm:bound}.\\n\\t and ');
 });
 
 test('replace all is shared, saved and one undo step', async ({ browser }) => {
