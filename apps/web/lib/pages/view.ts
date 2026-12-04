@@ -1036,6 +1036,17 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const pins = new WeakMap<PMNode, Pin>();
   const built = new WeakSet<PMNode>();
   const now = () => layoutKey.getState(view.state)!;
+  /**
+   * Lay the view out again: a transaction that changes nothing but what is drawn. Every
+   * transaction writes the editor's selection to the screen, and the browser may have moved the
+   * selection since the editor last heard of it (it says where Shift+Arrow took it in a task of
+   * its own). That move is read first; without it, a relayout landing between the keys put the
+   * screen's selection back where it was, and Mod+B made "G\\textbf{annet}" of "Gannet".
+   */
+  const layAgain = (told: Told) => {
+    if (!view.composing) readScreen(view);
+    view.dispatch(view.state.tr.setMeta(layoutKey, told));
+  };
   const env: FeatureEnv = {
     root,
     source,
@@ -1076,13 +1087,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       block: (b) => ({ start: now().blocks[b].start, node: now().blocks[b].node }),
     },
     forget: (node) => void ctx.texts.delete(node),
-    relayout: (why) =>
-      view.dispatch(
-        view.state.tr.setMeta(
-          layoutKey,
-          (why === 'rebreak' ? { rebreak: true } : { settle: true }) satisfies Told,
-        ),
-      ),
+    relayout: (why) => layAgain(why === 'rebreak' ? { rebreak: true } : { settle: true }),
   };
   const parts = mountFeatures(FEATURES, env);
 
@@ -1189,8 +1194,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           return at.length ? Math.min(...at) : null;
         },
         rough: () => layoutKey.getState(view.state)!.rough >= 0,
-        flush: (upTo, budget) =>
-          view.dispatch(view.state.tr.setMeta(layoutKey, { flush: upTo, budget } satisfies Told)),
+        flush: (upTo, budget) => layAgain({ flush: upTo, budget }),
         busy: () => view.composing || fontsDue !== null,
         lastKey: () => lastKey,
       });
@@ -1230,8 +1234,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       const composed = () => {
         clearTimeout(rebreak);
         rebreak = window.setTimeout(() => {
-          if (ctx.held.size && !view.isDestroyed)
-            view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told));
+          if (ctx.held.size && !view.isDestroyed) layAgain({ rebreak: true });
         }, 60);
       };
       // A face that arrives after the first layout changes the widths drawn in it: every width,
@@ -1256,8 +1259,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
             fontsFrame = 0;
             fontsDue = null;
             if (view.isDestroyed || !due) return;
-            if (due === 'all')
-              view.dispatch(view.state.tr.setMeta(layoutKey, { remeasure: true } satisfies Told));
+            if (due === 'all') layAgain({ remeasure: true });
             else facesOfMaths();
           });
         });
@@ -1272,13 +1274,13 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           if (maths) ctx.texts.delete(node);
           return false;
         });
-        view.dispatch(view.state.tr.setMeta(layoutKey, { rebreak: true } satisfies Told));
+        layAgain({ rebreak: true });
       };
       // The other line breaker, switched on here or anywhere else in this browser.
       const offPolicy = onBreakPolicy((policy) => {
         if (view.isDestroyed) return;
         root.dataset.breaker = policy;
-        view.dispatch(view.state.tr.setMeta(layoutKey, { policy } satisfies Told));
+        layAgain({ policy });
         source.say?.(`Line breaking: ${POLICY_NAMES[policy]}.`);
       });
       root.addEventListener('mousedown', press);
