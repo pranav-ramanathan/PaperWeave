@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [rows, probe]
+        what: [rows, probe, pages]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -35,6 +35,11 @@ jobs:
           pnpm e2e --project=e2e tests/e2e/perfprobe.spec.ts -g probe:
         env:
           PAGES: 1
+      - if: matrix.what == 'pages'
+        run: pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts
+        env:
+          PAGES: 1
+          E2E_WORKERS: 2
       - if: always()
         uses: actions/upload-artifact@v4
         with:
