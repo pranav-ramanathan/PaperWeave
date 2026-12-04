@@ -63,6 +63,11 @@ export type Maths = {
   width(node: PMNode): number;
   /** A display formula's height, as drawn or as open. */
   height(node: PMNode): number;
+  /**
+   * Measure, in one pass, the display formulas whose heights are not known yet: each measured
+   * alone costs the page a style and layout of its own (`height` would then find them known).
+   */
+  measureAll(nodes: readonly PMNode[]): void;
   destroy(): void;
 };
 
@@ -177,17 +182,29 @@ export function createMaths(env: MathEnv): Maths {
     }
     return n;
   };
-  /** KaTeX's own box for a LaTeX string, measured where the galley's type is. */
-  const measure = (src: string, display: boolean) => {
-    const holder = document.createElement(display ? 'div' : 'span');
-    holder.className = display ? 'pw-m pw-m-d' : 'pw-m pw-m-i';
-    holder.style.height = 'auto';
-    probe.append(holder);
-    const how = draw(holder, src);
-    const box = (display ? (holder.firstElementChild ?? holder) : holder).getBoundingClientRect();
-    holder.remove();
-    return { w: box.width, h: box.height, how };
+  /**
+   * KaTeX's own boxes for LaTeX strings, measured where the galley's type is: all drawn first,
+   * then all read, so that the page is laid out once for all of them.
+   */
+  const measureMany = (srcs: readonly string[], display: boolean) => {
+    const drawn = srcs.map((src) => {
+      const holder = document.createElement(display ? 'div' : 'span');
+      holder.className = display ? 'pw-m pw-m-d' : 'pw-m pw-m-i';
+      holder.style.height = 'auto';
+      probe.append(holder);
+      return { holder, how: draw(holder, src) };
+    });
+    const boxes = drawn.map(({ holder, how }) => {
+      const box = (display ? (holder.firstElementChild ?? holder) : holder).getBoundingClientRect();
+      return { w: box.width, h: box.height, how };
+    });
+    for (const { holder } of drawn) holder.remove();
+    return boxes;
   };
+  const measure = (src: string, display: boolean) => measureMany([src], display)[0]!;
+  /** A display's height from its measured box: a line of its LaTeX a row where it cannot be drawn. */
+  const displayH = (src: string, m: ReturnType<typeof measure>) =>
+    m.how === 'raw' ? src.split('\n').length * env.lineH : m.h;
   const widest = (text: string) => Math.max(...text.split('\n').map((l) => env.source(l || ' ')));
   /** The width of the open field for a draft. */
   const fieldWidth = (draft: string) =>
@@ -220,13 +237,29 @@ export function createMaths(env: MathEnv): Maths {
     const rows = Math.max(
       1,
       Math.ceil(
-        sized('h', src, () => {
-          const m = measure(src, true);
-          return m.how === 'raw' ? src.split('\n').length * env.lineH : m.h;
-        }) / env.lineH,
+        sized('h', src, () => displayH(src, measure(src, true))) / env.lineH,
       ),
     );
     return rows * env.lineH;
+  };
+
+  const measureAll = (nodes: readonly PMNode[]) => {
+    const v = env.version();
+    if (v !== sizesFor) {
+      sizes.clear();
+      sizesFor = v;
+    }
+    const open = current?.open ? current.node : null;
+    const srcs = [
+      ...new Set(
+        nodes
+          .filter((n) => n !== open && n.type.name === 'math_block')
+          .map((n) => n.attrs.src as string)
+          .filter((src) => !sizes.has(`h|${src}`)),
+      ),
+    ];
+    if (srcs.length < 2) return;
+    measureMany(srcs, true).forEach((m, i) => sizes.set(`h|${srcs[i]}`, displayH(srcs[i]!, m)));
   };
 
   // ---- numbers -------------------------------------------------------------------------------
@@ -639,6 +672,7 @@ export function createMaths(env: MathEnv): Maths {
     plugin,
     width,
     height,
+    measureAll,
     destroy() {
       clearTimeout(renumber);
       offBuilt();

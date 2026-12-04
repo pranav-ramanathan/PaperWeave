@@ -288,7 +288,7 @@ test('first fit: a line is measured whole about once, not once a word', () => {
     const p = para(prose(rnd, 80));
     lines += breakText(p, set, m, { policy: 'first-fit' }).lines.length;
   }
-  // Every word's line measured whole was about 5 a line here (words of about 5 letters, lines of
-  // 420 px); now one for each line's natural width, and one more where a word ends near the edge.
+  // Measuring the line whole at every word was about 8 a line here (lines of 420 px); now one for
+  // each line's natural width, and one more where a word ends near the edge.
   expect(long() / lines).toBeLessThan(2);
 });

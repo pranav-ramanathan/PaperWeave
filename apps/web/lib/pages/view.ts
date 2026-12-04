@@ -405,6 +405,12 @@ function lay(
     };
   }
 
+  // The displays not measured yet are measured together, not one forced layout each.
+  if (ctx.maths) {
+    const displays: PMNode[] = [];
+    doc.forEach((node) => void (node.type.name === 'math_block' && displays.push(node)));
+    ctx.maths.measureAll(displays);
+  }
   const blocks: Laid[] = [];
   const units: Block[] = [];
   let prev: Laid | null = null;
