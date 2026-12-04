@@ -7,6 +7,8 @@ import {
   findPrevious,
   openSearchPanel,
   search,
+  SearchQuery,
+  setSearchQuery,
 } from '@codemirror/search';
 import { Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state';
 import {
@@ -1260,7 +1262,28 @@ export default function FileEditor(props: {
           writable.of(lock(true)),
           // Find and replace, drawn at the foot of the editor. Only these four keys, not the whole
           // searchKeymap, which also takes Ctrl+D, Ctrl+Alt+G and Ctrl+Shift+L.
-          search(),
+          search({ literal: true }),
+          // The panel builds its query without `literal`, so in plain mode CodeMirror reads `\n`,
+          // `\r` and `\t` as escapes: `\ref{` finds nothing and a replacement holding `\ref` writes
+          // a line break. Each plain query the panel sets is followed by the same one, literal.
+          EditorState.transactionExtender.of((tr) => {
+            for (const e of tr.effects) {
+              if (!e.is(setSearchQuery) || e.value.literal || e.value.regexp) continue;
+              const q = e.value;
+              return {
+                effects: setSearchQuery.of(
+                  new SearchQuery({
+                    search: q.search,
+                    replace: q.replace,
+                    caseSensitive: q.caseSensitive,
+                    wholeWord: q.wholeWord,
+                    literal: true,
+                  }),
+                ),
+              };
+            }
+            return null;
+          }),
           EditorState.phrases.of({
             Find: 'Find',
             Replace: 'Replace',
