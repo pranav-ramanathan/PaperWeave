@@ -143,7 +143,7 @@ type Layout = {
 
 /** What a transaction may tell the layout. */
 type Told =
-  | { flush: number; until?: number }
+  | { flush: number; budget?: number }
   | { rebreak: true }
   | { remeasure: true }
   | { policy: BreakPolicy }
@@ -479,8 +479,9 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
  * place or lines changed keeps its old decorations for now, or is drawn in the cheap form
  * (`stale`; far.ts).
  *
- * Text blocks are broken up to a page past `upTo`, and, after that, until `performance.now()` is
- * past `until`; the others are laid out on the lines they had, or on an estimate (`rough`).
+ * Text blocks are broken up to `upTo`, and after that for `budget` milliseconds more, counted from
+ * the first block (so that a step always breaks one at least); the others are laid out on the
+ * lines they had, or on an estimate (`rough`).
  */
 function lay(
   doc: PMNode,
@@ -490,7 +491,7 @@ function lay(
   upTo: number,
   composing: Mapping | null,
   typing: Typing | null = null,
-  until = 0,
+  budget = 0,
 ): Layout {
   const { f } = ctx;
   for (const begin of ctx.parts.begin) begin(doc);
@@ -513,6 +514,7 @@ function lay(
   // before `upTo` after all is broken in a second pass (below).
   const horizon = upTo;
   const measured = (through: number) => {
+    const until = budget > 0 ? performance.now() + budget : 0;
     const blocks: Laid[] = [];
     const units: Block[] = [];
     let prev: Laid | null = null;
@@ -1133,7 +1135,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         } else if (told && 'settle' in told)
           next = lay(state.doc, before, before.decos, ctx, near(), null);
         else if (told)
-          next = lay(state.doc, before, before.decos, ctx, told.flush, null, null, told.until);
+          next = lay(state.doc, before, before.decos, ctx, told.flush, null, null, told.budget);
         // The caret has left the block it was typing in: that block is broken whole again.
         if (ctx.frozen && ctx.frozen !== state.selection.$head.parent) {
           ctx.texts.delete(ctx.frozen);
@@ -1167,14 +1169,18 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           const at = [l.stale, l.rough]
             .filter((b) => b >= 0)
             .map((b) => l.placement.blocks[b].slice);
+          if (fontsDue) at.push(0);
           return at.length ? Math.min(...at) : null;
         },
         rough: () => layoutKey.getState(view.state)!.rough >= 0,
-        flush: (upTo, until) =>
-          view.dispatch(view.state.tr.setMeta(layoutKey, { flush: upTo, until } satisfies Told)),
-        busy: () => view.composing,
+        flush: (upTo, budget) =>
+          view.dispatch(view.state.tr.setMeta(layoutKey, { flush: upTo, budget } satisfies Told)),
+        busy: () => view.composing || fontsDue !== null,
         lastKey: () => lastKey,
       });
+      // Faces that arrived since the last layout, not laid out for yet (`fontsChanged`).
+      let fontsDue: 'all' | 'maths' | null = null;
+      let fontsFrame = 0;
       near = far.near;
       far.later();
       // A press that is not on a line's own text (a margin, after a short line, below a column's
@@ -1216,15 +1222,32 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // if it is a face of the galley's text. KaTeX's faces change only the formulas: those and
       // the blocks they are in are measured again. Any other (pdf.js's, for the pictures of hard
       // blocks) changes nothing measured here, and is not a reason to lay the paper out again.
+      //
+      // Laid out again after the next paint, not in the task the faces arrive in: they arrive
+      // just after the paper is first laid out, and the two in one frame made the longest frame
+      // of its opening. Until then the view says a page is behind (`busy`, far.ts).
       const fontsChanged = (event: Event) => {
         if (view.isDestroyed) return;
         const loaded = (event as FontFaceSetLoadEvent).fontfaces;
         const names = loaded?.map((face) => familyName(face.family));
-        if (!names || names.some((name) => ctx.fonts.families.has(name)))
-          return view.dispatch(
-            view.state.tr.setMeta(layoutKey, { remeasure: true } satisfies Told),
-          );
-        if (!names.some((name) => name.startsWith('katex_'))) return;
+        const all = !names || names.some((name) => ctx.fonts.families.has(name));
+        if (!all && !names.some((name) => name.startsWith('katex_'))) return;
+        fontsDue = fontsDue === 'all' || all ? 'all' : 'maths';
+        if (fontsFrame) return;
+        fontsFrame = requestAnimationFrame(() => {
+          fontsFrame = window.setTimeout(() => {
+            const due = fontsDue;
+            fontsFrame = 0;
+            fontsDue = null;
+            if (view.isDestroyed || !due) return;
+            if (due === 'all')
+              view.dispatch(view.state.tr.setMeta(layoutKey, { remeasure: true } satisfies Told));
+            else facesOfMaths();
+          });
+        });
+        far.later();
+      };
+      const facesOfMaths = () => {
         ctx.mathsVersion++;
         view.state.doc.descendants((node) => {
           if (!node.isTextblock) return true;
@@ -1252,6 +1275,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         },
         destroy() {
           clearTimeout(rebreak);
+          cancelAnimationFrame(fontsFrame);
+          clearTimeout(fontsFrame);
           offPolicy();
           far.destroy();
           root.removeEventListener('mousedown', press);
