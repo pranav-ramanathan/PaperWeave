@@ -1,6 +1,7 @@
 """What a pull request runs, from the files it changes and .github/test-areas.yml.
 
     python3 .github/scripts/test-areas.py .github/test-areas.yml <base commit>
+    python3 .github/scripts/test-areas.py --repeat .github/test-areas.yml <base commit>
 
 Run from the repository's root, with the base commit and HEAD fetched. Prints key=value lines for
 $GITHUB_OUTPUT:
@@ -11,6 +12,18 @@ $GITHUB_OUTPUT:
 
 Whatever goes wrong (no merge base in a shallow clone, a git error, a map that cannot be read), the
 answer is everything, never nothing, and `why` says what went wrong.
+
+With --repeat, the browser specs the pull request adds or changes, for the repeat job (ci.yml), each
+in the run it needs (space-separated, '' for none):
+  pages      the Pages specs (the map's group `pages`), to run with PAGES=1
+  e2e        the other specs of the e2e project
+  versions0  those of versions, merge and history-versions, to run again with VERSIONS=0
+  pdf_edit   pdf-edit.spec.ts, to run with PAPERWEAVE_PDF_EDIT=1
+  mail_down  mail-down.spec.ts, in its own project
+  any        true when there is something to run
+  why        (several lines) each changed spec and where it runs, or why it does not
+Here what goes wrong is not answered with everything (every spec five times over is hours):
+`ok=false`, and the job fails saying why.
 """
 import os
 import re
@@ -90,11 +103,75 @@ def repo_files(top: str) -> list[str]:
     return sorted(out)
 
 
-def changed_files(base: str) -> list[str]:
+def changed_files(base: str, *diff_args: str) -> list[str]:
     """The files that differ between the merge base of `base` and HEAD, and HEAD."""
     git = lambda *a: subprocess.run(['git', *a], check=True, capture_output=True, text=True).stdout
     since = git('merge-base', base, 'HEAD').strip()
-    return [f for f in git('diff', '--name-only', since, 'HEAD').splitlines() if f]
+    return [f for f in git('diff', '--name-only', *diff_args, since, 'HEAD').splitlines() if f]
+
+
+# The browser specs: playwright.config.ts's testDir.
+SPEC = glob_re('tests/e2e/**/*.spec.ts')
+# Never repeated: the Pages timing rows, which hold a time to a ceiling and so run alone in the
+# pages-perf job. Five times over beside two other workers they would measure the other workers.
+# (The key-to-paint tests of pages.spec.ts and pages-typing.spec.ts are timing tests too: the job
+# leaves them out by name, with --grep-invert.)
+NOT_REPEATED = {'tests/e2e/pages.perf.spec.ts': 'a timing spec: the pages-perf job runs it alone'}
+# Specs that run in a step of their own (playwright.config.ts, `apart`; ci.yml's browser-part).
+PDF_EDIT = 'tests/e2e/pdf-edit.spec.ts'
+MAIL_DOWN = 'tests/e2e/mail-down.spec.ts'
+# Specs that also have tests for a server with VERSIONS=0, which browser-part (2) runs again so.
+VERSIONS0 = {
+    'tests/e2e/versions.spec.ts',
+    'tests/e2e/merge.spec.ts',
+    'tests/e2e/history-versions.spec.ts',
+}
+
+
+def repeat_plan(spec: dict, files: list[str]) -> dict:
+    """The changed specs, sorted into the runs they need (see the module's doc)."""
+    pages = [glob_re(g) for g in spec['groups']['pages']]
+    plan = {'pages': [], 'e2e': [], 'versions0': [], 'pdf_edit': [], 'mail_down': []}
+    why = []
+    for f in sorted(files):
+        if not SPEC.match(f):
+            continue
+        if f in NOT_REPEATED:
+            why.append(f'{f}: not repeated, {NOT_REPEATED[f]}')
+            continue
+        if f == PDF_EDIT:
+            run = ['pdf_edit']
+        elif f == MAIL_DOWN:
+            run = ['mail_down']
+        elif any(p.match(f) for p in pages):
+            run = ['pages']
+        else:
+            run = ['e2e'] + (['versions0'] if f in VERSIONS0 else [])
+        for r in run:
+            plan[r].append(f)
+        why.append(f'{f}: {", ".join(run)}')
+    return {
+        **{k: ' '.join(v) for k, v in plan.items()},
+        'any': 'true' if any(plan.values()) else 'false',
+        'why': why or ['no spec added or changed'],
+    }
+
+
+def answer_repeat(map_path: str, base: str) -> list[str]:
+    """The lines for $GITHUB_OUTPUT, for the repeat job."""
+    try:
+        spec = yaml.safe_load(open(map_path))
+        # Added, changed, renamed or copied; not deleted.
+        plan = repeat_plan(spec, changed_files(base, '--diff-filter=d'))
+        ok = 'true'
+    except Exception as err:  # noqa: BLE001: the job fails, and says why
+        what = getattr(err, 'stderr', '') or str(err)
+        plan = {k: '' for k in ('pages', 'e2e', 'versions0', 'pdf_edit', 'mail_down')}
+        plan['any'] = 'false'
+        plan['why'] = [f'could not tell what changed: {type(err).__name__}: {what}'.strip()]
+        ok = 'false'
+    why = plan.pop('why')
+    return [f'ok={ok}', *(f'{k}={v}' for k, v in plan.items()), 'why<<WHY', *why, 'WHY']
 
 
 def answer(map_path: str, base: str) -> list[str]:
@@ -112,4 +189,7 @@ def answer(map_path: str, base: str) -> list[str]:
 
 
 if __name__ == '__main__':
-    print('\n'.join(answer(sys.argv[1], sys.argv[2])))
+    if sys.argv[1] == '--repeat':
+        print('\n'.join(answer_repeat(sys.argv[2], sys.argv[3])))
+    else:
+        print('\n'.join(answer(sys.argv[1], sys.argv[2])))
