@@ -244,6 +244,11 @@ test('a suggestion is taken as LaTeX source, so the build keeps the rest of the 
   await expect(f.getByRole('button', { name: 'Add to dictionary' })).toHaveCount(0);
   await expect(f.getByRole('button', { name: 'Change to “R\\&D”' })).toBeVisible();
   await owner.page.unroute(/\/projects\/[^/]+\/grammar\?file=/);
+  // The PDF of the text as imported, first: the one the suggestion's build must replace.
+  const status = owner.page.locator('.build').getByRole('status');
+  const pdfLink = owner.page.locator('.build').getByRole('link', { name: 'Open PDF in new tab' });
+  await expect(status).toHaveText('The PDF is up to date.', { timeout: 90_000 });
+  const before = await pdfLink.getAttribute('href');
 
   // Taking the suggestion leaves \& in the source, and the build keeps "every year".
   await expect(finding(owner.page, /“R\\&D R\\&D”/)).toBeVisible({ timeout: 30_000 });
@@ -254,12 +259,11 @@ test('a suggestion is taken as LaTeX source, so the build keeps the rest of the 
   await showSource(owner.page);
   const src = owner.page.locator('.editor .cm-content');
   await expect(src).toContainText('We fund R\\&D every year');
-  const status = owner.page.locator('.build').getByRole('status');
+  // A PDF built after the change: until the pane has heard of it, the status still speaks of the
+  // PDF from before, which is up to date with the text as it was.
+  await expect.poll(() => pdfLink.getAttribute('href'), { timeout: 90_000 }).not.toBe(before);
   await expect(status).toHaveText('The PDF is up to date.', { timeout: 90_000 });
-  const href = await owner.page
-    .locator('.build')
-    .getByRole('link', { name: 'Open PDF in new tab' })
-    .getAttribute('href');
+  const href = await pdfLink.getAttribute('href');
   // Read here, not with a tool the machine running the tests may not have.
   const text = pdfText(await (await owner.page.request.get(href!)).body());
   expect(text).toContain('We fund R&D every year and nothing else.');
