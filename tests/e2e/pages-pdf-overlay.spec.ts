@@ -225,6 +225,16 @@ test('(b) the overlay opens at the caret’s place in the PDF', async ({ browser
   expect(inBox).toBe(true);
   expect(await scrollTop(pane)).toBeGreaterThan(0);
   await audit(page, 'pages PDF overlay, opened at the caret');
+
+  // Where the PDF does not say, it opens at the top.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.route(/\/sync\?/, (route) =>
+    route.fulfill({ status: 404, json: { error: 'The PDF does not say where that line is.' } }),
+  );
+  await overlay(page);
+  await expect(dialog.locator('.pdf-mark')).toHaveCount(0);
+  expect(await scrollTop(pane)).toBe(0);
 });
 
 test('(c) the header says the page matches this PDF where the page matches', async ({

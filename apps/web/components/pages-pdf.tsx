@@ -3,8 +3,9 @@
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Build } from '@paperweave/server';
-import { onPageSays, pageSaid } from '../lib/pages/honest';
-import PdfView, { usePdfZoom } from '../app/projects/[id]/files/[fileId]/PdfView';
+import { MATCHES, onPageSays, pageSaid } from '../lib/pages/honest';
+import type { SourcePlace } from '../lib/pdfsync';
+import PdfView, { type Mark, usePdfZoom } from '../app/projects/[id]/files/[fileId]/PdfView';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from './ui/dialog';
 
 /** How the builds stand, as the builds route says it (the same answer the PDF pane reads). */
@@ -14,6 +15,9 @@ type Builds = { latest: Build | null; lastGood: Build | null };
 const FOLLOW_EVERY_MS = 3000;
 /** And the "built … ago" is brought up to date this often. */
 const CLOCK_EVERY_MS = 30_000;
+
+/** What the header says where the page's own status says it matches the PDF (G1-F14). */
+export const PAGE_MATCHES = 'The page matches this PDF';
 
 const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -32,7 +36,8 @@ function ago(iso: string, now: number): string {
  * What the overlay says, from how the builds stand: the "built at" line and the status. Where the
  * PDF is the text as it is, the status is the page's own against it, as the status chip says it
  * (`page`, honest.ts): before, it said "Matches the PDF" from the builds alone, over a page that
- * did not (G1-F7). Without a page's word, it says only that the PDF is up to date.
+ * did not (G1-F7). Where the page does match, it says so as a sentence about the page (the chip's
+ * "Matches the PDF" is a label). Without a page's word, it says only that the PDF is up to date.
  */
 export function pdfSaid(
   builds: Builds | null,
@@ -59,7 +64,11 @@ export function pdfSaid(
     latest?.status === 'queued' || lastGood.stale || (!!latest && latest.id !== lastGood.id);
   return {
     built,
-    status: ahead ? 'Your text is ahead of this PDF. Building…' : page || 'The PDF is up to date.',
+    status: ahead
+      ? 'Your text is ahead of this PDF. Building…'
+      : page === MATCHES
+        ? PAGE_MATCHES
+        : page || 'The PDF is up to date.',
   };
 }
 
@@ -67,14 +76,23 @@ export function pdfSaid(
  * The PDF button of the Pages toolbar, and its overlay: the latest PDF that built, drawn by the
  * PDF pane's own `PdfView`, over the page (design section 3.5). Esc, Close or a click outside
  * closes it and focus goes back to the button. Nothing here edits the paper.
+ *
+ * The pages scroll (wheel and keys) within the dialog, and it opens at `place`, the caret's line
+ * as the editor says it, found in the PDF by the same SyncTeX answer as Source's "Show in PDF"
+ * (G1-F14). Where no place is known, or the PDF does not say, it opens at the top.
  */
-export function PagesPdfButton() {
+export function PagesPdfButton({ place }: { place?: () => Omit<SourcePlace, 'path'> | null }) {
   const { id } = useParams<{ id?: string }>();
   const [open, setOpen] = useState(false);
   const [builds, setBuilds] = useState<Builds | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const zoom = usePdfZoom();
   const middle = useRef(() => {});
+  const content = useRef<HTMLDivElement>(null);
+  // Where the caret was as the overlay opened, and where the PDF puts it (for the first PDF shown:
+  // a build that comes in while it is open does not take the reader back there).
+  const asked = useRef<Omit<SourcePlace, 'path'> | null>(null);
+  const [mark, setMark] = useState<(Mark & { pdf: string }) | null>(null);
 
   // Only while open: ask how the builds stand now and every few seconds, and keep the clock.
   useEffect(() => {
@@ -106,12 +124,46 @@ export function PagesPdfButton() {
   );
   const said = pdfSaid(builds, now, page);
   const shown = builds?.lastGood ?? null;
+  const shownId = shown?.id ?? null;
+
+  // The caret's place in the first PDF shown: the same answer as Source's "Show in PDF".
+  useEffect(() => {
+    const where = asked.current;
+    if (!open || !id || !shownId || !where) return;
+    let stop = false;
+    const along = where.share === undefined ? '' : `&share=${where.share.toFixed(4)}`;
+    fetch(`/projects/${id}/builds/${shownId}/sync?file=${where.fileId}&line=${where.line}${along}`)
+      .then((res) => (res.ok ? (res.json() as Promise<Mark & { error?: string }>) : null))
+      .then((found) => {
+        if (stop) return;
+        // Asked once: a build that comes in later does not take the reader back to the caret.
+        asked.current = null;
+        if (found && !found.error) setMark({ ...found, pdf: shownId });
+      })
+      .catch(() => {});
+    return () => void (stop = true);
+  }, [open, id, shownId]);
+
+  const choose = (next: boolean) => {
+    asked.current = next ? (place?.() ?? null) : null;
+    setMark(null);
+    setOpen(next);
+  };
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={choose}>
       <DialogTrigger asChild>
         <button type="button">PDF</button>
       </DialogTrigger>
-      <DialogContent className="h-[calc(100dvh-2rem)] grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden sm:max-w-[56rem]">
+      <DialogContent
+        className="h-[calc(100dvh-2rem)] grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden sm:max-w-[56rem]"
+        // Focus starts on Close, also where the pages are shown at once (they are the first thing
+        // to Tab to, and a reader who opens it to look should not land in them).
+        ref={content}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          content.current?.querySelector<HTMLElement>('[data-slot="dialog-close"]')?.focus();
+        }}
+      >
         <DialogTitle>Compiled PDF</DialogTitle>
         <div className="flex flex-col gap-1 pr-8">
           <DialogDescription>{said.built}</DialogDescription>
@@ -121,11 +173,13 @@ export function PagesPdfButton() {
         </div>
         {shown ? (
           // `.build` carries the PDF's styles (pdf.css), as in Source's pane; the overrides keep
-          // the pane's own frame (padding, border) off it.
-          <div className="build flex min-h-0 flex-col !border-0 !bg-transparent !p-0 [&_.pdf]:!h-auto [&_.pdf]:flex-1">
+          // the pane's own frame (padding, border) off it. The pages' box takes what is left of the
+          // dialog and scrolls them (pdf.css gives it a height of its own, `flex: none`, which let
+          // it grow to the length of the pages, and the dialog cut them off: G1-F14).
+          <div className="build flex min-h-0 flex-col !border-0 !bg-transparent !p-0 [&_.pdf]:!h-auto [&_.pdf]:!min-h-0 [&_.pdf]:!flex-[1_1_0%]">
             <PdfView
               src={`/projects/${id}/builds/${shown.id}/pdf`}
-              mark={null}
+              mark={mark && mark.pdf === shown.id ? mark : null}
               onPick={() => {}}
               middle={middle}
               zoom={zoom.zoom}

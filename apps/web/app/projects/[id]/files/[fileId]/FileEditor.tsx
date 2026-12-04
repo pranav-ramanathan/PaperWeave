@@ -1857,9 +1857,13 @@ export default function FileEditor(props: {
       return { from: place(from, 0), to: place(to, -1), words: text.toString().slice(from, to) };
     };
     placeNow.current = () => {
-      if (visual && modeNow.current === 'visual') visual.catchUp();
-      const head =
-        visual && modeNow.current === 'visual'
+      // In Pages the caret is the page's own, already a place in the text (as `show` has it).
+      const inPagesNow = pagesOn && modeNow.current === 'visual';
+      const pages = inPagesNow ? pagesHandle.current.read() : null;
+      if (visual && modeNow.current === 'visual' && !pages) visual.catchUp();
+      const head = pages
+        ? Math.min(pages.head, view.state.doc.length)
+        : visual && modeNow.current === 'visual'
           ? visual.toSource(visual.editor.state.selection.head, -1)
           : view.state.selection.main.head;
       const at = view.state.doc.lineAt(head);
@@ -2294,7 +2298,7 @@ export default function FileEditor(props: {
           </span>
           {pagesOn && mode === 'visual' && (
             <span role="group" aria-label="Compiled PDF">
-              <PagesPdfButton />
+              <PagesPdfButton place={() => ({ fileId, ...placeNow.current() })} />
             </span>
           )}
           {pagesOn && mode === 'visual' && (
