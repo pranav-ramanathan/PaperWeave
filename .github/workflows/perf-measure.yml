@@ -1,0 +1,42 @@
+# Measuring only (never merged): the pages-perf job of ci.yml with #378's rows, every row run; and
+# a probe of the same scenarios with CPU profiles, on a build that is not minified.
+name: Pages perf (measure)
+on:
+  push:
+    branches: [wip/pages/perf-progressive-ci, wip/pages/perf-baseline-ci]
+jobs:
+  pages-perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [rows, probe]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - run: pnpm exec playwright install --with-deps chromium
+      - uses: ./.github/actions/tex-image
+      - if: matrix.what == 'rows'
+        run: pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts
+        env:
+          PAGES: 1
+      - if: matrix.what == 'probe'
+        run: |
+          sed -i "s|  agentRules: false,|  agentRules: false,\n  experimental: { turbopackMinify: false },|" apps/web/next.config.ts
+          pnpm e2e --project=e2e tests/e2e/perfprobe.spec.ts
+        env:
+          PAGES: 1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-perf-${{ matrix.what }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 3
