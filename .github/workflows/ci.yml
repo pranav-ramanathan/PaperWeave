@@ -78,7 +78,7 @@ jobs:
   # Two runners: SANDBOX_GROUP=1 is the longest real TeX builds (vitest.config.ts names them:
   # compile.sandbox.test.ts, split by engine into three files, charts and submit), and 2 is every
   # other sandbox file. Each holds about seven minutes of test time, run three at a time.
-  sandbox:
+  sandbox-part:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -105,6 +105,19 @@ jobs:
       - run: pnpm test:sandbox
         env:
           SANDBOX_GROUP: ${{ matrix.group }}
+
+  # The name branch protection requires for the sandbox tests: it reports what both parts did (a
+  # skipped or cancelled part would otherwise leave it skipped, which counts as passing), and fails
+  # unless both succeeded.
+  sandbox:
+    needs: [sandbox-part]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "sandbox-part: ${{ needs.sandbox-part.result }}"
+          test "${{ needs.sandbox-part.result }}" = success
 
   # The browser tests, in three shards that run side
   # by side, each with its own containers.
@@ -288,8 +301,9 @@ jobs:
           SLOW: 1
       - if: steps.changed.outputs.tex == 'true'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - if: steps.changed.outputs.tex == 'true'
-        run: docker build -t paperweave-tex infra/tex
+        uses: ./.github/actions/tex-image
       - if: steps.changed.outputs.tex == 'true' || steps.changed.outputs.grammar == 'true'
         run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - if: steps.changed.outputs.tex == 'true'
