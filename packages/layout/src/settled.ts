@@ -4,7 +4,8 @@
 //
 // A block's rows are where the build set them (`Block.at`: per row, its slice and its top there;
 // none for a row the build did not prove, such as a list item's whose lines it could not read,
-// which goes under the row before it) only while the pages before them are as the build made them. The walk is in one of two modes:
+// which goes under the row before it) only while the pages before them are as the build made
+// them. The walk is in one of two modes:
 //
 // - In step with the build (from the start of the paper): a block with `at` is put there. The
 //   blocks between two such blocks (a heading, a display, a paragraph the build did not prove)
@@ -38,7 +39,7 @@ import {
 } from './paginate.ts';
 import { INF_PENALTY, type Slice } from './types.ts';
 
-/** Slack for heights the look can only estimate (a heading's glue): this much over still fits. */
+/** Slack, in pixels, for heights the look can only estimate: this much over still fits. */
 const FIT = 0.5;
 
 /**
@@ -164,9 +165,10 @@ export function paginateSettled(
     // Breakpoint i is before rows[i] (rows.length: before `b` itself).
     const at = (i: number): [number, number] => (i < rows.length ? rows[i] : [b, line]);
     const legal = (i: number) => penaltyAt(blocks, ...at(i), rules) < INF_PENALTY;
-    const tall = (from: number, to: number, head: boolean) => {
+    /** The height of rows [from, end), set from the head of a slice (`head`) or below a row. */
+    const tall = (from: number, end: number, head: boolean) => {
       let h = 0;
-      for (let i = from; i < to; i++) {
+      for (let i = from; i < end; i++) {
         const [w, r] = rows[i];
         if (r === 0 && !(head && i === from)) h += blocks[w].space ?? 0;
         h += rowHeight(blocks[w], rules);
