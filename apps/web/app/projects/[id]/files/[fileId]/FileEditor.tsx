@@ -2192,6 +2192,7 @@ export default function FileEditor(props: {
             label={`${path}, pages`}
             handle={pagesHandle}
             projectId={projectId}
+            path={path}
           />
         )}
         <FormulaBox request={formula} macros={macros.current} onDone={() => setFormula(null)} />
