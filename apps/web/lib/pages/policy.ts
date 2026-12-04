@@ -2,14 +2,8 @@
 // owner writes with each and keeps one; until then this is the switch between them.
 //
 // - `tex`: TeX's total fit with its hyphenation, so that the lines typed are mostly the lines the
-//   build will make (DESIGN 4.5). What D1 chose.
-// - `first-fit`: as a browser breaks; the baseline, and the fallback. The default for now:
-//   `tex` is not yet what the build does on every line. `tests/e2e/pages.spec.ts` (P17) holds
-//   every justified line to the column's right edge, a hyphen drawn by the style sheet counted,
-//   and lets a line stick out only where TeX's own log reports the same paragraph overfull. With
-//   `?breaker=tex` the paper of that test has a line overfull (a paragraph's second line, 21.7 px
-//   too wide, spaces at their shrink limit) that TeX's build does not report. D1's default
-//   waits for the breaker to match TeX there.
+//   build will make (DESIGN 4.5). What D1 chose, and the default.
+// - `first-fit`: as a browser breaks; the baseline, and the fallback.
 //
 // The choice is the person's, in this browser: kept in local storage, read once, and changed
 // without a reload, by `setBreakPolicy` (the view's shortcut, Mod+Alt+Shift+B, calls it), by
@@ -21,8 +15,8 @@ export type { BreakPolicy };
 
 export const POLICIES: readonly BreakPolicy[] = ['tex', 'first-fit'];
 
-/** The default until G1 decides for good (see above). */
-export const DEFAULT_POLICY: BreakPolicy = 'first-fit';
+/** The default (decision D1) until G1 decides for good. */
+export const DEFAULT_POLICY: BreakPolicy = 'tex';
 
 const KEY = 'pw:pages:breaker';
 
