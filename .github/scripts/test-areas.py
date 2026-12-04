@@ -38,15 +38,21 @@ def glob_re(glob: str) -> re.Pattern:
 
 
 def decide(spec: dict, files: list[str]):
-    rules = [(r, [glob_re(p) for p in r['paths']]) for r in spec['rules']]
+    rules = [(r, [(p, glob_re(p)) for p in r['paths']]) for r in spec['rules']]
     e2e: set | str = set()
     sandbox: set | str = set()
     why = []
     for f in files:
-        rule = next((r for r, pats in rules if any(p.match(f) for p in pats)), None)
+        rule, path = next(
+            ((r, p) for r, pats in rules for p, rx in pats if rx.match(f)), (None, None)
+        )
         r_e2e = rule['e2e'] if rule else 'all'
         r_sandbox = rule['sandbox'] if rule else 'all'
-        why.append(f'{f}: ' + (f"rule {rule['paths'][0]!r}" if rule else 'no rule, so everything'))
+        why.append(
+            f'{f}: {path} -> browser {r_e2e}, sandbox {r_sandbox}'
+            if rule
+            else f'{f}: no rule, so everything'
+        )
         if r_e2e == 'all' or e2e == 'all':
             e2e = 'all'
         elif r_e2e != 'none':
