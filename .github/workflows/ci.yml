@@ -50,6 +50,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
       - run: docker build -t paperweave-tex infra/tex
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:sandbox
 
   # The browser tests, in three shards that run side

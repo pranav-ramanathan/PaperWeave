@@ -33,3 +33,5 @@ create table fonts (
 create unique index fonts_shared_name on fonts (tex_name) where project_id is null;
 create unique index fonts_paper_name on fonts (project_id, tex_name) where project_id is not null;
 create index fonts_digest on fonts (digest);
+-- Deleting a paper (on delete cascade) finds its own fonts by this.
+create index fonts_project on fonts (project_id);
