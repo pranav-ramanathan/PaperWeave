@@ -154,7 +154,25 @@ test('a line is shown in the PDF, and a place in the PDF leads back to its line'
     const second = el.querySelector<HTMLElement>('[data-page="2"]')!;
     return second.offsetTop + second.offsetHeight * 0.16 - el.clientHeight / 2;
   });
-  for (let i = 0; i < 300 && (await pages.evaluate((el) => el.scrollTop)) < wanted; i++)
+  // A key's scroll is animated, and goes on after the key: the place is read once the pages
+  // are at rest (the same over two frames). Read while they move, it is behind the keys already
+  // pressed, more of them are pressed, and the pane comes to rest past the text, at the foot of
+  // the page, which is the main file's (its last line prints the page number).
+  const resting = () =>
+    pages.evaluate(
+      (el) =>
+        new Promise<number>((done) => {
+          let last = el.scrollTop;
+          let still = 0;
+          const frame = () => {
+            if (el.scrollTop !== last) [last, still] = [el.scrollTop, 0];
+            else if (++still === 2) return done(last);
+            requestAnimationFrame(frame);
+          };
+          requestAnimationFrame(frame);
+        }),
+    );
+  for (let i = 0; i < 300 && (await resting()) < wanted; i++)
     await page.keyboard.press('ArrowDown');
   await go.focus();
   await page.keyboard.press('Enter');
