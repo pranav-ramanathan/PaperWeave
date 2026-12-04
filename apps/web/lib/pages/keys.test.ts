@@ -223,6 +223,65 @@ test('Up and Down pass over blocks that print nothing (G1-F12)', () => {
   expect(said).toEqual(['End of paper']);
 });
 
+test('a box at either end is reached, and stays selected where the paper ends (G1-F12)', () => {
+  const box = (src: string) => schema.node('raw_block', { src, label: 'maketitle' });
+  const d = schema.node('doc', null, [
+    box('\\maketitle'),
+    schema.node('paragraph', null, [schema.text('aaaaaaaaa')]),
+    box('\\begin{table}'),
+  ]);
+  // The first box is 1 long (0..1), the paragraph 1..12, the last box 12..13.
+  const starts = [0, 1, 12];
+  const M: KeyLayout = {
+    ...L,
+    count: () => 3,
+    rows: () => 1,
+    rowAt: (pos) => ({ b: Math.max(0, starts.filter((s) => s <= pos).length - 1), row: 0 }),
+    line: (b) => (b === 1 ? { pos: 2, li: 0, lines: [LINES[0]] } : null),
+    shown: (b) => ({ slice: 0, x: 50, y: 40 + b * 10, h: 10 }),
+    block: (b) => ({ start: starts[b], node: d.child(b) as PMNode }),
+  };
+  const at = (selection: (doc: PMNode) => EditorState['selection']) => {
+    let state = EditorState.create({ doc: d, selection: selection(d) });
+    return {
+      get state() {
+        return state;
+      },
+      composing: false,
+      dispatch: (tr: Parameters<EditorView['dispatch']>[0]) => (state = state.apply(tr)),
+      dom: {
+        getBoundingClientRect: () => ({ left: 0, top: 0 }),
+        ownerDocument: { getSelection: () => null },
+      },
+      coordsAtPos: (p: number) => ({ left: 50 + p, top: 0, bottom: 10 }),
+    } as unknown as EditorView & { state: EditorState };
+  };
+  const said: string[] = [];
+  const keys = pagesKeys(M, (m) => said.push(m));
+  // From the text, a box is further on: the browser's own move selects it, and nothing is said.
+  expect(
+    keys.down(
+      at((x) => TextSelection.create(x, 4)),
+      key('ArrowUp'),
+    ),
+  ).toBe(false);
+  expect(
+    keys.down(
+      at((x) => TextSelection.create(x, 4)),
+      key('ArrowDown'),
+    ),
+  ).toBe(false);
+  expect(said).toEqual([]);
+  // Pressed on from the box at either end: it stays selected, and the end is said.
+  const first = at((x) => NodeSelection.create(x, 0));
+  expect(keys.down(first, key('ArrowUp'))).toBe(true);
+  expect(first.state.selection).toBeInstanceOf(NodeSelection);
+  const last = at((x) => NodeSelection.create(x, 12));
+  expect(keys.down(last, key('ArrowDown'))).toBe(true);
+  expect(last.state.selection).toBeInstanceOf(NodeSelection);
+  expect(said).toEqual(['Start of paper', 'End of paper']);
+});
+
 test('Shift+Down selects across the gutter, keeping the anchor and the distance from the edge', () => {
   const keys = pagesKeys(L);
   const view = viewAt(P3 + 3);

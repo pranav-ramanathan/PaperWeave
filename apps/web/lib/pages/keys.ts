@@ -16,8 +16,10 @@
 // - Home and End: the first and last place of the line as shown. End stops before the spaces the
 //   line ends in: behind them is the next line's first place, drawn there.
 // - Mod+Home and Mod+End: the first and last place of the text, as in the visual view.
-// - At either end of the text the four vertical keys stop: the caret goes to the first or last
-//   place of the text, and "Start of paper" or "End of paper" is said (G1-F12). The browser's own
+// - At either end of the paper the four vertical keys stop: the caret goes to the first or last
+//   place of the text, and "Start of paper" or "End of paper" is said (G1-F12). A box beyond the
+//   first or last line (the title, a table) is still reached by Up and Down and selected whole;
+//   pressed on from it, the box stays selected and the end is said. The browser's own
 //   move there took its selection out of the text, into the page's script elements, while the
 //   text kept the focus, and what was typed went nowhere.
 // - Up and Down pass over the blocks that print nothing (the end of the abstract, a label under
@@ -211,8 +213,9 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
   };
 
   /**
-   * The caret has no further to go that way: it goes to the first or last place of the text (a
-   * selected box stays selected), and the page says so. Taken always, so that the browser has no
+   * The caret has no further to go that way (no row, not even a box, lies beyond): it goes to the
+   * first or last place of the text (a selected box stays selected, so that Up from the title box
+   * and Down from an end box are not lost), and the page says so. Taken always, so that the browser has no
    * move of its own to take the selection out of the text.
    */
   const stop = (view: EditorView, dir: 1 | -1, shift: boolean) => {
@@ -228,8 +231,9 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
     const here = caretRow(view);
     const after = step(L, here, dir);
     const { row: next0, skipped } = printed(after, dir);
-    // No text further that way (what is left is a box, or prints nothing): the end of the text.
-    if (!next0 || !textRow(next0, dir)) return stop(view, dir, shift);
+    // No row further that way (what is left prints nothing): the end of the paper. A box that is
+    // further on is not the end: it is reached, and selected whole, as ever.
+    if (!next0) return stop(view, dir, shift);
     let next: Row | null = next0;
     const from = L.shown(here.b, here.row);
     if (!skipped && from.slice === L.shown(next.b, next.row).slice) return false;
