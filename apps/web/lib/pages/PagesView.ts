@@ -82,6 +82,19 @@ async function facesReady(styles: PageStyles | undefined): Promise<WantedFace[]>
   return loadFaces(wanted);
 }
 
+/**
+ * Where the boxes the view scrolls in (its pane, the page) are scrolled now, to be put back after
+ * the view is drawn again.
+ */
+function keepScroll(el: HTMLElement) {
+  const at: [Element, number, number][] = [];
+  for (let box: Element | null = el; box; box = box.parentElement)
+    if (box.scrollTop || box.scrollLeft) at.push([box, box.scrollTop, box.scrollLeft]);
+  return () => {
+    for (const [box, top, left] of at) box.scrollTo(left, top);
+  };
+}
+
 /** The view on screen, with what it was drawn in. */
 type OnScreen = { mounted: Mounted; root: HTMLElement; note: HTMLElement; source: PagesSource };
 
@@ -236,6 +249,11 @@ export function PagesView({
         note.hidden = false;
       }
       const was = onScreen.current;
+      // A redraw leaves the page where it was on screen. Before, the page moved under the pointer
+      // as the paper's look arrived: with the old view taken down the page was scrolled back as
+      // far as the new one's height then allowed (321 px in one run), and then to the caret, so
+      // a press meant for a line on page 2 put the caret on page 1.
+      const scrolled = was ? keepScroll(host) : null;
       if (was) {
         const old = was.mounted;
         kept.current = { source: was.source, ...old.place(), focus: old.view.hasFocus() };
@@ -261,9 +279,14 @@ export function PagesView({
       // keyboard if it had it. Without it the caret, and the keyboard, were lost on the redraw.
       const again = kept.current?.source === source ? kept.current : null;
       kept.current = null;
+      const toggled = !!at?.start;
       const start = at?.start ? { ...at.start, focus: true } : again;
       if (at) at.start = null;
-      if (start) {
+      // The toggle's place is brought into view. The caret of a redraw is kept, and not scrolled
+      // to: the page stays where the person had it, whether the caret is on screen or not.
+      if (start && !toggled) m.select(start.anchor, start.head, start.focus, false);
+      scrolled?.();
+      if (start && toggled) {
         m.select(start.anchor, start.head, start.focus);
         // The sheets are laid out a moment after the first draw: the place is brought into
         // view again once they are where they will stay. Only if nothing has moved it since: a
