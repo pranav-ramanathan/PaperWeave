@@ -403,7 +403,9 @@ jobs:
 
   # The Pages browser tests skip themselves unless PAGES=1, so the browser shards above only see
   # them skip. This job runs every Pages spec except the timing rows (pages-perf has those), with
-  # the switch on, when the run tests everything or the pull request changes Pages.
+  # the switch on, when the run tests everything or the pull request changes Pages. Two workers
+  # share the runner; the tests that hold a key's time to a ceiling (@timing) run after the
+  # others, one at a time (the `timing` project in playwright.config.ts).
   pages:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -432,7 +434,7 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts
+        run: pnpm e2e --project=e2e --project=timing tests/e2e/pages- tests/e2e/pages.spec.ts
         env:
           PAGES: 1
           E2E_WORKERS: 2
