@@ -2,11 +2,8 @@
 // owner writes with each and keeps one; until then this is the switch between them.
 //
 // - `tex`: TeX's total fit with its hyphenation, so that the lines typed are mostly the lines the
-//   build will make (DESIGN 4.5). What D1 chose.
-// - `first-fit`: as a browser breaks; the baseline, and the fallback. On by default until G1:
-//   `tests/e2e/pages.spec.ts` (P17) holds every justified line's text to the column's right edge,
-//   and a hyphen drawn by the style sheet is not in the text it measures. Turning `tex` on by
-//   default needs that test to count the drawn hyphen.
+//   build will make (DESIGN 4.5). What D1 chose, and the default.
+// - `first-fit`: as a browser breaks; the baseline, and the fallback.
 //
 // The choice is the person's, in this browser: kept in local storage, read once, and changed
 // without a reload, by `setBreakPolicy` (the view's shortcut, Mod+Alt+Shift+B, calls it), by
@@ -18,8 +15,8 @@ export type { BreakPolicy };
 
 export const POLICIES: readonly BreakPolicy[] = ['tex', 'first-fit'];
 
-/** The default until G1 decides for good (see above). */
-export const DEFAULT_POLICY: BreakPolicy = 'first-fit';
+/** The default (decision D1) until G1 decides for good. */
+export const DEFAULT_POLICY: BreakPolicy = 'tex';
 
 const KEY = 'pw:pages:breaker';
 

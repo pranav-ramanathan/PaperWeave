@@ -6,7 +6,7 @@
 //   same edits made in the source view.
 // - The lines are the layout's: each starts at its column's edge and a justified one ends at the
 //   other; a paragraph split by a page break goes on at the head of the next sheet.
-// - Key to painted character, typing mid-paper on a long paper, first-fit breaking (DESIGN 5).
+// - Key to painted character, typing mid-paper on a long paper (DESIGN 5).
 import { expect, type Page, test } from '@playwright/test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -178,6 +178,10 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
       row: number | null;
       page: number;
       last: boolean;
+      /** TeX could not make the line fit: its word spaces are shrunk as far as TeX shrinks them
+       * (half a space; the layout's limit) and it is still wider than the column, as an
+       * overfull box is in the build. */
+      overfull: boolean;
     }[] = [];
     for (const p of root.querySelectorAll('.pg-galley :is(p, h2, h3, h4)')) {
       // A block out of sight is not laid out (content-visibility): each is brought into view.
@@ -192,6 +196,11 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
         const last = text[text.length - 1];
         range.setEnd(last, last.data.replace(/ +$/, '').length);
         const r = at(range.getBoundingClientRect());
+        // A line that ends inside a word is drawn with a hyphen the style sheet adds (`.pg-hy`,
+        // after the text, in no text node): the line as drawn ends where that hyphen does.
+        const hy = span.querySelector('.pg-hy') ?? span.nextElementSibling?.closest('.pg-hy');
+        if (hy?.classList.contains('pg-hy'))
+          r.right = Math.max(r.right, at(hy.getBoundingClientRect()).right);
         const page = sheets.findIndex((s) => r.top >= s.top && r.bottom <= s.bottom);
         const before = span.previousElementSibling;
         const row =
@@ -207,6 +216,12 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
           row,
           page,
           last: i === spans.length - 1,
+          overfull: (() => {
+            const ctx = document.createElement('canvas').getContext('2d')!;
+            const cs = getComputedStyle(span);
+            ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+            return parseFloat(cs.wordSpacing) <= -ctx.measureText(' ').width / 2 + 0.01;
+          })(),
         });
       });
     }
@@ -225,7 +240,9 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
     expect(l.left).toBeGreaterThanOrEqual(left - 0.5);
     expect(l.left).toBeLessThan(left + 40);
     // Justified: every line but a paragraph's last ends at the right edge.
-    if (!l.last) expect(Math.abs(l.right - right)).toBeLessThanOrEqual(0.5);
+    // (An overfull line is the one exception, and only to be wider: it must reach the edge.)
+    if (!l.last && l.overfull) expect(l.right).toBeGreaterThanOrEqual(right - 0.5);
+    else if (!l.last) expect(Math.abs(l.right - right)).toBeLessThanOrEqual(0.5);
     else expect(l.right).toBeLessThanOrEqual(right + 0.5);
   }
   // Something on every sheet, and a full page's first row (a paragraph's or a heading's) at the
@@ -305,9 +322,7 @@ async function observeKeys(page: Page) {
   });
 }
 
-test('key to painted character, typing mid-paper: within the budget (first-fit)', async ({
-  browser,
-}) => {
+test('key to painted character, typing mid-paper: within the budget', async ({ browser }) => {
   test.setTimeout(240_000);
   const { page, email } = await person(browser, 'pages-keys');
   await page.goto('/sign-in');
@@ -348,7 +363,7 @@ test('key to painted character, typing mid-paper: within the budget (first-fit)'
     longTasks: got.long.length,
     longTaskMaxMs: Math.max(0, ...got.long),
   };
-  console.log(`pages, key to painted character (${sheets} pages, first-fit): ${JSON.stringify(r)}`);
+  console.log(`pages, key to painted character (${sheets} pages): ${JSON.stringify(r)}`);
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
   // DESIGN 5: the CI ceiling of the row (the target is one frame, 16 ms).
   expect(r.p95Ms).toBeLessThanOrEqual(50);
