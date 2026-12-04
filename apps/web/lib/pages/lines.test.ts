@@ -1,7 +1,7 @@
 // The line policies of the Pages view (lines.ts, P17b): TeX's total fit read through the page's own
 // measure, and the lines above the caret kept frozen while a block is typed in.
 import { expect, test } from 'vitest';
-import { breakText, type Kept, type Line, type Measure, type Para, type Setting } from './lines';
+import { breakText, type Line, type Measure, type Para, type Setting } from './lines';
 
 // A font where every character is 7 px wide and a space 3 px: widths are easy to check.
 const measure: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 3 : 7), 0);
@@ -119,7 +119,7 @@ function typeAtEnd(text: string, typed: string, policy: 'tex' | 'first-fit', fre
     p = para(p.text + ch);
     const caret = p.text.length;
     // The lines above the caret's: all that end at or before it, the last line apart.
-    const frozen: Kept[] = freeze ? lines.slice(0, -1).filter((l) => l.to <= caret) : [];
+    const frozen: Line[] = freeze ? lines.slice(0, -1).filter((l) => l.to <= caret) : [];
     const next = breakText(p, set, measure, { policy, frozen });
     const caretLine = next.lines.findIndex((l) => l.to >= caret);
     for (let i = 0; i < caretLine && i < lines.length - 1; i++)

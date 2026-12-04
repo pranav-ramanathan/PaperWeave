@@ -122,8 +122,9 @@ const SLACK = 0.02;
 /** How a block's lines are chosen: as a browser would, or as TeX does (decision D1). */
 export type BreakPolicy = 'first-fit' | 'tex';
 
-/** A line to keep as it was: where it ends, as its `Line` said. */
-export type Kept = Pick<Line, 'to' | 'trail' | 'hyphen'>;
+/** A line to keep as it was: one `breakText` made for the same setting, its text unchanged since.
+ * Where it still starts and ends where it did, it is kept as the very object, not set again. */
+export type Kept = Line;
 
 export type BreakOptions = {
   /** Default `first-fit`. */
@@ -159,9 +160,12 @@ export function breakText(
   for (const k of opts.frozen ?? []) {
     const end = keptEnd(para.text, from, k);
     if (!end || end.hyphen) break;
-    const avail = set.width - (kept.length ? 0 : set.indent);
-    const natural = widthOf(para, from, end.to - end.trail, measure);
-    kept.push(finish(para.text, from, end.to, end.trail, false, natural, avail, set.justify));
+    if (k.from === from && k.trail === end.trail) kept.push(k);
+    else {
+      const avail = set.width - (kept.length ? 0 : set.indent);
+      const natural = widthOf(para, from, end.to - end.trail, measure);
+      kept.push(finish(para.text, from, end.to, end.trail, false, natural, avail, set.justify));
+    }
     from = end.to;
   }
   return { lines: firstFit(para, set, measure, kept), frozen: kept.length };
@@ -349,6 +353,19 @@ function texLines(para: Para, set: Setting, measure: Measure, frozen: readonly K
     const last = li === result.lines.length - 1;
     const to = last ? n : nextFrom(items, l.end, n);
     const trail = last || l.hyphen ? 0 : Math.max(0, to - (l.to ?? to));
+    // A frozen line that is where it was: the same line, its text unchanged.
+    const was = li < result.frozen ? frozen[li] : undefined;
+    if (
+      was &&
+      was.from === from &&
+      was.to === to &&
+      was.trail === trail &&
+      was.hyphen === l.hyphen
+    ) {
+      lines.push(was);
+      from = to;
+      return;
+    }
     const natural =
       widthOf(para, from, to - trail, measure) + (l.hyphen ? measure('-', fontAt(para, to)) : 0);
     const avail = set.width - (li === 0 ? set.indent : 0);
