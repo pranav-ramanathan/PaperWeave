@@ -1,0 +1,420 @@
+// Pages, the toolbar's inserts at the caret (G1-F6). Every tool acts where the person's caret is
+// on the page, as it was when the keyboard left the text: by a click on the toolbar, or by
+// Shift+Tab to the toolbar and Enter. What is inserted lands there in the saved file, the keyboard
+// is back in the text just after it (what is typed next follows it), and it is said. The
+// shortcuts the toolbar advertises do the same from the page.
+//
+// The bytes checked are the paper's own, as its export gives them once the editor says they are
+// saved: not what the page draws. Runs only where the web server was started with PAGES=1
+// (README.md, "Test slots").
+import { expect, type Page, test } from '@playwright/test';
+import { readZip } from '../../packages/server/src/archive';
+import { clickAfter, person, run, selectWord, typingSaved } from './helpers';
+import { signInWithPaper } from './review-kit';
+
+test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
+test.use({ viewport: { width: 1280, height: 900 } });
+
+const VIEW = '[data-testid="pages-view"]';
+const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
+
+/** Prose that reads as prose, the same every run (as pages-keys.spec.ts makes it). */
+function prose(seed: number, words: number) {
+  const vocabulary = (
+    'the a measured signal of each run improves when its window is held steady and every ' +
+    'sample is weighed against the noise floor that the instrument reports so that a ' +
+    'reader can follow how one change in the method moves the result through the table ' +
+    'below while the second experiment repeats it with fresh data from another site'
+  ).split(' ');
+  let s = seed >>> 0;
+  const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  const out: string[] = [];
+  for (let i = 0; i < words; i++) out.push(vocabulary[Math.floor(rnd() * vocabulary.length)]);
+  out[0] = out[0][0].toUpperCase() + out[0].slice(1);
+  return `${out.join(' ')}.`;
+}
+
+/** The words the caret is put after, one paragraph each, all on page 2. */
+const BIRDS = ['Kestrel', 'Heron', 'Plover', 'Wren', 'Osprey', 'Swift', 'Tern', 'Gannet'];
+const MORE = ['Petrel', 'Puffin', 'Raven', 'Egret', 'Finch', 'Linnet', 'Siskin'];
+/** A paragraph that holds `bird` once, in its middle. */
+const about = (bird: string, i: number) =>
+  `The record for the ${bird} site shows ${prose(100 + i, 9).toLowerCase()}`;
+
+const MAIN = [
+  '\\documentclass[11pt]{article}',
+  '\\begin{document}',
+  '',
+  '\\begin{abstract}',
+  'We present a study of how a measured signal behaves at many sites.',
+  '\\end{abstract}',
+  '',
+  '\\section{Introduction}',
+  '\\label{sec:intro}',
+  '',
+  ...[1, 2, 3, 4, 5].flatMap((i) => [prose(i, 100), '']),
+  '\\section{Results}',
+  '\\label{sec:results}',
+  '',
+  ...[...BIRDS, ...MORE].flatMap((bird, i) => [about(bird, i), '']),
+  ...[7, 8, 9].flatMap((i) => [prose(i, 110), '']),
+  '\\bibliographystyle{plain}',
+  '\\bibliography{refs}',
+  '',
+  '\\end{document}',
+  '',
+].join('\n');
+const BIB =
+  '@book{knuth1984,\n  author = {Donald Knuth},\n  title = {The TeXbook},\n  year = {1984}\n}\n';
+
+const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
+
+/** The saved text of main.tex, as the paper's export gives it. */
+async function exported(page: Page): Promise<string> {
+  const res = await page.request.get(`/projects/${projectOf(page)}/export`);
+  expect(res.status()).toBe(200);
+  const { entries } = await readZip(new Uint8Array(await res.body()));
+  return Buffer.from(entries.find((e) => e.path === 'main.tex')!.bytes).toString();
+}
+
+/** The look of a paper's build, which the view asks for once there is one. */
+const LOOK = /\/projects\/[0-9a-f-]+\/builds\/[0-9a-f-]+\/look$/;
+
+/** The paper, open in Pages and drawn in its own look (the view is drawn again when that comes). */
+async function open(page: Page, email: string, name: string) {
+  // The view drawn before the look came is marked before the look reaches the page: the one
+  // drawn in the look is the one without the mark.
+  let looked = false;
+  await page.route(LOOK, async (route) => {
+    const res = await route.fetch();
+    if (res.status() === 200) {
+      await page
+        .locator(`${VIEW} .pg-root`)
+        .evaluateAll((roots) => roots.forEach((r) => r.setAttribute('data-before-look', '')));
+      looked = true;
+    }
+    await route.fulfill({ response: res });
+  });
+  await signInWithPaper(page, email, `${name} ${run}`, [
+    { path: 'main.tex', text: MAIN },
+    { path: 'refs.bib', text: BIB },
+  ]);
+  await expect
+    .poll(() => looked, { message: 'the paper’s own look has come', timeout: 180_000 })
+    .toBe(true);
+  await expect(page.locator(`${VIEW} .pg-root[data-before-look]`)).toHaveCount(0, {
+    timeout: 30_000,
+  });
+  await expect(page.locator(GALLEY)).toContainText('Siskin');
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  const pages: Record<string, string | null> = {};
+  for (const bird of [...BIRDS, ...MORE]) pages[bird] = await pageOf(page, bird);
+  expect(pages, 'every bird is on page 2').toEqual(
+    Object.fromEntries([...BIRDS, ...MORE].map((b) => [b, '2'])),
+  );
+}
+
+/** The page (its sheet's number) a word is drawn on. */
+const pageOf = (page: Page, word: string) =>
+  page.evaluate(
+    ([galley, w]) => {
+      const walker = document.createTreeWalker(document.querySelector(galley)!, 4);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const i = n.textContent!.indexOf(w);
+        if (i < 0) continue;
+        n.parentElement!.scrollIntoView({ block: 'center' });
+        const range = document.createRange();
+        range.setStart(n, i);
+        range.setEnd(n, i + w.length);
+        const r = range.getBoundingClientRect();
+        const y = r.top + r.height / 2;
+        for (const sheet of document.querySelectorAll<HTMLElement>('.pg-sheet')) {
+          const s = sheet.getBoundingClientRect();
+          if (y >= s.top && y <= s.bottom) return sheet.dataset.page ?? null;
+        }
+        return null;
+      }
+      return null;
+    },
+    [GALLEY, word] as const,
+  );
+
+/** The text just before the caret in the page, and whether it is a caret (nothing selected). */
+const beforeCaret = (page: Page) =>
+  page.evaluate(() => {
+    const sel = getSelection()!;
+    if (!sel.focusNode) return null;
+    const range = document.createRange();
+    range.setStart(sel.focusNode, sel.focusOffset);
+    range.collapse(true);
+    const block = (
+      sel.focusNode instanceof Element ? sel.focusNode : sel.focusNode.parentElement
+    )!.closest('p, h2, h3, h4, li');
+    if (!block) return null;
+    range.setStart(block, 0);
+    return { text: range.toString(), collapsed: sel.isCollapsed };
+  });
+
+/** A click just after `word`, on page 2, and the caret is there. */
+async function clickAfterWord(page: Page, word: string) {
+  await clickAfter(page, GALLEY, word);
+  await expect(page.locator(GALLEY)).toBeFocused();
+  await expect.poll(async () => (await beforeCaret(page))?.text.endsWith(word)).toBe(true);
+}
+
+/** From the text, Shift+Tab to the toolbar, along it to `tool`, and Enter (the keyboard's path). */
+async function toolByKeyboard(page: Page, tool: string) {
+  const toolbar = page.getByRole('toolbar', { name: 'Editor tools' });
+  const inToolbar = () => toolbar.evaluate((bar) => bar.contains(document.activeElement));
+  for (let presses = 0; !(await inToolbar()); presses++) {
+    expect(presses, 'Shift+Tab reaches the toolbar from the text').toBeLessThan(8);
+    await page.keyboard.press('Shift+Tab');
+  }
+  const named = () =>
+    page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      return el?.querySelector('.sr-only')?.textContent ?? el?.textContent ?? '';
+    });
+  await page.keyboard.press('Home');
+  const tools = await toolbar.locator('button:not(:disabled)').count();
+  for (let moves = 0; (await named()) !== tool; moves++) {
+    expect(moves, `${tool} is on the toolbar`).toBeLessThan(tools);
+    await page.keyboard.press('ArrowRight');
+  }
+  await page.keyboard.press('Enter');
+}
+
+/** The note the toolbar reads out. */
+const said = (page: Page) => page.getByRole('toolbar', { name: 'Editor tools' }).locator('.note');
+
+type Way = 'mouse' | 'keyboard';
+
+/** Open a tool's window at the caret: from the toolbar by `way`. The caret is already placed. */
+async function ask(page: Page, way: Way, tool: string) {
+  if (way === 'mouse')
+    await page
+      .getByRole('toolbar', { name: 'Editor tools' })
+      .getByRole('button', { name: tool, exact: true })
+      .click();
+  else await toolByKeyboard(page, tool);
+}
+
+/** Place the caret by `way` after `word`: a click, or for the keyboard a click then the text's own keys. */
+async function caretAfter(page: Page, way: Way, word: string) {
+  if (way === 'mouse') return clickAfterWord(page, word);
+  // The keyboard's path starts in the text: the caret is moved there by keys, End then back.
+  await clickAfterWord(page, word);
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await beforeCaret(page))?.text.endsWith(word)).toBe(true);
+}
+
+async function insertEquation(page: Page, way: Way, latex: string) {
+  const box = page.getByRole('dialog', { name: 'Insert an equation' });
+  await expect(box.getByLabel('In the line')).toBeChecked();
+  await box.getByLabel('LaTeX').fill(latex);
+  const insert = box.getByRole('button', { name: 'Insert' });
+  if (way === 'mouse') await insert.click();
+  else await insert.press('Enter');
+  await expect(box).toBeHidden();
+}
+
+async function insertCitation(page: Page) {
+  const box = page.getByRole('dialog', { name: 'Insert a citation' });
+  await box.getByLabel(/^Find an entry/).fill('knuth');
+  await expect(box.getByRole('option')).toHaveText([/^knuth1984: /]);
+  await page.keyboard.press('Enter');
+  await expect(box).toBeHidden();
+}
+
+async function insertReference(page: Page) {
+  const box = page.getByRole('dialog', { name: 'Insert a reference' });
+  await box.getByLabel('Find a label').fill('sec:intro');
+  await expect(box.getByRole('option')).toHaveText([/^sec:intro/]);
+  await page.keyboard.press('Enter');
+  await expect(box).toBeHidden();
+}
+
+async function insertFigure(page: Page, way: Way, caption: string) {
+  const box = page.getByRole('dialog', { name: 'Insert a figure' });
+  await expect(box.getByLabel('Picture')).toHaveValue('');
+  await box.getByLabel('Caption').fill(caption);
+  const insert = box.getByRole('button', { name: 'Insert' });
+  if (way === 'mouse') await insert.click();
+  else await insert.press('Enter');
+  await expect(box).toBeHidden();
+}
+
+/** The next words, typed straight after a window closed: the saved text says where they went. */
+const typeOn = (page: Page, words: string) => page.keyboard.type(words);
+
+/** The paragraph about `bird`, as the file has it. */
+const para = (bird: string) => {
+  const i = [...BIRDS, ...MORE].indexOf(bird);
+  return about(bird, i);
+};
+/** `text` with `bird`'s paragraph changed by `change`. */
+const change = (text: string, bird: string, to: (p: string) => string) => {
+  const p = para(bird);
+  expect(text.split(p).length - 1, `the paragraph about ${bird} is in the file once`).toBe(1);
+  return text.replace(p, to(p));
+};
+const after = (bird: string, put: string) => (p: string) => p.replace(bird, `${bird}${put}`);
+const FIGURE = (caption: string, label: string) =>
+  [
+    '\\begin{figure}[t]',
+    '  \\centering',
+    `  \\caption{${caption}}`,
+    `  \\label{fig:${label}}`,
+    '\\end{figure}',
+  ].join('\n');
+
+/** The file is saved as `want`: the database has what the page has, and the export gives it. */
+async function savedAs(page: Page, want: string) {
+  await typingSaved(page);
+  expect(await exported(page)).toBe(want);
+}
+
+for (const way of ['mouse', 'keyboard'] as const)
+  test(`${way}: Equation, Citation, Reference, Emphasise and Figure act at the caret on page 2, and typing goes on after`, async ({
+    browser,
+  }) => {
+    test.setTimeout(360_000);
+    const { page, email } = await person(browser, `pages-insert-${way}`);
+    await open(page, email, `Pages insert ${way}`);
+    let want = await exported(page);
+    expect(want).toBe(MAIN);
+
+    // An equation in the line. What is typed straight after it follows it.
+    await caretAfter(page, way, 'Kestrel');
+    await ask(page, way, 'Equation');
+    await insertEquation(page, way, 'x^2');
+    await typeOn(page, ' kept');
+    want = change(want, 'Kestrel', after('Kestrel', '$x^2$ kept'));
+    await savedAs(page, want);
+    await expect(said(page)).toHaveText('Equation inserted.');
+
+    // A citation.
+    await caretAfter(page, way, 'Heron');
+    await ask(page, way, 'Citation');
+    await insertCitation(page);
+    await typeOn(page, ' kept');
+    want = change(want, 'Heron', after('Heron', '\\cite{knuth1984} kept'));
+    await savedAs(page, want);
+    await expect(said(page)).toHaveText('Citation inserted.');
+
+    // A reference.
+    await caretAfter(page, way, 'Plover');
+    await ask(page, way, 'Reference');
+    await insertReference(page);
+    await typeOn(page, ' kept');
+    want = change(want, 'Plover', after('Plover', '\\ref{sec:intro} kept'));
+    await savedAs(page, want);
+    await expect(said(page)).toHaveText('Reference inserted.');
+
+    // Emphasis, on a word selected inside one paragraph; the keyboard is back in the text.
+    if (way === 'mouse') await selectWord(page, GALLEY, 'Wren');
+    else {
+      await caretAfter(page, way, 'Wren');
+      for (let i = 0; i < 'Wren'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
+    }
+    await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('Wren');
+    await ask(page, way, 'Emphasise');
+    await expect(page.locator(GALLEY)).toBeFocused();
+    want = change(want, 'Wren', (p) => p.replace('Wren', '\\emph{Wren}'));
+    await savedAs(page, want);
+
+    // A figure: after the paragraph, and the caret where the next one starts.
+    await caretAfter(page, way, 'Osprey');
+    await ask(page, way, 'Figure');
+    await insertFigure(page, way, `Osprey ${way}`);
+    await typeOn(page, 'Next ');
+    want = change(want, 'Swift', (p) => `${FIGURE(`Osprey ${way}`, `osprey-${way}`)}\n\nNext ${p}`);
+    await savedAs(page, want);
+    await expect(said(page)).toHaveText('Figure inserted.');
+  });
+
+test('the shortcuts the toolbar advertises work on the page, at the caret', async ({ browser }) => {
+  test.setTimeout(360_000);
+  const { page, email } = await person(browser, 'pages-insert-keys');
+  await open(page, email, 'Pages insert keys');
+  const original = await exported(page);
+
+  // Mod+Shift+E: an equation.
+  await clickAfterWord(page, 'Kestrel');
+  await page.keyboard.press('Control+Shift+E');
+  await insertEquation(page, 'keyboard', 'a+b');
+  await typeOn(page, ' one');
+
+  // Alt+=: an equation too (where Alt leaves the key as it is).
+  await clickAfterWord(page, 'Heron');
+  await page.keyboard.press('Alt+=');
+  await insertEquation(page, 'keyboard', 'c');
+  await typeOn(page, ' two');
+
+  // Mod+Alt+K: a citation.
+  await clickAfterWord(page, 'Plover');
+  await page.keyboard.press('Control+Alt+K');
+  await insertCitation(page);
+  await typeOn(page, ' three');
+
+  // Alt+C: a citation too.
+  await clickAfterWord(page, 'Wren');
+  await page.keyboard.press('Alt+c');
+  await insertCitation(page);
+  await typeOn(page, ' four');
+
+  // Mod+Alt+R: a reference.
+  await clickAfterWord(page, 'Swift');
+  await page.keyboard.press('Control+Alt+R');
+  await insertReference(page);
+  await typeOn(page, ' five');
+
+  // Mod+I and Mod+B: emphasis and bold, on a selected word.
+  await clickAfterWord(page, 'Tern');
+  for (let i = 0; i < 'Tern'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Control+I');
+  await clickAfterWord(page, 'Gannet');
+  for (let i = 0; i < 'Gannet'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Control+B');
+
+  // The tools with a window: each opens it, and Escape gives the keyboard back to the text with
+  // nothing changed.
+  for (const [keys, name] of [
+    ['Control+Alt+F', 'Insert a footnote'],
+    ['Control+Alt+G', 'Insert a figure'],
+    ['Control+Alt+T', 'Insert a table'],
+    ['Control+Alt+1', 'Insert a heading'],
+  ] as const) {
+    await clickAfterWord(page, 'Petrel');
+    await page.keyboard.press(keys);
+    const box = page.getByRole('dialog', { name });
+    await expect(box, `${keys} opens "${name}"`).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(box).toBeHidden();
+    await expect(page.locator(GALLEY)).toBeFocused();
+    await expect.poll(async () => (await beforeCaret(page))?.text.endsWith('Petrel')).toBe(true);
+  }
+
+  // Mod+F: the find bar, with the keyboard in it.
+  await clickAfterWord(page, 'Puffin');
+  await page.keyboard.press('Control+F');
+  await expect(
+    page
+      .getByRole('search', { name: 'Find and replace in the text' })
+      .getByRole('searchbox', { name: 'Find' }),
+  ).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await typingSaved(page);
+  let want = original;
+  want = change(want, 'Kestrel', after('Kestrel', '$a+b$ one'));
+  want = change(want, 'Heron', after('Heron', '$c$ two'));
+  want = change(want, 'Plover', after('Plover', '\\cite{knuth1984} three'));
+  want = change(want, 'Wren', after('Wren', '\\cite{knuth1984} four'));
+  want = change(want, 'Swift', after('Swift', '\\ref{sec:intro} five'));
+  want = change(want, 'Tern', (p) => p.replace('Tern', '\\emph{Tern}'));
+  want = change(want, 'Gannet', (p) => p.replace('Gannet', '\\textbf{Gannet}'));
+  expect(await exported(page)).toBe(want);
+});
