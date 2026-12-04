@@ -68,7 +68,7 @@ import {
   POLICY_NAMES,
   setBreakPolicy,
 } from './policy';
-import { pxOf, type Settled, settledOf } from './anchors';
+import { NO_TEXT, pxOf, type Settled, settledFor, type SettledFrom } from './anchors';
 import { type Pin, pinnedLines, sameEnds } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
@@ -216,6 +216,8 @@ type Ctx = {
   boxH: WeakMap<PMNode, { v: number; h: number }>;
   /** Changes when a feature may have changed a size: the faces, or a relayout it asked for. */
   sizes: number;
+  /** What `settledOf` last said of each block, and from what (`settledFor`). */
+  settled: WeakMap<PMNode, SettledFrom>;
 };
 
 /**
@@ -557,7 +559,7 @@ function lay(
           : name === 'heading'
             ? headOf(f, node.attrs.level).lineH
             : f.lineH;
-        const settled = settledOf(node, [part], ctx, {
+        const settled = settledFor(ctx.settled, node, [part], ctx, {
           f,
           text: name === 'paragraph',
           baseline: ctx.fonts.baseline(style?.tag ?? 'p'),
@@ -590,7 +592,7 @@ function lay(
           parts.push({ ...part, row });
           row += part.lines.length;
         });
-        const settled = settledOf(node, parts, ctx, {
+        const settled = settledFor(ctx.settled, node, parts, ctx, {
           f,
           text: true,
           baseline: ctx.fonts.baseline('li'),
@@ -627,7 +629,7 @@ function lay(
           h = had?.h ?? boxRows(node, ctx) * f.lineH;
           rough = true;
         }
-        const settled = settledOf(node, [], ctx, { f, text: false, baseline: 0, inset: 0 });
+        const settled = settledFor(ctx.settled, node, [], ctx, NO_TEXT(f));
         laid = {
           node,
           start,
@@ -1106,6 +1108,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     charW: new Map(),
     boxH: new WeakMap(),
     sizes: 0,
+    settled: new WeakMap(),
   };
   root.dataset.breaker = ctx.policy;
 
