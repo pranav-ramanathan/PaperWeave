@@ -73,6 +73,7 @@ import { type Pin, pinnedLines, sameEnds } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
 import type { HeldEdits } from './held';
+import { altTool, type Held, hold, type PagesTool, TOOL_KEYS, whereHeld } from './tools';
 
 /** The file the view shows, and the person's history of it. */
 export type PagesSource = {
@@ -91,6 +92,8 @@ export type PagesSource = {
   held?: HeldEdits;
   /** The paper's own macros, for drawing formulas that use them. */
   macros?(): Record<string, string> | undefined;
+  /** The person asked for a tool of the editor's toolbar by its shortcut (tools.ts, G1-F6). */
+  tool?(what: PagesTool): void;
 };
 
 /** A text block of a block: a paragraph or heading is one, a list one per item. */
@@ -976,6 +979,13 @@ export type Mounted = {
    * (the default) the view takes the keyboard too. With `scroll` false the view is not moved.
    */
   select(anchor: number, head: number, focus?: boolean, scroll?: boolean): void;
+  /**
+   * Where the toolbar's tools act (tools.ts, G1-F6): the selection as it is while the text has
+   * the keyboard, or else as it was when the keyboard left it, followed through the edits since.
+   * 'gone' if the text it stood by has been deleted since; 'new' in a paragraph just opened with
+   * Enter and empty, which is not in the file yet; null if no place was ever chosen.
+   */
+  held(): { anchor: number; head: number } | 'gone' | 'new' | null;
   destroy(): void;
 };
 
@@ -1355,6 +1365,20 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   };
   const redoKey = () => (undo.redo(), true);
   const compile = () => (requestCompile(), true);
+  /** A tool of the editor's toolbar, asked for by its shortcut: the editor's to do (tools.ts). */
+  const tool = (what: PagesTool) => {
+    if (!editable || !source.tool) return false;
+    source.tool(what);
+    return true;
+  };
+  const tools = new Plugin({
+    props: {
+      handleKeyDown(view, event) {
+        const what = view.composing ? null : altTool(event);
+        return what !== null && tool(what);
+      },
+    },
+  });
 
   const guard = new Plugin({
     filterTransaction(tr, state) {
@@ -1395,7 +1419,12 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           // the key's code is read as the lower case letter.
           'Mod-Alt-Shift-B': switchPolicy,
           'Mod-Alt-Shift-b': switchPolicy,
+          // The toolbar's shortcuts, which it advertises on the page too.
+          ...Object.fromEntries(
+            Object.entries(TOOL_KEYS).map(([key, what]) => [key, () => tool(what)]),
+          ),
         }),
+        tools,
         keymap(baseKeymap),
       ],
     }),
@@ -1437,6 +1466,47 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
 
   for (const start of parts.start) start(view);
 
+  /** The selection as two places in the file's text, as it is shown (`place`). */
+  const placeNow = () => {
+    // The caret as it is shown, which the editor may not have heard of yet (`readScreen`).
+    readScreen(view);
+    const { doc, selection } = view.state;
+    const head = toSrc(bridge.model, doc, selection.head, -1);
+    const anchor = selection.empty ? head : toSrc(bridge.model, doc, selection.anchor, -1);
+    return { anchor, head };
+  };
+  /**
+   * The caret is in a paragraph just opened with Enter, which is not in the file until something
+   * is typed in it (the bridge's phantom): its place in the file is the start of the next block.
+   */
+  const inNew = () => {
+    const { selection } = view.state;
+    const phantom = bridge.model.phantom;
+    return !!phantom && selection.$head.depth === 1 && selection.$head.index(0) === phantom.index;
+  };
+  /** Where the toolbar's tools act, now (`held`). */
+  const heldNow = () => (inNew() ? 'new' : placeNow());
+  /**
+   * Where the keyboard left the text from, kept as it went (tools.ts): the toolbar's tools act
+   * there. Not when it goes into a field of the text's own (a formula's LaTeX, opened in place).
+   */
+  let left: Held | 'new' | null = null;
+  const keep = () => {
+    const at = heldNow();
+    left = at === 'new' ? at : hold(source.ytext, at);
+  };
+  const leave = (e: FocusEvent) => {
+    if (e.relatedTarget instanceof Node && root.contains(e.relatedTarget)) return;
+    // The selection as the screen has it. The browser says where Shift+Arrow moved it in a task
+    // of its own (`selectionchange`), and Shift+Tab pressed straight after can take the keyboard
+    // away first; the editor, no longer focused, then ignores that word. The selection kept was
+    // the one from before the keys, and Emphasise found nothing selected (G1-F6, seen in CI).
+    // The screen's selection stays in the text as the keyboard leaves it, so it is read here.
+    catchUp(view);
+    keep();
+  };
+  root.addEventListener('focusout', leave);
+
   return {
     view,
     setEditable(on) {
@@ -1444,14 +1514,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       editable = on;
       view.setProps({});
     },
-    place() {
-      // The caret as it is shown, which the editor may not have heard of yet (`readScreen`).
-      readScreen(view);
-      const { doc, selection } = view.state;
-      const head = toSrc(bridge.model, doc, selection.head, -1);
-      const anchor = selection.empty ? head : toSrc(bridge.model, doc, selection.anchor, -1);
-      return { anchor, head };
-    },
+    place: placeNow,
     select(anchor, head, focus = true, scroll = true) {
       const { doc } = view.state;
       const at = (off: number) => Selection.near(doc.resolve(fromSrc(bridge.model, doc, off)));
@@ -1460,8 +1523,16 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       if (focus) view.focus();
       const tr = view.state.tr.setSelection(sel);
       view.dispatch(scroll ? tr.scrollIntoView() : tr);
+      // Put there without the keyboard (the view drawn again while the toolbar has it): that is
+      // where the keyboard left the text.
+      if (!view.hasFocus()) keep();
+    },
+    held() {
+      if (view.hasFocus()) return heldNow();
+      return left === 'new' ? left : left && whereHeld(source.ytext, left);
     },
     destroy() {
+      root.removeEventListener('focusout', leave);
       undo.removeTrackedOrigin(bridge);
       bridge.destroy();
       view.destroy();
