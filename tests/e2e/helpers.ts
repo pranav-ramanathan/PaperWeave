@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
+import { type Auth, createAuth, safePath } from '../../packages/server/src/auth';
 import { connect } from '../../packages/server/src/db';
 import { bytesOfLog, readLogs } from '../../packages/server/src/sync';
 import {
@@ -43,7 +44,12 @@ export async function emailedLink(to: string, containing: string): Promise<strin
 }
 
 /** Ask for a sign-in link on the page that is showing the form, then follow it. */
-export async function signIn(page: Page, email: string) {
+/**
+ * Sign in by the emailed link, as a person does: the form, the email (read from the mail
+ * catcher), the confirm page and its button. For the tests of signing in, of the emails that
+ * mention people and of invitations; every other test signs in with `signIn`.
+ */
+export async function signInByEmail(page: Page, email: string) {
   await page.getByLabel('Email address').fill(email);
   const [answer] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-in/magic-link')),
@@ -57,6 +63,72 @@ export async function signIn(page: Page, email: string) {
   ).toBe('200');
   await expect(page.getByRole('status')).toContainText('Check');
   await confirmSignIn(page, await emailedLink(email, '/sign-in/confirm'));
+}
+
+// The same sign-in as the server's, in this test process: the link is asked for and confirmed
+// through the auth of @paperweave/server against the run's database, with the web server's secret,
+// as the confirm page's action does (packages/server/src/testing.ts signIn does the same for the
+// sandbox tests). Only the email between the two is left out.
+let seeding: { auth: Auth; tokens: Map<string, string> } | undefined;
+function seeder() {
+  if (seeding) return seeding;
+  const tokens = new Map<string, string>();
+  const pool = connect(
+    process.env.DATABASE_URL ?? 'postgres://paperweave:paperweave@localhost:5432/paperweave',
+  );
+  const auth = createAuth(pool, async ({ email, token }) => void tokens.set(email, token), {
+    ...(process.env as Record<string, string>),
+    BETTER_AUTH_SECRET:
+      process.env.BETTER_AUTH_SECRET ?? 'local-tests-only-3kq9Zr7mVx2Lp8Tn5Wc1Yd4Hb6Jf0Gs',
+    BETTER_AUTH_URL: ORIGIN,
+    TRUSTED_IP_HEADER: 'x-forwarded-for',
+  });
+  return (seeding = { auth, tokens });
+}
+
+/**
+ * Sign in on the sign-in page the test is on, and land where it would have led (its `next`, or
+ * the papers), without the email: the session is made as the confirm page makes it, and its
+ * cookie given to the browser. The sign-in form and the emailed link have their own tests
+ * (signInByEmail).
+ */
+export async function signIn(page: Page, email: string) {
+  const { auth, tokens } = seeder();
+  const asked = await auth.handler(
+    new Request(`${ORIGIN}/api/auth/sign-in/magic-link`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-forwarded-for': `10.250.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`,
+      },
+      body: JSON.stringify({ email }),
+    }),
+  );
+  expect(`${asked.status} ${asked.ok ? '' : await asked.text()}`.trim(), 'asking for a link').toBe(
+    '200',
+  );
+  const verified = await auth.api.magicLinkVerify({
+    query: { token: tokens.get(email)! },
+    headers: new Headers(),
+    returnHeaders: true,
+  });
+  const host = new URL(ORIGIN).hostname;
+  await page.context().addCookies(
+    verified.headers.getSetCookie().map((c) => {
+      const [pair] = c.split(';');
+      const at = pair.indexOf('=');
+      return {
+        name: pair.slice(0, at),
+        value: pair.slice(at + 1),
+        domain: host,
+        path: '/',
+        httpOnly: true,
+        sameSite: 'Lax' as const,
+      };
+    }),
+  );
+  const here = new URL(page.url());
+  await page.goto(safePath(here.pathname === '/sign-in' ? here.searchParams.get('next') : null));
 }
 
 /** Open the emailed page and press its button, as a person does. */

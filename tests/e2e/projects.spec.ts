@@ -15,7 +15,7 @@ import {
   person,
   run,
   scriptsHeld,
-  signIn,
+  signInByEmail,
   importPaper,
   newPaper,
   EDITOR,
@@ -33,7 +33,7 @@ test('sign in, create a paper, invite people, and keep outsiders out', async ({ 
   // Nobody is signed in: the app sends you to the sign-in page and back.
   await owner.page.goto('/projects');
   await expect(owner.page).toHaveURL(/\/sign-in\?next=%2Fprojects/);
-  await signIn(owner.page, owner.email);
+  await signInByEmail(owner.page, owner.email);
   await expect(owner.page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
 
   await newPaper(owner.page, `Merge latency ${run}`);
@@ -52,7 +52,7 @@ test('sign in, create a paper, invite people, and keep outsiders out', async ({ 
   const invitation = await emailedLink(reviewer.email, '/invitations/');
   await reviewer.page.goto(invitation);
   await expect(reviewer.page).toHaveURL(/\/sign-in\?next=%2Finvitations%2F/);
-  await signIn(reviewer.page, reviewer.email);
+  await signInByEmail(reviewer.page, reviewer.email);
   await expect(
     reviewer.page.getByRole('heading', { name: `Join “Merge latency ${run}”` }),
   ).toBeVisible();
@@ -66,7 +66,7 @@ test('sign in, create a paper, invite people, and keep outsiders out', async ({ 
 
   // Someone else cannot see the paper, reuse the invitation, or use one sent to another address.
   await outsider.page.goto('/sign-in');
-  await signIn(outsider.page, outsider.email);
+  await signInByEmail(outsider.page, outsider.email);
   expect((await outsider.page.goto(paper))?.status()).toBe(404);
   // In the app's own words, and no different from an address that leads nowhere.
   await expect(outsider.page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
@@ -116,7 +116,7 @@ test('a button pressed twice does its work once', async ({ browser }) => {
     b.click();
   };
   await page.goto('/sign-in');
-  await signIn(page, owner.email);
+  await signInByEmail(page, owner.email);
   await expect(page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
 
   // Create paper, pressed twice in one task: one paper.
@@ -182,7 +182,7 @@ test('a button pressed twice does its work once', async ({ browser }) => {
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toContainText(`Invitation sent to ${guest.email}`);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
-  await signIn(guest.page, guest.email);
+  await signInByEmail(guest.page, guest.email);
   await joinPaper(guest.page);
   await expect(guest.page.getByText('You are a reviewer')).toBeVisible();
   await page.reload();
@@ -206,7 +206,7 @@ test("a button pressed twice before the page's script has started does its work 
   const owner = await person(browser, 'twice-early');
   const { page } = owner;
   await page.goto('/sign-in');
-  await signIn(page, owner.email);
+  await signInByEmail(page, owner.email);
   await expect(page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
   await newPaper(page, `Twice early ${run}`);
   const overview = new URL(page.url()).pathname;
@@ -272,7 +272,7 @@ test("the sign-in form works for someone quicker than the page's script", async 
 test('sign-in never sends people to another site', async ({ browser }) => {
   const visitor = await person(browser, 'redirect');
   await visitor.page.goto('/sign-in?next=//evil.example/steal');
-  await signIn(visitor.page, visitor.email);
+  await signInByEmail(visitor.page, visitor.email);
   await expect(visitor.page).toHaveURL(`${ORIGIN}/projects`);
 });
 
@@ -281,7 +281,7 @@ test('a tab between the slashes does not lead off the site, signed in or from th
 }) => {
   const visitor = await person(browser, 'tab-redirect');
   await visitor.page.goto('/sign-in');
-  await signIn(visitor.page, visitor.email);
+  await signInByEmail(visitor.page, visitor.email);
   // Signed in: the sign-in page sends people on, and only to a path here.
   for (const next of ['/%09/evil.example/x', '/%0a/evil.example/x', '/%0d/evil.example/x']) {
     const answer = await visitor.page.request.get(`/sign-in?next=${next}`, { maxRedirects: 0 });
@@ -364,7 +364,7 @@ test('a sign-in link that has been used says so, and never shows its code', asyn
   const visitor = await person(browser, 'used-link');
   const again = await person(browser, 'used-link-again');
   await visitor.page.goto('/sign-in');
-  await signIn(visitor.page, visitor.email);
+  await signInByEmail(visitor.page, visitor.email);
   await expect(visitor.page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
   // The same link, in a browser that is not signed in.
   const link = await emailedLink(visitor.email, '/sign-in/confirm');
@@ -376,7 +376,7 @@ test('a sign-in link that has been used says so, and never shows its code', asyn
   expect(again.page.url()).not.toContain('INVALID_TOKEN');
   await expect(again.page.locator('body')).not.toContainText('INVALID_TOKEN');
   // Asking for a new one from there works, and goes where the first was going.
-  await signIn(again.page, visitor.email);
+  await signInByEmail(again.page, visitor.email);
   await expect(again.page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
 });
 
@@ -484,7 +484,7 @@ test('the owner sees pending invitations and cancels one', async ({ browser }) =
   const owner = await person(browser, 'cancel-owner');
   const guest = await person(browser, 'cancel-guest');
   await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
+  await signInByEmail(owner.page, owner.email);
   await newPaper(owner.page, `Pending ${run}`);
   await expect(owner.page.getByRole('heading', { name: `Pending ${run}` })).toBeVisible();
   await expect(owner.page.getByRole('heading', { name: 'Invited, not yet joined' })).toHaveCount(0);
@@ -504,7 +504,7 @@ test('the owner sees pending invitations and cancels one', async ({ browser }) =
   await expect(owner.page.getByRole('heading', { name: 'Invited, not yet joined' })).toHaveCount(0);
 
   await guest.page.goto('/sign-in');
-  await signIn(guest.page, guest.email);
+  await signInByEmail(guest.page, guest.email);
   await guest.page.goto(link);
   await expect(guest.page.getByRole('heading', { name: 'not valid any more' })).toBeVisible();
 });
@@ -515,7 +515,7 @@ test('inviting someone already on the paper is refused and points to their role'
   const owner = await person(browser, 'member-owner');
   const guest = await person(browser, 'member-guest');
   await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
+  await signInByEmail(owner.page, owner.email);
   await newPaper(owner.page, `Already ${run}`);
   await expect(owner.page.getByRole('heading', { name: `Already ${run}` })).toBeVisible();
 
@@ -524,7 +524,7 @@ test('inviting someone already on the paper is refused and points to their role'
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(owner.page.getByRole('status')).toContainText('Invitation sent');
   await guest.page.goto('/sign-in');
-  await signIn(guest.page, guest.email);
+  await signInByEmail(guest.page, guest.email);
   const firstLink = await emailedLink(guest.email, '/invitations/');
   await guest.page.goto(firstLink);
   await joinPaper(guest.page);
@@ -569,7 +569,7 @@ test('the owner renames a paper; a viewer cannot', async ({ browser }) => {
   const oldName = `paper-final-v3 (1) ${run}`;
   const newName = `Merge latency: \u201Cfinal\u201D ${run}`;
   await page.goto('/sign-in');
-  await signIn(page, owner.email);
+  await signInByEmail(page, owner.email);
   await newPaper(page, oldName);
   await expect(page.getByRole('heading', { name: oldName })).toBeVisible();
   const paper = page.url();
@@ -579,7 +579,7 @@ test('the owner renames a paper; a viewer cannot', async ({ browser }) => {
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toContainText('Invitation sent');
   await guest.page.goto('/sign-in');
-  await signIn(guest.page, guest.email);
+  await signInByEmail(guest.page, guest.email);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
   await joinPaper(guest.page);
   await expect(guest.page.getByText('You are a viewer')).toBeVisible();
@@ -647,7 +647,7 @@ test('an invitation opened before signing in says so and for which address; one 
   const late = await person(browser, 'asks-late');
   const name = `Asked in ${run}`;
   await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
+  await signInByEmail(owner.page, owner.email);
   await newPaper(owner.page, name);
   await expect(owner.page.getByRole('heading', { name })).toBeVisible();
   await owner.page.getByLabel('Their email address').fill(guest.email);
@@ -668,7 +668,7 @@ test('an invitation opened before signing in says so and for which address; one 
   await expect(guest.page.getByLabel('Email address')).toHaveValue('');
   await audit(guest.page, 'the sign-in page reached from an invitation');
   // It is still there while the link is on its way, and the link leads back to the invitation.
-  await signIn(guest.page, guest.email);
+  await signInByEmail(guest.page, guest.email);
   await expect(guest.page.getByRole('heading', { name: `Join “${name}”` })).toBeVisible();
   await joinPaper(guest.page);
   await expect(guest.page.getByText('You are an editor')).toBeVisible();
@@ -680,7 +680,7 @@ test('an invitation opened before signing in says so and for which address; one 
   );
   await expect(late.page.locator('main')).not.toContainText('You have been invited');
   await audit(late.page, 'the sign-in page reached from an invitation that is no longer valid');
-  await signIn(late.page, late.email);
+  await signInByEmail(late.page, late.email);
   await expect(late.page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
 
   // An address that only looks like an invitation's, and the plain page, say nothing of one.
@@ -702,7 +702,7 @@ test('the owner deletes a paper after being shown what goes; an editor with a fi
     '\\documentclass{article}\n\\begin{document}\nNot for this place.\n\\end{document}\n';
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
   await page.goto('/sign-in');
-  await signIn(page, owner.email);
+  await signInByEmail(page, owner.email);
   await importPaper(page, zip);
   // An imported paper opens in its editor; its overview has the invitation form and the rest.
   await expect(page).toHaveURL(EDITOR);
@@ -714,7 +714,7 @@ test('the owner deletes a paper after being shown what goes; an editor with a fi
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toContainText('Invitation sent');
   await guest.page.goto('/sign-in');
-  await signIn(guest.page, guest.email);
+  await signInByEmail(guest.page, guest.email);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
   await joinPaper(guest.page);
   await expect(guest.page.getByText('You are an editor')).toBeVisible();
@@ -791,7 +791,7 @@ test('the owner hands the paper to an editor', async ({ browser }) => {
   const owner = await person(browser, 'handover-owner');
   const guest = await person(browser, 'handover-guest');
   await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
+  await signInByEmail(owner.page, owner.email);
   await newPaper(owner.page, `Handover ${run}`);
   await expect(owner.page.getByRole('heading', { name: `Handover ${run}` })).toBeVisible();
   const paper = `/projects/${paperId(owner.page)}`;
@@ -799,7 +799,7 @@ test('the owner hands the paper to an editor', async ({ browser }) => {
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(owner.page.getByRole('status')).toContainText('Invitation sent');
   await guest.page.goto('/sign-in');
-  await signIn(guest.page, guest.email);
+  await signInByEmail(guest.page, guest.email);
   await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
   await joinPaper(guest.page);
   await expect(guest.page.getByText('You are an editor')).toBeVisible();
@@ -837,7 +837,7 @@ test('the papers page: a new paper from its dialog, views, search, sort, and eac
   const other = await person(browser, 'home-other');
   const { page } = owner;
   await page.goto('/sign-in');
-  await signIn(page, owner.email);
+  await signInByEmail(page, owner.email);
 
   // No papers yet: starter cards, each opening the New paper dialog on its template.
   await expect(page.getByRole('heading', { name: 'Start your first paper' })).toBeVisible();
@@ -879,7 +879,7 @@ test('the papers page: a new paper from its dialog, views, search, sort, and eac
 
   // Someone else's paper, shared with the owner as a reviewer.
   await other.page.goto('/sign-in');
-  await signIn(other.page, other.email);
+  await signInByEmail(other.page, other.email);
   await newPaper(other.page, gamma);
   await other.page.getByLabel('Their email address').fill(owner.email);
   await other.page.getByLabel('Their role').selectOption('reviewer');
@@ -1000,7 +1000,7 @@ test('a paper’s address opens its editor on the root file; with nothing to edi
     ]),
   );
   await page.goto('/sign-in');
-  await signIn(page, email);
+  await signInByEmail(page, email);
   await importPaper(page, zip);
   await expect(page).toHaveURL(EDITOR);
   const id = paperId(page);

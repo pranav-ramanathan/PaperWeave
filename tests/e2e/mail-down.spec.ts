@@ -12,7 +12,7 @@ import {
   person,
   run,
   selectWord,
-  signIn,
+  signInByEmail,
   importPaper,
   toOverview,
   joinPaper,
@@ -50,7 +50,7 @@ test('with the mail server not answering, a comment mentioning two people is sav
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Mail down ${run}.zip`);
   writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
   await owner.page.goto('/sign-in');
-  await signIn(owner.page, owner.email);
+  await signInByEmail(owner.page, owner.email);
   await importPaper(owner.page, zip);
   // A paper of one archive opens in its editor; this test starts on its overview.
   await toOverview(owner.page);
@@ -63,7 +63,7 @@ test('with the mail server not answering, a comment mentioning two people is sav
     await owner.page.getByRole('button', { name: 'Send invitation' }).click();
     await expect(owner.page.getByRole('status')).toContainText(who.email);
     await who.page.goto(await emailedLink(who.email, '/invitations/'));
-    await signIn(who.page, who.email);
+    await signInByEmail(who.page, who.email);
     await joinPaper(who.page);
     await expect(
       who.page.getByText(`You are ${role === 'editor' ? 'an' : 'a'} ${role}`),
