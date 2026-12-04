@@ -272,7 +272,9 @@ test('first fit: the same lines as measuring the whole line at every word', () =
     const { m } = kerned();
     const got = breakText(p, s, m, { policy: 'first-fit' }).lines;
     const want = firstFitByLine(p, s, m);
-    expect(got.map((l) => [l.from, l.to, l.trail])).toEqual(want.map((l) => [l.from, l.to, l.trail]));
+    expect(got.map((l) => [l.from, l.to, l.trail])).toEqual(
+      want.map((l) => [l.from, l.to, l.trail]),
+    );
     got.forEach((l, li) => {
       expect(l.natural).toBe(want[li].natural);
       expect(l.space).toBeCloseTo(want[li].space, 9);

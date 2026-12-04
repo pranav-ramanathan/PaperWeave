@@ -154,7 +154,11 @@ type Fonts = {
 };
 
 /** A font family's name, compared without quotes or case. */
-const familyName = (name: string) => name.trim().replace(/^["']|["']$/g, '').toLowerCase();
+const familyName = (name: string) =>
+  name
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .toLowerCase();
 
 type Ctx = {
   f: Frame;
@@ -937,7 +941,9 @@ export function mountPages(
         const loaded = (event as FontFaceSetLoadEvent).fontfaces;
         const names = loaded?.map((face) => familyName(face.family));
         if (!names || names.some((name) => ctx.fonts.families.has(name)))
-          return view.dispatch(view.state.tr.setMeta(layoutKey, { remeasure: true } satisfies Told));
+          return view.dispatch(
+            view.state.tr.setMeta(layoutKey, { remeasure: true } satisfies Told),
+          );
         if (!names.some((name) => name.startsWith('katex_'))) return;
         ctx.mathsVersion++;
         view.state.doc.descendants((node) => {

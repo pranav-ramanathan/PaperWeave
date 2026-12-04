@@ -236,9 +236,7 @@ export function createMaths(env: MathEnv): Maths {
     }
     const rows = Math.max(
       1,
-      Math.ceil(
-        sized('h', src, () => displayH(src, measure(src, true))) / env.lineH,
-      ),
+      Math.ceil(sized('h', src, () => displayH(src, measure(src, true))) / env.lineH),
     );
     return rows * env.lineH;
   };
