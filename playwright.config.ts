@@ -44,7 +44,8 @@ const apart = [/mail-down\.spec\.ts$/, ...(pdfEdit ? [] : [/pdf-edit\.spec\.ts$/
  * so one shard had half again the test time of another. Here whole spec files are dealt out by
  * the seconds they took in CI (tests/e2e/shard-weights.json, written by scripts/e2e-weights.ts),
  * the longest first, each to the shard with the least so far; a spec not listed yet counts as
- * UNWEIGHED seconds. Inside a shard, fullyParallel spreads the tests over the workers.
+ * UNWEIGHED seconds. A shard starts with the time it spends in other steps (E2E_SHARD_ALSO).
+ * Inside a shard, fullyParallel spreads the tests over the workers.
  */
 function shardSpecs(shard: string): RegExp[] {
   const [k, n] = shard.split('/').map(Number);
@@ -57,7 +58,14 @@ function shardSpecs(shard: string): RegExp[] {
     .filter((f) => f.endsWith('.spec.ts') && !apart.some((r) => r.test(f)))
     .map((f) => ({ f, s: weights[f] ?? UNWEIGHED }))
     .sort((a, b) => b.s - a.s || a.f.localeCompare(b.f));
-  const shards = Array.from({ length: n }, () => ({ s: 0, specs: [] as string[] }));
+  // Seconds of the run each shard spends in other steps (E2E_SHARD_ALSO, one per shard), as test
+  // time: that many seconds on each worker.
+  const workers = Number(process.env.E2E_WORKERS) || 1;
+  const also = (process.env.E2E_SHARD_ALSO ?? '').split(',').map((x) => Number(x) || 0);
+  const shards = Array.from({ length: n }, (_, i) => ({
+    s: (also[i] ?? 0) * workers,
+    specs: [] as string[],
+  }));
   for (const { f, s } of specs) {
     const least = shards.reduce((a, b) => (b.s < a.s ? b : a));
     least.s += s;

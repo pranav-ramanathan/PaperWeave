@@ -12,8 +12,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 // A skipped test has no duration; its spec still counts, at 0.
 const line = /\[e2e\] › tests\/e2e\/([^:]+\.spec\.ts):\d+:\d+ › .*?(?:\(([\d.]+)(m?s)\))?\s*$/;
 const seconds: Record<string, number> = {};
+// Only the shard's own run: the steps after it (VERSIONS=0, pdf-edit) run some specs again.
+const end = /^\S*\s*\d+ passed \(/;
 for (const file of process.argv.slice(2))
   for (const text of readFileSync(file, 'utf8').split('\n')) {
+    if (end.test(text)) break;
     const m = line.exec(text);
     if (!m) continue;
     const s = m[2] ? Number(m[2]) / (m[3] === 'ms' ? 1000 : 1) : 0;
