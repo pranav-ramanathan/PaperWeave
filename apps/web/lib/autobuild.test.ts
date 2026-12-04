@@ -6,7 +6,8 @@ const L = 30; // a request's round trip
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const page = { hidden: false, listeners: [] as (() => void)[] };
 
-type Made = { id: string; status: 'queued' | 'succeeded'; cut: number | null };
+// `rev`: the revision a build is of, when it is not the paper as it stood (someone built an old one).
+type Made = { id: string; status: 'queued' | 'succeeded'; cut: number | null; rev?: string };
 /** A paper, its builds and one page's pane. `buildMs`: how long the worker takes. */
 function paper(buildMs = 1500) {
   let edits = 0;
@@ -22,7 +23,7 @@ function paper(buildMs = 1500) {
       id: b.id,
       status: b.status,
       stale: b.status !== 'queued' && b.cut !== edits,
-      revisionId: b.status === 'queued' ? null : `r${b.cut}`,
+      revisionId: b.status === 'queued' ? null : (b.rev ?? `r${b.cut}`),
     };
   const answer = (body: unknown, status = 200) => ({
     ok: status < 400,
@@ -89,6 +90,14 @@ function paper(buildMs = 1500) {
     },
     /** Someone else's key: the paper changes and this page's editor says nothing. */
     other: () => void edits++,
+    /**
+     * Someone builds an old revision of the paper, of the text as it was at mark `cut`, from
+     * another window: that build is now the newest one.
+     */
+    oldRevisionBuilt(cut: number, rev: string) {
+      latest = { id: `old-${rev}`, status: 'succeeded', cut, rev };
+      lastGood = latest;
+    },
   };
 }
 
@@ -262,6 +271,22 @@ test('one "not found" does not stop the asking; the next answer is heard', async
   p.pane.stop();
 });
 
+test('one "not found" while a build waits does not stop the asking; the finished build is heard', async () => {
+  const p = await quiet(0, 4000);
+  p.key();
+  await p.wait(2500);
+  expect(p.posts.length).toBe(1);
+  // The pane knows a build is waiting; its next poll is answered "not found", once.
+  p.server.status = 404;
+  await p.wait(600);
+  p.server.status = 0;
+  p.heard.length = 0;
+  await p.wait(10_000);
+  expect(p.heard.at(-1)?.latest?.status).toBe('succeeded');
+  expect(p.upToDate()).toBeTruthy();
+  p.pane.stop();
+});
+
 test('two "not found" in a row stop the asking for good', async () => {
   const p = await quiet();
   p.server.status = 404;
@@ -334,5 +359,23 @@ test('an edit made while a build is under way is asked for as soon as that build
   const done = p.posts[0] + 4000;
   expect(p.posts[1] - done).toBeGreaterThanOrEqual(0);
   expect(p.posts[1] - done).toBeLessThan(600);
+  p.pane.stop();
+});
+
+test('a build of an old revision that is now the newest is built again, with nothing typed', async () => {
+  const p = await quiet();
+  p.key();
+  await p.wait(10_000);
+  expect(p.posts.length).toBe(1);
+  expect(p.upToDate()).toBeTruthy();
+  // Someone builds the revision saved before the key: the newest build is behind the paper.
+  p.oldRevisionBuilt(0, 'one');
+  p.heard.length = 0;
+  await p.wait(12_000);
+  expect(p.posts.length).toBe(2);
+  expect(p.upToDate()).toBeTruthy();
+  // And that is all: the paper has not changed since.
+  await p.wait(30_000);
+  expect(p.posts.length).toBe(2);
   p.pane.stop();
 });

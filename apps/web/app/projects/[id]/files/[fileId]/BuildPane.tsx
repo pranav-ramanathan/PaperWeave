@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { PdfToolbar } from '../../../../../components/pdf-toolbar';
 import { autobuild, type Builds } from '../../../../../lib/autobuild';
 import { setMarks } from '../../../../../lib/builds';
+import { buildStatus } from '../../../../../lib/buildstatus';
 import { heardBuilds } from '../../../../../lib/pages/settle';
 import { type Numbers, setNumbers } from '../../../../../lib/numbers';
 import { onShow, showInEditor } from '../../../../../lib/pdfsync';
@@ -19,9 +20,6 @@ import {
 import { useFiles } from './Files';
 import { PDF_EDIT, usePdfEdit } from './PdfEdit';
 import PdfView, { type Mark, usePdfZoom } from './PdfView';
-
-/** A build takes a minute at most once it starts. Waiting twice that, it has not started. */
-const STUCK_AFTER_MS = 120_000;
 
 /** Said after a place that is the nearest one, because the PDF is of text since edited. */
 const NEAREST = ' The PDF is from before your latest edits, so this is the nearest place.';
@@ -163,7 +161,8 @@ export default function BuildPane({
     const used = showInEditor({ ...place, word });
     setSaid(`That is line ${used ?? place.line} of ${place.path}.${place.moved ? NEAREST : ''}`);
   };
-  const building = latest?.status === 'queued';
+  // What the pane says, in words and as a kind: lib/buildstatus.ts.
+  const { building, state, kind } = buildStatus(builds, Date.now(), paused, auto);
   // Mod-s / Mod-Enter in the editor (cm-latex.ts, visual.ts) ask for a build through the bus.
   const busy = useRef(building);
   busy.current = building;
@@ -173,45 +172,12 @@ export default function BuildPane({
       if (!busy.current) void pane.current?.compile();
     });
   }, [canBuild]);
-  // A build that has waited this long is not being built: the worker that builds is busy with
-  // a long queue, or is not running. "Compiling" for ever would say nothing was wrong.
-  const stuck = building && Date.now() - Date.parse(latest.createdAt) > STUCK_AFTER_MS;
-  const status = !builds
-    ? 'Checking for a PDF…'
-    : building
-      ? stuck
-        ? 'Still waiting to compile after two minutes. The build service may be busy or not running.'
-        : 'Compiling…'
-      : !latest
-        ? 'Not compiled yet.'
-        : latest.status === 'failed'
-          ? latest.timedOut
-            ? 'The latest build ran out of time.'
-            : 'The latest build failed.'
-          : latest.stale
-            ? 'The PDF is behind the text.'
-            : 'The PDF is up to date.';
-  // What kind of thing the status says, for the new look to draw (a sign and a colour; the words
-  // are the status).
-  const kind =
-    builds && !building && latest
-      ? latest.status === 'failed'
-        ? 'failed'
-        : latest.stale
-          ? 'behind'
-          : 'ok'
-      : stuck
-        ? 'failed'
-        : 'busy';
   // The PDF shown is an older one when the latest build failed: said in words beside the status
   // (and read out), because the pages themselves look the same either way.
   const older =
     !!lastGood && !building && latest?.status === 'failed'
       ? `Showing the PDF built at ${time(lastGood.createdAt)}, before your latest edits.`
       : '';
-  // In the status itself, so it is read out, and in words, not only a colour.
-  const state =
-    paused && !building && auto ? `${status} Automatic compiling is paused: ${paused}` : status;
   // A file the build could not find that the paper has under another capitalisation.
   const hint = (message: string) => {
     const name = NOT_FOUND.map((re) => re.exec(message)?.[1]).find(Boolean);

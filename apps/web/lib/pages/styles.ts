@@ -289,6 +289,11 @@ export type ServedLook = Pick<
     baselineskip?: { width: number };
     parindent?: number;
     fsize?: number;
+    /** The body font's \fontdimen2, 3, 4 and 7, in TeX points. */
+    space?: number;
+    stretch?: number;
+    shrink?: number;
+    extraspace?: number;
   } | null;
 };
 
@@ -301,6 +306,10 @@ export function reportOf(look: ServedLook): { what: string; tex: number | null }
     { what: 'line spacing (\\baselineskip)', tex: bp(t.baselineskip?.width) },
     { what: 'paragraph indent (\\parindent)', tex: bp(t.parindent) },
     { what: 'body size (\\f@size, nominal)', tex: t.fsize ?? null },
+    { what: 'word space (\\fontdimen2)', tex: bp(t.space) },
+    { what: 'word stretch (\\fontdimen3)', tex: bp(t.stretch) },
+    { what: 'word shrink (\\fontdimen4)', tex: bp(t.shrink) },
+    { what: 'extra space (\\fontdimen7)', tex: bp(t.extraspace) },
   ];
 }
 

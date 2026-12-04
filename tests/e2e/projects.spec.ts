@@ -638,17 +638,26 @@ test('the owner renames a paper; a viewer cannot', { tag: '@a11y' }, async ({ br
 test('a sign-in form whose request is never answered gives up, says so and can be used again', async ({
   browser,
 }) => {
-  test.setTimeout(120_000);
   const visitor = await person(browser, 'quiet-signin');
+  // The page's clock, moved by the test: the form waits 40 seconds of it, not of the test's.
+  await visitor.page.clock.install();
   await visitor.page.goto('/sign-in');
   await visitor.page.getByLabel('Email address').fill(visitor.email);
   // The server takes the request and says nothing.
   await visitor.page.route('**/api/auth/sign-in/magic-link', () => {});
   const send = visitor.page.getByRole('button', { name: 'Email me a sign-in link' });
+  const asked = visitor.page.waitForRequest('**/api/auth/sign-in/magic-link');
   await send.click();
-  await expect(visitor.page.locator('main [role=alert]')).toContainText('did not answer', {
-    timeout: 60_000,
-  });
+  await asked;
+  const sending = visitor.page.getByRole('button', { name: 'Sending…' });
+  const alert = visitor.page.locator('main [role=alert]');
+  await expect(sending).toBeDisabled();
+  // Not before the 40 seconds are up.
+  await visitor.page.clock.fastForward(35_000);
+  await expect(sending).toBeDisabled();
+  await expect(alert).toHaveCount(0);
+  await visitor.page.clock.fastForward(6_000);
+  await expect(alert).toContainText('did not answer');
   await expect(send).toBeEnabled();
 });
 
