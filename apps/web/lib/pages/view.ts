@@ -57,7 +57,15 @@ import {
   setBreakPolicy,
 } from './policy';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
-import { place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
+import {
+  place,
+  type Placement,
+  rowBox,
+  sliceOfRow,
+  sliceRules,
+  target,
+  watchReading,
+} from './slices';
 
 /** The file the view shows, and the person's history of it. */
 export type PagesSource = {
@@ -512,6 +520,7 @@ function rowRect(view: EditorView, f: Frame, b: number, row: number) {
  * Null where the point is on a box (the editor's own answer is right there) or off the sheets.
  */
 function posAtPoint(view: EditorView, f: Frame, left: number, top: number) {
+  if (view.dom.closest('[data-reading]')) return null;
   const layout = layoutKey.getState(view.state)!;
   const { placement, blocks } = layout;
   if (!blocks.length) return null;
@@ -607,6 +616,8 @@ export function mountPages(
   let editable = opts.editable;
   root.classList.add('pg-root');
   setVariables(root, f);
+  // The reading layout (slices.ts): while it is on, the layout's own answers about places are off.
+  const reading = watchReading(root, opts.marked ?? root, opts.nonce);
   const host = document.createElement('div');
   root.append(host);
 
@@ -808,6 +819,7 @@ export function mountPages(
 
   /** Up and Down across a slice's edge, and End: answered from the layout (spike finding 3). */
   const keyDown = (view: EditorView, event: KeyboardEvent) => {
+    if (reading.reading()) return false;
     if (pressed && !view.composing) catchUp(view);
     pressed = false;
     if (event.altKey || event.ctrlKey || event.metaKey) return false;
@@ -992,6 +1004,7 @@ export function mountPages(
       undo.removeTrackedOrigin(bridge);
       bridge.destroy();
       view.destroy();
+      reading.destroy();
       host.remove();
     },
   };

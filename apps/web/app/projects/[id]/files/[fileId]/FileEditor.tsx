@@ -95,7 +95,13 @@ import {
   Table2,
   Undo2,
 } from 'lucide-react';
-import Toolbar, { shortcutLabel, Tool, ToolbarMore, useApple } from './Toolbar';
+import Toolbar, {
+  ReadingLayoutButton,
+  shortcutLabel,
+  Tool,
+  ToolbarMore,
+  useApple,
+} from './Toolbar';
 import Threads, { type Member, type Stretch } from './Threads';
 import {
   CitationPicker,
@@ -2037,6 +2043,11 @@ export default function FileEditor(props: {
           {pagesOn && mode === 'visual' && (
             <span role="group" aria-label="Compiled PDF">
               <PagesPdfButton />
+            </span>
+          )}
+          {pagesOn && mode === 'visual' && (
+            <span role="group" aria-label="Layout">
+              <ReadingLayoutButton />
             </span>
           )}
           {/* The same tools in both views: in the source view they put in the LaTeX itself. */}
