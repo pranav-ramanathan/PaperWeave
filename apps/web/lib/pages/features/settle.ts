@@ -29,6 +29,7 @@ import {
   type Row,
   type Unlike,
 } from '../honest';
+import { isHard } from '../nodes/hardview';
 import { settler } from '../settle';
 
 declare module '../view' {
@@ -141,6 +142,14 @@ function nounOf(node: PMNode): string {
       return 'a list';
     case 'math_block':
       return 'an equation';
+    case 'raw_block': {
+      const first = String(node.attrs.src ?? '')
+        .trim()
+        .split('\n')[0];
+      return first
+        ? `the LaTeX “${first.length > 40 ? `${first.slice(0, 40)}…` : first}”`
+        : 'a block';
+    }
     default:
       return 'a block';
   }
@@ -185,8 +194,13 @@ function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
     if (p.changed) tell(b, `${noun} has changed since the build`);
     else if (p.text && !p.pinned) tell(b, `${noun} is not on the PDF’s lines yet`);
     else if (p.text && !p.fixed) tell(b, `${noun} is not where the PDF has it`);
-    const own = env.unlike(p.node);
+    // A box a feature sets for itself (the abstract's heading) is that feature's drawing.
+    const own = p.role === 'box' ? null : env.unlike(p.node);
     if (own) tell(b, own);
+    // LaTeX that the page shows as it is written (the end of an environment, a command it does
+    // not know): the PDF prints something else there, or nothing.
+    else if (p.node.type.name === 'raw_block' && !p.role && !isHard(p.node))
+      tell(b, 'LaTeX is shown here as it is written, not as the PDF prints it');
     if (p.node.isTextblock || p.node.type.name === 'list')
       if (hasLigature(p.node.textContent))
         tell(b, `${noun} shows -- or \`\` where the PDF has – or “`);

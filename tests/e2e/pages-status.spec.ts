@@ -1,0 +1,299 @@
+// Pages, the status (G1-F7): "Matches the PDF" only where the page is drawn as the PDF is. Every
+// writing persona of the G1 run saw "Matches the PDF" over a page that did not: theorem markers
+// drawn as raw LaTeX "after the next build" after a build, an equation drawn over the text, "ahead
+// of the PDF" after a reload with no edit while Source said "up to date", "ahead" after an edit
+// the page refused, and the refusal itself said in a toolbar that had scrolled away. Runs only
+// where the web server was started with PAGES=1 (README.md, "Test slots").
+//
+// - (a) A paper with theorem environments, built and settled: not "Matches"; the list says which
+//   parts, and a block the build drew nowhere says so, not "Appears after the next build".
+// - (b) A title made longer in Source, built and settled: blocks are drawn over each other, and
+//   the status says so.
+// - (c) article-basic, settled, its one sentence of TeX ligatures put in words: "Matches".
+// - (d) Reloaded with no edit: Pages' status and Source's agree, and the status is a status.
+// - (e) An edit the page refuses: not "ahead", and the refusal is on screen and read out.
+import { expect, type Page, test } from '@playwright/test';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { lineMapNext } from '../../apps/workers/src/linemap';
+import { writeZip } from '../../packages/server/src/archive';
+import { blobStore } from '../../packages/server/src/blobs';
+import { connect } from '../../packages/server/src/db';
+import { person, run, showSource, signIn } from './helpers';
+import { importZip } from './start';
+
+test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
+
+const VIEW = '[data-testid="pages-view"]';
+const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
+const ROOT = `${VIEW} .pg-root`;
+const STATUS = `${VIEW} .pg-status`;
+const MATCHES = 'Matches the PDF';
+const AHEAD = 'Your text is ahead of the PDF.';
+const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'article-basic');
+
+const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
+type B = { id: string; status: string; stale: boolean };
+const builds = async (page: Page) =>
+  (await (await page.request.get(`/projects/${projectOf(page)}/builds`)).json()) as {
+    latest: B | null;
+    lastGood: B | null;
+  };
+
+/** Run the worker's line-map job until it has nothing left to map (as the worker would). */
+async function mapBuilds() {
+  const pool = connect(
+    process.env.DATABASE_URL ?? 'postgres://paperweave:paperweave@localhost:5432/paperweave',
+  );
+  try {
+    const store = blobStore({
+      S3_ENDPOINT: process.env.S3_ENDPOINT ?? 'http://localhost:8333',
+      S3_BUCKET: process.env.S3_BUCKET ?? 'paperweave',
+      S3_ACCESS_KEY: process.env.S3_ACCESS_KEY ?? 'dev',
+      S3_SECRET_KEY: process.env.S3_SECRET_KEY ?? 'dev',
+    });
+    while (await lineMapNext(pool, store));
+  } finally {
+    await pool.end();
+  }
+}
+
+/** A person, signed in, with a paper of these files imported and open in Pages. */
+async function open(
+  browser: Parameters<typeof person>[0],
+  who: string,
+  files: { path: string; text: string | Buffer }[],
+) {
+  const { page, email } = await person(browser, who);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `${who} ${run}.zip`);
+  writeFileSync(
+    zip,
+    await writeZip(files.map((f) => ({ path: f.path, bytes: Buffer.from(f.text) }))),
+  );
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 60_000 });
+  return page;
+}
+
+/**
+ * The latest build has succeeded, its line map is made, and the page has settled on it, its status
+ * past "Building…" (whatever it then says). Returns the build.
+ */
+async function settled(page: Page, after: string | null = null) {
+  let build = '';
+  await expect
+    .poll(
+      async () => {
+        const b = (await builds(page)).latest;
+        if (!b || b.id === after) return 'waiting';
+        if (b.status === 'succeeded' && !b.stale) build = b.id;
+        return b.status;
+      },
+      { message: 'the paper has built', timeout: 180_000, intervals: [500] },
+    )
+    .toBe('succeeded');
+  await expect
+    .poll(
+      async () => {
+        await mapBuilds();
+        return (
+          await page.request.get(`/projects/${projectOf(page)}/builds/${build}/lines`)
+        ).status();
+      },
+      { message: 'the build has a line map', timeout: 60_000, intervals: [500] },
+    )
+    .toBe(200);
+  await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 90_000 });
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 30_000 });
+  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…|Not built yet/, {
+    timeout: 90_000,
+  });
+  return build;
+}
+
+/** What the status says, with the list "Show which" opens (empty where there is none). */
+async function said(page: Page) {
+  const status = (await page.locator(STATUS).textContent()) ?? '';
+  const which = page.locator(`${VIEW} .pg-which`);
+  let parts: string[] = [];
+  if ((await which.count()) && (await which.isVisible())) {
+    if ((await which.getAttribute('aria-expanded')) !== 'true') await which.click();
+    parts = await page.locator(`${VIEW} .pg-unlike li`).allTextContents();
+  }
+  console.log(`pages status: ${JSON.stringify({ status, parts })}`);
+  return { status, parts };
+}
+
+test('(a) a paper with theorem environments, built and settled, does not say "Matches the PDF"', async ({
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const page = await open(browser, 'pages-status-theorems', [
+    {
+      path: 'main.tex',
+      text: [
+        '\\documentclass[11pt]{article}',
+        '\\usepackage{amsmath,amsthm}',
+        '\\newtheorem{theorem}{Theorem}',
+        '\\theoremstyle{definition}',
+        '\\newtheorem{definition}{Definition}',
+        '\\begin{document}',
+        '',
+        '\\section{Setting}',
+        '',
+        'Let the signal be observed through a noisy channel whose variance is known to the',
+        'filter, and let every sample be drawn from the same stationary source.',
+        '',
+        '\\begin{definition}',
+        'A pair is uniformly observable if its observability matrix has full rank for every',
+        'window of a fixed length.',
+        '\\end{definition}',
+        '',
+        '\\begin{theorem}',
+        'For every time the spread of the ensemble stays below a bound that depends only on the',
+        'noise of the model and on the constant of observability.',
+        '\\end{theorem}',
+        '',
+        '\\begin{proof}',
+        'Expand the square and use the tower property of the conditional expectation; the cross',
+        'term vanishes because the noise is independent of the past.',
+        '\\end{proof}',
+        '',
+        'The bound is uniform in time and holds for any ensemble of at least two members.',
+        '',
+        '\\end{document}',
+        '',
+      ].join('\n'),
+    },
+  ]);
+  await settled(page);
+  const { status, parts } = await said(page);
+  expect(status).not.toBe(MATCHES);
+  expect(status).toMatch(/^Approximate: \d+ parts? of this page/);
+  // Which: the environments' markers are not drawn in Pages, nor are they in the PDF as LaTeX.
+  expect(parts.join('\n')).toMatch(/a (theorem|definition|proof) is not drawn in Pages yet/);
+  // The build read the text as it is and drew no picture of them: the next build will not either,
+  // and the label says what can be done instead.
+  const hint = page.locator(`${GALLEY} .pg-hard-hint`).filter({ hasText: /\S/ }).first();
+  await expect(hint).toHaveText('Not drawn in Pages yet. Press Enter to edit its LaTeX.');
+  await expect(page.locator(GALLEY)).not.toContainText('Appears after the next build');
+});
+
+test('(b) a title made longer in Source draws blocks over each other: not "Matches the PDF"', async ({
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  const main = readFileSync(join(FIXTURE, 'main.tex'), 'utf8');
+  const page = await open(browser, 'pages-status-overlap', [
+    { path: 'main.tex', text: main },
+    { path: 'refs.bib', text: readFileSync(join(FIXTURE, 'refs.bib')) },
+  ]);
+  const b0 = await settled(page);
+  // As the PhD student did: the title made longer in Source, until it takes two lines.
+  await showSource(page);
+  const line = page.locator('.cm-line').filter({ hasText: '\\title{' }).first();
+  await line.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type(
+    ' in a Shared Editor, with Three Writers and a Network that Drops Packets',
+  );
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Pages' }).click();
+  await expect(page.locator(VIEW)).toBeVisible();
+  await settled(page, b0);
+  const { status, parts } = await said(page);
+  expect(status).not.toBe(MATCHES);
+  expect(parts.join('\n')).toMatch(/is drawn over/);
+});
+
+test('(c) a clean article-basic, settled, says "Matches the PDF"', async ({ browser }) => {
+  test.setTimeout(360_000);
+  // article-basic, but for its one sentence of TeX's ligatures (`--`, ``` `` ```, `''`), which the
+  // page draws as typed: the PDF has – and “ ”, and the page says so (see the next line).
+  const main = readFileSync(join(FIXTURE, 'main.tex'), 'utf8')
+    .replace('one machine -- no network hops --', 'one machine, with no network hops,')
+    .replace("The ``slow path'' covers", 'The slow path covers');
+  const page = await open(browser, 'pages-status-clean', [
+    { path: 'main.tex', text: main },
+    { path: 'refs.bib', text: readFileSync(join(FIXTURE, 'refs.bib')) },
+  ]);
+  await settled(page);
+  const { status, parts } = await said(page);
+  expect(parts).toEqual([]);
+  expect(status).toBe(MATCHES);
+  await expect(page.locator(STATUS)).toHaveAttribute('role', 'status');
+});
+
+/** Pages' status and Source's (the build pane's, in the page though not shown in Pages). */
+const both = (page: Page) =>
+  page.evaluate((status) => {
+    const pages = document.querySelector(status)?.textContent ?? '';
+    const source = document.querySelector('.build [role="status"]')?.textContent ?? '';
+    return { pages, source };
+  }, STATUS);
+
+test('(d) reloaded with no edit, Pages and Source agree about the PDF; the status is a status', async ({
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const page = await open(browser, 'pages-status-reload', [
+    { path: 'main.tex', text: readFileSync(join(FIXTURE, 'main.tex'), 'utf8') },
+    { path: 'refs.bib', text: readFileSync(join(FIXTURE, 'refs.bib')) },
+  ]);
+  const b0 = await settled(page);
+  await page.reload();
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 60_000 });
+  await expect(page.locator(ROOT)).toHaveAttribute('data-settled', b0, { timeout: 90_000 });
+  await expect(page.locator('.build').getByRole('status', { includeHidden: true })).toHaveText(
+    'The PDF is up to date.',
+  );
+  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…/, { timeout: 90_000 });
+  const now = await both(page);
+  console.log(`pages status after a reload: ${JSON.stringify(now)}`);
+  // Nothing was typed: the PDF is the text, and both say so.
+  expect(now.source).toBe('The PDF is up to date.');
+  expect(now.pages).not.toBe(AHEAD);
+  expect((await builds(page)).latest?.id).toBe(b0);
+  // A status, read out when it changes: the same words as on screen.
+  await expect(page.locator(STATUS)).toHaveAttribute('role', 'status');
+  await expect(page.getByRole('status').filter({ hasText: now.pages })).toHaveCount(1);
+});
+
+test('(e) an edit the page refuses is not "ahead", and the refusal is on screen and read out', async ({
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const main = readFileSync(join(FIXTURE, 'main.tex'), 'utf8');
+  const page = await open(browser, 'pages-status-refused', [
+    { path: 'main.tex', text: main },
+    { path: 'refs.bib', text: readFileSync(join(FIXTURE, 'refs.bib')) },
+  ]);
+  const b0 = await settled(page);
+  const before = await page.locator(STATUS).textContent();
+  expect(before).not.toBe(AHEAD);
+  // Typed on the table, as the reviewer did: scrolled to it, so the toolbar is out of sight.
+  const table = page.locator(`${GALLEY} .pg-hard-wrap`).filter({
+    has: page.locator('[aria-label*="tabular"], [aria-label*="table"]'),
+  });
+  await table.first().scrollIntoViewIfNeeded();
+  await table.first().click();
+  await page.keyboard.type('x');
+  const refusal = page.getByText('That edit spans LaTeX structure. Make it in the source editor.');
+  await expect(refusal).toBeVisible();
+  await expect(refusal).toBeInViewport();
+  // Read out: in a live region.
+  await expect(refusal).toHaveAttribute('aria-live', /polite|assertive/);
+  // Nothing changed in the text: the PDF is still the text, and the status does not say "ahead".
+  await expect(page.locator('.build').getByRole('status', { includeHidden: true })).toHaveText(
+    'The PDF is up to date.',
+  );
+  await expect(page.locator(STATUS)).not.toHaveText(AHEAD);
+  expect(await page.locator(STATUS).textContent()).toBe(before);
+  expect((await builds(page)).latest?.id).toBe(b0);
+});

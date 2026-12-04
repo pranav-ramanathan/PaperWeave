@@ -40,8 +40,14 @@ test('the PDF button opens the latest PDF in an overlay; Esc closes it and focus
     'The PDF is up to date.',
     { timeout: 120_000 },
   );
+  // The overlay says what the page's status says of the page against this PDF (G1-F7): before,
+  // it said "Matches the PDF" from the builds alone, whatever the page showed. This paper's page
+  // is the Blank Article's, which Pages may draw only approximately.
+  const chip = page.locator('[data-testid="pages-view"] .pg-status');
+  await expect(chip).not.toHaveText(/^$|Building…/, { timeout: 90_000 });
+  const pageSays = (await chip.textContent())!;
   await button.click();
-  await expect(dialog.getByText('Matches the PDF', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('status')).toHaveText(pageSays);
   await expect(dialog).toContainText(/Built at \d/);
   await expect(dialog.getByRole('region', { name: 'Pages of the PDF' })).toBeVisible();
   await expect(dialog.locator('.pdf-page canvas').first()).toBeVisible({ timeout: 30_000 });

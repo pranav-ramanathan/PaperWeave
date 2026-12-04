@@ -99,6 +99,8 @@ export type Placed = {
   fixed: boolean;
   /** It is not as the settled build saw it: edited, or new. */
   changed: boolean;
+  /** How a feature has it set, where not as its type says (`BlockRole`). */
+  role?: BlockRole['kind'];
   /** Its rows, and a row's height (a box's whole height; 0: it takes no room). */
   rows: number;
   lh: number;

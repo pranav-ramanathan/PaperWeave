@@ -1068,6 +1068,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           pinned: laid.parts.length > 0 && laid.parts.every((part) => part.pinned),
           fixed: l.placement.pag.places[b]?.fixed !== undefined,
           changed: laid.settled.changed,
+          role: roleOf(parts, laid.node)?.kind,
           rows: laid.rows,
           lh: laid.lh,
         };

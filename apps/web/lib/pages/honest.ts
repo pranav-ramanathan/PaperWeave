@@ -129,8 +129,8 @@ export const hasLigature = (text: string) => LIGATURES.test(text);
 
 /** A part of the page as the list says it: "Page 2: a theorem is not drawn in Pages yet." */
 export function partWords(u: Unlike): string {
-  const what = u.what.charAt(0).toUpperCase() + u.what.slice(1);
-  return u.page ? `Page ${u.page}: ${u.what}.` : `${what}.`;
+  const said = u.what.replace(/\.$/, '');
+  return u.page ? `Page ${u.page}: ${said}.` : `${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
 }
 
 // ------------------------------------------------------------------ What the page says now
