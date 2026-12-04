@@ -86,7 +86,13 @@ export default defineConfig({
   // worker's queue make a test wait longer than its five seconds for a build.
   workers: Number(process.env.E2E_WORKERS) || 1,
   reporter: 'list',
-  use: { baseURL: `http://localhost:${webPort}`, trace: 'off' },
+  use: {
+    baseURL: `http://localhost:${webPort}`,
+    trace: 'off',
+    // The Pages jobs in CI (PAGES=1) keep a picture of the page where a test failed: what Pages
+    // draws depends on the machine (its fonts, above all), and a picture shows it. Not traces.
+    screenshot: process.env.CI && process.env.PAGES === '1' ? 'only-on-failure' : 'off',
+  },
   projects: [
     {
       name: 'e2e',

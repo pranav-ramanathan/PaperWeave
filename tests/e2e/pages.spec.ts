@@ -169,6 +169,16 @@ test('the lines are the layout’s, and a page break moves a paragraph’s lines
   await signIn(page, email);
   await openPaper(page, await zipOf('Pages lines', linesPaper()));
   await expect(page.locator(`${VIEW} .pg-sheet`)).toHaveCount(3);
+  // The body is set in the font service's Latin Modern, loaded in the page, not in whatever the
+  // machine has installed: on a machine without Latin Modern the lines were Literata's.
+  const body = await page.locator(`${VIEW} .pg-root`).evaluate((root) => ({
+    family: getComputedStyle(root.querySelector('.pg-galley')!).fontFamily.split(',')[0]!.trim(),
+    loaded: [...document.fonts]
+      .filter((f) => f.family.replace(/["']/g, '') === 'PW Latin Modern' && f.status === 'loaded')
+      .map((f) => `${f.style} ${f.weight}`),
+  }));
+  expect(body.family).toBe('"PW Latin Modern"');
+  expect(body.loaded).toContain('normal 400');
   await expect(page.locator(`${VIEW}`)).toHaveAttribute('data-pending', 'false');
 
   // Every line's box, from the top left of the view's root (the first sheet's corner), so that

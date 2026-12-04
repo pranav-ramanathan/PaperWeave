@@ -52,6 +52,64 @@ const stored = (row: Record<string, unknown>): StoredFont => ({
   notice: row.notice as string,
 });
 
+/**
+ * The shared fonts every page may draw with, made by the worker when it starts (apps/workers
+ * fontwarm.ts) and declared to the page by `/fonts/tex/faces.css`: the four faces of each
+ * standard family at its 10 point design size, the one that answers to the family's own name.
+ * Only these are declared, so that no two declarations share a family, weight and style (Latin
+ * Modern's sans and small capitals are stored under the same family as its roman: declared
+ * together, one would draw the other's text).
+ *
+ * `first` are the faces of the checked-in class looks (packages/layout looks): Computer and
+ * Latin Modern for article and amsart, Termes for IEEEtran. The worker makes them before it
+ * says it is ready; the rest after.
+ */
+export const STANDARD_TEX_FONTS: { first: readonly string[]; later: readonly string[] } = {
+  first: [
+    // PW Latin Modern: roman, bold, italic, bold italic; and its typewriter.
+    'cmr10',
+    'cmbx10',
+    'cmti10',
+    'cmbxti10',
+    'cmtt10',
+    'cmitt10',
+    // PW TeX Gyre Termes (Times).
+    'ptmr8r',
+    'ptmb8r',
+    'ptmri8r',
+    'ptmbi8r',
+  ],
+  later: [
+    // PW TeX Gyre Heros (Helvetica), Cursor (Courier), Pagella (Palatino).
+    'phvr8r',
+    'phvb8r',
+    'phvro8r',
+    'phvbo8r',
+    'pcrr8r',
+    'pcrb8r',
+    'pcrro8r',
+    'pcrbo8r',
+    'pplr8r',
+    'pplb8r',
+    'pplri8r',
+    'pplbi8r',
+  ],
+};
+
+/** All of `STANDARD_TEX_FONTS`, in the order they are made. */
+export const standardTexFonts = () => [...STANDARD_TEX_FONTS.first, ...STANDARD_TEX_FONTS.later];
+
+/** The shared fonts of these TeX names that are stored, in the order asked. */
+export async function sharedFonts(db: Db, texNames: readonly string[]): Promise<StoredFont[]> {
+  const rows = (
+    await db.query(`select ${COLUMNS} from fonts where project_id is null and tex_name = any($1)`, [
+      texNames,
+    ])
+  ).rows.map(stored);
+  const at = new Map(texNames.map((n, i) => [n, i]));
+  return rows.sort((a, b) => at.get(a.texName)! - at.get(b.texName)!);
+}
+
 /** The address a font file is fetched from. */
 export const fontUrl = (digest: string) => `/fonts/tex/${digest}`;
 
