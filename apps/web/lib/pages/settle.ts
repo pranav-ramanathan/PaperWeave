@@ -162,6 +162,8 @@ export type SettleHost<T> = {
   apply(changes: Map<T, Pin | undefined>, build: string): void;
   /** Say the status. */
   say(status: string): void;
+  /** The page is settled on this build now (whether or not anything changed). */
+  settledOn?(build: string): void;
 };
 
 /** How the settler meets the world: the network and the clock, given so tests can drive them. */
@@ -246,6 +248,7 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     if (changes.size) host.apply(changes, build);
     settled = build;
     map = m;
+    host.settledOn?.(build);
     say();
     // The held block is pinned once it is left alone, or the caret leaves it.
     if (held) cancelHold = deps.later(() => deps.frame(() => settle(build, map)), HOLD_MS / 2);

@@ -1,7 +1,7 @@
 // Pages, settling (P21, DESIGN 4.5): carrying a build's line map to the text as it is now, the
 // lines a pinned block is drawn with, the status line, and the settler under every order in
 // which builds, maps, keys and edits can arrive.
-import { blockHash, lineMap, parse, parseSyncTeX } from '@paperweave/latex';
+import { lineMap, parse, parseSyncTeX } from '@paperweave/latex';
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import type { Build } from '@paperweave/server';
 import { describe, expect, test } from 'vitest';
@@ -215,7 +215,7 @@ describe('pinnedLines', () => {
     const p = para('alpha beta gamma');
     const lines = pinnedLines(p, [{ to: 13, hyphen: true }], set, measure)!;
     expect(lines[0]).toMatchObject({ from: 0, to: 13, trail: 0, hyphen: true });
-    expect(lines[0].natural).toBe(measure('alpha beta ga') + measure('-'));
+    expect(lines[0].natural).toBe(measure('alpha beta ga', 'f') + measure('-', 'f'));
   });
 
   test('a line set wider than its column is shrunk, by at most half a space', () => {
@@ -335,8 +335,13 @@ function rig(src0 = SRC) {
         const pinned: string[] = [];
         const unpinned: string[] = [];
         for (const [node, pin] of changes) {
-          if (pin) (pins.set(node, pin), pinned.push(node));
-          else (pins.delete(node), unpinned.push(node));
+          if (pin) {
+            pins.set(node, pin);
+            pinned.push(node);
+          } else {
+            pins.delete(node);
+            unpinned.push(node);
+          }
         }
         applied.push({ build: b, pinned, unpinned });
       },

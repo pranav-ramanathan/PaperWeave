@@ -1022,7 +1022,7 @@ export function mountPages(
     busy: () => view.composing,
     lastKey: () => lastKey,
     pins: ctx.pins,
-    apply(changes, build) {
+    apply(changes) {
       // The eye is kept still: what it is on is put back at the same height in the window.
       const eye = eyeOn(view);
       for (const [node, pin] of changes) {
@@ -1034,8 +1034,8 @@ export function mountPages(
         const moved = eye.top() - eye.was;
         if (Math.abs(moved) > 0.01) scrollerOf(root).scrollBy({ top: moved, behavior: 'instant' });
       }
-      root.dataset.settled = build;
     },
+    settledOn: (build) => void (root.dataset.settled = build),
     say: (words) => void (status.textContent = words),
   });
 
