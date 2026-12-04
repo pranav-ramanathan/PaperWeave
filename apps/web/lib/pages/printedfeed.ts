@@ -81,13 +81,14 @@ export type PrintedFeed = {
 /**
  * Listen to the builds the build pane hears. `here` gives the text blocks as they are now, `file`
  * the file the view shows, and `told` is called, with the build, each time what is printed was
- * brought up to date by one (also by a build that printed nothing the page can use).
+ * brought up to date by one: also by a build that printed nothing the page can use, or nothing
+ * new (`changed` is then false, and nothing need be drawn again).
  */
 export function printedFeed(
   o: {
     here(): Here<unknown>[];
     file(): string | null;
-    told(build: string): void;
+    told(build: string, changed: boolean): void;
     /** Where the builds are heard from; the build pane's, unless a test says otherwise. */
     builds?: (tell: (h: Heard | null) => void) => () => void;
   },
@@ -105,8 +106,10 @@ export function printedFeed(
     if (stopped) return;
     asking = null;
     done = build;
-    printed = new Map([...printed, ...got]);
-    o.told(build);
+    const next = new Map([...printed, ...got]);
+    const changed = next.size !== printed.size || [...next].some(([k, v]) => printed.get(k) !== v);
+    printed = next;
+    o.told(build, changed);
   };
 
   const ask = (build: string) => {

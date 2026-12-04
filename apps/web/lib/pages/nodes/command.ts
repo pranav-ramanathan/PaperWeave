@@ -304,7 +304,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       note.setAttribute('role', 'status');
       note.hidden = true;
       this.open = { mini, base, note, problem: null, changed: false, busy: false, refused: false };
-      current = this;
+      current = byDom.get(this.dom) ?? null;
       const dom = this.dom;
       dom.className = `pw-c pw-${this.kind.type} pw-open`;
       dom.replaceChildren(mini.dom, note);

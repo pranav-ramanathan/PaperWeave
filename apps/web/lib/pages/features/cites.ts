@@ -69,8 +69,8 @@ export const cites: PagesFeature = {
         feed = printedFeed({
           here: () => textBlocks(env.bridge, view.state.doc),
           file: () => source.path ?? null,
-          told(build) {
-            changed();
+          told(build, differs) {
+            if (differs) changed();
             // After the redraw: a test, or a person, may look.
             queueMicrotask(() => queueMicrotask(() => void (root.dataset.printed = build)));
           },

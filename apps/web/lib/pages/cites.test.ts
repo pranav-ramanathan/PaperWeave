@@ -1,13 +1,21 @@
 // Pages, citations and references (P26): what each shows (the build's print, else the key, muted),
 // which command text may replace one, and how the feed asks each build what it printed.
 import type { LineMap } from '@paperweave/latex';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { Bibliography } from '../bibliography';
 import type { Numbers } from '../numbers';
 import { citeKeys, citeShown } from './nodes/cite';
 import { oneCommand } from './nodes/command';
 import { refKeys, refShown } from './nodes/ref';
 import { type FeedDeps, GIVE_UP_MS, printedFeed, RETRY_MS } from './printedfeed';
+
+// What a build printed is read in printed.ts, tested there; the feed is tested on what it does
+// with the answers: which builds it asks about, when it says it has them, and what it keeps.
+const answers: Map<string, string>[] = [];
+vi.mock('./printed', () => ({
+  pagesNeeded: () => new Set([1]),
+  printedAtoms: () => answers.shift() ?? new Map(),
+}));
 import type { Heard } from './settle';
 import type { Build } from '@paperweave/server';
 
@@ -122,6 +130,7 @@ const MAP = { v: 1, revision: 'r', blocks: [], pages: [] } as unknown as LineMap
 function rig(over: Partial<FeedDeps> = {}) {
   const asked: string[] = [];
   const told: string[] = [];
+  const differed: boolean[] = [];
   const tasks: { fn: () => void; ms: number }[] = [];
   let tell: (h: Heard | null) => void = () => {};
   let clock = 0;
@@ -143,7 +152,10 @@ function rig(over: Partial<FeedDeps> = {}) {
     {
       here: () => [],
       file: () => 'main.tex',
-      told: (b) => void told.push(b),
+      told: (b, differs) => {
+        told.push(b);
+        differed.push(differs);
+      },
       builds: (t) => {
         tell = t;
         return () => {};
@@ -155,6 +167,7 @@ function rig(over: Partial<FeedDeps> = {}) {
     feed,
     asked,
     told,
+    differed,
     tasks,
     hear: (h: Heard | null) => tell(h),
     tick: (ms: number) => void (clock += ms),
@@ -163,6 +176,29 @@ function rig(over: Partial<FeedDeps> = {}) {
 const settled = () => new Promise((r) => setTimeout(r, 0));
 
 describe('the feed', () => {
+  test('what builds printed is kept, a later build over an earlier one; it says when that changed', async () => {
+    const r = rig();
+    answers.push(new Map([['\\cite{k}', '[1]']]));
+    r.hear(heard('b1'));
+    await settled();
+    answers.push(new Map([['\\cite{k}', '[1]']]));
+    r.hear(heard('b2'));
+    await settled();
+    answers.push(new Map([['\\ref{a}', '2']]));
+    r.hear(heard('b3'));
+    await settled();
+    answers.push(new Map([['\\cite{k}', '[3]']]));
+    r.hear(heard('b4'));
+    await settled();
+    // The first build said something new; the second said the same; the third added a command and
+    // kept the first's; the fourth changed what the first one printed.
+    expect(r.differed).toEqual([true, false, true, true]);
+    expect([...r.feed.get()]).toEqual([
+      ['\\cite{k}', '[3]'],
+      ['\\ref{a}', '2'],
+    ]);
+  });
+
   test('asks a build with a PDF once, and says when it has what it printed', async () => {
     const r = rig();
     r.hear(heard('b1'));
