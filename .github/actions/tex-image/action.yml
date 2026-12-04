@@ -11,7 +11,7 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: ${{ runner.temp }}/tex-image.tar.zst
-        key: tex-image-${{ runner.os }}-${{ hashFiles('infra/tex/**') }}-probe-${{ github.run_id }}
+        key: tex-image-${{ runner.os }}-${{ hashFiles('infra/tex/**') }}
     - if: steps.cache.outputs.cache-hit != 'true'
       name: Wait for the tex-image job's artifact
       shell: bash

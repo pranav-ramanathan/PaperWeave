@@ -48,7 +48,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/tex-image.tar.zst
-          key: tex-image-${{ runner.os }}-${{ hashFiles('infra/tex/**') }}-probe-${{ github.run_id }}
+          key: tex-image-${{ runner.os }}-${{ hashFiles('infra/tex/**') }}
           lookup-only: true
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
