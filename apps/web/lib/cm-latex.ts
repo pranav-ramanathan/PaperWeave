@@ -10,7 +10,7 @@ import {
   type CompletionResult,
   type CompletionSource,
 } from '@codemirror/autocomplete';
-import { bracketMatching, foldGutter, foldService } from '@codemirror/language';
+import { bracketMatching, codeFolding, foldGutter, foldService } from '@codemirror/language';
 import { linter, lintGutter, setDiagnostics, type Diagnostic } from '@codemirror/lint';
 import { EditorState, Prec, type Extension, type Text } from '@codemirror/state';
 import { EditorView, keymap, ViewPlugin, type KeyBinding } from '@codemirror/view';
@@ -55,6 +55,11 @@ export type LatexFetchData = {
 export type LatexExtensionOptions = {
   projectId: string;
   filePath: string;
+  /**
+   * The fold gutter's markers (default on). Off where the editor adds them itself (FileEditor
+   * keeps them only while the source is shown); folding itself stays either way.
+   */
+  foldGutter?: boolean;
   fetchData?: LatexFetchData;
   cacheTtlMs?: number;
   onCompile?: () => void;
@@ -934,7 +939,7 @@ export function createLatexExtensions(options: LatexExtensionOptions): Extension
     closeBrackets(),
     keymap.of([...closeBracketsKeymap]),
     bracketMatching(),
-    foldGutter(),
+    options.foldGutter === false ? codeFolding() : foldGutter(),
     foldService.of(latexFoldRange),
     linter(
       (view) => mapDiagnosticsToCodeMirror(readDiagnostics(), view.state.doc, options.filePath),

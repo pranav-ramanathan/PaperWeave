@@ -54,6 +54,7 @@ import {
   stepsBack,
   wentTo,
 } from '../../../../../lib/leaving';
+import { foldGutter } from '@codemirror/language';
 import { latexHighlight } from '../../../../../lib/cm-latex-highlight';
 import { carry, onShow, showInPdf, taken } from '../../../../../lib/pdfsync';
 import { wordAt } from '../../../../../lib/pdfword';
@@ -717,6 +718,10 @@ export default function FileEditor(props: {
   const pathNow = useRef(path);
   pathNow.current = path;
   const named = useRef(new Compartment());
+  /** Take away, or put back, what the source editor only draws: hidden, it draws nothing. */
+  const parkSource = useRef<(hide: boolean) => void>(() => {});
+  // Before anything after a switch scrolls or measures the source editor (`show`).
+  useLayoutEffect(() => parkSource.current(mode !== 'source'), [mode]);
   useEffect(
     () =>
       onFiles(projectId, (files) => {
@@ -815,15 +820,6 @@ export default function FileEditor(props: {
         // idle tab sends when it connects) is over. With edits unsent, the saved-check ends it.
         setSync((s) => ({ ...s, loaded: true, paused: s.unsaved ? s.paused : false }));
         synced.current.yes = true;
-        // The text came in while the source editor is hidden (Pages or the visual view is
-        // showing). Hidden, it cannot measure what is in view, so it kept every line of the file
-        // drawn, and redrew their gutters and colours in every key typed in the other view. Made
-        // afresh, it draws only the first screen until it is shown. Once: its undo stack is empty
-        // then, and nothing else it holds is lost (the state is the same).
-        if (!sourceRedrawn && modeNow.current !== 'source') {
-          sourceRedrawn = true;
-          view.setState(view.state);
-        }
         // A moment later, once the editors have taken the text in: shown at once, the selection
         // is made over a view that has not caught up.
         for (const go of synced.current.waiting.splice(0)) setTimeout(go, 0);
@@ -944,7 +940,6 @@ export default function FileEditor(props: {
         void socket.connect();
     });
     let arrived = false;
-    let sourceRedrawn = false;
     // Whether this person's changes are saved is asked of the server, not inferred: "do you hold
     // every insert and delete I have made?". The sync library's own count of confirmations
     // reaches zero too early after a reconnect.
@@ -1066,6 +1061,23 @@ export default function FileEditor(props: {
     // One undo history per person, for both views: undo never takes back someone else's edit.
     const undo = new Y.UndoManager(text);
     const writable = new Compartment();
+    // Hidden behind the visual view or Pages, the source editor cannot measure what is in view:
+    // it keeps every line of the file drawn, and its gutters and colours were redrawn over all of
+    // them at every key typed in the other view (a third of each keystroke on a 30-page paper).
+    // They are put back, over the lines in view, when it is shown.
+    const latex = props.visual || /\.(tex|sty|cls|ltx)$/i.test(pathNow.current);
+    const shown = new Compartment();
+    const drawn = [
+      lineNumbers(),
+      ...(latex ? [foldGutter()] : []),
+      ...(props.pages ? [latexHighlight] : []),
+    ];
+    let parked = modeNow.current !== 'source';
+    parkSource.current = (hide) => {
+      if (hide === parked) return;
+      parked = hide;
+      view.dispatch({ effects: shown.reconfigure(hide ? [] : drawn) });
+    };
     // The text is always a tab stop (see its contentAttributes below), so locked it still
     // takes the keyboard: someone who cannot edit can scroll it, move through it and select
     // from it with keys alone.
@@ -1112,9 +1124,12 @@ export default function FileEditor(props: {
               return true;
             },
           }),
-          lineNumbers(),
-          // With Pages on, the syntax colours of lib/cm-latex-highlight.ts; otherwise the three token colours.
-          ...(props.pages ? [nextBase, latexHighlight] : nextTheme),
+          // What is only drawn: the line numbers, the fold gutter's markers and, with Pages on, the
+          // syntax colours. Only while the source is shown (`parkSource`).
+          shown.of(modeNow.current === 'source' ? drawn : []),
+          // With Pages on, the syntax colours of lib/cm-latex-highlight.ts (above); otherwise the
+          // three token colours.
+          ...(props.pages ? [nextBase] : nextTheme),
           // Spaces and zero-width characters that pdfLaTeX stops at are shown as a red dot, with
           // their code on hover. U+00A0, U+200C, U+200D and U+3000 build and are left alone.
           highlightSpecialChars({
@@ -1207,8 +1222,8 @@ export default function FileEditor(props: {
           marks,
           // A LaTeX file gets the IDE: completion of commands, citations, labels and pictures,
           // matched brackets, folding, the build's errors in the gutter, and Mod-s to build.
-          ...(props.visual || /\.(tex|sty|cls|ltx)$/i.test(pathNow.current)
-            ? createLatexExtensions({ projectId, filePath: pathNow.current })
+          ...(latex
+            ? createLatexExtensions({ projectId, filePath: pathNow.current, foldGutter: false })
             : [Prec.high(keymap.of([...createLatexCompileKeymap()]))]),
           // Where the selection is, for the menu of things to do with it.
           EditorView.updateListener.of((u) => {
@@ -1808,6 +1823,7 @@ export default function FileEditor(props: {
       setLockedState(true);
       saving.destroy();
       visual?.destroy();
+      parkSource.current = () => {};
       view.destroy();
       undo.destroy();
       provider.destroy();
