@@ -125,7 +125,14 @@ export default defineConfig({
     {
       // A production build: the dev server reloads the page whenever a file in the repo
       // changes, test output included.
-      command: `pnpm --filter @paperweave/server migrate && pnpm --filter @paperweave/web build && pnpm --filter @paperweave/web exec next start -p ${webPort}`,
+      //
+      // --keepAliveTimeout: an hour, longer than any test runs. Without it Node closes a socket
+      // that has been idle for 6 s (its 5 s and a 1 s buffer). Playwright's request client
+      // (page.request) keeps idle sockets until the context closes, and Node's agent ignores the
+      // server's `Keep-Alive: timeout=5` because Playwright gives it no timeout of its own. So a
+      // request sent about 6 s after the one before could go out on a socket the server was
+      // closing, and fail with ECONNRESET. With the server never closing first, that cannot happen.
+      command: `pnpm --filter @paperweave/server migrate && pnpm --filter @paperweave/web build && pnpm --filter @paperweave/web exec next start -p ${webPort} --keepAliveTimeout 3600000`,
       url: `http://localhost:${webPort}/spike`,
       reuseExistingServer: !process.env.CI,
       timeout: 300_000,
