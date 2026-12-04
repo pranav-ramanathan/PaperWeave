@@ -87,6 +87,31 @@ test('incremental reparse equals a full parse after every edit', () => {
   }
 });
 
+test('reparse told how far each end is unchanged gives what it gives when not told', () => {
+  // `known` only lets the comparison of the two texts start further in (a shared text's change
+  // event says where the change is): any lower bound of the truth gives the same blocks.
+  const bases = [texts['article-basic/main.tex'], texts['ieee-multifile/sections/method.tex']];
+  for (let seed = 0; seed < Math.ceil(N / 100); seed++) {
+    const r = rng(1000 + seed);
+    let src = seed % 3 === 2 ? soup(r, 60) : bases[seed % 2];
+    let told = parse(src);
+    for (let step = 0; step < 100; step++) {
+      const at = r.int(src.length + 1);
+      const del = Math.min(src.length - at, r.int(4) === 0 ? r.int(30) : r.int(3));
+      const ins = r.int(3) === 0 ? '' : r.int(2) ? fragment(r) : soup(r, 1 + r.int(3));
+      const next = src.slice(0, at) + ins + src.slice(at + del);
+      // At most what is known: the edit's own ends, or less.
+      const known = { same: r.int(at + 1), tail: r.int(src.length - at - del + 1) };
+      const plain = reparse(told, next);
+      told = reparse(told, next, known);
+      expect(JSON.stringify(told.blocks), `seed ${seed} step ${step}`).toBe(
+        JSON.stringify(plain.blocks),
+      );
+      src = next;
+    }
+  }
+});
+
 test('an edit to one paragraph reuses the blocks around it', () => {
   const src = texts['article-basic/main.tex'];
   const before = parse(src);
