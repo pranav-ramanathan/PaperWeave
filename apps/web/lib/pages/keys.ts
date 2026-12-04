@@ -74,6 +74,9 @@ export function step(L: Pick<KeyLayout, 'count' | 'rows'>, r: Row, dir: 1 | -1):
   return { b, row: dir > 0 ? 0 : L.rows(b) - 1 };
 }
 
+/** The keys `down` may take. */
+const MOVES = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']);
+
 const isMac = () =>
   typeof navigator !== 'undefined' && /Mac|iP(hone|[oa]d)/.test(navigator.platform);
 
@@ -94,7 +97,11 @@ function band(scroller: HTMLElement) {
   return { top: Math.max(0, r.top), bottom: Math.min(window.innerHeight, r.bottom) };
 }
 
-/** The keys of the view, over the layout `L`: `down` for a key, `watch` for the view's focus. */
+/**
+ * The keys of the view, over the layout `L`: `down` for a key, `watch` for the view's focus, and
+ * `moves`, whether a key is one `down` may take (before which the editor's selection should be
+ * the one on the screen: the browser may just have moved it, and told the editor only later).
+ */
 export function pagesKeys(L: KeyLayout) {
   const f = L.frame;
   // Up, Down, Page Up and Page Down keep to one distance from the column's edge while they follow
@@ -339,5 +346,5 @@ export function pagesKeys(L: KeyLayout) {
     };
   };
 
-  return { down, watch };
+  return { down, watch, moves: (event: KeyboardEvent) => MOVES.has(event.key) };
 }

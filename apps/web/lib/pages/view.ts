@@ -554,9 +554,11 @@ function posAtPoint(view: EditorView, f: Frame, left: number, top: number) {
  * pressed just after a click would split the paragraph the caret was in before. The visual view
  * does the same before its commands (`catchUp` in lib/visual.ts).
  *
- * Only for the first key after a press: at any other key the editor's selection is the newer
- * one. While text typed into an empty paragraph is being redrawn the browser's caret stands
- * before it for a moment, and taking that put the rest of a word in front of its first letter.
+ * Only for the first key after a press, and for a key that moves the caret (keys.ts), which may
+ * follow a move the browser made itself just as closely (Down inside a column, then Home). At
+ * any other key the editor's selection is the newer one: while text typed into an empty
+ * paragraph is being redrawn the browser's caret stands before it for a moment, and taking that
+ * put the rest of a word in front of its first letter.
  */
 function catchUp(view: EditorView) {
   const sel = view.dom.ownerDocument.getSelection();
@@ -819,7 +821,7 @@ export function mountPages(
     block: (b) => ({ start: now().blocks[b].start, node: now().blocks[b].node }),
   });
   const keyDown = (view: EditorView, event: KeyboardEvent) => {
-    if (pressed && !view.composing) catchUp(view);
+    if ((pressed || keys.moves(event)) && !view.composing) catchUp(view);
     pressed = false;
     return keys.down(view, event);
   };
