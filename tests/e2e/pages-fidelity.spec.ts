@@ -16,7 +16,14 @@
 // The gate (verify of P45): on `article-basic`, every pinned page is within 0.5 pt of the PDF at
 // every line; the last test fails if one drifts.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { lineMapNext, pdfText } from '../../apps/workers/src/linemap';
@@ -37,6 +44,7 @@ import {
 } from '../../scripts/pages/fidelity';
 import { person, run, signIn } from './helpers';
 import { importZip } from './start';
+import * as prettier from 'prettier';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 // One worker holds every result, so that one report has them all.
@@ -82,7 +90,7 @@ function words(seed: number, n: number) {
   let s = seed >>> 0;
   const out: string[] = [];
   for (let i = 0; i < n; i++)
-    out.push(WORDS[Math.floor((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32 * WORDS.length)]);
+    out.push(WORDS[Math.floor(((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32) * WORDS.length)]);
   return `${out.join(' ')}.`;
 }
 
@@ -446,8 +454,11 @@ async function settle(page: Page, build: string) {
 }
 
 /** A person, signed in, with the paper of these files imported; its main file's address. */
-async function openPaper(browser: Browser, files: { path: string; bytes: Buffer }[]) {
-  const { page, email } = await person(browser, 'pages-fidelity');
+async function openPaper(browser: Browser, who: string, files: { path: string; bytes: Buffer }[]) {
+  // One address a test: sign-in links are limited per address.
+  const { page, email } = await person(browser, `pages-fidelity-${slug(who)}`);
+  // Tall enough for a whole sheet under the app bar, for the screenshots.
+  await page.setViewportSize({ width: 1280, height: 1400 });
   await gateLines(page);
   await page.goto('/sign-in');
   await signIn(page, email);
@@ -475,7 +486,7 @@ function keep(fixture: string, policy: string, phase: string, pdf: Pdf, page: Dr
 const sessions: Session[] = [];
 const fonts: Record<string, { body: string; emphasis: string }> = {};
 
-test.afterAll(() => {
+test.afterAll(async () => {
   if (!rows.length) return;
   const notes: string[] = [];
   const at = (fixture: string, policy: string, phase: string) =>
@@ -488,9 +499,25 @@ test.afterAll(() => {
           `${f.name}, ${p}: ${live.paragraphsEqual} of ${live.paragraphs} paragraphs typed in equal TeX's (budget 85%).`,
         );
       const settled = at(f.name, p, 'settled');
-      if (settled && settled.pinnedPages > settled.pinnedPagesWithin)
+      if (settled && settled.pinnedPages > settled.pinnedPagesWithin) {
+        const worst = settled.pinnedPageDetail.flatMap((d) => (d.worst === null ? [] : [d.worst]));
+        const off = settled.pinnedPageDetail.filter((d) => !d.complete).length;
         notes.push(
-          `${f.name}, ${p}: ${settled.pinnedPages - settled.pinnedPagesWithin} of ${settled.pinnedPages} pinned pages are not within ${TOLERANCE_PT} pt (worst ${Math.max(...settled.pinnedPageDetail.map((d) => d.worst ?? Infinity)).toFixed(2)} pt). Pinning sets TeX's line ends; the lines' heights are still the paginator's (the look's baseline skip and heading spaces), not TeX's baselines from the line map.`,
+          `${f.name}, ${p}: ${settled.pinnedPages - settled.pinnedPagesWithin} of ${settled.pinnedPages} pinned pages are not within ${TOLERANCE_PT} pt` +
+            (worst.length ? ` (worst line ${Math.max(...worst).toFixed(1)} pt off)` : '') +
+            (off
+              ? `; on ${off} of them a pinned line is not drawn as TeX's or not on its page`
+              : '') +
+            ". Pinning sets TeX's line ends; where a line stands on the page is still the paginator's (the look's baseline skip and heading spaces), not TeX's baselines from the line map.",
+        );
+      }
+      if (settled?.wrapped)
+        notes.push(
+          `${f.name}, ${p}: ${settled.wrapped} of ${settled.pinned} pinned blocks are drawn on more rows than TeX's lines: a line set on TeX's ends is wider on the page than the column, and wraps.`,
+        );
+      if (settled?.latexLines)
+        notes.push(
+          `${f.name}, ${p}: ${settled.latexLines} drawn lines show LaTeX source (citations, references, macros) where the PDF prints the result.`,
         );
       if (settled && settled.pinned < settled.found)
         notes.push(
@@ -512,7 +539,10 @@ test.afterAll(() => {
     notYet: NOT_YET,
     notes,
   });
-  writeFileSync(join(REPO, 'docs/pages-fidelity.md'), text);
+  // Set as the repository's formatter sets Markdown, so that the file checked in is what it wrote.
+  const doc = join(REPO, 'docs/pages-fidelity.md');
+  const options = await prettier.resolveConfig(doc);
+  writeFileSync(doc, await prettier.format(text, { ...options, filepath: doc }));
   mkdirSync(join(REPO, 'test-results'), { recursive: true });
   writeFileSync(
     join(REPO, 'test-results/pages-fidelity.json'),
@@ -524,7 +554,7 @@ test.afterAll(() => {
 for (const fixture of FIXTURES)
   test(`fidelity: ${fixture.name}, both policies, live and settled`, async ({ browser }) => {
     test.setTimeout(480_000);
-    const { page, editor } = await openPaper(browser, fixture.files());
+    const { page, editor } = await openPaper(browser, fixture.name, fixture.files());
     const build = await nextBuild(page, null);
     const map = await mapOf(page, build);
     const pdf = await pdfOf(page, build, map);
@@ -546,7 +576,10 @@ for (const fixture of FIXTURES)
           .locator(`${ROOT} .pg-sheet`)
           .nth(i)
           .screenshot({
-            path: join(REPO, `test-results/pages-fidelity/${slug(fixture.name)}.${policy}.p${i + 1}.png`),
+            path: join(
+              REPO,
+              `test-results/pages-fidelity/${slug(fixture.name)}.${policy}.p${i + 1}.png`,
+            ),
           });
       keep(fixture.name, policy, 'settled', pdf, settledDrawn);
       const settled = measure(pdf, settledDrawn);
@@ -667,7 +700,7 @@ for (const policy of POLICIES)
     browser,
   }) => {
     test.setTimeout(900_000);
-    const { page, editor } = await openPaper(browser, articleLong());
+    const { page, editor } = await openPaper(browser, `session ${policy}`, articleLong());
     let build = await nextBuild(page, null);
     await mapOf(page, build);
     await openWith(page, editor, policy);
@@ -700,14 +733,16 @@ for (const policy of POLICIES)
 test('gate: every pinned page of article-basic is within 0.5 pt of the PDF at every line', () => {
   const gate = FIXTURES.find((f) => f.gate)!.name;
   for (const policy of POLICIES) {
-    const m = rows.find((r) => r.fixture === gate && r.policy === policy && r.phase === 'settled')
-      ?.m;
+    const m = rows.find(
+      (r) => r.fixture === gate && r.policy === policy && r.phase === 'settled',
+    )?.m;
     expect(m, `${gate} was measured with ${policy}`).toBeDefined();
     expect(m!.pinnedPages, `${gate} has pinned pages (${policy})`).toBeGreaterThan(0);
     for (const p of m!.pinnedPageDetail) {
-      expect(p.complete, `page ${p.page}: every pinned line equal and on its page (${policy})`).toBe(
-        true,
-      );
+      expect(
+        p.complete,
+        `page ${p.page}: every pinned line equal and on its page (${policy})`,
+      ).toBe(true);
       expect(p.worst!, `page ${p.page}: worst error in points (${policy})`).toBeLessThanOrEqual(
         TOLERANCE_PT,
       );

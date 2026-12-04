@@ -56,6 +56,10 @@ export type Measures = {
   linesEqual: number;
   /** Lines drawn on the page the PDF has them on. */
   linesOnPage: number;
+  /** Found pinned blocks drawn on more rows than TeX made lines (a line too wide wraps). */
+  wrapped: number;
+  /** Lines drawn (of found blocks) that show LaTeX source: a backslash the PDF does not print. */
+  latexLines: number;
   /** Sheets drawn, pages of the PDF. */
   pages: number;
   pdfPages: number;
@@ -202,6 +206,8 @@ export function measure(pdf: Pdf, page: Drawn): Measures {
   let lines = 0;
   let linesEqual = 0;
   let linesOnPage = 0;
+  let wrapped = 0;
+  let latexLines = 0;
   const dy: number[] = [];
   const dx: number[] = [];
   /** Per PDF page: its proven lines, each with its error if it is a reproduced pinned line. */
@@ -212,6 +218,8 @@ export function measure(pdf: Pdf, page: Drawn): Measures {
     if (drawn) {
       found++;
       if (drawn.pinned) pinned++;
+      if (drawn.pinned && drawn.lines.length > block.lines.length) wrapped++;
+      latexLines += drawn.lines.filter((l) => l.text.includes('\\')).length;
     }
     const cmp = drawn ? compareBlock(block, drawn) : null;
     lines += block.lines.length;
@@ -258,6 +266,8 @@ export function measure(pdf: Pdf, page: Drawn): Measures {
     lines,
     linesEqual,
     linesOnPage,
+    wrapped,
+    latexLines,
     pages: page.pages,
     pdfPages: pdf.pages,
     pinnedLines: dy.length,
@@ -304,27 +314,30 @@ export function report(r: {
     'per fixture and per line-breaking policy (`tex`: total fit with hyphenation; `first-fit`: as a',
     'browser breaks), before the build\'s line map is applied ("live": the page as its own breaker set',
     'it, as it is while typing) and after ("settled": blocks the build saw unchanged pinned to TeX\'s',
-    'lines). DESIGN 5 budgets: paragraphs whose live lines equal TeX\'s ≥ 85% without `microtype`;',
+    "lines). DESIGN 5 budgets: paragraphs whose live lines equal TeX's ≥ 85% without `microtype`;",
     '100% of pinned pages within 0.5 pt of the PDF at every line; page count right before the build',
     'right for ≥ 90% of edits in a replayed session.',
     '',
     'How it is counted: only blocks the line map proves (`exact`) are measured, since only their line',
-    "ends are known. A PDF line is *equal* when the page draws a line with the same characters and",
+    'ends are known. A PDF line is *equal* when the page draws a line with the same characters and',
     'breaks before and after it where the PDF does (aligned character by character; up to three',
     'differing characters, such as a citation drawn as its key, are aligned around, more counts as',
-    "not equal). *On page*: the line is drawn on the sheet the PDF has it on. *dy*: baseline error",
+    'not equal). *On page*: the line is drawn on the sheet the PDF has it on. *dy*: baseline error',
     'of equal lines of pinned blocks. A *pinned page* is a PDF page whose proven lines are all drawn',
     'by pinned blocks; it is *within 0.5 pt* when every one is equal, on its page, and its baseline',
-    'and left edge are each within 0.5 pt.',
+    "and left edge are each within 0.5 pt. *Pinned blocks wrapped*: pinned on TeX's line ends, yet",
+    'drawn on more rows than TeX made lines (a line drawn wider than the column wraps). *Lines',
+    "showing LaTeX*: drawn lines with a backslash, where the page shows a command's source (a",
+    'citation, a reference, a macro) that the PDF prints as its result.',
     '',
     '## Lines and pages',
     '',
-    '| Fixture | Policy | Phase | Exact blocks (of map) | Pinned | Paragraphs equal | Lines equal | Lines on their page | Sheets / PDF pages | dy median / max (pt) | dx max (pt) | Pinned pages within 0.5 pt |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Fixture | Policy | Phase | Exact blocks (of map) | Pinned | Paragraphs equal | Lines equal | Lines on their page | Sheets / PDF pages | dy median / max (pt) | dx max (pt) | Pinned pages within 0.5 pt | Pinned blocks wrapped | Lines showing LaTeX |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   ];
   for (const { fixture, policy, phase, m } of r.rows)
     out.push(
-      `| ${fixture} | ${policy} | ${phase} | ${m.exact} of ${m.mapBlocks} (found ${m.found}) | ${m.pinned} | ${pct(m.paragraphsEqual, m.paragraphs)} | ${pct(m.linesEqual, m.lines)} | ${pct(m.linesOnPage, m.lines)} | ${m.pages} / ${m.pdfPages} | ${pt(m.dyMedian)} / ${pt(m.dyMax)} | ${pt(m.dxMax)} | ${m.pinnedPages ? pct(m.pinnedPagesWithin, m.pinnedPages) : 'none pinned'} |`,
+      `| ${fixture} | ${policy} | ${phase} | ${m.exact} of ${m.mapBlocks} (found ${m.found}) | ${m.pinned} | ${pct(m.paragraphsEqual, m.paragraphs)} | ${pct(m.linesEqual, m.lines)} | ${pct(m.linesOnPage, m.lines)} | ${m.pages} / ${m.pdfPages} | ${pt(m.dyMedian)} / ${pt(m.dyMax)} | ${pt(m.dxMax)} | ${m.pinnedPages ? pct(m.pinnedPagesWithin, m.pinnedPages) : 'none pinned'} | ${m.wrapped} | ${m.latexLines} |`,
     );
   const detail = r.rows.filter((x) => x.phase === 'settled' && x.m.pinnedPageDetail.length);
   if (detail.length) {
@@ -344,7 +357,9 @@ export function report(r: {
   }
   if (r.sessions.length) {
     out.push('', '## Page count right before the build (replayed session)', '');
-    out.push('| Fixture | Policy | Edits with the page count right | Each edit: sheets / PDF pages |');
+    out.push(
+      '| Fixture | Policy | Edits with the page count right | Each edit: sheets / PDF pages |',
+    );
     out.push('| --- | --- | --- | --- |');
     for (const s of r.sessions) {
       const right = s.steps.filter((x) => x.drawn === x.pdf).length;
