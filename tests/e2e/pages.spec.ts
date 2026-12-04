@@ -32,6 +32,20 @@ const unsettled = (page: Page) =>
     route.fulfill({ status: 202, json: { pending: true } }),
   );
 
+/**
+ * For the timing row: the page is told that no build has a line map, and none is to come (404,
+ * as the server says it). It stays as its own breaker and paginator set it, as `unsettled` keeps
+ * it, but asks once per build instead of again and again: with 202 the settler and the printed text
+ * each asked again every 250 ms for a minute after every build (settle.ts, printedfeed.ts), and
+ * the windows, which start after the first build, were full of those answers. In traces, every
+ * frame in a window with no script and no rendering (45 to 149 ms, with under 2 ms of the main
+ * thread's CPU) was a task delivering one of them: the rows timed the test's stand-in.
+ */
+const withoutLineMaps = (page: Page) =>
+  page.route('**/projects/*/builds/*/lines', (route) =>
+    route.fulfill({ status: 404, json: { error: 'This build has no line map.' } }),
+  );
+
 /** Prose that reads as prose, the same every run. */
 function prose(seed: number, words: number) {
   const vocabulary = (
@@ -456,8 +470,8 @@ test('the paper’s own look arriving leaves the page where it was on screen', a
  *
  * At rest (helpers.ts `atRest`): no build is running and the text is not ahead of the PDF, so no
  * build lands in the window (one is asked for only after a still moment, and the keys come every
- * 70 ms), and nothing is left to lay out. The line maps are held (`unsettled`), so the page never
- * settles: `held`. A later build's look is read again, but draws the view again only if the
+ * 70 ms), and nothing is left to lay out. No build has a line map (`withoutLineMaps`), so there is
+ * none to settle on: `held`. A later build's look is read again, but draws the view again only if the
  * paper's setup changed (`setupOf`, PagesView.ts), which typing prose does not: `sameView` checks.
  */
 async function inItsLook(page: Page) {
@@ -491,13 +505,23 @@ async function observeKeys(page: Page) {
       for (const e of list.getEntries()) w.__long.push(e.duration);
     }).observe({ type: 'longtask' });
     type Script = { invoker: string; sourceFunctionName: string; duration: number };
+    type Frame = PerformanceEntry & {
+      scripts: Script[];
+      renderStart: number;
+      blockingDuration: number;
+    };
     new PerformanceObserver((list) => {
-      for (const e of list.getEntries() as (PerformanceEntry & { scripts: Script[] })[]) {
+      for (const e of list.getEntries() as Frame[]) {
         if (e.duration <= 50) continue;
         const ran = e.scripts.map(
           (s) => `${s.invoker} ${s.sourceFunctionName || '?'} ${Math.round(s.duration)}`,
         );
-        w.__frames.push(`${Math.round(e.duration)} ms: ${ran.join(', ') || 'no script'}`);
+        // Rendering (style, layout, paint) is the end of the frame from renderStart; 0: none.
+        const render = e.renderStart ? e.startTime + e.duration - e.renderStart : 0;
+        w.__frames.push(
+          `${Math.round(e.duration)} ms (render ${Math.round(render)}, blocking ` +
+            `${Math.round(e.blockingDuration)}): ${ran.join(', ') || 'no script'}`,
+        );
       }
     }).observe({ type: 'long-animation-frame' });
   });
@@ -510,7 +534,7 @@ test(
   async ({ browser }) => {
     test.setTimeout(240_000);
     const { page, email } = await person(browser, 'pages-keys');
-    await unsettled(page);
+    await withoutLineMaps(page);
     await page.goto('/sign-in');
     await signIn(page, email);
     // In the paper's own look, with Latin Modern, 36 pages' worth of text set on 27 sheets, too few

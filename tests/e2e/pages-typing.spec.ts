@@ -21,17 +21,23 @@ test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1'
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley`;
 
-/**
- * The page is told that no build's line map is made yet (202), so it is never settled: it stays as
- * its own breaker and paginator set it, which is what this test measures. Settled, a page's lines
- * and pages are TeX's (G1-F1, pages-settle.spec.ts), and a build that lands part-way through the
- * test would move them under it.
- */
-const unsettled = (page: Page) =>
-  page.route('**/projects/*/builds/*/lines', (route) =>
-    route.fulfill({ status: 202, json: { pending: true } }),
-  );
 const ROOT = `${VIEW} .pg-root`;
+
+/**
+ * The page is told that no build has a line map, and none is to come (404, as the server says
+ * it). So it is never settled on TeX's lines: it stays as its own breaker and paginator set it,
+ * which is what the timing row measures (settled, a build that lands part-way through would move
+ * the lines under it; G1-F1, pages-settle.spec.ts). Not 202 ("not made yet"), which keeps the
+ * page asking (as pages.spec.ts's `unsettled` does): with 202 the settler and the printed text
+ * each asked again every 250 ms for a minute after every build (settle.ts, printedfeed.ts), and
+ * the windows, which start after the first build, were full of those answers. In traces, every
+ * frame in a window with no script and no rendering (45 to 149 ms, with under 2 ms of the main
+ * thread's CPU) was a task delivering one of them: the rows timed the test's stand-in.
+ */
+const withoutLineMaps = (page: Page) =>
+  page.route('**/projects/*/builds/*/lines', (route) =>
+    route.fulfill({ status: 404, json: { error: 'This build has no line map.' } }),
+  );
 const SWITCH = 'ControlOrMeta+Alt+Shift+KeyB';
 
 const VOCABULARY = (
@@ -309,13 +315,23 @@ async function observeKeys(page: Page) {
       for (const e of list.getEntries()) w.__long.push(e.duration);
     }).observe({ type: 'longtask' });
     type Script = { invoker: string; sourceFunctionName: string; duration: number };
+    type Frame = PerformanceEntry & {
+      scripts: Script[];
+      renderStart: number;
+      blockingDuration: number;
+    };
     new PerformanceObserver((list) => {
-      for (const e of list.getEntries() as (PerformanceEntry & { scripts: Script[] })[]) {
+      for (const e of list.getEntries() as Frame[]) {
         if (e.duration <= 50) continue;
         const ran = e.scripts.map(
           (s) => `${s.invoker} ${s.sourceFunctionName || '?'} ${Math.round(s.duration)}`,
         );
-        w.__frames.push(`${Math.round(e.duration)} ms: ${ran.join(', ') || 'no script'}`);
+        // Rendering (style, layout, paint) is the end of the frame from renderStart; 0: none.
+        const render = e.renderStart ? e.startTime + e.duration - e.renderStart : 0;
+        w.__frames.push(
+          `${Math.round(e.duration)} ms (render ${Math.round(render)}, blocking ` +
+            `${Math.round(e.blockingDuration)}): ${ran.join(', ') || 'no script'}`,
+        );
       }
     }).observe({ type: 'long-animation-frame' });
   });
@@ -363,7 +379,7 @@ test(
   async ({ browser }) => {
     test.setTimeout(300_000);
     const { page, email } = await person(browser, 'pages-typing-keys');
-    await unsettled(page);
+    await withoutLineMaps(page);
     await page.goto('/sign-in');
     await signIn(page, email);
     // In the paper's own look, with Latin Modern, 36 pages' worth of text set on 27 sheets, too few
