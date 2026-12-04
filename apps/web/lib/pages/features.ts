@@ -7,6 +7,7 @@
 import type { PagesFeature } from './feature';
 import { cites } from './features/cites';
 import { hard } from './features/hard';
+import { headings } from './features/headings';
 import { keys } from './features/keys';
 import { maths } from './features/maths';
 import { pageOne } from './features/pageone';
@@ -24,6 +25,8 @@ export const FEATURES: readonly PagesFeature[] = [
   maths,
   hard,
   cites,
+  // -- Headings: what is drawn before their text. New ones at the end of this group.
+  headings,
   // -- Page one: what is not printed, and the abstract. New ones at the end of this group.
   pageOne,
   // -- Against the build: what the PDF says of the page. New ones at the end of this group.
