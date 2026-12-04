@@ -1,0 +1,260 @@
+// Pages: type from the paper's look (DESIGN 4.4, D4, D7). A pure map from a paper's learned look
+// (packages/latex/src/look.ts, or a checked-in one) to the faces, sizes, spacing and rules the
+// page is drawn with, written as CSS variables on the view's root. Nothing here names a class:
+// the PDF's font names are read by shape (family, weight, slant, small capitals), the sizes are
+// the look's own, and what the look does not measure (captions, the abstract, lists, footnotes)
+// is LaTeX's size table for the body's nominal size, marked as such in `from`.
+import type { Look } from '@paperweave/layout';
+import { q } from './sheets';
+
+/** Points to CSS pixels. */
+const PX = 96 / 72;
+
+// ---------------------------------------------------------------- fonts
+
+/** The face a TeX or PDF font name is drawn in, and whether it is the font itself or a stand-in. */
+export type Face = {
+  /** CSS font-family list: the served font (D4), then its twin, then the app's serif. */
+  family: string;
+  weight: 400 | 700;
+  style: 'normal' | 'italic';
+  smallCaps: boolean;
+  mono: boolean;
+  /** False when the face is a metric twin or a fallback, so the page says "approximate fonts". */
+  exact: boolean;
+};
+
+type Family = { css: string; exact: boolean; mono?: boolean };
+
+const SERIF = 'var(--pw-font-serif), serif';
+const stack = (...names: string[]) => `${names.map((n) => `"${n}"`).join(', ')}, ${SERIF}`;
+
+// The families of the fonts spike (docs/pages-spike-fonts.md): Latin Modern for itself and for
+// Computer Modern, TeX Gyre Termes for Times, and so on. The first name is the one the font
+// service serves with TeX's metrics; the others are what a machine may have meanwhile.
+const LM = stack('PW Latin Modern', 'Latin Modern Roman', 'LM Roman 10', 'CMU Serif');
+const TERMES = stack('PW TeX Gyre Termes', 'TeX Gyre Termes', 'Nimbus Roman', 'Times New Roman');
+const PAGELLA = stack('PW TeX Gyre Pagella', 'TeX Gyre Pagella', 'P052', 'Palatino Linotype');
+const HEROS = stack('PW TeX Gyre Heros', 'TeX Gyre Heros', 'Nimbus Sans', 'Helvetica', 'Arial');
+const CURSOR = stack('PW TeX Gyre Cursor', 'TeX Gyre Cursor', 'Nimbus Mono PS', 'Courier New');
+const LIBERTINE = stack('PW Linux Libertine', 'Linux Libertine O', 'Libertinus Serif');
+
+/** Family by the start of the PostScript name, after the subset tag and before weight and slant. */
+const FAMILIES: [RegExp, Family][] = [
+  [/^(?:LM|LatinModern)(?:Mono|Typewriter)/i, { css: LM, exact: true, mono: true }],
+  [/^(?:LM|LatinModern)(?:Sans)/i, { css: LM, exact: true }],
+  [/^(?:LM|LMRoman|LatinModern|CM)/i, { css: LM, exact: true }],
+  [/^(?:NimbusRom|Times|TeXGyreTermes|NewTX|ntx|Termes|STIX)/i, { css: TERMES, exact: true }],
+  [/^(?:NimbusSan|Helvetica|TeXGyreHeros|Arial)/i, { css: HEROS, exact: true }],
+  [/^(?:NimbusMon|Courier|TeXGyreCursor)/i, { css: CURSOR, exact: true, mono: true }],
+  [/^(?:URWPalladio|Palatino|TeXGyrePagella|Palladio)/i, { css: PAGELLA, exact: true }],
+  [/^(?:LinLibertine|Libertine|LibertinusSerif)/i, { css: LIBERTINE, exact: true }],
+];
+
+/** The Computer Modern shape codes: `CMR10` roman, `CMBX12` bold, `CMTI10` italic, `CMCSC10` caps. */
+const CM = /^(?:CM|LM)(?:R|BX|B|TI|SL|CSC|SS|SSBX|SSI|TT|TT?I?)\d*$/i;
+
+/** A font name without its subset tag ("ABCDEF+") and any trailing size or style words. */
+export function fontKey(name: string): string {
+  return name.replace(/^[A-Z]{6}\+/, '').replace(/[\s_]/g, '');
+}
+
+/** The face for a PDF font name, as the look gives it ("CMBX12", "NimbusRomNo9L-Medi"). */
+export function faceOf(name: string, bold = false, italic = false): Face {
+  const key = fontKey(name);
+  const [base = '', rest = ''] = key.split('-', 2);
+  const code = base.replace(/\d+$/, '');
+  const cm = /^CM/i.test(base) && CM.test(base);
+  const style = rest.toLowerCase();
+  // Computer Modern codes: BX bold extended, TI text italic, SL slanted, CSC small capitals.
+  const cmBold = cm && /^(?:CM|LM)(?:BX|B|SSBX)/i.test(code);
+  const cmItalic = cm && /^(?:CM|LM)(?:TI|SL|SSI|TTI)/i.test(code);
+  const smallCaps = cm ? /CSC/i.test(code) : /smallcap|\bsc\b|[-]sc$/i.test(key);
+  const isBold = bold || cmBold || /bold|medi|semibold|demi|heavy|black|\bbx\b/.test(style);
+  const isItalic = italic || cmItalic || /ital|obli|slant|\bti\b/.test(style) || /Ital$/.test(base);
+  const found = FAMILIES.find(([re]) => re.test(base));
+  const mono = cm ? /TT/i.test(code) : (found?.[1].mono ?? false);
+  const family = cm ? { css: LM, exact: true } : found?.[1];
+  const ttCss =
+    mono && cm ? stack('PW Latin Modern Mono', 'Latin Modern Mono', 'LM Mono 10') : null;
+  return {
+    family: ttCss ?? family?.css ?? SERIF,
+    weight: isBold ? 700 : 400,
+    style: isItalic ? 'italic' : 'normal',
+    smallCaps,
+    mono,
+    // A name we do not know is drawn in the app's serif: said so, not hidden.
+    exact: !!family?.exact && !!(cm || found),
+  };
+}
+
+// ---------------------------------------------------------------- sizes
+
+/** LaTeX's size table for the classes: nominal body size to [\small, \footnotesize, \scriptsize]. */
+const SIZES: Record<number, [number, number, number]> = {
+  8: [7, 6, 5],
+  9: [8, 7.5, 6],
+  10: [9, 8, 7],
+  11: [10, 9, 8],
+  12: [10.95, 10, 8],
+};
+
+/** The nominal size a measured body size is: 10.91 (`11pt` after scaling) is 11. */
+export function nominal(size: number): number {
+  return Math.min(12, Math.max(8, Math.round(size)));
+}
+
+// ---------------------------------------------------------------- the styles
+
+export type HeadAlign = 'left' | 'center' | 'right' | 'justify';
+
+/** How a heading of one level is set. Lengths in CSS pixels. */
+export type HeadType = {
+  face: Face;
+  size: number;
+  lineH: number;
+  /** `\MakeUppercase` in the class: the title is shown in capitals. */
+  caps: boolean;
+  align: HeadAlign;
+  /** A run-in heading (`\paragraph`): the text goes on after it, on the same line. */
+  runIn: boolean;
+  /** Where the value came from: the look's measurement, or LaTeX's default for the level. */
+  from: 'look' | 'default';
+};
+
+/** A block set in a smaller size (captions, the abstract, footnotes). */
+export type SmallType = { size: number; lineH: number; from: 'default' };
+
+export type PageStyles = {
+  body: { face: Face; size: number; lineH: number };
+  /** By level: 1 is `\section`. Levels 4 and 5 are `\paragraph` and `\subparagraph`. */
+  heads: Record<1 | 2 | 3 | 4 | 5, HeadType>;
+  caption: SmallType;
+  abstract: SmallType & { margin: number };
+  footnote: SmallType;
+  /** The left indent of a list's text and its label's width, as the view lays lists out. */
+  list: { indent: number; label: number };
+  /** True when any face in use is a stand-in: Pages shows "approximate fonts" (D7). */
+  approximate: boolean;
+};
+
+/** What of a look the styles are made from, as `frameFromLook` takes it. */
+export type StyleInput = {
+  look: Pick<Look, 'body' | 'leading' | 'headings'>;
+  report?: { what: string; tex: number | null }[];
+};
+
+const align = (a: string): HeadAlign =>
+  /^cent/i.test(a) ? 'center' : /^right/i.test(a) ? 'right' : /^just/i.test(a) ? 'justify' : 'left';
+
+/** The styles of a paper from its look; the same numbers as `frameFromLook` for the same input. */
+export function stylesFromLook(file: StyleInput): PageStyles {
+  const { look } = file;
+  const tex = (what: string) => file.report?.find((r) => r.what === what)?.tex ?? null;
+  const leading = tex('line spacing (\\baselineskip)') ?? look.leading.value ?? 12;
+  const size = tex('body size (\\f@size, nominal)') ?? look.body.size;
+  const bodyFace = faceOf(look.body.font);
+  const [small, foot] = SIZES[nominal(size)] ?? [0.9 * size, 0.8 * size];
+  const smaller = (pt: number): SmallType => ({
+    size: pt * PX,
+    // LaTeX sets \small and \footnotesize with leading in the same ratio as the body's.
+    lineH: q(((leading * pt) / size) * PX),
+    from: 'default',
+  });
+
+  const found = (kind: 'section' | 'subsection' | 'paragraph') => look.headings[kind];
+  // Defaults of article for what the look has no measurement of: sections at \Large (1.44),
+  // subsections at \large (1.2), the rest at the body size, all bold sans of the body's family.
+  const head = (
+    level: 1 | 2 | 3 | 4 | 5,
+    kind: 'section' | 'subsection' | 'paragraph' | null,
+    ratio: number,
+  ): HeadType => {
+    const h = kind ? found(kind) : undefined;
+    const pt = h?.size ?? ratio * size;
+    const face = h
+      ? { ...faceOf(h.font), smallCaps: faceOf(h.font).smallCaps || h.smallCaps }
+      : { ...bodyFace, weight: 700 as const, style: 'normal' as const, smallCaps: false };
+    return {
+      face,
+      size: pt * PX,
+      lineH: q(1.2 * pt * PX),
+      caps: h?.caps ?? false,
+      align: h ? align(h.align) : 'left',
+      runIn: h?.runIn ?? level >= 4,
+      from: h ? 'look' : 'default',
+    };
+  };
+  const heads = {
+    1: head(1, 'section', 1.44),
+    2: head(2, 'subsection', 1.2),
+    // `\subsubsection` is not measured: the body's size, set as the subsection is.
+    3: head(3, null, 1),
+    4: head(4, 'paragraph', 1),
+    5: head(5, null, 1),
+  };
+  // Levels without a measurement take the face of the nearest level above that has one.
+  if (heads[3].from === 'default' && heads[2].from === 'look')
+    heads[3] = { ...heads[3], face: { ...heads[2].face, smallCaps: false } };
+  if (heads[5].from === 'default') heads[5] = { ...heads[5], face: heads[4].face };
+
+  const sizePx = size * PX;
+  const faces = [bodyFace, ...Object.values(heads).map((h) => h.face)];
+  return {
+    body: { face: bodyFace, size: sizePx, lineH: q(leading * PX) },
+    heads,
+    caption: smaller(small),
+    // article's abstract is \small in a quotation: 1.5em in from each side.
+    abstract: { ...smaller(small), margin: q(1.5 * small * PX) },
+    footnote: smaller(foot),
+    list: { indent: q(2.5 * sizePx), label: q(2 * sizePx) },
+    approximate: look.body.type === 'Type3' || faces.some((f) => !f.exact),
+  };
+}
+
+// ---------------------------------------------------------------- CSS variables
+
+const px = (n: number) => `${n}px`;
+const fontVars = (prefix: string, f: Face): Record<string, string> => ({
+  [`${prefix}-font`]: f.family,
+  [`${prefix}-weight`]: String(f.weight),
+  [`${prefix}-style`]: f.style,
+  [`${prefix}-variant`]: f.smallCaps ? 'small-caps' : 'normal',
+});
+
+/** The variables the style sheet reads (pages-view.css), by name. */
+export function styleVariables(s: PageStyles): Record<string, string> {
+  const v: Record<string, string> = {
+    '--pages-font-body': s.body.face.family,
+    '--pg-body-weight': String(s.body.face.weight),
+    '--pg-body-style': s.body.face.style,
+    '--pg-size': px(s.body.size),
+    '--pg-line': px(s.body.lineH),
+    '--pg-list': px(s.list.indent),
+    '--pg-caption-size': px(s.caption.size),
+    '--pg-caption-line': px(s.caption.lineH),
+    '--pg-abstract-size': px(s.abstract.size),
+    '--pg-abstract-line': px(s.abstract.lineH),
+    '--pg-abstract-margin': px(s.abstract.margin),
+    '--pg-footnote-size': px(s.footnote.size),
+    '--pg-footnote-line': px(s.footnote.lineH),
+  };
+  // The galley's h2 is level 1 (the title is h1).
+  for (const l of [1, 2, 3, 4, 5] as const) {
+    const h = s.heads[l];
+    const p = `--pg-h${l + 1}`;
+    Object.assign(v, fontVars(p, h.face), {
+      [`${p}-size`]: px(h.size),
+      [`${p}-line`]: px(h.lineH),
+      [`${p}-transform`]: h.caps ? 'uppercase' : 'none',
+      [`${p}-align`]: h.align === 'center' ? 'center' : h.align,
+    });
+  }
+  return v;
+}
+
+/** Write the styles onto the view's root. Replaces the size and line variables of the frame. */
+export function applyStyles(root: HTMLElement, s: PageStyles): void {
+  for (const [k, val] of Object.entries(styleVariables(s))) root.style.setProperty(k, val);
+  root.dataset.approximateFonts = s.approximate ? 'true' : 'false';
+}
