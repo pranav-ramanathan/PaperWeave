@@ -165,6 +165,8 @@ type Ctx = {
   mathsVersion: number;
   /** Lines of each text block, kept for as long as the node is. */
   texts: WeakMap<PMNode, Cached>;
+  /** Block atoms' rows (`boxRows`), kept for as long as their node is and the fonts are the same. */
+  rows: WeakMap<PMNode, { version: number; rows: number }>;
   /** Paginator blocks, kept for as long as their node is (the paginator knows them by identity). */
   units: WeakMap<PMNode, Block>;
   ids: WeakMap<PMNode, string>;
@@ -278,15 +280,22 @@ const tagOf = (node: PMNode) =>
       ? 'li'
       : 'p';
 
-/** A block atom's LaTeX, broken into rows as the style sheet sets it (`pre-wrap`, no stretch). */
+/**
+ * A block atom's LaTeX, broken into rows as the style sheet sets it (`pre-wrap`, no stretch).
+ * Asked for every block atom at every layout (a hard block not built yet is its source): kept.
+ */
 function boxRows(node: PMNode, ctx: Ctx) {
+  const had = ctx.rows.get(node);
+  if (had && had.version === ctx.version) return had.rows;
   const src: string = node.attrs.src ?? '';
   let rows = 0;
   for (const text of src.split('\n')) {
     const para: Para = { text, runs: [{ from: 0, to: text.length, font: ctx.fonts.atom }] };
     rows += breakLines(para, { width: ctx.f.colW, indent: 0, justify: false }, ctx.measure).length;
   }
-  return Math.max(1, rows);
+  rows = Math.max(1, rows);
+  ctx.rows.set(node, { version: ctx.version, rows });
+  return rows;
 }
 
 /** How the lines of a text block are set. */
@@ -739,6 +748,7 @@ export function mountPages(
     version: 0,
     mathsVersion: 0,
     texts: new WeakMap(),
+    rows: new WeakMap(),
     units: new WeakMap(),
     ids: new WeakMap(),
     next: 0,

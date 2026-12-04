@@ -738,7 +738,14 @@ export default function FileEditor(props: {
   useEffect(() => {
     const doc = new Y.Doc();
     const text = doc.getText(TEXT);
-    const update = (change: Partial<Sync>) => setSync((s) => ({ ...s, ...change }));
+    // The same state when nothing changes: the save status says "unsaved" at every key, and a new
+    // object each time drew this whole editor again in every keystroke's task.
+    const update = (change: Partial<Sync>) =>
+      setSync((s) =>
+        (Object.keys(change) as (keyof Sync)[]).every((k) => Object.is(s[k], change[k]))
+          ? s
+          : { ...s, ...change },
+      );
     const provider = new HocuspocusProvider({
       url: syncUrl,
       name: fileId,
@@ -808,6 +815,15 @@ export default function FileEditor(props: {
         // idle tab sends when it connects) is over. With edits unsent, the saved-check ends it.
         setSync((s) => ({ ...s, loaded: true, paused: s.unsaved ? s.paused : false }));
         synced.current.yes = true;
+        // The text came in while the source editor is hidden (Pages or the visual view is
+        // showing). Hidden, it cannot measure what is in view, so it kept every line of the file
+        // drawn, and redrew their gutters and colours in every key typed in the other view. Made
+        // afresh, it draws only the first screen until it is shown. Once: its undo stack is empty
+        // then, and nothing else it holds is lost (the state is the same).
+        if (!sourceRedrawn && modeNow.current !== 'source') {
+          sourceRedrawn = true;
+          view.setState(view.state);
+        }
         // A moment later, once the editors have taken the text in: shown at once, the selection
         // is made over a view that has not caught up.
         for (const go of synced.current.waiting.splice(0)) setTimeout(go, 0);
@@ -928,6 +944,7 @@ export default function FileEditor(props: {
         void socket.connect();
     });
     let arrived = false;
+    let sourceRedrawn = false;
     // Whether this person's changes are saved is asked of the server, not inferred: "do you hold
     // every insert and delete I have made?". The sync library's own count of confirmations
     // reaches zero too early after a reconnect.

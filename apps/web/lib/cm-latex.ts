@@ -765,6 +765,9 @@ export function latexFoldRange(
     let depth = 1;
     for (let ln = startLine.number + 1; ln <= doc.lines; ln++) {
       const nextLine = doc.line(ln);
+      // `\begin{document}` is matched at the file's end, and the gutter asks at every change: a
+      // line that does not name the environment cannot open or close it, and is not read further.
+      if (!nextLine.text.includes(targetEnv)) continue;
       const nextCode = stripLatexComment(nextLine.text);
       ENV_TOKEN_RE.lastIndex = 0;
       for (let m = ENV_TOKEN_RE.exec(nextCode); m; m = ENV_TOKEN_RE.exec(nextCode)) {
