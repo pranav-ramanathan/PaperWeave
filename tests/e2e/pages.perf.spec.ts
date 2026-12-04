@@ -6,6 +6,11 @@
 // `fixme` (and fixes what the number says). Rows measured elsewhere (the breaker, the layout from
 // nothing, the line map on the worker) are listed in docs/benchmarks.md with the file that has them.
 //
+// The rows that time typing and scrolling are about a paper that is open, not one being opened
+// (the "first page readable" rows time that): they start once the page is settled (`settled`),
+// and a row that one slow frame decides (a key's time, the longest task, the slowest frame) is
+// measured in PASSES passes and is the median pass. Every pass is printed.
+//
 // Run alone on its slot with nothing else building (TASKGRAPH "Running it in parallel"), with the
 // web server started with PAGES=1. Without it the Pages rows are not run: the one test that is
 // not about the view (the paper builds to 30 pages) is.
@@ -48,7 +53,7 @@ const round = (n: number) => +n.toFixed(2);
 
 declare global {
   interface Window {
-    __perf?: { keys: number[]; long: number[]; frames: number[] };
+    __perf?: { keys: number[]; long: number[]; frames: number[]; pass?: number };
   }
 }
 
@@ -102,8 +107,11 @@ async function scrollFrames(page: Page, steps = 120) {
   await page.evaluate(() => {
     const frames = window.__perf!.frames;
     frames.length = 0;
+    // Each pass its own loop, which stops when the pass ends (a pass after it starts another).
+    const pass = (window.__perf!.pass = (window.__perf!.pass ?? 0) + 1);
     let last = performance.now();
     const tick = (now: number) => {
+      if (window.__perf!.pass !== pass) return;
       frames.push(now - last);
       last = now;
       requestAnimationFrame(tick);
@@ -114,7 +122,10 @@ async function scrollFrames(page: Page, steps = 120) {
     await page.mouse.wheel(0, 300);
     await page.waitForTimeout(16);
   }
-  return page.evaluate(() => [...window.__perf!.frames]);
+  return page.evaluate(() => {
+    window.__perf!.pass! += 1;
+    return [...window.__perf!.frames];
+  });
 }
 
 /** Heap, DOM nodes and the area of canvases and bitmaps (4 bytes a pixel), as the page holds them now. */
@@ -140,6 +151,16 @@ const memory = (page: Page) =>
     };
   });
 
+/**
+ * How many passes a row that one slow frame decides is measured in; the row is the median pass.
+ * On CI's runners a key that takes 10 ms of the renderer's CPU has taken 50 to 80 ms on the clock
+ * now and then, the renderer waiting for a CPU: one pass in three may have such a frame, and the
+ * row's number is what the page does, not what the runner did once. Work the page does in every
+ * pass is in every pass, and so in the median.
+ */
+const PASSES = 3;
+const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+
 const pagesOn = process.env.PAGES === '1';
 const open = async (browser: Parameters<typeof person>[0], who: string) => {
   const { page, email } = await person(browser, who);
@@ -150,6 +171,48 @@ const open = async (browser: Parameters<typeof person>[0], who: string) => {
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   return page;
 };
+
+/**
+ * The paper as it is once open: its lines drawn, the build the import asked for done, its faces
+ * loaded, no page behind (far.ts), and then a second with no long task. Before it, the first sync
+ * of the text (60 to 80 ms in one task on CI), the faces arriving (a layout again), the far pages'
+ * first steps and a TeX build on the same runner were still landing, and a row timed them with
+ * its own keys.
+ */
+async function settled(page: Page) {
+  const view = page.getByTestId('pages-view');
+  await expect(view).toBeVisible();
+  await page.locator('[data-testid="pages-view"] [data-line]').first().waitFor();
+  await expect(page.locator('.build').getByRole('status', { includeHidden: true })).toHaveText(
+    'The PDF is up to date.',
+    { timeout: 200_000 },
+  );
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+  await expect(view).toHaveAttribute('data-pending', 'false', { timeout: 30_000 });
+  await quiet(page);
+}
+
+/** A second with no long task (at most 20 seconds of waiting for one). */
+const quiet = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const end = performance.now() + 20_000;
+        let last = performance.now();
+        const seen = new PerformanceObserver((list) => {
+          for (const e of list.getEntries()) last = Math.max(last, e.startTime + e.duration);
+        });
+        seen.observe({ type: 'longtask' });
+        const look = () => {
+          const now = performance.now();
+          if (now - last >= 1000 || now > end) {
+            seen.disconnect();
+            done();
+          } else setTimeout(look, 100);
+        };
+        look();
+      }),
+  );
 
 // In order, in one worker, and nothing else at the same time; but each row imports its own paper
 // and depends on no other, so a row over its ceiling does not stop the rows after it from being
@@ -192,14 +255,27 @@ test.describe('the Pages view', () => {
   test.skip(!pagesOn, 'needs the web server started with PAGES=1');
 
   test('key to painted character, typing mid-paper (P17)', async ({ browser }) => {
+    test.setTimeout(360_000);
     const page = await open(browser, 'perf-key');
     const view = page.getByTestId('pages-view');
-    await expect(view).toBeVisible();
-    // Mid-paper: scroll to the middle and put the caret in the paragraph there.
+    await settled(page);
+    // Mid-paper: scroll to the middle; each pass types in a paragraph there of its own.
     await view.evaluate((el) => el.scrollIntoView());
     await page.mouse.wheel(0, 14_000);
-    await page.locator('[data-testid="pages-view"] p').nth(300).click();
-    const r = await typeKeys(page, 200);
+    const passes = [];
+    for (let i = 0; i < PASSES; i++) {
+      const para = page.locator('[data-testid="pages-view"] p').nth(300 + 10 * i);
+      await para.scrollIntoViewIfNeeded();
+      await para.click();
+      await expect(view).toHaveAttribute('data-pending', 'false', { timeout: 30_000 });
+      await quiet(page);
+      passes.push(await typeKeys(page, 200));
+    }
+    const r = {
+      p95Ms: median(passes.map((p) => p.p95Ms)),
+      longTaskMaxMs: median(passes.map((p) => p.longTaskMaxMs)),
+      passes: JSON.stringify(passes),
+    };
     tell('key to painted character', r);
     expect(r.p95Ms).toBeLessThanOrEqual(CEILING.keyMs);
     expect(r.longTaskMaxMs).toBeLessThanOrEqual(CEILING.longTaskMs);
@@ -210,9 +286,9 @@ test.describe('the Pages view', () => {
    * press to the next frame, and (`others`) to the view having no page behind (`data-pending`
    * false). The keys before it are not in the number.
    */
-  async function keyThatAddsALine(page: Page, others: boolean) {
+  async function keyThatAddsALine(page: Page, others: boolean, nth = 20) {
     const view = page.getByTestId('pages-view');
-    const para = page.locator('[data-testid="pages-view"] p').nth(20);
+    const para = page.locator('[data-testid="pages-view"] p').nth(nth);
     await para.click();
     await page.keyboard.press('End');
     await page.waitForFunction(
@@ -251,8 +327,16 @@ test.describe('the Pages view', () => {
   }
 
   test('an edit on page 3 that adds a line: window correct (P17)', async ({ browser }) => {
+    test.setTimeout(360_000);
     const page = await open(browser, 'perf-window');
-    const r = await keyThatAddsALine(page, false);
+    await settled(page);
+    // Each pass in a paragraph of its own, near the first (page 3).
+    const passes = [];
+    for (let i = 0; i < PASSES; i++) {
+      await quiet(page);
+      passes.push(await keyThatAddsALine(page, false, 20 + 2 * i));
+    }
+    const r = { ms: median(passes.map((p) => p.ms)), passes: JSON.stringify(passes) };
     tell('edit on page 3: window', r);
     expect(r.ms).toBeLessThanOrEqual(CEILING.windowMs);
   });
@@ -292,12 +376,25 @@ test.describe('the Pages view', () => {
 
   test('scrolling through 30 pages (P17)', async ({ browser }) => {
     const page = await open(browser, 'perf-scroll');
-    await expect(page.getByTestId('pages-view')).toBeVisible();
-    const frames = await scrollFrames(page);
+    const view = page.getByTestId('pages-view');
+    await settled(page);
+    const passes = [];
+    for (let i = 0; i < PASSES; i++) {
+      // From the top each time.
+      await view.evaluate((el) => el.scrollIntoView());
+      await page.mouse.wheel(0, -100_000);
+      await quiet(page);
+      const frames = await scrollFrames(page);
+      passes.push({
+        frames: frames.length,
+        p95Ms: round(percentile(frames, 0.95)),
+        maxMs: round(Math.max(...frames)),
+      });
+    }
     const r = {
-      frames: frames.length,
-      p95Ms: round(percentile(frames, 0.95)),
-      maxMs: round(Math.max(...frames)),
+      p95Ms: median(passes.map((p) => p.p95Ms)),
+      maxMs: median(passes.map((p) => p.maxMs)),
+      passes: JSON.stringify(passes),
     };
     tell('scrolling', r);
     expect(r.maxMs).toBeLessThanOrEqual(CEILING.frameMs);
