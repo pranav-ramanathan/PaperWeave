@@ -1,0 +1,78 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,amsthm}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\DeclareMathOperator{\tr}{tr}
+
+\title{Stability of the Ensemble Kalman Filter under Model Error}
+\author{Kenji Arakawa}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Setting}\label{sec:setting}
+
+Let the signal $X_t\in\R^d$ evolve according to a linear model with noise of
+covariance $Q$, and let it be observed through $Y_t = H X_t + \eta_t$.\footnote{The
+noise $\eta_t$ is Gaussian and independent of the signal.}
+We write $\E_t$ for the expectation given what is observed up to time $t$.
+
+\begin{definition}\label{def:observable}
+The pair $(A,H)$ is \emph{uniformly observable} if there exist $n\ge 1$ and
+$\alpha>0$ such that $\sum_{k=0}^{n-1} (A^k)^\top H^\top H A^k \succeq \alpha I$.
+\end{definition}
+
+The constants of the filter used in the experiments are listed below.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrr}
+Constant & Value & Unit \\
+\hline
+Ensemble size & 40 & members \\
+Inflation & 1.05 & ratio \\
+\end{tabular}
+\caption{Constants of the filter.}\label{tab:constants}
+\end{table}
+
+\section{Main result}\label{sec:main}
+
+\begin{lemma}\label{lem:energy}
+For every $t\ge 0$ the ensemble spread satisfies
+\[
+  \E\lVert \widehat{X}_{t+1} - X_{t+1}\rVert^2
+    \le \lVert A\rVert^2\,\E\lVert \widehat{X}_t - X_t\rVert^2 + \tr(Q).
+\]
+\end{lemma}
+
+\begin{proof}
+Expand the square and use the tower property. The cross term vanishes
+because the noise is independent of the past.
+\end{proof}
+
+\begin{theorem}[Uniform bound]\label{thm:main}
+Suppose $(A,H)$ is uniformly observable in the sense of
+Definition~\ref{def:observable}. Then the error is bounded uniformly in time.
+\end{theorem}
+
+\begin{corollary}\label{cor:var}
+Under the hypotheses of Theorem~\ref{thm:main}, the spread is bounded.
+\end{corollary}
+
+\begin{remark}
+The constant depends on the observation noise but not on the ensemble size.
+\end{remark}
+
+Closing words come after the theorems.
+
+\end{document}

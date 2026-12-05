@@ -2,9 +2,14 @@
 // algorithms, unknown environments) show their rectangle of the latest build and open into their
 // source under it. Without a paper to ask there are no pictures: the blocks show their source.
 // Before each layout the build's rectangles are matched to the blocks about to be laid out.
+//
+// G1-F8: what M1 does not draw takes its PDF room. A picture is set where the build put it; a
+// theorem is one picture of the whole environment (regions.ts); a footnote's text is its picture
+// at the foot of its page, whose room the text keeps out of (`footRoom`).
 import type { PagesFeature } from '../feature';
 import type { HardFeed } from '../hardfeed';
 import { createHard } from '../nodes/hardview';
+import { theoremsOf } from '../regions';
 
 declare module '../view' {
   interface PagesOptions {
@@ -33,11 +38,19 @@ export const hard: PagesFeature = {
       x0: f.x,
       rows: env.sourceRows,
       resize: () => env.relayout('rebreak'),
+      theorems: theoremsOf(source.prose),
+      frame: f,
     });
     return {
       plugins: [h.plugin],
       nodeViews: h.nodeViews,
-      layout: { begin: h.begin, blockHeight: { raw_block: h.height } },
+      layout: {
+        begin: h.begin,
+        blockHeight: { raw_block: h.height },
+        role: h.role,
+        footRoom: h.footRoom,
+      },
+      applied: h.applied,
       unlike: h.unlike,
       caughtUp: h.caughtUp,
       destroy: h.destroy,

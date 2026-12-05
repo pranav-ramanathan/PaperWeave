@@ -18,6 +18,11 @@ export type PdfPageLike = {
     cancel?(): void;
   };
   cleanup?(): void;
+  /** The page's box in PDF points ([x0, y0, x1, y1]) and its text, for a crop's name (G1-F8). */
+  view?: number[];
+  getTextContent?(): Promise<{
+    items: ({ str: string; transform: number[] } | { type: string })[];
+  }>;
 };
 export type PdfDocLike = {
   numPages: number;

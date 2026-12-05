@@ -47,6 +47,17 @@ function declared(src: string, into: Set<string>) {
 }
 
 /**
+ * Every theorem name declared anywhere in `texts` (by path), with no root to start from: what the
+ * build of these files may print as a theorem (blockrects.ts). Sorted, at most MAX_PROSE_ENVS.
+ */
+export function declaredTheorems(texts: Record<string, string>): string[] {
+  const names = new Set<string>();
+  for (const [path, text] of Object.entries(texts))
+    if (/\.(?:tex|sty|cls)$/i.test(path)) declared(text, names);
+  return [...names].sort().slice(0, MAX_PROSE_ENVS);
+}
+
+/**
  * The environment names the paper declares as theorems: in the root file before
  * `\begin{document}`, in the files that preamble reads, and in the project's own `.sty` and
  * `.cls` files that the preamble loads. `texts` maps every project path to its text.

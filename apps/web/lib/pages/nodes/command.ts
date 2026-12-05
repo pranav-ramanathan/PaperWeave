@@ -43,13 +43,16 @@ export type Shown = {
   says: string;
   /** The build set it in a fixed-pitch face: it is drawn in the galley's monospaced one. */
   mono?: boolean;
+  /** It is raised and small, as a footnote's mark (G1-F8). */
+  sup?: boolean;
 };
 
 /** One kind of atom: its node type and what it shows for its command. */
 export type Kind = {
   type: 'cite' | 'ref' | 'raw_inline';
-  noun: 'citation' | 'reference' | 'command';
-  shown(src: string): Shown;
+  noun: 'citation' | 'reference' | 'command' | 'footnote';
+  /** What it shows for its command (`node`: the atom, where its place in the text matters). */
+  shown(src: string, node?: PMNode): Shown;
   /**
    * Which nodes of the type this kind draws (the type is shared with whoever draws the others);
    * absent: all of them, and the kind owns the type.
@@ -119,6 +122,7 @@ const CSS = `
 .pw-c{position:relative;white-space:nowrap;word-spacing:0!important;letter-spacing:0;text-indent:0}
 .pw-c-key,.pw-c-unknown{color:${MUTED}}
 .pg-galley .pw-c.pw-c-mono{font-family:var(--pw-font-mono),monospace;font-style:normal}
+.pw-c.pw-c-sup{font-size:.7em;position:relative;top:-.45em}
 .pw-c-quiet{display:inline-block;width:0;overflow:visible}
 .pw-c-quiet::before{content:'\\00b7';color:${MUTED};position:absolute;left:0}
 .pw-c.pw-open{display:inline-block;vertical-align:top;height:var(--pg-line)}
@@ -191,7 +195,9 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   probe.style.width = `${env.colW}px`;
   env.root.append(probe);
 
-  const byType = new Map(kinds.map((k) => [k.type, k]));
+  /** The kinds of each type: one that owns it, or several that each draw some of its nodes. */
+  const byType = new Map<string, Kind[]>();
+  for (const k of kinds) byType.set(k.type, [...(byType.get(k.type) ?? []), k]);
   const live = new Set<AtomView>();
   const byDom = new WeakMap<Node, AtomView>();
   /** The command that is open (one at a time: opening another leaves the first). */
@@ -201,17 +207,17 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const sizes = new Map<string, number>();
   let sizesFor = -1;
   /** The width of `text` as drawn, in the faces of the marks it is under. */
-  const measure = (text: string, marks: readonly string[], mono = false) => {
+  const measure = (text: string, marks: readonly string[], mono = false, sup = false) => {
     const v = env.version();
     if (v !== sizesFor) {
       sizes.clear();
       sizesFor = v;
     }
-    const k = `${marks.join(',')}${mono ? ',mono' : ''}|${text}`;
+    const k = `${marks.join(',')}${mono ? ',mono' : ''}${sup ? ',sup' : ''}|${text}`;
     let n = sizes.get(k);
     if (n === undefined) {
       const holder = document.createElement('span');
-      holder.className = 'pw-c';
+      holder.className = sup ? 'pw-c pw-c-sup' : 'pw-c';
       holder.textContent = text;
       let top: HTMLElement = holder;
       if (mono) {
@@ -239,18 +245,17 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     Math.min(env.colW, Math.max(FIELD_MIN, Math.ceil(env.source(draft || ' ')) + 2 * PAD + 2));
   /** The kind that draws this node, if one does. */
   const kindOf = (node: PMNode) => {
-    const k = byType.get(node.type.name as Kind['type']);
-    return k && (!k.draws || k.draws(node)) ? k : undefined;
+    return byType.get(node.type.name)?.find((k) => !k.draws || k.draws(node));
   };
   const width = (node: PMNode) => {
     const kind = kindOf(node);
     if (!kind) return undefined;
     if (current && current.node === node && current.open)
       return fieldWidth(current.open.mini.value());
-    const shown = kind.shown(node.attrs.src);
+    const shown = kind.shown(node.attrs.src, node);
     // The LaTeX of a command, as the page draws LaTeX: in the width the layout has always had.
     if (shown.how === 'source') return env.source(shown.text);
-    return shown.how === 'quiet' ? 0 : measure(shown.text, marksOf(node), shown.mono);
+    return shown.how === 'quiet' ? 0 : measure(shown.text, marksOf(node), shown.mono, shown.sup);
   };
 
   // ---- the node view -------------------------------------------------------------------------
@@ -267,7 +272,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       this.view = view;
       this.getPos = getPos;
       this.node = node;
-      this.kind = byType.get(node.type.name as Kind['type'])!;
+      this.kind = kindOf(node)!;
       this.dom = document.createElement('span');
       byDom.set(this.dom, this);
       live.add(this);
@@ -277,13 +282,13 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     /** The atom drawn: what the build printed, or its key. */
     show() {
       const src: string = this.node.attrs.src;
-      const shown = this.kind.shown(src);
+      const shown = this.kind.shown(src, this.node);
       const dom = this.dom;
       // Its LaTeX stands in as every raw atom has been drawn: by the galley's atom style.
       dom.className =
         shown.how === 'source'
           ? `pw-atom pw-${this.kind.type} pw-c pw-c-source`
-          : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}`;
+          : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}${shown.sup ? ' pw-c-sup' : ''}`;
       dom.textContent = shown.text;
       dom.title = src;
       if (shown.how === 'source') {
@@ -572,21 +577,22 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   });
 
   const owned = kinds.filter((k) => !k.draws);
-  const shared = kinds.filter((k) => k.draws);
+  // One shared node view and width for each type, whichever of its kinds draws the node.
+  const shared = [...new Set(kinds.filter((k) => k.draws).map((k) => k.type))];
   return {
     nodeViews: Object.fromEntries(
       owned.map((k) => [k.type, (node, view, getPos) => new AtomView(node, view, getPos)]),
     ),
     sharedNodeViews: Object.fromEntries(
-      shared.map((k) => [
-        k.type,
+      shared.map((type) => [
+        type,
         (node: PMNode, view: EditorView, getPos: () => number | undefined) =>
-          k.draws!(node) ? new AtomView(node, view, getPos) : undefined,
+          kindOf(node) ? new AtomView(node, view, getPos) : undefined,
       ]),
     ),
     plugin,
     widths: Object.fromEntries(owned.map((k) => [k.type, (node: PMNode) => width(node) ?? 0])),
-    sharedWidths: Object.fromEntries(shared.map((k) => [k.type, width])),
+    sharedWidths: Object.fromEntries(shared.map((type) => [type, width])),
     redraw() {
       for (const a of live) if (!a.open) a.show();
     },

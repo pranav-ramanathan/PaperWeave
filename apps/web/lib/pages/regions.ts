@@ -1,0 +1,79 @@
+// Pages: what the page does not draw yet that is more than one block of the document (G1-F8).
+//
+// A theorem (`lemma`, `proof`, a paper's own `\newtheorem`) is prose to the parser: its `\begin`
+// line is a raw block, its body is paragraphs and displays, its `\end` line is another raw block.
+// TeX prints it as one block with a look of its own (a head and a number, an end mark) that the
+// page does not draw until P32. Until then the page shows the whole environment as the build
+// printed it, a picture cut from the PDF, as it shows a TikZ figure: the `\begin` block stands for
+// the theorem (it is drawn as the picture, and opens into the theorem's LaTeX), and the blocks of
+// its body and its `\end` are covered by the picture (no room, not shown).
+//
+// The build finds the same span (packages/latex/src/blockrects.ts): from the start of the
+// `\begin` to the end of the `\end`, outermost theorems only.
+//
+// And footnotes: a `\footnote{...}` is an inline atom of its paragraph, printed as a mark there
+// and as its text at the foot of the page (`isFootnote`, `footMark`).
+import { THEOREM_LIKE } from '@paperweave/latex';
+import type { Node as PMNode } from '@tiptap/pm/model';
+
+/** A theorem at the document's top level: its `\begin` block's index and its `\end` block's. */
+export type Region = { env: string; first: number; last: number };
+
+/** The theorem names of a paper: the usual ones and its own (`PagesSource.prose`). */
+export const theoremsOf = (prose: readonly string[] = []): ReadonlySet<string> =>
+  new Set([...THEOREM_LIKE, ...prose]);
+
+const BEGIN = /^\s*\\begin\s*\{([^{}]+)\}/;
+
+/**
+ * The theorem a top-level raw block opens, as its `\begin` line alone (the parser reads through
+ * it), or null. A theorem the parser keeps whole (one raw block to its `\end`) is not opened here:
+ * it is a hard block like any other.
+ */
+export function opens(node: PMNode, theorems: ReadonlySet<string>): string | null {
+  if (node.type.name !== 'raw_block') return null;
+  const src = String(node.attrs.src ?? '');
+  const name = BEGIN.exec(src)?.[1];
+  if (!name || !theorems.has(name)) return null;
+  return src.trimEnd().endsWith(`\\end{${name}}`) ? null : name;
+}
+
+/** Whether a top-level block is the `\end` line of a theorem `name`. */
+const closes = (node: PMNode, name: string) =>
+  node.type.name === 'raw_block' && String(node.attrs.src ?? '').trim() === `\\end{${name}}`;
+
+/**
+ * The theorems of a document, outermost only (one inside another is part of its picture), in
+ * order. One that is not closed is none: its blocks are drawn as they are.
+ */
+export function regionsOf(doc: PMNode, theorems: ReadonlySet<string>): Region[] {
+  const out: Region[] = [];
+  for (let i = 0; i < doc.childCount; i++) {
+    const env = opens(doc.child(i), theorems);
+    if (!env) continue;
+    let depth = 0;
+    for (let j = i; j < doc.childCount; j++) {
+      const n = doc.child(j);
+      if (opens(n, theorems) === env) depth++;
+      else if (closes(n, env) && --depth === 0) {
+        out.push({ env, first: i, last: j });
+        i = j;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/** Whether an inline atom is a footnote (`\footnote{...}`, `\footnote[3]{...}`). */
+export const isFootnote = (node: PMNode) =>
+  node.type.name === 'raw_inline' && /^\\footnote(?![a-zA-Z])/.test(String(node.attrs.src ?? ''));
+
+/**
+ * The mark a footnote's text starts with, as the PDF has it there ("1", "*", "a"), or null where
+ * it does not start with one.
+ */
+export function footMark(text: string): string | null {
+  const m = /^\s*([0-9]{1,3}|[a-z]|[*†‡§¶‖]{1,3})(?=\s|[A-Z(])/u.exec(text);
+  return m ? m[1]! : null;
+}
