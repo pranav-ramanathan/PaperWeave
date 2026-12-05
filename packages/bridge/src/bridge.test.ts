@@ -4097,13 +4097,14 @@ describe('typed text made LaTeX (replaceTyped, G1-F10)', () => {
     }
   });
 
-  test('a command goes in guarded as typed text is, and is guarded as typed text is', () => {
+  test('a command goes in guarded as typed text is', () => {
     const { r, start, end } = typeIn('See.\n', ' \\method');
     const from = start + 'See. '.length;
     expect(r.bridge.replaceTyped(r.state, from, end, '\\method{}')).toBe(true);
     expect(r.src).toBe('See. \\method{}\n');
     r.check();
   });
+});
 
 test('a span of blocks (a theorem: its \\begin, its body, its \\end) is replaced as one command', () => {
   const src = [
