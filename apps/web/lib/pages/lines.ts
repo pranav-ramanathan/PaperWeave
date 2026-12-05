@@ -217,8 +217,14 @@ export function breakText(
   measure: Measure,
   opts: BreakOptions = {},
 ): Broken {
-  if (opts.policy === 'tex' && /[^ \u00a0]/.test(para.text))
-    return texLines(para, set, measure, opts.frozen ?? []);
+  if (opts.policy === 'tex' && /[^ \u00a0]/.test(para.text)) {
+    const tex = texLines(para, set, measure, opts.frozen ?? []);
+    if (!tooWide(para, tex.lines, set)) return tex;
+    // A line TeX's model lets be wider than the page draws it (its last pass keeps overfull
+    // lines): after the lines kept frozen, first fit's, which fit.
+    const kept = tex.lines.slice(0, tex.frozen);
+    return { frozen: kept.length, lines: firstFit(para, set, measure, kept) };
+  }
   // First fit never breaks inside a word or at a tie: a kept line must end after spaces.
   const kept: Line[] = [];
   let from = 0;
@@ -503,8 +509,10 @@ function texLines(para: Para, set: Setting, measure: Measure, frozen: readonly K
   }
   const breaks = ends.length ? breaksAtOffsets(items, ends) : [];
   const result = breakParagraph(items, set.width * PT, { policy: 'tex', frozen: breaks });
-  // TeX's shrink is a third of a space; a line overfull beyond that stands out, as TeX's does.
-  const least = -measure(' ', body) / 2;
+  // TeX's shrink is a third of a space; the page may give up to `SHRINK` of its own, where the
+  // face drawn is wider than TeX's model of it (G1-F18): with half, a line TeX's model let end
+  // after a command drawn at the PDF's width was drawn wider than its column and wrapped.
+  const least = -SHRINK * measure(' ', body);
   const lines: Line[] = [];
   let from = 0;
   result.lines.forEach((l, li) => {
@@ -534,6 +542,31 @@ function texLines(para: Para, set: Setting, measure: Measure, frozen: readonly K
   });
   return { lines, frozen: result.frozen };
 }
+
+/**
+ * Whether any of a block's lines is wider than its room even shrunk by all it may be (`SHRINK`):
+ * the page draws the text wider than TeX's lines or TeX's model of them have it (a stand-in face,
+ * a command drawn wider than it printed). Such lines are never drawn (G1-F18): they ran past the
+ * column, or wrapped inside a box made for their number and hid the rest of the paragraph. A
+ * block pinned on such lines is set on the page's own (settle.ts), and TeX's breaker gives way to
+ * first fit (`breakText`). A hundredth of a pixel is rounding, not room.
+ */
+export function tooWide(para: Para, lines: readonly Line[], set: Setting): boolean {
+  return lines.some((l, i) => {
+    let gaps = 0;
+    for (let c = l.from; c < l.to - l.trail; c++) if (isGap(para.text[c])) gaps++;
+    const avail = set.width - (i === 0 ? set.indent : 0);
+    return l.natural + l.space * gaps > avail + 0.01;
+  });
+}
+
+/**
+ * How much of its spaces a line may give up where the page draws it wider than TeX's model of it.
+ * TeX gives up at most a third (Computer Modern's shrink); the page draws some things wider than
+ * the PDF has them (an inline formula, about a tenth), and three quarters keeps such lines inside
+ * their column. A line that needs more is drawn in a face wider than TeX's (settle.ts `tooWide`).
+ */
+export const SHRINK = 3 / 4;
 
 /** A line, its word spaces counted and its stretch worked out (never below `least`). */
 function finish(

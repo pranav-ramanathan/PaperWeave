@@ -36,7 +36,9 @@ import {
   type Measure,
   type Para,
   type Setting,
+  SHRINK,
   slackOf,
+  tooWide,
   widthOf,
 } from './lines';
 
@@ -61,15 +63,6 @@ export function onBuilds(tell: (h: Heard | null) => void): () => void {
 
 const isGap = (c: string | undefined) => c === ' ' || c === ' ';
 
-/**
- * How much of its spaces a pinned line may give up. TeX gives up at most a third (Computer
- * Modern's shrink); the page sets some lines wider than TeX's (an inline formula is drawn about
- * a tenth larger than the PDF's), and three quarters leaves those whole: with half, a line of
- * article-basic with two formulas ran past its column. A line set in a face wider than TeX's (a
- * stand-in) needs more, and is `tooWide`.
- */
-const SHRINK = 3 / 4;
-
 /** The text font most of a block is in: its space is the one a line may shrink by. */
 function bodyFont(para: Para): FontKey | null {
   const count = new Map<FontKey, number>();
@@ -90,7 +83,7 @@ const fontAt = (para: Para, at: number) =>
 /**
  * A text block's lines on TeX's line ends (`ends`: where each line but the last ends, in the
  * block's content), each drawn with one word spacing that makes it fill the column as TeX's
- * does: stretched, or shrunk by at most `SHRINK` of a space where the page sets it wider than
+ * does: stretched, or shrunk by at most `SHRINK` (lines.ts) of a space where the page sets it wider than
  * TeX's did (`tooWide` says where that is not enough). Null if the ends are not ends this text can have (a line that would start with a
  * space or be empty, a hyphen after a space): the block is then not pinned.
  */
@@ -130,21 +123,7 @@ export function pinnedLines(
   return lines;
 }
 
-/**
- * Whether any of a block's pinned lines (`pinnedLines`) is wider than its room even shrunk by all
- * it may be: the face the page draws in sets the text wider than TeX's did (a stand-in, a command
- * drawn wider than it printed). Such a block is not pinned (G1-F18): drawn on TeX's line ends,
- * its lines ran past the column, or wrapped inside a box made for TeX's number of lines and hid
- * the rest of the paragraph. A hundredth of a pixel is rounding, not room.
- */
-export function tooWide(para: Para, lines: readonly Line[], set: Setting): boolean {
-  return lines.some((l, i) => {
-    let gaps = 0;
-    for (let c = l.from; c < l.to - l.trail; c++) if (isGap(para.text[c])) gaps++;
-    const avail = set.width - (i === 0 ? set.indent : 0);
-    return l.natural + l.space * gaps > avail + 0.01;
-  });
-}
+export { tooWide };
 
 /** Whether two sets of lines end in the same places (what a reader would see change). */
 export const sameEnds = (a: readonly Line[] | undefined, b: readonly Line[]) =>
