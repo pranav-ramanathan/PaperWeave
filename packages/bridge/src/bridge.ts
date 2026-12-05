@@ -19,6 +19,7 @@ import { type EditorState, Selection, TextSelection, type Transaction } from '@t
 import * as Y from 'yjs';
 import { formulaText, needs, pasteable } from './clipboard.ts';
 import { locate, model, type Model, projector, toSrc } from './project.ts';
+import { textOf } from './text.ts';
 import {
   type Across,
   diff,
@@ -53,7 +54,18 @@ export type Command = {
 export type CommandResult = 'applied' | 'duplicate' | 'conflict';
 
 export class Bridge {
-  model: Model;
+  /**
+   * The parse of the shared text and what the visual document is drawn from. Read through this,
+   * it is of the text as it is now: a bridge at rest (`rest`) catches up first.
+   */
+  get model(): Model {
+    this.flush();
+    return this.current;
+  }
+  set model(next: Model) {
+    this.current = next;
+  }
+  private current!: Model;
   /** What the visual editor last showed where a frozen block now is, by frozen-block order. */
   lastGood = new Map<number, string>();
   /** Called when an edit is refused because the visual editor cannot express it. */
@@ -63,11 +75,33 @@ export class Bridge {
   private seen = new Set<string>();
   /** Set while a change that leaves a list is drawn: the caret goes to the phantom paragraph. */
   private leaving = false;
+  /** How long the shared text was when this bridge last heard of it. */
+  private length = 0;
+  /**
+   * Changes heard at rest and not drawn yet: how far from each end they left the text as the
+   * model has it (null: not known, the texts are compared whole).
+   */
+  private behind: { known: Unchanged | null } | null = null;
+  private later: ((run: () => void) => void) | null = null;
   /** The shared text changed (here or anyone's): what its event says of where narrows the reparse. */
-  private observer = (event: Y.YTextEvent) =>
-    this.sync(
-      unchangedOf(event.delta, this.model.parsed.src.length, this.ytext.length) ?? undefined,
-    );
+  private observer = (event: Y.YTextEvent) => {
+    const known = unchangedOf(event.delta, this.length, this.ytext.length);
+    this.length = this.ytext.length;
+    if (!this.later) return this.sync(known ?? undefined);
+    // At rest: the change is only noted. Two changes leave alone what both left alone.
+    const had = this.behind;
+    this.behind = {
+      known: !had
+        ? known
+        : had.known && known
+          ? {
+              same: Math.min(had.known.same, known.same),
+              tail: Math.min(had.known.tail, known.tail),
+            }
+          : null,
+    };
+    if (!had) this.later(() => this.flush());
+  };
   private project: (m: Model) => PMNode;
   readonly ytext: Y.Text;
 
@@ -88,7 +122,28 @@ export class Bridge {
         ? sourceOnly(src)
         : parse(src, opts.transparent ?? DEFAULT_TRANSPARENT, { ligatures: opts.ligatures }),
     );
+    this.length = ytext.length;
     ytext.observe(this.observer);
+  }
+
+  /**
+   * Let the visual document rest: its editor is not on the screen (the hidden visual editor while
+   * Pages shows), so a change to the shared text is not drawn in it in the task of the key that
+   * made it, but when `later` runs what it is given (after the frame, say), all the changes since
+   * in one go. Anything that reads the model before that catches up first (`model`, `flush`).
+   * `null`: back to following every change as it comes, caught up now.
+   */
+  rest(later: ((run: () => void) => void) | null) {
+    this.later = later;
+    if (!later) this.flush();
+  }
+
+  /** Draw what was heard at rest. Nothing to do for a bridge that is up to date. */
+  flush() {
+    const due = this.behind;
+    if (!due) return;
+    this.behind = null;
+    this.sync(due.known ?? undefined);
   }
 
   doc() {
@@ -99,6 +154,9 @@ export class Bridge {
   }
   destroy() {
     this.ytext.unobserve(this.observer);
+    // Nothing more is drawn, not even what was heard at rest.
+    this.behind = null;
+    this.later = null;
   }
 
   /** Decide whether a visual transaction may go ahead. Wire to filterTransaction. */
@@ -194,9 +252,14 @@ export class Bridge {
    * how far from each end the text is the same as the model's (its change event says).
    */
   sync(known?: Unchanged) {
-    const m = this.model;
+    // Whatever was noted at rest is in the text read here.
+    if (this.behind) {
+      known = undefined;
+      this.behind = null;
+    }
+    const m = this.current;
     const old = m.parsed.src;
-    const src = this.ytext.toString();
+    const src = textOf(this.ytext);
     const parsed = this.whole ? sourceOnly(src) : reparse(m.parsed, src, known);
     let phantom = m.phantom;
     if (phantom && src !== old) {
@@ -298,7 +361,7 @@ export class Bridge {
    */
   sourceOf(state: EditorState): string | null {
     const span = this.sourceSpan(state);
-    return span && this.ytext.toString().slice(span.a, span.b);
+    return span && textOf(this.ytext).slice(span.a, span.b);
   }
 
   /** Where `sourceOf` reads: the stretch of the file's text the selection stands for. */
@@ -307,7 +370,7 @@ export class Bridge {
     if (from === to) return null;
     const x = locate(this.model, state.doc, from);
     const y = locate(this.model, state.doc, to);
-    const src = this.ytext.toString();
+    const src = textOf(this.ytext);
     if (!x || !y || x.block < 0 || y.block < x.block || src !== this.model.parsed.src) return null;
     let a = toSrc(this.model, state.doc, from, 1);
     let b = toSrc(this.model, state.doc, to, -1);
@@ -417,7 +480,7 @@ export class Bridge {
         key: crypto.randomUUID(),
         from: Y.createRelativePositionFromTypeIndex(this.ytext, span.a, -1),
         to: Y.createRelativePositionFromTypeIndex(this.ytext, span.b),
-        expected: this.ytext.toString().slice(span.a, span.b),
+        expected: textOf(this.ytext).slice(span.a, span.b),
         replacement,
       };
     const i = at ?? toSrc(this.model, state.doc, state.selection.to, -1);
@@ -450,7 +513,7 @@ export class Bridge {
       else plain = false;
     });
     const spot = locate(this.model, state.doc, from);
-    const src = this.ytext.toString();
+    const src = textOf(this.ytext);
     if (!plain || !spot || spot.block < 0 || src !== this.model.parsed.src) return null;
     const a = toSrc(this.model, state.doc, from, 1);
     const b = toSrc(this.model, state.doc, to, -1);
@@ -534,7 +597,7 @@ export class Bridge {
   fillCommand(c: Command, latex: string): Command {
     const span = this.rangeOf(c);
     if (!span || !latex) return { ...c, replacement: latex };
-    const src = this.ytext.toString();
+    const src = textOf(this.ytext);
     const lead = guard(src.slice(0, span.from), latex);
     const trail = guard(src.slice(0, span.from) + lead + latex, src[span.to] ?? '');
     return { ...c, replacement: lead + latex + trail };
@@ -592,7 +655,7 @@ export class Bridge {
     const bare = latex.replace(/^\n+|\n+$/g, '');
     if (!span) return bare;
     // What is replaced is gone: the blank lines are counted round the place it leaves.
-    const src = this.ytext.toString();
+    const src = textOf(this.ytext);
     const [before, after] = this.padding(src.slice(0, span.from) + src.slice(span.to), span.from);
     return '\n'.repeat(before) + bare + '\n'.repeat(after);
   }
@@ -609,7 +672,7 @@ export class Bridge {
    */
   pasteSource(state: EditorState, latex: string): number | null {
     if (!pasteable(latex) || HALF.test(latex) || !this.accepts(state, latex)) return null;
-    const src = this.ytext.toString();
+    const src = textOf(this.ytext);
     if (src !== this.model.parsed.src) return null;
     let a: number;
     let b: number;
@@ -706,7 +769,7 @@ export class Bridge {
       from = block.start + within;
     }
     // The model must agree with the text about where the atom is, or nothing is built.
-    if (this.ytext.toString().slice(from, from + src.length) !== src) return null;
+    if (textOf(this.ytext).slice(from, from + src.length) !== src) return null;
     const [start, end] = part ? [part.at, part.end] : [0, src.length];
     if (start < 0 || end < start || end > src.length) return null;
     // An empty part is an insertion: its `from` holds the character before, as insertCommand's does.
@@ -745,7 +808,7 @@ export class Bridge {
    */
   spanCommand(first: number, last: number, replacement: string): Command | null {
     const span = this.spanOf(first, last);
-    if (!span || this.ytext.toString() !== this.model.parsed.src) return null;
+    if (!span || textOf(this.ytext) !== this.model.parsed.src) return null;
     const rel = (i: number) => Y.createRelativePositionFromTypeIndex(this.ytext, i);
     return {
       key: crypto.randomUUID(),
@@ -770,7 +833,7 @@ export class Bridge {
     if (
       from == null ||
       to == null ||
-      src !== this.ytext.toString() ||
+      src !== textOf(this.ytext) ||
       src.slice(from, to) !== c.expected
     )
       return 'conflict';
@@ -801,7 +864,7 @@ export class Bridge {
    */
   formulaCommand(c: Command, latex: string): Command | 'conflict' | 'spills' {
     const span = this.rangeOf(c);
-    const src = this.ytext.toString();
+    const src = textOf(this.ytext);
     if (!span || src !== this.model.parsed.src) return 'conflict';
     const at = span.from;
     const body = latex.trim();
@@ -846,7 +909,7 @@ export class Bridge {
    */
   footnoteCommand(c: Command, text: string): Command | 'conflict' | 'spills' | 'heading' {
     const at = Y.createAbsolutePositionFromRelativePosition(c.to, this.ytext.doc!)?.index;
-    const src = this.ytext.toString();
+    const src = textOf(this.ytext);
     if (at == null || src !== this.model.parsed.src) return 'conflict';
     const latex = `\\footnote{${text}}`;
     // One group of running text: a list, a heading or a display in a footnote is for the source.
@@ -897,10 +960,10 @@ export class Bridge {
     const doc = this.ytext.doc!;
     const from = Y.createAbsolutePositionFromRelativePosition(c.from, doc)?.index;
     const to = Y.createAbsolutePositionFromRelativePosition(c.to, doc)?.index;
-    if (from == null || to == null || this.ytext.toString().slice(from, to) !== c.expected)
+    if (from == null || to == null || textOf(this.ytext).slice(from, to) !== c.expected)
       return 'conflict';
     // Never cut an emoji in two: the shared text would turn the half into U+FFFD for others.
-    const now = this.ytext.toString();
+    const now = textOf(this.ytext);
     if (inPair(now, from) || inPair(now, to) || HALF.test(c.replacement)) return 'conflict';
     // shortcut: a local copy of placeLost (packages/server/src/commands.ts), which this package
     // cannot import without a circular dependency. Same rule: an insertion is refused if the
@@ -916,7 +979,7 @@ export class Bridge {
     if (
       c.contained &&
       !containedNear(
-        this.ytext.toString(),
+        textOf(this.ytext),
         from,
         to - from,
         c.replacement,

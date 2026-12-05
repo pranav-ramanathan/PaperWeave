@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { numberAt, provisional, scan, styled, type Files } from './numbers';
+import { moved, numberAt, provisional, scan, styled, type Files, unmoved } from './numbers';
 
 // The fixtures are small papers (an IEEE conference paper over three files, an article, amsart
 // with theorems, a book with chapters, an appendix, subequations and subfigures, and an article
@@ -903,5 +903,149 @@ describe('styled', () => {
     expect(styled(2, 'Alpha')).toBe('B');
     expect(styled(0, 'Alpha')).toBe('');
     expect(styled(0, 'arabic')).toBe('0');
+  });
+});
+
+describe('an edit that changes nothing that counts is not counted again (G1-F23)', () => {
+  // A small generator, the same every run.
+  const rng = (seed: number) => {
+    let s = seed >>> 0;
+    const int = (n: number) => {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return Math.floor((s / 2 ** 32) * n);
+    };
+    return { int, pick: <T>(xs: readonly T[]) => xs[int(xs.length)]! };
+  };
+  const PAPER = [
+    '\\documentclass{article}',
+    '\\usepackage{amsmath}',
+    '\\newtheorem{thm}{Theorem}[section]',
+    '\\newtheorem{lem}[thm]{Lemma}',
+    '\\numberwithin{equation}{section}',
+    '\\begin{document}',
+    '\\begin{abstract}',
+    'An abstract of plain words, and more of them.',
+    '\\end{abstract}',
+    '\\section{Introduction}\\label{sec:intro}',
+    'Words of the first paragraph, see \\ref{eq:a} and \\cite{k}. % a note \\label{no}',
+    '',
+    '\\begin{equation}',
+    '  a = b \\label{eq:a}',
+    '\\end{equation}',
+    'More words \\emph{here} and there.',
+    '\\begin{align}',
+    '  x &= y \\label{eq:x} \\\\',
+    '  z &= w \\nonumber \\\\',
+    '  u &= v \\tag{T}',
+    '\\end{align}',
+    '\\subsection*{Aside}',
+    '\\begin{thm}\\label{thm:one}',
+    'A statement in words.',
+    '\\end{thm}',
+    '\\begin{verbatim}',
+    '\\section{Not one} \\label{verb}',
+    '\\end{verbatim}',
+    '\\section{Method}',
+    '\\begin{figure}\\caption{A caption of words}\\label{fig:a}\\end{figure}',
+    '\\begin{align}',
+    '  p &= q \\\\',
+    '',
+    '\\end{align}',
+    '\\setcounter{section}{7}',
+    '\\appendix',
+    '\\section{Proofs}\\label{app}',
+    'Last words.',
+    '\\end{document}',
+    '',
+  ].join('\n');
+  const PLAIN = ['a', 'q', ' ', 'word ', '\n', '\n\n', '*', '@', '1', '-', 'x y', '.', '&', '='];
+  const ANY = [
+    ...PLAIN,
+    '\\',
+    '{',
+    '}',
+    '%',
+    '[',
+    ']',
+    '\\\\',
+    '\\label{new}',
+    '\\section{New}',
+    '\\end{align}',
+    '\\begin{equation}',
+    '\\nonumber',
+    '\\tag{9}',
+    '$',
+  ];
+  const count = (text: string) => provisional({ 'main.tex': text }, 'main.tex');
+
+  it('says so only where a count of the new text gives the same numbers at the moved places', () => {
+    let kept = 0;
+    let counted = 0;
+    for (let seed = 0; seed < 400; seed++) {
+      const r = rng(seed);
+      let text = PAPER;
+      let numbered = count(text);
+      for (let step = 0; step < 40; step++) {
+        const at = r.int(text.length + 1);
+        const del = Math.min(text.length - at, r.int(3) ? 0 : 1 + r.int(4));
+        const ins = r.int(5) === 0 ? '' : r.int(6) ? r.pick(PLAIN) : r.pick(ANY);
+        const next = text.slice(0, at) + ins + text.slice(at + del);
+        // Told at most what is so about where the edit is, or nothing.
+        const known = r.int(4)
+          ? {
+              same: Math.max(0, at - r.int(3)),
+              tail: Math.max(0, text.length - at - del - r.int(3)),
+            }
+          : undefined;
+        const edit = unmoved(numbered, text, next, known);
+        const truth = count(next);
+        if (edit) {
+          kept++;
+          expect(
+            moved(numbered, edit),
+            `seed ${seed} step ${step}: ${JSON.stringify(next)}`,
+          ).toEqual(truth);
+          // Carried on, not counted: the next edit is judged from what was carried.
+          numbered = moved(numbered, edit);
+        } else {
+          counted++;
+          numbered = truth;
+        }
+        text = next;
+      }
+    }
+    // Both happen often: the test is of something.
+    expect(kept).toBeGreaterThan(2000);
+    expect(counted).toBeGreaterThan(2000);
+  });
+
+  it('a word typed in a paragraph, anywhere in a long paper, is never counted again', () => {
+    const paras = Array.from(
+      { length: 600 },
+      (_, i) => `Paragraph ${i} has words, a reference \\ref{sec:${i}} and \\emph{more} words.\n`,
+    );
+    const long =
+      '\\documentclass{article}\n\\begin{document}\n\\begin{abstract}\nThe abstract of the paper.\n\\end{abstract}\n' +
+      paras.map((p, i) => (i % 5 ? p : `\\section{Part ${i}}\\label{sec:${i}}\n${p}`)).join('\n') +
+      '\\end{document}\n';
+    let numbered = count(long);
+    let text = long;
+    for (const marker of [
+      'abstract of',
+      'Paragraph 3 has',
+      'Paragraph 300 has',
+      'Paragraph 599 has',
+    ]) {
+      let at = text.indexOf(marker) + 4;
+      for (const key of 'quickly ') {
+        const next = text.slice(0, at) + key + text.slice(at);
+        const edit = unmoved(numbered, text, next, { same: at - 1, tail: text.length - at - 1 });
+        expect(edit, marker).not.toBeNull();
+        numbered = moved(numbered, edit!);
+        text = next;
+        at++;
+      }
+    }
+    expect(numbered).toEqual(count(text));
   });
 });

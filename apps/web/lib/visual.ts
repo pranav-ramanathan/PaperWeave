@@ -251,6 +251,12 @@ export function createVisual(opts: {
   label: string;
   /** A file of definitions: shown, but edited in the source editor only. */
   sourceOnly: boolean;
+  /**
+   * Pages shows in this view's place (`PAGES`), so the view is never on the screen: it is kept
+   * for the tools that act through it. It then follows the text a moment after each change, not
+   * in the task of the key that made it, and catches up before anything is asked of it.
+   */
+  rests?: boolean;
   editable: boolean;
   say(message: string): void;
   /** Show a stretch of the visual document in the source editor. */
@@ -2058,7 +2064,7 @@ export function createVisual(opts: {
   };
   editor.view.dom.addEventListener('focus', onFocus);
 
-  return {
+  const handle = {
     editor,
     bridge,
     emph,
@@ -2131,5 +2137,20 @@ export function createVisual(opts: {
       editor.destroy();
     },
   };
+  if (!opts.rests) return handle;
+  // Hidden for good behind Pages: a key typed in the page is drawn here once the browser has
+  // nothing else to do (it was a tenth of every key on a long paper, in the key's own task).
+  // Whatever reaches the editor through this handle finds it caught up: a tool acting at the
+  // page's caret, a selection carried to the source.
+  bridge.rest((run) => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 500 });
+    else setTimeout(run, 50);
+  });
+  return new Proxy(handle, {
+    get(target, key, receiver) {
+      bridge.flush();
+      return Reflect.get(target, key, receiver);
+    },
+  });
 }
 export type Visual = ReturnType<typeof createVisual>;

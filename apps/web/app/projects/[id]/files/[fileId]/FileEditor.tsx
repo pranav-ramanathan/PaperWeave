@@ -1567,6 +1567,7 @@ export default function FileEditor(props: {
           undo,
           label: `${pathNow.current}, visual editor`,
           sourceOnly,
+          rests: !!props.pages && !sourceOnly,
           editable: canWrite,
           say: setNote,
           showInSource: (from, to) => show('source', from, to),

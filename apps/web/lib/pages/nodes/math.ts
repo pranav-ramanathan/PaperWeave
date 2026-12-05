@@ -47,7 +47,8 @@ import { renderMath } from '../../visual';
 import type { Held, HeldEdits } from '../held';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import { NEAR_MARGIN } from './hard';
-import { numberAt, type Numbered, provisional } from '../numbers';
+import { countedOf } from '../counted';
+import { numberAt, type Numbered } from '../numbers';
 
 export type MathPiece = { readonly kind: 'math' };
 
@@ -438,15 +439,8 @@ export function createMaths(env: MathEnv): Maths {
 
   // ---- numbers -------------------------------------------------------------------------------
   const FILE = 'main.tex';
-  let counted: { text: string; numbered: Numbered } | null = null;
-  const numbered = () => {
-    const text = env.ytext.toString();
-    if (!counted || counted.text !== text) {
-      const built = numbers().labels;
-      counted = { text, numbered: provisional({ [FILE]: text }, FILE, built) };
-    }
-    return counted.numbered;
-  };
+  // Counted with the heading numbers, once for each text (counted.ts).
+  const numbered = () => countedOf(env.ytext, FILE, numbers().labels);
 
   // ---- the formula's node view ---------------------------------------------------------------
   // A formula is drawn once it comes near the screen (as a hard block's picture is, hard.ts):
