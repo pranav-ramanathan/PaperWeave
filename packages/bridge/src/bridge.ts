@@ -29,6 +29,9 @@ import {
   type Translation,
 } from './translate.ts';
 
+/** The origin of a change the person's undo history does not record (`Bridge.keepTyped`). */
+const UNRECORDED = { unrecorded: true };
+
 export type Host = { getState(): EditorState; dispatch(tr: Transaction): void };
 
 /** A structural edit: applied only if the text it was built against is still there. */
@@ -177,13 +180,13 @@ export class Bridge {
     }
   };
 
-  private splice(edits: Edit[]) {
+  private splice(edits: Edit[], origin: unknown = this) {
     this.ytext.doc!.transact(() => {
       for (const e of [...edits].reverse()) {
         if (e.to > e.from) this.ytext.delete(e.from, e.to - e.from);
         if (e.insert) this.ytext.insert(e.from, e.insert);
       }
-    }, this);
+    }, origin);
   }
 
   /**
@@ -294,6 +297,12 @@ export class Bridge {
    * whole blocks between the ends come as they are in the source.
    */
   sourceOf(state: EditorState): string | null {
+    const span = this.sourceSpan(state);
+    return span && this.ytext.toString().slice(span.a, span.b);
+  }
+
+  /** Where `sourceOf` reads: the stretch of the file's text the selection stands for. */
+  sourceSpan(state: EditorState): { a: number; b: number } | null {
     const { from, to } = state.selection;
     if (from === to) return null;
     const x = locate(this.model, state.doc, from);
@@ -340,8 +349,7 @@ export class Bridge {
           else if (p.k === 'close' && --depth < 0) return null;
         }
     }
-    const latex = src.slice(a, b);
-    return depth === 0 && pasteable(latex) ? latex : null;
+    return depth === 0 && pasteable(src.slice(a, b)) ? { a, b } : null;
   }
 
   /**
@@ -390,12 +398,28 @@ export class Bridge {
   /**
    * Build the command that inserts LaTeX where the caret is (at the end of the selection, if
    * there is one), or null if the caret is not in running text. The place is fixed now: text
-   * typed elsewhere before the command runs does not move it.
+   * typed elsewhere before the command runs does not move it. With `over`, a selection that
+   * stands for a stretch of the text (`sourceSpan`) is the place: the command replaces it, and
+   * names it as the text it expects (G1-F21). Any other selection is as it was: the caret's end.
    */
-  insertCommand(state: EditorState, replacement: string, at?: number): Command | null {
+  insertCommand(
+    state: EditorState,
+    replacement: string,
+    at?: number,
+    over = false,
+  ): Command | null {
     const spot = locate(this.model, state.doc, state.selection.to);
     // A paragraph just opened with Enter is not in the source yet: there is no place to name.
     if (!spot || spot.block < 0) return null;
+    const span = over && !state.selection.empty && at === undefined ? this.sourceSpan(state) : null;
+    if (span)
+      return {
+        key: crypto.randomUUID(),
+        from: Y.createRelativePositionFromTypeIndex(this.ytext, span.a, -1),
+        to: Y.createRelativePositionFromTypeIndex(this.ytext, span.b),
+        expected: this.ytext.toString().slice(span.a, span.b),
+        replacement,
+      };
     const i = at ?? toSrc(this.model, state.doc, state.selection.to, -1);
     if (inPair(this.model.parsed.src, i)) return null;
     // One anchor on each side of the caret, so that if the text around it is deleted the
@@ -411,6 +435,31 @@ export class Bridge {
   }
 
   /**
+   * The stretch `from` to `to` of one text block, if it is plain typed words that the source holds
+   * exactly as typing them writes it (`escape` of the words): the words and where they stand in the
+   * source (`a`, `b`), and the source. Null if it is anything else.
+   */
+  private typed(state: EditorState, from: number, to: number) {
+    const $from = state.doc.resolve(from);
+    const $to = state.doc.resolve(to);
+    if (from >= to || !$from.parent.isTextblock || !$from.sameParent($to)) return null;
+    let words = '';
+    let plain = true;
+    $from.parent.content.cut($from.parentOffset, $to.parentOffset).forEach((n) => {
+      if (n.isText && !n.marks.length) words += n.text;
+      else plain = false;
+    });
+    const spot = locate(this.model, state.doc, from);
+    const src = this.ytext.toString();
+    if (!plain || !spot || spot.block < 0 || src !== this.model.parsed.src) return null;
+    const a = toSrc(this.model, state.doc, from, 1);
+    const b = toSrc(this.model, state.doc, to, -1);
+    if (b <= a || src.slice(a, b) !== escape(words) || inPair(src, a) || inPair(src, b))
+      return null;
+    return { words, a, b, src };
+  }
+
+  /**
    * Put LaTeX in place of text just typed, in one splice (the page's input rules: `$x^2$` made a
    * formula, `\\alpha` a command). `from` to `to` is a stretch of one text block that is plain
    * typed words, no mark and no atom in it, and the source holds exactly what typing them writes
@@ -420,23 +469,17 @@ export class Bridge {
    * a display, and is refused. True once it is in; false, and nothing changed, otherwise. The
    * editor's own document follows the shared text: the caller puts the caret after it.
    */
-  replaceTyped(state: EditorState, from: number, to: number, latex: string): boolean {
-    const $from = state.doc.resolve(from);
-    const $to = state.doc.resolve(to);
-    if (from >= to || !$from.parent.isTextblock || !$from.sameParent($to) || !latex) return false;
-    let words = '';
-    let plain = true;
-    $from.parent.content.cut($from.parentOffset, $to.parentOffset).forEach((n) => {
-      if (n.isText && !n.marks.length) words += n.text;
-      else plain = false;
-    });
-    const spot = locate(this.model, state.doc, from);
-    const src = this.ytext.toString();
-    if (!plain || !spot || spot.block < 0 || src !== this.model.parsed.src) return false;
-    const a = toSrc(this.model, state.doc, from, 1);
-    const b = toSrc(this.model, state.doc, to, -1);
-    if (b <= a || src.slice(a, b) !== escape(words) || inPair(src, a) || inPair(src, b))
-      return false;
+  replaceTyped(
+    state: EditorState,
+    from: number,
+    to: number,
+    latex: string,
+    /** `latex` is a style group's two ends (`\\emph{}`), which text typed next goes between. */
+    group = false,
+  ): boolean {
+    const typed = latex ? this.typed(state, from, to) : null;
+    if (!typed) return false;
+    const { a, b, src } = typed;
     if ((latex.startsWith('$') && src[a - 1] === '$') || (latex.endsWith('$') && src[b] === '$'))
       return false;
     const lead = guard(src.slice(0, a), latex);
@@ -446,17 +489,39 @@ export class Bridge {
     const text = src.slice(0, a) + replacement + src.slice(b);
     const old = this.model.parsed;
     if (
-      !containedTyped(old, reparse(old, text), a, b - a, replacement.length) ||
+      !containedTyped(old, reparse(old, text), a, b - a, replacement.length, group) ||
       !containedTyped(
         old,
         parse(text, old.transparent, { ligatures: old.ligatures }),
         a,
         b - a,
         replacement.length,
+        group,
       )
     )
       return false;
     this.splice([{ from: a, to: b, insert: replacement }]);
+    return true;
+  }
+
+  /**
+   * Typed `\word` is kept as the text it is, so that undoing it gives the command: the text goes
+   * to the command (the source reads `\word`, as the page shows unknown commands), by a change
+   * the undo history does not record, and back to text by one it does. One undo then undoes the
+   * second and leaves the command. The caller cuts the history before this call, not after, so
+   * that the character that ended the word goes into the same step. False, nothing changed, if
+   * the words are not plain typed words as `replaceTyped` needs.
+   */
+  keepTyped(state: EditorState, from: number, to: number): boolean {
+    const typed = this.typed(state, from, to);
+    if (!typed) return false;
+    const { words, a, b, src } = typed;
+    const lead = guard(src.slice(0, a), words);
+    const trail = guard(src.slice(0, a) + lead + words, src[b] ?? '');
+    const raw = lead + words + trail;
+    if (HALF.test(raw)) return false;
+    this.splice([{ from: a, to: b, insert: raw }], UNRECORDED);
+    this.splice([{ from: a, to: a + raw.length, insert: escape(words) }]);
     return true;
   }
 
@@ -467,12 +532,20 @@ export class Bridge {
    * Built against the text as it is now.
    */
   fillCommand(c: Command, latex: string): Command {
-    const at = Y.createAbsolutePositionFromRelativePosition(c.to, this.ytext.doc!)?.index;
-    if (at == null || !latex) return { ...c, replacement: latex };
+    const span = this.rangeOf(c);
+    if (!span || !latex) return { ...c, replacement: latex };
     const src = this.ytext.toString();
-    const lead = guard(src.slice(0, at), latex);
-    const trail = guard(src.slice(0, at) + lead + latex, src[at] ?? '');
+    const lead = guard(src.slice(0, span.from), latex);
+    const trail = guard(src.slice(0, span.from) + lead + latex, src[span.to] ?? '');
     return { ...c, replacement: lead + latex + trail };
+  }
+
+  /** The stretch of the text a command replaces now (empty for an insert), or null if a place is gone. */
+  private rangeOf(c: Command): { from: number; to: number } | null {
+    const doc = this.ytext.doc!;
+    const from = Y.createAbsolutePositionFromRelativePosition(c.from, doc)?.index;
+    const to = Y.createAbsolutePositionFromRelativePosition(c.to, doc)?.index;
+    return from == null || to == null ? null : { from: Math.min(from, to), to };
   }
 
   /**
@@ -515,11 +588,45 @@ export class Bridge {
    * not already give.
    */
   paddedFloat(c: Command, latex: string): string {
-    const at = Y.createAbsolutePositionFromRelativePosition(c.to, this.ytext.doc!)?.index;
+    const span = this.rangeOf(c);
     const bare = latex.replace(/^\n+|\n+$/g, '');
-    if (at == null) return bare;
-    const [before, after] = this.padding(this.ytext.toString(), at);
+    if (!span) return bare;
+    // What is replaced is gone: the blank lines are counted round the place it leaves.
+    const src = this.ytext.toString();
+    const [before, after] = this.padding(src.slice(0, span.from) + src.slice(span.to), span.from);
     return '\n'.repeat(before) + bare + '\n'.repeat(after);
+  }
+
+  /**
+   * Put LaTeX copied from a paper (`sourceOf`, on the clipboard as `LATEX_TYPE`) where the caret
+   * is, in place of the selection if there is one, in one splice of the shared text: the commands
+   * it holds come out as they were, byte for byte, and the page draws them as it drew them. The
+   * LaTeX is guarded as typed text is (`{}` where it would join a command name before or after
+   * it). Returns the place in the text just after what was put in, for the caller's caret; null,
+   * and nothing changed, where it cannot go as LaTeX (the caret is not in running text, a block of
+   * LaTeX needs a paragraph and there is none, the selection is not a stretch of its own, or
+   * it would not stand alone: see `pasteable`). The caller then takes the words as it did.
+   */
+  pasteSource(state: EditorState, latex: string): number | null {
+    if (!pasteable(latex) || HALF.test(latex) || !this.accepts(state, latex)) return null;
+    const src = this.ytext.toString();
+    if (src !== this.model.parsed.src) return null;
+    let a: number;
+    let b: number;
+    if (state.selection.empty) {
+      const spot = locate(this.model, state.doc, state.selection.to);
+      if (!spot || spot.block < 0) return null;
+      a = b = toSrc(this.model, state.doc, state.selection.to, -1);
+    } else {
+      const span = this.sourceSpan(state);
+      if (!span) return null;
+      ({ a, b } = span);
+    }
+    if (inPair(src, a) || inPair(src, b)) return null;
+    const lead = guard(src.slice(0, a), latex);
+    const trail = guard(src.slice(0, a) + lead + latex, src[b] ?? '');
+    this.splice([{ from: a, to: b, insert: lead + latex + trail }]);
+    return a + lead.length + latex.length;
   }
 
   /**
@@ -693,9 +800,10 @@ export class Bridge {
    * place is gone or the model is behind the text.
    */
   formulaCommand(c: Command, latex: string): Command | 'conflict' | 'spills' {
-    const at = Y.createAbsolutePositionFromRelativePosition(c.to, this.ytext.doc!)?.index;
+    const span = this.rangeOf(c);
     const src = this.ytext.toString();
-    if (at == null || src !== this.model.parsed.src) return 'conflict';
+    if (!span || src !== this.model.parsed.src) return 'conflict';
+    const at = span.from;
     const body = latex.trim();
     if (!formulaText(body) || HALF.test(body)) return 'spills';
     // A stand-in of the same shape, to find out where the formula would sit.
@@ -706,7 +814,7 @@ export class Bridge {
       const whole = latex.replace(body, () => inner);
       const filled = this.fillCommand(c, whole).replacement;
       const from = at + filled.indexOf(whole) + whole.indexOf(inner);
-      return { filled, text: src.slice(0, at) + filled + src.slice(at), from };
+      return { filled, text: src.slice(0, at) + filled + src.slice(span.to), from };
     };
     const a = put(plain);
     const b = put(body);

@@ -16,9 +16,26 @@
 // typed letters taken out. If the source would not read as it did around the node, nothing is
 // done and the page says so: the letters stay.
 //
-// Escape, or a space typed after the letters, keeps them as text. The page tells once what it
-// does with typed backslashes, as Overleaf's visual editor does not need to: there they are
-// commands; here a backslash that nothing made a command of is a character.
+// G1-F20: typed LaTeX is never escaped silently. Typed straight on, without choosing from the
+// list: a space or `{` after a whole known command completes it, as choosing it does, and the
+// character that completed it goes into the same step (undo gives back what was typed).
+//
+// - `\emph{`, `\textbf{`, `\textit{`, `\texttt{` start the mark, as the toolbar's Emphasise does,
+//   and the person goes on typing inside it; `}` ends it. The group is made in the source at once
+//   (`\emph{}`), and what is typed goes between its braces.
+// - `\cite{`, `\ref{`, `\eqref{`, `\footnote{`... open the editor's window for it. The letters stay
+//   in the text, and the window takes them in place (the insert's `over`), so that the caret has a
+//   place in a paragraph just opened with Enter, where there is nothing to name once they are gone.
+// - A maths command (`\alpha`, `\le`) is an inline formula with the command in it; a paper's own
+//   text macro is the command as the page draws it, never wrapped in `$…$`.
+// - `~` typed in text is a tie (a non-breaking space), and `\textasciitilde` a tilde.
+//
+// What is kept as text says so: "Typed as text: \word. Undo to keep it as a command", at the
+// character that ended the word (a space, a brace, Escape). Undo gives the command (`keepTyped`).
+//
+// The galley stays a textbox; the list says how many commands it
+// offers and which is first, and in text offers text commands before maths ones (habits.ts).
+import { toSrc } from '@paperweave/bridge';
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
@@ -29,15 +46,16 @@ import {
   commandBefore,
   commandList,
   formulaBefore,
+  knownCommand,
+  type MarkName,
   paperCommands,
 } from '../habits';
 
 const key = new PluginKey('habits');
 let serial = 0;
 
-/** What the page says once, of a backslash that was not made a command. */
-const KEPT =
-  'Kept as text. Pages writes a typed backslash as a character; to write LaTeX by hand, use Source.';
+/** What the page says of a typed `\\word` that was kept as text. */
+const TYPED_AS_TEXT = (word: string) => `Typed as text: ${word}. Undo to keep it as a command`;
 
 /** The text of the block before the caret, atoms as `ATOM`; null where there is no caret to read. */
 function textBefore(state: EditorState): { text: string; start: number } | null {
@@ -66,28 +84,23 @@ export const habits: PagesFeature = {
     let shown: { at: number; letters: string; items: Command[]; active: number } | null = null;
     /** The backslash the person typed and the list is for. */
     let armed: number | null = null;
-    /** What the last update found asked for: where the backslash was and the letters after it. */
-    let last: { at: number; letters: string } | null = null;
     /** A backslash whose list the person put away with Escape: no list for it again. */
     let dismissed: number | null = null;
     /** The paper's own commands, read when a list is first opened for a typed backslash. */
     let paper: Command[] | null = null;
-    let told = false;
+    /** Marks a typed `\emph{` started and a `}` has not ended yet: the innermost last. */
+    let open: { mark: MarkName; at: number }[] = [];
     let box: HTMLElement | null = null;
+    /** What the list's own live region says: the count and the first command (see `announce`). */
+    let live: HTMLElement | null = null;
 
     const say = (message: string) => source.say?.(message);
-    const tellOnce = () => {
-      if (told) return;
-      told = true;
-      // Said once the typed text has gone into the shared text, which clears what the view said
-      // (PagesView: cleared when the text changes): that is just after the editor's update.
-      queueMicrotask(() => say(KEPT));
-    };
+    const commands = () => (paper ??= paperCommands(source.ytext.toString()));
 
     /** The caret goes just after what stands at `at` (a formula or a command made there). */
-    const after = (view: EditorView, at: number) => {
+    const after = (view: EditorView, at: number, more = 0) => {
       const node = view.state.doc.nodeAt(at);
-      const to = Math.min(at + (node?.nodeSize ?? 0), view.state.doc.content.size);
+      const to = Math.min(at + (node?.nodeSize ?? 0) + more, view.state.doc.content.size);
       view.dispatch(
         view.state.tr.setSelection(Selection.near(view.state.doc.resolve(to), 1)).scrollIntoView(),
       );
@@ -108,17 +121,23 @@ export const habits: PagesFeature = {
      * Put LaTeX where the typed text between `from` and `to` stands, as a step of the undo history
      * of its own. False, and the text left, if the source would not read as it did.
      */
-    const make = (view: EditorView, from: number, to: number, latex: string) => {
+    const make = (view: EditorView, from: number, to: number, latex: string, group = false) => {
       const { undo } = source;
       undo.stopCapturing();
-      const done = bridge.replaceTyped(view.state, from, to, latex);
+      const done = bridge.replaceTyped(view.state, from, to, latex, group);
       undo.stopCapturing();
       return done;
     };
 
+    /** Type `text` at `from` (to `to`, which it replaces) as the keyboard does. */
+    const type = (view: EditorView, text: string, from: number, to = from) => {
+      view.dispatch(view.state.tr.insertText(text, from, to));
+      const end = Math.min(from + text.length, view.state.doc.content.size);
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
+    };
+
     // ---- `$…$` ---------------------------------------------------------------------------
-    const dollar = (view: EditorView, from: number, to: number, text: string) => {
-      if (text !== '$' || from !== to || view.composing || !env.editable()) return false;
+    const dollar = (view: EditorView, from: number, to: number) => {
       if (inCode(view.state)) return false;
       const $from = view.state.doc.resolve(from);
       if (!$from.parent.isTextblock) return false;
@@ -133,6 +152,22 @@ export const habits: PagesFeature = {
       if (!make(view, open, from + 1, `$${f.tex}$`)) return true;
       after(view, open);
       say(`Formula made from $${f.tex}$`);
+      return true;
+    };
+
+    // ---- `~` -----------------------------------------------------------------------------
+    /**
+     * A tie: the `~` is typed as any key is, and made what TeX makes of it (a non-breaking space,
+     * which the source writes as `~`) in a step of its own: undo gives back the tilde typed.
+     */
+    const tilde = (view: EditorView, from: number) => {
+      const state = view.state;
+      view.dispatch(state.tr.insertText('~', from, from));
+      if (view.state.doc === state.doc) return true; // refused by the bridge
+      const { undo } = source;
+      undo.stopCapturing();
+      view.dispatch(view.state.tr.insertText('\u00a0', from, from + 1));
+      undo.stopCapturing();
       return true;
     };
 
@@ -209,50 +244,218 @@ export const habits: PagesFeature = {
       box.style.top = `${caret.bottom + 4}px`;
     };
 
-    /** The galley says which option is active, and which list it has. */
+    /**
+     * The galley stays a multi-line textbox; while the list is open it says which list it
+     * controls and which option is active (both valid on a textbox), and not otherwise.
+     */
     const announceActive = (view: EditorView) => {
+      const dom = view.dom;
       if (shown) {
-        view.dom.setAttribute('aria-controls', id);
-        view.dom.setAttribute('aria-autocomplete', 'list');
-        view.dom.setAttribute('aria-activedescendant', `${id}-${shown.active}`);
+        dom.setAttribute('aria-controls', id);
+        dom.setAttribute('aria-autocomplete', 'list');
+        dom.setAttribute('aria-activedescendant', `${id}-${shown.active}`);
       } else {
-        view.dom.removeAttribute('aria-controls');
-        view.dom.removeAttribute('aria-autocomplete');
-        view.dom.removeAttribute('aria-activedescendant');
+        dom.removeAttribute('aria-controls');
+        dom.removeAttribute('aria-autocomplete');
+        dom.removeAttribute('aria-activedescendant');
       }
+    };
+
+    /** What the person hears when the list opens, and again when its count or first command changes. */
+    const announce = () => {
+      if (!live) return;
+      const first = shown?.items[0];
+      const text =
+        shown && first
+          ? `${shown.items.length} LaTeX command${shown.items.length === 1 ? '' : 's'}; \\${first.name}, ${first.detail}`
+          : '';
+      if (live.textContent !== text) live.textContent = text;
+    };
+
+    /** Where in the shared text the typed letters of a command stand, for a window to take them. */
+    const place = (view: EditorView, at: number, to: number) => ({
+      anchor: toSrc(bridge.model, view.state.doc, at, 1),
+      head: toSrc(bridge.model, view.state.doc, to, -1),
+    });
+
+    /**
+     * Keep the typed `\word` between `at` and `to` as the text it is, saying so. One undo gives
+     * the command back (`Bridge.keepTyped`). `then` is typed after, as the same step: the
+     * character that ended the word.
+     */
+    const keep = (view: EditorView, at: number, to: number, then = '') => {
+      const word = view.state.doc.textBetween(at, to, undefined, ATOM);
+      source.undo.stopCapturing();
+      const done = bridge.keepTyped(view.state, at, to);
+      // The text is the same as it was, and the caret still stands after it.
+      if (done) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, to)));
+      if (then) type(view, then, to);
+      say(
+        done
+          ? TYPED_AS_TEXT(word)
+          : `Typed as text: ${word}. A command here has to be made in the source.`,
+      );
+    };
+
+    /** Start a mark where the typed letters (and the key that ended them) were. */
+    const start = (view: EditorView, name: string, mark: MarkName, at: number, to: number) => {
+      if (!make(view, at, to, `\\${mark}{}`, true)) {
+        say(`\\${name} cannot go in here. Add it in the source.`);
+        return;
+      }
+      const type_ = view.state.schema.marks[mark];
+      if (!type_) return;
+      const tr = view.state.tr.setSelection(
+        Selection.near(view.state.doc.resolve(Math.min(at, view.state.doc.content.size)), 1),
+      );
+      view.dispatch(tr.addStoredMark(type_.create()));
+      open.push({ mark, at: view.state.selection.head });
+      say(`\\${name} started. Type its text, then } to end it`);
+    };
+
+    /**
+     * A command is chosen, from the list (`trigger` null) or by the key that ended its name: the
+     * node for it where the typed letters between `at` and `to` are. A space or a brace is typed
+     * as any key is first, and goes into the same step: undo gives back what was typed.
+     */
+    const complete = (
+      view: EditorView,
+      item: Command,
+      at: number,
+      to: number,
+      trigger: ' ' | '{' | null,
+    ) => {
+      armed = null;
+      close();
+      announceActive(view);
+      announce();
+      const { choice } = item;
+      if (choice.kind === 'tool') {
+        if (
+          choice.tool === 'citation' ||
+          choice.tool === 'reference' ||
+          choice.tool === 'footnote'
+        ) {
+          // The letters stay where they are, and the window takes them in place (the place is
+          // theirs: in a paragraph just opened with Enter nothing else holds it). Cancelled, they
+          // are the text they were.
+          source.tool?.(choice.tool, place(view, at, to));
+        } else {
+          // A footnote, a heading or a figure splits or ends the paragraph: the letters go first.
+          view.dispatch(view.state.tr.delete(at, to));
+          source.tool?.(choice.tool);
+        }
+        return true;
+      }
+      const spaced = trigger === ' ';
+      if (choice.kind === 'mark') {
+        if (trigger) type(view, trigger, to);
+        start(view, item.name, choice.mark, at, to + (trigger ? 1 : 0));
+        return true;
+      }
+      if (choice.kind === 'tilde') {
+        source.undo.stopCapturing();
+        type(view, `~${trigger ?? ''}`, at, to);
+        source.undo.stopCapturing();
+        return true;
+      }
+      const latex = choice.kind === 'formula' ? `$${choice.tex}$` : choice.tex;
+      // `{` after a command with arguments is the first of them: it goes into the step; after one
+      // with none it is typed after, as text.
+      const brace = trigger === '{' && choice.open;
+      const end = to + (spaced || brace ? 1 : 0);
+      if (spaced || brace) type(view, trigger!, to);
+      if (!make(view, at, end, latex + (spaced ? ' ' : ''))) {
+        say(`${'\\' + item.name} cannot go in here. Add it in the source.`);
+        return true;
+      }
+      if (choice.open) openAtom(view, at);
+      else after(view, at, spaced ? 1 : 0);
+      if (trigger === '{' && !choice.open) type(view, '{', view.state.selection.head);
+      say(
+        choice.kind === 'formula'
+          ? `Formula made from ${latex}`
+          : `Command \\${item.name} inserted`,
+      );
+      return true;
+    };
+
+    /** Choose option `i` of the list: the node for it where the typed letters are. */
+    const accept = (view: EditorView, i: number) => {
+      const list = shown;
+      const item = list?.items[i];
+      if (!list || !item || !textBefore(view.state)) return false;
+      return complete(view, item, list.at, view.state.selection.head, null);
+    };
+
+    /**
+     * A key typed after a command's letters. A space or a brace after a whole known command
+     * completes it; any other key (or a word that is no command) ends the word, which is kept as
+     * text, and said so.
+     */
+    const afterWord = (view: EditorView, head: number, text: string) => {
+      const read = textBefore(view.state);
+      const c = read && commandBefore(read.text);
+      if (!read || !c || !c.letters) return false;
+      const at = read.start + c.at;
+      if (armed !== at) return false;
+      armed = null;
+      close();
+      announceActive(view);
+      announce();
+      const known = text === ' ' || text === '{' ? knownCommand(c.letters, commands()) : null;
+      if (known) return complete(view, known, at, head, text as ' ' | '{');
+      keep(view, at, head, text);
+      return true;
+    };
+
+    /** A `}` typed where a mark that was started by typing is open: it ends the mark. */
+    const closing = (view: EditorView, text: string) => {
+      const top = open[open.length - 1];
+      if (text !== '}' || !top) return false;
+      const type_ = view.state.schema.marks[top.mark];
+      const { selection } = view.state;
+      const marks = view.state.storedMarks ?? selection.$head.marks();
+      if (
+        !type_ ||
+        !selection.empty ||
+        selection.head < top.at ||
+        !marks.some((m) => m.type === type_)
+      )
+        return false;
+      open.pop();
+      view.dispatch(view.state.tr.removeStoredMark(type_));
+      return true;
+    };
+
+    const typed = (view: EditorView, from: number, to: number, text: string) => {
+      if (from !== to || view.composing || !env.editable() || text.length !== 1) return false;
+      if (closing(view, text)) return true;
+      if (text === '$' && dollar(view, from, to)) return true;
+      if (inCode(view.state)) return false;
+      if (text === '~') return tilde(view, from);
+      if (/[A-Za-z@]/.test(text)) return false;
+      return afterWord(view, from, text);
     };
 
     const update = (view: EditorView, prev: EditorState) => {
       const asked = env.editable() && !view.composing ? want(view.state, prev) : null;
-      const was = shown;
-      const typed = last;
-      last = asked;
+      // A mark the person started lasts while the caret stays in what they type into it.
+      if (open.length && view.state.selection.head < open[open.length - 1]!.at) open = [];
       if (!asked) {
-        // Typed past the letters (a space, a brace): they stay as text, and the page says what it
-        // does, once. A command nothing was offered for is the same: `\textsc{` is text here.
-        if (typed?.letters && view.state.doc !== prev.doc) {
-          const read = textBefore(view.state);
-          const word = `\\${typed.letters}`;
-          const at = read && typed.at - read.start;
-          if (
-            read &&
-            at !== null &&
-            /^[ {]/.test(read.text.slice(at + word.length, at + word.length + 1)) &&
-            read.text.startsWith(word, at)
-          )
-            tellOnce();
-        }
         close();
         announceActive(view);
+        announce();
         return;
       }
-      paper ??= paperCommands(source.ytext.toString());
-      const items = commandList(asked.letters, paper);
+      const items = commandList(asked.letters, commands());
       if (!items.length) {
         close();
         announceActive(view);
+        announce();
         return;
       }
+      const was = shown;
       const same = was && was.at === asked.at && was.letters === asked.letters;
       shown = {
         at: asked.at,
@@ -262,38 +465,7 @@ export const habits: PagesFeature = {
       };
       render(view);
       announceActive(view);
-    };
-
-    /** Choose option `i` of the list: the node for it where the typed letters are. */
-    const accept = (view: EditorView, i: number) => {
-      const list = shown;
-      const read = textBefore(view.state);
-      const item = list?.items[i];
-      if (!list || !item || !read) return false;
-      const from = list.at;
-      const to = view.state.selection.head;
-      armed = null;
-      close();
-      announceActive(view);
-      const { choice } = item;
-      if (choice.kind === 'tool') {
-        view.dispatch(view.state.tr.delete(from, to));
-        source.tool?.(choice.tool);
-        return true;
-      }
-      const latex = choice.kind === 'formula' ? `$${choice.tex}$` : choice.tex;
-      if (!make(view, from, to, latex)) {
-        say(`${'\\' + item.name} cannot go in here. Add it in the source.`);
-        return true;
-      }
-      if (choice.open) openAtom(view, from);
-      else after(view, from);
-      say(
-        choice.kind === 'formula'
-          ? `Formula made from ${latex}`
-          : `Command \\${item.name} inserted`,
-      );
-      return true;
+      announce();
     };
 
     const down = (view: EditorView, event: KeyboardEvent) => {
@@ -319,11 +491,13 @@ export const habits: PagesFeature = {
           return accept(view, shown.active);
         case 'Escape': {
           event.preventDefault();
-          dismissed = shown.at;
+          const { at } = shown;
+          dismissed = at;
           armed = null;
           close();
           announceActive(view);
-          tellOnce();
+          announce();
+          keep(view, at, view.state.selection.head);
           return true;
         }
         default:
@@ -334,18 +508,27 @@ export const habits: PagesFeature = {
     const plugin = new Plugin({
       key,
       props: {
-        handleTextInput: dollar,
+        handleTextInput: typed,
         handleKeyDown: down,
       },
       view: (view) => {
-        const place = () => shown && render(view);
-        window.addEventListener('scroll', place, true);
-        window.addEventListener('resize', place);
+        live = document.createElement('div');
+        live.className = 'pg-cmds-live';
+        live.setAttribute('role', 'status');
+        live.setAttribute('aria-live', 'polite');
+        live.setAttribute('aria-atomic', 'true');
+        env.root.append(live);
+        announceActive(view);
+        const reflow = () => shown && render(view);
+        window.addEventListener('scroll', reflow, true);
+        window.addEventListener('resize', reflow);
         return {
           update: (v, prev) => update(v, prev),
           destroy() {
-            window.removeEventListener('scroll', place, true);
-            window.removeEventListener('resize', place);
+            window.removeEventListener('scroll', reflow, true);
+            window.removeEventListener('resize', reflow);
+            live?.remove();
+            live = null;
             close();
           },
         };
