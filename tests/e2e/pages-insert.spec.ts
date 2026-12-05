@@ -364,12 +364,17 @@ for (const way of ['mouse', 'keyboard'] as const)
     let want = await exported(page);
     expect(want).toBe(MAIN);
 
-    // A figure: after the paragraph, and the caret where the next one starts.
+    // A figure: after the paragraph, and the caret in a new paragraph after it (G1-F17), not at
+    // the start of the next one, which may be a heading.
     await caretAfter(page, way, 'Osprey');
     await ask(page, way, 'Figure');
     await insertFigure(page, way, `Osprey ${way}`);
     await typeOn(page, 'Next ');
-    want = change(want, 'Swift', (p) => `${FIGURE(`Osprey ${way}`, `osprey-${way}`)}\n\nNext ${p}`);
+    want = change(
+      want,
+      'Swift',
+      (p) => `${FIGURE(`Osprey ${way}`, `osprey-${way}`)}\n\nNext \n\n${p}`,
+    );
     await savedAs(page, want);
     await expect(said(page)).toHaveText('Figure inserted.');
 

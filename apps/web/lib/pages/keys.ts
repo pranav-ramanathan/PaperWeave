@@ -26,6 +26,11 @@
 //   a heading, the bibliography style): they take no room, and a stop on one is a stop where
 //   the caret is not drawn. Page jumps say "Page n of m" and bring the caret's line to the upper
 //   third of the view.
+// - In the reading layout (the galley shown as it is laid out, one column the browser wraps) the
+//   browser's own moves are right, and are kept, but not at the ends of the paper: there the
+//   stops above hold too (G1-F17), and Mod+Home and Mod+End are the layout's. Up and Down from a
+//   block's first or last line pass over what prints nothing and select a box whole; Page Up and
+//   Down go to the end of the text once it is less than a screen away.
 //
 // With Shift each of them extends the selection from its anchor. Each brings the caret into view.
 // And tabbed into, the view puts its caret in the text, so that these keys have one to move.

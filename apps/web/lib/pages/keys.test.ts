@@ -371,3 +371,42 @@ test('nothing is taken while an input method composes, or with other modifiers',
   expect(keys.down(viewAt(P3 + 4), key('ArrowDown', { alt: true }))).toBe(false);
   expect(keys.down(viewAt(P3 + 4), key('ArrowLeft'))).toBe(false);
 });
+
+test('as laid out (the reading layout), the browser moves the caret inside the text, and the ends of the paper stop it (G1-F17)', () => {
+  const said: string[] = [];
+  const keys = pagesKeys(L, (m) => said.push(m));
+  /** The view, as laid out: whether the caret is on its block's first (or last) line. */
+  const laid = (pos: number, edge: boolean, node = false) => {
+    const view = viewAt(pos, pos, node);
+    (view as unknown as { endOfTextblock(): boolean }).endOfTextblock = () => edge;
+    return view;
+  };
+  const down = (view: EditorView, k: string, mods = {}) => keys.down(view, key(k, mods), true);
+  // Inside a block, and from one text block to the next: the browser's own move.
+  expect(down(laid(P0 + 4, false), 'ArrowDown')).toBe(false);
+  expect(down(laid(P2 + 24, true), 'ArrowDown')).toBe(false);
+  expect(down(laid(P3 + 4, true), 'ArrowUp')).toBe(false);
+  // A box is selected whole, and left by the browser again.
+  const box = laid(P0 + 24, true);
+  expect(down(box, 'ArrowDown')).toBe(true);
+  expect(box.state.selection).toBeInstanceOf(NodeSelection);
+  expect(box.state.selection.from).toBe(BOX);
+  // Past the last line, and the first: the end of the text, and it is said.
+  const end = laid(P3 + 24, true);
+  expect(down(end, 'ArrowDown')).toBe(true);
+  expect(sel(end)).toEqual({ anchor: P3 + 29, head: P3 + 29 });
+  expect(down(end, 'PageDown')).toBe(true);
+  expect(sel(end).head).toBe(P3 + 29);
+  const start = laid(P0 + 4, true);
+  expect(down(start, 'ArrowUp')).toBe(true);
+  expect(sel(start).head).toBe(P0);
+  expect(said).toEqual(['End of paper', 'End of paper', 'Start of paper']);
+  // Mod+Home and Mod+End are the layout's, as on the sheets; Home and End the browser's.
+  const mid = laid(P2 + 5, false);
+  expect(down(mid, 'End', { mod: true })).toBe(true);
+  expect(sel(mid).head).toBe(P3 + 29);
+  expect(down(mid, 'Home', { mod: true })).toBe(true);
+  expect(sel(mid).head).toBe(P0);
+  expect(down(laid(P2 + 5, false), 'End')).toBe(false);
+  expect(down(laid(P2 + 5, false), 'ArrowDown', { mod: true, alt: true })).toBe(false);
+});

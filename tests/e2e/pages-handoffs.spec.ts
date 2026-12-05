@@ -230,7 +230,7 @@ const scrolls = (page: Page) =>
     return at;
   });
 
-test('after a display equation or a figure at a paragraph’s end the caret is in a new paragraph; Enter works at a heading’s start and at the paper’s end', async ({
+test('after a display equation or a figure put in at a paragraph’s end, the caret is in a new paragraph and the heading after it is as it was', async ({
   browser,
 }) => {
   test.setTimeout(360_000);
@@ -284,8 +284,13 @@ test('after a display equation or a figure at a paragraph’s end the caret is i
     `${KESTREL}\n\n\\begin{figure}[t]\n  \\centering\n  \\caption{Sites}\n  \\label{fig:sites}\n\\end{figure}\n\nNext\n`,
   );
   await savedAs(page, want);
+  expect(want).toContain('Next\n\n\\section{Conclusion}\n');
+  await audit(page, 'pages after a block put in at a paragraph’s end');
+});
 
-  // Enter at the start of a heading: a paragraph above it, and the heading as it was.
+test('Enter at the start of a heading opens a paragraph above it', async ({ browser }) => {
+  test.setTimeout(360_000);
+  const page = await open(browser, 'pages-handoffs-heading');
   await clickAfterWord(page, 'Conclusion');
   await page.keyboard.press('Home');
   // Nothing before the caret but the heading's number, which is drawn, not typed.
@@ -299,10 +304,19 @@ test('after a display equation or a figure at a paragraph’s end the caret is i
       before: '',
     });
   await page.keyboard.type('Above it.');
-  want = want.replace('\n\\section{Conclusion}', '\nAbove it.\n\n\\section{Conclusion}');
-  await savedAs(page, want);
+  await savedAs(
+    page,
+    MAIN.replace('\n\\section{Conclusion}', '\nAbove it.\n\n\\section{Conclusion}'),
+  );
+});
 
-  // Enter at the end of the last paragraph: a new one, before the bibliography style.
+test('Enter at the end of the last paragraph opens one before the bibliography style, and a paste of two paragraphs goes in there', async ({
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const page = await open(browser, 'pages-handoffs-end');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  let want = MAIN;
   await clickAfterWord(page, 'Bunting.');
   await page.keyboard.press('Enter');
   await expect.poll(() => where(page)).toMatchObject({ focused: true, tag: 'p', before: '' });
@@ -312,14 +326,19 @@ test('after a display equation or a figure at a paragraph’s end the caret is i
 
   // And a paste of two paragraphs there goes in as two paragraphs.
   await caretAfter(page, 'Closing words.');
-  await page.locator(GALLEY).evaluate((el) => {
-    const data = new DataTransfer();
-    data.setData('text/plain', 'First pasted.\n\nSecond pasted.');
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
-  });
+  await page.evaluate(() => navigator.clipboard.writeText('First pasted.\n\nSecond pasted.'));
+  await page.keyboard.press('Control+V');
   want = want.replace('Closing words.\n', 'Closing words.First pasted.\n\nSecond pasted.\n');
   await savedAs(page, want);
   await caretAfter(page, 'Second pasted.');
+
+  // And in the middle of the paragraph before: its tail goes on after what was pasted.
+  await clickAfterWord(page, 'sites ends');
+  await page.evaluate(() => navigator.clipboard.writeText(' here.\n\nThe list'));
+  await page.keyboard.press('Control+V');
+  want = want.replace(LAST, 'The list of sites ends here.\n\nThe list at Bunting.');
+  await savedAs(page, want);
+  await caretAfter(page, 'The list');
   await audit(page, 'pages after the hand-offs of blocks');
 });
 
