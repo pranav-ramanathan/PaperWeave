@@ -119,6 +119,13 @@ export const settle: PagesFeature = {
         };
         const reading = new MutationObserver(() => later());
         reading.observe(root, { attributes: true, attributeFilter: ['data-reading'] });
+        // A picture is named by what the PDF prints in it, once that is read (hard.ts): the list
+        // names it so (G1-F22), and is looked at again when a name arrives.
+        reading.observe(view.dom, {
+          attributes: true,
+          attributeFilter: ['data-named'],
+          subtree: true,
+        });
         offs.push(
           onPdf(() => later()),
           onLook(() => later()),
@@ -160,7 +167,10 @@ export function printedWords(el: Node | null, limit = 160): string {
     if (node.classList.contains('pg-hnum')) out += ' ';
   };
   if (el) read(el);
-  return out.replace(/[\u200b\u2060]/g, '').replace(/\s+/g, ' ').trim();
+  return out
+    .replace(/[\u200b\u2060]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /** “Table 1 reports the…”: the first words of a text, in quotes; '' for none. */
