@@ -466,19 +466,22 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
 
   /**
    * Given the keyboard with no press on the text (tabbed into, or handed back by a window that
-   * closed), the view has no caret of the browser's yet: at the `focus` event the document's
-   * selection is still where the keyboard came from. A moment later the browser puts a caret of
-   * its own at the first place of the text and says so (`selectionchange`), and the editor takes
-   * that for a move of the caret: ProseMirror undoes such a reset only where the document starts
-   * with text, and a paper starts with its preamble, which is not text. (Before the preamble the
-   * browser may have nowhere to put a caret at all, and then the arrow keys do nothing.)
+   * closed), the view has the focus but the document's selection is still where the keyboard came
+   * from: in a window that is gone, which to the browser is no selection at all. Chrome, given
+   * the page's focus in that state (the window comes back to the front, or a driver sends the
+   * next key or mouse event: view.ts, `keepBlock`), puts a caret of its own at the first place of
+   * the text and says so (`selectionchange`), and the editor takes that for a move of the caret:
+   * ProseMirror undoes such a reset only where the document starts with text, and a paper starts
+   * with its preamble, which is not text. (Tabbed into, with nothing done, the browser may have
+   * nowhere to put a caret at all, and then the arrow keys do nothing.)
    *
-   * So the editor's own selection is put on the screen in the `focus` event itself, before the
-   * browser's turn: a selection already in the text is one the browser leaves alone, so there is
-   * no reset to hear. It was once put there a frame later, and after a window by the window's
-   * `close`; on a busy machine the browser's word came before either, and the keyboard went back
-   * to the start of the paper (the first heading), not to where it was. The frame later is kept
-   * for a browser that gives the focus before it can take a selection.
+   * So the editor's own selection is put on the screen in the `focus` event itself: with a
+   * selection in the text, there is nothing for the browser to reset. It was once put there
+   * later: by the window's `close`, a task of its own, or by ProseMirror 20 ms after the focus,
+   * or a frame later here. A driver's key up, sent straight after the Escape that closed the
+   * window, could come before all three, and the keyboard was then at the start of the paper
+   * (the first heading), not where it was. The frame later is kept for a browser that gives the
+   * focus before it can take a selection.
    *
    * Not when a press brought the focus: a press puts the caret where it pressed, and is left
    * alone. A mouse gives the focus while its button is down; a finger or a pen gives it after it

@@ -3,15 +3,17 @@
 // Equation, Citation and Reference windows were opened and closed with Escape, the caret was at
 // the start of the first heading, and the next shortcut was refused there).
 //
-// The cause: a native window closing hands the keyboard back to the text it came from, and the
-// browser then puts a caret at the first place of the text and says so (`selectionchange`). The
-// editor took that for a move. The editor's own caret is put back when the window's `close` is
-// heard, which normally comes first; on a busy machine it came after the browser's word. Now the
-// editor's caret is on the screen as the keyboard comes back (keys.ts, `watch`), and the browser
-// has nothing to reset. Here the busy machine's order is made certain: each window's `close` is
-// held back until the browser has said where its caret is, or two frames have gone by. Every
-// window, closed by Escape and by Cancel, round and round while a build of the paper lands; after
-// each, the keyboard is in the text just after "Swift", and what is typed at the end goes there.
+// The cause: a native window closing hands the keyboard back to the text, with the document's
+// selection still in the window that is gone. Given the page's focus then (a driver's next key,
+// here the Escape coming up; for a person, the browser's window coming back to the front), Chrome
+// puts a caret at the first place of the text and says so (`selectionchange`), and the editor
+// took that for a move. The editor's own caret was put back when the window's `close` was heard,
+// which normally came first; on a busy machine it came after the browser's word. Now the editor's
+// caret is on the screen as the keyboard comes back (keys.ts, `watch`), and the browser has
+// nothing to reset. Here the busy machine's order is made certain: each window's `close` is held
+// back until the browser has said where its caret is, or two frames have gone by. Every window,
+// closed by Escape and by Cancel, round and round while a build of the paper lands; after each,
+// the keyboard is in the text just after "Swift", and what is typed at the end goes there.
 //
 // Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
 import { expect, type Page, test } from '@playwright/test';
