@@ -677,7 +677,7 @@ export default function FileEditor(props: {
     formula = false,
   ) => {
     if (!aim()) return;
-    const apply = inSource() ? sourceApply() : live.current?.visual?.insertion({ block, formula });
+    const apply = inSource() ? sourceApply() : live.current?.visual?.insertion({ block, formula, over: inPages() });
     if (apply) then(landed(name, apply));
     else setNote('Put the caret in the text where it should go, then try again.');
   };
