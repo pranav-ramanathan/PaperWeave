@@ -347,3 +347,46 @@
   color: var(--muted-foreground);
   background: var(--muted);
 }
+
+/* G1-F10: the list of commands a typed backslash opens (features/habits.ts). It is a box on the
+   desk, not on the page: in the app's own type and colours, over the sheets, at the caret. */
+.pg-cmds {
+  position: fixed;
+  z-index: 60;
+  min-width: 15rem;
+  max-width: min(26rem, calc(100vw - 16px));
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  font:
+    400 13px / 1.4 var(--pw-font-sans, system-ui),
+    sans-serif;
+}
+.pg-cmd {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.pg-cmd-name {
+  flex: none;
+  font-family: var(--pw-font-mono, ui-monospace, monospace);
+}
+.pg-cmd-detail {
+  min-width: 0;
+  margin-left: auto;
+  color: var(--muted-foreground);
+  text-align: right;
+}
+.pg-cmd[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.pg-cmd[aria-selected='true'] .pg-cmd-detail {
+  color: inherit;
+}

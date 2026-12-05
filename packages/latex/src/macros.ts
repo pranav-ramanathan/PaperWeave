@@ -19,7 +19,7 @@ export type Definition = {
 };
 
 /** The definitions in `src` in the order they are written, with those the renderer cannot take. */
-function definitions(src: string): Definition[] {
+export function definitions(src: string): Definition[] {
   // Comments are blanked, so a definition that is commented out is not one.
   const text = src.replace(
     /(^|[^\\])%.*$/gm,

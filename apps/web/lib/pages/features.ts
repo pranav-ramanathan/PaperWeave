@@ -7,6 +7,7 @@
 import type { PagesFeature } from './feature';
 import { cites } from './features/cites';
 import { hard } from './features/hard';
+import { habits } from './features/habits';
 import { headings } from './features/headings';
 import { keys } from './features/keys';
 import { maths } from './features/maths';
@@ -20,6 +21,7 @@ export const FEATURES: readonly PagesFeature[] = [
   styles,
   reading,
   // -- Places from the layout: keys that move the caret. New ones at the end of this group.
+  habits,
   keys,
   // -- Blocks and atoms drawn in place, sized for the layout. New ones at the end of this group.
   maths,

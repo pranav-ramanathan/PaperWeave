@@ -3,7 +3,9 @@ import {
   captionText,
   contained,
   containedNear,
+  containedTyped,
   DEFAULT_TRANSPARENT,
+  escape,
   HALF,
   inPair,
   parse,
@@ -406,6 +408,56 @@ export class Bridge {
       expected: '',
       replacement,
     };
+  }
+
+  /**
+   * Put LaTeX in place of text just typed, in one splice (the page's input rules: `$x^2$` made a
+   * formula, `\\alpha` a command). `from` to `to` is a stretch of one text block that is plain
+   * typed words, no mark and no atom in it, and the source holds exactly what typing them writes
+   * (`escape` of the words). The LaTeX is guarded as typed text is, and it is put there only if
+   * the text around it is read as it was: nothing outside moves, and what is put in stays in the
+   * block (as `rewriteCommand` asks of an atom). A `$` straight against another would make `$$`,
+   * a display, and is refused. True once it is in; false, and nothing changed, otherwise. The
+   * editor's own document follows the shared text: the caller puts the caret after it.
+   */
+  replaceTyped(state: EditorState, from: number, to: number, latex: string): boolean {
+    const $from = state.doc.resolve(from);
+    const $to = state.doc.resolve(to);
+    if (from >= to || !$from.parent.isTextblock || !$from.sameParent($to) || !latex) return false;
+    let words = '';
+    let plain = true;
+    $from.parent.content.cut($from.parentOffset, $to.parentOffset).forEach((n) => {
+      if (n.isText && !n.marks.length) words += n.text;
+      else plain = false;
+    });
+    const spot = locate(this.model, state.doc, from);
+    const src = this.ytext.toString();
+    if (!plain || !spot || spot.block < 0 || src !== this.model.parsed.src) return false;
+    const a = toSrc(this.model, state.doc, from, 1);
+    const b = toSrc(this.model, state.doc, to, -1);
+    if (b <= a || src.slice(a, b) !== escape(words) || inPair(src, a) || inPair(src, b))
+      return false;
+    if ((latex.startsWith('$') && src[a - 1] === '$') || (latex.endsWith('$') && src[b] === '$'))
+      return false;
+    const lead = guard(src.slice(0, a), latex);
+    const trail = guard(src.slice(0, a) + lead + latex, src[b] ?? '');
+    const replacement = lead + latex + trail;
+    if (HALF.test(replacement)) return false;
+    const text = src.slice(0, a) + replacement + src.slice(b);
+    const old = this.model.parsed;
+    if (
+      !containedTyped(old, reparse(old, text), a, b - a, replacement.length) ||
+      !containedTyped(
+        old,
+        parse(text, old.transparent, { ligatures: old.ligatures }),
+        a,
+        b - a,
+        replacement.length,
+      )
+    )
+      return false;
+    this.splice([{ from: a, to: b, insert: replacement }]);
+    return true;
   }
 
   /**

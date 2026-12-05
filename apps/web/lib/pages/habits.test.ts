@@ -1,0 +1,81 @@
+import { describe, expect, test } from 'vitest';
+import { ATOM, commandBefore, commandList, formulaBefore, paperCommands } from './habits';
+
+describe('formulaBefore: the closing $ just typed', () => {
+  test('a formula is what is typed between two dollar signs, exactly', () => {
+    expect(formulaBefore('so $x^2$')).toEqual({ at: 3, tex: 'x^2' });
+    expect(formulaBefore('every $\\tau$')).toEqual({ at: 6, tex: '\\tau' });
+    expect(formulaBefore('$a b$')).toEqual({ at: 0, tex: 'a b' });
+  });
+  test('prices and lone dollar signs stay text', () => {
+    expect(formulaBefore('it costs $5')).toBeNull();
+    expect(formulaBefore('$')).toBeNull();
+    expect(formulaBefore('$5 and $')).toBeNull();
+    expect(formulaBefore('a $ b $')).toBeNull();
+    expect(formulaBefore('$$')).toBeNull();
+  });
+  test('only the last dollar sign opens, and a space inside either edge is not a formula', () => {
+    expect(formulaBefore('$a$ and $b$')).toEqual({ at: 8, tex: 'b' });
+    expect(formulaBefore('$ x$')).toBeNull();
+    expect(formulaBefore('$x $')).toBeNull();
+  });
+  test('an escaped dollar sign is a dollar sign; an atom between is not typed TeX', () => {
+    expect(formulaBefore('\\$x$')).toBeNull();
+    expect(formulaBefore('$x\\$')).toBeNull();
+    expect(formulaBefore('\\\\$x$')).toEqual({ at: 2, tex: 'x' });
+    expect(formulaBefore(`$a${ATOM}b$`)).toBeNull();
+  });
+});
+
+describe('commandBefore: a backslash and letters', () => {
+  test('the letters after the last backslash, at the end', () => {
+    expect(commandBefore('see \\alp')).toEqual({ at: 4, letters: 'alp' });
+    expect(commandBefore('see \\')).toEqual({ at: 4, letters: '' });
+    expect(commandBefore('see \\alpha ')).toBeNull();
+    expect(commandBefore('see')).toBeNull();
+  });
+  test('a doubled backslash is a line break, not a command', () => {
+    expect(commandBefore('a\\\\')).toBeNull();
+    expect(commandBefore('a\\\\b')).toBeNull();
+  });
+});
+
+describe('commandList: what the page offers', () => {
+  const paper = paperCommands(
+    [
+      '\\newcommand{\\method}{PaperWeave}',
+      '\\newcommand{\\RR}{\\mathbb{R}}',
+      '\\newcommand{\\code}[1]{\\texttt{#1}}',
+      '\\DeclareMathOperator{\\tr}{tr}',
+    ].join('\n'),
+  );
+  const names = (letters: string) => commandList(letters, paper).map((c) => c.name);
+
+  test('the paper’s macros: words are a command in the text, maths are a formula', () => {
+    const by = (n: string) => paper.find((c) => c.name === n)!.choice;
+    expect(by('method')).toEqual({ kind: 'command', tex: '\\method{}', open: false });
+    expect(by('code')).toEqual({ kind: 'command', tex: '\\code{}', open: true });
+    expect(by('RR')).toEqual({ kind: 'formula', tex: '\\RR', open: false });
+    expect(by('tr')).toEqual({ kind: 'formula', tex: '\\tr', open: false });
+  });
+  test('names that start with the letters, the whole one first, then the shortest', () => {
+    expect(names('alp')).toEqual(['alpha']);
+    expect(names('in')).toEqual(['in', 'int', 'infty', 'includegraphics']);
+    expect(names('meth')).toEqual(['method']);
+    expect(names('ALP')).toEqual(['alpha']);
+  });
+  test('a bare backslash lists the first few, and what has no node on the page is not offered', () => {
+    expect(names('')).toHaveLength(8);
+    for (const none of ['documentclass', 'usepackage', 'maketitle', 'item', 'begin', 'emph'])
+      expect(names(none)).toEqual([]);
+  });
+  test('each command chooses the node the page has for it', () => {
+    const one = (l: string) => commandList(l, paper)[0]!.choice;
+    expect(one('alpha')).toEqual({ kind: 'formula', tex: '\\alpha', open: false });
+    expect(one('frac')).toEqual({ kind: 'formula', tex: '\\frac{}{}', open: true });
+    expect(one('cite')).toEqual({ kind: 'tool', tool: 'citation' });
+    expect(one('ref')).toEqual({ kind: 'tool', tool: 'reference' });
+    expect(one('footnote')).toEqual({ kind: 'tool', tool: 'footnote' });
+    expect(one('section')).toEqual({ kind: 'tool', tool: 'heading' });
+  });
+});
