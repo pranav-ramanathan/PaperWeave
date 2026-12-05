@@ -87,7 +87,7 @@ test('arrow into a formula opens it, typing changes only its bytes, Escape rende
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(field(page)).toBeFocused();
-  await expect(field(page)).toHaveValue('$E=mc^2$');
+  await expect(field(page)).toHaveValue('E=mc^2');
   await expect(page.locator(`${INLINE} .pw-m-pre .katex`)).toBeVisible();
   // Open: the paragraph's other words are where they were, and the page still has no stray LaTeX.
   await expect(page.locator(GALLEY)).toContainText('is famous');
@@ -98,8 +98,8 @@ test('arrow into a formula opens it, typing changes only its bytes, Escape rende
   const was = (await fileText(page))!;
   expect(was).toContain(BEFORE);
   const narrow = (await field(page).boundingBox())!.width;
+  // (The field holds what is inside the dollars: End is after the "2".)
   await page.keyboard.press('End');
-  await page.keyboard.press('ArrowLeft');
   await page.keyboard.type('+1234');
   expect((await field(page).boundingBox())!.width).toBeGreaterThan(narrow);
   expect(await fileText(page)).toBe(was);
@@ -143,14 +143,12 @@ test("a co-author's concurrent edit to the same formula is not overwritten", asy
 
   // Both open the second formula. A types first but leaves second.
   await a.page.locator(INLINE).nth(1).click();
-  await expect(field(a.page)).toHaveValue('$a+b$');
+  await expect(field(a.page)).toHaveValue('a+b');
   await b.page.locator(INLINE).nth(1).click();
-  await expect(field(b.page)).toHaveValue('$a+b$');
+  await expect(field(b.page)).toHaveValue('a+b');
   await a.page.keyboard.press('End');
-  await a.page.keyboard.press('ArrowLeft');
   await a.page.keyboard.type('+c');
   await b.page.keyboard.press('End');
-  await b.page.keyboard.press('ArrowLeft');
   await b.page.keyboard.type('-d');
 
   // B leaves first: its change is in the paper, and A's open field is told that it changed.
@@ -164,7 +162,7 @@ test("a co-author's concurrent edit to the same formula is not overwritten", asy
   await expect(a.page.locator(`${INLINE} .pw-m-note`)).toContainText(
     'changed before the edit arrived',
   );
-  await expect(field(a.page)).toHaveValue('$a+b+c$');
+  await expect(field(a.page)).toHaveValue('a+b+c');
   await expect(field(a.page)).toBeVisible();
   const text = (await fileText(a.page))!;
   expect(text).toContain('$a+b-d$');
