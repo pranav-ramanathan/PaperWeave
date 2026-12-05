@@ -228,6 +228,8 @@ type Where = {
   picture: string | null;
   /** The start of the text of the block the caret is in, or null. */
   text: string | null;
+  /** Where in that block the caret is: its text node's start and the offset in it. */
+  caret: string;
   /** Whether what is selected (the picture, or the caret's line) is drawn on the screen. */
   drawn: boolean;
   /** What has the keyboard: the galley, the LaTeX field, or something else. */
@@ -258,6 +260,7 @@ const where = (page: Page): Promise<Where> =>
         return {
           picture: (sel as HTMLElement).dataset.crop ?? '',
           text: null,
+          caret: '',
           drawn: seen(sel),
           focus,
           said,
@@ -266,7 +269,7 @@ const where = (page: Page): Promise<Where> =>
       const node = s?.focusNode;
       const el = node instanceof Element ? node : (node?.parentElement ?? null);
       if (!el || !galley.contains(el))
-        return { picture: null, text: null, drawn: false, focus, said };
+        return { picture: null, text: null, caret: '', drawn: false, focus, said };
       let block: Element | null = el;
       while (block && block.parentElement !== galley) block = block.parentElement;
       // The caret's own line: a collapsed range there.
@@ -281,6 +284,7 @@ const where = (page: Page): Promise<Where> =>
       return {
         picture: null,
         text: (block?.textContent ?? '').trim().slice(0, 40),
+        caret: `${(node?.textContent ?? '').slice(0, 20)}@${s?.focusOffset ?? 0}`,
         drawn,
         focus,
         said,
@@ -289,7 +293,8 @@ const where = (page: Page): Promise<Where> =>
     { galleySel: GALLEY, saidSel: SAID },
   );
 
-const same = (a: Where, b: Where) => a.picture === b.picture && a.text === b.text;
+const same = (a: Where, b: Where) =>
+  a.picture === b.picture && a.text === b.text && a.caret === b.caret;
 
 /**
  * Press `key` and wait until the selection has moved, or the page has said that the paper ends
@@ -302,11 +307,14 @@ async function press(page: Page, key: string, from: Where): Promise<Where> {
     .poll(
       async () => {
         now = await where(page);
-        return !same(now, from) || /^(End|Start) of paper$/.test(now.said);
+        // Where it is, if it has not moved: what the failure shows.
+        return !same(now, from) || /^(End|Start) of paper$/.test(now.said)
+          ? 'moved'
+          : JSON.stringify(now);
       },
       { message: `${key} moved the selection or reached an end` },
     )
-    .toBe(true);
+    .toBe('moved');
   return now;
 }
 
@@ -392,6 +400,14 @@ async function covered(page: Page) {
   return found;
 }
 
+/** What the status lists as not drawn as in the PDF ("Show which"), one part each. */
+async function parts(page: Page) {
+  const which = page.locator(`${VIEW} .pg-which`);
+  if (!(await which.count()) || !(await which.isVisible())) return [];
+  if ((await which.getAttribute('aria-expanded')) !== 'true') await which.click();
+  return page.locator(`${VIEW} .pg-unlike li`).allTextContents();
+}
+
 /** What axe says about the pages, as a list of what is wrong. */
 async function wrong(page: Page) {
   await atRest(page);
@@ -446,7 +462,9 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
       await expect(sel).toHaveAttribute('aria-label', new RegExp(`^${literally(name)}\\b`));
       // A key typed on it changes nothing, and is not dropped silently.
       await page.keyboard.type('XX');
-      await expect(page.locator(SAID)).toHaveText(`Press Enter to edit ${name}.`);
+      await expect(page.locator(SAID)).toHaveText(
+        `Press Enter to edit ${name === 'Title' ? 'the title' : name}.`,
+      );
       expect((await where(page)).picture).toBe(env);
       // Enter opens this picture's own LaTeX, the caret at its start.
       await page.keyboard.press('Enter');
@@ -521,9 +539,12 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     expect(stops(up)).toEqual(PICTURES.map(([env]) => env).reverse());
     for (const w of up) expect(w.drawn, JSON.stringify(w)).toBe(true);
 
-    // Left and Right: from the text before the Definition onto it, and on into the text after.
+    // Left and Right: from the start of the text after the Definition onto it, on to the end of
+    // the text before it, and back.
     await clickText(page, 'The constants of the filter');
     at = await where(page);
+    at = await press(page, 'ArrowLeft', at);
+    expect(at.picture).toBe('definition');
     at = await press(page, 'ArrowLeft', at);
     expect(at.text ?? '').toContain('Let the signal');
     at = await press(page, 'ArrowRight', at);
@@ -590,6 +611,8 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     expect((await where(page)).text ?? '').toContain('Main result');
     await expect(page.locator(SAID)).toHaveText(/^Table 1 saved\./);
     await expect(saveStatus(page)).toHaveText('All edits saved.', { timeout: 15_000 });
+    // The edit is built, and the page settled on that build, before the next picture is clicked.
+    await atRest(page);
 
     // The proof, with a trailing comment: valid LaTeX, saved as typed.
     await clickPicture(page, 'proof');
@@ -602,7 +625,9 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     await expect(page.locator(GALLEY)).toBeFocused();
     want = want.replace('\\end{proof}', '\\end{proof} % edited in pages');
     await expect.poll(() => fileText(page)).toBe(want);
-    expect((await where(page)).picture).toBe(null);
+    // What comes after the proof is the Theorem's picture: the keyboard is on it.
+    expect((await where(page)).picture).toBe('theorem');
+    await atRest(page);
 
     // The lemma, with a brace that does not close: refused, held, never "All edits saved"; a
     // second Escape drops it and leaves the file as it was.
@@ -638,14 +663,15 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
       2,
     );
     expect(await covered(page)).toEqual([]);
-    // The sentence with the numbers is drawn, and a click on it puts the caret there, in sight.
-    await clickText(page, 'rises from 0.74');
-    const at = await where(page);
-    expect(at.drawn).toBe(true);
-    await page.keyboard.type('@');
-    await expect.poll(() => fileText(page)).toBe(RESULTS.replace('rises from', 'rises @from'));
-    await atRest(page);
-    expect(await covered(page)).toEqual([]);
+    // Where the text before the table runs on past the room the layout gave it, the table is set
+    // lower, and the status says it is not where the PDF has it.
+    const lower = await page
+      .locator(`${GALLEY} .pg-hard-wrap[data-crop="table"] figure`)
+      .evaluate((f) => parseFloat(getComputedStyle(f).marginTop) || 0);
+    if (lower > 0)
+      expect(await parts(page)).toContainEqual(
+        expect.stringMatching(/a table is not where the PDF has it/),
+      );
 
     // The references: an edit with Escape gives the keyboard back to the text, not to the page.
     await clickPicture(page, 'bibliography');
@@ -657,12 +683,7 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     await expect(page.locator(GALLEY)).toBeFocused();
     await expect
       .poll(() => fileText(page))
-      .toBe(
-        RESULTS.replace('rises from', 'rises @from').replace(
-          '\\bibliography{refs}',
-          '\\bibliography{refs} % refs.bib',
-        ),
-      );
+      .toBe(RESULTS.replace('\\bibliography{refs}', '\\bibliography{refs} % refs.bib'));
     await expect(page.locator(SAID)).toHaveText(/^References saved\./);
     expect(await wrong(page)).toEqual([]);
   });

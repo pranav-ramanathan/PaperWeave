@@ -501,15 +501,22 @@ export function createHard(env: HardEnv): Hards {
   const whatOf = (what: string) =>
     what === 'maketitle' ? 'title' : /bibliography$/.test(what) ? 'references' : what || 'block';
 
-  /** Give the keyboard back to the text: its first place from `pos` that way (G1-F16). */
+  /**
+   * Give the keyboard back to the page beside a block (G1-F16), from `pos`, where the block ends
+   * (`dir` 1) or starts (-1): the next stop that way, as an arrow would reach it (text, with the
+   * caret at its near end; or the picture next to it, selected), past what prints nothing or is
+   * covered.
+   */
   const toText = (view: EditorView, pos: number, dir: 1 | -1) => {
     const { doc } = view.state;
     const $at = doc.resolve(Math.max(0, Math.min(pos, doc.content.size)));
+    const j = nextBlock(doc, $at.index(0) + (dir > 0 ? 0 : -1), dir);
+    view.focus();
+    if (j >= 0 && arriveAt(view, j, dir)) return;
     const sel =
       Selection.findFrom($at, dir, true) ??
       Selection.findFrom($at, dir > 0 ? -1 : 1, true) ??
       Selection.near($at, dir);
-    view.focus();
     view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
   };
 
@@ -1173,14 +1180,23 @@ export function createHard(env: HardEnv): Hards {
     event.preventDefault();
     if (hv.open) return true;
     const sel = view.state.selection;
-    if (sel instanceof NodeSelection && sel.from === pos) {
+    // A second press on what a press selected opens it (not one the keyboard is on: a click on
+    // the picture Escape left the keyboard on selects it, as any first click does).
+    if (
+      sel instanceof NodeSelection &&
+      sel.from === pos &&
+      (pressedOn === sel || event.detail > 1)
+    ) {
       hv.openAt('start');
       return true;
     }
     view.focus();
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+    pressedOn = view.state.selection;
     return true;
   };
+  /** The selection a press on a picture made, while it stands. */
+  let pressedOn: Selection | null = null;
 
   // ---- the build changed: every block is drawn again, and the layout with it -----------------
   let last: string | null = null;
@@ -1237,7 +1253,10 @@ export function createHard(env: HardEnv): Hards {
       if (!trs.some((tr) => tr.selectionSet || tr.docChanged)) return null;
       const sel = state.selection;
       const { doc } = state;
-      const i = doc.resolve(sel.head).index(0);
+      // A selected block is where it starts: its `head` is past its end, in the block after it
+      // (for a theorem's `\begin`, its covered body), and a picture clicked was taken for the
+      // caret in what it covers, and the selection moved on past it (G1-F16).
+      const i = doc.resolve(sel instanceof NodeSelection ? sel.from : sel.head).index(0);
       if (i >= doc.childCount) return null;
       readDoc(doc);
       const by = covers.get(doc.child(i));
@@ -1246,7 +1265,11 @@ export function createHard(env: HardEnv): Hards {
       if (!t) return null;
       const from = startOf(doc, t.first);
       const to = startOf(doc, t.last) + doc.child(t.last).nodeSize;
-      const was = trs.reduce((at, tr) => tr.mapping.map(at, -1), old.selection.head);
+      const had = old.selection;
+      const was = trs.reduce(
+        (at, tr) => tr.mapping.map(at, -1),
+        had instanceof NodeSelection ? had.from : had.head,
+      );
       const onward = was <= from;
       const past = onward && to < doc.content.size ? Selection.findFrom(doc.resolve(to), 1) : null;
       return state.tr.setSelection(past ?? NodeSelection.create(doc, from));
