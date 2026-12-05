@@ -1141,6 +1141,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           text: laid.kind === 'text',
           pinned: laid.parts.length > 0 && laid.parts.every((part) => part.pinned),
           fixed: l.placement.pag.places[b]?.fixed !== undefined,
+          anchored: !!laid.settled.at,
           changed: laid.settled.changed,
           role: roleOf(parts, laid.node)?.kind,
           rows: laid.rows,
@@ -1280,7 +1281,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // not as it is shown, so the place is found from the layout instead.
       const press = (event: MouseEvent) => {
         pressed = true;
-        if (event.button !== 0 || event.detail > 1) return;
+        // Taken already: a press on a picture selects it (nodes/hardview.ts, G1-F16).
+        if (event.button !== 0 || event.detail > 1 || event.defaultPrevented) return;
         const want = posAtPoint(view, ctx, event.clientX, event.clientY);
         if (!want) return;
         const l = layoutKey.getState(view.state)!;

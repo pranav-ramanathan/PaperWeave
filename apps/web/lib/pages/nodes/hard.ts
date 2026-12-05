@@ -67,6 +67,77 @@ export const lines = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
 export const pictureName = (env: string, source: string) =>
   `${env || 'block'} (${lines(source.split('\n').length)} of LaTeX), drawn from the compiled PDF`;
 
+// ---- what a picture is called (G1-F16) ----------------------------------------------------------
+//
+// A person names a picture by what the PDF prints for it: "Lemma 2.1", "Table 1", "Proof". The
+// page says that name when the keyboard arrives on one, in the hint for a key typed on it, in the
+// bar over its open LaTeX, and when an edit of it is saved.
+
+/** Floats whose printed name is in their caption ("Table 1: …"), not at their start. */
+const FLOATS = /^(?:table|figure|algorithm|listing|lstlisting)\*?$/;
+const CAPTION = /\b(Table|Figure|Fig\.|Algorithm|Listing)\s+([0-9]+(?:\.[0-9]+)*[a-z]?)/;
+/** A theorem-like head: a word or two with a capital, and its number if it has one. */
+const HEAD =
+  /^\s*(\p{Lu}[\p{L}-]*(?:\s+\p{Lu}[\p{L}-]*)?)(?:\s+([0-9]+(?:\.[0-9]+)*))?(?=[\s.:(]|$)/u;
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * What the PDF calls a picture of `env`, from the text it prints there (`text`, '' if not read):
+ * "Lemma 2.1", "Table 1", "Proof", "Title", "References"; failing that, its environment's name.
+ */
+export function printedName(env: string, text: string): string {
+  if (env === 'maketitle') return 'Title';
+  if (/^(?:bibliography|printbibliography|thebibliography)$/.test(env)) return 'References';
+  const t = text.normalize('NFKC');
+  if (FLOATS.test(env)) {
+    const m = CAPTION.exec(t);
+    return m ? `${m[1]} ${m[2]}` : cap(env.replace(/\*$/, ''));
+  }
+  const m = HEAD.exec(t);
+  // A head is the environment's own name ("Proof"), or a name with a number ("Theorem 2.2",
+  // where the paper's environment is `thm`).
+  if (m && (m[2] || m[1]!.toLowerCase() === env.replace(/\*$/, '').toLowerCase()))
+    return m[2] ? `${m[1]} ${m[2]}` : m[1]!;
+  return cap(env.replace(/\*$/, '')) || 'Block';
+}
+
+/** How a sentence names it: "Lemma 2.1", "the title", "the references". */
+export const refName = (printed: string) =>
+  printed === 'Title' || printed === 'References' ? `the ${printed.toLowerCase()}` : printed;
+
+/** At most `n` characters of `s`, cut at a word, with "…" where it was cut. */
+export function clip(s: string, n = 80): string {
+  const t = s.replace(/\s+/g, ' ').trim();
+  if (t.length <= n) return t;
+  const cut = t.lastIndexOf(' ', n);
+  return `${t.slice(0, cut > n / 2 ? cut : n).replace(/[\s,.;:]+$/, '')}…`;
+}
+
+/**
+ * What a picture is said as when the keyboard arrives on it, and its accessible name: its printed
+ * name and the start of what the PDF prints there ("Lemma 2.1. For every t ≥ 0 the…", "Table 1:
+ * Constants of the filter.", "Title: Stability of…"). `fallback` is its caption or title from the
+ * LaTeX, where the PDF's text is not to be had.
+ */
+export function spokenName(env: string, text: string, fallback: string): string {
+  const printed = printedName(env, text);
+  const t = text.normalize('NFKC').replace(/\s+/g, ' ').trim();
+  if (!t) {
+    const said = fallback.replace(/^[^:]*:\s*/, '');
+    return said && said !== fallback ? `${printed}: ${clip(said)}` : printed;
+  }
+  if (FLOATS.test(env)) {
+    const m = CAPTION.exec(t);
+    return m ? clip(t.slice(m.index)) : `${printed}: ${clip(t)}`;
+  }
+  if (printed === 'Title' || printed === 'References') return `${printed}: ${clip(t)}`;
+  return t.startsWith(printed) ? clip(t) : `${printed}: ${clip(t)}`;
+}
+
+/** The first `\label{…}` in a block's LaTeX, or null. */
+export const labelOf = (latex: string) => /\\label\s*\{([^{}]*)\}/.exec(latex)?.[1] ?? null;
+
 let made = 0;
 
 export type Hard = {

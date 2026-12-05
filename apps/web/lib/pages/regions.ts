@@ -35,12 +35,40 @@ export function opens(node: PMNode, theorems: ReadonlySet<string>): string | nul
   const src = String(node.attrs.src ?? '');
   const name = BEGIN.exec(src)?.[1];
   if (!name || !theorems.has(name)) return null;
-  return src.trimEnd().endsWith(`\\end{${name}}`) ? null : name;
+  return withoutTrailingComments(src).endsWith(`\\end{${name}}`) ? null : name;
 }
 
-/** Whether a top-level block is the `\end` line of a theorem `name`. */
+/** Where a comment starts in one line of LaTeX (a `%` not escaped by a backslash), or -1. */
+function commentAt(line: string): number {
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '\\') i++;
+    else if (line[i] === '%') return i;
+  }
+  return -1;
+}
+
+/**
+ * LaTeX without the comments it ends in: a comment to the end of its last line, and lines that are
+ * only a comment, however many; the spaces before them too. TeX reads nothing there, so a block
+ * ends where its text does (`\end{proof} % edited` ends with `\end{proof}`).
+ */
+export function withoutTrailingComments(latex: string): string {
+  let t = latex.trimEnd();
+  for (;;) {
+    const nl = t.lastIndexOf('\n');
+    const at = commentAt(t.slice(nl + 1));
+    if (at < 0) return t;
+    t = t.slice(0, nl + 1 + at).trimEnd();
+  }
+}
+
+/**
+ * Whether a top-level block is the `\end` line of a theorem `name`, a comment after it or not
+ * (`\end{proof} % checked`, G1-F16).
+ */
 const closes = (node: PMNode, name: string) =>
-  node.type.name === 'raw_block' && String(node.attrs.src ?? '').trim() === `\\end{${name}}`;
+  node.type.name === 'raw_block' &&
+  withoutTrailingComments(String(node.attrs.src ?? '')).trim() === `\\end{${name}}`;
 
 /**
  * The theorems of a document, outermost only (one inside another is part of its picture), in

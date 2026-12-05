@@ -291,7 +291,8 @@ test('(e) an edit the page refuses is not "ahead", and the refusal is on screen 
   await table.first().scrollIntoViewIfNeeded();
   await table.first().click();
   await page.keyboard.type('x');
-  const refusal = page.getByText('That edit spans LaTeX structure. Make it in the source editor.');
+  // Not typed over the picture: the page says how to edit it instead (G1-F16).
+  const refusal = page.getByText(/^Press Enter to edit Table\b/);
   await expect(refusal).toBeVisible();
   await expect(refusal).toBeInViewport();
   // Read out: in a live region.
