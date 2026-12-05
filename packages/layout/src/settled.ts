@@ -12,6 +12,15 @@
 //   are set from the bottom of the one before, the glue above each kept; if the next proven block
 //   is on a later page, they are cut where the page builder may cut (a heading stays with what
 //   follows it, a display with what is before it), as much as fits staying on the earlier page.
+//   The pages break where the build's do (G1-F22): what waits between two proven blocks takes
+//   the room the build left there, and never moves a proven block off the build's page.
+//   - Where they need more room than the build left (a display the page draws in whole lines,
+//     taller than TeX's), they are fitted into it: first the glue between them is let go, then a
+//     box is given less room than its height (`Place.room`; what it draws is centred in it).
+//     Each is then where `Place.set` says.
+//   - A box the build set out of reading order is a float (`floatsOf`): it is put where the build
+//     put it, once, apart from the blocks around it (`Place.apart`), and they are set as if it
+//     were not among them. What waits is set clear of it: below a float at the head of the page.
 // - Out of step, from a block that `changed` (or one whose place the build's pages cannot give
 //   any more): the page builder lays the blocks out from the bottom of the last one set, as it
 //   does a paper no build has seen (`buildColumn`). It is in step again from a page that starts
@@ -26,6 +35,7 @@ import {
   type Block,
   buildColumn,
   check,
+  isBox,
   type ColumnStart,
   type Pagination,
   paginate,
@@ -66,6 +76,45 @@ export function anchorsOf(b: Block): Block['at'] | null {
   return at;
 }
 
+/** Whether a row the build set comes before another: on an earlier slice, or higher on the same. */
+const before = (a: Anchor, b: Anchor) =>
+  a.slice < b.slice || (a.slice === b.slice && a.top < b.top);
+
+/**
+ * The boxes a build set out of reading order: floats. LaTeX moves a float from where it is
+ * written to the top of its page (above text written before it), to the foot of the page, or to a
+ * later page (after text written after it). A box is one of them when the build set it
+ *
+ * - above the last row it set of the proven blocks before it, or
+ * - below the first row of the next text block it proved.
+ *
+ * A box set in reading order (a theorem's picture, a table set `[h]` where it is written) is not:
+ * it is set among the blocks around it, as any proven block.
+ */
+export function floatsOf(blocks: readonly Block[], anchors = blocks.map(anchorsOf)): boolean[] {
+  const n = blocks.length;
+  const out: boolean[] = new Array(n).fill(false);
+  /** The first row of the next proven text block after each block. */
+  const next: (Anchor | null)[] = new Array(n).fill(null);
+  let coming: Anchor | null = null;
+  for (let b = n - 1; b >= 0; b--) {
+    next[b] = coming;
+    if (anchors[b] && !isBox(blocks[b])) coming = anchors[b]![0];
+  }
+  let last: Anchor | null = null;
+  for (let b = 0; b < n; b++) {
+    const at = anchors[b];
+    if (!at) continue;
+    const a = at[0]!;
+    if (isBox(blocks[b]) && ((last && before(a, last)) || (next[b] && before(next[b]!, a)))) {
+      out[b] = true;
+      continue;
+    }
+    for (const row of at) if (row) last = row;
+  }
+  return out;
+}
+
 /**
  * Cuts `blocks` into pages with the rows of proven blocks where a build set them (see the top of
  * this file). Without any such block, this is `paginate` (incremental from `prev`, unless `prev`
@@ -86,6 +135,28 @@ export function paginateSettled(
   const columns: ColumnStart[] = [];
   const height = (k: number) => shapeOf(shape, k).height;
 
+  // The floats: the room each takes on its slice. `floats` are all of them, where they are if
+  // the walk stays in step; `done` those set apart so far (one laid out again, out of step, by
+  // the page builder is not among them any more).
+  type Room = { b: number; slice: number; top: number; bottom: number };
+  const apart = floatsOf(blocks, anchors);
+  const roomOf = (b: number): Room => {
+    const a = anchors[b]![0]!;
+    return { b, slice: a.slice, top: a.top, bottom: a.top + rowHeight(blocks[b], rules) };
+  };
+  const floats: Room[] = [];
+  apart.forEach((is, b) => is && floats.push(roomOf(b)));
+  let done: Room[] = [];
+  /** Where slice `s` is clear of the floats that start above `limit` on it: below them. */
+  const headOf = (among: readonly Room[], s: number, limit: number) =>
+    among.reduce((y, f) => (f.slice === s && f.top < limit ? Math.max(y, f.bottom) : y), 0);
+  /** The foot of slice `s` for what is set from `from` down: the column's, or a float's top. */
+  const footOf = (among: readonly Room[], s: number, from: number) =>
+    among.reduce(
+      (y, f) => (f.slice === s && f.top >= from - FIT ? Math.min(y, f.top) : y),
+      height(s),
+    );
+
   // Where the walk is: the slice being filled, the bottom of what is in it (from its head), and
   // whether it is empty (the glue above the next block is then dropped, as at any page's head).
   let k = 0;
@@ -95,10 +166,16 @@ export function paginateSettled(
   let lastH = 0;
   /** The last row set where the build set it. */
   let mark: Anchor | null = null;
+  /** The slice being filled starts below a float, and nothing is set in it yet. */
+  let below = false;
   /** Slice `to` (and any before it not yet started) starts with row `line` of block `b`. */
   const open = (to: number, b: number, line: number) => {
     while (columns.length <= to) columns.push({ block: b, line, seen: n });
-    if (to > k) [k, y, empty, lastH] = [to, 0, true, 0];
+    if (to > k) {
+      // Below a float set at the slice's head already: the glue above what comes next is kept.
+      const head = headOf(done, to, rules.leading);
+      [k, y, empty, lastH, below] = [to, head, head === 0, 0, head > 0];
+    }
   };
   /** Row `line` of block `b` is in slice `s`: the block's place says so. */
   const enter = (b: number, line: number, s: number) => {
@@ -107,12 +184,22 @@ export function paginateSettled(
       for (let at = places[b].slice + places[b].splits.length; at < s; at++)
         places[b].splits.push(line);
   };
-  /** Set row `line` of block `b` below what is in the slice being filled. */
-  const stack = (b: number, line: number) => {
+  /**
+   * Set row `line` of block `b` below what is in the slice being filled, or with its top at `at`
+   * (a block's first row: `Place.set`), in `room` if that is less than its height (`Place.room`).
+   */
+  const stack = (b: number, line: number, at?: number, room?: number) => {
     open(k, b, line);
-    if (line === 0 && !empty) y += blocks[b].space ?? 0;
+    const glue = line === 0 && !empty ? (blocks[b].space ?? 0) : 0;
+    // The first block below a float at the slice's head says where it is: nothing else would.
+    if (below && at === undefined && line === 0) at = y + glue;
+    below = false;
+    if (at !== undefined) y = at;
+    else y += glue;
     enter(b, line, k);
-    lastH = rowHeight(blocks[b], rules);
+    if (at !== undefined && line === 0) places[b].set = at;
+    if (room !== undefined) places[b].room = room;
+    lastH = room ?? rowHeight(blocks[b], rules);
     y += lastH;
     empty = false;
   };
@@ -130,9 +217,15 @@ export function paginateSettled(
       lastH = rowHeight(blocks[b], rules);
       y = a.top + lastH;
       empty = false;
+      below = false;
       mark = a;
     }
     places[b].fixed = from;
+  };
+  /** Set a float where the build set it, apart: the walk is where it was. */
+  const float = (b: number) => {
+    places[b] = { slice: anchors[b]![0]!.slice, splits: [], fixed: 0, apart: true };
+    done.push(roomOf(b));
   };
   /** Whether a slice starting with row `line` of block `b` starts where the build's did. */
   const inStep = (b: number, line: number, s: number) => {
@@ -145,13 +238,17 @@ export function paginateSettled(
   /**
    * Lay blocks out by the page builder from row `line` of block `b`, below what is in the slice
    * being filled: up to the end (null), or to a slice that starts in step with the build, whose
-   * block and line are returned.
+   * block and line are returned. A float among them is laid out where it is written, as any box;
+   * the floats set apart before them keep their room (the page builder's column starts below one
+   * at the slice's head, and ends above one further down).
    */
   const flow = (b: number, line: number): [number, number] | null => {
+    done = done.filter((f) => f.b < b);
     for (;;) {
       if (b >= n) return null;
       open(k, b, line);
-      const next = buildColumn(blocks, b, line, height(k), rules, empty ? 0 : y);
+      const used = empty ? 0 : y;
+      const next = buildColumn(blocks, b, line, footOf(done, k, used), rules, used);
       for (let i = b; i <= next.block && i < n; i++) {
         const from = i === b ? line : 0;
         const to = i === next.block ? next.line : rowsOf(blocks[i]);
@@ -163,57 +260,159 @@ export function paginateSettled(
       if (inStep(b, line, k)) return [b, line];
     }
   };
+  /** The rows of the blocks waiting, in order: [block, row]. */
+  type Rows = [number, number][];
+  /** The height of `rows`, set from the head of a slice (`head`) or below a row. */
+  const tall = (rows: Rows, head: boolean) => {
+    let h = 0;
+    rows.forEach(([w, r], i) => {
+      if (r === 0 && !(head && i === 0)) h += blocks[w].space ?? 0;
+      h += rowHeight(blocks[w], rules);
+    });
+    return h;
+  };
+  /**
+   * Whether `rows` can be fitted into `room` (`fit`). Their lines of text cannot give, and a box
+   * gives a line at most: a display is drawn in whole lines, so it has up to a line of room that
+   * is not ink, but a box given less than that would lose some of what it draws (a place-holder's
+   * last rows, a picture's foot).
+   */
+  const fits = (rows: Rows, room: number) => {
+    let lines = 0;
+    let boxes = 0;
+    let most = 0;
+    for (const [w] of rows) {
+      const h = rowHeight(blocks[w], rules);
+      if (!isBox(blocks[w])) lines += h;
+      else [boxes, most] = [boxes + h, Math.max(most, h)];
+    }
+    if (!rows.length || lines > room + FIT) return false;
+    return lines + boxes <= room || most * (1 - (room - lines) / boxes) <= rules.leading + FIT;
+  };
+  /**
+   * Set `rows` in the room the build left for them on the slice being filled, from `from` down to
+   * `end` (where the next proven row is, whose glue above is `after`), which is less than they
+   * take as they are (`fits` says whether it can be done). The glue gives first, all of it by the
+   * same share (the glue above the proven row too, so that a display stays in the middle of its
+   * room); then the boxes are given less room than their height, each by the same share. Kept to
+   * 1/64: the unit the page is laid out in, so that the rows below add up as they do there.
+   */
+  const fit = (rows: Rows, from: number, end: number, after: number, head: boolean) => {
+    const unit = (v: number) => Math.round(v * 64) / 64;
+    const room = end - from;
+    let glue = after;
+    let boxes = 0;
+    let lines = 0;
+    rows.forEach(([w, r], i) => {
+      if (r === 0 && !(head && i === 0)) glue += blocks[w].space ?? 0;
+      if (isBox(blocks[w])) boxes += blocks[w].height!;
+      else lines += rowHeight(blocks[w], rules);
+    });
+    const spare = room - lines - boxes;
+    const g = spare > 0 && glue > 0 ? Math.min(1, spare / glue) : 0;
+    const s = spare >= 0 || boxes <= 0 ? 1 : Math.max(0, room - lines) / boxes;
+    let top = from;
+    rows.forEach(([w, r], i) => {
+      if (r === 0 && !(head && i === 0)) top += g * (blocks[w].space ?? 0);
+      const h = rowHeight(blocks[w], rules);
+      const less = isBox(blocks[w]) && s < 1 && h > 0 ? unit(h * s) : undefined;
+      stack(w, r, r === 0 ? unit(top) : undefined, less);
+      top += less ?? h;
+    });
+  };
+  /**
+   * Whether the build's place for row `line` of block `b`, on the slice being filled, is under
+   * what is set above it there once `rows` are set below that: by more than a SHARE of the smaller
+   * row. A block with a height of its own between two proven ones (a heading, a box: a display, a
+   * picture, a place-holder) can need more room than the build gave it (G1-F8).
+   */
+  const over = (rows: Rows, b: number, a: Anchor) => {
+    if (empty && !rows.length) return false;
+    const bottom = (empty ? 0 : y) + tall(rows, empty);
+    const h = rows.length ? rowHeight(blocks[rows.at(-1)![0]], rules) : lastH;
+    return bottom - a.top > SHARE * Math.min(h, rowHeight(blocks[b], rules)) + FIT;
+  };
   /**
    * Set the blocks waiting between two proven ones (`wait`), before row `line` of block `b`,
-   * which the build set at `to`. On the same slice, below what is there; on a later one, cut
-   * where the page builder may cut, as much as fits staying on this slice and the rest at the
-   * head of `to`'s.
+   * which the build set at `to`. False, and nothing set, where that cannot be done: the walk is
+   * then out of step from the first block waiting (or from `b`), and the page builder lays them
+   * out, the proven block after them included.
    *
-   * False, and nothing set, where no cut does that and the rows kept on this slice would run past
-   * its foot by more than a SHARE of a row into the room a picture takes there (a footnote's text,
-   * which makes the slice shorter than the column: G1-F16). The walk is then out of step from the
-   * first block waiting, and the page builder lays them out, the proven block after them
-   * included. (Past a whole column's foot, as the page builder itself may set a block that cannot
-   * be cut, they are kept as before: nothing is drawn there.)
+   * On the same slice: below what is there; fitted into the room up to `to` if they would be set
+   * over it (`fit`). False if they cannot be fitted (their lines of text alone are taller), or
+   * nothing waits and the proven row before is itself in the way (a picture taller than the room
+   * the build gave it: the rows after it are laid out below it, never under it, G1-F8).
+   *
+   * On a later slice: cut where the page builder may cut, as much as fits staying on this slice
+   * and the rest at the head of `to`'s, below a float there: under a float they are set down to
+   * the proven row (a heading is with its paragraph, not under the float's foot). Where no cut
+   * does that, the part that is too tall is fitted into its room (`fit`). False where it cannot
+   * be, or where what is kept on this slice would run past its foot by more than a SHARE of a row
+   * into the room a picture takes there (a footnote's text, which makes the slice shorter than
+   * the column: G1-F16). (Past a whole column's foot, as the page builder itself may set a block
+   * that cannot be cut, they are kept as before: nothing is drawn there.)
    */
   const between = (wait: number[], b: number, line: number, to: Anchor): boolean => {
-    const rows: [number, number][] = [];
+    const rows: Rows = [];
     for (const w of wait) for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
-    if (to.slice === k || !rows.length) {
-      rows.forEach(([w, r]) => stack(w, r));
+    const after = line === 0 ? (blocks[b].space ?? 0) : 0;
+    const used = empty ? 0 : y;
+    if (to.slice === k) {
+      if (!over(rows, b, to)) rows.forEach(([w, r]) => stack(w, r));
+      else if (fits(rows, to.top - used)) fit(rows, used, to.top, after, empty);
+      else return false;
       return true;
     }
+    if (!rows.length) return true;
     // Breakpoint i is before rows[i] (rows.length: before `b` itself).
     const at = (i: number): [number, number] => (i < rows.length ? rows[i] : [b, line]);
     const legal = (i: number) => penaltyAt(blocks, ...at(i), rules) < INF_PENALTY;
-    /** The height of rows [from, end), set from the head of a slice (`head`) or below a row. */
-    const tall = (from: number, end: number, head: boolean) => {
-      let h = 0;
-      for (let i = from; i < end; i++) {
-        const [w, r] = rows[i];
-        if (r === 0 && !(head && i === from)) h += blocks[w].space ?? 0;
-        h += rowHeight(blocks[w], rules);
-      }
-      return h;
+    const head = headOf(floats, to.slice, to.top);
+    const foot = footOf(floats, k, used);
+    /** Whether rows [i, end) can start `to`'s slice: whole blocks only, under a float. */
+    const starts = (i: number) => legal(i) && !(head > 0 && at(i)[1] !== 0);
+    const tail = (i: number) => tall(rows.slice(i), head === 0) <= to.top - head + FIT;
+    const kept = (i: number) => {
+      const h = tall(rows.slice(0, i), empty);
+      return h === 0 || used + h <= foot + FIT;
     };
     let cut = -1;
     let fallback = -1;
+    let any = -1;
     for (let i = rows.length; i >= 0 && cut < 0; i--) {
-      if (!legal(i)) continue;
-      if (tall(i, rows.length, true) > to.top + FIT) continue;
+      if (!starts(i)) continue;
+      if (any < 0) any = i;
+      if (!tail(i)) continue;
       if (fallback < 0) fallback = i;
-      if ((empty ? 0 : y) + tall(0, i, empty) <= height(k) + FIT) cut = i;
+      if (kept(i)) cut = i;
     }
-    if (cut < 0) {
-      cut = fallback >= 0 ? fallback : rows.length;
+    // No cut leaves both parts their room: the cut that keeps most on this slice with the rest
+    // fitting the head of `to`'s, or else the last there is, and the part too tall is fitted.
+    if (cut < 0) cut = fallback >= 0 ? fallback : any;
+    if (cut < 0) return false;
+    const here = rows.slice(0, cut);
+    const there = rows.slice(cut);
+    const squeeze = !kept(cut) && fits(here, foot - used);
+    if (!kept(cut) && !squeeze) {
       // Kept here, they would run into the room drawn at this slice's foot (it is shorter than
       // the column: a footnote's picture is there).
-      const past = (empty ? 0 : y) + tall(0, cut, empty) - height(k);
+      const past = used + tall(here, empty) - height(k);
       if (height(k) < shape.rest.height - FIT && past > SHARE * rules.leading + FIT) return false;
     }
-    rows.slice(0, cut).forEach(([w, r]) => stack(w, r));
+    if (!tail(cut) && !fits(there, to.top - head)) return false;
+    if (squeeze) fit(here, used, foot, 0, empty);
+    else here.forEach(([w, r]) => stack(w, r));
     open(to.slice, ...at(cut));
-    rows.slice(cut).forEach(([w, r]) => stack(w, r));
+    if (!there.length) return true;
+    if (!tail(cut)) fit(there, head, to.top, after, head === 0);
+    else if (head > 0) {
+      // Under a float: down to the proven row, and not above the float's foot.
+      const first = Math.max(head, to.top - after - tall(there, true));
+      there.forEach(([w, r], i) => stack(w, r, i === 0 ? first : undefined));
+    } else {
+      [y, empty, below] = [0, true, false];
+      there.forEach(([w, r]) => stack(w, r));
+    }
     return true;
   };
 
@@ -223,38 +422,18 @@ export function paginateSettled(
   /** Whether the build's place for a row can still be had: not above what is set already. */
   const behind = (a: Anchor) =>
     a.slice < k || (!!mark && a.slice === mark.slice && a.top <= mark.top);
-  /**
-   * Whether the build's place for row `line` of block `b`, on the slice being filled, is under
-   * what is set above it there once the blocks waiting (`wait`) are set below that: by more than a
-   * SHARE of the smaller row. A block with a height of its own between two proven ones (a heading,
-   * a box: a picture, a place-holder) can need more room than the build gave it; the rows after it
-   * are then not put where the build put them, under it, but laid out below it (G1-F8).
-   */
-  const over = (wait: readonly number[], b: number, line: number, a: Anchor) => {
-    if (a.slice !== k) return false;
-    let bottom = y;
-    let h = lastH;
-    let none = empty;
-    for (const w of wait)
-      for (let r = 0; r < rowsOf(blocks[w]); r++) {
-        if (r === 0 && !none) bottom += blocks[w].space ?? 0;
-        h = rowHeight(blocks[w], rules);
-        bottom += h;
-        none = false;
-      }
-    if (none) return false;
-    return bottom - a.top > SHARE * Math.min(h, rowHeight(blocks[b], rules)) + FIT;
-  };
   while (b < n) {
+    // A float is where the build set it, whatever the walk is doing around it.
+    if (apart[b] && line === 0) {
+      float(b);
+      b++;
+      continue;
+    }
     const at = anchors[b];
     // In step: the blocks waiting are set before it (`between`, which can refuse), then it is
     // set where the build set it.
     const inStep =
-      !blocks[b].changed &&
-      !!at &&
-      !behind(at[line]!) &&
-      !over(wait, b, line, at[line]!) &&
-      between(wait, b, line, at[line]!);
+      !blocks[b].changed && !!at && !behind(at[line]!) && between(wait, b, line, at[line]!);
     if (inStep) {
       wait = [];
       fix(b, line);
@@ -274,6 +453,9 @@ export function paginateSettled(
     }
   }
   if (wait.length) flow(wait[0], 0);
+  // A slice for every float: one on a page of floats after the last of the text has its own.
+  for (const f of done)
+    while (columns.length <= f.slice) columns.push({ block: n, line: 0, seen: n });
   if (!columns.length) columns.push({ block: 0, line: 0, seen: n });
   return finish(blocks, rules, shape, columns, places);
 }
@@ -281,7 +463,9 @@ export function paginateSettled(
 /**
  * The slices and the galley's tops of a settled pagination. Its galley is the view's: slice k
  * starts where the slices before it end (each one a column high), and a row is where the build set
- * it, or below the row before it in its slice (the glue between blocks kept), or at its head.
+ * it, or where the walk set it (`Place.set`), or below the row before it in its slice (the glue
+ * between blocks kept), or at its head. A float (`Place.apart`) is where the build set it, on its
+ * own slice, and not among the rows around it.
  */
 function finish(
   blocks: readonly Block[],
@@ -294,7 +478,9 @@ function finish(
   const tops: number[] = new Array(n).fill(0);
   const slices: Slice[] = [];
   let head = 0;
+  const heads: number[] = [];
   columns.forEach((c, k) => {
+    heads.push(head);
     const next = columns[k + 1] ?? { block: n, line: 0 };
     let y = 0;
     let empty = true;
@@ -304,17 +490,29 @@ function finish(
     ) {
       const block = blocks[b];
       const p = places[b];
-      const at = p.fixed !== undefined && line >= p.fixed ? (block.at![line]?.top ?? null) : null;
+      if (p.apart) {
+        b++;
+        continue;
+      }
+      const at =
+        p.fixed !== undefined && line >= p.fixed
+          ? (block.at![line]?.top ?? null)
+          : line === 0
+            ? (p.set ?? null)
+            : null;
       if (at !== null) y = at;
       else if (line === 0 && !empty) y += block.space ?? 0;
       if (line === 0) tops[b] = head + y;
-      y += rowHeight(block, rules);
+      y += p.room ?? rowHeight(block, rules);
       empty = false;
       if (++line >= rowsOf(block)) [b, line] = [b + 1, 0];
     }
     const { x, y: sy } = shapeOf(shape, k);
     slices.push({ top: head, bottom: head + y, page: k, x, y: sy });
     head += shapeOf(shape, k).height;
+  });
+  places.forEach((p, b) => {
+    if (p.apart) tops[b] = heads[p.slice] + blocks[b].at![0]!.top;
   });
   return {
     slices,

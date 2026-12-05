@@ -1,0 +1,95 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,amsthm}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Filt}{\mathcal{F}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\ip}[2]{\langle #1, #2 \rangle}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\tr}{tr}
+
+\title{Stability of the Ensemble Kalman Filter under Model Error}
+\author{Kenji Arakawa}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We prove a uniform-in-time bound on the mean-squared error of the ensemble
+Kalman filter when the forecast model is misspecified. The bound depends only
+on $\tr(Q)$ and the observability constant of the pair $(A,H)$.
+\end{abstract}
+
+\section{Setting}\label{sec:setting}
+
+Let $(\Omega,\Filt,\mathbb{P})$ be a probability space carrying a filtration
+$(\Filt_t)_{t\ge 0}$. The signal $X_t\in\R^d$ evolves according to
+\begin{equation}\label{eq:signal}
+  X_{t+1} = A X_t + \xi_{t+1}, \qquad \xi_{t+1}\sim N(0,Q),
+\end{equation}
+and is observed through $Y_t = H X_t + \eta_t$ with $\eta_t\sim N(0,R)$.
+We write $\E_t[\,\cdot\,] = \E[\,\cdot\mid \Filt_t]$ and $\Var(Z)$ for the
+covariance of a random vector $Z$.
+
+\begin{definition}\label{def:observable}
+The pair $(A,H)$ is \emph{uniformly observable} if there exist $n\ge 1$ and
+$\alpha>0$ such that $\sum_{k=0}^{n-1} (A^k)^\top H^\top H A^k \succeq \alpha I$.
+\end{definition}
+
+\section{Main result}\label{sec:main}
+
+\begin{lemma}\label{lem:energy}
+For every $t\ge 0$ the ensemble spread satisfies
+\begin{align}
+  \E\norm{\widehat{X}_{t+1} - X_{t+1}}^2
+    &\le \norm{A}^2\,\E\norm{\widehat{X}_t - X_t}^2 + \tr(Q) \label{eq:energy}\\
+    &\quad - \E\ip{K_t(Y_t - H\widehat{X}_t)}{\widehat{X}_t - X_t}. \notag
+\end{align}
+\end{lemma}
+
+\begin{proof}
+Expand the square in \eqref{eq:signal} and use the tower property
+$\E[\E_t[Z]] = \E[Z]$. The cross term vanishes because $\xi_{t+1}$ is
+independent of $\Filt_t$, so that
+\[
+  \E\ip{A(\widehat{X}_t - X_t)}{\xi_{t+1}} = 0 .
+\]
+The remaining terms are bounded by Cauchy--Schwarz, which gives \eqref{eq:energy}.
+\end{proof}
+
+\begin{theorem}[Uniform bound]\label{thm:main}
+Suppose $(A,H)$ is uniformly observable in the sense of
+Definition~\ref{def:observable}. Then
+\[
+  \sup_{t\ge 0}\E\norm{\widehat{X}_t - X_t}^2 \le
+  \frac{C\,\tr(Q)}{1-\rho}, \qquad
+  \rho = \begin{cases} \norm{A}^2(1-\alpha) & \text{if } \norm{A}<1,\\
+                       1-\alpha/n & \text{otherwise.} \end{cases}
+\]
+\end{theorem}
+
+\begin{proof}
+Iterate Lemma~\ref{lem:energy} $n$ times and use observability to absorb the
+cross terms. The geometric series converges because $\rho<1$.
+\end{proof}
+
+\begin{corollary}\label{cor:var}
+Under the hypotheses of Theorem~\ref{thm:main}, $\Var(\widehat{X}_t)$ is
+bounded uniformly in $t$.
+\end{corollary}
+
+\begin{remark}
+The constant $C$ depends on $\norm{R^{-1}}$ but not on the ensemble size.
+\end{remark}
+
+\end{document}

@@ -216,8 +216,10 @@ test('(b) a title made longer in Source moves blocks off the PDF’s places: not
   expect(status).not.toBe(MATCHES);
   // Since G1-F8 the blocks are not drawn over each other: the rows the build set under a block that
   // needs more room are laid out below it instead (packages/layout/src/settled.ts), and the status
-  // says they are not where the PDF has them.
-  expect(parts.join('\n')).toMatch(/is not where the PDF has it/);
+  // says how far from the PDF's place each is drawn, or on which page the PDF has it (G1-F22).
+  expect(parts.join('\n')).toMatch(
+    /is drawn \d+ pt (lower|higher) on the page than in the PDF|is on page \d+ in the PDF, page \d+ here/,
+  );
   expect(parts.join('\n')).not.toMatch(/is drawn over/);
 });
 

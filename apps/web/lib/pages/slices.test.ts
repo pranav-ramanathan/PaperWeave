@@ -222,3 +222,48 @@ test('rows a build set are shown where it set them, by the padding and the jumps
     expect(unproven).toBeGreaterThan(0);
   }
 });
+
+// G1-F22: what the settled paginator sets for itself. A float is out of the galley's flow, where
+// the build set it; a block set in the room a build left is at `Place.set`, a box in `Place.room`.
+test('a float takes no room in the galley, and the block after it goes on from the text before it', () => {
+  const f: Frame = ARTICLE;
+  const rules = { leading: f.lineH, club: 150, widow: 150 };
+  const at = (slice: number, top: number, rows: number) =>
+    Array.from({ length: rows }, (_, i) => ({ slice, top: q(top + i * f.lineH) }));
+  const blocks: Block[] = [
+    { id: 'a', kind: 'text', lines: 3, at: at(0, 0, 3) },
+    { id: 'b', kind: 'text', lines: 2, at: at(1, 200, 2) },
+    // Written after "b", set by the build at the head of "b"'s page: a float.
+    { id: 'table', kind: 'box', height: 120, at: [{ slice: 1, top: 0 }] },
+    { id: 'c', kind: 'text', lines: 2, at: at(1, 300, 2) },
+  ];
+  const placed = place(blocks, rules, f);
+  expect(placed.pag.places[2]).toMatchObject({ slice: 1, fixed: 0, apart: true });
+  const table = placed.blocks[2]!;
+  expect(table.apart).toBe(true);
+  expect(table.shown).toEqual([target(1, f).y]);
+  expect(table.height).toBe(120);
+  // The galley is where it was: "c" starts where "b" ended, and is shown where the build set it.
+  expect(table.top).toBe(placed.blocks[1]!.top + placed.blocks[1]!.height);
+  expect(placed.blocks[3]!.top).toBe(table.top);
+  expect(rowBox(placed.blocks[3]!, 0, f.lineH, f).y).toBe(target(1, f).y + 300);
+  expect(rowBox(table, 0, 120, f)).toMatchObject({ slice: 1, y: target(1, f).y });
+});
+
+test('a display in the room a build left for it is drawn there, in that room', () => {
+  const f: Frame = ARTICLE;
+  const rules = { leading: f.lineH, club: 150, widow: 150 };
+  const h = 4 * f.lineH;
+  const room = q(h - 3);
+  const blocks: Block[] = [
+    { id: 'a', kind: 'text', lines: 2, at: [0, 1].map((i) => ({ slice: 0, top: i * f.lineH })) },
+    { id: 'eq', kind: 'box', height: h, space: q(f.lineH / 2) },
+    { id: 'b', kind: 'text', lines: 1, at: [{ slice: 0, top: q(2 * f.lineH + room) }] },
+  ];
+  const placed = place(blocks, rules, f);
+  expect(placed.pag.places[1]).toEqual({ slice: 0, splits: [], set: 2 * f.lineH, room });
+  // No glue above it (the room is less than its height), and its box is the room.
+  expect(placed.blocks[1]).toMatchObject({ pad: 0, height: room });
+  expect(rowBox(placed.blocks[1]!, 0, room, f).y).toBe(target(0, f).y + 2 * f.lineH);
+  expect(rowBox(placed.blocks[2]!, 0, f.lineH, f).y).toBe(target(0, f).y + 2 * f.lineH + room);
+});

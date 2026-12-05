@@ -8,7 +8,7 @@ import {
   type Shape,
   sliceOfLine,
 } from './paginate.ts';
-import { anchorsOf, paginateSettled } from './settled.ts';
+import { anchorsOf, floatsOf, paginateSettled } from './settled.ts';
 
 const RULES: Rules = { leading: 10, club: 150, widow: 150 };
 const SHAPE: Shape = { first: [], rest: { x: 72, y: 72, height: 100 } };
@@ -112,7 +112,8 @@ describe('paginateSettled', () => {
   test('text before a picture is never under it either (G1-F16)', () => {
     // A picture TeX floated above the end of the paragraph that comes before it in the source
     // (the build set the picture at 20, the paragraph's last rows at 50 to 70): the picture is
-    // not put over those rows, where the build put it, but after them.
+    // where the build set it, in the room the build left for it above those rows (G1-F22), and
+    // no row is under it.
     const box: Block = { id: 'x', kind: 'box', height: 15, space: 0, at: [{ slice: 0, top: 20 }] };
     const floated = [
       text('a', 2, { at: rows(0, 0, 2) }),
@@ -120,8 +121,8 @@ describe('paginateSettled', () => {
       box,
     ];
     const pag = paginateSettled(floated, RULES, SHAPE);
-    expect(where(pag, floated)).toEqual(['a@0/0', 'p@0/50', 'x@0/80']);
-    expect(pag.places[2].fixed).toBeUndefined();
+    expect(where(pag, floated)).toEqual(['a@0/0', 'p@0/50', 'x@0/20']);
+    expect(pag.places[2]).toEqual({ slice: 0, splits: [], fixed: 0, apart: true });
     // A paragraph the build did not prove, longer than the room the build left above the picture
     // (as the PI reviewer's results were, a line longer on the page): the picture goes below it.
     const longer = [
@@ -364,5 +365,184 @@ describe('paginateSettled on the pages the page builder makes', () => {
       if (first >= 0) again += settled.places.slice(first).filter((p) => p.fixed === 0).length;
     }
     expect(again).toBeGreaterThan(N);
+  });
+});
+
+// G1-F22: once a build has settled, the pages break where the PDF breaks. The second G1 run found
+// three ways they did not, on plain `article` papers; each is a case here, with the numbers of the
+// paper it was seen on, scaled to rows of 10 on pages of 100.
+describe('settled pages break where the build’s do (G1-F22)', () => {
+  /** The slice each block's first row is in. */
+  const slicesOf = (pag: Pagination) => pag.places.map((p) => p.slice);
+  /** A block that prints nothing: a `\label` on a line of its own. */
+  const label = (id: string): Block => ({ id, kind: 'box', height: 0, space: 0 });
+
+  test('a display taller on the page than in the PDF takes the room the build left: the line after it stays on its page', () => {
+    // The PI reviewer's paper: an equation the page draws in whole lines (40, glue 5 above) where
+    // TeX left 32 between the paragraph before it and "We train…", the last line of page 1. Laid
+    // out below it, that line did not fit the page any more and went to page 2.
+    const blocks = [
+      text('a', 5, { at: rows(0, 0, 5) }),
+      { id: 'eq', kind: 'box', height: 40, space: 5 } as Block,
+      text('train', 1, { space: 5, at: rows(0, 82, 1) }),
+      heading('results'),
+      text('b', 3, { at: rows(1, 30, 3) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(slicesOf(pag)).toEqual([0, 0, 0, 1, 1]);
+    // The display is in the build's room, the glue let go and the box given a little less than
+    // its height; "We train" is where the build set it.
+    expect(pag.places[1]).toEqual({ slice: 0, splits: [], set: 50, room: 32 });
+    expect(pag.places[2]).toEqual({ slice: 0, splits: [], fixed: 0 });
+    expect(pag.columns.map((c) => [c.block, c.line])).toEqual([
+      [0, 0],
+      [3, 0],
+    ]);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'eq@0/50', 'train@0/82', 'results@1/0', 'b@1/30']);
+  });
+
+  test('only the glue gives where that is enough, by the same share above and below', () => {
+    // The mathematician's paper: a display of 20 with glue of 8 above it and 8 above the line
+    // after it, in a room of 24: 2 of glue on each side, and the box whole.
+    const blocks = [
+      text('a', 2, { at: rows(0, 0, 2) }),
+      { id: 'eq', kind: 'box', height: 20, space: 8 } as Block,
+      text('b', 2, { space: 8, at: rows(0, 44, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(pag.places[1]).toEqual({ slice: 0, splits: [], set: 22 });
+    expect(pag.places[2].fixed).toBe(0);
+  });
+
+  test('a box is never given more than a line less than its height', () => {
+    // A place-holder of 30 in a room of 12 would lose its last rows: the rows after it are laid
+    // out below it, as before (G1-F8).
+    const blocks = [
+      text('a', 2, { at: rows(0, 0, 2) }),
+      { id: 'x', kind: 'box', height: 30, space: 0 } as Block,
+      text('b', 2, { at: rows(0, 32, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(pag.places[1].room).toBeUndefined();
+    expect(pag.places[2].fixed).toBeUndefined();
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'x@0/20', 'b@0/50']);
+  });
+
+  test('a heading with a label after it goes to the page of its paragraph, not to the foot of the page before', () => {
+    // The Overleaf user's paper: `\section{Design}` and `\label{sec:design}` on the next line, a
+    // box of no height. The paragraph is the first the build set on page 2; the heading was left
+    // at the foot of page 1, as if the label parted them.
+    const blocks = [
+      text('a', 6, { at: rows(0, 0, 6) }),
+      heading('design'),
+      label('l'),
+      text('b', 3, { space: 4, at: rows(1, 14, 3) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(slicesOf(pag)).toEqual([0, 1, 1, 1]);
+    expect(pag.columns[1]).toMatchObject({ block: 1, line: 0 });
+    expect(pag.places[3].fixed).toBe(0);
+    // Without a build, too: the page builder keeps the heading with the paragraph past the label.
+    const live = [text('a', 8), heading('design'), label('l'), text('b', 3)];
+    expect(slicesOf(paginate(live, RULES, SHAPE))).toEqual([0, 1, 1, 1]);
+  });
+
+  test('a float is set once, where the build set it, and the blocks around it as if it were not among them', () => {
+    // The Overleaf user's paper: a table written in Section 4 that TeX set at the top of page 2,
+    // above "3 Design". The page left a blank band there and drew the table after Section 4, and
+    // every block after it was laid out again, off the build's places.
+    const table: Block = {
+      id: 'table',
+      kind: 'box',
+      height: 25,
+      space: 5,
+      at: [{ slice: 1, top: 0 }],
+    };
+    const blocks = [
+      text('a', 8, { at: rows(0, 0, 8) }),
+      heading('design'),
+      label('l'),
+      text('b', 2, { space: 4, at: rows(1, 50, 2) }),
+      heading('evaluation'),
+      text('c', 1, { space: 4, at: rows(1, 80, 1) }),
+      table,
+      text('d', 1, { at: rows(1, 90, 1) }),
+      text('e', 2, { at: rows(2, 0, 2) }),
+    ];
+    expect(floatsOf(blocks)).toEqual(blocks.map((b) => b.id === 'table'));
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(pag.places[6]).toEqual({ slice: 1, splits: [], fixed: 0, apart: true });
+    expect(where(pag, blocks)[6]).toBe('table@1/0');
+    // Every proven block is where the build set it, the ones after the float too.
+    for (const b of [0, 3, 5, 7, 8]) expect(pag.places[b].fixed, blocks[b].id).toBe(0);
+    expect(slicesOf(pag)).toEqual([0, 1, 1, 1, 1, 1, 1, 1, 2]);
+    // The heading is on page 2, below the float and down to its paragraph (not under the float).
+    expect(pag.places[1]).toEqual({ slice: 1, splits: [], set: 36 });
+    expect(pag.columns.map((c) => [c.block, c.line])).toEqual([
+      [0, 0],
+      [1, 0],
+      [8, 0],
+    ]);
+  });
+
+  test('a float the build moved to a later page is there, and the text after it stays on its page', () => {
+    // A figure written on page 1 that TeX set at the top of page 2 (`[t]`), and one on a page of
+    // floats after the last of the text.
+    const figure: Block = { id: 'fig', kind: 'box', height: 30, at: [{ slice: 1, top: 0 }] };
+    const last: Block = { id: 'last', kind: 'box', height: 60, at: [{ slice: 2, top: 20 }] };
+    const blocks = [
+      text('a', 4, { at: rows(0, 0, 4) }),
+      figure,
+      text('b', 5, { at: rows(0, 40, 5) }),
+      text('c', 3, { at: rows(1, 40, 3) }),
+      last,
+      text('d', 2, { at: rows(1, 70, 2) }),
+    ];
+    expect(floatsOf(blocks)).toEqual([false, true, false, false, true, false]);
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(pag, blocks)).toEqual([
+      'a@0/0',
+      'fig@1/0',
+      'b@0/40',
+      'c@1/40',
+      'last@2/20',
+      'd@1/70',
+    ]);
+    expect(pag.places.map((p) => !!p.apart)).toEqual([false, true, false, false, true, false]);
+    // A slice for the page of floats, with no text on it.
+    expect(pag.slices).toHaveLength(3);
+    expect(pag.columns[2]).toMatchObject({ block: blocks.length, line: 0 });
+  });
+
+  test('a box the build set in reading order is not a float', () => {
+    const blocks = [
+      text('a', 2, { at: rows(0, 0, 2) }),
+      { id: 'x', kind: 'box', height: 20, at: [{ slice: 0, top: 25 }] } as Block,
+      text('b', 2, { at: rows(0, 50, 2) }),
+    ];
+    expect(floatsOf(blocks)).toEqual([false, false, false]);
+    expect(paginateSettled(blocks, RULES, SHAPE).places[1]).toEqual({
+      slice: 0,
+      splits: [],
+      fixed: 0,
+    });
+  });
+
+  test('after an edit the page builder lays the text out below a float set at the head of its page', () => {
+    // The build moved the table to the head of page 2, past "b". "c" has changed since: it and
+    // what follows are the page builder's again, from below the float, never under it.
+    const table: Block = { id: 'table', kind: 'box', height: 30, at: [{ slice: 1, top: 0 }] };
+    const blocks = [
+      text('a', 8, { at: rows(0, 0, 8) }),
+      table,
+      text('b', 2, { at: rows(0, 80, 2) }),
+      text('c', 2, { changed: true }),
+      text('d', 2, { at: rows(1, 60, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'table@1/0', 'b@0/80', 'c@1/30', 'd@1/50']);
+    expect(pag.places[1].apart).toBe(true);
+    expect(pag.places[3].set).toBe(30);
+    expect(pag.places[4].fixed).toBeUndefined();
   });
 });

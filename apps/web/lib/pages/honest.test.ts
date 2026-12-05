@@ -23,8 +23,10 @@ import {
   NOT_BUILT,
   overlaps,
   type PageFacts,
+  pagesInPdf,
   pageStatus,
   partWords,
+  placeWords,
   READING,
   type Row,
 } from './honest';
@@ -230,5 +232,52 @@ describe('the PDF against the text: one answer for Pages and Source', () => {
       expect(source.state === 'The PDF is behind the text.').toBe(page.words === AHEAD);
       expect(source.pdf).toBe(pdf);
     }
+  });
+});
+
+// G1-F22: the list says what differs, of headings and displays too. Before, "Show which" said of a
+// paragraph on the wrong page only that it "is not where the PDF has it", and of a heading alone
+// at the foot of a page nothing at all.
+describe('where the PDF has a block', () => {
+  const on = (first: number | null, last = first) => ({
+    first,
+    last,
+    heading: false,
+    aside: false,
+  });
+  const heading = { first: null, last: null, heading: true, aside: false };
+  const display = { first: null, last: null, heading: false, aside: false };
+
+  test('a heading is on the page of the block the build set after it', () => {
+    // "3 Design": the paragraph before ends on page 1, the one after starts on page 2.
+    expect(pagesInPdf([on(1), heading, on(2)])).toEqual([1, 2, 2]);
+    // Past a label, which prints nothing and says nothing.
+    const label = { first: null, last: null, heading: false, aside: true };
+    expect(pagesInPdf([on(1), heading, label, on(2)])).toEqual([1, 2, null, 2]);
+  });
+
+  test('a display is on the page of the blocks around it, where they agree', () => {
+    expect(pagesInPdf([on(1), display, on(1)])).toEqual([1, 1, 1]);
+    // Between a paragraph that ends page 1 and one that starts page 2, it cannot be told.
+    expect(pagesInPdf([on(1), display, on(2)])).toEqual([1, null, 2]);
+    // A paragraph the build split is on the page it starts on, and ends the page it ends on.
+    expect(pagesInPdf([on(1, 2), display, on(2)])).toEqual([1, 2, 2]);
+  });
+
+  test('a float says its own page and none of its neighbours’', () => {
+    const float = { first: 2, last: 2, heading: false, aside: true };
+    expect(pagesInPdf([on(1), float, display, on(1)])).toEqual([1, 2, 1, 1]);
+  });
+
+  test('the words say the pages, or how far off the place is, or nothing', () => {
+    expect(placeWords(2, 1, null)).toBe('is on page 2 in the PDF, page 1 here');
+    expect(placeWords(1, 2, 14.2)).toBe('is on page 1 in the PDF, page 2 here');
+    expect(placeWords(2, 2, 7.6)).toBe('is drawn 8 pt lower on the page than in the PDF');
+    expect(placeWords(2, 2, -0.2)).toBe('is drawn 1 pt higher on the page than in the PDF');
+    expect(placeWords(2, 2, null)).toBeNull();
+    expect(placeWords(null, 2, null)).toBeNull();
+    expect(
+      partWords({ pos: 7, page: 1, what: `the heading “3 Design” ${placeWords(2, 1, null)}` }),
+    ).toBe('Page 1: the heading “3 Design” is on page 2 in the PDF, page 1 here.');
   });
 });

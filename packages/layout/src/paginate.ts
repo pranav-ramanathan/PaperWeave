@@ -84,6 +84,19 @@ export type Place = {
   splits: number[];
   /** The rows from this one on are where the build set them (`Block.at`; settled.ts). */
   fixed?: number;
+  /**
+   * The top of its first row, from its slice's head, for a block the build did not prove that
+   * settled.ts set in the room the build left between two it did (its rows follow one another).
+   */
+  set?: number;
+  /** A box set in less room than its height: the room the build left for it (settled.ts). */
+  room?: number;
+  /**
+   * A box the build set out of reading order (a float: at the top of its page, or on a later
+   * one). It is at `Block.at`, apart from the blocks around it: they are set as if it were not
+   * among them, and its slice need not be the one the blocks around it are in (settled.ts).
+   */
+  apart?: true;
 };
 
 export type Pagination = {
@@ -130,7 +143,19 @@ export function pageCost(natural: number, height: number, stretch: number, penal
 }
 
 export const isBox = (b: Block) => b.kind === 'box';
-const keeps = (b: Block | undefined) => b?.kind === 'heading';
+/** A box that prints nothing (a `\label`, a comment): no height, no glue. */
+const isNothing = (b: Block) => isBox(b) && !b.height && !b.space;
+/**
+ * Whether the block before block `b` is a heading, which keeps with what follows it. What prints
+ * nothing does not stand between them: `\section{…}` and its `\label` on the next line are a
+ * heading and a box of no height, and the paragraph after them is still the heading's (G1-F22: a
+ * heading with a label was left alone at the foot of a page).
+ */
+function keeps(blocks: readonly Block[], b: number) {
+  let i = b - 1;
+  while (i > 0 && isNothing(blocks[i])) i--;
+  return blocks[i]?.kind === 'heading';
+}
 export const rowsOf = (b: Block) => (isBox(b) ? 1 : b.lines!);
 /** The height of one of a block's rows: a line, or a box's whole height. */
 export const rowHeight = (b: Block, rules: Rules) =>
@@ -149,14 +174,15 @@ export function check(blocks: readonly Block[]) {
 }
 
 /** The penalty for a page break just before line `line` of block `b` (`INF_PENALTY` or more:
- * not a breakpoint). Reads block `b` and the block before it, nothing else. */
+ * not a breakpoint). Reads block `b` and the block before it (and the blocks that print nothing
+ * between that one and `b`), nothing else. */
 export function penaltyAt(blocks: readonly Block[], b: number, line: number, rules: Rules) {
   const block = blocks[b];
-  if (line === 0) return keeps(blocks[b - 1]) ? INF_PENALTY : (block.penalty ?? 0);
+  if (line === 0) return keeps(blocks, b) ? INF_PENALTY : (block.penalty ?? 0);
   if (block.kind !== 'text') return INF_PENALTY; // a heading's lines stay together
   // The first paragraph after a heading cannot be broken after its first line (LaTeX's
   // \@afterheading sets \clubpenalty to 10000 for it): the heading keeps two lines.
-  if (line === 1 && keeps(blocks[b - 1])) return INF_PENALTY;
+  if (line === 1 && keeps(blocks, b)) return INF_PENALTY;
   let p = 0;
   if (line === 1) p += rules.club;
   if (line === block.lines! - 1) p += rules.widow;

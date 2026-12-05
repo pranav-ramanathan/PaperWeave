@@ -22,14 +22,19 @@ import {
   onLook,
   overlaps,
   type PageFacts,
+  pagesInPdf,
   pageSays,
   pageStatus,
   partWords,
+  placeWords,
   type Row,
   type Unlike,
 } from '../honest';
-import { isHard } from '../nodes/hardview';
+import { printedName, refName } from '../nodes/hard';
+import { envOf, isHard } from '../nodes/hardview';
 import { settler } from '../settle';
+import { PX } from '../sheets';
+import { target } from '../slices';
 
 declare module '../view' {
   interface PagesOptions {
@@ -137,25 +142,61 @@ export const settle: PagesFeature = {
 
 // ------------------------------------------------------------------ The facts
 
-/** How the status names a block of the layout: "the paragraph “Each replica holds…”". */
-function nounOf(node: PMNode): string {
-  const words = node.textContent.trim().split(/\s+/).filter(Boolean);
-  const quote = words.length
-    ? `“${words.slice(0, 4).join(' ')}${words.length > 4 ? '…' : ''}”`
-    : '';
+/**
+ * What a block prints, as the page draws it: its text with what stands for each command in it (a
+ * reference's number, a macro's text, a formula as it is drawn), a heading's number before its
+ * title. Read from the block's own DOM, up to `limit` characters (the status wants a few words).
+ */
+export function printedWords(el: Node | null, limit = 160): string {
+  let out = '';
+  const read = (node: Node) => {
+    if (out.length > limit) return;
+    if (node.nodeType === 3) return void (out += node.nodeValue ?? '');
+    if (!(node instanceof Element)) return;
+    // KaTeX draws a formula twice: once to be seen, once (MathML) to be read out.
+    if (node.classList.contains('katex-mathml') || node.hasAttribute('hidden')) return;
+    node.childNodes.forEach(read);
+    // A heading's number is set apart from its title.
+    if (node.classList.contains('pg-hnum')) out += ' ';
+  };
+  if (el) read(el);
+  return out.replace(/[\u200b\u2060]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+/** “Table 1 reports the…”: the first words of a text, in quotes; '' for none. */
+function quoted(text: string, n = 4): string {
+  const words = text.split(' ').filter(Boolean);
+  return words.length ? `“${words.slice(0, n).join(' ')}${words.length > n ? '…' : ''}”` : '';
+}
+
+/**
+ * How the status names a block of the layout, by what it prints (G1-F22: "the paragraph “Table 1
+ * reports the…”", never "Table reports…"): the paragraph or list by its first words as drawn, a
+ * heading by its number and title, a picture by what the PDF calls it ("Table 1", "Lemma 2.1",
+ * "the references"), an equation by its number.
+ */
+function nounOf(node: PMNode, el: Node | null): string {
+  const words = printedWords(el);
   switch (node.type.name) {
     case 'paragraph':
-      return quote ? `the paragraph ${quote}` : 'a paragraph';
+      return words ? `the paragraph ${quoted(words)}` : 'a paragraph';
     case 'heading':
-      return quote ? `the heading ${quote}` : 'a heading';
+      return words ? `the heading ${quoted(words, 8)}` : 'a heading';
     case 'list':
-      return 'a list';
-    case 'math_block':
-      return 'an equation';
+      return words ? `the list ${quoted(words)}` : 'a list';
+    case 'math_block': {
+      const tag = el instanceof Element ? el.querySelector('.katex-html .tag') : null;
+      const number = printedWords(tag);
+      return number ? `equation ${number}` : 'an equation';
+    }
     case 'raw_block': {
-      const first = String(node.attrs.src ?? '')
-        .trim()
-        .split('\n')[0];
+      const src = String(node.attrs.src ?? '').trim();
+      if (isHard(node) && el instanceof Element) {
+        // A picture from the PDF: what the PDF prints there says what it is called.
+        const drawn = el.querySelector('canvas[data-named="pdf"]')?.getAttribute('aria-label');
+        return refName(printedName(envOf(src), drawn ?? ''));
+      }
+      const first = src.split('\n')[0]!;
       return first
         ? `the LaTeX “${first.length > 40 ? `${first.slice(0, 40)}…` : first}”`
         : 'a block';
@@ -183,27 +224,63 @@ export function facts(env: FeatureEnv, settled: string | null): PageFacts {
   return { ...base, caughtUp, unlike: unlikeOf(env, look) };
 }
 
-/** Every part of the page not drawn as the build drew it (honest.ts, 3 to 6). */
+/**
+ * Every part of the page not drawn as the build drew it (honest.ts, 3 to 6), each named by what it
+ * prints and with what differs (G1-F22): the page the PDF has it on against the page it is on
+ * here, how far from the PDF's place it is drawn, what is drawn over what. Headings, displays and
+ * pictures are looked at as paragraphs are.
+ */
 function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
   const L = env.layout;
-  const cols = env.frame.cols;
+  const f = env.frame;
+  const view = env.view();
   const said = new Map<number, string[]>();
-  const pageOf = (b: number) => Math.floor(L.shown(b, 0).slice / cols) + 1;
+  const pageOfSlice = (slice: number) => Math.floor(slice / f.cols) + 1;
+  const pageOf = (b: number) => pageOfSlice(L.shown(b, 0).slice);
   const tell = (b: number, what: string) => said.set(b, [...(said.get(b) ?? []), what]);
-  const rows: Row[] = [];
+  const nouns = new Map<number, string>();
+  const noun = (b: number) => {
+    let name = nouns.get(b);
+    if (name === undefined) {
+      const { start, node } = L.block(b);
+      nouns.set(b, (name = nounOf(node, view?.nodeDOM(start) ?? null)));
+    }
+    return name;
+  };
   const n = L.count();
+  const placed = Array.from({ length: n }, (_, b) => L.placed(b));
+  // The page the PDF has each block on (honest.ts `pagesInPdf`).
+  const pageAt = (a: { slice: number } | null | undefined) => (a ? pageOfSlice(a.slice) : null);
+  const inPdf = pagesInPdf(
+    placed.map((p) => ({
+      first: p.changed ? null : pageAt(p.built?.[0]),
+      last: p.changed ? null : pageAt(p.built?.findLast(Boolean)),
+      heading: p.node.type.name === 'heading',
+      aside: p.lh <= 0 || p.apart || p.changed,
+    })),
+  );
+  const rows: Row[] = [];
   for (let b = 0; b < n; b++) {
-    const p = L.placed(b);
+    const p = placed[b]!;
     // Printed nothing (the preamble, a label): no room, nothing to compare.
     if (p.lh <= 0) continue;
     for (let row = 0; row < p.rows; row++) {
       const r = L.shown(b, row);
       rows.push({ block: b, slice: r.slice, top: r.y, height: r.h });
     }
-    const noun = nounOf(p.node);
-    if (p.changed) tell(b, `${noun} has changed since the build`);
-    else if (p.text && !p.pinned) tell(b, `${noun} is not on the PDF’s lines yet`);
-    else if ((p.text || p.anchored) && !p.fixed) tell(b, `${noun} is not where the PDF has it`);
+    if (p.changed) tell(b, `${noun(b)} has changed since the build`);
+    else {
+      // Where the build said its place and it is not set there: how far below, in points.
+      const at = p.fixed ? null : p.built?.[0];
+      const off = at ? (L.shown(b, 0).y - (target(at.slice, f).y + at.top)) / PX : null;
+      const where = placeWords(inPdf[b]!, pageOf(b), off);
+      if (where) tell(b, `${noun(b)} ${where}`);
+    }
+    if (p.text && !p.pinned && !p.changed)
+      tell(
+        b,
+        `${noun(b)} may break its lines differently: its line ends could not be read from the PDF`,
+      );
     // A box a feature sets for itself (the abstract's heading) is that feature's drawing; a
     // picture the build placed says for itself where it is not as the build drew it (G1-F16).
     const own = p.role === 'box' && !p.anchored ? null : env.unlike(p.node);
@@ -211,10 +288,11 @@ function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
     // LaTeX that the page shows as it is written (the end of an environment, a command it does
     // not know): the PDF prints something else there, or nothing.
     else if (p.node.type.name === 'raw_block' && !p.role && !isHard(p.node))
-      tell(b, 'LaTeX is shown here as it is written, not as the PDF prints it');
+      tell(b, `${noun(b)} is shown as it is written, not as the PDF prints it`);
   }
-  for (const [a, b] of overlaps(rows))
-    tell(b, `${nounOf(L.placed(b).node)} is drawn over ${nounOf(L.placed(a).node)}`);
+  // Top to bottom on each slice, as they are drawn: a float is not where its place in the text is.
+  rows.sort((a, b) => a.slice - b.slice || a.top - b.top);
+  for (const [a, b] of overlaps(rows)) tell(b, `${noun(b)} is drawn over ${noun(a)}`);
   const out: Unlike[] = [];
   if (!look.own)
     out.push({
