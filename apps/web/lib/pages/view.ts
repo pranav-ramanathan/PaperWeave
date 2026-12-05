@@ -213,6 +213,15 @@ type Ctx = {
   moved: Set<PMNode>;
   /** The features' parts (features.ts): sizes of atoms they draw, and words before a layout. */
   parts: Parts;
+  /**
+   * Whether an atom of the text block whose content starts at `pos` is open (its LaTeX in a
+   * field), from the view once there is one: its line is then not TeX's in any case.
+   */
+  opened?: (pos: number) => boolean;
+  /** Text blocks whose pins were last found too wide for the face drawn (`tooWide`). */
+  wide: WeakSet<PMNode>;
+  /** Text blocks last broken looser than TeX's breaker would, its lines too wide as drawn. */
+  loose: WeakSet<PMNode>;
   /** An average character's width in a font, for estimated lines (`roughLines`). */
   charW: Map<FontKey, number>;
   /** A block atom's height as a feature last gave it, and when (`sizes`). */
@@ -458,26 +467,51 @@ function partOf(
   // On TeX's lines, where a build pinned the block (settle.ts); marked if that moved a line end.
   let pinned = false;
   let wide = false;
+  // Only the face is judged, on the text as the build saw it (G1-F18): a block typed in since
+  // keeps its pin until it is built again (settle.ts), and where an atom is drawn otherwise than
+  // the PDF printed it (its key, its LaTeX), its line runs on past the column for now. While an
+  // atom is open in a field, the block is set as it was found before: its lines do not move
+  // under the field.
+  let judge: boolean | undefined;
+  const judged = () => (judge ??= ctx.built.has(node) && !unlikeOf(ctx, node));
+  const open = () => !!ctx.opened?.(pos);
   if (!lines && pin) {
     // Justified to TeX's line width where the pin says it (a list's, the abstract's).
     const tex = pin.lines?.[0]?.width;
     const at = tex ? { ...set, width: pxOf(tex) } : set;
     lines = pinnedLines(para, pin.ends, at, ctx.measure);
     // Too wide for the face drawn: the page's own lines, never a line past the column or hidden.
-    if (lines && tooWide(para, lines, at)) [lines, wide] = [null, true];
+    if (lines && judged()) {
+      if (!open()) {
+        if (tooWide(para, lines, at)) ctx.wide.add(node);
+        else ctx.wide.delete(node);
+      }
+      if (ctx.wide.has(node)) [lines, wide] = [null, true];
+    }
     pinned = !!lines;
     if (lines && had && !had.rough && !sameEnds(had.lines, lines)) ctx.moved.add(node);
   }
   if (!lines) {
     // In the caret's block, the lines above the caret stay as they are (DESIGN 4.2).
     const frozen = caret && typing.was.key === key ? frozenOf(typing, para) : undefined;
-    const broken = breakText(para, set, ctx.measure, { policy: ctx.policy, frozen });
+    const broken = breakText(para, set, ctx.measure, {
+      policy: ctx.policy,
+      frozen,
+      overfull: () => !judged() || (open() && !ctx.loose.has(node)),
+    });
+    if (judged() && !open()) {
+      if (broken.loose) ctx.loose.add(node);
+      else ctx.loose.delete(node);
+    }
     lines = broken.lines;
     if (caret) ctx.frozen = broken.frozen ? node : null;
   } else if (caret && ctx.frozen) ctx.frozen = node;
   ctx.texts.set(node, { key, para, lines, pin, pinned, wide });
   return { node, pos, para, lines, width, pinned, wide };
 }
+
+/** Whether a feature says a block is drawn otherwise than the PDF has it (an atom by its key). */
+const unlikeOf = (ctx: Ctx, node: PMNode) => ctx.parts.unlike.some((unlike) => !!unlike(node));
 
 /** The paginator's block for a document block: the same object while nothing in it changed. */
 function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
@@ -1223,6 +1257,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     frozen: null,
     pins,
     built,
+    wide: new WeakSet(),
+    loose: new WeakSet(),
     moved: new Set(),
     parts,
     charW: new Map(),
@@ -1585,6 +1621,13 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       if (at.b === want.b && at.row === want.row) return own;
     }
     return { pos: want.pos, inside: -1 };
+  };
+  ctx.opened = (pos) => {
+    try {
+      return !!(view.nodeDOM(pos - 1) as HTMLElement | null)?.querySelector?.('.pw-open');
+    } catch {
+      return false;
+    }
   };
   bridge.attach({ getState: () => view.state, dispatch: (tr) => view.dispatch(tr) });
   bridge.sync();

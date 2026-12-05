@@ -202,10 +202,21 @@ export type BreakOptions = {
    * not, and every line after it, is broken again.
    */
   frozen?: readonly Kept[];
+  /**
+   * Whether to keep TeX's lines where one is too wide as drawn (`tooWide`), as an overfull line
+   * of TeX's last pass; asked only then. The view keeps them where the width is not the face's
+   * (an atom drawn as its key, or open in a field, wider than what it stands for).
+   */
+  overfull?: () => boolean;
 };
 
 /** A text block's lines, and how many of them were kept frozen. */
-export type Broken = { lines: Line[]; frozen: number };
+export type Broken = {
+  lines: Line[];
+  frozen: number;
+  /** TeX's lines were too wide as drawn, and these are looser ones (`breakText`). */
+  loose?: boolean;
+};
 
 /**
  * Break a text block into lines by the policy given, keeping the frozen lines asked for. The last
@@ -220,15 +231,15 @@ export function breakText(
 ): Broken {
   if (opts.policy === 'tex' && /[^ \u00a0]/.test(para.text)) {
     const tex = texLines(para, set, measure, opts.frozen ?? []);
-    if (!tooWide(para, tex.lines, set)) return tex;
+    if (!tooWide(para, tex.lines, set) || opts.overfull?.()) return tex;
     // A line TeX's model lets be wider than the page draws it (its last pass keeps overfull
     // lines; with a command at the PDF's width, CellFormer's paragraph did): TeX's lines with
     // any looseness allowed (`\sloppy`), which never runs a line past its column where another
     // break can be had. Where one still is, after the lines kept frozen, first fit's.
     const sloppy = texLines(para, set, measure, opts.frozen ?? [], { tolerance: 10000 });
-    if (!tooWide(para, sloppy.lines, set)) return sloppy;
+    if (!tooWide(para, sloppy.lines, set)) return { ...sloppy, loose: true };
     const kept = tex.lines.slice(0, tex.frozen);
-    return { frozen: kept.length, lines: firstFit(para, set, measure, kept) };
+    return { frozen: kept.length, lines: firstFit(para, set, measure, kept), loose: true };
   }
   // First fit never breaks inside a word or at a tie: a kept line must end after spaces.
   const kept: Line[] = [];
