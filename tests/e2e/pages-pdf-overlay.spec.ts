@@ -5,7 +5,7 @@
 // (README.md, "Test slots").
 //
 // - (a) It scrolls with the wheel and the keyboard; it stays a modal (focus starts on Close, Tab
-//   stays inside, Esc gives focus back to the PDF button); axe finds nothing.
+//   stays inside, Esc gives focus back to the text, at the caret: G1-F17); axe finds nothing.
 // - (b) It opens at the caret's place in the PDF: the caret on page 2, the overlay on page 2.
 // - (c) Its header says "The page matches this PDF" where the page's status says it matches, and
 //   the page's own words where it does not.
@@ -206,7 +206,8 @@ test('(a) the overlay scrolls with the wheel and the keyboard, and is still a mo
   await scrolled(pane, () => page.keyboard.press('Home'), 'Home');
   expect(await scrollTop(pane)).toBe(0);
 
-  // Still a modal: Tab stays inside, and Esc gives focus back to the PDF button.
+  // Still a modal: Tab stays inside, and Esc gives focus back to the text (G1-F17: typing after
+  // it went nowhere when the focus was given to the button and fell to the page's body).
   for (let i = 0; i < 6; i++) {
     expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
     await page.keyboard.press('Tab');
@@ -214,7 +215,7 @@ test('(a) the overlay scrolls with the wheel and the keyboard, and is still a mo
   await audit(page, 'pages PDF overlay, scrolled');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(button).toBeFocused();
+  await expect(page.locator(`${GALLEY}.ProseMirror`)).toBeFocused();
 
   // Opened again, focus is on Close again, though the pages are shown at once.
   await button.click();
