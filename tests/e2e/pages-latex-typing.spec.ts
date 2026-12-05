@@ -10,7 +10,7 @@
 // - a command chosen right after Enter goes in the new paragraph;
 // - what is kept as text says so ("Typed as text: \word. Undo to keep it as a command"), and Undo
 //   gives the command back; every conversion's Undo gives back the text as typed;
-// - the `\` list is a combobox that says how many commands it offers and which is first, and in
+// - the `\` list stays a textbox that points at the list and says how many commands it offers and which is first, and in
 //   prose it offers text commands before maths ones.
 //
 // Every key is typed at speed, with nothing awaited between. The bytes checked are the paper's own,
@@ -374,7 +374,7 @@ test('a command chosen after Enter goes in the new paragraph', async ({ browser 
   await expect(page.locator(GALLEY)).toBeFocused();
 });
 
-test('the command list is a combobox that says how many commands it has; text commands come first', async ({
+test('the command list is announced and controlled from the textbox, and says how many commands it has; text commands come first', async ({
   browser,
 }) => {
   test.setTimeout(420_000);
@@ -383,10 +383,12 @@ test('the command list is a combobox that says how many commands it has; text co
   const galley = page.locator(GALLEY);
 
   await clickAfterWord(page, 'Kestrel');
-  await expect(galley).toHaveAttribute('role', 'combobox');
-  await expect(galley).toHaveAttribute('aria-expanded', 'false');
+  await expect(galley).toHaveAttribute('role', 'textbox');
+  await expect(galley).toHaveAttribute('aria-multiline', 'true');
+  await expect(galley).not.toHaveAttribute('aria-expanded', /./);
+  await expect(galley).not.toHaveAttribute('aria-controls', /./);
   await expect(galley).not.toHaveAttribute('aria-activedescendant', /./);
-  expect(await axeFound(page, 'the closed combobox')).toEqual([]);
+  expect(await axeFound(page, 'the closed list')).toEqual([]);
 
   // Text commands before maths ones: the paper's own, then \emph and its kin, then \text.
   await page.keyboard.type(' \\te');
@@ -394,12 +396,14 @@ test('the command list is a combobox that says how many commands it has; text co
   await expect
     .poll(() => offered(page))
     .toEqual(['textbf', 'textit', 'texttt', 'textasciitilde', 'text']);
-  await expect(galley).toHaveAttribute('aria-expanded', 'true');
+  await expect(galley).toHaveAttribute('role', 'textbox');
+  await expect(galley).toHaveAttribute('aria-multiline', 'true');
+  await expect(galley).not.toHaveAttribute('aria-expanded', /./);
   await expect(galley).toHaveAttribute('aria-controls', (await list(page).getAttribute('id'))!);
   const first = list(page).getByRole('option').first();
   await expect(galley).toHaveAttribute('aria-activedescendant', (await first.getAttribute('id'))!);
   await expect(live(page)).toHaveText('5 LaTeX commands; \\textbf, Bold text');
-  expect(await axeFound(page, 'the open combobox')).toEqual([]);
+  expect(await axeFound(page, 'the open list')).toEqual([]);
 
   // More letters, fewer commands, said again: one command, in the singular.
   await page.keyboard.type('xta');
@@ -408,8 +412,8 @@ test('the command list is a combobox that says how many commands it has; text co
     '1 LaTeX command; \\textasciitilde, A tilde character (~ is a tie)',
   );
   await page.keyboard.press('Escape');
-  await expect(galley).toHaveAttribute('aria-expanded', 'false');
   await expect(galley).not.toHaveAttribute('aria-controls', /./);
+  await expect(galley).not.toHaveAttribute('aria-activedescendant', /./);
 
   // The paper's own macro comes before the maths commands that start with the same letters.
   await clickAfterWord(page, 'Heron');

@@ -33,7 +33,7 @@
 // What is kept as text says so: "Typed as text: \word. Undo to keep it as a command", at the
 // character that ended the word (a space, a brace, Escape). Undo gives the command (`keepTyped`).
 //
-// The list is a combobox (the galley's role while it can be offered), says how many commands it
+// The galley stays a textbox; the list says how many commands it
 // offers and which is first, and in text offers text commands before maths ones (habits.ts).
 import { toSrc } from '@paperweave/bridge';
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
@@ -245,18 +245,11 @@ export const habits: PagesFeature = {
     };
 
     /**
-     * The galley is a combobox (a text with a list of commands to choose from): it says whether
-     * the list is open and which option is active, and what it controls.
+     * The galley stays a multi-line textbox; while the list is open it says which list it
+     * controls and which option is active (both valid on a textbox), and not otherwise.
      */
     const announceActive = (view: EditorView) => {
       const dom = view.dom;
-      if (env.editable()) {
-        dom.setAttribute('role', 'combobox');
-        dom.setAttribute('aria-haspopup', 'listbox');
-        dom.setAttribute('aria-expanded', String(!!shown));
-        // A combobox has no `aria-multiline` (axe: aria-allowed-attr); the text is still many lines.
-        dom.removeAttribute('aria-multiline');
-      }
       if (shown) {
         dom.setAttribute('aria-controls', id);
         dom.setAttribute('aria-autocomplete', 'list');
