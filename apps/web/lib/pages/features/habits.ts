@@ -79,7 +79,9 @@ export const habits: PagesFeature = {
     const tellOnce = () => {
       if (told) return;
       told = true;
-      say(KEPT);
+      // Said once the typed text has gone into the shared text, which clears what the view said
+      // (PagesView: cleared when the text changes): that is just after the editor's update.
+      queueMicrotask(() => say(KEPT));
     };
 
     /** The caret goes just after what stands at `at` (a formula or a command made there). */
