@@ -655,12 +655,15 @@ export default function FileEditor(props: {
   };
   /**
    * The keyboard back to the text, at its caret, in the view that is shown: after the PDF
-   * overlay, Escape in the toolbar, and "Skip to the text" (G1-F17).
+   * overlay, Escape in the toolbar, and "Skip to the text" (G1-F17). Says whether the text has
+   * it now (there is no text to go to while the page is still being drawn).
    */
   const toText = () => {
     if (inPages()) pagesHandle.current.land(null);
     else if (modeNow.current === 'visual') live.current?.visual?.focus();
     else live.current?.view.focus();
+    const text = document.getElementById('text');
+    return !!text && text !== document.activeElement && text.contains(document.activeElement);
   };
   /** In the source view, the LaTeX goes in as it is, where the selection was when asked. */
   const sourceApply = (): FormulaRequest['apply'] | null => {
@@ -2290,7 +2293,7 @@ export default function FileEditor(props: {
         )}
       </div>
       {props.visual && (
-        <Toolbar label="Editor tools" onEscape={toText}>
+        <Toolbar label="Editor tools" onEscape={inPages() ? toText : undefined}>
           <span role="group" aria-label="View">
             {(['visual', 'source'] as const).map((m) => (
               <button
@@ -2446,8 +2449,13 @@ export default function FileEditor(props: {
           </span>
         )}
       </div>
-      {/* "Skip to the text" lands here, and the keyboard goes on into the text, at its caret. */}
-      <div id="text" tabIndex={-1} onFocus={(e) => e.target === e.currentTarget && toText()}>
+      {/* "Skip to the text" lands here; in Pages the keyboard goes on into the text, at its caret
+          (the page's own group and its bar came first, two Tabs short of the text). */}
+      <div
+        id="text"
+        tabIndex={-1}
+        onFocus={(e) => e.target === e.currentTarget && inPages() && toText()}
+      >
         <div className="visual" ref={visualHost} hidden={mode !== 'visual' || pagesOn} />
         {pagesOn && mode === 'visual' && (
           <PagesView
