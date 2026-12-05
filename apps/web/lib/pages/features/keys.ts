@@ -9,7 +9,7 @@ import { pagesKeys } from '../keys';
 export const keys: PagesFeature = {
   name: 'keys',
   mount(env) {
-    const k = pagesKeys({ frame: env.frame, ...env.layout });
+    const k = pagesKeys({ frame: env.frame, ...env.layout }, (m) => env.source.say?.(m));
     return {
       plugins: [new Plugin({ view: (v) => ({ destroy: k.watch(v) }) })],
       keys: { moves: k.moves, down: k.down },

@@ -6,7 +6,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { schema } from '@paperweave/bridge';
 import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { type KeyLayout, pagesKeys, type Row } from './keys';
 import type { Line } from './lines';
 import { ARTICLE, type Frame } from './sheets';
@@ -152,9 +152,134 @@ test('inside one column the browser moves the caret', () => {
   const keys = pagesKeys(L);
   expect(keys.down(viewAt(P0 + 4), key('ArrowDown'))).toBe(false);
   expect(keys.down(viewAt(P3 + 14), key('ArrowDown'))).toBe(false);
-  // Off either end of the text.
-  expect(keys.down(viewAt(P3 + 24), key('ArrowDown'))).toBe(false);
-  expect(keys.down(viewAt(P0 + 4), key('ArrowUp'))).toBe(false);
+});
+
+test('off either end of the text the caret goes to the end and the page says so (G1-F12)', () => {
+  const said: string[] = [];
+  const keys = pagesKeys(L, (m) => said.push(m));
+  const last = viewAt(P3 + 24);
+  expect(keys.down(last, key('ArrowDown'))).toBe(true);
+  expect(sel(last).head).toBe(P3 + 29);
+  expect(keys.down(last, key('ArrowDown'))).toBe(true);
+  expect(sel(last).head).toBe(P3 + 29);
+  const first = viewAt(P0 + 4);
+  expect(keys.down(first, key('ArrowUp'))).toBe(true);
+  expect(sel(first).head).toBe(P0);
+  expect(said).toEqual(['End of paper', 'End of paper', 'Start of paper']);
+});
+
+test('Up and Down pass over blocks that print nothing (G1-F12)', () => {
+  const para = (t: string) => schema.node('paragraph', null, [schema.text(t)]);
+  const nil = (label: string, src: string) => schema.node('raw_block', { src, label });
+  const d = schema.node('doc', null, [
+    para('aaaaaaaaa'),
+    nil('label', '\\label{x}'),
+    para('bbbbbbbbb'),
+    nil('end document', '\\end{document}'),
+  ]);
+  const starts = [0, 11, 12, 23];
+  const same = (b: number) => ({ slice: 0, x: 50, y: 40 + b * 10, h: 10 });
+  const line = (b: number, row: number) =>
+    b % 2 === 0 ? { pos: starts[b] + 1, li: row, lines: [LINES[0]] } : null;
+  const M: KeyLayout = {
+    ...L,
+    count: () => 4,
+    rows: () => 1,
+    rowAt: (pos) => ({ b: starts.filter((s) => s <= pos).length - 1, row: 0 }),
+    line,
+    shown: same,
+    block: (b) => ({ start: starts[b], node: d.child(b) as PMNode }),
+  };
+  const at = (pos: number) => {
+    let state = EditorState.create({ doc: d, selection: TextSelection.create(d, pos) });
+    return {
+      get state() {
+        return state;
+      },
+      composing: false,
+      dispatch: (tr: Parameters<EditorView['dispatch']>[0]) => (state = state.apply(tr)),
+      dom: {
+        getBoundingClientRect: () => ({ left: 0, top: 0 }),
+        ownerDocument: { getSelection: () => null },
+      },
+      coordsAtPos: (p: number) => ({ left: 50 + (p % 12), top: 0, bottom: 10 }),
+    } as unknown as EditorView & { state: EditorState };
+  };
+  const said: string[] = [];
+  const keys = pagesKeys(M, (m) => said.push(m));
+  const down = at(3);
+  expect(keys.down(down, key('ArrowDown'))).toBe(true);
+  // Past the label: in the second paragraph, not on the label.
+  expect(down.state.selection).toBeInstanceOf(TextSelection);
+  expect(down.state.selection.head).toBeGreaterThan(12);
+  const up = at(15);
+  expect(keys.down(up, key('ArrowUp'))).toBe(true);
+  expect(up.state.selection).toBeInstanceOf(TextSelection);
+  expect(up.state.selection.head).toBeLessThan(11);
+  // Down from the last paragraph: only what prints nothing is left.
+  const end = at(15);
+  expect(keys.down(end, key('ArrowDown'))).toBe(true);
+  expect(end.state.selection.head).toBe(22);
+  expect(said).toEqual(['End of paper']);
+});
+
+test('a box at either end is reached, and stays selected where the paper ends (G1-F12)', () => {
+  const box = (src: string) => schema.node('raw_block', { src, label: 'maketitle' });
+  const d = schema.node('doc', null, [
+    box('\\maketitle'),
+    schema.node('paragraph', null, [schema.text('aaaaaaaaa')]),
+    box('\\begin{table}'),
+  ]);
+  // The first box is 1 long (0..1), the paragraph 1..12, the last box 12..13.
+  const starts = [0, 1, 12];
+  const M: KeyLayout = {
+    ...L,
+    count: () => 3,
+    rows: () => 1,
+    rowAt: (pos) => ({ b: Math.max(0, starts.filter((s) => s <= pos).length - 1), row: 0 }),
+    line: (b) => (b === 1 ? { pos: 2, li: 0, lines: [LINES[0]] } : null),
+    shown: (b) => ({ slice: 0, x: 50, y: 40 + b * 10, h: 10 }),
+    block: (b) => ({ start: starts[b], node: d.child(b) as PMNode }),
+  };
+  const at = (selection: (doc: PMNode) => EditorState['selection']) => {
+    let state = EditorState.create({ doc: d, selection: selection(d) });
+    return {
+      get state() {
+        return state;
+      },
+      composing: false,
+      dispatch: (tr: Parameters<EditorView['dispatch']>[0]) => (state = state.apply(tr)),
+      dom: {
+        getBoundingClientRect: () => ({ left: 0, top: 0 }),
+        ownerDocument: { getSelection: () => null },
+      },
+      coordsAtPos: (p: number) => ({ left: 50 + p, top: 0, bottom: 10 }),
+    } as unknown as EditorView & { state: EditorState };
+  };
+  const said: string[] = [];
+  const keys = pagesKeys(M, (m) => said.push(m));
+  // From the text, a box is further on: the browser's own move selects it, and nothing is said.
+  expect(
+    keys.down(
+      at((x) => TextSelection.create(x, 4)),
+      key('ArrowUp'),
+    ),
+  ).toBe(false);
+  expect(
+    keys.down(
+      at((x) => TextSelection.create(x, 4)),
+      key('ArrowDown'),
+    ),
+  ).toBe(false);
+  expect(said).toEqual([]);
+  // Pressed on from the box at either end: it stays selected, and the end is said.
+  const first = at((x) => NodeSelection.create(x, 0));
+  expect(keys.down(first, key('ArrowUp'))).toBe(true);
+  expect(first.state.selection).toBeInstanceOf(NodeSelection);
+  const last = at((x) => NodeSelection.create(x, 12));
+  expect(keys.down(last, key('ArrowDown'))).toBe(true);
+  expect(last.state.selection).toBeInstanceOf(NodeSelection);
+  expect(said).toEqual(['Start of paper', 'End of paper']);
 });
 
 test('Shift+Down selects across the gutter, keeping the anchor and the distance from the edge', () => {
@@ -188,8 +313,12 @@ test('the nearest place on a shorter line is its end', () => {
   expect(sel(view).head).toBe(P2 + 20 + 9);
 });
 
-test('Mod+Alt+Down and Up go to the head of a page', () => {
-  const keys = pagesKeys(L);
+test('Mod+Alt+Down and Up go to the head of a page, and say which (G1-F12)', () => {
+  // The view scrolls the document, as far as a stand-in can.
+  vi.stubGlobal('document', { scrollingElement: { scrollTop: 0 } });
+  vi.stubGlobal('window', { innerHeight: 800 });
+  const said: string[] = [];
+  const keys = pagesKeys(L, (m) => said.push(m));
   const view = viewAt(P0 + 4);
   const byPage = (k: string, shift = false) =>
     keys.down(view, key(k, { mod: true, alt: true, shift }));
@@ -207,6 +336,8 @@ test('Mod+Alt+Down and Up go to the head of a page', () => {
   // With Shift the selection grows.
   expect(byPage('ArrowDown', true)).toBe(true);
   expect(sel(view)).toEqual({ anchor: P0, head: P2 + 20 });
+  expect(said).toEqual(['Page 2 of 2', 'Page 2 of 2', 'Page 2 of 2', 'Page 1 of 2', 'Page 2 of 2']);
+  vi.unstubAllGlobals();
 });
 
 test('Home and End go to the ends of the line as shown; End stops before the space', () => {
