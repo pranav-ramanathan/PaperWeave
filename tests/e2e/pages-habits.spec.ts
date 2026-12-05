@@ -311,6 +311,17 @@ test('a backslash and letters offers the commands: choosing makes the node, Esca
   want = change(want, about('Osprey'), after('Osprey', ' \\cite{knuth1984} ok'));
   await savedAs(page, want);
 
+  // A command with arguments opens its field for them: \frac is a formula, opened.
+  await clickAfterWord(page, 'Swift');
+  await page.keyboard.type(' \\frac');
+  await expect.poll(() => offered(page)).toEqual(['frac']);
+  await page.keyboard.press('Enter');
+  await expect(page.locator(`${FORMULAS}.pw-open`)).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator(`${FORMULAS}.pw-open`)).toHaveCount(0);
+  want = change(want, about('Swift'), after('Swift', ' $\\frac{}{}$'));
+  await savedAs(page, want);
+
   // Inside \texttt a backslash is a backslash: no list.
   await clickAfterWord(page, 'run');
   await page.keyboard.type(' \\al');
