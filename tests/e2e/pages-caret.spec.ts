@@ -329,6 +329,9 @@ test('Mod+Alt+Down and Up say the page, and leave the caret in the upper third',
     .toBe(true);
 });
 
+/** Nothing said, or the picture a key arrived on (G1-F16): never the paper's end. */
+const ARRIVED_ONLY = /^(|.+, picture from the PDF\. Enter to edit its LaTeX\.)$/;
+
 test('a box at either end of the text is reached by Up and Down, and stays selected at the end', async ({
   browser,
 }) => {
@@ -345,7 +348,8 @@ test('a box at either end of the text is reached by Up and Down, and stays selec
   await expect
     .poll(() => where(page), { message: 'Up from the first line selects the title box' })
     .toMatchObject({ atom: true });
-  await expect(page.locator(SAID)).toHaveText('');
+  // Not the start of the paper yet: what is said is the picture arrived at, if anything (G1-F16).
+  await expect(page.locator(SAID)).toHaveText(ARRIVED_ONLY);
   // On again from the box: the start of the paper, and the box stays selected.
   await pressSays(page, 'ArrowUp', 'Start of paper');
   expect(await where(page)).toMatchObject({ focused: true, atom: true });
@@ -358,7 +362,7 @@ test('a box at either end of the text is reached by Up and Down, and stays selec
   await expect
     .poll(() => where(page), { message: 'Down from the last line selects the table' })
     .toMatchObject({ atom: true });
-  await expect(page.locator(SAID)).toHaveText('');
+  await expect(page.locator(SAID)).toHaveText(ARRIVED_ONLY);
   await pressSays(page, 'ArrowDown', 'End of paper');
   expect(await where(page)).toMatchObject({ focused: true, atom: true });
 });

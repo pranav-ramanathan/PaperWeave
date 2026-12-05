@@ -109,6 +109,68 @@ describe('paginateSettled', () => {
     ]);
   });
 
+  test('text before a picture is never under it either (G1-F16)', () => {
+    // A picture TeX floated above the end of the paragraph that comes before it in the source
+    // (the build set the picture at 20, the paragraph's last rows at 50 to 70): the picture is
+    // not put over those rows, where the build put it, but after them.
+    const box: Block = { id: 'x', kind: 'box', height: 15, space: 0, at: [{ slice: 0, top: 20 }] };
+    const floated = [
+      text('a', 2, { at: rows(0, 0, 2) }),
+      text('p', 3, { at: rows(0, 50, 3) }),
+      box,
+    ];
+    const pag = paginateSettled(floated, RULES, SHAPE);
+    expect(where(pag, floated)).toEqual(['a@0/0', 'p@0/50', 'x@0/80']);
+    expect(pag.places[2].fixed).toBeUndefined();
+    // A paragraph the build did not prove, longer than the room the build left above the picture
+    // (as the PI reviewer's results were, a line longer on the page): the picture goes below it.
+    const longer = [
+      text('a', 2, { at: rows(0, 0, 2) }),
+      text('p', 4),
+      { ...box, at: [{ slice: 0, top: 50 }] },
+      text('b', 1, { at: rows(0, 80, 1) }),
+    ];
+    expect(where(paginateSettled(longer, RULES, SHAPE), longer)).toEqual([
+      'a@0/0',
+      'p@0/20',
+      'x@0/60',
+      'b@0/75',
+    ]);
+  });
+
+  test('text before a picture at the head of the next page is never set past the column’s foot (G1-F16)', () => {
+    // The page holds 80 (a footnote's picture takes the rest of its 100: `Shape.first`), the
+    // build's paragraph "a" takes 60 of it, and "p" (4 rows, not proven) waits before a picture the
+    // build set at the head of page 2. Two rows of "p" fit on page 1 and the other two do not fit
+    // above the picture: "p" is not kept whole on page 1, past the foot (under the footnote), but
+    // laid out by the page builder, and the picture after it.
+    const shape: Shape = { first: [{ x: 72, y: 72, height: 80 }], rest: SHAPE.rest };
+    const box: Block = { id: 'x', kind: 'box', height: 30, space: 0, at: [{ slice: 1, top: 0 }] };
+    const blocks = [
+      text('a', 6, { at: rows(0, 0, 6) }),
+      text('p', 4),
+      box,
+      text('b', 1, { at: rows(1, 40, 1) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, shape);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'p@0/60', 'x@1/20', 'b@1/50']);
+    expect(pag.places[1].splits).toEqual([2]);
+    expect(pag.places[2].fixed).toBeUndefined();
+    for (const s of pag.slices)
+      expect(s.bottom - s.top).toBeLessThanOrEqual(s.page === 0 ? 80 : 100);
+    // Room enough above the picture for the rows that do not fit on page 1: the build's place
+    // stands.
+    const room = [
+      ...blocks.slice(0, 2),
+      { ...box, at: [{ slice: 1, top: 20 }] },
+      text('b', 1, { at: rows(1, 50, 1) }),
+    ];
+    const fits = paginateSettled(room, RULES, shape);
+    expect(where(fits, room)).toEqual(['a@0/0', 'p@0/60', 'x@1/20', 'b@1/50']);
+    expect(fits.places[2].fixed).toBe(0);
+    expect(fits.places[3].fixed).toBe(0);
+  });
+
   test('a block after a proven one flows from its real bottom, its glue kept', () => {
     const blocks = [text('a', 3, { at: rows(0, 4, 3, 9.5) }), text('b', 2, { space: 3 })];
     const pag = paginateSettled(blocks, RULES, SHAPE);
