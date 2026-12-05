@@ -6,6 +6,7 @@
 // on ONE line, at the end of its group. view.ts is not edited for it.
 import type { PagesFeature } from './feature';
 import { cites } from './features/cites';
+import { clipboard } from './features/clipboard';
 import { hard } from './features/hard';
 import { habits } from './features/habits';
 import { headings } from './features/headings';
@@ -23,6 +24,7 @@ export const FEATURES: readonly PagesFeature[] = [
   // -- Places from the layout: keys that move the caret. New ones at the end of this group.
   habits,
   keys,
+  clipboard,
   // -- Blocks and atoms drawn in place, sized for the layout. New ones at the end of this group.
   maths,
   hard,

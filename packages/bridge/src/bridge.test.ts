@@ -3175,6 +3175,44 @@ describe('cut and paste of a stretch of source', () => {
     expect(r.src).toContain(`Second paragraph here.${SENT}`);
   });
 
+  test('pasteSource puts a stretch where the caret is, or in place of a selection', () => {
+    const r = replica(SRC);
+    selectFirst(r);
+    const latex = r.bridge.sourceOf(r.state)!;
+    expect(r.dispatch(r.state.tr.deleteSelection())).toBe(true);
+    const last = () => textblocks(r)[textblocks(r).length - 1];
+    r.select(last().start + 'Second'.length);
+    const end = r.bridge.pasteSource(r.state, latex);
+    expect(r.src).toContain(`Second${SENT} paragraph here.`);
+    expect(end).toBe(r.src.indexOf(' paragraph here.'));
+    r.check();
+    // Over a selection: the words are gone, the commands are as they were.
+    r.select(last().start, last().start + 'Second'.length);
+    r.bridge.pasteSource(r.state, '\\ref{sec:x}');
+    expect(r.src).toContain('\\ref{sec:x}' + SENT + ' paragraph here.');
+    expect(r.src).not.toContain('Second');
+    r.check();
+    // What would not stand alone is not put in, and nothing changes.
+    const was = r.src;
+    expect(r.bridge.pasteSource(r.state, '\\emph{half')).toBeNull();
+    expect(r.src).toBe(was);
+  });
+
+  test('an insert over a selection replaces it, naming the text it expects', () => {
+    const r = replica('One two three.\n');
+    const tb = textblocks(r)[0];
+    r.select(tb.start + 4, tb.start + 7);
+    const c = r.bridge.insertCommand(r.state, '', undefined, true)!;
+    expect(c.expected).toBe('two');
+    expect(r.bridge.applyCommand(r.bridge.fillCommand(c, '\\ref{a}'))).toBe('applied');
+    expect(r.src).toBe('One \\ref{a} three.\n');
+    r.check();
+    // Not asked to replace: after the selection, as before.
+    const d = textblocks(r)[0];
+    r.select(d.start, d.start + 3);
+    expect(r.bridge.insertCommand(r.state, '')!.expected).toBe('');
+  });
+
   test('several paragraphs come with their breaks', () => {
     const src = 'One \\emph{a} b.\n\nTwo $x$ c.\n\nThree d.\n';
     const r = replica(src);
