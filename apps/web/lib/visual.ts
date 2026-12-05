@@ -1128,6 +1128,7 @@ export function createVisual(opts: {
     block = false,
     formula = false,
     footnote = false,
+    over = false,
   }: {
     skipSpace?: boolean;
     /** What is given is the text of a footnote: the bridge puts it in \\footnote{...}, or refuses. */
@@ -1141,19 +1142,28 @@ export function createVisual(opts: {
      * not at the caret, and the caret stands after it.
      */
     block?: boolean;
+    /**
+     * What is selected is replaced (Pages: an insert over a selection, G1-F21), where it is a
+     * stretch of the text of its own; any other selection is as it was, the insert at its end. A
+     * block then stands in the selection's place, in blank lines, not after the paragraph.
+     */
+    over?: boolean;
   } = {}): ((latex: string) => Promise<CommandResult | 'spills'>) | null => {
     catchUp();
-    const floated = block && bridge.floatsAfter(editor.state);
+    const replacing = over && !editor.state.selection.empty;
+    const floated = block && !replacing && bridge.floatsAfter(editor.state);
     const c = floated
       ? bridge.floatCommand(editor.state, '')
-      : bridge.insertCommand(editor.state, '');
+      : bridge.insertCommand(editor.state, '', undefined, replacing);
     if (!c) return null;
-    if (floated) skipSpace = true;
+    // A block that replaces a selection is padded as a float is, and the caret goes after it.
+    const padded = floated || (block && replacing && c.expected !== '');
+    if (padded) skipSpace = true;
     resume = { from: editor.state.selection.from, to: editor.state.selection.to, acted };
     return async (given) => {
       const latex = footnote
         ? `\\footnote{${given}}`
-        : floated
+        : padded
           ? given.replace(/^\n+|\n+$/g, '')
           : given;
       const before = moves;
@@ -1176,7 +1186,7 @@ export function createVisual(opts: {
         // Padded against the text as it is now, not as it was when the caret was fixed.
         const filled = bridge.fillCommand(
           { ...c, key },
-          floated ? bridge.paddedFloat(c, latex) : latex,
+          padded ? bridge.paddedFloat(c, latex) : latex,
         );
         sent = filled.replacement;
         return opts.run(filled);
@@ -1197,7 +1207,7 @@ export function createVisual(opts: {
       }
       // `after` is past what was inserted, guard after it included; the caret goes before that.
       // A float goes after the whole paragraph: the caret is where the next one starts.
-      if (after != null && !floated) after -= caretIn ? sent.length - lead - caretIn(latex) : trail;
+      if (after != null && !padded) after -= caretIn ? sent.length - lead - caretIn(latex) : trail;
       if (moves !== before)
         resume = null; // the person has gone elsewhere meanwhile
       else if (result !== 'conflict' && result !== 'spills' && after != null) {

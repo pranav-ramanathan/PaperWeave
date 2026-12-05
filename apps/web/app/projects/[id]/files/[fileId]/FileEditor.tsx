@@ -592,6 +592,11 @@ export default function FileEditor(props: {
     top: number;
     edit?: { name: string; run(): void };
   } | null>(null);
+  /**
+   * In Pages, the typed letters of a command whose tool is being asked for, as places in the text
+   * (set for the length of the ask, which is made at once): the insert takes them in place.
+   */
+  const replacing = useRef<{ anchor: number; head: number } | null>(null);
   /** Start inserting something where the caret is. The place is fixed now, not when it is done. */
   const inSource = () => modeNow.current === 'source' || !live.current?.visual;
   const inPages = () => pagesOn && modeNow.current === 'visual';
@@ -605,8 +610,14 @@ export default function FileEditor(props: {
    */
   const aim = (): boolean => {
     if (!inPages()) return true;
-    const held = pagesHandle.current.held();
     const visual = live.current?.visual;
+    // A command typed in the text (`\cite{`) asks with its letters, which the insert takes: the
+    // place is theirs, and holds even in a paragraph just opened with Enter (G1-F20).
+    if (replacing.current && visual) {
+      visual.aim(replacing.current.anchor, replacing.current.head);
+      return true;
+    }
+    const held = pagesHandle.current.held();
     if (held === 'gone') {
       setNote(
         'The text where the caret was has changed since. Nothing was changed: put the caret where it should go, then try again.',
@@ -684,7 +695,9 @@ export default function FileEditor(props: {
     formula = false,
   ) => {
     if (!aim()) return;
-    const apply = inSource() ? sourceApply() : live.current?.visual?.insertion({ block, formula });
+    const apply = inSource()
+      ? sourceApply()
+      : live.current?.visual?.insertion({ block, formula, over: inPages() });
     if (apply) then(landed(name, apply));
     else setNote('Put the caret in the text where it should go, then try again.');
   };
@@ -1135,8 +1148,33 @@ export default function FileEditor(props: {
           // From other people's browsers: cut, as in the visual view's carets.
           .map((n) => n.slice(0, NAME_MAX)),
       );
+    // A co-author's "Use mine" replaced a change of this window's: said once, in the note.
+    // What is there when this window connects is old news.
+    const toldOf = new Set<string>();
+    let told = false;
+    const heard = () => {
+      for (const [id, s] of awareness.getStates()) {
+        const r = id === doc.clientID ? null : (s as { replaced?: unknown }).replaced;
+        if (!r || typeof r !== 'object') continue;
+        const { id: rid, at, clients, where, what } = r as Record<string, unknown>;
+        // The name is the server's own for that connection (presence.ts), not the notice's.
+        const by = (s as { user?: { name?: unknown } }).user?.name;
+        if (typeof rid !== 'string' || toldOf.has(rid)) continue;
+        toldOf.add(rid);
+        if (!told || typeof at !== 'number' || Date.now() - at > 5 * 60_000) continue;
+        // Told to those who changed the place; when it is not known who did, to everyone else.
+        const who = Array.isArray(clients) ? (clients as unknown[]) : [];
+        if (who.length && !who.includes(doc.clientID)) continue;
+        setNote(
+          `${typeof by === 'string' && by ? by.slice(0, NAME_MAX) : 'Someone'} replaced your change to a ${typeof what === 'string' ? what.slice(0, 20) : 'formula'} in ${typeof where === 'string' ? where.slice(0, 20) : 'the paper'}.`,
+        );
+      }
+      told = true;
+    };
+    heard();
     awareness.on('change', () => {
       seen();
+      heard();
       live.current?.visual?.redrawCarets();
     });
 
@@ -1602,6 +1640,36 @@ export default function FileEditor(props: {
         heldNow.current.list = list;
         setHeldList(list);
       },
+      // Held through a reload, in this tab's session storage, keyed by the file (its blocks by
+      // their places in it): the person is asked, not silently left without the draft.
+      store: {
+        load: () => {
+          try {
+            return sessionStorage.getItem(`pw-held:${fileId}`);
+          } catch {
+            return null;
+          }
+        },
+        save: (text) => {
+          try {
+            if (text === null) sessionStorage.removeItem(`pw-held:${fileId}`);
+            else sessionStorage.setItem(`pw-held:${fileId}`, text);
+          } catch {
+            // Storage shut or full: held in memory all the same.
+          }
+        },
+      },
+      // "Use mine" replaced a co-author's change: they are told, through the awareness channel
+      // the editor already shares (their cursor and name), once.
+      replaced(r) {
+        awareness.setLocalStateField('replaced', {
+          id: crypto.randomUUID(),
+          at: Date.now(),
+          clients: r.clients,
+          where: r.where,
+          what: r.what,
+        });
+      },
     });
     heldNow.current.board = held;
     // Like the source view, shut until the file has arrived.
@@ -1618,7 +1686,14 @@ export default function FileEditor(props: {
         macros: () => macros.current,
         path: props.path,
         // The toolbar's shortcuts, pressed on the page.
-        tool: (what) => asks.current[what](),
+        tool: (what, over) => {
+          replacing.current = over ?? null;
+          try {
+            asks.current[what]();
+          } finally {
+            replacing.current = null;
+          }
+        },
       });
     visual?.editor.on('selectionUpdate', reportSelection);
     visual?.editor.on('focus', reportSelection);
@@ -2319,10 +2394,19 @@ export default function FileEditor(props: {
           <span role="group" aria-label="Your edit that is not saved">
             <button
               type="button"
-              onClick={() => void heldNow.current.board?.mine(heldList[0]!.key)}
+              aria-disabled={heldList[0]!.invalid ? true : undefined}
+              title={heldList[0]!.invalid ?? undefined}
+              onClick={() => {
+                if (!heldList[0]!.invalid) void heldNow.current.board?.mine(heldList[0]!.key);
+              }}
             >
               Use mine
             </button>
+            {heldList[0]!.invalid && (
+              <button type="button" onClick={() => heldNow.current.board?.fix(heldList[0]!.key)}>
+                Fix it here
+              </button>
+            )}
             <button type="button" onClick={() => heldNow.current.board?.theirs(heldList[0]!.key)}>
               {heldList[0]!.conflict ? 'Use theirs' : 'Drop mine'}
             </button>
@@ -2654,7 +2738,12 @@ function SaveStatus({
                           ? 'Saving your edits…'
                           : 'All edits saved.';
   return (
-    <span role="status" aria-live="polite" data-state={sync.connected ? 'online' : 'offline'}>
+    <span
+      role="status"
+      aria-live="polite"
+      data-state={sync.connected ? 'online' : 'offline'}
+      data-held={held.length ? (held.some((e) => e.conflict) ? 'conflict' : 'edit') : undefined}
+    >
       {status}
     </span>
   );

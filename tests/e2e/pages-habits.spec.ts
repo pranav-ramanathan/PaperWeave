@@ -273,8 +273,10 @@ test('a backslash and letters offers the commands: choosing makes the node, Esca
   // The arrows move through the list: the whole name first, then the shorter names.
   await clickAfterWord(page, 'Heron');
   await page.keyboard.type(' \\in');
-  await expect.poll(() => offered(page)).toEqual(['in', 'int', 'infty', 'includegraphics']);
+  // Text commands first (G1-F20), the whole name typed before all.
+  await expect.poll(() => offered(page)).toEqual(['in', 'includegraphics', 'int', 'infty']);
   await expect.poll(() => activeName(page)).toBe('in');
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await expect.poll(() => activeName(page)).toBe('infty');
@@ -293,7 +295,7 @@ test('a backslash and letters offers the commands: choosing makes the node, Esca
   await expect(list(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(list(page)).toBeHidden();
-  await expect(said(page)).toContainText('Kept as text');
+  await expect(said(page)).toHaveText('Typed as text: \\alp. Undo to keep it as a command');
   await page.keyboard.type('ha');
   await expect(list(page)).toBeHidden();
   want = change(want, about('Plover'), after('Plover', ' \\textbackslash{}alpha'));
@@ -352,15 +354,15 @@ test('a backslash nothing was made of stays text, and the page says so once; a n
   let want = await exported(page);
 
   // `\textsc{` has no node on the page: nothing is offered, the letters stay as typed, and the
-  // page says what it does with them. The next such command is not said again.
+  // page says what it did with them, each time (G1-F20).
   await clickAfterWord(page, 'Kestrel');
   await page.keyboard.type(' \\textsc');
   await expect(list(page)).toBeHidden();
   await expect(said(page)).toBeEmpty();
   await page.keyboard.type('{');
-  await expect(said(page)).toContainText('Kept as text');
+  await expect(said(page)).toHaveText('Typed as text: \\textsc. Undo to keep it as a command');
   await page.keyboard.type('a} and \\foo ');
-  await expect(said(page)).toBeEmpty();
+  await expect(said(page)).toHaveText('Typed as text: \\foo. Undo to keep it as a command');
   want = change(
     want,
     about('Kestrel'),

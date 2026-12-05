@@ -45,7 +45,15 @@ import { Decoration, DecorationSet, EditorView } from '@tiptap/pm/view';
 import type * as Y from 'yjs';
 import { VISUAL_SHORTCUTS } from '../visual';
 import { requestCompile } from '../workspace-bus';
-import { type FeatureEnv, footRoomOf, leadOf, mountFeatures, type Parts, roleOf } from './feature';
+import {
+  type FeatureEnv,
+  footRoomOf,
+  glueAfterOf,
+  leadOf,
+  mountFeatures,
+  type Parts,
+  roleOf,
+} from './feature';
 import { FEATURES } from './features';
 import { nearOf, roughLines, watchFar } from './far';
 import {
@@ -93,8 +101,12 @@ export type PagesSource = {
   held?: HeldEdits;
   /** The paper's own macros, for drawing formulas that use them. */
   macros?(): Record<string, string> | undefined;
-  /** The person asked for a tool of the editor's toolbar by its shortcut (tools.ts, G1-F6). */
-  tool?(what: PagesTool): void;
+  /**
+   * The person asked for a tool of the editor's toolbar by its shortcut (tools.ts, G1-F6), or by a
+   * command typed in the text (`\cite{`, G1-F20). `over`: the typed letters, as two places in the
+   * file's text, which the tool's insert takes in place; the caret stays where it is.
+   */
+  tool?(what: PagesTool, over?: { anchor: number; head: number }): void;
 };
 
 /** A text block of a block: a paragraph or heading is one, a list one per item. */
@@ -713,6 +725,8 @@ function lay(
       else if (laid.kind === 'heading') space = headOf(f, node.attrs.level).above;
       else if (prev.kind === 'heading') space = headOf(f, prev.node.attrs.level).below;
       else if (loose(laid) || loose(prev)) space = q(f.lineH / 2);
+      // Room something drawn after the block before it takes (a callout, G1-F19).
+      if (prev) space += glueAfterOf(ctx.parts, prev.node);
       height += space + laid.rows * laid.lh;
       const { at, changed } = laid.settled;
       units.push(
@@ -1052,6 +1066,7 @@ function posAtPoint(view: EditorView, ctx: Ctx, left: number, top: number) {
  * put the rest of a word in front of its first letter.
  */
 function catchUp(view: EditorView) {
+  if (keepBlock(view)) return;
   const sel = view.dom.ownerDocument.getSelection();
   if (!sel?.anchorNode || !sel.focusNode) return;
   if (!view.dom.contains(sel.anchorNode) || !view.dom.contains(sel.focusNode)) return;
@@ -1068,6 +1083,49 @@ function catchUp(view: EditorView) {
   } catch {
     // A selection the editor cannot place: its own stands.
   }
+}
+
+/**
+ * Put a selected block's selection on the screen again where the browser dropped it by itself,
+ * before the screen is read (`catchUp`, `keepsBlocks`). Returns whether it had.
+ *
+ * Chrome drops it whenever the page is given the focus and it holds the selection to be none: the
+ * window comes back to the front, or a driver sends a key or a mouse event (DevTools'
+ * `Input.dispatch…Event` focuses the page before each). `WebViewImpl::SetPageFocus` then "sets
+ * the selection explicitly", a caret at `Position(element, 0)` of the focused editable element,
+ * "moving the caret back to the beginning of the text". No script runs and no focus event is
+ * sent; only `selectionchange` says so. A selected block was none to it where only pictures stand
+ * between it and a block that prints nothing: the lemma and the proof once `\end{proof} % …` had
+ * put a comment's block after the proof (with that block hidden, they were not).
+ *
+ * Read back, that caret is the start of the paper's first text: the picture just clicked was no
+ * longer selected, and the Enter meant to open its LaTeX split the first heading. It is told from
+ * a caret of the person's by where it is: at offset 0 of the editable element itself, in none of
+ * its text, where no press or key puts one (theirs go in a text), and a selected block's own
+ * selection on the screen is never collapsed.
+ */
+function keepBlock(view: EditorView) {
+  if (!(view.state.selection instanceof NodeSelection) || !view.hasFocus()) return false;
+  const sel = view.dom.ownerDocument.getSelection();
+  if (!sel?.isCollapsed || sel.anchorNode !== view.dom || sel.anchorOffset !== 0) return false;
+  // The editor writes its own selection to the screen (the text has the keyboard already).
+  view.focus();
+  return true;
+}
+
+/**
+ * Every reading the editor makes of the screen (its DOM observer's `flush`: when the browser says
+ * the selection changed, when the page under it changed, and for `readScreen`) keeps a selected
+ * block selected first (`keepBlock`). The one place all of them pass; like `readScreen`'s, it is
+ * the editor's own and not in the package's types.
+ */
+function keepsBlocks(view: EditorView) {
+  const observer = (view as unknown as { domObserver: { flush(): void } }).domObserver;
+  const flush = observer.flush;
+  observer.flush = function (this: unknown) {
+    if (!view.isDestroyed) keepBlock(view);
+    flush.call(this);
+  };
 }
 
 /**
@@ -1633,6 +1691,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       return false;
     }
   };
+  // A selection the browser dropped by itself is never read as the person's (`keepBlock`).
+  keepsBlocks(view);
   bridge.attach({ getState: () => view.state, dispatch: (tr) => view.dispatch(tr) });
   bridge.sync();
 

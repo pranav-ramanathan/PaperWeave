@@ -168,6 +168,11 @@ export type FeatureLayout = {
    * slice, in pixels: the text is not laid out in it. The most any feature asks is taken.
    */
   footRoom?(): ReadonlyMap<number, number>;
+  /**
+   * Room, in pixels, that something drawn just after a block takes before the next block (a
+   * callout under the paragraph its formula is in, G1-F19): the blocks below move down by it.
+   */
+  glueAfter?(node: PMNode): number;
   /** A block atom's height (a column's at most is taken). */
   blockHeight?: Record<string, (node: PMNode) => number>;
   /**
@@ -252,6 +257,7 @@ export type Parts = {
   role: ((node: PMNode) => BlockRole | undefined)[];
   lead: ((node: PMNode) => number)[];
   footRoom: (() => ReadonlyMap<number, number>)[];
+  glueAfter: ((node: PMNode) => number)[];
   blockHeight: Map<string, (node: PMNode) => number>;
   inlineWidth: Map<string, (node: PMNode, size?: number) => number>;
   moves: ((event: KeyboardEvent) => boolean)[];
@@ -276,6 +282,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     role: [],
     lead: [],
     footRoom: [],
+    glueAfter: [],
     blockHeight: new Map(),
     inlineWidth: new Map(),
     moves: [],
@@ -309,6 +316,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     if (m.layout?.role) parts.role.push(m.layout.role);
     if (m.layout?.lead) parts.lead.push(m.layout.lead);
     if (m.layout?.footRoom) parts.footRoom.push(m.layout.footRoom);
+    if (m.layout?.glueAfter) parts.glueAfter.push(m.layout.glueAfter);
     for (const [type, size] of Object.entries(m.layout?.blockHeight ?? {})) {
       claim('height', type, name);
       parts.blockHeight.set(type, size);
@@ -368,6 +376,13 @@ export function footRoomOf(parts: Pick<Parts, 'footRoom'>): Map<number, number> 
 export function leadOf(parts: Pick<Parts, 'lead'>, node: PMNode): number {
   let room = 0;
   for (const lead of parts.lead) room += lead(node);
+  return room;
+}
+
+/** The room features take just after a block, before the next one (`glueAfter`). */
+export function glueAfterOf(parts: Pick<Parts, 'glueAfter'>, node: PMNode): number {
+  let room = 0;
+  for (const after of parts.glueAfter) room += after(node);
   return room;
 }
 

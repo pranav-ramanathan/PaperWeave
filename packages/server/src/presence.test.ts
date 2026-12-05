@@ -161,3 +161,33 @@ test('presenceSize is the body of an awareness message, and null for anything el
   // A body that claims more than there is.
   expect(presenceSize(frame(1, new Uint8Array(10)).subarray(0, 12))).toBeNull();
 });
+
+test('the notice that "Use mine" replaced a change is kept, cut, and never under a name of its own', () => {
+  const sent = {
+    user: { name: 'Ingrid' },
+    replaced: {
+      id: 'n1',
+      at: 5,
+      clients: [7, -1, 'x', 9],
+      where: '§3'.repeat(40),
+      what: 'formula',
+      by: 'Somebody Else',
+      extra: 1,
+    },
+  };
+  const { map } = clean({ 1: sent });
+  expect(map.get(1)).toEqual({
+    user: { name: 'Ingrid' },
+    replaced: {
+      id: 'n1',
+      at: 5,
+      clients: [7, 9],
+      where: '§3'.repeat(40).slice(0, 24),
+      what: 'formula',
+    },
+  });
+  // Not a notice: dropped, the rest kept.
+  expect(clean({ 1: { user: { name: 'A' }, replaced: { id: 5 } } }).map.get(1)).toEqual({
+    user: { name: 'A' },
+  });
+});

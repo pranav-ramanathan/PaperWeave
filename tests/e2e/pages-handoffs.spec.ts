@@ -441,10 +441,10 @@ test('an inline formula edited and left by End then Right keeps the keys after i
     await math.click();
     const field = page.getByRole('textbox', { name: 'LaTeX of formula' });
     await expect(field).toBeFocused();
-    await expect(field).toHaveValue(`$${formula}$`);
-    // Just before the closing `)`: End, then back over `$` and `)`.
+    // (The field holds what is inside the dollars, G1-F19.)
+    await expect(field).toHaveValue(formula);
+    // Just before the closing `)`: End, then back over `)`.
     await page.keyboard.press('End');
-    await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.type('^{1/2}');
     await page.keyboard.press('End');
