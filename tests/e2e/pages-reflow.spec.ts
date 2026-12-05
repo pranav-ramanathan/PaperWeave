@@ -145,10 +145,27 @@ test('in the reading layout, keys typed straight after a click go in at the clic
   test.setTimeout(150_000);
   const { page, email } = await person(browser, 'pages-reflow-press');
   await page.setViewportSize({ width: 1280, height: 900 });
+  // How many headings the outline had when the paper's text was first on the page.
+  await page.addInitScript(() => {
+    const w = window as unknown as { outlineAtText?: number };
+    const seen = new MutationObserver(() => {
+      if (!document.querySelector('.pg-galley p')?.textContent) return;
+      w.outlineAtText = document.querySelectorAll('[aria-label="Document outline"] li').length;
+      seen.disconnect();
+    });
+    seen.observe(document, { subtree: true, childList: true, characterData: true });
+  });
   await page.goto('/sign-in');
   await signIn(page, email);
   await newPaper(page, 'Pages reflow press', 'article');
   await expect(page.getByTestId('pages-view').locator('.pg-sheet').first()).toBeVisible();
+  // The outline is there with the text, not a moment after it. In a narrow window the files'
+  // panel is above the text, and an outline filled in 400 ms after the text moved the paper down
+  // by its height: a press made just then (this test's, once in some hundreds of runs on a busy
+  // machine) landed on the title above the paragraph, and the keys went to the title.
+  expect(
+    await page.evaluate(() => (window as unknown as { outlineAtText?: number }).outlineAtText),
+  ).toBeGreaterThan(0);
   await page.setViewportSize({ width: 320, height: 700 });
   await reading(page, true);
 
