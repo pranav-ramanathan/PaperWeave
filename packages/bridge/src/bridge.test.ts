@@ -4030,3 +4030,62 @@ describe('where a change to the shared text is (unchangedOf)', () => {
     bridge.destroy();
   });
 });
+
+describe('typed text made LaTeX (replaceTyped, G1-F10)', () => {
+  /** Type `text` at the end of the first paragraph, one key at a time, as the page's keys do. */
+  function typeIn(src: string, text: string) {
+    const r = replica(src);
+    const b = textblocks(r)[0];
+    let at = b.start + b.size;
+    for (const c of text) {
+      expect(r.dispatch(r.state.tr.insertText(c, at))).toBe(true);
+      at++;
+    }
+    return { r, start: b.start, end: at };
+  }
+
+  test('what was typed is replaced by the LaTeX, in the source and in the document', () => {
+    const { r, start, end } = typeIn('Cost is.\n', ' of $x^2$');
+    expect(r.src).toBe('Cost is. of \\$x\\textasciicircum{}2\\$\n');
+    const from = start + 'Cost is. of '.length;
+    expect(r.bridge.replaceTyped(r.state, from, end, '$x^2$')).toBe(true);
+    expect(r.src).toBe('Cost is. of $x^2$\n');
+    r.check();
+    expect(r.state.doc.nodeAt(from)?.type.name).toBe('math_inline');
+    expect(r.state.doc.nodeAt(from)?.attrs.src).toBe('$x^2$');
+  });
+
+  test("a backslash typed is the formula's own", () => {
+    const { r, start, end } = typeIn('Every.\n', ' $\\tau$ ms');
+    const from = start + 'Every. '.length;
+    expect(r.bridge.replaceTyped(r.state, from, from + 6, '$\\tau$')).toBe(true);
+    expect(r.src).toBe('Every. $\\tau$ ms\n');
+    r.check();
+    expect(end).toBeGreaterThan(from);
+  });
+
+  test('refuses what is not plain typed text, or would change how its surroundings read', () => {
+    // Marked text: the typed words are inside \texttt.
+    const t = typeIn('a \\texttt{b}\n', '$z$');
+    const at = textblocks(t.r)[0].start + 'a b'.length;
+    expect(t.r.bridge.replaceTyped(t.r.state, at, at + 3, '$z$')).toBe(false);
+    expect(t.r.src).toBe('a \\texttt{b\\$z\\$}\n');
+    // Not what typing the words writes: the source has a bare group where the page shows letters.
+    const u = replica('{a}b c\n');
+    const s = textblocks(u)[0].start;
+    expect(u.bridge.replaceTyped(u.state, s, s + 2, '$x$')).toBe(false);
+    expect(u.src).toBe('{a}b c\n');
+    // A `$` before it would make `$$`.
+    const v = typeIn('A $a$ b\n', '$');
+    const e = textblocks(v.r)[0].start + 2;
+    expect(v.r.bridge.replaceTyped(v.r.state, e, e + 1, '$a$')).toBe(false);
+  });
+
+  test('a command goes in guarded as typed text is, and is guarded as typed text is', () => {
+    const { r, start, end } = typeIn('See.\n', ' \\method');
+    const from = start + 'See. '.length;
+    expect(r.bridge.replaceTyped(r.state, from, end, '\\method{}')).toBe(true);
+    expect(r.src).toBe('See. \\method{}\n');
+    r.check();
+  });
+});

@@ -154,6 +154,16 @@ const after = (word: string, put: string) => (p: string) => p.replace(word, `${w
 
 const said = (page: Page) => page.locator(SAID);
 const list = (page: Page) => page.getByRole('listbox', { name: 'LaTeX commands' });
+/** The commands the list offers, by name, in its order. */
+const offered = (page: Page) =>
+  list(page)
+    .getByRole('option')
+    .evaluateAll((options) => options.map((o) => (o as HTMLElement).dataset.command));
+/** The command the list has active. */
+const activeName = (page: Page) =>
+  list(page)
+    .getByRole('option', { selected: true })
+    .evaluate((o) => (o as HTMLElement).dataset.command);
 
 /** What axe finds in the view and its list (WCAG 2.1 A and AA), one line each. */
 async function axeFound(page: Page, what: string) {
@@ -232,12 +242,12 @@ test('a backslash and letters offers the commands: choosing makes the node, Esca
   await clickAfterWord(page, 'Kestrel');
   await page.keyboard.type(' see \\alp');
   await expect(list(page)).toBeVisible();
-  await expect(list(page).getByRole('option')).toHaveText([/^\\alpha/]);
+  await expect.poll(() => offered(page)).toEqual(['alpha']);
   const galley = page.locator(GALLEY);
   const active = list(page).getByRole('option', { selected: true });
   await expect(active).toHaveText(/^\\alpha/);
   await expect(galley).toHaveAttribute('aria-activedescendant', (await active.getAttribute('id'))!);
-  await expect(galley).toHaveAttribute('aria-expanded', 'true');
+  await expect(galley).toHaveAttribute('aria-controls', (await list(page).getAttribute('id'))!);
   expect(await axeFound(page, 'the command list')).toEqual([]);
   await page.keyboard.press('Enter');
   await expect(list(page)).toBeHidden();
@@ -247,15 +257,17 @@ test('a backslash and letters offers the commands: choosing makes the node, Esca
   want = change(want, about('Kestrel'), after('Kestrel', ' see $\\alpha$ more'));
   await savedAs(page, want);
 
-  // The arrows move through the list.
+  // The arrows move through the list: the whole name first, then the shorter names.
   await clickAfterWord(page, 'Heron');
-  await page.keyboard.type(' \\inf');
-  await expect(list(page).getByRole('option')).toHaveText([/^\\infty/]);
-  await page.keyboard.press('Backspace');
-  await page.keyboard.press('Backspace');
-  await expect(list(page).getByRole('option').first()).toHaveText(/^\\in\b/);
+  await page.keyboard.type(' \\in');
+  await expect.poll(() => offered(page)).toEqual(['in', 'int', 'infty', 'includegraphics']);
+  await expect.poll(() => activeName(page)).toBe('in');
   await page.keyboard.press('ArrowDown');
-  await expect(list(page).getByRole('option', { selected: true })).toHaveText(/^\\infty/);
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => activeName(page)).toBe('infty');
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => activeName(page)).toBe('int');
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await page.keyboard.type(' bound');
   want = change(want, about('Heron'), after('Heron', ' $\\infty$ bound'));
@@ -278,7 +290,7 @@ test('a backslash and letters offers the commands: choosing makes the node, Esca
   // The paper's own \newcommand is offered, and goes in as the command the page shows for it.
   await clickAfterWord(page, 'Wren');
   await page.keyboard.type(' by \\meth');
-  await expect(list(page).getByRole('option')).toHaveText([/^\\method/]);
+  await expect.poll(() => offered(page)).toEqual(['method']);
   await page.keyboard.press('Enter');
   await page.keyboard.type(' too');
   want = change(want, about('Wren'), after('Wren', ' by \\method{} too'));
@@ -287,7 +299,7 @@ test('a backslash and letters offers the commands: choosing makes the node, Esca
   // A command that has a tool of its own opens it: \cite is the citation window.
   await clickAfterWord(page, 'Osprey');
   await page.keyboard.type(' \\cit');
-  await expect(list(page).getByRole('option').first()).toHaveText(/^\\cite/);
+  await expect.poll(() => offered(page)).toEqual(['cite']);
   await page.keyboard.press('Enter');
   const box = page.getByRole('dialog', { name: 'Insert a citation' });
   await expect(box).toBeVisible();
@@ -352,5 +364,8 @@ test('the shortcuts the toolbar advertises work from the page', async ({ browser
   for (let i = 0; i < 'Tern'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
   await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('Tern');
   await page.keyboard.press('Control+I');
-  await savedAs(page, change(MAIN, about('Tern'), (p) => p.replace('Tern', '\\emph{Tern}')));
+  await savedAs(
+    page,
+    change(MAIN, about('Tern'), (p) => p.replace('Tern', '\\emph{Tern}')),
+  );
 });
