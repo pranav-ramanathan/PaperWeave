@@ -123,6 +123,105 @@ test('an edit to one paragraph reuses the blocks around it', () => {
   expect(reused).toBeGreaterThanOrEqual(before.blocks.length - 4);
 });
 
+test('reparse just after the preamble equals a full parse, with and without ligatures (G1-F23)', () => {
+  // The first blocks of a paper: a restart there used to give up and parse the whole text. Edits
+  // fall in the preamble's last lines, on `\begin{document}` and in the first blocks, and write
+  // what decides the preamble's end and how a bare `"` reads (the T1 line), whole and in parts.
+  const bits = [
+    '\\begin{document}',
+    '\\end{document}',
+    'document}',
+    '\\begin{docu',
+    '\\usepackage[T1]{fontenc}',
+    '\\usepackage[utf8, T1',
+    '\\usepackage',
+    ']{fontenc}',
+    '{fontenc',
+    'T1',
+    ']',
+    '}',
+    '[',
+    '{',
+    '%',
+    '"',
+    'say "quoted" -- so',
+    '\n',
+    '\n\n',
+    '$',
+    '\\section{S}',
+    '\\begin{abstract}',
+    '\\end{abstract}',
+  ];
+  const heads = [
+    '\\documentclass{article}\n\\usepackage[T1]{fontenc}\n\\title{A "T1" paper}\n',
+    '\\documentclass{article}\n\\usepackage{amsmath}\n% T1 is only named here\n',
+    '\\documentclass{article}\n\\usepackage[utf8]{inputenc}\n',
+    '',
+  ];
+  const body =
+    '\\begin{document}\n\\maketitle\n\\begin{abstract}\nA first "line" -- of the abstract, with $x$ in it.\n' +
+    'A second one.\n\\end{abstract}\n\n\\section{Introduction}\n\nThe "first" paragraph of table T1.\n\n' +
+    "Another, with \\emph{words} and ``quotes''.\n\n\\section{Method}\n\nMore text.\n\n\\end{document}\n";
+  for (let seed = 0; seed < Math.ceil(N / 50); seed++) {
+    const r = rng(7000 + seed);
+    const ligatures = seed % 2 === 0;
+    const head = heads[seed % heads.length];
+    let src = head + (seed % 8 === 7 ? body.replace('\\begin{document}\n', '') : body);
+    let inc = parse(src, undefined, { ligatures });
+    for (let step = 0; step < 50; step++) {
+      // Mostly near where the preamble ends; now and then anywhere.
+      const centre = Math.max(0, src.indexOf('\\maketitle'));
+      const at =
+        r.int(5) === 0
+          ? r.int(src.length + 1)
+          : Math.max(0, Math.min(src.length, centre - 60 + r.int(260)));
+      const del = Math.min(src.length - at, r.int(4) === 0 ? r.int(30) : r.int(3));
+      const ins = r.int(4) === 0 ? '' : r.int(3) ? r.pick(bits) : fragment(r);
+      src = src.slice(0, at) + ins + src.slice(at + del);
+      inc = reparse(inc, src);
+      const full = parse(src, undefined, { ligatures });
+      if (JSON.stringify(inc.blocks) !== JSON.stringify(full.blocks)) {
+        const i = full.blocks.findIndex(
+          (b, j) => JSON.stringify(b) !== JSON.stringify(inc.blocks[j]),
+        );
+        throw new Error(
+          `seed ${seed} step ${step}: block ${i} differs\nfull ${JSON.stringify(full.blocks[i])}\ninc  ${JSON.stringify(inc.blocks[i])}\n${JSON.stringify(src)}`,
+        );
+      }
+    }
+  }
+});
+
+test('a key in the abstract of a long paper parses the abstract, not the paper (G1-F23)', () => {
+  // The blocks parsed again are the ones whose body is a new object: a handful around the key,
+  // whatever the paper's length, where it was every block of the paper.
+  const para = (i: number) => `Paragraph ${i} of the paper, with "quotes" and table T1 in it.\n\n`;
+  const paper = (n: number) =>
+    '\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\\maketitle\n' +
+    '\\begin{abstract}\nThe abstract of the paper.\n\\end{abstract}\n\n\\section{Introduction}\n\n' +
+    Array.from({ length: n }, (_, i) => para(i)).join('') +
+    '\\end{document}\n';
+  const again = (n: number, ligatures: boolean) => {
+    const src = paper(n);
+    const before = parse(src, undefined, { ligatures });
+    const at = src.indexOf('abstract of') + 3;
+    const typed = src.slice(0, at) + 'q' + src.slice(at);
+    const after = reparse(before, typed);
+    expect(JSON.stringify(after.blocks)).toBe(
+      JSON.stringify(parse(typed, undefined, { ligatures }).blocks),
+    );
+    const had = new Set(before.blocks.map((b) => b.body));
+    const fresh = after.blocks.filter((b) => !had.has(b.body));
+    return { blocks: fresh.length, bytes: fresh.reduce((sum, b) => sum + b.body.text.length, 0) };
+  };
+  for (const ligatures of [false, true]) {
+    const short = again(20, ligatures);
+    const long = again(2000, ligatures);
+    expect(long).toEqual(short);
+    expect(long.blocks).toBeLessThanOrEqual(8);
+  }
+});
+
 test('a broken brace freezes its region and nothing after the next heading', () => {
   const src = 'One.\n\nTwo {broken.\n\nThree.\n\n\\section{Next}\n\nFour.\n';
   const kinds = (s: string) =>
