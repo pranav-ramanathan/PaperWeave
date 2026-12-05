@@ -313,17 +313,15 @@ test('tex: the word space is TeX’s glue from the setting, not the face’s spa
   // A stand-in face (the app's serif before the paper's look is known): its space is narrow,
   // 1.5 px beside letters of 7 px. Breaking with that as the glue leaves a paragraph too little
   // stretch and shrink for TeX's tolerance, and the last pass keeps overfull lines, which are
-  // never drawn (G1-F18): first fit's are, and no line is past the column. With TeX's own glue
-  // for the body (a third of an em, as Computer Modern's), TeX's lines fit, every line but the
-  // last filled to the column.
+  // never drawn (G1-F18): TeX's lines at any looseness are, and no line is past the column.
+  // With TeX's own glue for the body (a third of an em, as Computer Modern's), TeX's lines fit,
+  // every line but the last filled to the column.
   const narrow: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 1.5 : 7), 0);
   const em = 13;
   const glue = { width: em / 3, stretch: em / 6, shrink: em / 9, extra: em / 9 };
   const rnd = seeded(11);
   let overfullFace = 0;
   let overfullTex = 0;
-  let firstFitFace = 0;
-  let firstFitTex = 0;
   for (let k = 0; k < 40; k++) {
     const p = para(prose(rnd, 60 + Math.floor(rnd() * 60)));
     const past = (s: Setting) =>
@@ -333,17 +331,11 @@ test('tex: the word space is TeX’s glue from the setting, not the face’s spa
           const gaps = [...p.text.slice(l.from, l.to - l.trail)].filter((c) => c === ' ').length;
           return l.natural + gaps * l.space > s.width - (i === 0 ? s.indent : 0) + 0.01;
         }).length;
-    const fitted = (s: Setting) =>
-      ends(breakText(p, s, narrow, { policy: 'tex' }).lines).join() ===
-      ends(breakText(p, s, narrow, { policy: 'first-fit' }).lines).join();
     overfullFace += past(set);
     overfullTex += past({ ...set, space: glue });
-    if (fitted(set)) firstFitFace++;
-    if (fitted({ ...set, space: glue })) firstFitTex++;
   }
   expect(overfullFace).toBe(0);
   expect(overfullTex).toBe(0);
-  expect(firstFitFace).toBeGreaterThan(firstFitTex + 10);
 });
 
 // ---------------------------------------------------------------- Emphasis (G1-F2)

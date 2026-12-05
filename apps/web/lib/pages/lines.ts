@@ -26,6 +26,7 @@
 // the line leaves it out (packages/layout items.ts). And every font change is one more box the
 // browser lays out and rounds on its own, so a line keeps a little room per box (`slackOf`).
 import {
+  type BreakParams,
   breakParagraph,
   breaksAtOffsets,
   faceGlue,
@@ -221,7 +222,11 @@ export function breakText(
     const tex = texLines(para, set, measure, opts.frozen ?? []);
     if (!tooWide(para, tex.lines, set)) return tex;
     // A line TeX's model lets be wider than the page draws it (its last pass keeps overfull
-    // lines): after the lines kept frozen, first fit's, which fit.
+    // lines; with a command at the PDF's width, CellFormer's paragraph did): TeX's lines with
+    // any looseness allowed (`\sloppy`), which never runs a line past its column where another
+    // break can be had. Where one still is, after the lines kept frozen, first fit's.
+    const sloppy = texLines(para, set, measure, opts.frozen ?? [], { tolerance: 10000 });
+    if (!tooWide(para, sloppy.lines, set)) return sloppy;
     const kept = tex.lines.slice(0, tex.frozen);
     return { frozen: kept.length, lines: firstFit(para, set, measure, kept) };
   }
@@ -472,7 +477,13 @@ function nextFrom(items: readonly Item[], end: number, n: number): number {
  * word spacing that makes what the browser draws fill it, as for first fit, which may be negative
  * (TeX shrinks a line's spaces as well as stretching them, the last line's too).
  */
-function texLines(para: Para, set: Setting, measure: Measure, frozen: readonly Kept[]): Broken {
+function texLines(
+  para: Para,
+  set: Setting,
+  measure: Measure,
+  frozen: readonly Kept[],
+  params?: Partial<BreakParams>,
+): Broken {
   const { text } = para;
   const n = text.length;
   const body = bodyOf(para);
@@ -508,7 +519,7 @@ function texLines(para: Para, set: Setting, measure: Measure, frozen: readonly K
     at = end.to;
   }
   const breaks = ends.length ? breaksAtOffsets(items, ends) : [];
-  const result = breakParagraph(items, set.width * PT, { policy: 'tex', frozen: breaks });
+  const result = breakParagraph(items, set.width * PT, { policy: 'tex', frozen: breaks, params });
   // TeX's shrink is a third of a space; the page may give up to `SHRINK` of its own, where the
   // face drawn is wider than TeX's model of it (G1-F18): with half, a line TeX's model let end
   // after a command drawn at the PDF's width was drawn wider than its column and wrapped.

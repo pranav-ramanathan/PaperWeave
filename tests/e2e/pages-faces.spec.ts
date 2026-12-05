@@ -97,6 +97,12 @@ async function open(
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 60_000 });
   await expect(page.locator(ROOT)).toHaveAttribute('data-printed', build, { timeout: 60_000 });
   await atRest(page);
+  // Every page laid out from the build, the far ones too: the status has caught up with it.
+  await expect(page.locator(`${VIEW} .pg-status`)).toHaveAttribute(
+    'data-state',
+    /^(matches|approximate)$/,
+    { timeout: 60_000 },
+  );
   return { page, build };
 }
 
@@ -184,16 +190,26 @@ const drawn = (page: Page): Promise<Drawn[]> =>
     GALLEY,
   );
 
-/** What is hidden: a row of text below its box's bottom or above its top, or past its right edge. */
+/**
+ * What is hidden: a row of text below its box's bottom or above its top, or past its right edge.
+ * A row's line box is found from its glyphs: centred on them, as tall as the step from one row to
+ * the next (a glyph's own box is taller or shorter than its line, by its face's ascent and
+ * descent). Laid out with `contain: size`, a box does not grow to its text: what is outside it is
+ * not seen.
+ */
 function hidden(blocks: Drawn[]): string[] {
   const out: string[] = [];
   for (const b of blocks) {
     if (!b.rows.length) continue;
-    // A row of glyphs is a little taller than the line it is on (its ascent and descent).
+    const first = b.rows[0];
     const last = b.rows.at(-1)!;
-    if (last.bottom > b.height + 4)
-      out.push(`“${b.words}”: text drawn ${Math.round(last.bottom - b.height)}px below its box`);
-    if (b.rows[0].top < -4) out.push(`“${b.words}”: text drawn above its box`);
+    const step =
+      b.rows.length > 1 ? (last.top - first.top) / (b.rows.length - 1) : last.bottom - last.top;
+    const bottom = (last.top + last.bottom) / 2 + step / 2;
+    if (bottom > b.height + 2)
+      out.push(`“${b.words}”: a line drawn ${Math.round(bottom - b.height)}px below its box`);
+    if ((first.top + first.bottom) / 2 - step / 2 < -2)
+      out.push(`“${b.words}”: a line drawn above its box`);
     for (const r of b.rows)
       if (r.right > b.width + 2)
         out.push(`“${b.words}”: “${r.text.slice(-12)}” past its right edge`);
@@ -313,8 +329,10 @@ async function wordsOf(page: Page, main: string) {
   for (const b of await drawn(page))
     for (const r of b.rows) {
       const words = r.text.split(/[^\p{L}]+/u).filter((w) => w.length >= 4);
-      const free = (x: string) =>
-        !boxes.some(([a, b]) => main.indexOf(x) >= a && main.indexOf(x) < b);
+      const free = (x: string) => {
+        const at = main.search(new RegExp(`(?<!\\p{L})${x}(?!\\p{L})`, 'u'));
+        return !boxes.some(([a, b]) => at >= a && at < b);
+      };
       const w = words
         .reverse()
         .find((x) => once(main, x) && once(galley, x) && free(x) && !out.includes(x));
