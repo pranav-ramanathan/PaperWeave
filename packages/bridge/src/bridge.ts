@@ -607,6 +607,41 @@ export class Bridge {
   }
 
   /**
+   * The source of the top-level blocks `first` to `last` of the visual document (by index), from
+   * the start of the one to the end of the other's own text (a theorem: its `\\begin` block to its
+   * `\\end`), as the model has it, or null where it has no such blocks.
+   */
+  spanOf(first: number, last: number): { from: number; to: number; text: string } | null {
+    const { blocks, phantom } = this.model;
+    if (phantom && (first === phantom.index || last === phantom.index)) return null;
+    const at = (i: number) => blocks[phantom && i > phantom.index ? i - 1 : i];
+    const a = at(first);
+    const b = at(last);
+    if (!a || !b || last < first) return null;
+    const from = a.start;
+    const to = b.start + b.body.text.trimEnd().length;
+    return { from, to, text: this.model.parsed.src.slice(from, to) };
+  }
+
+  /**
+   * Build the command that puts `replacement` in place of the source of top-level blocks `first` to
+   * `last` (`spanOf`), or null. It names the text it replaces, so a change to any of it meanwhile
+   * is refused.
+   */
+  spanCommand(first: number, last: number, replacement: string): Command | null {
+    const span = this.spanOf(first, last);
+    if (!span || this.ytext.toString() !== this.model.parsed.src) return null;
+    const rel = (i: number) => Y.createRelativePositionFromTypeIndex(this.ytext, i);
+    return {
+      key: crypto.randomUUID(),
+      from: rel(span.from),
+      to: rel(span.to),
+      expected: span.text,
+      replacement,
+    };
+  }
+
+  /**
    * Put `replacement` in place of what the command names, an inline atom, if the text around it
    * would still be read as it was: nothing outside it changes, and what it is replaced with
    * stays in the same paragraph or list item. 'spills' if not; 'conflict' if the atom's text

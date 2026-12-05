@@ -125,11 +125,23 @@ export type TextStyle = {
  *
  * - `unprinted`: TeX prints nothing for it (the preamble, a `\label`, a comment). It takes no row
  *   and no glue, and does not stand between the blocks around it. It stays in the document.
- * - `box`: a box of this height, drawn by the feature (the abstract's heading).
+ * - `box`: a box of this height, drawn by the feature (the abstract's heading), set where the build
+ *   put it if it says (`at`).
  * - `text`: a paragraph set in a style of its own (the abstract's text).
  */
 export type BlockRole =
-  { kind: 'unprinted' } | { kind: 'box'; height: number } | { kind: 'text'; style: TextStyle };
+  | { kind: 'unprinted' }
+  | {
+      kind: 'box';
+      height: number;
+      /**
+       * Where the build put its top left corner (a picture of the PDF, G1-F8): its page and PDF
+       * points from that page's top left. While the block is as the build saw it, the layout sets
+       * it there, as a pinned line is set at its baseline, so it takes the room the PDF gave it.
+       */
+      at?: { page: number; x: number; y: number };
+    }
+  | { kind: 'text'; style: TextStyle };
 
 /** The sizes a feature gives the layout, by node type: in CSS pixels. */
 export type FeatureLayout = {
@@ -147,6 +159,11 @@ export type FeatureLayout = {
    * first feature (in the list's order) that answers is taken. Asked after `begin`.
    */
   role?(node: PMNode): BlockRole | undefined;
+  /**
+   * Room at the foot of slices that something drawn there takes (a footnote's text, G1-F8), by
+   * slice, in pixels: the text is not laid out in it. The most any feature asks is taken.
+   */
+  footRoom?(): ReadonlyMap<number, number>;
   /** A block atom's height (a column's at most is taken). */
   blockHeight?: Record<string, (node: PMNode) => number>;
   /** An inline atom's width. */
@@ -225,6 +242,7 @@ export type Parts = {
   begin: ((doc: PMNode) => void)[];
   role: ((node: PMNode) => BlockRole | undefined)[];
   lead: ((node: PMNode) => number)[];
+  footRoom: (() => ReadonlyMap<number, number>)[];
   blockHeight: Map<string, (node: PMNode) => number>;
   inlineWidth: Map<string, (node: PMNode) => number>;
   moves: ((event: KeyboardEvent) => boolean)[];
@@ -248,6 +266,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     begin: [],
     role: [],
     lead: [],
+    footRoom: [],
     blockHeight: new Map(),
     inlineWidth: new Map(),
     moves: [],
@@ -280,6 +299,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     if (m.layout?.begin) parts.begin.push(m.layout.begin);
     if (m.layout?.role) parts.role.push(m.layout.role);
     if (m.layout?.lead) parts.lead.push(m.layout.lead);
+    if (m.layout?.footRoom) parts.footRoom.push(m.layout.footRoom);
     for (const [type, size] of Object.entries(m.layout?.blockHeight ?? {})) {
       claim('height', type, name);
       parts.blockHeight.set(type, size);
@@ -325,6 +345,14 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     });
   }
   return parts;
+}
+
+/** Room at the foot of each slice that the features' drawings take: the most any asks. */
+export function footRoomOf(parts: Pick<Parts, 'footRoom'>): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const room of parts.footRoom)
+    for (const [slice, px] of room()) out.set(slice, Math.max(out.get(slice) ?? 0, px));
+  return out;
 }
 
 /** Room a heading's first line gives to what is drawn before its text: the features' sum. */

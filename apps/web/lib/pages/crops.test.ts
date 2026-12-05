@@ -1,5 +1,13 @@
 import { describe, expect, test, vi } from 'vitest';
-import { cropScale, CropCache, cropState, type HardBlock, matchRects, type Rect } from './crops';
+import {
+  cropScale,
+  CropCache,
+  cropState,
+  type HardBlock,
+  matchRects,
+  type Rect,
+  textInRect,
+} from './crops';
 import { PdfDocs, type PdfLoader } from './pdfdoc';
 
 const rect = (n: number, from: number, hash: string, extra: Partial<Rect> = {}): Rect => ({
@@ -148,4 +156,29 @@ describe('PdfDocs', () => {
     expect(docs.build).toBe('1');
     expect(destroyed).toEqual([]);
   });
+});
+
+test('the text a rectangle holds, as pdf.js gives a page: in reading order, a mark first (G1-F8)', () => {
+  // A page 792 points tall; pdf.js puts a run's baseline origin at the bottom of the page.
+  const run = (str: string, x: number, top: number) => ({
+    str,
+    transform: [10, 0, 0, 10, x, 792 - top],
+  });
+  const page = {
+    view: [0, 0, 612, 792],
+    items: [
+      run('Above it.', 100, 90),
+      run('independent of the signal.', 200, 120),
+      run('The noise is', 110, 120),
+      // The mark is raised: its baseline is 3 points higher than its line's.
+      run('1', 100, 117),
+      run('', 100, 125),
+      run('Outside, to the right.', 520, 120),
+      run('Below it.', 100, 160),
+    ],
+  };
+  expect(textInRect(page, { x: 95, y: 110, w: 400, h: 15 })).toBe(
+    '1 The noise is independent of the signal.',
+  );
+  expect(textInRect(page, { x: 0, y: 300, w: 10, h: 10 })).toBe('');
 });
