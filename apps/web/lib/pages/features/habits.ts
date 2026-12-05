@@ -137,7 +137,7 @@ export const habits: PagesFeature = {
     };
 
     // ---- `$…$` ---------------------------------------------------------------------------
-    const dollar = (view: EditorView, from: number, to: number, text: string) => {
+    const dollar = (view: EditorView, from: number, to: number) => {
       if (inCode(view.state)) return false;
       const $from = view.state.doc.resolve(from);
       if (!$from.parent.isTextblock) return false;
@@ -438,7 +438,7 @@ export const habits: PagesFeature = {
     const typed = (view: EditorView, from: number, to: number, text: string) => {
       if (from !== to || view.composing || !env.editable() || text.length !== 1) return false;
       if (closing(view, text)) return true;
-      if (text === '$' && dollar(view, from, to, text)) return true;
+      if (text === '$' && dollar(view, from, to)) return true;
       if (inCode(view.state)) return false;
       if (text === '~') return tilde(view, from);
       if (/[A-Za-z@]/.test(text)) return false;
