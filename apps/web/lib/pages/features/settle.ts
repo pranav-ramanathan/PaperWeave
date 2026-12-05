@@ -205,8 +205,8 @@ function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
     else if (p.text && !p.pinned) tell(b, `${noun} is not on the PDF’s lines yet`);
     else if ((p.text || p.anchored) && !p.fixed) tell(b, `${noun} is not where the PDF has it`);
     // A box a feature sets for itself (the abstract's heading) is that feature's drawing; a
-    // picture of the PDF says for itself where it is not as the build drew it (G1-F16).
-    const own = p.role === 'box' && !isHard(p.node) ? null : env.unlike(p.node);
+    // picture the build placed says for itself where it is not as the build drew it (G1-F16).
+    const own = p.role === 'box' && !p.anchored ? null : env.unlike(p.node);
     if (own) tell(b, own);
     // LaTeX that the page shows as it is written (the end of an environment, a command it does
     // not know): the PDF prints something else there, or nothing.

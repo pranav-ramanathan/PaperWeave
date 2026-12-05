@@ -678,15 +678,12 @@ export function createHard(env: HardEnv): Hards {
 
     selectNode() {
       this.dom.classList.add('ProseMirror-selectednode');
-      // Arriving on it is said once, by its name (G1-F16); not while its LaTeX is open.
+      // Arriving on a picture is said once, by its name (G1-F16); not while its LaTeX is open,
+      // nor for a block shown as its LaTeX (it reads as it is).
       this.dom.setAttribute('aria-label', this.spoken());
-      if (arrived === this.node || this.open) return;
+      if (arrived === this.node || this.open || this.dom.dataset.state === 'source') return;
       arrived = this.node;
-      env.say?.(
-        this.dom.dataset.state === 'source'
-          ? `${this.printed()}, shown as its LaTeX. Press Enter to edit it.`
-          : `${this.spoken()}${ARRIVED}`,
-      );
+      env.say?.(`${this.spoken()}${ARRIVED}`);
     }
     deselectNode() {
       this.dom.classList.remove('ProseMirror-selectednode');
