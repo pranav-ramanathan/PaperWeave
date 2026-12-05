@@ -326,8 +326,30 @@ const picture = (page: Page, env: string) =>
 async function clickPicture(page: Page, env: string, frac = 0.5) {
   const c = picture(page, env);
   await c.scrollIntoViewIfNeeded();
+  // Scrolled to, the pages near it are laid out again: clicked once that is done, as a person
+  // would, not in the same frame.
+  await atRest(page);
   const box = (await c.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height * frac);
+}
+
+/**
+ * The edit of `env` is built, its picture is the new build's, and the page is at rest on it (the
+ * view can be drawn again in the paper's look as a build arrives: not while the next is clicked).
+ */
+async function redrawn(page: Page, env: string) {
+  await expect(page.locator(`${GALLEY} .pg-hard-wrap[data-crop="${env}"]`)).toHaveAttribute(
+    'data-state',
+    'fresh',
+    { timeout: 120_000 },
+  );
+  await atRest(page);
+}
+
+/** Select a picture by a click on it, and see that it is selected. */
+async function select(page: Page, env: string) {
+  await clickPicture(page, env);
+  await expect.poll(async () => (await where(page)).picture, `${env} selected`).toBe(env);
 }
 
 /** Put the caret in the text, at the start of `words`, by a click on them. */
@@ -487,6 +509,7 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     ] as const) {
       await clickText(page, 'Closing words');
       await picture(page, 'definition').evaluate((c, block) => c.scrollIntoView({ block }), block);
+      await atRest(page);
       const box = (await picture(page, 'definition').boundingBox())!;
       await page.mouse.click(box.x + box.width / 2, box.y + box.height * frac);
       await expect.poll(async () => (await where(page)).picture, `at ${frac}`).toBe('definition');
@@ -574,7 +597,7 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     ]);
     // The table, opened from the keyboard: the caret at the start, the field in view and wrapped,
     // and the bar names the environment and its label.
-    await clickPicture(page, 'table');
+    await select(page, 'table');
     await page.keyboard.press('Enter');
     await expect(page.locator(MINI)).toBeFocused();
     await expect(page.locator(SAID)).toHaveText(/^Editing LaTeX of Table 1\b.*tab:constants/);
@@ -612,10 +635,10 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     await expect(page.locator(SAID)).toHaveText(/^Table 1 saved\./);
     await expect(saveStatus(page)).toHaveText('All edits saved.', { timeout: 15_000 });
     // The edit is built, and the page settled on that build, before the next picture is clicked.
-    await atRest(page);
+    await redrawn(page, 'table');
 
     // The proof, with a trailing comment: valid LaTeX, saved as typed.
-    await clickPicture(page, 'proof');
+    await select(page, 'proof');
     await page.keyboard.press('Enter');
     await expect(page.locator(MINI)).toBeFocused();
     await page.keyboard.press('Control+End');
@@ -627,11 +650,11 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     await expect.poll(() => fileText(page)).toBe(want);
     // What comes after the proof is the Theorem's picture: the keyboard is on it.
     expect((await where(page)).picture).toBe('theorem');
-    await atRest(page);
+    await redrawn(page, 'proof');
 
     // The lemma, with a brace that does not close: refused, held, never "All edits saved"; a
     // second Escape drops it and leaves the file as it was.
-    await clickPicture(page, 'lemma');
+    await select(page, 'lemma');
     await page.keyboard.press('Enter');
     await expect(page.locator(MINI)).toBeFocused();
     await page.keyboard.press('Control+End');
@@ -674,7 +697,7 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
       );
 
     // The references: an edit with Escape gives the keyboard back to the text, not to the page.
-    await clickPicture(page, 'bibliography');
+    await select(page, 'bibliography');
     await page.keyboard.press('Enter');
     await expect(page.locator(MINI)).toBeFocused();
     await page.keyboard.press('Control+End');

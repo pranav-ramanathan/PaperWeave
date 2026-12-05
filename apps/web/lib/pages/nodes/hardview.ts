@@ -5,10 +5,28 @@
 //
 // Opening: click it to select it, then Enter or a second click, and its source opens in a small
 // field under the picture (mini-editor.ts, the field of the formulas). The picture stays while it
-// is typed in. Nothing is written until it is left (Escape, Tab, an arrow past either end, a click
-// elsewhere): then the new text goes in place of the old as ONE contained command, as a formula's
-// does (`atomCommand`, `rewriteCommand`), and names the text it expects, so a co-author's concurrent
-// change is refused and never overwritten. Refused, the field stays with the reason.
+// is typed in. Nothing is written until it is left (Escape, Tab, a click elsewhere): then the new
+// text goes in place of the old as ONE contained command, as a formula's does (`atomCommand`,
+// `rewriteCommand`), and names the text it expects, so a co-author's concurrent change is refused
+// and never overwritten. Refused, the field stays with the reason.
+//
+// A picture behaves as one block (G1-F16):
+//
+// - A press is hit-tested by the box the picture is drawn in (`pressDown`), never by the place the
+//   PDF or the source would give, and selects that picture, outlined; nothing under or beside it
+//   gets the caret. A selected block is where it starts (`appendTransaction`): its end is in the
+//   block after it, a theorem's covered body, and the selection was moved on past it.
+// - Each picture is one stop of the arrows, in reading order (`keyDown`, before keys.ts); what it
+//   covers and what prints nothing are passed over. Arriving on one says its name once, as the
+//   PDF prints it ("Lemma 2.1. For every…, picture from the PDF. Enter to edit its LaTeX."), and
+//   that is the wrapper's accessible name. A key that would type on it says how to edit it.
+// - Enter opens the LaTeX with the caret at its start, brought fully into view, its long lines
+//   wrapped; the arrows stay in it; Escape closes it and gives the keyboard to the next stop after
+//   the block, even where the edit made the block again as something else; an edit saved says so.
+//   While the field holds an edit, or one was refused, it is held (held.ts): "1 edit not saved".
+// - New LaTeX stands alone if it does without the comments it ends in (regions.ts).
+// - No picture is drawn over a line of text: where the text before one runs into it, it is set
+//   lower (`guard`), and the status says it is not where the PDF has it.
 //
 // How it sits in the layout: the layout asks `height` (the picture's, as tall as the PDF has it;
 // the source's rows when it has none; the picture and the field when open) and `begin` once for the
@@ -1167,30 +1185,41 @@ export function createHard(env: HardEnv): Hards {
   /**
    * A press on a picture (G1-F16), found by the box it is drawn in, never by the place the PDF or
    * the source would give: the first selects it, a second opens its LaTeX at the start. Nothing
-   * under it, or beside it, is given the caret.
+   * under it, or beside it, is given the caret: the press is taken (and the layout's own press,
+   * view.ts, leaves it be). It is carried out when the button comes up on the same picture, as the
+   * editor does its own clicks on a block: carried out on the press, from one picture selected to
+   * another, Chrome then put the caret at the start of the text, and the editor read it so.
    */
   const pressDown = (view: EditorView, event: MouseEvent) => {
+    pending = null;
     if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
       return false;
     const t = event.target;
     if (t instanceof Element && t.closest('.pw-mini, .pg-hard-note, a')) return false;
     const hv = pictureAt(event.clientX, event.clientY);
-    const pos = hv?.pos();
-    if (!hv || pos === undefined) return false;
+    if (!hv || hv.pos() === undefined) return false;
     event.preventDefault();
-    if (hv.open) return true;
+    if (!hv.open) pending = { hv, twice: event.detail > 1 };
+    return true;
+  };
+  /** A press taken on a picture, carried out when the button comes up (`pressUp`). */
+  let pending: { hv: HardView; twice: boolean } | null = null;
+  const pressUp = (view: EditorView, event: MouseEvent) => {
+    const p = pending;
+    pending = null;
+    if (!p || event.button !== 0 || pictureAt(event.clientX, event.clientY) !== p.hv) return false;
+    const { hv } = p;
+    const pos = hv.pos();
+    if (pos === undefined || hv.open || hv.dead) return false;
+    event.preventDefault();
     const sel = view.state.selection;
     // A second press on what a press selected opens it (not one the keyboard is on: a click on
     // the picture Escape left the keyboard on selects it, as any first click does).
-    if (
-      sel instanceof NodeSelection &&
-      sel.from === pos &&
-      (pressedOn === sel || event.detail > 1)
-    ) {
+    if (sel instanceof NodeSelection && sel.from === pos && (pressedOn === sel || p.twice)) {
       hv.openAt('start');
       return true;
     }
-    view.focus();
+    if (!view.hasFocus()) view.focus();
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
     pressedOn = view.state.selection;
     return true;
@@ -1280,6 +1309,7 @@ export function createHard(env: HardEnv): Hards {
       handleDOMEvents: {
         keydown: keyDown,
         mousedown: pressDown,
+        mouseup: pressUp,
       },
     },
     // After the page is drawn: no picture over a line of text (`guard`), measured once a frame.
