@@ -66,6 +66,8 @@ export const habits: PagesFeature = {
     let shown: { at: number; letters: string; items: Command[]; active: number } | null = null;
     /** The backslash the person typed and the list is for. */
     let armed: number | null = null;
+    /** What the last update found asked for: where the backslash was and the letters after it. */
+    let last: { at: number; letters: string } | null = null;
     /** A backslash whose list the person put away with Escape: no list for it again. */
     let dismissed: number | null = null;
     /** The paper's own commands, read when a list is first opened for a typed backslash. */
@@ -221,15 +223,20 @@ export const habits: PagesFeature = {
     const update = (view: EditorView, prev: EditorState) => {
       const asked = env.editable() && !view.composing ? want(view.state, prev) : null;
       const was = shown;
+      const typed = last;
+      last = asked;
       if (!asked) {
-        // Typed past the letters (a space, a brace): they stay as text, and the page says what it does.
-        if (was && view.state.doc !== prev.doc) {
+        // Typed past the letters (a space, a brace): they stay as text, and the page says what it
+        // does, once. A command nothing was offered for is the same: `\textsc{` is text here.
+        if (typed?.letters && view.state.doc !== prev.doc) {
           const read = textBefore(view.state);
-          const at = read && was.at - read.start;
+          const word = `\\${typed.letters}`;
+          const at = read && typed.at - read.start;
           if (
             read &&
             at !== null &&
-            /^\\[A-Za-z@]+[ {]/.test(read.text.slice(at, at + was.letters.length + 2))
+            /^[ {]/.test(read.text.slice(at + word.length, at + word.length + 1)) &&
+            read.text.startsWith(word, at)
           )
             tellOnce();
         }

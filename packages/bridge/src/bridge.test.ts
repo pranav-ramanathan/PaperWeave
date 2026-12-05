@@ -4081,6 +4081,22 @@ describe('typed text made LaTeX (replaceTyped, G1-F10)', () => {
     expect(v.r.bridge.replaceTyped(v.r.state, e, e + 1, '$a$')).toBe(false);
   });
 
+  test('a formula typed in a heading or a list item is made there', () => {
+    for (const [src, want] of [
+      ['\\section{Intro}\n\nText.\n', '\\section{Intro $y$}\n\nText.\n'],
+      [
+        '\\begin{itemize}\n\\item one\n\\item two\n\\end{itemize}\n',
+        '\\begin{itemize}\n\\item one $y$\n\\item two\n\\end{itemize}\n',
+      ],
+      ['Para % note\nsecond\n', 'Para % note\nsecond $y$\n'],
+    ] as const) {
+      const { r, end } = typeIn(src, ' $y$');
+      expect(r.bridge.replaceTyped(r.state, end - 3, end, '$y$'), src).toBe(true);
+      expect(r.src).toBe(want);
+      r.check();
+    }
+  });
+
   test('a command goes in guarded as typed text is, and is guarded as typed text is', () => {
     const { r, start, end } = typeIn('See.\n', ' \\method');
     const from = start + 'See. '.length;

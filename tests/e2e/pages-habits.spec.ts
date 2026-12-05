@@ -299,7 +299,7 @@ test('a backslash and letters offers the commands: choosing makes the node, Esca
   // A command that has a tool of its own opens it: \cite is the citation window.
   await clickAfterWord(page, 'Osprey');
   await page.keyboard.type(' \\cit');
-  await expect.poll(() => offered(page)).toEqual(['cite']);
+  await expect.poll(() => offered(page)).toEqual(['cite', 'citep', 'citet']);
   await page.keyboard.press('Enter');
   const box = page.getByRole('dialog', { name: 'Insert a citation' });
   await expect(box).toBeVisible();
@@ -316,6 +316,43 @@ test('a backslash and letters offers the commands: choosing makes the node, Esca
   await page.keyboard.type(' \\al');
   await expect(list(page)).toBeHidden();
   want = change(want, CODE, (p) => p.replace('run}', 'run \\textbackslash{}al}'));
+  await savedAs(page, want);
+});
+
+test('a backslash nothing was made of stays text, and the page says so once; a new paragraph offers commands too', async ({
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const { page, email } = await person(browser, 'pages-habits-kept');
+  await open(page, email, 'Pages habits kept');
+  let want = await exported(page);
+
+  // `\textsc{` has no node on the page: nothing is offered, the letters stay as typed, and the
+  // page says what it does with them. The next such command is not said again.
+  await clickAfterWord(page, 'Kestrel');
+  await page.keyboard.type(' \\textsc');
+  await expect(list(page)).toBeHidden();
+  await expect(said(page)).toBeEmpty();
+  await page.keyboard.type('{');
+  await expect(said(page)).toContainText('Kept as text');
+  await page.keyboard.type('a} and \\foo ');
+  await expect(said(page)).toBeEmpty();
+  want = change(
+    want,
+    about('Kestrel'),
+    after('Kestrel', ' \\textbackslash{}textsc\\{a\\} and \\textbackslash{}foo '),
+  );
+  await savedAs(page, want);
+
+  // A paragraph just opened with Enter: its first key is a backslash, and the list is there.
+  await clickAfterWord(page, 'Petrel');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('\\alp');
+  await expect.poll(() => offered(page)).toEqual(['alpha']);
+  await page.keyboard.press('Tab');
+  await page.keyboard.type(' last');
+  want = change(want, about('Petrel'), (p) => `${p}\n\n$\\alpha$ last`);
   await savedAs(page, want);
 });
 
