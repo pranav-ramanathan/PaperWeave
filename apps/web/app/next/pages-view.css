@@ -295,6 +295,22 @@
   font-size: 0.8125rem;
   text-decoration: underline;
 }
+/* The chip for an edit held, not saved (features/maths.ts, held.ts): in the bar that stays on
+   screen, amber; pressing it reopens the draft. */
+.pg-held-chip {
+  min-height: 1.5rem;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid #8a4b00;
+  border-radius: 0.875rem;
+  background: #fffaf0;
+  color: #3d2a00;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.pg-held-chip[hidden] {
+  display: none;
+}
 .pg-which[hidden],
 .pg-unlike[hidden] {
   display: none;

@@ -8,6 +8,8 @@ export const MAX_PRESENCE_BYTES = 4096;
 export const MAX_AWARENESS_BYTES = 8 * 1024;
 /** The longest name that is kept. The editors cut names to this when they show them. */
 export const MAX_PRESENCE_NAME = 80;
+/** The longest `where` and `what` of the notice that "Use mine" replaced a co-author's change. */
+export const MAX_NOTICE_WORDS = 24;
 /** Removals kept from one message: people whose presence timed out, as the editors report. */
 export const MAX_PRESENCE_REMOVALS = 64;
 
@@ -108,6 +110,27 @@ function cleanState(state: unknown, name?: string): Record<string, unknown> | nu
     const anchor = cleanPosition(state.cursor.anchor);
     const head = cleanPosition(state.cursor.head);
     if (anchor && head) out.cursor = { anchor, head };
+  }
+  // "Use mine" replaced a co-author's change (Pages, G1-F19): said once to those who made it. The
+  // name it is said under is the connection's own (`user`), never one the client wrote here.
+  const r = state.replaced;
+  if (
+    isObject(r) &&
+    typeof r.id === 'string' &&
+    r.id.length <= 64 &&
+    typeof r.at === 'number' &&
+    Number.isFinite(r.at) &&
+    typeof r.where === 'string' &&
+    typeof r.what === 'string'
+  ) {
+    const clients = Array.isArray(r.clients) ? r.clients.filter(isCount).slice(0, 8) : [];
+    out.replaced = {
+      id: r.id,
+      at: r.at,
+      clients,
+      where: r.where.slice(0, MAX_NOTICE_WORDS),
+      what: r.what.slice(0, MAX_NOTICE_WORDS),
+    };
   }
   return out;
 }

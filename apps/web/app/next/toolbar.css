@@ -38,6 +38,11 @@
   border-radius: 999px;
   background: var(--ok-line);
 }
+/* An edit of this person's that is not in the paper (a conflict, an invalid draft): amber, never
+   the green of "saved" (G1-F19). */
+.editor-bar [role='status'][data-held]::before {
+  background: #b26a00;
+}
 /* Offline: the sign functional.css puts before it, not a dot with a sign inside it. */
 .editor-bar [role='status'][data-state='offline']::before {
   width: auto;
