@@ -1,5 +1,6 @@
 import { atomProblem, floatParts } from '../../latex/src/floats.ts';
 import { fragment, rng, soup } from '../../latex/src/testutil.ts';
+import { Fragment, Slice } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { describe, expect, test } from 'vitest';
 import * as Y from 'yjs';
@@ -452,6 +453,49 @@ test('Enter opens a paragraph that reaches the source only once something is typ
   expect(r.dispatch(r.state.tr.join(first.start + 5 + 1))).toBe(true);
   expect(r.src).toBe(before.replace('First para', 'Firstpara'));
   r.check();
+});
+
+test('a paste of several paragraphs goes in a blank line apart, at the end of the last paragraph too', () => {
+  const SRC = 'One two.\n\nLast words here.\n\n\\bibliographystyle{plain}\n\\end{document}\n';
+  /** What a paste of plain text does: the paragraphs it holds, open at both ends, put in. */
+  const paste = (r: Replica, at: number, ...paras: string[]) => {
+    const p = (t: string) => schema.nodes.paragraph.create(null, t ? schema.text(t) : null);
+    const slice = new Slice(Fragment.from(paras.map(p)), 1, 1);
+    return r.dispatch(r.state.tr.replace(at, at, slice));
+  };
+  // At the end of the last paragraph, before what prints nothing.
+  let r = replica(SRC);
+  let last = textblocks(r)[1];
+  expect(paste(r, last.start + last.size, 'First 50%.', 'Second & more.')).toBe(true);
+  expect(r.src).toBe(SRC.replace('here.', 'here.First 50\\%.\n\nSecond \\& more.'));
+  r.check();
+  // In the middle of a paragraph: its tail goes on after the last pasted paragraph.
+  r = replica(SRC);
+  expect(paste(r, textblocks(r)[0].start + 4, 'A.', 'B.', 'C ')).toBe(true);
+  expect(r.src).toBe(SRC.replace('One two.', 'One A.\n\nB.\n\nC two.'));
+  r.check();
+  // Into a paragraph just opened with Enter: it is in the paper at once, as typing puts it.
+  r = replica(SRC);
+  last = textblocks(r)[1];
+  const tr = r.state.tr.split(last.start + last.size);
+  expect(
+    r.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(last.start + last.size + 2)))),
+  ).toBe(true);
+  expect(paste(r, textblocks(r)[2].start, 'New one.', 'New two.')).toBe(true);
+  expect(r.src).toBe(SRC.replace('here.\n\n', 'here.\n\nNew one.\n\nNew two.\n\n'));
+  r.check();
+  // A pasted paragraph that is not plain text (a heading, a style) is still refused.
+  r = replica(SRC);
+  const h = schema.nodes.heading.create({ level: 1 }, schema.text('Head'));
+  const odd = new Slice(
+    Fragment.from([schema.nodes.paragraph.create(null, schema.text('x')), h]),
+    1,
+    1,
+  );
+  expect(
+    r.dispatch(r.state.tr.replace(textblocks(r)[0].start + 3, textblocks(r)[0].start + 3, odd)),
+  ).toBe(false);
+  expect(r.src).toBe(SRC);
 });
 
 test('a command applies once, and only if its text has not moved', () => {

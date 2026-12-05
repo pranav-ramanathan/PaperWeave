@@ -5,7 +5,7 @@ import { audit, newPaper, person, run, signIn } from './helpers';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
-test('the PDF button opens the latest PDF in an overlay; Esc closes it and focus returns', async ({
+test('the PDF button opens the latest PDF in an overlay; Esc closes it and focus returns to the text', async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -22,16 +22,21 @@ test('the PDF button opens the latest PDF in an overlay; Esc closes it and focus
   await newPaper(page, `Pages PDF ${run}`, 'article');
 
   const button = page.getByRole('button', { name: 'PDF', exact: true });
+  // Closed, it gives the keyboard back to the text, at its caret (G1-F17): given back to the
+  // button, the next keys typed went nowhere.
+  const text = page.locator('[data-testid="pages-view"] .pg-galley.ProseMirror');
   const dialog = page.getByRole('dialog', { name: 'Compiled PDF' });
   await expect(button).toHaveAttribute('aria-haspopup', 'dialog');
 
-  // Before the first build: no PDF, and it says so.
+  // Before the first build: no PDF, and it says so. (Opened once the page is drawn: before
+  // that there is no text to give the keyboard back to, and it goes back to the button.)
+  await expect(text).toBeVisible();
   await button.click();
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('No PDF yet. The first build is running.');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(button).toBeFocused();
+  await expect(text).toBeFocused();
 
   // The real build: the pane's own status (not drawn in Pages) says when the PDF is there.
   hold = false;
@@ -63,20 +68,20 @@ test('the PDF button opens the latest PDF in an overlay; Esc closes it and focus
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.context().addCookies([{ name: 'pw_theme', value: 'dark', url: page.url() }]);
   await page.reload();
-  await expect(button).toBeVisible();
+  await expect(text).toBeVisible();
   await button.click();
   await expect(dialog.locator('.pdf-page canvas').first()).toBeVisible({ timeout: 30_000 });
   await audit(page, 'pages PDF overlay, dark');
 
-  // Close button and Esc both close it; focus goes back to the button.
+  // Close button and Esc both close it; focus goes back to the text.
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();
-  await expect(button).toBeFocused();
+  await expect(text).toBeFocused();
   await button.click();
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(button).toBeFocused();
+  await expect(text).toBeFocused();
 
   // The text ahead of the PDF is said so.
   await page.route(builds, async (route) => {

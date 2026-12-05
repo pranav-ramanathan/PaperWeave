@@ -75,9 +75,11 @@ function replaceText(
   ins: string,
   marks: string,
   before = '',
+  /** `ins` is paragraphs a blank line apart, which stay apart (a paste of several). */
+  paragraphs = false,
 ): Edit[] | null {
   // Invisible characters escape to nothing: typing one must change nothing in the source.
-  const esc = escape(ins);
+  const esc = paragraphs ? ins.split('\n\n').map(escape).join('\n\n') : escape(ins);
   const del: [number, number][] = [];
   const gone = pieces.map(() => false);
   let fixed = false;
@@ -693,6 +695,52 @@ export function translate(
   // \label, an empty heading or a list of one empty item. Anything else is refused.
   const gone = removeBlock(m, before, after, a, endA, endB, hint);
   if (gone) return gone;
+
+  // A paste of plain paragraphs into one paragraph (or a paragraph just opened with Enter): the
+  // text goes in where it was put, its paragraphs a blank line apart. The tail of the paragraph
+  // pasted into goes on after the last of them, as the editor shows it (G1-F17: two paragraphs
+  // pasted at the end of the last paragraph were refused).
+  if (
+    $a.depth === 1 &&
+    $a.sameParent($endA) &&
+    para($a.parent) &&
+    $x.depth === 1 &&
+    $y.depth === 1 &&
+    !$x.sameParent($y)
+  ) {
+    const paras: string[] = [];
+    let plain = true;
+    after.slice(a, endB).content.forEach((n) => {
+      if (!para(n)) plain = false;
+      let text = '';
+      n.forEach((c) => {
+        if (!c.isText || c.marks.length) plain = false;
+        text += c.text ?? '';
+      });
+      paras.push(text);
+    });
+    if (!plain || paras.length < 2) return null;
+    const spot = locate(m, before, a)!;
+    if (spot.block < 0) {
+      if (endA !== a) return null;
+      const at = spot.base;
+      const esc = paras.map(escape).join('\n\n');
+      const insert =
+        (breakBefore(src, at) ? '' : '\n\n') + esc + (breakAfter(src, at) ? '' : '\n\n');
+      return { edits: [{ from: at, to: at, insert }], phantom: null };
+    }
+    const edits = replaceText(
+      spot.text,
+      spot.pieces,
+      spot.off,
+      spot.off + endA - a,
+      paras.join('\n\n'),
+      '',
+      src.slice(Math.max(0, spot.base - 64), spot.base),
+      true,
+    );
+    return edits && { edits: abs(spot.base, edits), phantom: m.phantom };
+  }
 
   // Typing, deleting or replacing text inside one text block.
   if (!$a.parent.isTextblock || !$a.sameParent($endA)) return null;
