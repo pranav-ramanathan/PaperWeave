@@ -386,3 +386,104 @@ test('a rectangle is a BlockRect of the layout package, and survives JSON', () =
   const layout: LayoutBlockRect = r;
   expect(JSON.parse(JSON.stringify(layout))).toEqual(r);
 });
+
+describe('what Pages does not draw yet (G1-F8)', () => {
+  test('a theorem the parser reads through is one block, from its \\begin to its \\end', () => {
+    const src = [
+      '\\documentclass{article}',
+      '\\begin{document}',
+      'Words of a paragraph before the lemma.',
+      '',
+      '\\begin{lemma}\\label{l}',
+      'For every t it holds.',
+      '\\end{lemma}',
+      '',
+      'After it.',
+      '',
+      '\\end{document}',
+    ].join('\n');
+    // The lemma's paragraph ends at its \end: its line box is tagged with that line, and holds its
+    // head (line 5) and its words (line 6).
+    const page = V(
+      72,
+      700,
+      300,
+      600,
+      H(4, 72, 110, 300, 8, 2, X(3, 77, 110), X(3, 150, 110)),
+      H(7, 72, 140, 300, 8, 2, X(5, 77, 140), X(6, 150, 140)),
+      filler(9, 170),
+    );
+    const out = rects(src, [page]);
+    expect(out.map((r) => r.env)).toEqual(['lemma']);
+    const [r] = out;
+    expect(box(r)).toEqual({ page: 1, x: 72, y: 132, w: 300, h: 10 });
+    expect(r.lines).toEqual([5, 7]);
+    expect(src.slice(r.from, r.to)).toBe(
+      '\\begin{lemma}\\label{l}\nFor every t it holds.\n\\end{lemma}',
+    );
+  });
+
+  test('a theorem of the paper’s own is one too (the parser keeps it whole)', () => {
+    const src = [
+      '\\documentclass{article}',
+      '\\newtheorem{observation}{Observation}',
+      '\\begin{document}',
+      '\\begin{observation}',
+      'It holds.',
+      '\\begin{tikzpicture}\\draw (0,0) -- (1,1);\\end{tikzpicture}',
+      '\\end{observation}',
+      '',
+      'After it.',
+      '',
+      '\\end{document}',
+    ].join('\n');
+    const page = V(
+      72,
+      700,
+      300,
+      600,
+      H(7, 72, 110, 300, 8, 2, X(4, 77, 110), X(5, 150, 110)),
+      H(6, 72, 140, 300, 20, 0, X(6, 77, 140)),
+      filler(9, 170),
+    );
+    expect(rects(src, [page]).map((r) => [r.env, r.lines])).toEqual([['observation', [4, 7]]]);
+  });
+
+  test('a footnote is its text at the foot of the page, not its mark in the paragraph', () => {
+    const src = [
+      '\\documentclass{article}',
+      '\\begin{document}',
+      'A paragraph with a mark.\\footnote{The',
+      'note says this.} And more words.',
+      '',
+      'After it.',
+      '',
+      '\\end{document}',
+    ].join('\n');
+    // The paragraph's line is made where it ends (line 5) and holds the mark, a box of line 3.
+    // The footnote's line is made where its group closes (line 4), at the foot.
+    const page = V(
+      72,
+      700,
+      300,
+      600,
+      H(
+        5,
+        72,
+        110,
+        300,
+        8,
+        2,
+        X(3, 77, 110),
+        H(3, 200, 106, 4, 5, 0, X(3, 200, 106)),
+        X(4, 240, 110),
+      ),
+      filler(6, 130),
+      H(4, 72, 650, 300, 7, 2, X(3, 80, 650), X(4, 120, 650)),
+    );
+    const out = rects(src, [page]);
+    expect(out.map((r) => r.env)).toEqual(['footnote']);
+    expect(box(out[0])).toEqual({ page: 1, x: 72, y: 643, w: 300, h: 9 });
+    expect(src.slice(out[0].from, out[0].to)).toBe('\\footnote{The\nnote says this.}');
+  });
+});

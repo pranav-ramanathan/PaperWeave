@@ -12,6 +12,12 @@
 //
 // A picture that cannot be drawn leaves what is shown as it was (or the source, if nothing was
 // shown yet) and says so. Far from the window, the canvases are emptied but keep their size.
+//
+// What a screen reader hears (G1-F8): each piece is an image named by the text the PDF has in its
+// rectangle (`text`), and until that is read, or where the PDF has none, by the block's caption or
+// title (`name`); described by how to open it ("Enter to edit the LaTeX."). Each keeps the shape
+// of its rectangle at any width: where the column is narrower than the picture (the reading layout,
+// 400% zoom) it is scaled down to it, never cut off.
 import {
   type BuildNow,
   type CropState,
@@ -43,7 +49,25 @@ export type HardProps = {
   env: string;
   /** How far in from the column's left edge a piece is drawn, in CSS pixels (default none). */
   offset?: (piece: Rect) => number;
+  /** Its name where the PDF's text is not to be had: its caption or title, or what it is. */
+  name?: string;
+  /** The text the PDF has in a piece, which names it (`Crops.text`). */
+  text?: (piece: Rect) => Promise<string>;
+  /** How it is opened, which describes it (default "Enter to edit the LaTeX."). */
+  how?: string;
 };
+
+/** What a picture of a block is described by: how to open its LaTeX. */
+export const HOW = 'Enter to edit the LaTeX.';
+
+/** "1 line", "11 lines". */
+export const lines = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
+
+/** The name of a picture whose text is not to be had: what it is, and that it is the PDF's. */
+export const pictureName = (env: string, source: string) =>
+  `${env || 'block'} (${lines(source.split('\n').length)} of LaTeX), drawn from the compiled PDF`;
+
+let made = 0;
 
 export type Hard = {
   el: HTMLElement;
@@ -64,7 +88,11 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   root.style.position = 'relative';
   const body = el('div', 'pg-hard-body');
   const line = el('div', 'pg-hard-line');
-  root.append(body, line);
+  // How it is opened: the description of each picture, not shown.
+  const how = el('span', 'pg-hard-how');
+  how.id = `pg-hard-how-${++made}`;
+  how.hidden = true;
+  root.append(body, line, how);
 
   let props = first;
   let wanted = 0; // a drawing made for an older request is not painted
@@ -86,20 +114,32 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
 
   /** Canvases for the pieces, sized as the build gave them and empty. */
   function makeCanvases(pieces: readonly Rect[]) {
+    const p = props;
     return pieces.map((r) => {
       const c = el('canvas', 'pg-hard-crop');
       c.setAttribute('role', 'img');
-      c.setAttribute(
-        'aria-label',
-        `LaTeX: ${props.env || 'block'}, ${props.source.split('\n').length} lines, drawn from the compiled PDF`,
+      c.setAttribute('aria-label', p.name || pictureName(p.env, p.source));
+      c.setAttribute('aria-describedby', how.id);
+      c.dataset.named = 'source';
+      // Named by what the PDF says there, once it is read (the picture may come first).
+      p.text?.(r).then(
+        (said) => {
+          if (!said.trim()) return;
+          c.setAttribute('aria-label', said);
+          c.dataset.named = 'pdf';
+        },
+        () => {},
       );
       // No pixels until a picture is painted (a canvas starts at 300 by 150).
       c.width = c.height = 0;
       c.style.display = 'block';
-      c.style.width = `${r.w * props.pxPerPt}px`;
-      c.style.height = `${r.h * props.pxPerPt}px`;
+      c.style.width = `${r.w * p.pxPerPt}px`;
+      c.style.height = `${r.h * p.pxPerPt}px`;
+      // The rectangle's shape, kept where the column scales it down (max-width in the reading
+      // layout): the height follows the width.
+      c.style.aspectRatio = `${r.w} / ${r.h}`;
       c.style.background = '#fff';
-      const off = props.offset?.(r) ?? 0;
+      const off = p.offset?.(r) ?? 0;
       if (off > 0) c.style.marginLeft = `${off}px`;
       return c;
     });
@@ -146,6 +186,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
 
   function render() {
     const p = props;
+    how.textContent = p.how ?? HOW;
     current = cropState({ pieces: p.pieces, hash: p.hash, build: p.build_now });
     root.dataset.state = current;
     const mine = ++wanted;

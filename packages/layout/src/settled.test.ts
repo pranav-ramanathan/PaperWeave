@@ -67,6 +67,48 @@ describe('paginateSettled', () => {
     expect(where(pag, blocks)).toEqual(['a@0/0', 'b@0/33', 'c@0/75']);
   });
 
+  test('proven rows are never put under a block between them that needs more room (G1-F8)', () => {
+    // A box of 30 (a place-holder, a picture) between two proven paragraphs the build set 12
+    // apart: "b" is not put under it, where the build put it, but laid out below it.
+    const box: Block = { id: 'x', kind: 'box', height: 30, space: 0 };
+    const blocks = [
+      text('a', 2, { at: rows(0, 0, 2) }),
+      box,
+      text('b', 2, { at: rows(0, 32, 2) }),
+      text('c', 1, { at: rows(0, 60, 1) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'x@0/20', 'b@0/50', 'c@0/70']);
+    expect(pag.places[0].fixed).toBe(0);
+    expect(pag.places[2].fixed).toBeUndefined();
+    // Room enough for it (the build's "b" at 50): every row where the build set it.
+    const roomy = [...blocks.slice(0, 2), text('b', 2, { at: rows(0, 50, 2) })];
+    expect(where(paginateSettled(roomy, RULES, SHAPE), roomy)).toEqual([
+      'a@0/0',
+      'x@0/20',
+      'b@0/50',
+    ]);
+    // Over it by less than a quarter of the smaller row (a line box is taller than its ink): the
+    // build's place stands.
+    const close = [...blocks.slice(0, 2), text('b', 2, { at: rows(0, 48, 2) })];
+    expect(where(paginateSettled(close, RULES, SHAPE), close)).toEqual([
+      'a@0/0',
+      'x@0/20',
+      'b@0/48',
+    ]);
+    // A proven box is a row of its own: what comes after it is not put under it either.
+    const fixedBox = [
+      text('a', 1, { at: rows(0, 0, 1) }),
+      { ...box, at: [{ slice: 0, top: 15 }] },
+      text('b', 1, { at: rows(0, 30, 1) }),
+    ];
+    expect(where(paginateSettled(fixedBox, RULES, SHAPE), fixedBox)).toEqual([
+      'a@0/0',
+      'x@0/15',
+      'b@0/45',
+    ]);
+  });
+
   test('a block after a proven one flows from its real bottom, its glue kept', () => {
     const blocks = [text('a', 3, { at: rows(0, 4, 3, 9.5) }), text('b', 2, { space: 3 })];
     const pag = paginateSettled(blocks, RULES, SHAPE);
@@ -172,14 +214,16 @@ describe('paginateSettled', () => {
   });
 
   test('a proven block the pages so far have passed flows', () => {
-    // "b" grew past where the build put "c" on the same page: "c" cannot go back up.
+    // "b" grew past where the build put "c" on the same page: "c" cannot go back up, and is not
+    // put under "b" either (G1-F8): it is laid out below it.
     const blocks = [
       text('a', 2, { at: rows(0, 0, 2) }),
       text('b', 3),
       text('c', 2, { at: rows(0, 30, 2) }),
     ];
     const pag = paginateSettled(blocks, RULES, SHAPE);
-    expect(pag.places[2].fixed).toBe(0);
+    expect(pag.places[2].fixed).toBeUndefined();
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'b@0/20', 'c@0/50']);
     const later = paginateSettled(
       [
         blocks[0],

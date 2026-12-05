@@ -43,6 +43,13 @@ import { INF_PENALTY, type Slice } from './types.ts';
 const FIT = 0.5;
 
 /**
+ * How much of the smaller of two rows one may be set over the other and not be over its ink: a
+ * quarter (a line box is taller than its ink). The web app's status counts an overlap the same way
+ * (apps/web/lib/pages/honest.ts `OVERLAP_SHARE`).
+ */
+const SHARE = 0.25;
+
+/**
  * A block's anchors, if they can be used: one per row (the first one proven), in reading order (a
  * later row is on a later slice, or lower on the same one). Otherwise none: the block flows.
  */
@@ -84,12 +91,14 @@ export function paginateSettled(
   let k = 0;
   let y = 0;
   let empty = true;
+  /** The height of the last row set in the slice being filled. */
+  let lastH = 0;
   /** The last row set where the build set it. */
   let mark: Anchor | null = null;
   /** Slice `to` (and any before it not yet started) starts with row `line` of block `b`. */
   const open = (to: number, b: number, line: number) => {
     while (columns.length <= to) columns.push({ block: b, line, seen: n });
-    if (to > k) [k, y, empty] = [to, 0, true];
+    if (to > k) [k, y, empty, lastH] = [to, 0, true, 0];
   };
   /** Row `line` of block `b` is in slice `s`: the block's place says so. */
   const enter = (b: number, line: number, s: number) => {
@@ -103,7 +112,8 @@ export function paginateSettled(
     open(k, b, line);
     if (line === 0 && !empty) y += blocks[b].space ?? 0;
     enter(b, line, k);
-    y += rowHeight(blocks[b], rules);
+    lastH = rowHeight(blocks[b], rules);
+    y += lastH;
     empty = false;
   };
   /** Set block `b`'s rows from `from` on where the build set them (one it did not prove, below). */
@@ -117,7 +127,8 @@ export function paginateSettled(
       }
       open(a.slice, b, r);
       enter(b, r, a.slice);
-      y = a.top + rowHeight(blocks[b], rules);
+      lastH = rowHeight(blocks[b], rules);
+      y = a.top + lastH;
       empty = false;
       mark = a;
     }
@@ -195,9 +206,31 @@ export function paginateSettled(
   /** Whether the build's place for a row can still be had: not above what is set already. */
   const behind = (a: Anchor) =>
     a.slice < k || (!!mark && a.slice === mark.slice && a.top <= mark.top);
+  /**
+   * Whether the build's place for row `line` of block `b`, on the slice being filled, is under
+   * what is set above it there once the blocks waiting (`wait`) are set below that: by more than a
+   * SHARE of the smaller row. A block with a height of its own between two proven ones (a heading,
+   * a box: a picture, a place-holder) can need more room than the build gave it; the rows after it
+   * are then not put where the build put them, under it, but laid out below it (G1-F8).
+   */
+  const over = (wait: readonly number[], b: number, line: number, a: Anchor) => {
+    if (a.slice !== k) return false;
+    let bottom = y;
+    let h = lastH;
+    let none = empty;
+    for (const w of wait)
+      for (let r = 0; r < rowsOf(blocks[w]); r++) {
+        if (r === 0 && !none) bottom += blocks[w].space ?? 0;
+        h = rowHeight(blocks[w], rules);
+        bottom += h;
+        none = false;
+      }
+    if (none) return false;
+    return bottom - a.top > SHARE * Math.min(h, rowHeight(blocks[b], rules)) + FIT;
+  };
   while (b < n) {
     const at = anchors[b];
-    if (blocks[b].changed || (at && behind(at[line]!))) {
+    if (blocks[b].changed || (at && (behind(at[line]!) || over(wait, b, line, at[line]!)))) {
       // Out of step: from the first block waiting (they are as the build saw them, but where
       // they go now is the page builder's), or this one.
       const back = wait.length ? flow(wait[0], 0) : flow(b, line);

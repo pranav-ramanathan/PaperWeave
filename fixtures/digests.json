@@ -38,5 +38,6 @@
   "real-tikz/aaa-icon.tex": "1de40e08c57b4406c3a0aac5c15273231d36ef7364a7bb962e2c1df3b5b006a0",
   "real-tikz/main.tex": "5df98a98a15b19192e122e00e88cf5a8ba6f26e2c6a51f5aa5a093953bd6fb08",
   "real-xelatex/chapters/gaps.tex": "0e2c322c05c847315b4712413a948614afd8261e052f4be1da6691efb191cd83",
-  "real-xelatex/main.tex": "c53c7098c064e264655747a9f8ae2e2ac4c44d5998cd279e4121ed7f374f85b9"
+  "real-xelatex/main.tex": "c53c7098c064e264655747a9f8ae2e2ac4c44d5998cd279e4121ed7f374f85b9",
+  "theorems/main.tex": "50e9f5c3cd4a07b612ba86bfb4b1caae280a0c32396b0798441960ca8b520871"
 }
