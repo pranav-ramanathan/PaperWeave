@@ -11,11 +11,19 @@
 // overwritten; it is refused too if the new text would change how the text around it is read.
 // Either way the field stays open with the problem named, and what was typed is kept in it.
 //
+// The field holds what is inside the formula's delimiters (`$ … $`, `$$ … $$`, `\( … \)`,
+// `\[ … \]`): they are not shown and cannot be deleted (G1-F19). Never written: a draft the
+// box marks invalid (a KaTeX error, a brace that does not close, a `$` inside a `$` formula, nothing
+// at all): leaving it is refused and the draft is held, with the reason.
+//
 // With a co-author (G1-F9): while nothing has been typed in the open field, it follows their
 // changes to the formula as they arrive. Once something has been typed, their change is named in
 // the field, and leaving is refused as above. A refused edit is held (held.ts): the field says
 // "Not saved", the status line says "1 edit not saved" and offers Use mine, Use theirs and Open in
 // Source, and if the field goes before the person chooses, the edit is kept in memory there.
+// Under the field a callout draws the person's version and theirs side by side, with the same
+// buttons (Use mine is disabled, with the reason, for a draft that is invalid; Fix it here goes
+// back to the field). The page's chip, and Pages drawn again after a trip to Source, reopen it.
 //
 // How it sits in the layout: the layout (view.ts) asks `width` (inline) and `height` (display) for
 // the size of a formula as drawn, and the formula tells the view when its size changes (opened,
@@ -29,7 +37,7 @@ import * as Y from 'yjs';
 import { TooLong } from '../../mathlimit';
 import { numbers, onNumbers } from '../../numbers';
 import { renderMath } from '../../visual';
-import type { HeldEdits } from '../held';
+import type { Held, HeldEdits } from '../held';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import { NEAR_MARGIN } from './hard';
 import { numberAt, type Numbered, provisional } from '../numbers';
@@ -87,6 +95,50 @@ export type Maths = {
 
 const key = new PluginKey('pages-math');
 
+/** The delimiters a formula is written in, longest first. */
+const DELIMS: readonly (readonly [string, string])[] = [
+  ['$$', '$$'],
+  ['$', '$'],
+  ['\\(', '\\)'],
+  ['\\[', '\\]'],
+];
+
+/**
+ * A formula's LaTeX as the box holds it: what is inside its delimiters, and the delimiters, which
+ * the box does not show and the person cannot delete. A formula with none (`\begin{equation}`) is
+ * all inside.
+ */
+export function delimited(src: string): { open: string; inside: string; close: string } {
+  for (const [open, close] of DELIMS) {
+    if (src.length < open.length + close.length) continue;
+    if (!src.startsWith(open) || !src.endsWith(close)) continue;
+    // `\$` at the end is a dollar sign, not the end of the formula.
+    if (close === '$' && src.endsWith('\\$') && !src.endsWith('\\\\$')) continue;
+    return { open, inside: src.slice(open.length, src.length - close.length), close };
+  }
+  return { open: '', inside: src, close: '' };
+}
+
+/**
+ * Why a draft (with its delimiters) must not be written, in words, or null. What the box marks
+ * as not valid LaTeX, and what would change how the text around it is read.
+ */
+export function invalidWhy(draft: string, drawError: string | null): string | null {
+  const why = (what: string) => `Your version isn't valid LaTeX: ${what}`;
+  const { open, inside } = delimited(draft);
+  if (!open) {
+    if (draft.startsWith('$')) return why('an unclosed $');
+    if (draft.startsWith('\\(')) return why('an unclosed \\(');
+    if (draft.startsWith('\\[')) return why('an unclosed \\[');
+  }
+  if (inside.trim() === '') return why('nothing between the delimiters');
+  if (open.startsWith('$') && inside.replace(/\\./gs, '').includes('$'))
+    return why('a $ inside it would end the formula early');
+  if (!formulaText(draft)) return why('a brace that does not close, or a blank line');
+  if (drawError !== null) return why(drawError);
+  return null;
+}
+
 /** Room the open field adds to its text, each side, and the field's least width. */
 const PAD = 4;
 const FIELD_MIN = 24;
@@ -117,14 +169,41 @@ const CSS = `
 .pw-m-i .pw-m-note{position:absolute;left:0;top:calc(100% + 3px);z-index:6;box-sizing:border-box;width:max-content;max-width:min(300px,var(--pw-m-room,300px));background:#fff;border:1px solid #c58b8b;border-radius:3px;padding:2px 6px}
 .pw-m-d .pw-m-note{display:block;overflow:clip;padding:0 ${PAD}px}
 .pw-m.pw-held .pw-mini{background:#fdf0ef;box-shadow:0 0 0 1.5px #b3261e}
+.pw-m-lead{margin:0}
+.pw-m-lead:empty{display:none}
+.pw-m-i .pw-m-note.pw-m-wide{width:min(34rem,var(--pw-m-room,34rem));max-width:none;border-color:#b26a00;background:#fffaf0;color:#3d2a00}
+.pw-m-d .pw-m-note.pw-m-wide{background:#fffaf0;color:#3d2a00}
+.pw-m-callout{display:grid;gap:6px;margin-top:4px;color:#3d2a00;text-indent:0;white-space:normal}
+.pw-m-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:6px}
+.pw-m-side{min-width:0;box-sizing:border-box;padding:3px 6px;border:1px solid #d9b46a;border-radius:3px;background:#fff}
+.pw-m-side b{display:block;font-weight:650}
+.pw-m-side .pw-m-draw{display:block;overflow:auto hidden;max-height:6em;padding:2px 0;color:#111;font-size:1rem;line-height:normal}
+.pw-m-side code{display:block;font:400 .85em/1.3 var(--pw-font-mono),monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#14325c}
+.pw-m-acts{display:flex;flex-wrap:wrap;gap:4px 6px}
+.pw-m-acts button{min-height:24px;padding:0 8px;border:1px solid #8a4b00;border-radius:4px;background:#fff;color:#3d2a00;font:inherit;cursor:pointer}
+.pw-m-acts button:hover{background:#fdecc8}
+.pw-m-acts button[aria-disabled='true']{opacity:.6;cursor:not-allowed;background:#f4efe6}
+.pw-m-why{margin:0;color:#7a1a14}
 `;
 
 type OpenState = {
   mini: Mini;
   /** The formula's LaTeX as it was when opened: what the command must find. */
   base: string;
+  /** The delimiters the field does not show: the draft is `open + mini.value() + close`. */
+  open: string;
+  close: string;
   preview: HTMLElement;
+  /** The note under the field: `lead` says what is wrong, `callout` offers the choice. */
   note: HTMLElement;
+  lead: HTMLElement;
+  callout: HTMLElement | null;
+  /** What the callout was drawn for: it is drawn again only when this changes. */
+  calloutFor: string;
+  /** The draft cannot be drawn: the renderer's complaint (not "too long"), else null. */
+  bad: string | null;
+  /** The text's state when the field was opened (who changed it since is told). */
+  since: Uint8Array | null;
   /** Why the leaving was refused, if it was: the note shows it. */
   problem: string | null;
   /** Why the draft cannot be drawn, if it cannot. */
@@ -137,7 +216,7 @@ type OpenState = {
   refused: boolean;
   /** The last refusal was a conflict: a co-author changed the same text first. */
   conflict: boolean;
-  /** The formula's draft as the preview last drew it. */
+  /** The formula's draft (with its delimiters) as the preview last drew it. */
   drawn: string;
   /** Where the formula's text was when it was opened, for a held edit (held.ts). */
   from: Y.RelativePosition | null;
@@ -197,6 +276,14 @@ export function sizeCache(version: () => number, limit = 2000) {
   });
 }
 
+/** The whole draft of an open formula, with the delimiters the box does not show. */
+const draftOf = (o: { open: string; close: string; mini: Mini }) =>
+  o.open + o.mini.value() + o.close;
+const delimitersOf = (src: string) => {
+  const { open, close } = delimited(src);
+  return { open, close };
+};
+
 export function createMaths(env: MathEnv): Maths {
   const style = document.createElement('style');
   style.nonce = env.nonce;
@@ -213,6 +300,18 @@ export function createMaths(env: MathEnv): Maths {
   const byDom = new WeakMap<Node, MathView>();
   /** The formula that is open (one at a time: opening another leaves the first). */
   let current: MathView | null = null;
+
+  // The chip on the page, and the edit held for a formula Pages has drawn again, open it.
+  const detachHeld = env.held?.attach((h) => {
+    const at = env.held!.placeOf(h.key)?.a;
+    if (at == null) return false;
+    for (const mv of live) {
+      if (mv.open || mv.index() !== at) continue;
+      mv.adopt(h, true);
+      return true;
+    }
+    return false;
+  });
 
   /** What each formula's LaTeX was last drawn as (the status asks: G1-F7). */
   const drawnAs = new Map<string, 'ok' | 'raw'>();
@@ -303,10 +402,10 @@ export function createMaths(env: MathEnv): Maths {
     const src: string = node.attrs.src;
     if (current && current.node === node && current.open) {
       const o = current.open;
-      const draft = o.mini.value();
       // Under the source: its rendering, or a line for what is wrong with it.
-      const below = o.error === null && o.problem === null ? previewRows(draft) : o.noteRows;
-      return (openRows(draft) + below) * env.lineH;
+      const below =
+        o.error === null && o.problem === null && !o.callout ? previewRows(draftOf(o)) : o.noteRows;
+      return (openRows(o.mini.value()) + below) * env.lineH;
     }
     const rows = reservedRows(
       sized('h', src, () => displayH(src, measure(src, true))),
@@ -388,6 +487,57 @@ export function createMaths(env: MathEnv): Maths {
       if (this.near || this.dead) return;
       this.near = true;
       if (!this.open) this.show();
+      // Pages drawn again with an edit held for this very formula (a trip to Source and back):
+      // it is open again with the draft, as it was.
+      const mine = this.strandedHere();
+      if (mine && !this.open) this.adopt(mine, false);
+    }
+
+    /** Where this formula's LaTeX starts in the shared text, or null. */
+    index(): number | null {
+      const pos = this.getPos();
+      if (pos === undefined || this.view.isDestroyed) return null;
+      const c = env.bridge.atomCommand(this.view.state, pos, this.node.attrs.src);
+      const from = c && Y.createAbsolutePositionFromRelativePosition(c.from, env.ytext.doc!)?.index;
+      return from ?? null;
+    }
+
+    /** The held edit that no field shows and that is for this formula, if there is one. */
+    private strandedHere(): Held | null {
+      const list = env.held?.stranded();
+      if (!list?.length) return null;
+      const at = this.index();
+      if (at === null) return null;
+      return list.find((h) => env.held!.placeOf(h.key)?.a === at) ?? null;
+    }
+
+    /**
+     * Open with a held edit's draft (the edit no field showed): the field, the draft in it, and
+     * the callout under it, as they were when the edit was held.
+     */
+    adopt(h: Held, focus: boolean) {
+      if (this.dead || !env.held) return;
+      if (this.open) return void this.open.mini.focus('end');
+      this.openAt('end', focus);
+      const o = this.open as OpenState | null;
+      if (!o) return;
+      const src: string = this.node.attrs.src;
+      // The draft was typed over `was`; if the paper reads otherwise now, it is a conflict.
+      o.base = h.was ?? src;
+      o.mini.set(delimited(h.draft).inside);
+      o.changed = o.base !== src;
+      o.conflict = h.conflict || o.changed;
+      o.refused = true;
+      o.problem = o.conflict
+        ? CHANGED
+        : `Not saved. ${h.invalid ?? 'Your version is kept here until you choose.'}`;
+      env.held.release(h.key);
+      this.fit();
+      this.hold(o, h.draft, o.conflict, true);
+      this.fit();
+      this.size();
+      if (!focus) return;
+      this.dom.scrollIntoView({ block: 'center', inline: 'nearest' });
     }
 
     /** The formula drawn (once it has been near the screen). */
@@ -460,17 +610,20 @@ export function createMaths(env: MathEnv): Maths {
         // A co-author changed this very formula while it is open (not this person's own edit on
         // its way in, while leaving).
         if (src !== was.attrs.src && src !== o.base && !o.busy) {
-          if (o.mini.value() === o.base || o.mini.value() === src) {
+          if (draftOf(o) === o.base || draftOf(o) === src) {
             // Nothing typed here (or what they wrote is what was typed): the field follows them.
             o.base = src;
-            o.mini.set(src);
+            Object.assign(o, delimitersOf(src));
+            o.mini.set(delimited(src).inside);
             this.fit();
           } else {
             // Typed here: nothing typed is touched, and leaving will find the text changed and
             // refuse to overwrite it.
             o.changed = true;
+            o.conflict = true;
+            this.hold(o, draftOf(o), true, true);
             this.note(
-              `${o.refused ? 'Not saved. ' : ''}This formula was changed by someone else while it was open, to ${src}. What you type is not applied over it.`,
+              `${o.refused ? 'Not saved. ' : ''}This formula was changed by someone else while it was open, to ${delimited(src).inside}. What you type is not applied over it.`,
             );
           }
         }
@@ -495,9 +648,10 @@ export function createMaths(env: MathEnv): Maths {
     destroy() {
       // A field going with something typed in it that is not in the paper (Pages closed, the
       // formula redrawn or deleted): the edit is kept in memory, and said not to be saved.
+      // (Not while it is being left: that settles it, `leave` below.)
       const o = this.open;
-      if (o && o.mini.value() !== o.base)
-        this.hold(o, o.mini.value(), o.changed || o.conflict, false);
+      if (o && !o.busy && draftOf(o) !== o.base)
+        this.hold(o, draftOf(o), o.changed || o.conflict, false);
       this.dead = true;
       nearby.unobserve(this.dom);
       live.delete(this);
@@ -515,17 +669,18 @@ export function createMaths(env: MathEnv): Maths {
       if (pos !== undefined && !this.view.isDestroyed) env.resize(pos);
     }
 
-    /** Open into LaTeX, with the caret at one end. */
-    openAt(at: 'start' | 'end') {
+    /** Open into LaTeX, with the caret at one end (and the keyboard in the field, unless not). */
+    openAt(at: 'start' | 'end', focus = true) {
       if (this.open || this.dead) return;
       const pos = this.getPos();
       if (pos === undefined) return;
       if (current && current !== this) void current.leave('blur');
       const base: string = this.node.attrs.src;
       const can = env.editable() && !!env.run;
+      const parts = delimited(base);
       const mini = miniEditor({
         label: 'LaTeX of formula',
-        value: base,
+        value: parts.inside,
         multiline: this.display,
         readOnly: !can,
         onInput: () => this.typed(),
@@ -536,13 +691,24 @@ export function createMaths(env: MathEnv): Maths {
       preview.setAttribute('aria-hidden', 'true');
       const note = document.createElement('div');
       note.className = 'pw-m-note';
-      note.setAttribute('role', 'status');
+      // What is wrong, said as a status (read out when it changes); the callout is not in it.
+      const lead = document.createElement('div');
+      lead.className = 'pw-m-lead';
+      lead.setAttribute('role', 'status');
+      note.append(lead);
       const place = env.bridge.atomCommand(this.view.state, pos, base);
       this.open = {
         mini,
         base,
+        open: parts.open,
+        close: parts.close,
         preview,
         note,
+        lead,
+        callout: null,
+        calloutFor: '',
+        bad: null,
+        since: env.ytext.doc ? Y.encodeStateVector(env.ytext.doc) : null,
         problem: null,
         error: null,
         changed: false,
@@ -570,16 +736,16 @@ export function createMaths(env: MathEnv): Maths {
         );
       env.say?.(`Editing LaTeX of ${this.display ? 'equation' : 'formula'}.`);
       this.size();
-      mini.focus(at);
+      if (focus) mini.focus(at);
     }
 
     /** The field, its rendering and the room it takes, for the draft as it stands. */
     private fit() {
       const o = this.open!;
-      const draft = o.mini.value();
+      const draft = draftOf(o);
       const field = o.mini.dom;
-      if (this.display) field.style.height = `${openRows(draft) * env.lineH}px`;
-      else field.style.width = `${fieldWidth(draft)}px`;
+      if (this.display) field.style.height = `${openRows(o.mini.value()) * env.lineH}px`;
+      else field.style.width = `${fieldWidth(o.mini.value())}px`;
       // The rendering of the draft; its problem, in words, when it cannot be drawn.
       if (o.drawn !== draft || o.preview.childElementCount === 0) {
         o.drawn = draft;
@@ -589,17 +755,124 @@ export function createMaths(env: MathEnv): Maths {
         try {
           renderMath(holder, draft, { macros: env.macros?.() });
           o.error = null;
+          o.bad = null;
         } catch (err) {
           o.error = err instanceof TooLong ? 'Too long to draw here.' : problemOf(err);
+          o.bad = err instanceof TooLong ? null : whyNot(err);
         }
       }
       const say = o.problem ?? o.error ?? '';
-      o.note.textContent = say;
-      o.note.hidden = !say;
+      o.lead.textContent = say;
+      const choice = this.callout(o);
+      o.note.classList.toggle('pw-m-wide', choice);
+      o.note.hidden = !say && !choice;
       // A display has one line under its source: the rendering, or what is wrong.
-      o.preview.hidden = o.error !== null || (this.display && o.problem !== null);
-      this.dom.classList.toggle('pw-held', o.refused);
-      if (say) this.placeNote(o);
+      o.preview.hidden = o.error !== null || (this.display && (o.problem !== null || choice));
+      this.dom.classList.toggle('pw-held', o.refused || choice);
+      if (say || choice) this.placeNote(o);
+    }
+
+    /** Why the draft must not be written, or null. */
+    private invalid(o: OpenState): string | null {
+      return invalidWhy(draftOf(o), o.bad);
+    }
+
+    /**
+     * The callout under the field while the edit is held: the person's version and the paper's
+     * side by side, and what can be done about it. Drawn again only when what it shows changes
+     * (a button under the pointer is not replaced between its press and its release).
+     */
+    private callout(o: OpenState): boolean {
+      const held = env.held;
+      if (!held?.holds(this)) {
+        o.callout?.remove();
+        o.callout = null;
+        o.calloutFor = '';
+        return false;
+      }
+      const mine = draftOf(o);
+      const theirs: string = this.node.attrs.src;
+      const conflict = o.conflict || o.changed;
+      const why = this.invalid(o);
+      const signature = JSON.stringify([mine, conflict ? theirs : null, why, conflict]);
+      if (o.callout && o.calloutFor === signature) return true;
+      o.callout?.remove();
+      const box = document.createElement('div');
+      box.className = 'pw-m-callout';
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', 'Your edit is not saved');
+      const sides = document.createElement('div');
+      sides.className = 'pw-m-sides';
+      sides.append(this.side('mine', 'Yours', mine, why !== null));
+      if (conflict) sides.append(this.side('theirs', 'Theirs', theirs, false));
+      box.append(sides);
+      let reason: HTMLElement | null = null;
+      if (why) {
+        reason = document.createElement('p');
+        reason.className = 'pw-m-why';
+        reason.id = `pw-why-${Math.random().toString(36).slice(2)}`;
+        reason.textContent = why;
+        box.append(reason);
+      }
+      const acts = document.createElement('div');
+      acts.className = 'pw-m-acts';
+      const button = (label: string, act: () => void) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        b.addEventListener('click', () => {
+          if (b.getAttribute('aria-disabled') !== 'true') act();
+        });
+        acts.append(b);
+        return b;
+      };
+      const use = button('Use mine', () => void held.mine(this));
+      if (reason) {
+        // Kept in the tab order, so that the reason is read where the button is.
+        use.setAttribute('aria-disabled', 'true');
+        use.setAttribute('aria-describedby', reason.id);
+      }
+      if (why) button('Fix it here', () => this.fix());
+      button(conflict ? 'Use theirs' : 'Drop mine', () => held.theirs(this));
+      button('Open in Source', () => held.source(this));
+      box.append(acts);
+      o.note.append(box);
+      o.callout = box;
+      o.calloutFor = signature;
+      return true;
+    }
+
+    /** One side of the choice: its name, its rendering where it can be drawn, its LaTeX. */
+    private side(which: 'mine' | 'theirs', name: string, latex: string, bad: boolean) {
+      const side = document.createElement('div');
+      side.className = 'pw-m-side';
+      side.dataset.side = which;
+      side.setAttribute('role', 'group');
+      side.setAttribute('aria-label', name);
+      const label = document.createElement('b');
+      label.textContent = name;
+      side.append(label);
+      if (!bad) {
+        const drawn = document.createElement('span');
+        drawn.className = 'pw-m-draw';
+        drawn.setAttribute('aria-hidden', 'true');
+        try {
+          renderMath(drawn, latex, { macros: env.macros?.() });
+          side.append(drawn);
+        } catch {
+          // Not drawn: its LaTeX is shown all the same.
+        }
+      }
+      const code = document.createElement('code');
+      code.textContent = delimited(latex).inside;
+      side.append(code);
+      return side;
+    }
+
+    /** Fix it here: the keyboard in the field, with the draft in it. */
+    fix() {
+      this.open?.mini.focus('end');
+      this.dom.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
 
     /**
@@ -637,6 +910,11 @@ export function createMaths(env: MathEnv): Maths {
       // held until it is left again: it is still not in the paper.)
       if (o.problem !== null && !o.changed) o.problem = null;
       o.refused = false;
+      // Held and typed in again: the held draft is the newest, and checked again.
+      if (env.held?.holds(this)) {
+        this.fit();
+        this.hold(o, draftOf(o), o.conflict || o.changed, true);
+      }
       this.fit();
       this.size();
     }
@@ -645,14 +923,20 @@ export function createMaths(env: MathEnv): Maths {
     async leave(how: MiniExit) {
       const o = this.open;
       if (!o || o.busy || this.dead) return;
-      const next = o.mini.value();
+      const next = draftOf(o);
       // A second Escape after a refusal drops what was typed.
       const dropping = how === 'escape' && o.refused;
       if (next !== o.base && !dropping) {
         o.busy = true;
         const problem = await this.commit(o, next);
         o.busy = false;
-        if (this.dead) return;
+        if (this.dead) {
+          // The view went while it was being written (Pages closed): the edit is in the paper,
+          // or it is held, and never both.
+          if (problem) this.hold(o, next, o.conflict || problem === CHANGED, false);
+          else env.held?.release(this);
+          return;
+        }
         if (problem) {
           o.problem = `Not saved. ${problem}`;
           o.refused = true;
@@ -676,8 +960,9 @@ export function createMaths(env: MathEnv): Maths {
       // The text under it changed since it was opened: the command would name the new text as its
       // own and overwrite it. Not that.
       if (this.node.attrs.src !== o.base) return CHANGED;
-      if (!formulaText(next))
-        return 'This cannot be one formula by itself: a brace that does not close, or a blank line. Fix it here, or edit it in the source.';
+      // Never LaTeX the box marks invalid.
+      const invalid = invalidWhy(next, o.bad);
+      if (invalid) return `${invalid}. Fix it here, or edit it in the source.`;
       const c = env.bridge.atomCommand(this.view.state, pos, next);
       if (!c) return 'That formula cannot be edited here. Edit it in the source.';
       const made = env.bridge.rewriteCommand(c, next);
@@ -700,20 +985,34 @@ export function createMaths(env: MathEnv): Maths {
         shown && pos !== undefined ? env.bridge.atomCommand(this.view.state, pos, draft) : null;
       env.held.hold(
         this,
-        { what: 'formula', draft, conflict, from: at?.from ?? o.from, to: at?.to ?? o.to },
-        shown ? { mine: () => this.useMine(), theirs: () => this.close('blur') } : null,
+        {
+          what: 'formula',
+          draft,
+          conflict,
+          from: at?.from ?? o.from,
+          to: at?.to ?? o.to,
+          invalid: invalidWhy(draft, o.bad),
+          was: o.base,
+          since: o.since ?? undefined,
+        },
+        shown
+          ? { mine: () => this.useMine(), theirs: () => this.close('blur'), fix: () => this.fix() }
+          : null,
       );
     }
 
     /** Use mine: what was typed goes in over what is there now. */
-    private useMine() {
+    private useMine(): Promise<void> | void {
       const o = this.open;
       if (!o || o.busy) return;
+      // Never LaTeX the box marks invalid: the choice is not there, and is refused here too.
+      const invalid = this.invalid(o);
+      if (invalid) return env.say?.(invalid);
       o.base = this.node.attrs.src;
       o.changed = false;
       o.problem = null;
       o.refused = false;
-      void this.leave('blur');
+      return this.leave('blur');
     }
 
     private close(how: MiniExit) {
@@ -741,7 +1040,15 @@ export function createMaths(env: MathEnv): Maths {
   }
 
   const CHANGED =
-    'That text changed before the edit arrived. Your version is kept here: choose in the status line, or press Escape again to drop it.';
+    'That text changed before the edit arrived. Your version is kept here: choose below or in the status line, or press Escape again to drop it.';
+
+  /** What the renderer complained of, short, for "Your version isn't valid LaTeX: …". */
+  const whyNot = (err: unknown) =>
+    (err instanceof Error ? err.message : '')
+      .replace(/^KaTeX parse error:\s*/, '')
+      .replace(/\s+at position \d+.*$/s, '')
+      .replace(/\s+/g, ' ')
+      .trim() || 'it cannot be drawn';
 
   const problemOf = (err: unknown) =>
     (err instanceof Error ? err.message : 'Not valid LaTeX yet.')
@@ -861,6 +1168,7 @@ export function createMaths(env: MathEnv): Maths {
     measured: (node) => sized.has('h', node.attrs.src as string),
     raw: (src) => drawnAs.get(src) === 'raw',
     destroy() {
+      detachHeld?.();
       clearTimeout(renumber);
       offBuilt();
       for (const m of [...live]) m.destroy();

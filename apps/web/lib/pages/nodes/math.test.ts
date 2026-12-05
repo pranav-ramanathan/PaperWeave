@@ -2,7 +2,7 @@
 // measured again once the faces change, so that a display measured before its fonts arrived does
 // not keep the room it was given then.
 import { expect, test } from 'vitest';
-import { reservedRows, sizeCache } from './math';
+import { delimited, invalidWhy, reservedRows, sizeCache } from './math';
 
 test('a display reserves whole lines, never less than the box KaTeX drew', () => {
   expect(reservedRows(40.2, 27)).toBe(2);
@@ -43,4 +43,33 @@ test('the cache keeps to its limit', () => {
   let again = 0;
   sized('h', 's0', () => ++again);
   expect(again).toBe(1);
+});
+
+test('the box holds what is inside the delimiters, and the delimiters stay', () => {
+  expect(delimited('$3 \\times 10^{-5}$')).toEqual({
+    open: '$',
+    inside: '3 \\times 10^{-5}',
+    close: '$',
+  });
+  expect(delimited('$$x$$')).toEqual({ open: '$$', inside: 'x', close: '$$' });
+  expect(delimited('\\[x\\]')).toEqual({ open: '\\[', inside: 'x', close: '\\]' });
+  expect(delimited('\\(x\\)')).toEqual({ open: '\\(', inside: 'x', close: '\\)' });
+  // An environment has none: all of it is inside. A dollar sign at the end is not a delimiter.
+  expect(delimited('\\begin{equation}x\\end{equation}').open).toBe('');
+  expect(delimited('$x\\$').open).toBe('');
+  expect(delimited('$$')).toEqual({ open: '$', inside: '', close: '$' });
+});
+
+test('a draft that is not valid LaTeX is named, and never offered for writing', () => {
+  const sure = (d: string) => invalidWhy(d, null);
+  expect(sure('$x^2$')).toBeNull();
+  expect(sure('\\begin{equation}x\\end{equation}')).toBeNull();
+  expect(sure('$x')).toBe("Your version isn't valid LaTeX: an unclosed $");
+  expect(sure('$\\frac{1}{$')).toContain('a brace that does not close');
+  expect(sure('$a $ b$')).toContain('a $ inside it');
+  expect(sure('$a \\$ b$')).toBeNull();
+  expect(sure('$$')).toContain('nothing between');
+  expect(invalidWhy('$\\foo$', 'Undefined control sequence: \\foo')).toBe(
+    "Your version isn't valid LaTeX: Undefined control sequence: \\foo",
+  );
 });

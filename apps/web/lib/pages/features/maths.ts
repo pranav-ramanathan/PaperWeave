@@ -5,6 +5,7 @@
 import { mathMacros } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { PagesFeature } from '../feature';
+import { chipWords, type HeldEdit } from '../held';
 import { createMaths } from '../nodes/math';
 
 export const maths: PagesFeature = {
@@ -55,6 +56,29 @@ export const maths: PagesFeature = {
           return `a formula is drawn with an older ${name}`;
       return null;
     };
+    // The chip on the page, in the bar that stays on screen: an edit is held, not saved; pressing
+    // it reopens the draft (held.ts, G1-F19). The editor's own bar may be scrolled out of view.
+    let offChip: (() => void) | null = null;
+    let chip: HTMLButtonElement | null = null;
+    const held = source.held;
+    if (held && env.opts.bar) {
+      const button = document.createElement('button');
+      chip = button;
+      button.type = 'button';
+      button.className = 'pg-held-chip';
+      button.hidden = true;
+      button.addEventListener('click', () => {
+        const first = held.list()[0];
+        if (first) held.reopen(first.key);
+      });
+      env.opts.bar.prepend(button);
+      const draw = (list: readonly { conflict: boolean }[]) => {
+        button.hidden = list.length === 0;
+        if (list.length) button.textContent = chipWords(list as readonly HeldEdit[]);
+      };
+      draw(held.list());
+      offChip = held.onChange(draw);
+    }
     return {
       plugins: [m.plugin],
       nodeViews: m.nodeViews,
@@ -85,6 +109,8 @@ export const maths: PagesFeature = {
         inlineWidth: { math_inline: m.width },
       },
       destroy() {
+        offChip?.();
+        chip?.remove();
         source.ytext.unobserve(dirty);
         m.destroy();
       },

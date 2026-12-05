@@ -3,7 +3,7 @@
 import type { Command } from '@paperweave/bridge';
 import { describe, expect, test, vi } from 'vitest';
 import * as Y from 'yjs';
-import { type Held, heldEdits, notSavedWords } from './held';
+import { chipWords, type Held, heldEdits, notSavedWords, sectionOf } from './held';
 
 const TEXT = 'A rate of $3 \\times 10^{-6}$ here.';
 const THEIRS = '$3 \\times 10^{-6}$';
@@ -99,5 +99,105 @@ describe('held edits', () => {
     await s.board.mine(key);
     expect(s.said.at(-1)).toContain('not in the text any more');
     expect(s.list()).toHaveLength(1);
+  });
+
+  test('a draft marked invalid is never written, from memory or on the page', async () => {
+    const s = setup();
+    const key = {};
+    const invalid = "Your version isn't valid LaTeX: an unclosed $";
+    s.board.hold(key, { ...s.edit, draft: '$2 \\times', invalid }, null);
+    await s.board.mine(key);
+    expect(s.ran).toEqual([]);
+    expect(s.ytext.toString()).toBe(TEXT);
+    expect(s.said.at(-1)).toBe(invalid);
+    const field = { mine: vi.fn(), theirs: vi.fn() };
+    s.board.hold(key, { ...s.edit, invalid }, field);
+    await s.board.mine(key);
+    expect(field.mine).not.toHaveBeenCalled();
+    expect(notSavedWords([{ ...s.edit, conflict: false, invalid }])).toBe(
+      `1 edit not saved: ${invalid}`,
+    );
+    expect(chipWords([s.edit])).toBe('1 edit not saved: conflict');
+    expect(chipWords([{ ...s.edit, conflict: false }])).toBe('1 edit not saved');
+  });
+
+  test('a held edit is kept through a reload and held again, with its place', async () => {
+    let kept: string | null = null;
+    const store = { load: () => kept, save: (t: string | null) => (kept = t) };
+    const doc = new Y.Doc();
+    const ytext = doc.getText('t');
+    ytext.insert(0, TEXT);
+    const at = TEXT.indexOf(THEIRS);
+    const edit = {
+      what: 'formula',
+      draft: '$9$',
+      conflict: true,
+      from: Y.createRelativePositionFromTypeIndex(ytext, at),
+      to: Y.createRelativePositionFromTypeIndex(ytext, at + THEIRS.length),
+    };
+    const make = () => {
+      let list: readonly Held[] = [];
+      const board = heldEdits({
+        ytext,
+        run: async () => 'applied',
+        showSource: () => {},
+        say: () => {},
+        changed: (l) => (list = l),
+        store,
+      });
+      return { board, list: () => list };
+    };
+    const first = make();
+    const key = {};
+    first.board.hold(key, edit, null);
+    expect(kept).not.toBeNull();
+    // The page is reloaded: a new board reads it back.
+    const again = make();
+    await Promise.resolve();
+    expect(again.list()).toHaveLength(1);
+    expect(again.list()[0]).toMatchObject({ draft: '$9$', conflict: true });
+    expect(again.board.placeOf(again.list()[0]!.key)).toEqual({ a: at, b: at + THEIRS.length });
+    // Dropped: nothing is kept.
+    again.board.theirs(again.list()[0]!.key);
+    expect(kept).toBeNull();
+  });
+
+  test('"Use mine" over a co-author’s change says who changed it, and where', async () => {
+    const s = setup();
+    const key = {};
+    // The edit was begun on this state of the text; another client then changed the formula.
+    const since = Y.encodeStateVector(s.ytext.doc!);
+    const other = new Y.Doc();
+    Y.applyUpdate(other, Y.encodeStateAsUpdate(s.ytext.doc!));
+    other.getText('t').insert(TEXT.indexOf('6}'), '0');
+    Y.applyUpdate(s.ytext.doc!, Y.encodeStateAsUpdate(other, since));
+    const told: unknown[] = [];
+    const board = heldEdits({
+      ytext: s.ytext,
+      run: async (c) => {
+        const a = Y.createAbsolutePositionFromRelativePosition(c.from, s.ytext.doc!)!.index;
+        const b = Y.createAbsolutePositionFromRelativePosition(c.to, s.ytext.doc!)!.index;
+        s.ytext.doc!.transact(() => {
+          s.ytext.delete(a, b - a);
+          s.ytext.insert(a, c.replacement);
+        });
+        return 'applied';
+      },
+      showSource: () => {},
+      say: () => {},
+      changed: () => {},
+      replaced: (r) => told.push(r),
+    });
+    board.hold(key, { ...s.edit, since }, null);
+    await board.mine(key);
+    expect(told).toEqual([{ clients: [other.clientID], where: 'the paper', what: 'formula' }]);
+  });
+
+  test('where a place is, in words', () => {
+    const text = '\\section{A}\\subsection{B}x\\section*{C}\\section{D}\\subsection{E}y';
+    expect(sectionOf(text, 0)).toBe('the paper');
+    expect(sectionOf(text, text.indexOf('x'))).toBe('§1.1');
+    expect(sectionOf(text, text.indexOf('y'))).toBe('§2.1');
+    expect(sectionOf('\\section{A}z', 12)).toBe('§1');
   });
 });
