@@ -89,6 +89,10 @@ async function open(browser: Browser, who: string) {
   await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 180_000 });
   await atRest(page);
   await expect(page.locator(GALLEY)).toContainText('Delta four is here.');
+  // What the build printed has reached the page: the citation is its number, the macro its text.
+  await expect(page.locator(GALLEY)).toContainText('showed');
+  await expect(page.locator(GALLEY)).toContainText('[1]');
+  await expect(page.locator(GALLEY)).toContainText('Foo with very well');
   expect(await exported(page)).toBe(MAIN);
   return page;
 }

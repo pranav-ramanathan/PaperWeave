@@ -93,7 +93,8 @@ export const clipboard: PagesFeature = {
       const { selection } = view.state;
       if (selection.empty) return false;
       const latex = bridge.sourceOf(view.state);
-      // A cut that would take what only its words could be put back from is the editor's own.
+      // No LaTeX that stands alone (half of an `\emph`): the words and the HTML, as the editor
+      // would have put them, and a cut is the editor's own (the bridge refuses what it must).
       if (latex === null) {
         const { dom } = view.serializeForClipboard(selection.content());
         event.preventDefault();
