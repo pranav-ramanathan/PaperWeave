@@ -655,6 +655,17 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     // The lemma, with a brace that does not close: refused, held, never "All edits saved"; a
     // second Escape drops it and leaves the file as it was.
     await select(page, 'lemma');
+    // The comment after the proof is a block that prints nothing, and with it after them Chrome
+    // holds a selected lemma or proof to be no selection: when the page is given the focus (as it
+    // is before every key sent here) it puts a caret at the start of the page instead. That is
+    // never taken for the person's: a key that does nothing leaves the lemma selected, whether
+    // the screen is read at the key (the first after a press) or when the browser says the
+    // selection changed (the second). Taken, it put the caret in the first heading, and the Enter
+    // below split it.
+    for (const read of ['at the key', 'when told']) {
+      await page.keyboard.press('Shift');
+      expect((await where(page)).picture, `Shift, read ${read}`).toBe('lemma');
+    }
     await page.keyboard.press('Enter');
     await expect(page.locator(MINI)).toBeFocused();
     await page.keyboard.press('Control+End');
