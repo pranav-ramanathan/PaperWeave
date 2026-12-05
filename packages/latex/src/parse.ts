@@ -2,7 +2,7 @@
 // exactly one block, so a wrong parse can change what is displayed but never what is stored.
 
 import { accented, LIGATURES } from './bib.ts';
-import { ligatures, quoteShown, straightQuote } from './ligature.ts';
+import { ligatures as ligaturesIn, quoteShown, straightQuote } from './ligature.ts';
 import { CITES, MULTICITES, REFS } from './labels.ts';
 import { QUIET_BARE } from './quiet.ts';
 
@@ -36,7 +36,16 @@ export type Body =
   | { kind: 'error'; text: string; message: string };
 
 export type Block = { start: number; body: Body };
-export type Parsed = { src: string; blocks: Block[]; transparent: ReadonlySet<string> };
+export type Parsed = {
+  src: string;
+  blocks: Block[];
+  transparent: ReadonlySet<string>;
+  /** TeX's ligatures (`--`, `` `` ``, `\"`...) are shown as the one character they print (Pages). */
+  ligatures?: boolean;
+};
+
+/** What a parse may be asked for; the visual view asks for none of it. */
+export type ParseOptions = { ligatures?: boolean };
 
 const HEAD: Record<string, number> = {
   part: 1,
@@ -161,7 +170,11 @@ const cpLen = (s: string, i: number) => {
   return c >= 0xd800 && c < 0xdc00 && d >= 0xdc00 && d < 0xe000 ? 2 : 1;
 };
 
-export function parse(src: string, transparent: ReadonlySet<string> = DEFAULT_TRANSPARENT): Parsed {
+export function parse(
+  src: string,
+  transparent: ReadonlySet<string> = DEFAULT_TRANSPARENT,
+  options: ParseOptions = {},
+): Parsed {
   const blocks: Block[] = [];
   let i = 0;
   const d = src.indexOf(DOC);
@@ -169,8 +182,10 @@ export function parse(src: string, transparent: ReadonlySet<string> = DEFAULT_TR
     i = d + DOC.length;
     blocks.push({ start: 0, body: { kind: 'raw', text: src.slice(0, i), label: 'preamble' } });
   }
-  parseInto(blocks, src, i, transparent, () => false);
-  return { src, blocks, transparent };
+  parseInto(blocks, src, i, transparent, !!options.ligatures, () => false);
+  return options.ligatures
+    ? { src, blocks, transparent, ligatures: true }
+    : { src, blocks, transparent };
 }
 
 /** A file the visual editor shows as one untouchable block, such as a file of definitions. */
@@ -207,7 +222,7 @@ export function reparse(prev: Parsed, src: string, known?: Unchanged): Parsed {
     s++;
   // The preamble is the one block decided by text before it, so re-decide it from scratch.
   const near = (t: string) => t.slice(Math.max(0, p - 20), t.length - s + 20).includes('document}');
-  if (near(old) || near(src)) return parse(src, prev.transparent);
+  if (near(old) || near(src)) return parse(src, prev.transparent, { ligatures: prev.ligatures });
 
   const ob = prev.blocks;
   let k = ob.findIndex((b) => b.start + b.body.text.length > p);
@@ -235,13 +250,13 @@ export function reparse(prev: Parsed, src: string, known?: Unchanged): Parsed {
   const err = ob.findIndex((b) => b.body.kind === 'error');
   if (err >= 0) k = Math.min(k, err);
   if (k === 0 || (k === 1 && ob[0].body.kind === 'raw' && ob[0].body.label === 'preamble'))
-    return parse(src, prev.transparent);
+    return parse(src, prev.transparent, { ligatures: prev.ligatures });
 
   const delta = src.length - old.length;
   const oldEnd = old.length - s;
   const blocks = ob.slice(0, k);
   let m = k;
-  parseInto(blocks, src, ob[k].start, prev.transparent, (at) => {
+  parseInto(blocks, src, ob[k].start, prev.transparent, !!prev.ligatures, (at) => {
     const q = at - delta;
     if (q <= oldEnd) return false;
     while (m < ob.length && ob[m].start < q) m++;
@@ -250,7 +265,9 @@ export function reparse(prev: Parsed, src: string, known?: Unchanged): Parsed {
       blocks.push({ start: ob[j].start + delta, body: ob[j].body });
     return true;
   });
-  return { src, blocks, transparent: prev.transparent };
+  return prev.ligatures
+    ? { src, blocks, transparent: prev.transparent, ligatures: true }
+    : { src, blocks, transparent: prev.transparent };
 }
 
 function parseInto(
@@ -258,6 +275,7 @@ function parseInto(
   src: string,
   from: number,
   transparent: ReadonlySet<string>,
+  ligatures: boolean,
   /** Called at each block boundary; returning true means the caller finished the list itself. */
   done: (at: number) => boolean,
 ) {
@@ -999,7 +1017,9 @@ function parseInto(
           i = j + 2;
           continue;
         } else if (name === 'symbol' && src.startsWith('{34}', j)) {
-          push('esc', i, j + 4, { ch: quoteShown((straight ??= straightQuote(src))) });
+          push('esc', i, j + 4, {
+            ch: ligatures ? quoteShown((straight ??= straightQuote(src))) : '"',
+          });
           i = j + 4;
           continue;
         } else {
@@ -1082,9 +1102,9 @@ function parseInto(
         while (j < n && !SPECIAL.has(src[j])) j++;
         // TeX's ligatures (`--`, ``` `` ```, `"`) are shown as the one character the PDF has,
         // but not in a typewriter face, which has none.
-        if (marks.includes('texttt')) push('text', i, j);
+        if (!ligatures || marks.includes('texttt')) push('text', i, j);
         else
-          for (const [s, e, ch] of ligatures(src, i, j, (straight ??= straightQuote(src))))
+          for (const [s, e, ch] of ligaturesIn(src, i, j, (straight ??= straightQuote(src))))
             if (ch) push('esc', s, e, { ch });
             else push('text', s, e);
         i = j;

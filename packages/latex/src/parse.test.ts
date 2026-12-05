@@ -454,7 +454,7 @@ test('escape maps unusual spaces and invisible characters, and leaves the safe o
   expect(escape('\u00a0')).toBe('~');
 });
 
-test('\\symbol{34} is one shown character, the quote OT1 prints; other \\symbol{N} stay raw', () => {
+test('\\symbol{34} is one shown character; other \\symbol{N} stay raw', () => {
   const pieces = (s: string) =>
     parse(s).blocks.flatMap((b) => (b.body.kind === 'para' ? b.body.pieces : []));
   for (const src of ['a \\symbol{34} b\n', '\\symbol{34}x\n']) {
@@ -462,14 +462,8 @@ test('\\symbol{34} is one shown character, the quote OT1 prints; other \\symbol{
       pieces(src)
         .filter((x) => x.k === 'esc')
         .map((x) => x.ch),
-    ).toEqual(['\u201d']);
+    ).toEqual(['"']);
   }
-  // In T1 code 34 is a straight quote.
-  expect(
-    pieces('\\usepackage[T1]{fontenc}\n\\begin{document}\n\\symbol{34}x\n')
-      .filter((x) => x.k === 'esc')
-      .map((x) => x.ch),
-  ).toEqual(['"']);
   expect(parse('\\symbol{34}x\n').blocks.map((b) => b.body.kind)).toEqual(['para', 'ws']);
   const p = pieces('a \\symbol{35} b\n');
   expect(p.filter((x) => x.k === 'esc')).toEqual([]);
@@ -801,9 +795,29 @@ test('a command that prints nothing is an atom of its own', () => {
 });
 
 // TeX's ligatures: shown as the one character the PDF has, kept as typed in the source.
-describe('TeX ligatures in plain text', () => {
+describe('TeX ligatures in plain text, where asked for (Pages)', () => {
+  test('not asked for, nothing changes: the text stays as typed, and \\symbol{34} is a straight quote', () => {
+    const p = parse('a -- b --- c ``d\'\' "e" \\symbol{34}\n');
+    const pieces = (p.blocks[0].body as Extract<Body, { kind: 'para' }>).pieces;
+    expect(pieces.filter((x) => x.k === 'esc').map((x) => x.ch)).toEqual(['"']);
+    expect(p.ligatures).toBeUndefined();
+    expect(reparse(p, 'a -- b\n').ligatures).toBeUndefined();
+  });
+  test("asked for, it is kept by reparse, and \\symbol{34} is the quote OT1 prints, or T1's", () => {
+    const p = parse('a -- b\n', undefined, { ligatures: true });
+    expect(reparse(p, 'a -- b ---\n').ligatures).toBe(true);
+    const sym = (s: string) =>
+      (
+        parse(s, undefined, { ligatures: true }).blocks.find((b) => b.body.kind === 'para')!
+          .body as Extract<Body, { kind: 'para' }>
+      ).pieces
+        .filter((x) => x.k === 'esc')
+        .map((x) => x.ch);
+    expect(sym('\\symbol{34}x\n')).toEqual(['\u201d']);
+    expect(sym('\\usepackage[T1]{fontenc}\n\\begin{document}\n\\symbol{34}x\n')).toEqual(['"']);
+  });
   const shown = (src: string) => {
-    const p = parse(src);
+    const p = parse(src, undefined, { ligatures: true });
     assertLossless(p);
     const { start, body } = p.blocks.find((x) => x.body.kind === 'para')!;
     return (body as Extract<Body, { kind: 'para' }>).pieces
@@ -828,7 +842,7 @@ describe('TeX ligatures in plain text', () => {
   });
   test('each ligature is one esc piece over exactly its source bytes', () => {
     const src = "a--b---c``d''e\"f\n";
-    const p = parse(src);
+    const p = parse(src, undefined, { ligatures: true });
     const escs = (p.blocks[0].body as Extract<Body, { kind: 'para' }>).pieces.filter(
       (x) => x.k === 'esc',
     );

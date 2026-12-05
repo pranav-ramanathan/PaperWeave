@@ -2910,7 +2910,7 @@ describe('< > | typed in the visual view', () => {
     b.check();
   });
 
-  test('a bare one already in the source shows as the PDF has it and its bytes are not touched', () => {
+  test('a bare one already in the source shows as itself and its bytes are not touched', () => {
     const src = 'We found p < 0.05 and n > 30, see a | b.\n';
     const r = replica(src);
     expect(shown(r)).toBe('We found p < 0.05 and n > 30, see a | b.');
@@ -2974,13 +2974,13 @@ describe('invisible and unusual space characters typed in the visual view', () =
 describe('" typed in the visual view', () => {
   const SRC = 'We found p, see a b.\n';
 
-  test('is written as \\symbol{34}, shows as the PDF has it (”), and Backspace removes it whole', () => {
+  test('is written as \\symbol{34}, shows as itself, and Backspace removes it whole', () => {
     const r = replica(SRC);
     const tb = textblocks(r)[0];
     expect(r.dispatch(r.state.tr.insertText('"x" ', tb.start + 9))).toBe(true);
     r.check();
     expect(r.src).toBe('We found \\symbol{34}x\\symbol{34} p, see a b.\n');
-    expect(shown(r)).toBe('We found \u201dx\u201d p, see a b.');
+    expect(shown(r)).toBe('We found "x" p, see a b.');
     const at = textblocks(r)[0].start + 9;
     expect(r.dispatch(r.state.tr.delete(at, at + 1))).toBe(true);
     r.check();
@@ -3000,19 +3000,34 @@ describe('" typed in the visual view', () => {
     b.check();
   });
 
-  test('a bare one already in the source shows as the PDF has it and its bytes are not touched', () => {
+  test('a bare one already in the source shows as itself and its bytes are not touched', () => {
     const src = 'He said "hi" and left.\n';
     const r = replica(src);
-    expect(shown(r)).toBe('He said \u201dhi\u201d and left.');
+    expect(shown(r)).toBe('He said "hi" and left.');
     expect(r.dispatch(r.state.tr.insertText('X', textblocks(r)[0].start))).toBe(true);
     expect(r.src).toBe('X' + src);
     r.check();
   });
 });
 
-describe("TeX's ligatures typed and shown in the visual view", () => {
+describe("TeX's ligatures typed and shown in Pages (the bridge asked for them)", () => {
+  const ON = { ligatures: true };
+  test('not asked for (the visual view), they are as typed: two hyphens, one caret step each', () => {
+    const r = replica('One -- two, "q" ``a\'\'.\n');
+    expect(shown(r)).toBe('One -- two, "q" ``a\'\'.');
+    const at = textblocks(r)[0].start + 4;
+    expect(r.dispatch(r.state.tr.insertText('X', at + 1))).toBe(true);
+    expect(r.src).toBe('One -X- two, "q" ``a\'\'.\n');
+    r.check();
+  });
+  test('a straight " shows as the PDF has it (”)', () => {
+    const r = replica('He said "hi" and left.\n', undefined, ON);
+    expect(shown(r)).toBe('He said \u201dhi\u201d and left.');
+    r.check();
+  });
+
   test('-- is one character: the caret goes over it whole, and the splice is exact', () => {
-    const r = replica('One -- two.\n');
+    const r = replica('One -- two.\n', undefined, ON);
     expect(shown(r)).toBe('One \u2013 two.');
     const at = textblocks(r)[0].start + 4; // before the dash
     // Typed before it and after it: the source's bytes are where the characters are.
@@ -3028,7 +3043,7 @@ describe("TeX's ligatures typed and shown in the visual view", () => {
   });
 
   test('a hyphen typed beside a hyphen makes the en dash, and a third the em dash', () => {
-    const r = replica('One - two.\n');
+    const r = replica('One - two.\n', undefined, ON);
     const at = textblocks(r)[0].start + 5; // after the hyphen
     expect(r.dispatch(r.state.tr.insertText('-', at))).toBe(true);
     expect(r.src).toBe('One -- two.\n');
@@ -3042,7 +3057,7 @@ describe("TeX's ligatures typed and shown in the visual view", () => {
   });
 
   test("`` and '' are one curly quote each; the source keeps what was typed", () => {
-    const r = replica("The ``slow path'' covers.\n");
+    const r = replica("The ``slow path'' covers.\n", undefined, ON);
     expect(shown(r)).toBe('The \u201cslow path\u201d covers.');
     const at = textblocks(r)[0].start + 5; // after the opening quote
     expect(r.dispatch(r.state.tr.insertText('s', at))).toBe(true);
@@ -3051,7 +3066,7 @@ describe("TeX's ligatures typed and shown in the visual view", () => {
   });
 
   test('a ligature in a typewriter face is not one', () => {
-    const r = replica('Run \\texttt{a--b} now.\n');
+    const r = replica('Run \\texttt{a--b} now.\n', undefined, ON);
     expect(shown(r)).toBe('Run a--b now.');
   });
 });

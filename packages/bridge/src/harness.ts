@@ -22,7 +22,7 @@ export const fixtures = Object.fromEntries(
 export function replica(
   text: string,
   from?: Y.Doc,
-  opts: { transparent?: ReadonlySet<string> } = {},
+  opts: { transparent?: ReadonlySet<string>; ligatures?: boolean } = {},
 ) {
   const ydoc = new Y.Doc();
   if (from) Y.applyUpdate(ydoc, Y.encodeStateAsUpdate(from));
@@ -55,7 +55,9 @@ export function replica(
     check() {
       const src = ytext.toString();
       if (bridge.model.parsed.src !== src) throw new Error('model is stale');
-      const fresh = parse(src, bridge.model.parsed.transparent);
+      const fresh = parse(src, bridge.model.parsed.transparent, {
+        ligatures: bridge.model.parsed.ligatures,
+      });
       if (JSON.stringify(fresh.blocks) !== JSON.stringify(bridge.model.parsed.blocks))
         throw new Error('incremental parse differs from a full parse');
       if (!state.doc.eq(project(model(fresh, bridge.model.phantom))))
