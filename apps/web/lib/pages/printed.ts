@@ -227,8 +227,8 @@ export function printedRuns(
     }
   }
   for (const src of unsized) {
-    const { em: _, ...rest } = out.get(src)!;
-    out.set(src, rest);
+    const run = out.get(src)!;
+    out.set(src, { text: run.text, mono: run.mono });
   }
   for (const src of unsure) out.delete(src);
   return out;

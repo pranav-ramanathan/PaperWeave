@@ -61,7 +61,16 @@ export function onBuilds(tell: (h: Heard | null) => void): () => void {
 
 const isGap = (c: string | undefined) => c === ' ' || c === ' ';
 
-/** The text font most of a block is in: its space is the one a line may shrink by half of. */
+/**
+ * How much of its spaces a pinned line may give up. TeX gives up at most a third (Computer
+ * Modern's shrink); the page sets some lines wider than TeX's (an inline formula is drawn about
+ * a tenth larger than the PDF's), and three quarters leaves those whole: with half, a line of
+ * article-basic with two formulas ran past its column. A line set in a face wider than TeX's (a
+ * stand-in) needs more, and is `tooWide`.
+ */
+const SHRINK = 3 / 4;
+
+/** The text font most of a block is in: its space is the one a line may shrink by. */
 function bodyFont(para: Para): FontKey | null {
   const count = new Map<FontKey, number>();
   let best: FontKey | null = null;
@@ -81,8 +90,8 @@ const fontAt = (para: Para, at: number) =>
 /**
  * A text block's lines on TeX's line ends (`ends`: where each line but the last ends, in the
  * block's content), each drawn with one word spacing that makes it fill the column as TeX's
- * does: stretched, or shrunk by at most half a space where the page's font sets it wider than
- * TeX's did. Null if the ends are not ends this text can have (a line that would start with a
+ * does: stretched, or shrunk by at most `SHRINK` of a space where the page sets it wider than
+ * TeX's did (`tooWide` says where that is not enough). Null if the ends are not ends this text can have (a line that would start with a
  * space or be empty, a hyphen after a space): the block is then not pinned.
  */
 export function pinnedLines(
@@ -94,7 +103,7 @@ export function pinnedLines(
   const { text } = para;
   const n = text.length;
   const body = bodyFont(para);
-  const least = body ? -measure(' ', body) / 2 : 0;
+  const least = body ? -SHRINK * measure(' ', body) : 0;
   const all = [...ends, { to: n, hyphen: false }];
   const lines: Line[] = [];
   let from = 0;

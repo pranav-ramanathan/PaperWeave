@@ -211,6 +211,13 @@ async function wrong(page: Page) {
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join('; ')}`);
 }
 
+/** What the status lists as not drawn as in the PDF ("Show which"), one part a line. */
+async function unlike(page: Page) {
+  const which = page.getByRole('button', { name: 'Show which' });
+  if (await which.isVisible()) await which.click();
+  return page.locator('.pg-unlike').evaluate((ul) => (ul as HTMLElement).innerText);
+}
+
 /** The faces the galley's text is drawn in, and whether the page says any is a stand-in. */
 const faces = (page: Page) =>
   page.evaluate(
@@ -227,7 +234,6 @@ const faces = (page: Page) =>
         families: [...families],
         served,
         approximate: document.querySelector(root)!.getAttribute('data-approximate-fonts'),
-        list: document.querySelector('.pg-unlike')?.textContent ?? '',
       };
     },
     [GALLEY, ROOT] as const,
@@ -242,7 +248,8 @@ test('a T1 paper is drawn in Latin Modern, every paragraph whole; the page passe
   expect.soft(f.families).toEqual(['"PW Latin Modern"']);
   expect.soft(f.served).toContain('400 normal');
   expect.soft(f.approximate).toBe('false');
-  expect.soft(f.list).not.toContain('stand-in');
+  const list = await unlike(page);
+  expect.soft(list).not.toContain('stand-in');
   const blocks = await drawn(page);
   expect(hidden(blocks)).toEqual([]);
   // On TeX's lines, as the paper without T1 is: the abstract and the paragraphs after it.
@@ -252,7 +259,7 @@ test('a T1 paper is drawn in Latin Modern, every paragraph whole; the page passe
     'The leakage attack',
     'Cover traffic',
   ])
-    expect(blocks.find((b) => b.words.startsWith(words))?.pinned, words).toBe(true);
+    expect(blocks.find((b) => b.words.startsWith(words))?.pinned, `${words}: ${list}`).toBe(true);
   expect(await wrong(page)).toEqual([]);
 });
 
@@ -284,11 +291,19 @@ const after = (page: Page, word: string) =>
     [GALLEY, word] as const,
   );
 
+/** Where the file has theorems, proofs and lemmas: pictures of the PDF on the page (G1-F16's). */
+const pictured = (main: string) =>
+  [...main.matchAll(/\\begin\{(theorem|proof|lemma)\}[\s\S]*?\\end\{\1\}/g)].map((m) => [
+    m.index,
+    m.index + m[0].length,
+  ]);
+
 /**
  * Words to click after: on every row of every paragraph and list as drawn, its last word of four
- * letters or more that is written once in the file and drawn once.
+ * letters or more that is written once in the file and drawn once, and is not in a picture.
  */
 async function wordsOf(page: Page, main: string) {
+  const boxes = pictured(main);
   const galley = await page.locator(GALLEY).evaluate((e) => e.textContent ?? '');
   const once = (text: string, w: string) => {
     const re = new RegExp(`(?<!\\p{L})${w}(?!\\p{L})`, 'gu');
@@ -298,7 +313,11 @@ async function wordsOf(page: Page, main: string) {
   for (const b of await drawn(page))
     for (const r of b.rows) {
       const words = r.text.split(/[^\p{L}]+/u).filter((w) => w.length >= 4);
-      const w = words.reverse().find((x) => once(main, x) && once(galley, x) && !out.includes(x));
+      const free = (x: string) =>
+        !boxes.some(([a, b]) => main.indexOf(x) >= a && main.indexOf(x) < b);
+      const w = words
+        .reverse()
+        .find((x) => once(main, x) && once(galley, x) && free(x) && !out.includes(x));
       if (w) out.push(w);
     }
   return out;
@@ -382,7 +401,10 @@ test('a paragraph with a \\textsc macro has no more lines than the PDF: the macr
   }));
   for (const c of counts) {
     expect(c.pdf, `“${c.words}” is found in the PDF`).not.toBeNull();
-    expect(c.drawn, `“${c.words}”: ${JSON.stringify(counts)}`).toBeLessThanOrEqual(c.pdf!);
+    expect(
+      c.drawn,
+      `“${c.words}”: ${JSON.stringify(counts)} ${await page.locator(GALLEY).evaluate((g) => [...g.querySelectorAll(':scope > p')].find((p) => p.textContent!.startsWith('Table'))?.outerHTML)}`,
+    ).toBeLessThanOrEqual(c.pdf!);
   }
   // Each `\model{}` is one box, on one line, the width the PDF set CELLFORMER at (11 pt small
   // capitals: 63.3 pt, 84.4 px at the page's scale, in the abstract's 10 pt 57.9 pt).
@@ -416,7 +438,6 @@ test('where TeX’s lines do not fit the face drawn, the paragraph is set on the
   expect(hidden(blocks)).toEqual([]);
   // Not pinned where they do not fit: the paragraphs are the page's own lines, and the list says so.
   expect(blocks.filter((b) => !b.pinned && b.rows.length > 1).length).toBeGreaterThan(2);
-  await page.getByRole('button', { name: 'Show which' }).click();
-  await expect(page.locator('.pg-unlike')).toContainText('wider in the face drawn here');
+  expect(await unlike(page)).toContain('wider in the face drawn here');
   expect(await wrong(page)).toEqual([]);
 });

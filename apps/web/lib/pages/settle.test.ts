@@ -217,7 +217,7 @@ describe('pinnedLines', () => {
     expect(lines[0].natural).toBe(measure('alpha beta ga', 'f') + measure('-', 'f'));
   });
 
-  test('a line set wider than its column is shrunk, by at most half a space', () => {
+  test('a line set wider than its column is shrunk, by at most three quarters of a space', () => {
     const p = para('aaaaaaaaaaaaa bbbbbbbbbbbbb cccc dd');
     const lines = pinnedLines(
       p,
@@ -226,23 +226,23 @@ describe('pinnedLines', () => {
       measure,
     )!;
     expect(lines[0].natural).toBeGreaterThan(150);
-    expect(lines[0].space).toBe(-1.5);
+    expect(lines[0].space).toBe(-2.25);
   });
 
   test('lines too wide for their room even shrunk are too wide: the block is not pinned (G1-F18)', () => {
-    // "aaaaaaaaaaaaa bbbbbbbbbbbbb cccc" is 216 px with two gaps, each of which may give 1.5 px.
+    // "aaaaaaaaaaaaa bbbbbbbbbbbbb cccc" is 216 px with two gaps, each of which may give 2.25 px.
     const p = para('aaaaaaaaaaaaa bbbbbbbbbbbbb cccc dd');
     const ends = [{ to: 33, hyphen: false }];
     const at = (width: number) => ({ ...set, width, indent: 0 });
-    const fits = pinnedLines(p, ends, at(214), measure)!;
-    expect(fits[0].space).toBeCloseTo(-1.01, 5);
-    expect(tooWide(p, fits, at(214))).toBe(false);
-    // 2 px less room: shrunk by all it may be, it is still 1 px wider than the column.
-    const over = pinnedLines(p, ends, at(212), measure)!;
-    expect(over[0].space).toBe(-1.5);
-    expect(tooWide(p, over, at(212))).toBe(true);
+    const fits = pinnedLines(p, ends, at(212), measure)!;
+    expect(fits[0].space).toBeCloseTo(-2.01, 5);
+    expect(tooWide(p, fits, at(212))).toBe(false);
+    // 1 px less room: shrunk by all it may be, it is still half a pixel wider than the column.
+    const over = pinnedLines(p, ends, at(211), measure)!;
+    expect(over[0].space).toBe(-2.25);
+    expect(tooWide(p, over, at(211))).toBe(true);
     // The first line's room is less its indent; the last line too may be too wide.
-    expect(tooWide(p, fits, { ...at(214), indent: 14 })).toBe(true);
+    expect(tooWide(p, fits, { ...at(212), indent: 14 })).toBe(true);
     const last = pinnedLines(p, [], at(200), measure)!;
     expect(tooWide(p, last, at(200))).toBe(true);
     expect(tooWide(p, last, at(260))).toBe(false);

@@ -441,12 +441,14 @@ function partOf(
     ctx.texts.set(node, { key: '', para: guess, lines, pin, pinned: false, rough: true });
     return { node, pos, para: guess, lines, width, pinned: false, rough: true };
   }
+  // The size of the block's text over the body's: an atom is sized at the body's (G1-F18).
+  const scale = ctx.fonts.size(tag) / ctx.fonts.size('p');
   const para = readPara(
     node,
     (marks) => ctx.fonts.of(tag, marks),
     (atom) => {
       const sized = ctx.parts.inlineWidth.get(atom.type.name);
-      return sized ? sized(atom) : ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom);
+      return sized ? sized(atom, scale) : ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom);
     },
   );
   const kept = hold?.(pos, para, set) ?? null;

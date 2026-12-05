@@ -95,10 +95,11 @@ export type Atoms = {
     (node: PMNode, view: EditorView, getPos: () => number | undefined) => NodeView
   >;
   plugin: Plugin;
-  /** The width of an atom as drawn, by node type, for the types this owns. */
-  widths: Record<string, (node: PMNode) => number>;
+  /** The width of an atom as drawn, by node type, for the types this owns (`size`: its block's
+   * text size over the body's, at which what is drawn in the text's size is measured). */
+  widths: Record<string, (node: PMNode, size?: number) => number>;
   /** The same for a type that is shared: undefined for a node of it that this does not draw. */
-  sharedWidths: Record<string, (node: PMNode) => number | undefined>;
+  sharedWidths: Record<string, (node: PMNode, size?: number) => number | undefined>;
   /** The node views for a type that is shared: undefined for a node this does not draw. */
   sharedNodeViews: Record<
     string,
@@ -277,7 +278,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const kindOf = (node: PMNode) => {
     return byType.get(node.type.name)?.find((k) => !k.draws || k.draws(node));
   };
-  const width = (node: PMNode) => {
+  const width = (node: PMNode, size = 1) => {
     const kind = kindOf(node);
     if (!kind) return undefined;
     if (current && current.node === node && current.open)
@@ -286,8 +287,9 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     // The LaTeX of a command, as the page draws LaTeX: in the width the layout has always had.
     if (shown.how === 'source') return env.source(shown.text);
     if (shown.how === 'quiet') return 0;
+    // Drawn in its block's size (the abstract's, smaller), and measured in the body's.
     const box = boxOf(shown, marksOf(node));
-    return box ? box.width : measure(shown.text, marksOf(node), shown.mono, shown.sup);
+    return size * (box ? box.width : measure(shown.text, marksOf(node), shown.mono, shown.sup));
   };
 
   // ---- the node view -------------------------------------------------------------------------
@@ -633,7 +635,9 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       ]),
     ),
     plugin,
-    widths: Object.fromEntries(owned.map((k) => [k.type, (node: PMNode) => width(node) ?? 0])),
+    widths: Object.fromEntries(
+      owned.map((k) => [k.type, (node: PMNode, size?: number) => width(node, size) ?? 0]),
+    ),
     sharedWidths: Object.fromEntries(shared.map((type) => [type, width])),
     redraw() {
       for (const a of live) if (!a.open) a.show();
