@@ -5,10 +5,11 @@
 // the page refused, and the refusal itself said in a toolbar that had scrolled away. Runs only
 // where the web server was started with PAGES=1 (README.md, "Test slots").
 //
-// - (a) A paper with theorem environments, built and settled: not "Matches"; the list says which
-//   parts, and a block the build drew nowhere says so, not "Appears after the next build".
-// - (b) A title made longer in Source, built and settled: blocks are drawn over each other, and
-//   the status says so.
+// - (a) A paper with theorem environments, built and settled: each is the PDF's picture of it
+//   (G1-F8), and the list does not name them; nothing says "Appears after the next build".
+// - (b) A title made longer in Source, built and settled: blocks are not where the PDF has them
+//   (since G1-F8 they are laid out below what needs more room, never drawn over it), and the
+//   status says so.
 // - (c) article-basic, settled, as the fixture is (its `--` and quotes too): "Matches".
 // - (d) Reloaded with no edit: Pages' status and Source's agree, and the status is a status.
 // - (e) An edit the page refuses: not "ahead", and the refusal is on screen and read out.
@@ -130,7 +131,7 @@ async function said(page: Page) {
   return { status, parts };
 }
 
-test('(a) a paper with theorem environments, built and settled, does not say "Matches the PDF"', async ({
+test('(a) a paper with theorem environments, built and settled, shows them as the PDF does', async ({
   browser,
 }) => {
   test.setTimeout(360_000);
@@ -173,19 +174,23 @@ test('(a) a paper with theorem environments, built and settled, does not say "Ma
     },
   ]);
   await settled(page);
-  const { status, parts } = await said(page);
-  expect(status).not.toBe(MATCHES);
-  expect(status).toMatch(/^Approximate: \d+ parts? of this page/);
-  // Which: the environments' markers are not drawn in Pages, nor are they in the PDF as LaTeX.
-  expect(parts.join('\n')).toMatch(/a (theorem|definition|proof) is not drawn in Pages yet/);
-  // The build read the text as it is and drew no picture of them: the next build will not either,
-  // and the label says what can be done instead.
-  const hint = page.locator(`${GALLEY} .pg-hard-hint`).filter({ hasText: /\S/ }).first();
-  await expect(hint).toHaveText('Not drawn in Pages yet. Press Enter to edit its LaTeX.');
+  // G1-F8: each environment is the build's own picture of it, whole, and is counted as drawn as
+  // in the PDF; none is its LaTeX under a label. (pages-unsupported.spec.ts has the rest: a block
+  // the build drew nowhere is a place-holder, and then the status does not say "Matches".)
+  const crops = page.locator(`${GALLEY} [data-crop]`);
+  await expect
+    .poll(() => crops.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.state)), {
+      timeout: 60_000,
+    })
+    .toEqual(['fresh', 'fresh', 'fresh']);
+  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…/);
+  const { parts } = await said(page);
+  expect(parts.join('\n')).not.toMatch(/(theorem|definition|proof) is (not drawn|drawn from)/);
   await expect(page.locator(GALLEY)).not.toContainText('Appears after the next build');
+  await expect(page.locator(GALLEY)).not.toContainText('\\begin{');
 });
 
-test('(b) a title made longer in Source draws blocks over each other: not "Matches the PDF"', async ({
+test('(b) a title made longer in Source moves blocks off the PDF’s places: not "Matches the PDF"', async ({
   browser,
 }) => {
   test.setTimeout(420_000);
@@ -209,7 +214,11 @@ test('(b) a title made longer in Source draws blocks over each other: not "Match
   await settled(page, b0);
   const { status, parts } = await said(page);
   expect(status).not.toBe(MATCHES);
-  expect(parts.join('\n')).toMatch(/is drawn over/);
+  // Since G1-F8 the blocks are not drawn over each other: the rows the build set under a block that
+  // needs more room are laid out below it instead (packages/layout/src/settled.ts), and the status
+  // says they are not where the PDF has them.
+  expect(parts.join('\n')).toMatch(/is not where the PDF has it/);
+  expect(parts.join('\n')).not.toMatch(/is drawn over/);
 });
 
 test('(c) a clean article-basic, settled, says "Matches the PDF"', async ({ browser }) => {
@@ -275,9 +284,10 @@ test('(e) an edit the page refuses is not "ahead", and the refusal is on screen 
   const before = await page.locator(STATUS).textContent();
   expect(before).not.toBe(AHEAD);
   // Typed on the table, as the reviewer did: scrolled to it, so the toolbar is out of sight.
-  const table = page.locator(`${GALLEY} .pg-hard-wrap`).filter({
-    has: page.locator('[aria-label*="tabular"], [aria-label*="table"]'),
-  });
+  // (Its picture is named by the PDF's text since G1-F8: found by what it is.)
+  const table = page.locator(
+    `${GALLEY} .pg-hard-wrap:is([data-crop="table"], [data-crop="tabular"])`,
+  );
   await table.first().scrollIntoViewIfNeeded();
   await table.first().click();
   await page.keyboard.type('x');

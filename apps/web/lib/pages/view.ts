@@ -45,7 +45,7 @@ import { Decoration, DecorationSet, EditorView } from '@tiptap/pm/view';
 import type * as Y from 'yjs';
 import { VISUAL_SHORTCUTS } from '../visual';
 import { requestCompile } from '../workspace-bus';
-import { type FeatureEnv, leadOf, mountFeatures, type Parts, roleOf } from './feature';
+import { type FeatureEnv, footRoomOf, leadOf, mountFeatures, type Parts, roleOf } from './feature';
 import { FEATURES } from './features';
 import { nearOf, roughLines, watchFar } from './far';
 import {
@@ -68,7 +68,7 @@ import {
   POLICY_NAMES,
   setBreakPolicy,
 } from './policy';
-import { NO_TEXT, pxOf, type Settled, settledFor, type SettledFrom } from './anchors';
+import { NO_TEXT, pxOf, type Settled, settledFor, type SettledFrom, sliceOf } from './anchors';
 import { type Pin, pinnedLines, sameEnds } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
@@ -218,6 +218,8 @@ type Ctx = {
   sizes: number;
   /** What `settledOf` last said of each block, and from what (`settledFor`). */
   settled: WeakMap<PMNode, SettledFrom>;
+  /** A box set where the build put it (`boxSettled`): what it was made from, and the answer. */
+  boxAt: WeakMap<PMNode, { said: Settled; page: number; x: number; y: number; out: Settled }>;
 };
 
 /**
@@ -629,7 +631,12 @@ function lay(
           h = had?.h ?? boxRows(node, ctx) * f.lineH;
           rough = true;
         }
-        const settled = settledFor(ctx.settled, node, [], ctx, NO_TEXT(f));
+        const settled = boxSettled(
+          ctx,
+          node,
+          settledFor(ctx.settled, node, [], ctx, NO_TEXT(f)),
+          role?.kind === 'box' ? role.at : undefined,
+        );
         laid = {
           node,
           start,
@@ -656,7 +663,7 @@ function lay(
         unitOf(
           node,
           laid.kind === 'box'
-            ? { kind: 'box', height: laid.lh, space, changed }
+            ? { kind: 'box', height: laid.lh, space, at, changed }
             : {
                 kind: laid.kind,
                 lines: laid.rows,
@@ -677,7 +684,8 @@ function lay(
 
   const rules: Rules = { leading: f.lineH, club: f.club, widow: f.widow };
   let { blocks, units } = measured(-1);
-  let placement = place(units, rules, f, before?.placement);
+  const room = footRoomOf(ctx.parts);
+  let placement = place(units, rules, f, before?.placement, room);
   // A block on estimated lines that the estimate put before `upTo` after all is broken now, with
   // every block before it: the slices before `upTo` are drawn, on their lines.
   for (;;) {
@@ -687,7 +695,7 @@ function lay(
     });
     if (last < 0) break;
     ({ blocks, units } = measured(last));
-    placement = place(units, rules, f, placement);
+    placement = place(units, rules, f, placement, room);
   }
 
   const made: Layout['made'] = new Map();
@@ -733,6 +741,29 @@ function lay(
   ctx.moved.clear();
   const decos = drop.length || add.length ? mapped.remove(drop).add(doc, add) : mapped;
   return { blocks, placement, decos, made, stale, rough };
+}
+
+/**
+ * How a box is settled: as `settledOf` says, and where its feature says the build put it (`at`,
+ * G1-F8) while it is as the build saw it, so that it takes the PDF's room there. The same object
+ * while nothing it is made from changed (the paginator's blocks stay the same objects, `unitOf`).
+ */
+function boxSettled(
+  ctx: Ctx,
+  node: PMNode,
+  said: Settled,
+  at: { page: number; x: number; y: number } | undefined,
+): Settled {
+  if (!at || said.changed) return said;
+  const had = ctx.boxAt.get(node);
+  if (had && had.said === said && had.page === at.page && had.x === at.x && had.y === at.y)
+    return had.out;
+  const out: Settled = {
+    ...said,
+    at: [{ slice: sliceOf({ ...at, width: 0 }, ctx.f), top: q(pxOf(at.y) - ctx.f.y) }],
+  };
+  ctx.boxAt.set(node, { said, ...at, out });
+  return out;
 }
 
 /** Whether a block is laid out on an estimate. */
@@ -1137,6 +1168,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     boxH: new WeakMap(),
     sizes: 0,
     settled: new WeakMap(),
+    boxAt: new WeakMap(),
   };
   root.dataset.breaker = ctx.policy;
 

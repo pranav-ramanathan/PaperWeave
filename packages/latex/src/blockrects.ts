@@ -1,7 +1,8 @@
 // Block rectangles (Pages, DESIGN 4.6): where each block the page view cannot draw itself sits on
 // the pages of a build, so that it can be cut out of the PDF and shown in place. A float, an
 // environment the projection does not know (TikZ, an algorithm, a listing, a table), the title
-// block and the bibliography.
+// block and the bibliography; and, until Pages draws them itself (G1-F8; P32, P27), a theorem-like
+// environment from its \begin to its \end, and the text of a footnote at the foot of its page.
 //
 // The rule above all: a rectangle shows nothing but its block. A rectangle that is too small
 // loses some white space or the overhang of a picture; one that is too big shows another block's
@@ -26,9 +27,10 @@
 //    goes on in the next column or page has a rectangle in each.
 //
 // Pure: no I/O, no Node-only API.
+import { declaredTheorems } from './envs.ts';
 import { includes } from './graph.ts';
 import { blockHash } from './linemap.ts';
-import { DEFAULT_TRANSPARENT, parse } from './parse.ts';
+import { type Block, DEFAULT_TRANSPARENT, parse, textblocks, THEOREM_LIKE } from './parse.ts';
 import type { SyncBox, SyncTeX } from './synctex.ts';
 
 /**
@@ -119,6 +121,11 @@ type Hard = {
   tail: number;
   /** Files it reads whole (an \input inside it, the bibliography's .bbl), as input indexes. */
   whole: Set<number>;
+  /**
+   * A footnote: its text, set at the foot of the page. Only lines of text that are wholly its own
+   * count (see FOOT), not the mark it leaves in the paragraph, whose line is the paragraph's.
+   */
+  foot?: boolean;
 };
 
 /** Commands alone on their line that print a block of their own. */
@@ -126,7 +133,11 @@ const PRINTS = new Set(['maketitle', 'bibliography', 'printbibliography']);
 
 /**
  * The hard blocks of every source file: environments that are blocks of their own (not one the
- * parser looks through, such as center or a theorem), and the title and bibliography commands.
+ * parser looks through, such as center), the title and bibliography commands, each theorem-like
+ * environment whole (THEOREM_LIKE and the paper's own `\newtheorem`s: the parser reads through
+ * most of them, as a \begin block, the blocks of the body and an \end block), and each footnote
+ * of running text. A block inside a theorem has its own rectangle too, inside the theorem's: the
+ * page shows the theorem's (apps/web/lib/pages/regions.ts).
  */
 function hardBlocks(sync: SyncTeX, texts: Record<string, string>): Hard[] {
   const out: Hard[] = [];
@@ -139,20 +150,14 @@ function hardBlocks(sync: SyncTeX, texts: Record<string, string>): Hard[] {
       (p) => p === t || p === `${t}.tex` || p.endsWith(`/${t}`) || p.endsWith(`/${t}.tex`),
     );
   };
+  const theorems = new Set([...THEOREM_LIKE, ...declaredTheorems(texts)]);
   sync.inputs.forEach((path, file) => {
     const src = Object.hasOwn(texts, path) ? texts[path] : undefined;
     if (!path.endsWith('.tex') || src === undefined) return;
     const lineOf = lines(src);
     const rows = src.split('\n');
-    for (const b of parse(src).blocks) {
-      if (b.body.kind !== 'raw') continue;
-      const { label } = b.body;
-      const text = b.body.text.trimEnd();
-      const env =
-        text.startsWith('\\begin{') &&
-        !DEFAULT_TRANSPARENT.has(label) &&
-        text.endsWith(`\\end{${label}}`);
-      if (!env && !PRINTS.has(label)) continue;
+    const blocks = parse(src).blocks;
+    const add = (from: number, to: number, env: string, text: string, foot = false) => {
       // What the block reads from other files is the block's, and what those read, and so on.
       const whole = new Set<number>();
       const walk = (t: string) => {
@@ -166,16 +171,60 @@ function hardBlocks(sync: SyncTeX, texts: Record<string, string>): Hard[] {
         }
       };
       walk(text);
-      if (label === 'bibliography') for (const f of bbl) whole.add(f);
-      const from = b.start;
-      const to = b.start + text.length;
+      if (env === 'bibliography') for (const f of bbl) whole.add(f);
       const last = lineOf(to - 1);
       let tail = last;
-      while (tail < rows.length && QUIET.test(rows[tail])) tail++;
-      out.push({ path, file, from, to, env: label, first: lineOf(from), last, tail, whole });
-    }
+      // (A footnote is inside its paragraph: what TeX tags with the lines after it is the
+      // paragraph's, which may end on the next, blank, line.)
+      if (!foot) while (tail < rows.length && QUIET.test(rows[tail])) tail++;
+      out.push({ path, file, from, to, env, first: lineOf(from), last, tail, whole, foot });
+    };
+    blocks.forEach((b, i) => {
+      // A footnote in running text: its text, where the build set it.
+      for (const pieces of textblocks(b.body))
+        for (const p of pieces) {
+          const atom = p.k === 'atom' ? b.body.text.slice(p.s, p.e) : '';
+          if (p.type === 'raw' && /^\\footnote(?![a-zA-Z])/.test(atom))
+            add(b.start + p.s, b.start + p.e, 'footnote', atom, true);
+        }
+      if (b.body.kind !== 'raw') return;
+      const { label } = b.body;
+      const text = b.body.text.trimEnd();
+      // A theorem the parser reads through: its \begin line, the blocks of its body, its \end.
+      if (theorems.has(label) && DEFAULT_TRANSPARENT.has(label) && text.startsWith('\\begin{')) {
+        const end = endOf(blocks, i, label);
+        if (end < 0) return;
+        const e = blocks[end];
+        const to = e.start + e.body.text.trimEnd().length;
+        add(b.start, to, label, src.slice(b.start, to));
+        return;
+      }
+      const env =
+        text.startsWith('\\begin{') &&
+        !DEFAULT_TRANSPARENT.has(label) &&
+        text.endsWith(`\\end{${label}}`);
+      if (!env && !PRINTS.has(label)) return;
+      // (A theorem of the paper's own, that the parser does not read through, is one such block.)
+      add(b.start, b.start + text.length, label, text);
+    });
   });
   return out;
+}
+
+/**
+ * The block that ends the theorem `blocks[at]` begins (the parser's `\end` block of the same
+ * name, with any of the same name inside it closed first), or -1 if it is not closed.
+ */
+function endOf(blocks: readonly Block[], at: number, name: string): number {
+  let depth = 0;
+  for (let i = at; i < blocks.length; i++) {
+    const body = blocks[i].body;
+    if (body.kind !== 'raw') continue;
+    if (body.label === name && body.text.startsWith(`\\begin{${name}}`)) depth++;
+    else if (body.label === 'end' && body.text.trimEnd() === `\\end{${name}}` && --depth === 0)
+      return i;
+  }
+  return -1;
 }
 
 /** The 1-based line of an offset of `src`. */
@@ -355,6 +404,8 @@ type Span = { left: number; right: number };
  */
 type Pages = {
   lines: Map<number, number[]>;
+  /** For every box: the line it is or is inside (an index of `boxes`), or -1. */
+  lineOf: number[];
   odd: Span[];
   even: Span[];
   head: number;
@@ -439,6 +490,10 @@ function pagesOf(boxes: SyncBox[]): Pages {
         out.push({ left: g.left, right: g.right });
     return out.sort((a, b) => a.left - b.left);
   };
+  const lineOf = boxes.map((_, i) => {
+    for (let n = i; n >= 0; n = boxes[n].up) if (isLine[n]) return n;
+    return -1;
+  });
   const all = columns(parts);
   const odd = columns(parts.filter((p) => p.page % 2 === 1));
   const even = columns(parts.filter((p) => p.page % 2 === 0));
@@ -449,7 +504,14 @@ function pagesOf(boxes: SyncBox[]): Pages {
   const several = lines.size > 1;
   const head = several ? Math.min(...parts.map((p) => p.top)) - slack : -Infinity;
   const foot = several ? Math.max(...parts.map((p) => p.bottom)) + slack : Infinity;
-  return { lines, odd: odd.length ? odd : all, even: even.length ? even : all, head, foot };
+  return {
+    lines,
+    lineOf,
+    odd: odd.length ? odd : all,
+    even: even.length ? even : all,
+    head,
+    foot,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -492,6 +554,23 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
       seen.add(n);
       if (!pure(n)) break;
       taken.add(n);
+    }
+  // FOOT: a footnote's text is lines of its own at the foot of the page. Its mark is a box of its
+  // own too, but inside a line of the paragraph, which is not the footnote's: only boxes in a line
+  // that is wholly the footnote's count. The lines of its text are made when its group closes,
+  // and tagged with its last line; the paragraph's are made where the paragraph ends, after it.
+  // So a line counts only if TeX made it while reading the footnote: its own record is one of
+  // the footnote's lines (a paragraph's line may hold nothing but the footnote's lines too).
+  const madeHere = (line: number) => {
+    const r = tree.own.get(line);
+    return (
+      r !== undefined && owns(sync.records[r].file, sync.records[r].line, sync.records[r].line)
+    );
+  };
+  if (block.foot)
+    for (const n of taken) {
+      const line = pages.lineOf[n];
+      if (line < 0 || !taken.has(line) || !madeHere(line)) taken.delete(n);
     }
   /** The lines of other blocks on a page. */
   const foreign = new Map<number, Box[]>();

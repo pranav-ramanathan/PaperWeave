@@ -133,6 +133,18 @@ export const DEFAULT_TRANSPARENT: ReadonlySet<string> = new Set([
   ...['note', 'case'],
 ]);
 
+/**
+ * The environments of DEFAULT_TRANSPARENT that print a block with a look of their own: a theorem's
+ * head and number, a proof's end mark. The parser reads their bodies as prose; Pages, until it
+ * draws them itself (P32), shows each whole environment as the build printed it (G1-F8). A paper's
+ * own `\newtheorem` names are theorems too (envs.ts `declaredTheorems`).
+ */
+export const THEOREM_LIKE: ReadonlySet<string> = new Set([
+  ...['proof', 'theorem', 'lemma', 'corollary', 'proposition', 'definition', 'remark'],
+  ...['example', 'IEEEproof', 'claim', 'conjecture', 'property', 'problem', 'exercise'],
+  ...['question', 'solution', 'note', 'case'],
+]);
+
 export const HARD =
   /\\(?:part|chapter|(?:sub){0,2}section|(?:sub)?paragraph)(?![a-zA-Z])|\\end\{document\}/g;
 export const BRK = /\n[ \t]*\n/g;

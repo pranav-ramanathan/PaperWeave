@@ -4091,3 +4091,35 @@ describe('where a change to the shared text is (unchangedOf)', () => {
     bridge.destroy();
   });
 });
+
+test('a span of blocks (a theorem: its \\begin, its body, its \\end) is replaced as one command', () => {
+  const src = [
+    'Before it.',
+    '',
+    '\\begin{lemma}\\label{lem:a}',
+    'For every $t$ it holds.',
+    '\\end{lemma}',
+    '',
+    'After it.',
+    '',
+  ].join('\n');
+  const r = replica(src);
+  const names = r.state.doc.content.content.map((n) => n.attrs.src ?? n.textContent);
+  const first = names.indexOf('\\begin{lemma}');
+  const last = names.indexOf('\\end{lemma}');
+  expect([first, last]).toEqual([1, 4]);
+  const span = r.bridge.spanOf(first, last)!;
+  expect(span.text).toBe('\\begin{lemma}\\label{lem:a}\nFor every $t$ it holds.\n\\end{lemma}');
+  expect(src.slice(span.from, span.to)).toBe(span.text);
+  const next = span.text.replace('every', 'each');
+  const c = r.bridge.spanCommand(first, last, next)!;
+  // A co-author's change to the text it names, meanwhile: refused, never overwritten.
+  const stale = r.bridge.spanCommand(first, last, 'x')!;
+  expect(r.bridge.applyCommand(c)).toBe('applied');
+  expect(r.src).toBe(src.replace('every', 'each'));
+  r.check();
+  expect(r.bridge.applyCommand(stale)).toBe('conflict');
+  // No such blocks: no command.
+  expect(r.bridge.spanOf(3, 9)).toBeNull();
+  expect(r.bridge.spanCommand(4, 3, 'x')).toBeNull();
+});
