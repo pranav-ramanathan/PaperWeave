@@ -448,12 +448,12 @@ test('where TeX’s lines do not fit the face drawn, the paragraph is set on the
   // The served faces, drawn 12% larger than TeX's (`size-adjust`): the page loads them and measures
   // in them, but TeX's lines are too long for them, as they were for the stand-in of a T1 paper.
   const { page } = await open(browser, 'ward-ot1', {
-    before: (p) =>
-      p.route('**/fonts/tex/faces.css', async (route) => {
+    before: async (p) =>
+      void (await p.route('**/fonts/tex/faces.css', async (route) => {
         const response = await route.fetch();
         const css = (await response.text()).replace(/}/g, ';size-adjust:112%}');
         await route.fulfill({ response, body: css });
-      }),
+      })),
   });
   const blocks = await drawn(page);
   expect(hidden(blocks)).toEqual([]);
