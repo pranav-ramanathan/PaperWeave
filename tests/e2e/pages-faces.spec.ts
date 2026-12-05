@@ -47,6 +47,14 @@ const fileText = (page: Page) =>
     return view ? view.state.doc.toString() : null;
   });
 
+/** The paper's latest build, as the server has it now. */
+const latest = async (page: Page) =>
+  (
+    (await (await page.request.get(`/projects/${projectOf(page)}/builds`)).json()) as {
+      latest: { id: string; status: string } | null;
+    }
+  ).latest;
+
 /** The latest build, once it has succeeded. */
 async function built(page: Page) {
   let id = '';
@@ -355,11 +363,22 @@ for (const breaker of ['tex', 'first-fit'] as const)
     const words = await wordsOf(page, main);
     expect(words.length).toBeGreaterThan(10);
     const wrongly: string[] = [];
+    // The build the page was opened on: each word's edit is built after it.
+    let built = '';
     for (const word of words) {
       const at = main.search(new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'u'));
       const end = at + word.length;
       const want = main.slice(0, end) + 'Q' + main.slice(end);
+      // The page as it stays: the build of the last word's edit has come and been settled on.
+      await expect
+        .poll(async () => (await latest(page))?.id !== built && (await latest(page))?.status, {
+          message: 'the last edit is built',
+          timeout: 120_000,
+        })
+        .toBe('succeeded');
+      built = (await latest(page))!.id;
       await atRest(page);
+      await expect(page.locator(ROOT)).toHaveAttribute('data-settled', built);
       const point = await after(page, word);
       if (typeof point === 'string') throw new Error(point);
       await page.mouse.click(point.x, point.y);
