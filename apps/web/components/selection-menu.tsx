@@ -11,6 +11,11 @@ export type SelectionMenuRect = {
   left: number;
   bottom: number;
   width: number;
+  /**
+   * Which selection it is, where the same place can be another selection: the same words
+   * selected again. Escape puts the menu away until the place or this changes.
+   */
+  made?: number;
 };
 
 export type SelectionMenuProps = {
@@ -67,7 +72,7 @@ export function SelectionMenu({
   const hasActions = showComment || showPropose || showAskAi;
 
   const rectKey = rect
-    ? `${rect.top}:${rect.left}:${rect.bottom}:${rect.width}:${showComment ? 1 : 0}${showPropose ? 1 : 0}${showAskAi ? 1 : 0}`
+    ? `${rect.top}:${rect.left}:${rect.bottom}:${rect.width}:${rect.made ?? 0}:${showComment ? 1 : 0}${showPropose ? 1 : 0}${showAskAi ? 1 : 0}`
     : null;
 
   const [dismissed, setDismissed] = useState(false);

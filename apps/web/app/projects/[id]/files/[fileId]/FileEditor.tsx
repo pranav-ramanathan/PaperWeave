@@ -468,6 +468,8 @@ export default function FileEditor(props: {
   const [findOpen, setFindOpen] = useState<{ seed: string } | null>(null);
   /** Where the selection is on the screen, for the menu of things to do with it. */
   const [selRect, setSelRect] = useState<SelectionMenuRect | null>(null);
+  /** A press in the text was let go: the selection is one the person has just made. */
+  const pressedText = useRef<() => void>(() => {});
   const [wordCount, setWordCount] = useState<number | null>(null);
   /** Files dropped into either view: uploaded, and put in. Set on every draw. */
   const dropped = useRef<(files: File[], where: 'visual' | number) => void>(() => {});
@@ -1147,13 +1149,20 @@ export default function FileEditor(props: {
         width: oneLine ? Math.abs(b.left - a.left) : 0,
       };
     };
-    const selectionRect = (): SelectionMenuRect | null => {
+    /** `pressed`: a press in the text has just been let go. */
+    const selectionRect = (pressed: boolean): SelectionMenuRect | null => {
       const now = live.current;
       if (!now) return null;
       if (now.visual && modeNow.current === 'visual') {
         const v = now.visual.editor.view;
-        const { from, to, empty } = v.state.selection;
+        const { selection } = v.state;
+        const { from, to, empty } = selection;
         if (empty || !v.hasFocus()) return null;
+        // A press that put the caret down in the text: the browser has it at once, the editor
+        // hears of it a moment later (the browser's selectionchange). Until then the editor has
+        // the words selected before, which are not to be shown again for that moment.
+        if (pressed && selection instanceof TextSelection && document.getSelection()?.isCollapsed)
+          return null;
         return box(v.coordsAtPos(from), v.coordsAtPos(to));
       }
       const v = now.view;
@@ -1162,11 +1171,25 @@ export default function FileEditor(props: {
       const [a, b] = [v.coordsAtPos(from), v.coordsAtPos(to)];
       return a && b ? box(a, b) : null;
     };
+    /**
+     * Which selection this is: one more each time a press in the text is let go. Escape puts the
+     * menu away for the selection it was shown for until there is another (SelectionMenu), and a
+     * place alone does not tell another selection from the same one: the same words selected
+     * again are in the same place. A double-click on the words already selected selects them
+     * again, but its first click, which puts the caret down, can be gone before the editor hears
+     * of it (the two clicks in one frame, or before the browser says the selection changed), so
+     * that nothing changed, as far as the editor saw, and the menu stayed away.
+     */
+    let made = 0;
+    let pressed = false;
     const reportSelection = () => {
       if (selFrame) return;
       selFrame = requestAnimationFrame(() => {
         selFrame = 0;
-        const r = selectionRect();
+        const r = selectionRect(pressed);
+        if (pressed) made++;
+        pressed = false;
+        if (r) r.made = made;
         setSelRect((was) =>
           was === r ||
           (was &&
@@ -1174,11 +1197,16 @@ export default function FileEditor(props: {
             was.top === r.top &&
             was.left === r.left &&
             was.bottom === r.bottom &&
-            was.width === r.width)
+            was.width === r.width &&
+            was.made === r.made)
             ? was
             : r,
         );
       });
+    };
+    pressedText.current = () => {
+      pressed = true;
+      reportSelection();
     };
     window.addEventListener('scroll', reportSelection, true);
 
@@ -2030,6 +2058,7 @@ export default function FileEditor(props: {
       publishWordCount(null);
       window.removeEventListener('scroll', reportSelection, true);
       if (selFrame) cancelAnimationFrame(selFrame);
+      pressedText.current = () => {};
       source.current = null;
       visualFind.current = null;
       insertAt.current = () => {};
@@ -2455,6 +2484,7 @@ export default function FileEditor(props: {
         id="text"
         tabIndex={-1}
         onFocus={(e) => e.target === e.currentTarget && inPages() && toText()}
+        onPointerUp={() => pressedText.current()}
       >
         <div className="visual" ref={visualHost} hidden={mode !== 'visual' || pagesOn} />
         {pagesOn && mode === 'visual' && (

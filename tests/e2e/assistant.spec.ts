@@ -196,6 +196,21 @@ test('the menu over a selection comments, suggests, and asks the AI about it', a
   // Escape puts it away.
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);
+  // Until the words are selected again, the same words too: here selected with keys, put away,
+  // and double-clicked. This double-click's two clicks come within a frame (a person's can, on a
+  // busy page), so the editor never saw the caret the first one puts down: as far as it saw, the
+  // selection did not change, and the menu stayed away (CI, run 47535084261). The keys keep this
+  // double-click from being the third click of the one before, which ProseMirror counts within
+  // 500 ms and 10 px and makes a paragraph of: the menu then came back for the paragraph.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 'milliseconds'.length; i++) await page.keyboard.press('Shift+ArrowRight');
+  await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('milliseconds');
+  await expect(menu(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+  await selectWord(page, VISUAL, 'milliseconds');
+  await expect(menu(page)).toBeVisible();
 
   // Comment: the Review drawer opens on Comments with the new comment's form, about the words.
   await selectWord(page, VISUAL, 'forty');
