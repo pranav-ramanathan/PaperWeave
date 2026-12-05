@@ -134,7 +134,8 @@ test('typing, deleting, Enter and undo on the pages write what the source view w
   // In Pages.
   await openPaper(page, await zipOf('Pages core', main));
   const galley = page.locator(GALLEY);
-  await expect(galley).toHaveAttribute('role', 'textbox');
+  // The text is a combobox: its `\` list of commands is its popup (G1-F20).
+  await expect(galley).toHaveAttribute('role', 'combobox');
   await expect(galley).toHaveAttribute('contenteditable', 'true');
   await expect(page.locator(`${VIEW} .pg-sheet`)).toHaveCount(3);
   await clickAfter(page, GALLEY, 'Marmalade');
