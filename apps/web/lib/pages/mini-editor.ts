@@ -19,6 +19,12 @@ export type MiniOptions = {
   multiline: boolean;
   /** A person who may look but not change. */
   readOnly: boolean;
+  /**
+   * Whether an arrow past either end leaves the field (default true: a formula's). A hard block's
+   * LaTeX keeps the arrows in it until Escape (G1-F16): it is many lines, and an arrow too many
+   * took the next keys into the block after it.
+   */
+  arrowsLeave?: boolean;
   onInput(value: string): void;
   /** The person left. `before` and `after` are by an arrow or Tab; `blur` by a click elsewhere. */
   onExit(how: MiniExit): void;
@@ -69,7 +75,7 @@ export function miniEditor(o: MiniOptions): Mini {
       return (stop(), exit(e.shiftKey ? 'before' : 'after'));
     if (e.key === 'Enter' && (!o.multiline || e.ctrlKey || e.metaKey))
       return (stop(), exit('after'));
-    if (!plain || !caret) return;
+    if (!plain || !caret || o.arrowsLeave === false) return;
     if (e.key === 'ArrowLeft' && a === 0) return (stop(), exit('before'));
     if (e.key === 'ArrowRight' && b === value.length) return (stop(), exit('after'));
     // Up and Down leave from the first and last line (all of an inline field's one line).

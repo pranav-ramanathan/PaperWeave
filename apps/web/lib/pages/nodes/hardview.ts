@@ -5,10 +5,28 @@
 //
 // Opening: click it to select it, then Enter or a second click, and its source opens in a small
 // field under the picture (mini-editor.ts, the field of the formulas). The picture stays while it
-// is typed in. Nothing is written until it is left (Escape, Tab, an arrow past either end, a click
-// elsewhere): then the new text goes in place of the old as ONE contained command, as a formula's
-// does (`atomCommand`, `rewriteCommand`), and names the text it expects, so a co-author's concurrent
-// change is refused and never overwritten. Refused, the field stays with the reason.
+// is typed in. Nothing is written until it is left (Escape, Tab, a click elsewhere): then the new
+// text goes in place of the old as ONE contained command, as a formula's does (`atomCommand`,
+// `rewriteCommand`), and names the text it expects, so a co-author's concurrent change is refused
+// and never overwritten. Refused, the field stays with the reason.
+//
+// A picture behaves as one block (G1-F16):
+//
+// - A press is hit-tested by the box the picture is drawn in (`pressDown`), never by the place the
+//   PDF or the source would give, and selects that picture, outlined; nothing under or beside it
+//   gets the caret. A selected block is where it starts (`appendTransaction`): its end is in the
+//   block after it, a theorem's covered body, and the selection was moved on past it.
+// - Each picture is one stop of the arrows, in reading order (`keyDown`, before keys.ts); what it
+//   covers and what prints nothing are passed over. Arriving on one says its name once, as the
+//   PDF prints it ("Lemma 2.1. For every…, picture from the PDF. Enter to edit its LaTeX."), and
+//   that is the wrapper's accessible name. A key that would type on it says how to edit it.
+// - Enter opens the LaTeX with the caret at its start, brought fully into view, its long lines
+//   wrapped; the arrows stay in it; Escape closes it and gives the keyboard to the next stop after
+//   the block, even where the edit made the block again as something else; an edit saved says so.
+//   While the field holds an edit, or one was refused, it is held (held.ts): "1 edit not saved".
+// - New LaTeX stands alone if it does without the comments it ends in (regions.ts).
+// - No picture is drawn over a line of text: where the text before one runs into it, it is set
+//   lower (`guard`), and the status says it is not where the PDF has it.
 //
 // How it sits in the layout: the layout asks `height` (the picture's, as tall as the PDF has it;
 // the source's rows when it has none; the picture and the field when open) and `begin` once for the
@@ -32,8 +50,16 @@
 import { type Bridge, type Command, type CommandResult, pasteable } from '@paperweave/bridge';
 import { blockHash } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { NodeSelection, Plugin, PluginKey, Selection, type Transaction } from '@tiptap/pm/state';
+import {
+  NodeSelection,
+  Plugin,
+  PluginKey,
+  Selection,
+  TextSelection,
+  type Transaction,
+} from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
+import * as Y from 'yjs';
 import type { BlockRole } from '../feature';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { builds, onPdf, pdfNow } from '../../pdfstate';
@@ -41,11 +67,24 @@ import { sliceOf } from '../anchors';
 import { Crops, cropState, type HardBlock, matchRects, type Rect } from '../crops';
 import { setFootnotes } from '../footmarks';
 import type { HardFeed } from '../hardfeed';
+import type { HeldEdits } from '../held';
+import { OVERLAP_SHARE } from '../honest';
+import type { Row } from '../keys';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
+import { unprintedOf } from '../pageone';
 import { PdfDocs } from '../pdfdoc';
-import { footMark, isFootnote, regionsOf } from '../regions';
+import { footMark, isFootnote, regionsOf, withoutTrailingComments } from '../regions';
 import { type Frame, q } from '../sheets';
-import { drawHard, type Hard, pictureName, watchNear } from './hard';
+import {
+  drawHard,
+  type Hard,
+  labelOf,
+  pictureName,
+  printedName,
+  refName,
+  spokenName,
+  watchNear,
+} from './hard';
 
 /** CSS pixels to a PDF point: the sheet is drawn at 96 dpi (sheets.ts). */
 const PX = 96 / 72;
@@ -77,6 +116,11 @@ export type HardEnv = {
   theorems: ReadonlySet<string>;
   /** The page's shape: where a footnote's picture goes on its sheet. */
   frame: Frame;
+  /** Where an edit made on the page and not in the paper is held (held.ts, G1-F16). */
+  held?: HeldEdits;
+  /** The layout's row a place is on, and how many rows block `b` has (keys.ts `KeyLayout`). */
+  rowAt?(pos: number): Row;
+  rowsOf?(b: number): number;
 };
 
 export type Hards = {
@@ -113,9 +157,9 @@ const CSS = `
 .pg-hard-wrap .pg-hard-line:not([role=progressbar]){font:400 .8em/var(--pg-line) var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c;margin:0}
 .pg-hard-wrap .pg-hard-log{color:#8a1c1c;text-decoration:underline}
 .pg-hard-hint{font:400 .8em/var(--pg-line) var(--pw-font-sans,system-ui),sans-serif;color:#555;height:var(--pg-line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pg-galley .pg-hard-wrap.ProseMirror-selectednode{outline:2px solid rgb(20 110 220 / 60%);outline-offset:-2px}
-.pg-galley .pg-hard-wrap.pg-hard-open.ProseMirror-selectednode{outline:none}
-.pg-hard-wrap .pw-mini{box-sizing:border-box;display:block;width:100%;margin:0;padding:0 4px;border:0;border-radius:2px;resize:none;overflow:hidden auto;white-space:pre;color:#14325c;background:#e8effa;box-shadow:0 0 0 1.5px #2f6fd0;font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;word-spacing:0;text-indent:0}
+.pg-galley .pg-hard-wrap.ProseMirror-selectednode .pg-hard{outline:2px solid #146ee0;outline-offset:1px}
+.pg-galley .pg-hard-wrap.pg-hard-open.ProseMirror-selectednode .pg-hard{outline:none}
+.pg-hard-wrap .pw-mini{box-sizing:border-box;display:block;width:100%;margin:0;padding:0 4px;border:0;border-radius:2px;resize:none;overflow:hidden auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#14325c;background:#e8effa;box-shadow:0 0 0 1.5px #2f6fd0;font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;word-spacing:0;text-indent:0}
 .pg-hard-note{font:400 .8em/var(--pg-line) var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c;height:var(--pg-line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pg-b:has(.pg-hard-open){content-visibility:visible}
 .pg-galley .pg-covered{display:none!important}
@@ -169,6 +213,19 @@ export function createHard(env: HardEnv): Hards {
   const live = new Set<HardView>();
   const byDom = new WeakMap<Node, HardView>();
   let open: HardView | null = null;
+  /** The picture the keyboard last arrived on: said once, until it leaves (G1-F16). */
+  let arrived: PMNode | null = null;
+  /**
+   * Where the keyboard goes back to once an edit is in, kept through the edits meanwhile: the
+   * edit may make the block again (no longer a picture), and its view with it (G1-F16).
+   */
+  let returning: { pos: number } | null = null;
+  /**
+   * How far each picture is set below where the build put it so that it covers no line of text
+   * (G1-F16, `guard`), in pixels.
+   */
+  const clears = new WeakMap<PMNode, number>();
+  const clearOf = (node: PMNode) => clears.get(node) ?? 0;
 
   // ---- which rectangles are whose -----------------------------------------------------------
   const hashes = new WeakMap<PMNode, string>();
@@ -307,15 +364,19 @@ export function createHard(env: HardEnv): Hards {
     if (state === 'source' || !pieces) return 0;
     return q(pieces.reduce((sum, r) => sum + r.h * PX, 0) + (state === 'failed' ? env.lineH : 0));
   };
-  const draftRows = (v: HardView) => v.open!.mini.value().split('\n').length;
+  /** The rows the open field takes: its lines, and where a long one wraps, the rows it wraps to. */
+  const draftRows = (v: HardView) =>
+    Math.max(v.open!.mini.value().split('\n').length, v.open!.rows);
   const height = (node: PMNode) => {
     if (!isHard(node)) return env.rows(node) * env.lineH;
     if (open && open.node === node && open.open)
       return (
-        pictureH(node) + (draftRows(open) + (open.open.problem ? 1 : 0)) * env.lineH || env.lineH
+        clearOf(node) +
+          pictureH(node) +
+          (draftRows(open) + (open.open.problem ? 1 : 0)) * env.lineH || env.lineH
       );
     if (stateOf(node) === 'source') return (env.rows(node) + 1) * env.lineH;
-    return pictureH(node) || env.lineH;
+    return clearOf(node) + pictureH(node) || env.lineH;
   };
   /** The block's role in the layout: covered, or a picture set where the build put it. */
   const role = (node: PMNode): BlockRole | undefined => {
@@ -448,17 +509,44 @@ export function createHard(env: HardEnv): Hards {
     changed: boolean;
     busy: boolean;
     refused: boolean;
+    /** The rows the field's text takes, its long lines wrapped, as last measured. */
+    rows: number;
+  };
+
+  /** What is said on arriving at a picture, after its name (G1-F16). */
+  const ARRIVED = ', picture from the PDF. Enter to edit its LaTeX.';
+  /** What a block is in the status's "not saved" (held.ts): "table", "lemma", "title". */
+  const whatOf = (what: string) =>
+    what === 'maketitle' ? 'title' : /bibliography$/.test(what) ? 'references' : what || 'block';
+
+  /**
+   * Give the keyboard back to the page beside a block (G1-F16), from `pos`, where the block ends
+   * (`dir` 1) or starts (-1): the next stop that way, as an arrow would reach it (text, with the
+   * caret at its near end; or the picture next to it, selected), past what prints nothing or is
+   * covered.
+   */
+  const toText = (view: EditorView, pos: number, dir: 1 | -1) => {
+    const { doc } = view.state;
+    const $at = doc.resolve(Math.max(0, Math.min(pos, doc.content.size)));
+    const j = nextBlock(doc, $at.index(0) + (dir > 0 ? 0 : -1), dir);
+    view.focus();
+    if (j >= 0 && arriveAt(view, j, dir)) return;
+    const sel =
+      Selection.findFrom($at, dir, true) ??
+      Selection.findFrom($at, dir > 0 ? -1 : 1, true) ??
+      Selection.near($at, dir);
+    view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
   };
 
   class HardView implements NodeView {
     dom: HTMLElement;
     node: PMNode;
     open: OpenState | null = null;
-    private dead = false;
+    dead = false;
     private readonly drawing: Hard;
     private readonly hint: HTMLElement;
     private readonly stop: () => void;
-    private near = true;
+    near = true;
     private shown = '';
 
     private readonly view: EditorView;
@@ -470,6 +558,8 @@ export function createHard(env: HardEnv): Hards {
       this.node = node;
       this.dom = document.createElement('div');
       this.dom.className = 'pg-hard-wrap';
+      // One block, as a person sees it: a group named by what the PDF prints there (G1-F16).
+      this.dom.setAttribute('role', 'group');
       this.dom.dataset.crop = envOfNode(node);
       byDom.set(this.dom, this);
       live.add(this);
@@ -485,6 +575,11 @@ export function createHard(env: HardEnv): Hards {
               this.draw();
             });
       this.draw();
+    }
+
+    /** Where it starts in the document, or undefined. */
+    pos() {
+      return this.getPos();
     }
 
     private props() {
@@ -511,6 +606,23 @@ export function createHard(env: HardEnv): Hards {
       };
     }
 
+    /** The text the PDF prints in its first piece, once it is read; '' until then. */
+    private pdfText() {
+      const c = this.drawing.el.querySelector('canvas');
+      return c?.dataset.named === 'pdf' ? (c.getAttribute('aria-label') ?? '') : '';
+    }
+
+    /** What the PDF calls it: "Lemma 2.1", "Table 1", "Title" (hard.ts `printedName`). */
+    printed() {
+      return printedName(envOfNode(this.node), this.pdfText());
+    }
+
+    /** Its name as it is said: its printed name and the start of what the PDF prints there. */
+    spoken() {
+      const src: string = theoremOf(this.node)?.text ?? this.node.attrs.src;
+      return spokenName(envOfNode(this.node), this.pdfText(), nameOf(this.node, src));
+    }
+
     /** What is drawn, as it stands; only when something it is made from changed. */
     draw() {
       const props = this.props();
@@ -530,12 +642,16 @@ export function createHard(env: HardEnv): Hards {
       const state = this.drawing.state();
       this.dom.dataset.state = state;
       this.dom.dataset.crop = envOfNode(this.node);
+      this.dom.setAttribute('aria-label', this.spoken());
       const never = state === 'source' && !this.open;
       this.hint.hidden = !never;
       // The latest build read the text as it is and has no picture of it: none will come.
       const words = !never ? '' : drawnNowhere() ? NOT_DRAWN : NEXT_BUILD;
       if (this.hint.textContent !== words) this.hint.textContent = words;
       this.drawing.el.hidden = !!this.open && state === 'source';
+      // Lower than the build put it, by as much as the text before it would be under it.
+      const clear = clearOf(this.node);
+      this.drawing.el.style.marginTop = clear ? `${clear}px` : '';
     }
 
     update(node: PMNode) {
@@ -562,9 +678,16 @@ export function createHard(env: HardEnv): Hards {
 
     selectNode() {
       this.dom.classList.add('ProseMirror-selectednode');
+      // Arriving on a picture is said once, by its name (G1-F16); not while its LaTeX is open,
+      // nor for a block shown as its LaTeX (it reads as it is).
+      this.dom.setAttribute('aria-label', this.spoken());
+      if (arrived === this.node || this.open || this.dom.dataset.state === 'source') return;
+      arrived = this.node;
+      env.say?.(`${this.spoken()}${ARRIVED}`);
     }
     deselectNode() {
       this.dom.classList.remove('ProseMirror-selectednode');
+      if (arrived === this.node) arrived = null;
     }
     stopEvent(event: Event) {
       return !!this.open && event.target instanceof Node && this.dom.contains(event.target);
@@ -577,7 +700,11 @@ export function createHard(env: HardEnv): Hards {
       live.delete(this);
       this.stop();
       if (open === this) open = null;
-      this.open?.mini.destroy();
+      const o = this.open;
+      // An edit still in the field when its block goes (a co-author deleted it) is kept, not lost.
+      if (o && !o.busy && o.mini.value() !== o.base) this.hold(o, o.changed, false);
+      else if (!o?.busy) env.held?.release(this);
+      o?.mini.destroy();
       this.drawing.destroy();
     }
 
@@ -585,7 +712,71 @@ export function createHard(env: HardEnv): Hards {
       if (!this.view.isDestroyed) env.resize();
     }
 
-    /** Open its source under the picture, with the caret at one end. */
+    /** The box its picture is drawn in, on the screen; null where nothing is drawn. */
+    drawn(): DOMRect | null {
+      if (!this.dom.isConnected) return null;
+      const r = this.drawing.el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 ? r : null;
+    }
+
+    /**
+     * How far down its picture must be set for no line of the text before it to be under it, in
+     * pixels (G1-F16): how far the lowest such line runs into it, measured on the screen, from
+     * where the picture would be without it. Lines beside it or on another page are not counted;
+     * nor a line that reaches into it by less than OVERLAP_SHARE of a line (a line box is taller
+     * than its ink). While it is far from the window or open, what it has stands.
+     */
+    spill(): number {
+      const had = clearOf(this.node);
+      if (this.open || !this.near || this.dead) return had;
+      const shown = this.drawing.el.querySelector('canvas, .pg-hard-source');
+      const box = shown?.getBoundingClientRect();
+      if (!box || box.height <= 0) return had;
+      const top = box.top - had;
+      const bottom = top + box.height;
+      let spill = 0;
+      const range = document.createRange();
+      let el = this.dom.previousElementSibling;
+      for (let i = 0; el && i < 3; i++, el = el.previousElementSibling) {
+        if (el.classList.contains('pg-hard-wrap')) break;
+        range.selectNodeContents(el);
+        for (const r of range.getClientRects()) {
+          if (r.width <= 1 || r.height <= 1 || r.right <= box.left || r.left >= box.right) continue;
+          if (r.bottom <= top || r.top >= bottom) continue;
+          spill = Math.max(spill, r.bottom - top);
+        }
+      }
+      return spill > OVERLAP_SHARE * env.lineH ? Math.ceil(spill) : 0;
+    }
+
+    /** Where the block ends in the document: for a theorem, after its `\end`. */
+    private after(): number | null {
+      const pos = this.getPos();
+      if (pos === undefined || this.view.isDestroyed) return null;
+      const { doc } = this.view.state;
+      readDoc(doc);
+      const t = theoremOf(this.node);
+      return t && t.last < doc.childCount
+        ? startOf(doc, t.last) + doc.child(t.last).nodeSize
+        : pos + this.node.nodeSize;
+    }
+
+    /** The command that puts `latex` in place of the block (or its whole theorem), or null. */
+    private commandFor(latex: string): Command | null {
+      const pos = this.getPos();
+      if (pos === undefined || this.view.isDestroyed) return null;
+      readDoc(this.view.state.doc);
+      const theorem = theoremOf(this.node);
+      return theorem
+        ? env.bridge.spanCommand(theorem.first, theorem.last, latex)
+        : env.bridge.atomCommand(this.view.state, pos, latex);
+    }
+
+    /**
+     * Open its source under the picture, with the caret at one end: the start, from Enter or a
+     * click (G1-F16). The bar says whose LaTeX it is, by its printed name, its environment and its
+     * label; the field is brought fully into view.
+     */
     openAt(at: 'start' | 'end') {
       if (this.open || this.dead) return;
       const pos = this.getPos();
@@ -595,11 +786,15 @@ export function createHard(env: HardEnv): Hards {
       readDoc(this.view.state.doc);
       const base: string = theoremOf(this.node)?.text ?? this.node.attrs.src;
       const can = env.editable() && !!env.run;
+      const named = refName(this.printed());
+      const label = labelOf(base);
       const mini = miniEditor({
-        label: `LaTeX of ${envOf(base) || 'block'}`,
+        label: `LaTeX of ${named}`,
         value: base,
         multiline: true,
         readOnly: !can,
+        // The arrows move in the LaTeX and never leave it: Escape does (G1-F16).
+        arrowsLeave: false,
         onInput: () => this.typed(),
         onExit: (how) => void this.leave(how),
       });
@@ -607,7 +802,16 @@ export function createHard(env: HardEnv): Hards {
       note.className = 'pg-hard-note';
       note.setAttribute('role', 'status');
       note.hidden = true;
-      this.open = { mini, base, note, problem: null, changed: false, busy: false, refused: false };
+      this.open = {
+        mini,
+        base,
+        note,
+        problem: null,
+        changed: false,
+        busy: false,
+        refused: false,
+        rows: 1,
+      };
       open = byDom.get(this.dom) ?? null;
       this.dom.classList.add('pg-hard-open');
       this.dom.append(mini.dom, note);
@@ -620,16 +824,39 @@ export function createHard(env: HardEnv): Hards {
         this.view.dispatch(
           this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)),
         );
-      env.say?.(`Editing LaTeX of ${envOf(base) || 'block'}.`);
+      env.say?.(
+        `Editing LaTeX of ${named} (${envOf(base) || 'block'}${label ? `, label ${label}` : ''}).`,
+      );
       this.size();
       mini.focus(at);
+      // In the page now: its long lines wrapped, as many rows as they take.
+      if (this.fit()) this.size();
+      this.reveal();
     }
 
+    /** Bring the open field fully into view, and its picture with it where both fit. */
+    private reveal() {
+      const o = this.open;
+      if (!o || !this.dom.isConnected) return;
+      this.dom.scrollIntoView({ block: 'nearest' });
+      o.mini.dom.scrollIntoView({ block: 'nearest' });
+    }
+
+    /** The field as tall as its text, long lines wrapped; whether the rows it takes changed. */
     private fit() {
       const o = this.open!;
-      o.mini.dom.style.height = `${draftRows(this) * env.lineH}px`;
+      const field = o.mini.dom;
+      let rows = o.mini.value().split('\n').length;
+      if (field.isConnected) {
+        field.style.height = '0px';
+        rows = Math.max(rows, Math.round(field.scrollHeight / env.lineH));
+      }
+      field.style.height = `${rows * env.lineH}px`;
       o.note.textContent = o.problem ?? '';
       o.note.hidden = !o.problem;
+      const changed = rows !== o.rows;
+      o.rows = rows;
+      return changed;
     }
 
     private note(text: string) {
@@ -648,6 +875,39 @@ export function createHard(env: HardEnv): Hards {
       o.refused = false;
       this.fit();
       this.size();
+      // While the field holds an edit, it is not in the paper, and the status says so (G1-F16).
+      if (o.mini.value() === o.base) env.held?.release(this);
+      else if (!env.held?.holds(this)) this.hold(o, false, true);
+    }
+
+    /** Hold the field's edit (held.ts) until it is in the paper or dropped. */
+    private hold(o: OpenState, conflict: boolean, shown: boolean) {
+      if (!env.held || !env.editable()) return;
+      const draft = o.mini.value();
+      const c = shown ? this.commandFor(draft) : null;
+      env.held.hold(
+        this,
+        {
+          what: whatOf(envOfNode(this.node)),
+          draft,
+          conflict,
+          from: c?.from ?? null,
+          to: c?.to ?? null,
+        },
+        shown ? { mine: () => this.useMine(), theirs: () => this.close('blur') } : null,
+      );
+    }
+
+    /** Use mine: what was typed goes in over what is there now. */
+    private useMine() {
+      const o = this.open;
+      if (!o || o.busy) return;
+      readDoc(this.view.state.doc);
+      o.base = theoremOf(this.node)?.text ?? this.node.attrs.src;
+      o.changed = false;
+      o.problem = null;
+      o.refused = false;
+      void this.leave('blur');
     }
 
     /** Leave: put what was typed in place of the block (if it changed), then draw it again. */
@@ -657,23 +917,39 @@ export function createHard(env: HardEnv): Hards {
       const next = o.mini.value();
       // A second Escape after a refusal drops what was typed.
       const dropping = how === 'escape' && o.refused;
-      if (next !== o.base && !dropping) {
-        o.busy = true;
-        const problem = await this.commit(o, next);
-        o.busy = false;
+      if (next === o.base || dropping) return this.close(how);
+      const printed = this.printed();
+      o.busy = true;
+      // Where the keyboard goes back to, followed through the edit (`applied`).
+      const end = this.after();
+      returning = end === null ? null : { pos: end };
+      const problem = await this.commit(o, next);
+      o.busy = false;
+      const back = returning;
+      returning = null;
+      if (problem) {
         if (this.dead) return;
-        if (problem) {
-          o.problem = problem;
-          o.refused = true;
-          o.mini.stay();
-          this.fit();
-          this.size();
-          if (how !== 'blur') o.mini.focus('end');
-          return;
-        }
-        env.feed?.poke();
+        o.problem = problem;
+        o.refused = true;
+        this.hold(o, problem === CHANGED, true);
+        o.mini.stay();
+        this.fit();
+        this.size();
+        if (how !== 'blur') o.mini.focus('end');
+        return;
+      }
+      env.feed?.poke();
+      if (this.dead) {
+        // The edit made the block again as something else (its LaTeX is no longer a picture's):
+        // its view went with the field that had the keyboard. The keyboard goes back to the text
+        // after it all the same, never to the page (G1-F16).
+        env.held?.release(this);
+        if (how !== 'blur' && back && !this.view.isDestroyed) toText(this.view, back.pos, 1);
+        env.say?.(`${printed} saved. It is shown as its LaTeX until the next build.`);
+        return;
       }
       this.close(how);
+      env.say?.(`${printed} saved. Its picture is redrawn after the next build.`);
     }
 
     /** The new LaTeX as a command; null when it was made, else what is wrong, in words. */
@@ -686,20 +962,23 @@ export function createHard(env: HardEnv): Hards {
       // The text under it changed since it was opened: the command would name the new text as its
       // own and overwrite it. Not that.
       if ((theorem?.text ?? this.node.attrs.src) !== o.base) return CHANGED;
-      const text = next.trim();
+      // TeX reads nothing in the comments it ends in (G1-F16): `\end{proof} % edited` stands.
+      const text = withoutTrailingComments(next).trim();
       const name = o.base.trimStart().startsWith('\\begin') ? envOf(o.base) : '';
       // One block it stays: closed, and in the environment it was. (A formula's command is
       // `contained`, checked against how the text around it is read; that check reads inline
       // atoms and displays. This command names the block's own bytes and nothing else, and the
       // server refuses it if they are not what was seen.)
       if (!text || !pasteable(text))
-        return 'This cannot stand alone: a brace or an environment that does not close. Fix it here, or edit it in the source.';
+        return 'This cannot stand alone: a brace or an environment that does not close. Fix it here, press Escape again to drop it, or edit it in the source.';
       if (name && !(envOf(text) === name && text.endsWith(`\\end{${name}}`)))
         return `Keep the block's own \\begin{${name}} and \\end{${name}}. Edit around it in the source.`;
-      const c = theorem
-        ? env.bridge.spanCommand(theorem.first, theorem.last, next)
-        : env.bridge.atomCommand(this.view.state, pos, next);
+      const c = this.commandFor(next);
       if (!c) return 'That block cannot be edited here. Edit it in the source.';
+      // A comment it ends in runs to the end of the line: the text after the block must start on
+      // a line of its own, or the comment would take it too.
+      if (withoutTrailingComments(next) !== next.trimEnd() && !lineEndsAt(c))
+        return 'A comment at its end would hide the text after it on the same line. Edit it in the source.';
       const made: Command = { ...c, key: crypto.randomUUID() };
       try {
         const result = await env.run(made);
@@ -712,6 +991,7 @@ export function createHard(env: HardEnv): Hards {
     private close(how: MiniExit) {
       const o = this.open;
       if (!o) return;
+      env.held?.release(this);
       o.mini.destroy();
       o.note.remove();
       this.open = null;
@@ -721,18 +1001,228 @@ export function createHard(env: HardEnv): Hards {
       this.size();
       const pos = this.getPos();
       if (pos === undefined || this.view.isDestroyed) return;
-      const { doc } = this.view.state;
       if (how === 'blur') return;
-      // The caret goes beside the block, on the side it left by, and the keyboard back to the text.
-      const side = how === 'before' ? pos : pos + this.node.nodeSize;
-      const sel = Selection.near(
-        doc.resolve(Math.min(side, doc.content.size)),
-        how === 'before' ? -1 : 1,
-      );
-      this.view.focus();
-      this.view.dispatch(this.view.state.tr.setSelection(sel).scrollIntoView());
+      // The keyboard goes back to the text beside the block, on the side it left by: after it
+      // (after the whole theorem) for Escape and Tab, before it for Shift+Tab.
+      if (how === 'before') toText(this.view, pos, -1);
+      else toText(this.view, this.after() ?? pos + this.node.nodeSize, 1);
     }
   }
+
+  /** Whether the text after what a command replaces starts a new line (or there is none). */
+  const lineEndsAt = (c: Command) => {
+    const ytext = env.bridge.ytext;
+    const to = ytext.doc && Y.createAbsolutePositionFromRelativePosition(c.to, ytext.doc)?.index;
+    if (to === undefined || to === null) return false;
+    const after = ytext.toString().charAt(to);
+    return after === '' || after === '\n' || after === '\r';
+  };
+
+  /**
+   * A picture never covers a line of text (G1-F16). The layout keeps text and pictures apart
+   * (packages/layout/src/settled.ts) by the heights it gives the blocks; where a paragraph is drawn
+   * taller than the room the layout gave it, its last lines run on into the picture after it.
+   * Measured on the screen after the page is drawn: that picture is set lower by as much as the
+   * text runs into it (`clears`), the layout is made again around it, and the status says it is
+   * not where the PDF has it.
+   */
+  const guard = () => {
+    let moved = false;
+    for (const v of live) {
+      const want = v.spill();
+      if (Math.abs(want - clearOf(v.node)) < 1) continue;
+      if (want > 0) clears.set(v.node, want);
+      else clears.delete(v.node);
+      v.draw();
+      moved = true;
+    }
+    if (moved) env.resize();
+  };
+
+  /** The picture drawn under a point of the window (by the box it is drawn in), or null. */
+  const pictureAt = (x: number, y: number) => {
+    for (const v of live) {
+      if (v.dead || v.dom.closest('.pg-covered')) continue;
+      const r = v.drawn();
+      if (r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return v;
+    }
+    return null;
+  };
+
+  /** The picture selected, or null. */
+  const selectedView = (view: EditorView) => {
+    const sel = view.state.selection;
+    if (!(sel instanceof NodeSelection) || sel.node.type.name !== 'raw_block') return null;
+    const hv = byDom.get(view.nodeDOM(sel.from) as Node);
+    return hv && !hv.dead ? hv : null;
+  };
+
+  /** Whether the arrows pass over a top-level block: it prints nothing, or a picture covers it. */
+  const passed = (node: PMNode) => !!unprintedOf(node) || (covers.has(node) && covered(node));
+
+  /** The first top-level block from index `i` on, that way, that the arrows stop at; or -1. */
+  const nextBlock = (doc: PMNode, i: number, dir: 1 | -1) => {
+    for (let j = i; j >= 0 && j < doc.childCount; j += dir) if (!passed(doc.child(j))) return j;
+    return -1;
+  };
+
+  /**
+   * Arrive at top-level block `j`, coming that way: a picture (or any atom) is selected whole,
+   * and text gets the caret at its near end.
+   */
+  const arriveAt = (view: EditorView, j: number, dir: 1 | -1) => {
+    const { doc } = view.state;
+    const node = doc.child(j);
+    const start = startOf(doc, j);
+    const sel =
+      node.isAtom && NodeSelection.isSelectable(node)
+        ? NodeSelection.create(doc, start)
+        : Selection.findFrom(doc.resolve(dir > 0 ? start : start + node.nodeSize), dir, true);
+    if (!sel) return false;
+    view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
+    return true;
+  };
+
+  /**
+   * Whether the caret is at the edge of its top-level block that `key` leaves by: its last (or
+   * first) place for Right (Left), its last (or first) line for Down (Up), as the layout has its
+   * lines; as the browser has them in the reading layout, where the galley is shown as laid out
+   * by the browser.
+   */
+  const atEdge = (view: EditorView, sel: TextSelection, key: string) => {
+    const { doc } = view.state;
+    const $h = sel.$head;
+    if ($h.depth < 1) return false;
+    const [first, end] = [$h.before(1), $h.after(1)];
+    if (key === 'ArrowRight') {
+      if ($h.parentOffset < $h.parent.content.size) return false;
+      const n = Selection.findFrom(doc.resolve(Math.min($h.after(), doc.content.size)), 1, true);
+      return !n || n.from >= end;
+    }
+    if (key === 'ArrowLeft') {
+      if ($h.parentOffset > 0) return false;
+      const n = Selection.findFrom(doc.resolve($h.before()), -1, true);
+      return !n || n.from <= first;
+    }
+    const down = key === 'ArrowDown';
+    const lastText = (dir: 1 | -1) => {
+      const n = Selection.findFrom(doc.resolve(dir > 0 ? $h.after() : $h.before()), dir, true);
+      return !n || (dir > 0 ? n.from >= end : n.from <= first);
+    };
+    if (env.root.hasAttribute('data-reading') || !env.rowAt || !env.rowsOf)
+      return view.endOfTextblock(down ? 'down' : 'up') && lastText(down ? 1 : -1);
+    const r = env.rowAt(sel.head);
+    return down ? r.row >= env.rowsOf(r.b) - 1 : r.row === 0;
+  };
+
+  /**
+   * Have the editor read the screen now: the browser moves the caret for an arrow key itself and
+   * says so in a task of its own (view.ts `readScreen`, the editor's own DOM observer).
+   */
+  const readScreen = (view: EditorView) => {
+    const observer = (view as unknown as { domObserver: { forceFlush(): void; flush(): void } })
+      .domObserver;
+    observer.forceFlush();
+    observer.flush();
+  };
+
+  /**
+   * The keys of pictures (G1-F16), before the layout's (keys.ts) and the editor's: each picture is
+   * one stop of the arrows, in reading order, and what it covers and what prints nothing are
+   * passed over. On a picture: Enter opens its LaTeX at its start; an arrow goes on to the next
+   * stop that way (the end of the paper is said); a key that would type is not typed over it, and
+   * the page says how to edit it. From the text, an arrow at the edge of its block goes onto the
+   * picture next to it.
+   */
+  const keyDown = (view: EditorView, event: KeyboardEvent) => {
+    if (event.defaultPrevented || view.composing || event.isComposing) return false;
+    const plain = !event.altKey && !event.ctrlKey && !event.metaKey;
+    const dir: 0 | 1 | -1 =
+      event.key === 'ArrowDown' || event.key === 'ArrowRight'
+        ? 1
+        : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+          ? -1
+          : 0;
+    const hv = selectedView(view);
+    if (hv) {
+      if (hv.open || !plain) return false;
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        hv.openAt('start');
+        return true;
+      }
+      if (dir && !event.shiftKey) {
+        event.preventDefault();
+        const { doc } = view.state;
+        const i = doc.resolve(view.state.selection.from).index(0);
+        const j = nextBlock(doc, dir > 0 ? (theoremOf(doc.child(i))?.last ?? i) + 1 : i - 1, dir);
+        if (j < 0) env.say?.(dir > 0 ? 'End of paper' : 'Start of paper');
+        else arriveAt(view, j, dir);
+        return true;
+      }
+      if ([...event.key].length === 1) {
+        event.preventDefault();
+        env.say?.(`Press Enter to edit ${refName(hv.printed())}.`);
+        return true;
+      }
+      return false;
+    }
+    if (!dir || !plain || event.shiftKey) return false;
+    readScreen(view);
+    const sel = view.state.selection;
+    if (!(sel instanceof TextSelection) || !sel.empty || !atEdge(view, sel, event.key))
+      return false;
+    const { doc } = view.state;
+    const j = nextBlock(doc, sel.$head.index(0) + dir, dir);
+    if (j < 0 || !byDom.has(view.nodeDOM(startOf(doc, j)) as Node)) return false;
+    event.preventDefault();
+    return arriveAt(view, j, dir);
+  };
+
+  /**
+   * A press on a picture (G1-F16), found by the box it is drawn in, never by the place the PDF or
+   * the source would give: the first selects it, a second opens its LaTeX at the start. Nothing
+   * under it, or beside it, is given the caret: the press is taken (and the layout's own press,
+   * view.ts, leaves it be). It is carried out when the button comes up on the same picture, as the
+   * editor does its own clicks on a block: carried out on the press, from one picture selected to
+   * another, Chrome then put the caret at the start of the text, and the editor read it so.
+   */
+  const pressDown = (view: EditorView, event: MouseEvent) => {
+    pending = null;
+    if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
+      return false;
+    const t = event.target;
+    if (t instanceof Element && t.closest('.pw-mini, .pg-hard-note, a')) return false;
+    const hv = pictureAt(event.clientX, event.clientY);
+    if (!hv || hv.pos() === undefined) return false;
+    event.preventDefault();
+    if (!hv.open) pending = { hv, twice: event.detail > 1 };
+    return true;
+  };
+  /** A press taken on a picture, carried out when the button comes up (`pressUp`). */
+  let pending: { hv: HardView; twice: boolean } | null = null;
+  const pressUp = (view: EditorView, event: MouseEvent) => {
+    const p = pending;
+    pending = null;
+    if (!p || event.button !== 0 || pictureAt(event.clientX, event.clientY) !== p.hv) return false;
+    const { hv } = p;
+    const pos = hv.pos();
+    if (pos === undefined || hv.open || hv.dead) return false;
+    event.preventDefault();
+    const sel = view.state.selection;
+    // A second press on what a press selected opens it (not one the keyboard is on: a click on
+    // the picture Escape left the keyboard on selects it, as any first click does).
+    if (sel instanceof NodeSelection && sel.from === pos && (pressedOn === sel || p.twice)) {
+      hv.openAt('start');
+      return true;
+    }
+    if (!view.hasFocus()) view.focus();
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+    pressedOn = view.state.selection;
+    return true;
+  };
+  /** The selection a press on a picture made, while it stands. */
+  let pressedOn: Selection | null = null;
 
   // ---- the build changed: every block is drawn again, and the layout with it -----------------
   let last: string | null = null;
@@ -789,7 +1279,10 @@ export function createHard(env: HardEnv): Hards {
       if (!trs.some((tr) => tr.selectionSet || tr.docChanged)) return null;
       const sel = state.selection;
       const { doc } = state;
-      const i = doc.resolve(sel.head).index(0);
+      // A selected block is where it starts: its `head` is past its end, in the block after it
+      // (for a theorem's `\begin`, its covered body), and a picture clicked was taken for the
+      // caret in what it covers, and the selection moved on past it (G1-F16).
+      const i = doc.resolve(sel instanceof NodeSelection ? sel.from : sel.head).index(0);
       if (i >= doc.childCount) return null;
       readDoc(doc);
       const by = covers.get(doc.child(i));
@@ -798,35 +1291,37 @@ export function createHard(env: HardEnv): Hards {
       if (!t) return null;
       const from = startOf(doc, t.first);
       const to = startOf(doc, t.last) + doc.child(t.last).nodeSize;
-      const was = trs.reduce((at, tr) => tr.mapping.map(at, -1), old.selection.head);
+      const had = old.selection;
+      const was = trs.reduce(
+        (at, tr) => tr.mapping.map(at, -1),
+        had instanceof NodeSelection ? had.from : had.head,
+      );
       const onward = was <= from;
       const past = onward && to < doc.content.size ? Selection.findFrom(doc.resolve(to), 1) : null;
       return state.tr.setSelection(past ?? NodeSelection.create(doc, from));
     },
     props: {
       decorations: (state) => coveredDecos(state.doc),
-      handleKeyDown(view, event) {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || view.composing)
-          return false;
-        if (event.key !== 'Enter') return false;
-        const sel = view.state.selection;
-        if (!(sel instanceof NodeSelection) || sel.node.type.name !== 'raw_block') return false;
-        const hv = byDom.get(view.nodeDOM(sel.from) as Node);
-        if (!hv) return false;
-        event.preventDefault();
-        hv.openAt('end');
-        return true;
+      // Before the editor's handlers, and the layout's keys (keys.ts): a picture is one block.
+      handleDOMEvents: {
+        keydown: keyDown,
+        mousedown: pressDown,
+        mouseup: pressUp,
       },
-      handleClickOn(view, _pos, node, nodePos, event) {
-        if (node.type.name !== 'raw_block' || event.button !== 0) return false;
-        const hv = byDom.get(view.nodeDOM(nodePos) as Node);
-        if (!hv || hv.open) return false;
-        const sel = view.state.selection;
-        // The first click selects it (the editor does that); a second opens it.
-        if (!(sel instanceof NodeSelection) || sel.from !== nodePos) return false;
-        hv.openAt('end');
-        return true;
-      },
+    },
+    // After the page is drawn: no picture over a line of text (`guard`), measured once a frame.
+    view: () => {
+      let frame = 0;
+      return {
+        update() {
+          if (!frame)
+            frame = requestAnimationFrame(() => {
+              frame = 0;
+              guard();
+            });
+        },
+        destroy: () => cancelAnimationFrame(frame),
+      };
     },
   });
 
@@ -843,6 +1338,7 @@ export function createHard(env: HardEnv): Hards {
     footRoom: () => room,
     applied(tr) {
       if (!tr.docChanged) return;
+      if (returning) returning = { pos: tr.mapping.map(returning.pos, 1) };
       // The bridge has heard of the edit now: a theorem's LaTeX is read again from it, and if that
       // is not what the layout was made with, it is made again.
       const was = new Map([...theorems.values()].map((t) => [t.first, t.hash]));
@@ -863,6 +1359,8 @@ export function createHard(env: HardEnv): Hards {
       const state = stateOf(node);
       if (state === 'source') return `${article(what)} is not drawn in Pages yet`;
       if (state !== 'fresh') return `${article(what)} is drawn from an older build`;
+      // Set lower than the build put it, so as not to cover a line of text (G1-F16).
+      if (clearOf(node) > 0) return `${article(what)} is not where the PDF has it`;
       return null;
     },
     // With no hard block on the page there is no picture to wait for.
