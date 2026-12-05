@@ -28,8 +28,14 @@ import type { Frame } from './sheets';
 export const NEAR_PAGES = 2;
 /** How long one step between keys may take, about: half a frame. */
 export const BUDGET_MS = 8;
-/** How long after a key the first step waits: keys typed faster than this all come first. */
-const STEP_DELAY = 30;
+/**
+ * How long after a key the first step waits: keys typed faster than this all come first, and the
+ * pages out of sight are brought up to date in the pause after them (or at once when scrolled
+ * to). It was 30 ms, less than the time between two keys of anyone's typing: on a long paper the
+ * steps of one key that added a line ran between the next keys, about 15 ms of each (G1-F23).
+ * The other pages are still right well inside the half second DESIGN 5 gives them.
+ */
+const STEP_DELAY = 150;
 
 /** The first slice past the screen and `pages` after it, for a view whose root is `root`. */
 export function nearOf(root: HTMLElement, f: Frame, pages = NEAR_PAGES): number {

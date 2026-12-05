@@ -859,6 +859,8 @@ export default function FileEditor(props: {
   const named = useRef(new Compartment());
   /** Take away, or put back, what the source editor only draws: hidden, it draws nothing. */
   const parkSource = useRef<(hide: boolean) => void>(() => {});
+  /** The source editor, hidden behind Pages, stops being measurable (see where it is made). */
+  const endPeek = useRef<() => void>(() => {});
   // Before anything after a switch scrolls or measures the source editor (`show`).
   useLayoutEffect(() => parkSource.current(mode !== 'source'), [mode]);
   useEffect(
@@ -983,6 +985,8 @@ export default function FileEditor(props: {
         // The file is here: it can be typed in. (Not again on a later reconnect: by then
         // something else may be holding the editor shut.)
         if (!arrived) setLocked(false);
+        // The source editor has the text and has drawn what a screen holds: hidden outright now.
+        if (!arrived) setTimeout(() => endPeek.current(), 0);
         // Back from being away: files may have been added, removed or renamed meanwhile.
         else void refreshFiles(projectId, user);
         arrived = true;
@@ -1309,7 +1313,36 @@ export default function FileEditor(props: {
       ...(props.pages ? [latexHighlight] : []),
     ];
     let parked = modeNow.current !== 'source';
+    // Behind Pages, the editor is given a box it can measure until the file's text is in (out of
+    // sight and out of reach all the same). Hidden outright from the start, it cannot tell what
+    // is in view: when the text arrives it takes the whole file as in view, draws every line of
+    // it, and from then on walked every one of them at every key typed in the page (some 280,000
+    // calls a key on a 6,500-line paper). Able to measure as the text arrives, it draws a
+    // screenful, and keeps to that once it is hidden.
+    const sourceBox = host.current!;
+    const PEEK: [string, string][] = [
+      ['display', 'block'],
+      ['visibility', 'hidden'],
+      ['position', 'fixed'],
+      ['left', '0'],
+      ['top', '0'],
+      ['width', '640px'],
+      ['height', '480px'],
+      ['overflow', 'hidden'],
+      ['pointer-events', 'none'],
+      ['contain', 'strict'],
+      ['z-index', '-1'],
+    ];
+    let peeking = !!props.pages && parked;
+    if (peeking)
+      for (const [name, value] of PEEK) sourceBox.style.setProperty(name, value, 'important');
+    endPeek.current = () => {
+      if (!peeking) return;
+      peeking = false;
+      for (const [name] of PEEK) sourceBox.style.removeProperty(name);
+    };
     parkSource.current = (hide) => {
+      if (!hide) endPeek.current();
       if (hide === parked) return;
       parked = hide;
       view.dispatch({ effects: shown.reconfigure(hide ? [] : drawn) });
@@ -2206,6 +2239,8 @@ export default function FileEditor(props: {
       saving.destroy();
       visual?.destroy();
       parkSource.current = () => {};
+      endPeek.current();
+      endPeek.current = () => {};
       resized.disconnect();
       view.destroy();
       undo.destroy();

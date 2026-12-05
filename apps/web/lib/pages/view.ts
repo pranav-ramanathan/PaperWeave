@@ -156,6 +156,10 @@ type Layout = {
   made: Map<PMNode, { from: string; lines: Line[][]; far?: boolean }>;
   /** The first block whose decorations are behind the layout, or -1. */
   stale: number;
+  /** Every block whose decorations are behind the layout, in order (`stale` is the first). */
+  behind: number[];
+  /** The document this is the layout of. */
+  doc: PMNode;
   /** The first block laid out on estimated lines (far.ts), or -1. */
   rough: number;
 };
@@ -515,8 +519,18 @@ function lay(
   composing: Mapping | null,
   typing: Typing | null = null,
   budget = 0,
+  /** A step between keys (far.ts): nothing changed but how far the decorations are to reach. */
+  step = false,
 ): Layout {
   const { f } = ctx;
+  // A step over a layout that is whole (no block on estimated lines): the document, the faces
+  // and what the features say are as they were when it was made (each of those lays the paper
+  // out itself when it changes), so its lines and places stand, and only the blocks whose
+  // decorations are behind are looked at. Before, every step measured and placed every block of
+  // the paper again, to redraw the few on the pages it had come to: after a key that added a
+  // line that was dozens of walks over a 180-page paper.
+  if (step && before && before.doc === doc && before.rough < 0)
+    return drawn(doc, before, before.blocks, before.placement, mapped, ctx, upTo, before.behind);
   for (const begin of ctx.parts.begin) begin(doc);
   // While composing, a text block keeps its line ends, moved with the text (spike finding 8).
   let hold: Hold | null = null;
@@ -713,29 +727,53 @@ function lay(
     placement = place(units, rules, f, placement, room);
   }
 
-  const made: Layout['made'] = new Map();
+  return drawn(doc, before, blocks, placement, mapped, ctx, upTo, null);
+}
+
+/**
+ * The layout with its decorations brought up to date before slice `upTo` (see `lay`). `only`:
+ * the blocks to look at, where the lines and places are the layout before's own (a step): those
+ * whose decorations were behind; every other block's stay as they are.
+ */
+function drawn(
+  doc: PMNode,
+  before: Layout | null,
+  blocks: Laid[],
+  placement: Placement,
+  mapped: DecorationSet,
+  ctx: Ctx,
+  upTo: number,
+  only: readonly number[] | null,
+): Layout {
+  const { f } = ctx;
+  const made: Layout['made'] = only && before ? new Map(before.made) : new Map();
   const drop: Decoration[] = [];
   const add: Decoration[] = [];
-  let stale = -1;
+  const behind: number[] = [];
   let rough = -1;
-  blocks.forEach((laid, b) => {
+  const draw = (laid: Laid, b: number) => {
     const p = placement.blocks[b];
     if (rough < 0 && roughOf(laid)) rough = b;
     const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}`;
     const lines = laid.parts.map((part) => part.lines);
-    const was = made.has(laid.node) ? undefined : before?.made.get(laid.node);
+    // A node that stands twice in the document is drawn once for each place.
+    const was = only
+      ? before?.made.get(laid.node)
+      : made.has(laid.node)
+        ? undefined
+        : before?.made.get(laid.node);
     const same =
       was && was.lines.length === lines.length && was.lines.every((l, i) => l === lines[i]);
     const far = p.slice >= upTo;
     if (was && same) {
       if (was.from === from) return void made.set(laid.node, was);
       if (far) {
-        if (stale < 0) stale = b;
+        behind.push(b);
         return void made.set(laid.node, was);
       }
     } else if (far && was?.far) {
       // Already drawn in the cheap form, which does not show the lines: it stays as it is.
-      if (stale < 0) stale = b;
+      behind.push(b);
       return void made.set(laid.node, was);
     }
     const end = laid.start + laid.node.nodeSize;
@@ -743,7 +781,7 @@ function lay(
       if (d.from >= laid.start && d.to <= end) drop.push(d);
     if (far) {
       // Far from the screen, and new or changed: the cheap form, brought up to date later.
-      if (stale < 0) stale = b;
+      behind.push(b);
       made.set(laid.node, { from: '', lines, far: true });
       add.push(decorateFar(laid, p));
       return;
@@ -752,10 +790,13 @@ function lay(
     const pinned = laid.parts.some((part) => ctx.pins.has(part.node));
     const moved = laid.parts.some((part) => ctx.moved.has(part.node));
     add.push(...decorate(laid, p, f, pinned, moved));
-  });
+  };
+  if (only) for (const b of only) draw(blocks[b], b);
+  else blocks.forEach(draw);
   ctx.moved.clear();
   const decos = drop.length || add.length ? mapped.remove(drop).add(doc, add) : mapped;
-  return { blocks, placement, decos, made, stale, rough };
+  const stale = behind.length ? behind[0] : -1;
+  return { blocks, placement, decos, made, stale, rough, behind, doc };
 }
 
 /**
@@ -1277,7 +1318,17 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         } else if (told && 'settle' in told)
           next = lay(state.doc, before, before.decos, ctx, near(), null);
         else if (told)
-          next = lay(state.doc, before, before.decos, ctx, told.flush, null, null, told.budget);
+          next = lay(
+            state.doc,
+            before,
+            before.decos,
+            ctx,
+            told.flush,
+            null,
+            null,
+            told.budget,
+            true,
+          );
         // The caret has left the block it was typing in: that block is broken whole again.
         if (ctx.frozen && ctx.frozen !== state.selection.$head.parent) {
           ctx.texts.delete(ctx.frozen);
