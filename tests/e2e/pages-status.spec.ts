@@ -221,7 +221,11 @@ test('(b) a title made longer in Source, built and settled: the page follows the
   expect(parts.join('\n')).not.toMatch(/is not where the PDF has it/);
   expect(parts).toEqual([]);
   expect(status).toBe(MATCHES);
-  await expect(page.locator(GALLEY)).toContainText('with Three Writers');
+  // And it is the new PDF the page is drawn from: the title's picture is the longer title.
+  await expect(page.locator(`${GALLEY} [data-crop="maketitle"] canvas`)).toHaveAttribute(
+    'aria-label',
+    /with Three Writers/,
+  );
 });
 
 test('(c) a clean article-basic, settled, says "Matches the PDF"', async ({ browser }) => {
