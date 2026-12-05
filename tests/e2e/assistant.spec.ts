@@ -196,6 +196,34 @@ test('the menu over a selection comments, suggests, and asks the AI about it', a
   // Escape puts it away.
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);
+  // Until the words are selected again, the same words too: here selected with keys, put away,
+  // and double-clicked. This double-click's two clicks come within a frame (a person's can, on a
+  // busy page), so the editor never saw the caret the first one puts down: as far as it saw, the
+  // selection did not change, and the menu stayed away (CI, run 47535084261). The keys keep this
+  // double-click from being the third click of the one before, which ProseMirror counts within
+  // 500 ms and 10 px and makes a paragraph of: the menu then came back for the paragraph.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 'milliseconds'.length; i++) await page.keyboard.press('Shift+ArrowRight');
+  await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('milliseconds');
+  await expect(menu(page)).toBeVisible();
+  // Escape is for the words selected when it is pressed. The menu is told where the selection is
+  // once a frame, and here it can still be the one for "millisecond", a key behind: put away for
+  // that, it came back a frame later for "milliseconds" and stayed (#462's repeat job, run
+  // 47545135983, 3 runs in 5).
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+  // And it stays away while they stay selected: the text without the keyboard and with it again
+  // has the selection it had. Two frames, for the menu to have been told.
+  await page.locator(VISUAL).blur();
+  await page.locator(VISUAL).focus();
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('milliseconds');
+  await expect(menu(page)).toHaveCount(0);
+  await selectWord(page, VISUAL, 'milliseconds');
+  await expect(menu(page)).toBeVisible();
 
   // Comment: the Review drawer opens on Comments with the new comment's form, about the words.
   await selectWord(page, VISUAL, 'forty');
