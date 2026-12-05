@@ -441,13 +441,22 @@ for (const breaker of ['tex', 'first-fit'] as const)
       drawn: b.rows.length,
       pdf: pdfCount(pdf, b.rows),
     }));
+    // TeX broke CELL-FORMER over Results' first two lines; the page never breaks a command, so
+    // that one paragraph's lines are the page's own (the line map cannot prove an end inside a
+    // command). TeX's breaker finds three lines for it; first fit, which never shrinks a space,
+    // four. The others are on TeX's lines.
+    const most = (c: (typeof counts)[number]) =>
+      c.pdf! + (breaker === 'first-fit' && c.words.startsWith('Table') ? 1 : 0);
     for (const c of counts) {
       expect(c.pdf, `“${c.words}” is found in the PDF`).not.toBeNull();
-      expect(c.drawn, JSON.stringify(counts)).toBeLessThanOrEqual(c.pdf!);
+      expect(c.drawn, JSON.stringify(counts)).toBeLessThanOrEqual(most(c));
     }
-    // Results has the PDF's three lines, as the layout has them (pi-reviewer N1: four were drawn
-    // where the layout had three, and a click on the fourth went to the table below).
-    expect(counts[2]).toMatchObject({ drawn: 3, pdf: 3 });
+    expect(counts[2].pdf).toBe(3);
+    if (breaker === 'tex') expect(counts[2].drawn).toBe(3);
+    // Whatever the breaker, every line drawn is a line the layout has: none is hidden below its
+    // box (pi-reviewer N1: four were drawn where the layout had three, and a click on the fourth
+    // went to the table below it).
+    expect(hidden(await drawn(page))).toEqual([]);
     // Each `\model{}` is one box, on one line, as wide as the PDF set CELLFORMER (11 pt small
     // capitals: 6.2 em, 67.9 pt).
     const boxes = await page.locator(`${GALLEY} .pw-c[title="\\\\model{}"]`).evaluateAll((all) =>
@@ -461,7 +470,6 @@ for (const breaker of ['tex', 'first-fit'] as const)
       expect(b.rects).toBe(1);
       expect(b.em).toBeCloseTo(6.2, 1);
     }
-    expect(hidden(await drawn(page))).toEqual([]);
     expect(await wrong(page)).toEqual([]);
 
     // A click after “which is higher than every” puts what is typed right after “every”.
