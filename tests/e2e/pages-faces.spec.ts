@@ -419,46 +419,59 @@ function pdfCount(pdf: string[], rows: Drawn['rows']) {
   return first < 0 || last < 0 ? null : last - first + 1;
 }
 
-test('a paragraph with a \\textsc macro has no more lines than the PDF: the macro is one box as wide as the PDF’s', async ({
-  browser,
-}) => {
-  test.setTimeout(300_000);
-  const { page, build } = await open(browser, 'cellformer');
-  const pdf = await pdfLines(page, build);
-  const blocks = (await drawn(page)).filter(
-    (b) => b.words.includes('CellFormer') || b.rows.some((r) => r.text.includes('CellForme')),
-  );
-  // The abstract, the list and Results.
-  expect(blocks.map((b) => b.words.slice(0, 12).replace(/\s/g, ' '))).toEqual([
-    'Predicting h',
-    'a model, Cel',
-    'Table 1 repo',
-  ]);
-  const counts = blocks.map((b) => ({
-    words: b.words,
-    drawn: b.rows.length,
-    pdf: pdfCount(pdf, b.rows),
-  }));
-  for (const c of counts) {
-    expect(c.pdf, `“${c.words}” is found in the PDF`).not.toBeNull();
-    expect(
-      c.drawn,
-      `“${c.words}”: ${JSON.stringify(counts)} ${await page.locator(GALLEY).evaluate((g) => [...g.querySelectorAll(':scope > p')].find((p) => p.textContent!.startsWith('Table'))?.outerHTML)}`,
-    ).toBeLessThanOrEqual(c.pdf!);
-  }
-  // Each `\model{}` is one box, on one line, the width the PDF set CELLFORMER at (11 pt small
-  // capitals: 63.3 pt, 84.4 px at the page's scale, in the abstract's 10 pt 57.9 pt).
-  const boxes = await page.locator(`${GALLEY} .pw-c[title="\\\\model{}"]`).evaluateAll((all) =>
-    all.map((e) => ({
-      rects: e.getClientRects().length,
-      width: e.getBoundingClientRect().width,
-    })),
-  );
-  expect(boxes.length).toBeGreaterThanOrEqual(4);
-  for (const b of boxes) expect(b.rects).toBe(1);
-  expect(hidden(await drawn(page))).toEqual([]);
-  expect(await wrong(page)).toEqual([]);
-});
+for (const breaker of ['tex', 'first-fit'] as const)
+  test(`${breaker}: a paragraph with a \\textsc macro has the PDF's lines, the macro one box at the PDF's width; a click after “every” types there`, async ({
+    browser,
+  }) => {
+    test.setTimeout(300_000);
+    const main = mainOf('cellformer');
+    const { page, build } = await open(browser, 'cellformer', { breaker });
+    const pdf = await pdfLines(page, build);
+    const blocks = (await drawn(page)).filter(
+      (b) => b.words.includes('CellFormer') || b.rows.some((r) => r.text.includes('CellForme')),
+    );
+    // The abstract, the list and Results.
+    expect(blocks.map((b) => b.words.slice(0, 12).replace(/\s/g, ' '))).toEqual([
+      'Predicting h',
+      'a model, Cel',
+      'Table 1 repo',
+    ]);
+    const counts = blocks.map((b) => ({
+      words: b.words.slice(0, 20),
+      drawn: b.rows.length,
+      pdf: pdfCount(pdf, b.rows),
+    }));
+    for (const c of counts) {
+      expect(c.pdf, `“${c.words}” is found in the PDF`).not.toBeNull();
+      expect(c.drawn, JSON.stringify(counts)).toBeLessThanOrEqual(c.pdf!);
+    }
+    // Results has the PDF's three lines, as the layout has them (pi-reviewer N1: four were drawn
+    // where the layout had three, and a click on the fourth went to the table below).
+    expect(counts[2]).toMatchObject({ drawn: 3, pdf: 3 });
+    // Each `\model{}` is one box, on one line, as wide as the PDF set CELLFORMER (11 pt small
+    // capitals: 6.2 em, 67.9 pt).
+    const boxes = await page.locator(`${GALLEY} .pw-c[title="\\\\model{}"]`).evaluateAll((all) =>
+      all.map((e) => ({
+        rects: e.getClientRects().length,
+        em: e.getBoundingClientRect().width / parseFloat(getComputedStyle(e).fontSize),
+      })),
+    );
+    expect(boxes.length).toBeGreaterThanOrEqual(4);
+    for (const b of boxes) {
+      expect(b.rects).toBe(1);
+      expect(b.em).toBeCloseTo(6.2, 1);
+    }
+    expect(hidden(await drawn(page))).toEqual([]);
+    expect(await wrong(page)).toEqual([]);
+
+    // A click after “which is higher than every” puts what is typed right after “every”.
+    const point = await after(page, 'every');
+    if (typeof point === 'string') throw new Error(point);
+    await page.mouse.click(point.x, point.y);
+    await page.keyboard.type('Q');
+    const end = main.indexOf('than every') + 'than every'.length;
+    await expect.poll(() => fileText(page)).toBe(main.slice(0, end) + 'Q' + main.slice(end));
+  });
 
 test('where TeX’s lines do not fit the face drawn, the paragraph is set on the page’s own lines, whole, and the status says which', async ({
   browser,
