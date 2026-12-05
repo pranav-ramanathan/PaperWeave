@@ -367,6 +367,53 @@ test('an insertion slow to arrive leaves the caret where its person put it', asy
   expect(text).toMatch(/alphaend\\cite\{knuth1984\}\./);
 });
 
+test('the citation window opened again shows only the list it read for this opening', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { page } = await slowPaper(browser, 'insert-again');
+  const citing = page.getByRole('dialog', { name: 'Insert a citation' });
+  const find = citing.getByLabel(/^Find an entry/);
+  await clickAfter(page, VISUAL, 'alphaend');
+  await page.keyboard.press('Alt+c');
+  await find.fill('knuth');
+  await expect(citing.getByRole('option')).toHaveText([/^knuth1984: /]);
+  await page.keyboard.press('Enter');
+  await expect(citing).toBeHidden();
+
+  // Opened again, what it holds is read at the moment it opens, before anything else runs. The
+  // list from the first opening once stood there, Insert enabled, until it was cleared a render
+  // later to be read again: an Enter in between did nothing, and the window stayed open.
+  await page.evaluate(() => {
+    const d = document.querySelector<HTMLDialogElement>(
+      'dialog[aria-labelledby="citation-title"]',
+    )!;
+    new MutationObserver((_, seen) => {
+      if (!d.open) return;
+      seen.disconnect();
+      const insert = d.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      (window as { atOpen?: object }).atOpen = {
+        options: d.querySelectorAll('option').length,
+        insert: insert.disabled ? 'disabled' : 'enabled',
+      };
+    }).observe(d, { attributes: true, attributeFilter: ['open'] });
+  });
+  await clickAfter(page, VISUAL, 'charlieend');
+  await page.keyboard.press('Alt+c');
+  await expect(citing).toBeVisible();
+  expect(await page.evaluate(() => (window as { atOpen?: object }).atOpen)).toEqual({
+    options: 0,
+    insert: 'disabled',
+  });
+  await find.fill('knuth');
+  await expect(citing.getByRole('option')).toHaveText([/^knuth1984: /]);
+  await page.keyboard.press('Enter');
+  await expect(citing).toBeHidden();
+  await expect(
+    page.locator(`${VISUAL} p`, { hasText: 'charlieend' }).locator('.pw-cite'),
+  ).toHaveCount(1);
+});
+
 test('a heading is inserted from the toolbar, the keyboard and the menu, and taken back by undo', async ({
   browser,
 }) => {
