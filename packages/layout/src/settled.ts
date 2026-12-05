@@ -168,11 +168,21 @@ export function paginateSettled(
    * which the build set at `to`. On the same slice, below what is there; on a later one, cut
    * where the page builder may cut, as much as fits staying on this slice and the rest at the
    * head of `to`'s.
+   *
+   * False, and nothing set, where no cut does that and the rows kept on this slice would run past
+   * its foot by more than a SHARE of a row into the room a picture takes there (a footnote's text,
+   * which makes the slice shorter than the column: G1-F16). The walk is then out of step from the
+   * first block waiting, and the page builder lays them out, the proven block after them
+   * included. (Past a whole column's foot, as the page builder itself may set a block that cannot
+   * be cut, they are kept as before: nothing is drawn there.)
    */
-  const between = (wait: number[], b: number, line: number, to: Anchor) => {
+  const between = (wait: number[], b: number, line: number, to: Anchor): boolean => {
     const rows: [number, number][] = [];
     for (const w of wait) for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
-    if (to.slice === k || !rows.length) return rows.forEach(([w, r]) => stack(w, r));
+    if (to.slice === k || !rows.length) {
+      rows.forEach(([w, r]) => stack(w, r));
+      return true;
+    }
     // Breakpoint i is before rows[i] (rows.length: before `b` itself).
     const at = (i: number): [number, number] => (i < rows.length ? rows[i] : [b, line]);
     const legal = (i: number) => penaltyAt(blocks, ...at(i), rules) < INF_PENALTY;
@@ -194,10 +204,17 @@ export function paginateSettled(
       if (fallback < 0) fallback = i;
       if ((empty ? 0 : y) + tall(0, i, empty) <= height(k) + FIT) cut = i;
     }
-    if (cut < 0) cut = fallback >= 0 ? fallback : rows.length;
+    if (cut < 0) {
+      cut = fallback >= 0 ? fallback : rows.length;
+      // Kept here, they would run into the room drawn at this slice's foot (it is shorter than
+      // the column: a footnote's picture is there).
+      const past = (empty ? 0 : y) + tall(0, cut, empty) - height(k);
+      if (height(k) < shape.rest.height - FIT && past > SHARE * rules.leading + FIT) return false;
+    }
     rows.slice(0, cut).forEach(([w, r]) => stack(w, r));
     open(to.slice, ...at(cut));
     rows.slice(cut).forEach(([w, r]) => stack(w, r));
+    return true;
   };
 
   let b = 0;
@@ -230,21 +247,28 @@ export function paginateSettled(
   };
   while (b < n) {
     const at = anchors[b];
-    if (blocks[b].changed || (at && (behind(at[line]!) || over(wait, b, line, at[line]!)))) {
+    // In step: the blocks waiting are set before it (`between`, which can refuse), then it is
+    // set where the build set it.
+    const inStep =
+      !blocks[b].changed &&
+      !!at &&
+      !behind(at[line]!) &&
+      !over(wait, b, line, at[line]!) &&
+      between(wait, b, line, at[line]!);
+    if (inStep) {
+      wait = [];
+      fix(b, line);
+      [b, line] = [b + 1, 0];
+    } else if (!blocks[b].changed && !at) {
+      wait.push(b);
+      b++;
+    } else {
       // Out of step: from the first block waiting (they are as the build saw them, but where
       // they go now is the page builder's), or this one.
       const back = wait.length ? flow(wait[0], 0) : flow(b, line);
       wait = [];
       if (!back) break;
       [b, line] = back;
-      fix(b, line);
-      [b, line] = [b + 1, 0];
-    } else if (!at) {
-      wait.push(b);
-      b++;
-    } else {
-      between(wait, b, line, at[line]!);
-      wait = [];
       fix(b, line);
       [b, line] = [b + 1, 0];
     }

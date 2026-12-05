@@ -40,6 +40,9 @@ export const hard: PagesFeature = {
       resize: () => env.relayout('rebreak'),
       theorems: theoremsOf(source.prose),
       frame: f,
+      held: source.held,
+      rowAt: (pos) => env.layout.rowAt(pos),
+      rowsOf: (b) => env.layout.rows(b),
     });
     return {
       plugins: [h.plugin],
