@@ -481,9 +481,12 @@ function partOf(
     const at = tex ? { ...set, width: pxOf(tex) } : set;
     lines = pinnedLines(para, pin.ends, at, ctx.measure);
     // Too wide for the face drawn: the page's own lines, never a line past the column or hidden.
-    if (lines && judged()) {
+    // Pure arithmetic first: the features and the DOM are asked only of a block that is, or
+    // was, too wide (a key costs what it did: G1-F18's CI timing).
+    const over = !!lines && tooWide(para, lines, at);
+    if (lines && (over || ctx.wide.has(node)) && judged()) {
       if (!open()) {
-        if (tooWide(para, lines, at)) ctx.wide.add(node);
+        if (over) ctx.wide.add(node);
         else ctx.wide.delete(node);
       }
       if (ctx.wide.has(node)) [lines, wide] = [null, true];
@@ -499,7 +502,8 @@ function partOf(
       frozen,
       overfull: () => !judged() || (open() && !ctx.loose.has(node)),
     });
-    if (judged() && !open()) {
+    // Asked only where it fell back, or had: `overfull` above has asked `judged` already then.
+    if ((broken.loose || ctx.loose.has(node)) && judged() && !open()) {
       if (broken.loose) ctx.loose.add(node);
       else ctx.loose.delete(node);
     }
