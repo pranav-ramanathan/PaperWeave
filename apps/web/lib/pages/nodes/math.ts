@@ -21,7 +21,13 @@
 // the size of a formula as drawn, and the formula tells the view when its size changes (opened,
 // typed in, left) so that the paragraph is broken again. The size of a closed formula is measured
 // from KaTeX's own output in a hidden copy of the galley.
-import { type Bridge, type Command, type CommandResult, formulaText } from '@paperweave/bridge';
+import {
+  type Bridge,
+  type Command,
+  type CommandResult,
+  formulaText,
+  fromSrc,
+} from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
@@ -652,7 +658,17 @@ export function createMaths(env: MathEnv): Maths {
         o.busy = true;
         const problem = await this.commit(o, next);
         o.busy = false;
-        if (this.dead) return;
+        // The formula was drawn again while its edit went in (its line was broken again, and the
+        // editor made a new view of it): this one, and the field the keyboard was in, are gone.
+        // The caret still goes beside the formula, in the text (G1-F17, mathematician M4: in
+        // the abstract the keyboard fell to the page's body, and the next words were lost).
+        if (this.dead) {
+          if (problem) return;
+          // It is in the paper: the copy kept as the view went (`destroy`) is not an unsaved edit.
+          env.held?.release(this);
+          this.landBeside(how, how === 'before' ? o.from : o.to);
+          return;
+        }
         if (problem) {
           o.problem = `Not saved. ${problem}`;
           o.refused = true;
@@ -714,6 +730,23 @@ export function createMaths(env: MathEnv): Maths {
       o.problem = null;
       o.refused = false;
       void this.leave('blur');
+    }
+
+    /**
+     * The caret beside the formula by its place in the shared text, which follows the edit (`to`
+     * is tied to the character after the formula), and the keyboard back to the text. For a view
+     * that is gone: its own place in the document is not known any more.
+     */
+    private landBeside(how: MiniExit, at: Y.RelativePosition | null) {
+      const view = this.view;
+      if (how === 'blur' || !at || view.isDestroyed || !env.ytext.doc) return;
+      const off = Y.createAbsolutePositionFromRelativePosition(at, env.ytext.doc)?.index;
+      if (off == null) return;
+      const { doc } = view.state;
+      const pos = Math.min(fromSrc(env.bridge.model, doc, off), doc.content.size);
+      const sel = Selection.near(doc.resolve(pos), how === 'before' ? -1 : 1);
+      view.focus();
+      view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
     }
 
     private close(how: MiniExit) {

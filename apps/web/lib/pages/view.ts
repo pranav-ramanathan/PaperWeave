@@ -30,7 +30,7 @@ import type { Block, Rules } from '@paperweave/layout';
 import { DEFAULT_TRANSPARENT } from '@paperweave/latex';
 import { baseKeymap } from '@tiptap/pm/commands';
 import { keymap } from '@tiptap/pm/keymap';
-import type { Node as PMNode } from '@tiptap/pm/model';
+import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model';
 import {
   EditorState,
   NodeSelection,
@@ -69,6 +69,7 @@ import {
   setBreakPolicy,
 } from './policy';
 import { NO_TEXT, pxOf, type Settled, settledFor, type SettledFrom, sliceOf } from './anchors';
+import { unprintedOf } from './pageone';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
@@ -1065,6 +1066,12 @@ export type Mounted = {
    */
   select(anchor: number, head: number, focus?: boolean, scroll?: boolean): void;
   /**
+   * The keyboard back to the text after a window or a tool put something in, with the caret at a
+   * place in the file's text (`select`). A caret just after a block put in at a paragraph's end
+   * (a display, a figure, a table) is in a new paragraph after it, not in what follows (G1-F17).
+   */
+  land(anchor: number, head: number): void;
+  /**
    * Where the toolbar's tools act (tools.ts, G1-F6): the selection as it is while the text has
    * the keyboard, or else as it was when the keyboard left it, followed through the edits since.
    * 'gone' if the text it stood by has been deleted since; 'new' in a paragraph just opened with
@@ -1445,16 +1452,18 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   };
 
   /**
-   * The keys that move by lines and pages: the features' (keys.ts), off as laid out. The caret is
-   * caught up first in either layout: in the reading layout it was not, and the first keys after
-   * a click went to the caret from before it (the browser had not said yet where the click put
-   * it), where the bridge refused them as an edit of the LaTeX around the text.
+   * The keys that move by lines and pages: the features' (keys.ts). As laid out (the reading
+   * layout) they are told so, and answer only what the browser's own moves get wrong: the ends of
+   * the paper (G1-F17). The caret is caught up first in either layout: in the reading layout it
+   * was not, and the first keys after a click went to the caret from before it (the browser had
+   * not said yet where the click put it), where the bridge refused them as an edit of the LaTeX
+   * around the text.
    */
   const keyDown = (view: EditorView, event: KeyboardEvent) => {
     if ((pressed || parts.moves.some((moves) => moves(event))) && !view.composing) catchUp(view);
     pressed = false;
-    if (asLaidOut(ctx)) return false;
-    return parts.keyDown.some((down) => down(view, event));
+    const laidOut = asLaidOut(ctx);
+    return parts.keyDown.some((down) => down(view, event, laidOut));
   };
 
   // The person's own undo history, shared with the source view (as the visual view does).
@@ -1528,6 +1537,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           [VISUAL_SHORTCUTS.redo]: redoKey,
           [VISUAL_SHORTCUTS.compile]: compile,
           [VISUAL_SHORTCUTS.compileAlso]: compile,
+          Enter: (state) => aboveHeading(state),
           // Shift makes the letter a capital; on a Mac, Option makes it another character, and
           // the key's code is read as the lower case letter.
           'Mod-Alt-Shift-B': switchPolicy,
@@ -1597,6 +1607,45 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     const phantom = bridge.model.phantom;
     return !!phantom && selection.$head.depth === 1 && selection.$head.index(0) === phantom.index;
   };
+  /**
+   * Open a paragraph at `pos`, between two blocks, with the caret in it: the bridge's paragraph
+   * that is not in the file until something is typed in it (as Enter at a paragraph's end).
+   */
+  const openAt = (pos: number) => {
+    const tr = view.state.tr.insert(pos, view.state.schema.nodes.paragraph.create());
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView());
+    return true;
+  };
+  /**
+   * Whether a caret at `$at` stands just after a block that was put in at a paragraph's end: at
+   * the start of a heading, or of a paragraph of its own (a blank line before it in the file),
+   * right after a printed block that is not text. A paragraph that a display is in the middle of
+   * goes on after it with no blank line: there the caret stays, to go on with the sentence.
+   */
+  const afterBlock = ($at: ResolvedPos) => {
+    if ($at.depth !== 1 || $at.parentOffset || !$at.parent.isTextblock) return false;
+    const i = $at.index(0);
+    const prev = i > 0 ? $at.doc.child(i - 1) : null;
+    if (!prev || prev.isTextblock || unprintedOf(prev)) return false;
+    if ($at.parent.type.name !== 'paragraph') return true;
+    const { blocks, phantom, parsed } = bridge.model;
+    const [a, b] = [blocks[i - 1], blocks[i]];
+    if (phantom || !a || !b) return false;
+    return /\n[ \t]*\n/.test(parsed.src.slice(a.start + a.body.text.length, b.start));
+  };
+  /**
+   * Enter at the start of a heading opens a paragraph above it, with the caret in it (G1-F17).
+   * The editor's own split made the empty paragraph above and kept the caret in the heading, and
+   * an empty paragraph without the caret is not kept: Enter did nothing.
+   */
+  const aboveHeading = (state: EditorState) => {
+    const { selection } = state;
+    const $h = selection.$head;
+    if (!selection.empty || $h.depth !== 1 || $h.parentOffset) return false;
+    if ($h.parent.type.name !== 'heading' || !editable) return false;
+    return openAt($h.before(1));
+  };
+
   /** Where the toolbar's tools act, now (`held`). */
   const heldNow = () => (inNew() ? 'new' : placeNow());
   /**
@@ -1639,6 +1688,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // Put there without the keyboard (the view drawn again while the toolbar has it): that is
       // where the keyboard left the text.
       if (!view.hasFocus()) keep();
+    },
+    land(anchor, head) {
+      this.select(anchor, head);
+      const { selection } = view.state;
+      if (selection.empty && afterBlock(selection.$head)) openAt(selection.$head.before(1));
     },
     held() {
       if (view.hasFocus()) return heldNow();
