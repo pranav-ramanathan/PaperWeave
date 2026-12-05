@@ -61,7 +61,7 @@ test('the box holds what is inside the delimiters, and the delimiters stay', () 
 });
 
 test('a draft that is not valid LaTeX is named, and never offered for writing', () => {
-  const sure = (d: string) => invalidWhy(d, null);
+  const sure = (d: string) => invalidWhy(d);
   expect(sure('$x^2$')).toBeNull();
   expect(sure('\\begin{equation}x\\end{equation}')).toBeNull();
   expect(sure('$x')).toBe("Your version isn't valid LaTeX: an unclosed $");
@@ -69,7 +69,6 @@ test('a draft that is not valid LaTeX is named, and never offered for writing', 
   expect(sure('$a $ b$')).toContain('a $ inside it');
   expect(sure('$a \\$ b$')).toBeNull();
   expect(sure('$$')).toContain('nothing between');
-  expect(invalidWhy('$\\foo$', 'Undefined control sequence: \\foo')).toBe(
-    "Your version isn't valid LaTeX: Undefined control sequence: \\foo",
-  );
+  // Only what KaTeX cannot draw is not a fault: it may compile in the PDF.
+  expect(sure('$\\foo{x}$')).toBeNull();
 });

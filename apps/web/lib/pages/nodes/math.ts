@@ -13,8 +13,9 @@
 //
 // The field holds what is inside the formula's delimiters (`$ … $`, `$$ … $$`, `\( … \)`,
 // `\[ … \]`): they are not shown and cannot be deleted (G1-F19). Never written: a draft the
-// box marks invalid (a KaTeX error, a brace that does not close, a `$` inside a `$` formula, nothing
-// at all): leaving it is refused and the draft is held, with the reason.
+// box marks invalid (a brace that does not close, a `$` inside a `$` formula, an unclosed `$`,
+// nothing at all): leaving it is refused and the draft is held, with the reason. A formula KaTeX
+// cannot draw is only warned of: it may compile in the PDF, and is saved.
 //
 // With a co-author (G1-F9): while nothing has been typed in the open field, it follows their
 // changes to the formula as they arrive. Once something has been typed, their change is named in
@@ -29,7 +30,13 @@
 // the size of a formula as drawn, and the formula tells the view when its size changes (opened,
 // typed in, left) so that the paragraph is broken again. The size of a closed formula is measured
 // from KaTeX's own output in a hidden copy of the galley.
-import { type Bridge, type Command, type CommandResult, formulaText } from '@paperweave/bridge';
+import {
+  type Bridge,
+  type Command,
+  type CommandResult,
+  formulaText,
+  fromSrc,
+} from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
@@ -86,6 +93,8 @@ export type Maths = {
    * alone costs the page a style and layout of its own (`height` would then find them known).
    */
   measureAll(nodes: readonly PMNode[]): void;
+  /** Room, in pixels, the open formula's callout takes after the paragraph `node` it is in. */
+  glueAfter(node: PMNode): number;
   /** Whether a display formula's height is known for the faces there are now. */
   measured(node: PMNode): boolean;
   /** Whether a formula's LaTeX was last drawn as its LaTeX: the renderer could not draw it. */
@@ -120,10 +129,10 @@ export function delimited(src: string): { open: string; inside: string; close: s
 }
 
 /**
- * Why a draft (with its delimiters) must not be written, in words, or null. What the box marks
- * as not valid LaTeX, and what would change how the text around it is read.
+ * Why a draft (with its delimiters) must not be written, in words, or null: only definite
+ * structural faults. What KaTeX cannot draw is not one (it knows part of LaTeX).
  */
-export function invalidWhy(draft: string, drawError: string | null): string | null {
+export function invalidWhy(draft: string): string | null {
   const why = (what: string) => `Your version isn't valid LaTeX: ${what}`;
   const { open, inside } = delimited(draft);
   if (!open) {
@@ -135,7 +144,6 @@ export function invalidWhy(draft: string, drawError: string | null): string | nu
   if (open.startsWith('$') && inside.replace(/\\./gs, '').includes('$'))
     return why('a $ inside it would end the formula early');
   if (!formulaText(draft)) return why('a brace that does not close, or a blank line');
-  if (drawError !== null) return why(drawError);
   return null;
 }
 
@@ -200,8 +208,6 @@ type OpenState = {
   callout: HTMLElement | null;
   /** What the callout was drawn for: it is drawn again only when this changes. */
   calloutFor: string;
-  /** The draft cannot be drawn: the renderer's complaint (not "too long"), else null. */
-  bad: string | null;
   /** The text's state when the field was opened (who changed it since is told). */
   since: Uint8Array | null;
   /** Why the leaving was refused, if it was: the note shows it. */
@@ -223,6 +229,8 @@ type OpenState = {
   to: Y.RelativePosition | null;
   /** Rows the note under a display takes (it wraps). */
   noteRows: number;
+  /** Rows of the page an inline formula's callout takes after its paragraph (`glueAfter`). */
+  reserved: number;
 };
 
 /**
@@ -493,6 +501,10 @@ export function createMaths(env: MathEnv): Maths {
       if (mine && !this.open) this.adopt(mine, false);
     }
 
+    isDisplay() {
+      return this.display;
+    }
+
     /** Where this formula's LaTeX starts in the shared text, or null. */
     index(): number | null {
       const pos = this.getPos();
@@ -707,7 +719,6 @@ export function createMaths(env: MathEnv): Maths {
         lead,
         callout: null,
         calloutFor: '',
-        bad: null,
         since: env.ytext.doc ? Y.encodeStateVector(env.ytext.doc) : null,
         problem: null,
         error: null,
@@ -719,6 +730,7 @@ export function createMaths(env: MathEnv): Maths {
         from: place?.from ?? null,
         to: place?.to ?? null,
         noteRows: 1,
+        reserved: 0,
       };
       current = byDom.get(this.dom) ?? null;
       const dom = this.dom;
@@ -755,10 +767,13 @@ export function createMaths(env: MathEnv): Maths {
         try {
           renderMath(holder, draft, { macros: env.macros?.() });
           o.error = null;
-          o.bad = null;
         } catch (err) {
-          o.error = err instanceof TooLong ? 'Too long to draw here.' : problemOf(err);
-          o.bad = err instanceof TooLong ? null : whyNot(err);
+          // KaTeX knows only part of LaTeX: what it cannot draw may compile in the PDF, so this
+          // warns and does not block (`invalidWhy` is only for definite faults).
+          o.error =
+            err instanceof TooLong
+              ? 'Too long to draw here.'
+              : `${problemOf(err)} (The preview cannot draw it; it can still be applied.)`;
         }
       }
       const say = o.problem ?? o.error ?? '';
@@ -770,11 +785,19 @@ export function createMaths(env: MathEnv): Maths {
       o.preview.hidden = o.error !== null || (this.display && (o.problem !== null || choice));
       this.dom.classList.toggle('pw-held', o.refused || choice);
       if (say || choice) this.placeNote(o);
+      else this.reserve(o, 0);
+    }
+
+    /** The room the callout takes after the paragraph changed: the page is laid out again. */
+    private reserve(o: OpenState, rows: number) {
+      if (o.reserved === rows) return;
+      o.reserved = rows;
+      this.later(() => this.size());
     }
 
     /** Why the draft must not be written, or null. */
     private invalid(o: OpenState): string | null {
-      return invalidWhy(draftOf(o), o.bad);
+      return invalidWhy(draftOf(o));
     }
 
     /**
@@ -887,9 +910,21 @@ export function createMaths(env: MathEnv): Maths {
         o.noteRows = Math.max(1, Math.ceil(o.note.getBoundingClientRect().height / env.lineH));
         return;
       }
-      o.note.style.left = '0px';
       const here = this.dom.getBoundingClientRect();
       o.note.style.setProperty('--pw-m-room', `${Math.floor(col.width)}px`);
+      if (o.callout) {
+        // The callout takes room in the page: it goes after the paragraph's last line, in room
+        // the layout leaves there (`glueAfter`), so that no line of text is under it.
+        const lines = block.querySelectorAll('.pg-l');
+        const end = (lines.length ? lines[lines.length - 1]! : block).getBoundingClientRect();
+        o.note.style.left = `${col.left - here.left}px`;
+        o.note.style.top = `${end.bottom - here.top + 2}px`;
+        this.reserve(o, Math.ceil((o.note.getBoundingClientRect().height + 4) / env.lineH));
+        return;
+      }
+      o.note.style.top = '';
+      this.reserve(o, 0);
+      o.note.style.left = '0px';
       const box = o.note.getBoundingClientRect();
       const over = box.right - col.right;
       if (over > 0) o.note.style.left = `${-Math.min(over, here.left - col.left)}px`;
@@ -930,11 +965,16 @@ export function createMaths(env: MathEnv): Maths {
         o.busy = true;
         const problem = await this.commit(o, next);
         o.busy = false;
+        // The view went while the edit was being written (Pages closed, or the formula drawn
+        // again as its line was broken again, G1-F17): the edit is in the paper, or it is held,
+        // and never both.
         if (this.dead) {
-          // The view went while it was being written (Pages closed): the edit is in the paper,
-          // or it is held, and never both.
           if (problem) this.hold(o, next, o.conflict || problem === CHANGED, false);
-          else env.held?.release(this);
+          else {
+            env.held?.release(this);
+            // The caret still goes beside the formula, in the text (G1-F17).
+            this.landBeside(how, how === 'before' ? o.from : o.to);
+          }
           return;
         }
         if (problem) {
@@ -961,7 +1001,7 @@ export function createMaths(env: MathEnv): Maths {
       // own and overwrite it. Not that.
       if (this.node.attrs.src !== o.base) return CHANGED;
       // Never LaTeX the box marks invalid.
-      const invalid = invalidWhy(next, o.bad);
+      const invalid = invalidWhy(next);
       if (invalid) return `${invalid}. Fix it here, or edit it in the source.`;
       const c = env.bridge.atomCommand(this.view.state, pos, next);
       if (!c) return 'That formula cannot be edited here. Edit it in the source.';
@@ -991,7 +1031,7 @@ export function createMaths(env: MathEnv): Maths {
           conflict,
           from: at?.from ?? o.from,
           to: at?.to ?? o.to,
-          invalid: invalidWhy(draft, o.bad),
+          invalid: invalidWhy(draft),
           was: o.base,
           since: o.since ?? undefined,
         },
@@ -1013,6 +1053,23 @@ export function createMaths(env: MathEnv): Maths {
       o.problem = null;
       o.refused = false;
       return this.leave('blur');
+    }
+
+    /**
+     * The caret beside the formula by its place in the shared text, which follows the edit (`to`
+     * is tied to the character after the formula), and the keyboard back to the text. For a view
+     * that is gone: its own place in the document is not known any more.
+     */
+    private landBeside(how: MiniExit, at: Y.RelativePosition | null) {
+      const view = this.view;
+      if (how === 'blur' || !at || view.isDestroyed || !env.ytext.doc) return;
+      const off = Y.createAbsolutePositionFromRelativePosition(at, env.ytext.doc)?.index;
+      if (off == null) return;
+      const { doc } = view.state;
+      const pos = Math.min(fromSrc(env.bridge.model, doc, off), doc.content.size);
+      const sel = Selection.near(doc.resolve(pos), how === 'before' ? -1 : 1);
+      view.focus();
+      view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
     }
 
     private close(how: MiniExit) {
@@ -1041,14 +1098,6 @@ export function createMaths(env: MathEnv): Maths {
 
   const CHANGED =
     'That text changed before the edit arrived. Your version is kept here: choose below or in the status line, or press Escape again to drop it.';
-
-  /** What the renderer complained of, short, for "Your version isn't valid LaTeX: …". */
-  const whyNot = (err: unknown) =>
-    (err instanceof Error ? err.message : '')
-      .replace(/^KaTeX parse error:\s*/, '')
-      .replace(/\s+at position \d+.*$/s, '')
-      .replace(/\s+/g, ' ')
-      .trim() || 'it cannot be drawn';
 
   const problemOf = (err: unknown) =>
     (err instanceof Error ? err.message : 'Not valid LaTeX yet.')
@@ -1165,6 +1214,16 @@ export function createMaths(env: MathEnv): Maths {
     width,
     height,
     measureAll,
+    glueAfter(node) {
+      const open = current?.open;
+      if (!current || !open || !open.reserved || current.isDisplay()) return 0;
+      let inside = false;
+      node.descendants((n) => {
+        if (n === current!.node) inside = true;
+        return !inside;
+      });
+      return inside ? open.reserved * env.lineH : 0;
+    },
     measured: (node) => sized.has('h', node.attrs.src as string),
     raw: (src) => drawnAs.get(src) === 'raw',
     destroy() {

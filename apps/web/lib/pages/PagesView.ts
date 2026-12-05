@@ -492,7 +492,7 @@ export function PagesView({
         if (at) {
           at.read = () => m.place();
           at.held = () => m.held();
-          at.land = (p) => (p ? m.select(p.anchor, p.head) : m.view.focus());
+          at.land = (p) => (p ? m.land(p.anchor, p.head) : m.view.focus());
         }
         // The toggle's place; or else, where this view replaces one drawn in another look (the
         // paper's own look arrives after the class's), the caret where it was in that one, with the

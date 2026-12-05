@@ -93,6 +93,7 @@ export const maths: PagesFeature = {
         return said;
       },
       layout: {
+        glueAfter: m.glueAfter,
         begin(d) {
           doc = d;
         },

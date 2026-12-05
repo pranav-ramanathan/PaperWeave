@@ -131,7 +131,7 @@ async function conflict(a: Page, b: Page) {
   await aMantissa(a, '7');
   await bChanges(b, '3', '5');
   await expect.poll(() => fileText(a)).toContain('10^{-5}');
-  await clickAfter(a, GALLEY, 'Method');
+  await clickAfter(a, GALLEY, 'Closing words');
   await expect(status(a)).toContainText('1 edit not saved: conflict');
 }
 
@@ -179,6 +179,31 @@ test('the callout shows yours and theirs side by side, with the buttons, in view
   expect(amber[1]).toBeGreaterThan(amber[2]);
   await expect(chip(a)).toHaveText('1 edit not saved: conflict');
   await expect(chip(a)).toBeInViewport();
+
+  // The callout takes room in the page: no line of text is under it, and the lines below it
+  // are where they were pushed to (the paragraph after it is still readable and clickable).
+  const covered = await a.evaluate(
+    ([galley, note]) => {
+      const c = document.querySelector(note)!.getBoundingClientRect();
+      return [...document.querySelectorAll(`${galley} .pg-l`)]
+        .filter((l) => !l.contains(document.querySelector(note)))
+        .filter((l) => {
+          const r = l.getBoundingClientRect();
+          return (
+            r.width > 0 &&
+            r.height > 0 &&
+            r.left < c.right - 1 &&
+            r.right > c.left + 1 &&
+            r.top < c.bottom - 1 &&
+            r.bottom > c.top + 1 &&
+            (l.textContent ?? '').trim() !== ''
+          );
+        })
+        .map((l) => l.textContent);
+    },
+    [GALLEY, '.pw-m-callout'],
+  );
+  expect(covered).toEqual([]);
 
   // Nothing in the callout breaks the rules of access.
   const { violations } = await new AxeBuilder({ page: a })
@@ -240,7 +265,7 @@ test('a draft the box marks invalid is never written: Use mine is disabled with 
   await aOpens(a);
   await a.keyboard.press('ControlOrMeta+a');
   await a.keyboard.type('\\frac{1}{');
-  await clickAfter(a, GALLEY, 'Method');
+  await clickAfter(a, GALLEY, 'Closing words');
 
   const box = callout(a);
   await expect(box).toBeVisible();
@@ -301,7 +326,7 @@ test('a held draft survives a trip to Source and back, the chip reopens it, and 
   await aOpens(a);
   await a.keyboard.press('ControlOrMeta+a');
   await a.keyboard.type('\\frac{1}{');
-  await clickAfter(a, GALLEY, 'Method');
+  await clickAfter(a, GALLEY, 'Closing words');
   await expect(status(a)).toContainText('1 edit not saved');
   const kept = (await fileText(a))!;
   await showSource(a);
@@ -314,6 +339,24 @@ test('a held draft survives a trip to Source and back, the chip reopens it, and 
   await expect(callout(a).getByRole('button', { name: 'Use mine' })).toBeDisabled();
   expect(await fileText(a)).toBe(kept);
   expect(await fileText(b)).toBe(kept);
+});
+
+test('a formula KaTeX cannot draw is warned of, and still saved with exactly the bytes typed', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { a, b } = await together(browser, 'pc-unknown');
+  const original = (await fileText(a))!;
+  await aOpens(a);
+  await a.keyboard.press('ControlOrMeta+a');
+  await a.keyboard.type('\\mathfrak{x} \\foo{y}');
+  await expect(a.locator(`${INLINE} .pw-m-note`)).toContainText('can still be applied');
+  await a.keyboard.press('Escape');
+  await expect(field(a)).toHaveCount(0);
+  const saved = original.replace(FORMULA, '$\\mathfrak{x} \\foo{y}$');
+  await expect.poll(() => fileText(b)).toBe(saved);
+  await typingSaved(a);
+  await expect(chip(a)).toBeHidden();
 });
 
 test('an edit that is saved is never said to be not saved, however the formula was left', async ({
@@ -363,7 +406,7 @@ test('the box holds what is inside the $: they cannot be deleted, and a reload k
   await aOpens(a);
   await a.keyboard.press('ControlOrMeta+a');
   await a.keyboard.type('a $ b');
-  await clickAfter(a, GALLEY, 'Method');
+  await clickAfter(a, GALLEY, 'Closing words');
   await expect(callout(a).getByRole('button', { name: 'Use mine' })).toBeDisabled();
   expect(await fileText(b)).toContain('rate of $y$ for 40');
 

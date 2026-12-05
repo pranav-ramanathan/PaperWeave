@@ -26,6 +26,11 @@
 //   a heading, the bibliography style): they take no room, and a stop on one is a stop where
 //   the caret is not drawn. Page jumps say "Page n of m" and bring the caret's line to the upper
 //   third of the view.
+// - In the reading layout (the galley shown as it is laid out, one column the browser wraps) the
+//   browser's own moves are right, and are kept, but not at the ends of the paper: there the
+//   stops above hold too (G1-F17), and Mod+Home and Mod+End are the layout's. Up and Down from a
+//   block's first or last line pass over what prints nothing and select a box whole; Page Up and
+//   Down go to the end of the text once it is less than a screen away.
 //
 // With Shift each of them extends the selection from its anchor. Each brings the caret into view.
 // And tabbed into, the view puts its caret in the text, so that these keys have one to move.
@@ -348,14 +353,88 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
     return go(view, edge.head, shift);
   };
 
-  /** Take a key the layout answers, and say whether it did (the editor and browser have the rest). */
-  const down = (view: EditorView, event: KeyboardEvent): boolean => {
+  /**
+   * The next block from block `b` in direction `dir` that prints something, and whether any that
+   * print nothing were passed over; null past the last (or first) block.
+   */
+  const nextPrinted = (b: number, dir: 1 | -1) => {
+    let skipped = false;
+    for (let n = b + dir; n >= 0 && n < L.count(); n += dir) {
+      if (!unprintedOf(L.block(n).node)) return { b: n, skipped };
+      skipped = true;
+    }
+    return null;
+  };
+
+  /**
+   * As laid out (the reading layout, P44a): Up and Down. Inside a block, and from one text block
+   * to the next, the browser's own move is right. From a block's first or last line the layout's
+   * blocks answer: what prints nothing is passed over, a box is selected whole, and past the
+   * last (or first) block the caret stops (G1-F17: there the browser took the selection out of
+   * the text, into the page's scripts or onto "Skip to the text").
+   */
+  const verticalLaidOut = (view: EditorView, dir: 1 | -1, shift: boolean) => {
+    const { selection } = view.state;
+    const box = selection instanceof NodeSelection && selection.node.isBlock;
+    if (!box && !view.endOfTextblock(dir > 0 ? 'down' : 'up')) return false;
+    const next = nextPrinted(L.rowAt(selection.from).b, dir);
+    if (!next) return stop(view, dir, shift);
+    const { node, start } = L.block(next.b);
+    if (!node.isTextblock) {
+      if (shift || !node.isAtom || !NodeSelection.isSelectable(node)) return false;
+      goal = null;
+      const sel = NodeSelection.create(view.state.doc, start);
+      view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
+      return true;
+    }
+    if (!next.skipped && !box) return false;
+    goal = null;
+    return go(view, dir > 0 ? start + 1 : start + node.nodeSize - 1, shift);
+  };
+
+  /**
+   * As laid out: Page Up and Page Down are the browser's, until the end of the paper is less than
+   * a screen away: then they go to its last (or first) place and say so, and from there they stop.
+   */
+  const screenLaidOut = (view: EditorView, dir: 1 | -1, shift: boolean) => {
+    const { selection } = view.state;
+    const edge = edgeOf(view, dir);
+    if (!edge) return false;
+    if (selection instanceof NodeSelection && selection.node.isBlock) {
+      if (!nextPrinted(L.rowAt(selection.from).b, dir)) return stop(view, dir, shift);
+    } else if (edge.head === selection.head) return stop(view, dir, shift);
+    const { top, bottom } = band(scrollerOf(view.dom));
+    const caret = view.coordsAtPos(selection.head);
+    const end = view.coordsAtPos(edge.head);
+    if ((dir > 0 ? end.bottom - caret.bottom : caret.top - end.top) > bottom - top) return false;
+    goal = null;
+    go(view, edge.head, shift);
+    say(dir > 0 ? 'End of paper' : 'Start of paper');
+    return true;
+  };
+
+  /**
+   * Take a key the layout answers, and say whether it did (the editor and browser have the rest).
+   * `laidOut`: the galley is shown as it is laid out (the reading layout), where only the ends of
+   * the paper and of the text are the layout's to answer.
+   */
+  const down = (view: EditorView, event: KeyboardEvent, laidOut = false): boolean => {
     if (view.composing || !L.count()) return false;
     const mod = isMac() ? event.metaKey : event.ctrlKey;
     const other = isMac() ? event.ctrlKey : event.metaKey;
     const shift = event.shiftKey;
     if (other) return false;
     const { key } = event;
+    if (laidOut) {
+      if (event.altKey) return false;
+      if (mod)
+        return key === 'Home' || key === 'End' ? textEdge(view, key === 'End', shift) : false;
+      if (key === 'ArrowDown' || key === 'ArrowUp')
+        return verticalLaidOut(view, key === 'ArrowDown' ? 1 : -1, shift);
+      if (key === 'PageDown' || key === 'PageUp')
+        return screenLaidOut(view, key === 'PageDown' ? 1 : -1, shift);
+      return false;
+    }
     if (mod && event.altKey) {
       if (key === 'ArrowDown') return byPage(view, 1, shift);
       if (key === 'ArrowUp') return byPage(view, -1, shift);

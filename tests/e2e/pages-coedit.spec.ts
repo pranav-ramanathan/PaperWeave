@@ -176,7 +176,7 @@ test('a collision with a co-author is held, never saved: Use mine, Use theirs, O
 
   // A clicks elsewhere on the page, moving on. The paper keeps B's version; A's is held: the
   // status line says so, and goes on saying so (never "All edits saved").
-  await clickAfter(a, GALLEY, 'Method');
+  await clickAfter(a, GALLEY, 'Closing words');
   await expect(status(a)).toContainText('1 edit not saved: conflict');
   await typingSaved(b);
   expect(await fileText(a)).toContain('rate of $3 \\times 10^{-7}$ for 40');
@@ -233,7 +233,7 @@ test('a collision with a co-author is held, never saved: Use mine, Use theirs, O
   await bChanges(b, '8', '2');
   await expect.poll(() => fileText(a)).toContain('10^{-2}');
   await expect(a.locator(`${INLINE} .pw-m-note`)).toContainText('changed by someone else');
-  await clickAfter(a, GALLEY, 'Method');
+  await clickAfter(a, GALLEY, 'Closing words');
   await expect(status(a)).toContainText('1 edit not saved: conflict');
   await choices(a).getByRole('button', { name: 'Open in Source' }).click();
   await expect(a.locator(SOURCE)).toBeVisible();
