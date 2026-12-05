@@ -19,7 +19,6 @@ import {
   approximately,
   BUILDING,
   FAILED,
-  hasLigature,
   MATCHES,
   NOT_BUILT,
   overlaps,
@@ -149,14 +148,6 @@ describe('overlap, from the layout’s rows', () => {
   test('an overlap behind a taller box is still found', () => {
     expect(overlaps([row(0, 0, 100), row(1, 100), row(2, 50)])).toEqual([[1, 2]]);
   });
-});
-
-test("TeX’s ligatures the page draws as typed: -- --- `` and ''", () => {
-  expect(hasLigature('one machine -- no network hops')).toBe(true);
-  expect(hasLigature('a pause---then')).toBe(true);
-  expect(hasLigature("the ``slow path''")).toBe(true);
-  expect(hasLigature('pages 3-4, a well-known result')).toBe(false);
-  expect(hasLigature('it’s fine')).toBe(false);
 });
 
 describe('the PDF against the text: one answer for Pages and Source', () => {

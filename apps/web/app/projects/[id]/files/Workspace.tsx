@@ -131,8 +131,18 @@ export function Workspace({
                 canWrite={canWrite}
               />
             }
-            onSyncForward={() => window.dispatchEvent(new CustomEvent(SYNC_FORWARD_EVENT))}
-            onSyncBackward={() => window.dispatchEvent(new CustomEvent(SYNC_BACKWARD_EVENT))}
+            // The arrows belong to Source's divider: Pages has no divider, and drawn there they
+            // floated over the paper. Pages shows the PDF over the page (the PDF button) instead.
+            onSyncForward={
+              view === 'pages'
+                ? undefined
+                : () => window.dispatchEvent(new CustomEvent(SYNC_FORWARD_EVENT))
+            }
+            onSyncBackward={
+              view === 'pages'
+                ? undefined
+                : () => window.dispatchEvent(new CustomEvent(SYNC_BACKWARD_EVENT))
+            }
           >
             <Panes text={children} pdf={pdf} view={view} />
           </WorkspaceShell>

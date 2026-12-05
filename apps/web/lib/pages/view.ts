@@ -1057,7 +1057,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const transparent: ReadonlySet<string> = source.prose?.length
     ? new Set([...DEFAULT_TRANSPARENT, ...source.prose])
     : DEFAULT_TRANSPARENT;
-  const bridge = new Bridge(source.ytext, schema, { transparent });
+  const bridge = new Bridge(source.ytext, schema, { transparent, ligatures: true });
   undo.addTrackedOrigin(bridge);
   bridge.onReject = () =>
     source.say?.('That edit spans LaTeX structure. Make it in the source editor.');

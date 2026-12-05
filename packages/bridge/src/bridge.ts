@@ -74,14 +74,16 @@ export class Bridge {
   constructor(
     ytext: Y.Text,
     schema: Schema,
-    opts: { transparent?: ReadonlySet<string>; sourceOnly?: boolean } = {},
+    opts: { transparent?: ReadonlySet<string>; sourceOnly?: boolean; ligatures?: boolean } = {},
   ) {
     this.ytext = ytext;
     this.project = projector(schema);
     this.whole = !!opts.sourceOnly;
     const src = ytext.toString();
     this.model = model(
-      this.whole ? sourceOnly(src) : parse(src, opts.transparent ?? DEFAULT_TRANSPARENT),
+      this.whole
+        ? sourceOnly(src)
+        : parse(src, opts.transparent ?? DEFAULT_TRANSPARENT, { ligatures: opts.ligatures }),
     );
     ytext.observe(this.observer);
   }
@@ -667,7 +669,13 @@ export class Bridge {
     // The visual document is built from the incremental parse, so both it and a full parse must
     // agree that nothing around the atom moved.
     return contained(old, reparse(old, text), from, to - from, replacement.length) &&
-      contained(old, parse(text, old.transparent), from, to - from, replacement.length)
+      contained(
+        old,
+        parse(text, old.transparent, { ligatures: old.ligatures }),
+        from,
+        to - from,
+        replacement.length,
+      )
       ? { ...c, key: crypto.randomUUID(), replacement, contained: true, ...this.proseOf() }
       : 'spills';
   }
@@ -697,14 +705,20 @@ export class Bridge {
     const a = put(plain);
     const b = put(body);
     const t = this.model.parsed.transparent;
-    const base = parse(a.text, t);
+    const base = parse(a.text, t, { ligatures: this.model.parsed.ligatures });
     // Where even a trivial formula is not a block of its own (a list item, a heading), only the
     // text check above applies.
     const one = contained(base, base, a.from, plain.length, plain.length);
     const ok =
       !one ||
       (a.from === b.from &&
-        contained(base, parse(b.text, t), a.from, plain.length, body.length) &&
+        contained(
+          base,
+          parse(b.text, t, { ligatures: base.ligatures }),
+          a.from,
+          plain.length,
+          body.length,
+        ) &&
         contained(base, reparse(base, b.text), a.from, plain.length, body.length));
     return ok ? { ...c, key: crypto.randomUUID(), replacement: b.filled } : 'spills';
   }
@@ -737,12 +751,18 @@ export class Bridge {
     const a = put(plain);
     const b = put(latex);
     const t = this.model.parsed.transparent;
-    const base = parse(a.text, t);
+    const base = parse(a.text, t, { ligatures: this.model.parsed.ligatures });
     if (base.blocks.findLast((x) => x.start <= a.from)?.body.kind === 'heading') return 'heading';
     const ok =
       a.from === b.from &&
       contained(base, base, a.from, plain.length, plain.length) &&
-      contained(base, parse(b.text, t), a.from, plain.length, latex.length) &&
+      contained(
+        base,
+        parse(b.text, t, { ligatures: base.ligatures }),
+        a.from,
+        plain.length,
+        latex.length,
+      ) &&
       contained(base, reparse(base, b.text), a.from, plain.length, latex.length);
     return ok ? { ...c, key: crypto.randomUUID(), replacement: b.filled } : 'spills';
   }
