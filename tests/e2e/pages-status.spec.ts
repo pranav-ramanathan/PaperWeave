@@ -9,7 +9,7 @@
 //   parts, and a block the build drew nowhere says so, not "Appears after the next build".
 // - (b) A title made longer in Source, built and settled: blocks are drawn over each other, and
 //   the status says so.
-// - (c) article-basic, settled, its one sentence of TeX ligatures put in words: "Matches".
+// - (c) article-basic, settled, as the fixture is (its `--` and quotes too): "Matches".
 // - (d) Reloaded with no edit: Pages' status and Source's agree, and the status is a status.
 // - (e) An edit the page refuses: not "ahead", and the refusal is on screen and read out.
 import { expect, type Page, test } from '@playwright/test';
@@ -214,11 +214,8 @@ test('(b) a title made longer in Source draws blocks over each other: not "Match
 
 test('(c) a clean article-basic, settled, says "Matches the PDF"', async ({ browser }) => {
   test.setTimeout(360_000);
-  // article-basic, but for its one sentence of TeX's ligatures (`--`, ``` `` ```, `''`), which the
-  // page draws as typed: the PDF has – and “ ”, and the page says so (see the next line).
-  const main = readFileSync(join(FIXTURE, 'main.tex'), 'utf8')
-    .replace('one machine -- no network hops --', 'one machine, with no network hops,')
-    .replace("The ``slow path'' covers", 'The slow path covers');
+  // article-basic as the fixture is: its `--`, ``` `` ``` and `''` are drawn as the PDF has them (G1-F15).
+  const main = readFileSync(join(FIXTURE, 'main.tex'), 'utf8');
   const page = await open(browser, 'pages-status-clean', [
     { path: 'main.tex', text: main },
     { path: 'refs.bib', text: readFileSync(join(FIXTURE, 'refs.bib')) },

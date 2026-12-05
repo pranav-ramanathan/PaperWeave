@@ -118,15 +118,6 @@ export function overlaps(rows: Iterable<Row>): [number, number][] {
   return [...found.values()];
 }
 
-/**
- * TeX's ligatures of plain text that the page draws as typed: `--` and `---` (– and —), ``` `` ```
- * and `''` (“ and ”). The PDF shows the one character; the page shows the two or three.
- */
-const LIGATURES = /--|``|''/;
-
-/** Whether a text block's text holds a ligature TeX prints as another character. */
-export const hasLigature = (text: string) => LIGATURES.test(text);
-
 /** A part of the page as the list says it: "Page 2: a theorem is not drawn in Pages yet." */
 export function partWords(u: Unlike): string {
   const said = u.what.replace(/\.$/, '');

@@ -109,3 +109,27 @@ export function watchClass(
   }
   return stop;
 }
+
+/**
+ * Whether a paper's look is the page its class's checked-in look has: the same columns and the
+ * same type, to within the half point the PDF's own measuring has. Not the paper's size: what a
+ * PDF's page measures depends on the packages the paper loads (graphicx sets it from the driver),
+ * and the page is drawn at the size the paper's own look has. A short paper
+ * has too few lines of prose to confirm what TeX said of its page (`few-lines`), but where TeX's
+ * numbers are those of the class's sample, built with the same options, the class is not new:
+ * nothing is left to doubt.
+ */
+export function sameAsClass(look: ServedLook, cls: ServedLook): boolean {
+  const near = (a: number | null | undefined, b: number | null | undefined, by: number) =>
+    a != null && b != null && Math.abs(a - b) <= by;
+  return (
+    look.columns.length === cls.columns.length &&
+    look.columns.every(
+      (c, i) => near(c.left, cls.columns[i].left, 1) && near(c.width, cls.columns[i].width, 1),
+    ) &&
+    near(look.leading.value, cls.leading.value, 0.2) &&
+    near(look.body.size, cls.body.size, 0.1) &&
+    near(look.textBlock.linesPerColumn, cls.textBlock.linesPerColumn, 0) &&
+    look.body.font === cls.body.font
+  );
+}

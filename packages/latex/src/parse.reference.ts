@@ -2,6 +2,7 @@
 // exactly one block, so a wrong parse can change what is displayed but never what is stored.
 
 import { accented, LIGATURES } from './bib.ts';
+import { ligatures, quoteShown, straightQuote } from './ligature.ts';
 import { CITES, MULTICITES, REFS } from './labels.ts';
 import { QUIET_BARE } from './quiet.ts';
 
@@ -249,6 +250,8 @@ function parseInto(
   done: (at: number) => boolean,
 ) {
   const n = src.length;
+  /** Whether a bare `"` is straight (T1), read from the file the first time one is met. */
+  let straight: boolean | undefined;
 
   /** End of the control sequence starting at the backslash at i. */
   const word = (i: number) => {
@@ -722,7 +725,7 @@ function parseInto(
           i = j + 2;
           continue;
         } else if (name === 'symbol' && src.startsWith('{34}', j)) {
-          push('esc', i, j + 4, { ch: '"' });
+          push('esc', i, j + 4, { ch: quoteShown((straight ??= straightQuote(src))) });
           i = j + 4;
           continue;
         } else {
@@ -803,7 +806,13 @@ function parseInto(
       } else {
         let j = i + 1;
         while (j < n && !SPECIAL.has(src[j])) j++;
-        push('text', i, j);
+        // TeX's ligatures (`--`, ``` `` ```, `"`) are shown as the one character the PDF has,
+        // but not in a typewriter face, which has none.
+        if (marks.includes('texttt')) push('text', i, j);
+        else
+          for (const [s, e, ch] of ligatures(src, i, j, (straight ??= straightQuote(src))))
+            if (ch) push('esc', s, e, { ch });
+            else push('text', s, e);
         i = j;
       }
     }
