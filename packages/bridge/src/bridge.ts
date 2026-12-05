@@ -447,7 +447,13 @@ export class Bridge {
     const old = this.model.parsed;
     if (
       !containedTyped(old, reparse(old, text), a, b - a, replacement.length) ||
-      !containedTyped(old, parse(text, old.transparent), a, b - a, replacement.length)
+      !containedTyped(
+        old,
+        parse(text, old.transparent, { ligatures: old.ligatures }),
+        a,
+        b - a,
+        replacement.length,
+      )
     )
       return false;
     this.splice([{ from: a, to: b, insert: replacement }]);

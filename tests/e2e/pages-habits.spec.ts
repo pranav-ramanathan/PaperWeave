@@ -29,6 +29,8 @@ const FORMULAS = `${GALLEY} .pw-m-i`;
 /** The words the caret is put after, one paragraph each. */
 const BIRDS = ['Kestrel', 'Heron', 'Plover', 'Wren', 'Osprey', 'Swift', 'Tern', 'Gannet', 'Petrel'];
 const about = (bird: string) => `${bird} is noted at the site on every visit.`;
+/** A paragraph with TeX's dash and quote ligatures, which the page draws as – and “ ”. */
+const DASH = "Ibis counts 12--15 birds -- ``quoted'' ones.";
 const CODE = 'The command is \\texttt{run} in the shell.';
 
 const MAIN = [
@@ -39,6 +41,8 @@ const MAIN = [
   '\\section{Introduction}',
   '',
   ...BIRDS.flatMap((bird) => [about(bird), '']),
+  DASH,
+  '',
   CODE,
   '',
   '\\bibliographystyle{plain}',
@@ -221,12 +225,21 @@ test('typing $…$ makes an inline formula with the typed TeX in it; a lone $ st
   await expect(page.locator(FORMULAS)).toHaveCount(2);
   await expect(page.locator(GALLEY)).toContainText('Wren is $y$');
 
+  // Beside TeX's ligatures (`--`, ``''): the page draws them as one character, the formula is
+  // made all the same, and the dashes and quotes in the source are not touched.
+  await clickAfterWord(page, 'Ibis');
+  await page.keyboard.type(' -- $d$');
+  await expect(page.locator(FORMULAS)).toHaveCount(3);
+  await page.keyboard.type(' ok');
+  want = change(want, DASH, (p) => p.replace('Ibis', 'Ibis -- $d$ ok'));
+  await savedAs(page, want);
+
   // Nothing converts inside \texttt: the dollar signs are text there.
   await clickAfterWord(page, 'run');
   await page.keyboard.type(' $z$');
   want = change(want, CODE, (p) => p.replace('run}', 'run \\$z\\$}'));
   await savedAs(page, want);
-  await expect(page.locator(FORMULAS)).toHaveCount(2);
+  await expect(page.locator(FORMULAS)).toHaveCount(3);
 });
 
 test('a backslash and letters offers the commands: choosing makes the node, Escape keeps the text', async ({

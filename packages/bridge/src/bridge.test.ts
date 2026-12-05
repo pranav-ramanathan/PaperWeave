@@ -4094,13 +4094,15 @@ describe('where a change to the shared text is (unchangedOf)', () => {
 
 describe('typed text made LaTeX (replaceTyped, G1-F10)', () => {
   /** Type `text` at the end of the first paragraph, one key at a time, as the page's keys do. */
-  function typeIn(src: string, text: string) {
-    const r = replica(src);
+  function typeIn(src: string, text: string, ligatures = false) {
+    const r = replica(src, undefined, { ligatures });
     const b = textblocks(r)[0];
     let at = b.start + b.size;
     for (const c of text) {
       expect(r.dispatch(r.state.tr.insertText(c, at))).toBe(true);
-      at++;
+      // A ligature (`--`) is one character where two were typed: the end is read, not counted.
+      const now = textblocks(r)[0];
+      at = now.start + now.size;
     }
     return { r, start: b.start, end: at };
   }
@@ -4156,6 +4158,27 @@ describe('typed text made LaTeX (replaceTyped, G1-F10)', () => {
       expect(r.src).toBe(want);
       r.check();
     }
+  });
+
+  test('with ligatures on (Pages), the formula is made and nothing else changes', () => {
+    // Dashes and quotes elsewhere in the paragraph.
+    const a = typeIn("Pages 1--2 and ``quoted'' words.\n", ' so $x^2$', true);
+    expect(a.r.src).toContain('\\$x\\textasciicircum{}2\\$');
+    const from = a.end - 5;
+    expect(a.r.bridge.replaceTyped(a.r.state, from, a.end, '$x^2$')).toBe(true);
+    expect(a.r.src).toBe("Pages 1--2 and ``quoted'' words. so $x^2$\n");
+    a.r.check();
+    // Right after an en dash.
+    const b = typeIn('a --', ' $x$', true);
+    const ok = b.r.bridge.replaceTyped(b.r.state, b.end - 3, b.end, '$x$');
+    expect(b.r.src).toBe(ok ? 'a -- $x$' : 'a -- \\$x\\$');
+    expect(ok).toBe(true);
+    b.r.check();
+    // Two hyphens typed, then a formula, in one paragraph.
+    const c = typeIn('Go.\n', ' a--b $y$', true);
+    expect(c.r.bridge.replaceTyped(c.r.state, c.end - 3, c.end, '$y$')).toBe(true);
+    expect(c.r.src).toBe('Go. a--b $y$\n');
+    c.r.check();
   });
 
   test('a command goes in guarded as typed text is', () => {
