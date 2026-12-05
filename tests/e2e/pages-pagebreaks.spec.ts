@@ -544,6 +544,15 @@ for (const paper of PAPERS)
         .toBe(true);
       await expect(page.locator(GALLEY)).toBeFocused();
     }
+    // ---- A float is a block where it is drawn: a click on it selects it, not the text beside it.
+    const float = page.locator(`${GALLEY} > [data-crop="table"]:not(.pg-covered) canvas`).first();
+    if (await float.count()) {
+      await float.scrollIntoViewIfNeeded();
+      await float.click();
+      await expect(
+        page.locator(`${GALLEY} > .ProseMirror-selectednode[data-crop="table"]`),
+      ).toHaveCount(1);
+    }
     await info.attach(`${paper.name}.png`, {
       body: await page.screenshot(),
       contentType: 'image/png',

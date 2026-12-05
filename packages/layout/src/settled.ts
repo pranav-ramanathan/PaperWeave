@@ -59,6 +59,9 @@ const FIT = 0.5;
  */
 const SHARE = 0.25;
 
+/** The most of its height a box may be given less than (see `fits`): a third. */
+const GIVE = 1 / 3;
+
 /**
  * A block's anchors, if they can be used: one per row (the first one proven), in reading order (a
  * later row is on a later slice, or lower on the same one). Otherwise none: the block flows.
@@ -272,10 +275,10 @@ export function paginateSettled(
     return h;
   };
   /**
-   * Whether `rows` can be fitted into `room` (`fit`). Their lines of text cannot give, and a box
-   * gives a line at most: a display is drawn in whole lines, so it has up to a line of room that
-   * is not ink, but a box given less than that would lose some of what it draws (a place-holder's
-   * last rows, a picture's foot).
+   * Whether `rows` can be fitted into `room` (`fit`). Their lines of text cannot give. A box gives
+   * a line at most, and a third of its height at most: a display is drawn in whole lines, so it
+   * has up to a line of room that is not ink, but a box given less than that would lose some of
+   * what it draws (a place-holder's last rows, a picture's foot, a one-line box's only line).
    */
   const fits = (rows: Rows, room: number) => {
     let lines = 0;
@@ -287,7 +290,9 @@ export function paginateSettled(
       else [boxes, most] = [boxes + h, Math.max(most, h)];
     }
     if (!rows.length || lines > room + FIT) return false;
-    return lines + boxes <= room || most * (1 - (room - lines) / boxes) <= rules.leading + FIT;
+    if (lines + boxes <= room) return true;
+    const less = 1 - (room - lines) / boxes;
+    return less <= GIVE && most * less <= rules.leading + FIT;
   };
   /**
    * Set `rows` in the room the build left for them on the slice being filled, from `from` down to

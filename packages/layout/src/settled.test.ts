@@ -426,6 +426,16 @@ describe('settled pages break where the build’s do (G1-F22)', () => {
     expect(pag.places[1].room).toBeUndefined();
     expect(pag.places[2].fixed).toBeUndefined();
     expect(where(pag, blocks)).toEqual(['a@0/0', 'x@0/20', 'b@0/50']);
+    // Nor more than a third of it: a box of one line (the abstract's heading) in a room of half a
+    // line would lose its only line.
+    const small = [
+      text('a', 2, { at: rows(0, 0, 2) }),
+      { id: 'x', kind: 'box', height: 10, space: 0 } as Block,
+      text('b', 2, { at: rows(0, 25, 2) }),
+    ];
+    const kept = paginateSettled(small, RULES, SHAPE);
+    expect(kept.places[1].room).toBeUndefined();
+    expect(where(kept, small)).toEqual(['a@0/0', 'x@0/20', 'b@0/30']);
   });
 
   test('a heading with a label after it goes to the page of its paragraph, not to the foot of the page before', () => {
