@@ -29,11 +29,29 @@ import {
 } from '@paperweave/layout';
 import type { Frame } from './sheets';
 
-/** Where the paginator's columns are: for now one column a page, every page alike. */
-export const shapeOf = (f: Frame): Shape => ({
-  first: [],
-  rest: { x: f.x, y: f.y, height: f.colH },
-});
+/**
+ * Where the paginator's columns are: for now one column a page, every page alike, less the room at
+ * the foot of a slice that something drawn there takes (a footnote's text, G1-F8: `room`, by slice).
+ * The galley still gives every slice a whole column (`place`): the text only stops sooner.
+ */
+export const shapeOf = (f: Frame, room?: ReadonlyMap<number, number>): Shape => {
+  const rest = { x: f.x, y: f.y, height: f.colH };
+  if (!room?.size) return { first: [], rest };
+  const last = Math.max(...room.keys());
+  return {
+    first: Array.from({ length: last + 1 }, (_, k) => ({
+      ...rest,
+      height: Math.max(f.lineH, f.colH - (room.get(k) ?? 0)),
+    })),
+    rest,
+  };
+};
+
+/** Whether two shapes are the same columns. */
+const sameShape = (a: Shape, b: Shape) =>
+  a.rest.height === b.rest.height &&
+  a.first.length === b.first.length &&
+  a.first.every((s, i) => s.height === b.first[i]!.height);
 
 /** Where slice k's top left corner is shown, from the top left of the first sheet. */
 export function target(k: number, f: Frame) {
@@ -89,8 +107,12 @@ export function place(
   rules: Rules,
   f: Frame,
   prev?: Placement,
+  room?: ReadonlyMap<number, number>,
 ): Placement {
-  const pag = paginateSettled(blocks, rules, shapeOf(f), prev?.pag);
+  const shape = shapeOf(f, room);
+  // A paginator's run is reused only with the shape it was made with.
+  const same = !!prev && sameShape(prev.pag.shape, shape);
+  const pag = paginateSettled(blocks, rules, shape, same ? prev.pag : undefined);
   const H = f.colH;
   const out: Placed[] = new Array(blocks.length);
   let g = 0; // the galley's bottom so far

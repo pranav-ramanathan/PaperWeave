@@ -8,7 +8,8 @@
 // - `cropState`: whether what is shown is fresh, stale (the block was edited since the build) or
 //   failed (the build that includes the edit did not compile);
 // - `CropCache`: the bitmaps, at most `LIMIT`, closed when they fall out;
-// - `Crops`: draws a rectangle on request, once for each build, block and size.
+// - `Crops`: draws a rectangle on request, once for each build, block and size, and reads the
+//   text the PDF has in it (`textIn`), which is what a screen reader is told it shows (G1-F8).
 import type { PdfDocLike } from './pdfdoc';
 
 /** A block's rectangle on one page of a build (`BlockRect` of @paperweave/latex, as served). */
@@ -169,6 +170,40 @@ export function cropScale(pxPerPt: number, dpr: number, rect: Pick<Rect, 'w' | '
   return Math.min(want, room);
 }
 
+// ---------------------------------------------------------------- text
+
+/** A run of a PDF page's text as pdf.js gives it: its characters and where its baseline starts. */
+export type TextItem = { str: string; transform: number[] };
+
+/**
+ * The text of a page that is inside a rectangle, in reading order: each run whose baseline starts
+ * in it (a point of slack each way: a run starts at its ink, the rectangle at its boxes), lines
+ * top to bottom and runs left to right, one space between runs. `view` is the page's box in PDF
+ * points, whose origin is at the bottom (pdf.js `page.view`); the rectangle's is at the top.
+ */
+export function textInRect(
+  page: { view: readonly number[]; items: readonly TextItem[] },
+  rect: Pick<Rect, 'x' | 'y' | 'w' | 'h'>,
+): string {
+  const top = page.view[3] ?? 0;
+  const inside = page.items
+    .map((it) => ({ s: it.str, x: it.transform[4] ?? 0, y: top - (it.transform[5] ?? 0) }))
+    .filter(
+      (it) =>
+        it.s.trim() &&
+        it.x >= rect.x - 1 &&
+        it.x <= rect.x + rect.w &&
+        it.y >= rect.y - 1 &&
+        it.y <= rect.y + rect.h + 1,
+    );
+  // A run whose baseline is within 2 points of the line's is on it (a superscript is higher).
+  inside.sort((a, b) => (Math.abs(a.y - b.y) > 2 ? a.y - b.y : a.x - b.x));
+  return inside
+    .map((it) => it.s.trim())
+    .join(' ')
+    .replace(/\s+/g, ' ');
+}
+
 const keyOf = (build: string, r: Rect, scale: number) =>
   `${build}|${r.n}|${r.page}|${r.x},${r.y},${r.w},${r.h}|${scale}`;
 
@@ -186,6 +221,36 @@ export class Crops {
   readonly cache: CropCache;
   constructor(cache = new CropCache()) {
     this.cache = cache;
+  }
+
+  private readonly texts = new Map<string, Promise<string>>();
+
+  /**
+   * The text the PDF has in a rectangle (`textInRect`), once for each build and rectangle: '' where
+   * the page has no text to give.
+   */
+  text(build: string, doc: Promise<PdfDocLike>, rect: Rect): Promise<string> {
+    const key = `${build}|${rect.page}|${rect.x},${rect.y},${rect.w},${rect.h}`;
+    let job = this.texts.get(key);
+    if (!job) {
+      job = (async () => {
+        const page = await (await doc).getPage(rect.page);
+        if (!page.getTextContent || !page.view) return '';
+        const { items } = await page.getTextContent();
+        const runs = items.filter((it): it is TextItem => 'str' in it);
+        return textInRect({ view: page.view, items: runs }, rect);
+      })();
+      // Not kept if it failed: the next ask tries again.
+      job.catch(() => this.texts.delete(key));
+      this.texts.set(key, job);
+      if (this.texts.size > 400) this.texts.delete(this.texts.keys().next().value!);
+    }
+    return job;
+  }
+
+  /** Let go of the texts of a build that is no longer shown. */
+  dropTexts(build: string) {
+    for (const k of this.texts.keys()) if (k.startsWith(`${build}|`)) this.texts.delete(k);
   }
 
   /** The bitmap if it is already there. */

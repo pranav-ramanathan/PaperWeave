@@ -8,13 +8,19 @@
 // G1: the same for any other inline command (nodes/rawcmd.ts), which is a `raw_inline` atom: a
 // paper's own macro, `\lstinline`. The page owns that type's drawing and width (features/pageone.ts),
 // so this draws and sizes only the commands, through the shared node view and width of the type.
+//
+// G1-F8: and a footnote's mark (nodes/footmark.ts), from what the hard feature reads of the PDF at
+// the footnote's text.
 import { bibliography, onBibliography } from '../../bibliography';
 import { numbers, onNumbers } from '../../numbers';
 import type { PagesFeature } from '../feature';
+import { onFootnotes } from '../footmarks';
 import { createAtoms } from '../nodes/command';
+import { footmarkKind } from '../nodes/footmark';
 import { citeKind } from '../nodes/cite';
 import { commandKind, isCommandNode } from '../nodes/rawcmd';
 import { refKind } from '../nodes/ref';
+import { isFootnote } from '../regions';
 import { printedFeed } from '../printedfeed';
 import { textBlocks } from './settle';
 
@@ -30,6 +36,15 @@ export const cites: PagesFeature = {
       citeKind(printed, bibliography),
       refKind(printed, numbers),
       commandKind(() => feed?.runs() ?? new Map()),
+      footmarkKind(env.bridge, () => {
+        // Asked while the editor is being made too (its first layout): then there is none yet.
+        try {
+          const view = env.view();
+          return view && !view.isDestroyed ? view.state.doc : null;
+        } catch {
+          return null;
+        }
+      }),
     ];
     const atoms = createAtoms(
       {
@@ -64,14 +79,20 @@ export const cites: PagesFeature = {
         const { doc } = view.state;
         let any = false;
         doc.descendants((node, pos) => {
-          if (node.type.name !== 'cite' && node.type.name !== 'ref' && !isCommandNode(node)) return;
+          if (
+            node.type.name !== 'cite' &&
+            node.type.name !== 'ref' &&
+            !isCommandNode(node) &&
+            !isFootnote(node)
+          )
+            return;
           env.forget(doc.resolve(pos).parent);
           any = true;
         });
         if (any) env.relayout('rebreak');
       });
     };
-    const offs = [onBibliography(changed), onNumbers(changed)];
+    const offs = [onBibliography(changed), onNumbers(changed), onFootnotes(env.bridge, changed)];
 
     return {
       plugins: [atoms.plugin],
