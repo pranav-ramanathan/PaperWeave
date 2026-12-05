@@ -49,8 +49,14 @@ const Overflow = createContext<{
  * The row stays one row: where the pane is too narrow for every tool (a drawer open, a phone,
  * large text) the last tools go into the "More tools" menu (`ToolbarMore`, placed where the page
  * puts it), `keep` tools last, and come back as the pane widens. Nothing is ever out of reach.
+ *
+ * Escape on a button calls `onEscape`: the editor gives the keyboard back to the text (G1-F17).
  */
-export default function Toolbar(props: { label: string; children: ReactNode }) {
+export default function Toolbar(props: {
+  label: string;
+  onEscape?: () => void;
+  children: ReactNode;
+}) {
   const bar = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   const stop = useRef<HTMLButtonElement | null>(null);
@@ -135,6 +141,11 @@ export default function Toolbar(props: { label: string; children: ReactNode }) {
     const all = buttons();
     const at = all.indexOf(document.activeElement as HTMLButtonElement);
     if (at < 0) return;
+    if (e.key === 'Escape' && props.onEscape) {
+      e.preventDefault();
+      props.onEscape();
+      return;
+    }
     const to = {
       ArrowRight: (at + 1) % all.length,
       ArrowLeft: (at - 1 + all.length) % all.length,

@@ -653,6 +653,15 @@ export default function FileEditor(props: {
     landing.current = null;
     pagesHandle.current.land(at);
   };
+  /**
+   * The keyboard back to the text, at its caret, in the view that is shown: after the PDF
+   * overlay, Escape in the toolbar, and "Skip to the text" (G1-F17).
+   */
+  const toText = () => {
+    if (inPages()) pagesHandle.current.land(null);
+    else if (modeNow.current === 'visual') live.current?.visual?.focus();
+    else live.current?.view.focus();
+  };
   /** In the source view, the LaTeX goes in as it is, where the selection was when asked. */
   const sourceApply = (): FormulaRequest['apply'] | null => {
     const put = source.current?.fix();
@@ -2281,7 +2290,7 @@ export default function FileEditor(props: {
         )}
       </div>
       {props.visual && (
-        <Toolbar label="Editor tools">
+        <Toolbar label="Editor tools" onEscape={toText}>
           <span role="group" aria-label="View">
             {(['visual', 'source'] as const).map((m) => (
               <button
@@ -2307,7 +2316,7 @@ export default function FileEditor(props: {
           </span>
           {pagesOn && mode === 'visual' && (
             <span role="group" aria-label="Compiled PDF">
-              <PagesPdfButton place={() => ({ fileId, ...placeNow.current() })} />
+              <PagesPdfButton place={() => ({ fileId, ...placeNow.current() })} onClosed={toText} />
             </span>
           )}
           {pagesOn && mode === 'visual' && (
@@ -2437,7 +2446,8 @@ export default function FileEditor(props: {
           </span>
         )}
       </div>
-      <div id="text" tabIndex={-1}>
+      {/* "Skip to the text" lands here, and the keyboard goes on into the text, at its caret. */}
+      <div id="text" tabIndex={-1} onFocus={(e) => e.target === e.currentTarget && toText()}>
         <div className="visual" ref={visualHost} hidden={mode !== 'visual' || pagesOn} />
         {pagesOn && mode === 'visual' && (
           <PagesView

@@ -75,13 +75,20 @@ export function pdfSaid(
 /**
  * The PDF button of the Pages toolbar, and its overlay: the latest PDF that built, drawn by the
  * PDF pane's own `PdfView`, over the page (design section 3.5). Esc, Close or a click outside
- * closes it and focus goes back to the button. Nothing here edits the paper.
+ * closes it and focus goes back to the button, or, given `onClosed`, wherever that puts it: the
+ * editor puts it back in the text, at the caret (G1-F17). Nothing here edits the paper.
  *
  * The pages scroll (wheel and keys) within the dialog, and it opens at `place`, the caret's line
  * as the editor says it, found in the PDF by the same SyncTeX answer as Source's "Show in PDF"
  * (G1-F14). Where no place is known, or the PDF does not say, it opens at the top.
  */
-export function PagesPdfButton({ place }: { place?: () => Omit<SourcePlace, 'path'> | null }) {
+export function PagesPdfButton({
+  place,
+  onClosed,
+}: {
+  place?: () => Omit<SourcePlace, 'path'> | null;
+  onClosed?: () => void;
+}) {
   const { id } = useParams<{ id?: string }>();
   const [open, setOpen] = useState(false);
   const [builds, setBuilds] = useState<Builds | null>(null);
@@ -162,6 +169,11 @@ export function PagesPdfButton({ place }: { place?: () => Omit<SourcePlace, 'pat
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           content.current?.querySelector<HTMLElement>('[data-slot="dialog-close"]')?.focus();
+        }}
+        onCloseAutoFocus={(e) => {
+          if (!onClosed) return;
+          e.preventDefault();
+          onClosed();
         }}
       >
         <DialogTitle>Compiled PDF</DialogTitle>
