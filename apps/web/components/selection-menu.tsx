@@ -12,10 +12,10 @@ export type SelectionMenuRect = {
   bottom: number;
   width: number;
   /**
-   * Which selection it is, where the same place can be another selection: the same words
-   * selected again. Escape puts the menu away until the place or this changes.
+   * Which selection it is, counted: it goes up each time the selection becomes another, the same
+   * words selected again after anything else too. Escape puts the menu away until it has.
    */
-  made?: number;
+  made: number;
 };
 
 export type SelectionMenuProps = {
@@ -25,13 +25,18 @@ export type SelectionMenuProps = {
   canPropose?: boolean;
   canAskAi?: boolean;
   onAction?: () => void;
+  /**
+   * Looks at the selection now and says its count. It can be ahead of `rect.made`: the menu is
+   * told where the selection is once a frame, and the selection can have changed since.
+   */
+  selectionMade: () => number;
 };
 
 const VIEWPORT_MARGIN = 8;
 const ANCHOR_GAP = 8;
 
 function clampPosition(
-  rect: SelectionMenuRect,
+  rect: Omit<SelectionMenuRect, 'made'>,
   width: number,
   height: number,
 ): { left: number; top: number } {
@@ -63,6 +68,7 @@ export function SelectionMenu({
   canPropose,
   canAskAi,
   onAction,
+  selectionMade,
 }: SelectionMenuProps) {
   const barRef = useRef<HTMLDivElement>(null);
 
@@ -72,17 +78,18 @@ export function SelectionMenu({
   const hasActions = showComment || showPropose || showAskAi;
 
   const rectKey = rect
-    ? `${rect.top}:${rect.left}:${rect.bottom}:${rect.width}:${rect.made ?? 0}:${showComment ? 1 : 0}${showPropose ? 1 : 0}${showAskAi ? 1 : 0}`
+    ? `${rect.top}:${rect.left}:${rect.bottom}:${rect.width}:${showComment ? 1 : 0}${showPropose ? 1 : 0}${showAskAi ? 1 : 0}`
     : null;
 
-  const [dismissed, setDismissed] = useState(false);
-  const [prevRectKey, setPrevRectKey] = useState<string | null>(null);
-  if (rectKey !== prevRectKey) {
-    setPrevRectKey(rectKey);
-    if (dismissed) setDismissed(false);
-  }
+  // Escape puts the menu away for the selection there is when it is pressed, and for those before
+  // it: until `rect.made` is past that one's count. Not for the selection the menu was last told
+  // of: with Shift and an arrow and then Escape within a frame, that is the one before, and the
+  // menu came back a frame later for the one Escape was pressed on. Nor for a place on the
+  // screen: the page scrolled, or the text given the keyboard back, is not another selection.
+  const [awayTo, setAwayTo] = useState(-1);
+  const made = rect?.made ?? -1;
 
-  const visible = Boolean(rect && rectKey && hasActions && !dismissed);
+  const visible = Boolean(rect && rectKey && hasActions && made > awayTo);
   const [position, setPosition] = useState<{ key: string; left: number; top: number } | null>(null);
 
   const rectTop = rect?.top ?? 0;
@@ -92,7 +99,7 @@ export function SelectionMenu({
 
   useLayoutEffect(() => {
     if (!visible || !rectKey) return;
-    const anchor: SelectionMenuRect = {
+    const anchor = {
       top: rectTop,
       left: rectLeft,
       bottom: rectBottom,
@@ -117,12 +124,12 @@ export function SelectionMenu({
     if (!visible) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setDismissed(true);
+        setAwayTo(Math.max(made, selectionMade()));
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [visible]);
+  }, [visible, made, selectionMade]);
 
   if (!visible || !rect || !rectKey) return null;
 

@@ -207,7 +207,20 @@ test('the menu over a selection comments, suggests, and asks the AI about it', a
   for (let i = 0; i < 'milliseconds'.length; i++) await page.keyboard.press('Shift+ArrowRight');
   await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('milliseconds');
   await expect(menu(page)).toBeVisible();
+  // Escape is for the words selected when it is pressed. The menu is told where the selection is
+  // once a frame, and here it can still be the one for "millisecond", a key behind: put away for
+  // that, it came back a frame later for "milliseconds" and stayed (#462's repeat job, run
+  // 47545135983, 3 runs in 5).
   await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+  // And it stays away while they stay selected: the text without the keyboard and with it again
+  // has the selection it had. Two frames, for the menu to have been told.
+  await page.locator(VISUAL).blur();
+  await page.locator(VISUAL).focus();
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('milliseconds');
   await expect(menu(page)).toHaveCount(0);
   await selectWord(page, VISUAL, 'milliseconds');
   await expect(menu(page)).toBeVisible();
