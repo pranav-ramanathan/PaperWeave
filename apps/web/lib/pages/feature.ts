@@ -97,6 +97,8 @@ export type Placed = {
   pinned: boolean;
   /** Its rows are where the build set them (the paginator's `Place.fixed`). */
   fixed: boolean;
+  /** The build said where it goes (`Block.at`): a box's place too (a picture, G1-F8). */
+  anchored: boolean;
   /** It is not as the settled build saw it: edited, or new. */
   changed: boolean;
   /** How a feature has it set, where not as its type says (`BlockRole`). */

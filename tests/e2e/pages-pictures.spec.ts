@@ -179,8 +179,9 @@ async function opened(
     .poll(
       async () => {
         await mapBuilds();
-        return (await page.request.get(`/projects/${projectOf(page)}/builds/${build}/lines`))
-          .status();
+        return (
+          await page.request.get(`/projects/${projectOf(page)}/builds/${build}/lines`)
+        ).status();
       },
       { message: 'the build has a line map', timeout: 60_000, intervals: [500] },
     )
@@ -194,10 +195,13 @@ async function opened(
   await expect
     .poll(
       () =>
-        page.locator(`${GALLEY} .pg-hard-wrap[data-state="fresh"] canvas`).evaluateAll((cs) =>
-          cs.filter((c) => (c as HTMLCanvasElement).width > 0 && c.getAttribute('aria-label'))
-            .length,
-        ),
+        page
+          .locator(`${GALLEY} .pg-hard-wrap[data-state="fresh"] canvas`)
+          .evaluateAll(
+            (cs) =>
+              cs.filter((c) => (c as HTMLCanvasElement).width > 0 && c.getAttribute('aria-label'))
+                .length,
+          ),
       { message: 'every picture is painted', timeout: 60_000 },
     )
     .toBeGreaterThanOrEqual(pictures);
@@ -214,7 +218,10 @@ const fileText = (page: Page) =>
 
 /** The editor's save status (not Pages' own status chip). */
 const saveStatus = (page: Page) =>
-  page.getByRole('region', { name: /^Editor for/ }).locator('.editor-bar').getByRole('status');
+  page
+    .getByRole('region', { name: /^Editor for/ })
+    .locator('.editor-bar')
+    .getByRole('status');
 
 type Where = {
   /** The picture selected (its `data-crop`), or null. */
@@ -434,7 +441,7 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
       await expect.poll(async () => (await where(page)).picture, `${env} selected`).toBe(env);
       const sel = page.locator(`${GALLEY} .pg-hard-wrap.ProseMirror-selectednode`);
       // Outlined, and named as what it is.
-      await expect(sel).toHaveCSS('outline-style', 'solid');
+      await expect(sel.locator('.pg-hard')).toHaveCSS('outline-style', 'solid');
       await expect(sel).toHaveAttribute('role', 'group');
       await expect(sel).toHaveAttribute('aria-label', new RegExp(`^${literally(name)}\\b`));
       // A key typed on it changes nothing, and is not dropped silently.

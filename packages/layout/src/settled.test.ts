@@ -114,7 +114,11 @@ describe('paginateSettled', () => {
     // (the build set the picture at 20, the paragraph's last rows at 50 to 70): the picture is
     // not put over those rows, where the build put it, but after them.
     const box: Block = { id: 'x', kind: 'box', height: 15, space: 0, at: [{ slice: 0, top: 20 }] };
-    const floated = [text('a', 2, { at: rows(0, 0, 2) }), text('p', 3, { at: rows(0, 50, 3) }), box];
+    const floated = [
+      text('a', 2, { at: rows(0, 0, 2) }),
+      text('p', 3, { at: rows(0, 50, 3) }),
+      box,
+    ];
     const pag = paginateSettled(floated, RULES, SHAPE);
     expect(where(pag, floated)).toEqual(['a@0/0', 'p@0/50', 'x@0/80']);
     expect(pag.places[2].fixed).toBeUndefined();

@@ -170,9 +170,11 @@ export function paginateSettled(
    * head of `to`'s.
    *
    * False, and nothing set, where no cut does that and the rows kept on this slice would run past
-   * its foot by more than a SHARE of a row (G1-F16): into the room a picture takes there (a
-   * footnote's text), or off the column. The walk is then out of step from the first block
-   * waiting, and the page builder lays them out, the proven block after them included.
+   * its foot by more than a SHARE of a row into the room a picture takes there (a footnote's text,
+   * which makes the slice shorter than the column: G1-F16). The walk is then out of step from the
+   * first block waiting, and the page builder lays them out, the proven block after them
+   * included. (Past a whole column's foot, as the page builder itself may set a block that cannot
+   * be cut, they are kept as before: nothing is drawn there.)
    */
   const between = (wait: number[], b: number, line: number, to: Anchor): boolean => {
     const rows: [number, number][] = [];
@@ -204,8 +206,10 @@ export function paginateSettled(
     }
     if (cut < 0) {
       cut = fallback >= 0 ? fallback : rows.length;
+      // Kept here, they would run into the room drawn at this slice's foot (it is shorter than
+      // the column: a footnote's picture is there).
       const past = (empty ? 0 : y) + tall(0, cut, empty) - height(k);
-      if (past > SHARE * rules.leading + FIT) return false;
+      if (height(k) < shape.rest.height - FIT && past > SHARE * rules.leading + FIT) return false;
     }
     rows.slice(0, cut).forEach(([w, r]) => stack(w, r));
     open(to.slice, ...at(cut));
