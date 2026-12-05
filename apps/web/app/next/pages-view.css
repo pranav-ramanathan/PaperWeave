@@ -228,6 +228,15 @@
   box-sizing: border-box;
   content-visibility: auto;
 }
+/* And its size is the layout's, never its content's (its height is set on it, its width is the
+   column's): a key's layout starts at the block typed in, not at the document. Without it the
+   browser laid the whole galley out again, every block, twice a key (once as it put the letter
+   in, once as the editor put the caret back), so a key cost more the longer the paper was. With
+   content-visibility's layout containment, size containment makes the block a layout root. Not in
+   the reading layout, where a block is as tall as its text. */
+.pg-root:not([data-reading]) .pg-galley .pg-b:not(.pg-x) {
+  contain: size;
+}
 .pg-galley .pg-b.pg-x {
   content-visibility: visible;
   /* As wide as the text block, from its first column; each line is set in to its own. (One
