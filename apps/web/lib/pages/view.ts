@@ -93,8 +93,12 @@ export type PagesSource = {
   held?: HeldEdits;
   /** The paper's own macros, for drawing formulas that use them. */
   macros?(): Record<string, string> | undefined;
-  /** The person asked for a tool of the editor's toolbar by its shortcut (tools.ts, G1-F6). */
-  tool?(what: PagesTool): void;
+  /**
+   * The person asked for a tool of the editor's toolbar by its shortcut (tools.ts, G1-F6), or by a
+   * command typed in the text (`\cite{`, G1-F20). `over`: the typed letters, as two places in the
+   * file's text, which the tool's insert takes in place; the caret stays where it is.
+   */
+  tool?(what: PagesTool, over?: { anchor: number; head: number }): void;
 };
 
 /** A text block of a block: a paragraph or heading is one, a list one per item. */

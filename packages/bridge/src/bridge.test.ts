@@ -4234,6 +4234,118 @@ describe('typed text made LaTeX (replaceTyped, G1-F10)', () => {
   });
 });
 
+describe('typed LaTeX is not escaped silently (G1-F20)', () => {
+  /** Type `text` at the end of the first paragraph, one key at a time, as the page's keys do. */
+  function typeIn(src: string, text: string) {
+    const r = replica(src);
+    const b = textblocks(r)[0];
+    let at = b.start + b.size;
+    for (const c of text) {
+      expect(r.dispatch(r.state.tr.insertText(c, at))).toBe(true);
+      const now = textblocks(r)[0];
+      at = now.start + now.size;
+    }
+    return { r, start: b.start, end: at };
+  }
+
+  test('an emphasis started by `\\emph{}` takes the text typed in it, and `}` ends it', () => {
+    const { r, start, end } = typeIn('Cost is.\n', ' \\emph{');
+    const from = start + 'Cost is. '.length;
+    expect(r.bridge.replaceTyped(r.state, from, end, '\\emph{}', true)).toBe(true);
+    expect(r.src).toBe('Cost is. \\emph{}\n');
+    const emph = r.state.schema.marks.emph!.create();
+    expect(r.dispatch(r.state.tr.insert(from, r.state.schema.text('every', [emph])))).toBe(true);
+    expect(r.src).toBe('Cost is. \\emph{every}\n');
+    // The mark ended: what follows is plain text, after the group.
+    expect(r.dispatch(r.state.tr.insert(from + 'every'.length, r.state.schema.text(' rate')))).toBe(
+      true,
+    );
+    expect(r.src).toBe('Cost is. \\emph{every} rate\n');
+    r.check();
+  });
+
+  test('the key that ended a command goes into the same step: a space after a formula or a command', () => {
+    const a = typeIn('See.\n', ' \\alpha ');
+    const from = a.start + 'See. '.length;
+    expect(a.r.bridge.replaceTyped(a.r.state, from, a.end, '$\\alpha$ ')).toBe(true);
+    expect(a.r.src).toBe('See. $\\alpha$ \n');
+    a.r.check();
+    const b = typeIn('See.\n', ' by \\method ');
+    const at = b.start + 'See. by '.length;
+    expect(b.r.bridge.replaceTyped(b.r.state, at, b.end, '\\method{} ')).toBe(true);
+    expect(b.r.src).toBe('See. by \\method{} \n');
+    b.r.check();
+    // A style group started by a key that ended its name.
+    const c = typeIn('See.\n', ' \\emph{');
+    expect(
+      c.r.bridge.replaceTyped(c.r.state, c.start + 'See. '.length, c.end, '\\emph{}', true),
+    ).toBe(true);
+    expect(c.r.src).toBe('See. \\emph{}\n');
+  });
+
+  test('a tie typed is `~` in the source: the typed tilde becomes a non-breaking space', () => {
+    const { r, end } = typeIn('Fig.\n', ' a~');
+    const from = end - 1;
+    expect(r.src).toBe('Fig. a\\textasciitilde{}\n');
+    expect(r.dispatch(r.state.tr.insertText('\u00a0', from, end))).toBe(true);
+    expect(r.src).toBe('Fig. a~\n');
+    r.check();
+  });
+
+  test('typed `\\word` kept as text is one undo from the command', () => {
+    const { r, start, end } = typeIn('See.\n', ' \\foo');
+    const um = new Y.UndoManager(r.ytext, { trackedOrigins: new Set([r.bridge]) });
+    const from = start + 'See. '.length;
+    expect(r.src).toBe('See. \\textbackslash{}foo\n');
+    um.stopCapturing();
+    expect(r.bridge.keepTyped(r.state, from, end)).toBe(true);
+    // The text is what it was typed as.
+    expect(r.src).toBe('See. \\textbackslash{}foo\n');
+    r.check();
+    // The key that ended the word goes in the same step.
+    expect(r.dispatch(r.state.tr.insertText(' ', end))).toBe(true);
+    expect(r.src).toBe('See. \\textbackslash{}foo \n');
+    um.undo();
+    expect(r.src).toBe('See. \\foo\n');
+    r.check();
+  });
+
+  test('a command takes the typed letters in place, guarded as typed text is', () => {
+    const { r, start, end } = typeIn('See.\n', ' \\cite');
+    const from = start + 'See. '.length;
+    r.select(from, end);
+    const c = r.bridge.insertCommand(r.state, '', undefined, true)!;
+    expect(c.expected).toBe('\\textbackslash{}cite');
+    const filled = r.bridge.fillCommand(c, '\\cite{k}');
+    expect(filled.replacement).toBe('\\cite{k}');
+    expect(r.bridge.applyCommand({ ...filled })).toBe('applied');
+    expect(r.src).toBe('See. \\cite{k}\n');
+    // Without `over` the letters stay, as for any selection.
+    const t = typeIn('See.\n', ' \\cite');
+    t.r.select(t.start + 'See. '.length, t.end);
+    expect(t.r.bridge.insertCommand(t.r.state, '')!.expected).toBe('');
+  });
+
+  test('a paragraph just opened with Enter and typed in has a place for the command', () => {
+    const r = replica('One.\n\nTwo.\n');
+    const tb = textblocks(r)[0];
+    const split = r.state.tr.split(tb.start + tb.size);
+    const at = tb.start + tb.size + 2;
+    // Enter: the caret is in the new paragraph, which the file has nothing of yet.
+    expect(r.dispatch(split.setSelection(TextSelection.create(split.doc, at)))).toBe(true);
+    let pos = at;
+    for (const c of '\\ref') {
+      expect(r.dispatch(r.state.tr.insertText(c, pos))).toBe(true);
+      pos++;
+    }
+    r.select(at, pos);
+    const c = r.bridge.insertCommand(r.state, '', undefined, true)!;
+    expect(c).not.toBeNull();
+    expect(r.bridge.applyCommand(r.bridge.fillCommand(c, '\\ref{a}'))).toBe('applied');
+    expect(r.src).toBe('One.\n\n\\ref{a}\n\nTwo.\n');
+  });
+});
+
 test('a span of blocks (a theorem: its \\begin, its body, its \\end) is replaced as one command', () => {
   const src = [
     'Before it.',

@@ -308,8 +308,8 @@ test('every conversion undoes to the text as typed; what is kept as text says so
   await clickAfterWord(page, 'Wren');
   await page.keyboard.type(' \\foo ');
   await expect(said(page)).toHaveText(TYPED('\\foo'));
-  want = change(want, about('Wren'), after('Wren', ' \\textbackslash{}foo '));
-  await savedAs(page, want);
+  const typedFoo = change(want, about('Wren'), after('Wren', ' \\textbackslash{}foo '));
+  await savedAs(page, typedFoo);
   await page.keyboard.press('Control+Z');
   want = change(want, about('Wren'), after('Wren', ' \\foo{}'));
   await savedAs(page, want);
@@ -401,9 +401,12 @@ test('the command list is a combobox that says how many commands it has; text co
   await expect(live(page)).toHaveText('5 LaTeX commands; \\textbf, Bold text');
   expect(await axeFound(page, 'the open combobox')).toEqual([]);
 
-  // More letters, fewer commands, said again.
-  await page.keyboard.type('x');
-  await expect(live(page)).toHaveText('3 LaTeX commands; \\textbf, Bold text');
+  // More letters, fewer commands, said again: one command, in the singular.
+  await page.keyboard.type('xta');
+  await expect.poll(() => offered(page)).toEqual(['textasciitilde']);
+  await expect(live(page)).toHaveText(
+    '1 LaTeX command; \\textasciitilde, A tilde character (~ is a tie)',
+  );
   await page.keyboard.press('Escape');
   await expect(galley).toHaveAttribute('aria-expanded', 'false');
   await expect(galley).not.toHaveAttribute('aria-controls', /./);

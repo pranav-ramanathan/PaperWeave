@@ -1128,7 +1128,10 @@ export function createVisual(opts: {
     block = false,
     formula = false,
     footnote = false,
+    over = false,
   }: {
+    /** The selection is typed letters that the insert takes in place (`Bridge.insertCommand`). */
+    over?: boolean;
     skipSpace?: boolean;
     /** What is given is the text of a footnote: the bridge puts it in \\footnote{...}, or refuses. */
     footnote?: boolean;
@@ -1146,7 +1149,7 @@ export function createVisual(opts: {
     const floated = block && bridge.floatsAfter(editor.state);
     const c = floated
       ? bridge.floatCommand(editor.state, '')
-      : bridge.insertCommand(editor.state, '');
+      : bridge.insertCommand(editor.state, '', undefined, over);
     if (!c) return null;
     if (floated) skipSpace = true;
     resume = { from: editor.state.selection.from, to: editor.state.selection.to, acted };

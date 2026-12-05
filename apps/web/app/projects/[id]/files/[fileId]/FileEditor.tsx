@@ -585,6 +585,11 @@ export default function FileEditor(props: {
     top: number;
     edit?: { name: string; run(): void };
   } | null>(null);
+  /**
+   * In Pages, the typed letters of a command whose tool is being asked for, as places in the text
+   * (set for the length of the ask, which is made at once): the insert takes them in place.
+   */
+  const replacing = useRef<{ anchor: number; head: number } | null>(null);
   /** Start inserting something where the caret is. The place is fixed now, not when it is done. */
   const inSource = () => modeNow.current === 'source' || !live.current?.visual;
   const inPages = () => pagesOn && modeNow.current === 'visual';
@@ -598,8 +603,14 @@ export default function FileEditor(props: {
    */
   const aim = (): boolean => {
     if (!inPages()) return true;
-    const held = pagesHandle.current.held();
     const visual = live.current?.visual;
+    // A command typed in the text (`\cite{`) asks with its letters, which the insert takes: the
+    // place is theirs, and holds even in a paragraph just opened with Enter (G1-F20).
+    if (replacing.current && visual) {
+      visual.aim(replacing.current.anchor, replacing.current.head);
+      return true;
+    }
+    const held = pagesHandle.current.held();
     if (held === 'gone') {
       setNote(
         'The text where the caret was has changed since. Nothing was changed: put the caret where it should go, then try again.',
@@ -677,7 +688,9 @@ export default function FileEditor(props: {
     formula = false,
   ) => {
     if (!aim()) return;
-    const apply = inSource() ? sourceApply() : live.current?.visual?.insertion({ block, formula });
+    const apply = inSource()
+      ? sourceApply()
+      : live.current?.visual?.insertion({ block, formula, over: !!replacing.current });
     if (apply) then(landed(name, apply));
     else setNote('Put the caret in the text where it should go, then try again.');
   };
@@ -1546,7 +1559,14 @@ export default function FileEditor(props: {
         macros: () => macros.current,
         path: props.path,
         // The toolbar's shortcuts, pressed on the page.
-        tool: (what) => asks.current[what](),
+        tool: (what, over) => {
+          replacing.current = over ?? null;
+          try {
+            asks.current[what]();
+          } finally {
+            replacing.current = null;
+          }
+        },
       });
     visual?.editor.on('selectionUpdate', reportSelection);
     visual?.editor.on('focus', reportSelection);
