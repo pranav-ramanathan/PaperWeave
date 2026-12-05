@@ -10,7 +10,9 @@
 // - `commandList`: the commands the page offers for those letters. The Source editor's own list
 //   (cm-latex.ts `LATEX_COMMANDS`, the one its completion offers) and the paper's own
 //   `\newcommand`s, each with what choosing it does on the page: a formula, one of the editor's
-//   tools, or a command as the page shows unknown commands (a raw inline atom).
+//   tools, a mark (`\emph`), or a command as the page shows unknown commands (a raw inline atom).
+//   Text commands come before maths ones: the list is for running text (G1-F20).
+// - `knownCommand`: the command a whole word names, which a space or a brace after it completes.
 import { definitions, textOf } from '@paperweave/latex';
 import { LATEX_COMMANDS } from '../cm-latex';
 import type { PagesTool } from './tools';
@@ -53,7 +55,20 @@ export type Choice =
   /** A command in the running text, as the page shows an unknown command; `open`: its field opens. */
   | { kind: 'command'; tex: string; open: boolean }
   /** One of the editor's tools, in the place the typed letters were. */
-  | { kind: 'tool'; tool: PagesTool };
+  | { kind: 'tool'; tool: PagesTool }
+  /** Emphasis, bold, italic or typewriter text: a mark that starts where the letters were. */
+  | { kind: 'mark'; mark: MarkName }
+  /** A tilde as a character (`~` typed is a tie, a non-breaking space). */
+  | { kind: 'tilde' };
+
+/** The marks a command starts (the schema's, packages/bridge/src/schema.ts). */
+export type MarkName = 'emph' | 'textbf' | 'textit' | 'texttt';
+const MARKS: Record<string, MarkName> = {
+  emph: 'emph',
+  textbf: 'textbf',
+  textit: 'textit',
+  texttt: 'texttt',
+};
 
 export type Command = {
   /** The name, without its backslash. */
@@ -62,7 +77,35 @@ export type Command = {
   choice: Choice;
   /** Defined by the paper itself. */
   own?: boolean;
+  /** Set in running text, not in maths: the list puts these first (a formula's is false). */
+  text: boolean;
 };
+
+/** Maths commands the Source list has no entry for, and what the page says of each. */
+const MORE_MATH: readonly [name: string, detail: string][] = [
+  ['le', 'Less than or equal'],
+  ['ge', 'Greater than or equal'],
+  ['ne', 'Not equal'],
+  ['tau', 'Greek tau'],
+  ['phi', 'Greek phi'],
+  ['rho', 'Greek rho'],
+  ['eta', 'Greek eta'],
+  ['xi', 'Greek xi'],
+  ['chi', 'Greek chi'],
+  ['pm', 'Plus or minus'],
+  ['times', 'Multiplication cross'],
+  ['cdot', 'Centred dot'],
+  ['ldots', 'Dots on the line'],
+  ['to', 'Right arrow'],
+];
+
+/**
+ * The commands of a macro body that are set in text: a body of words and these is a command in the
+ * text (`\newcommand{\sys}{\textsc{Weave}}`), not a formula.
+ */
+const TEXT_COMMANDS = new Set(
+  'textsc textbf textit emph textrm textsf texttt textnormal xspace mbox ldots dots'.split(' '),
+);
 
 /** Source commands that are maths: written in a formula, so offered as one. */
 const MATH = new Set(
@@ -106,16 +149,35 @@ const OWN_LIST: readonly Command[] = (() => {
     if (!name || seen.has(name)) continue;
     const empty = /\{\}/.test(c.label);
     const tool = TOOLS[name];
-    if (tool) out.push({ name, detail: c.detail, choice: { kind: 'tool', tool } });
+    if (tool) out.push({ name, detail: c.detail, text: true, choice: { kind: 'tool', tool } });
+    else if (MARKS[name])
+      out.push({ name, detail: c.detail, text: true, choice: { kind: 'mark', mark: MARKS[name] } });
     else if (MATH.has(name))
       out.push({
         name,
         detail: c.detail,
+        text: false,
         choice: { kind: 'formula', tex: c.label, open: empty },
       });
     else continue;
     seen.add(name);
   }
+  for (const [name, detail] of MORE_MATH)
+    if (!seen.has(name)) {
+      seen.add(name);
+      out.push({
+        name,
+        detail,
+        text: false,
+        choice: { kind: 'formula', tex: `\\${name}`, open: false },
+      });
+    }
+  out.push({
+    name: 'textasciitilde',
+    detail: 'A tilde character (~ is a tie)',
+    text: true,
+    choice: { kind: 'tilde' },
+  });
   return out;
 })();
 
@@ -126,14 +188,18 @@ export function paperCommands(src: string): Command[] {
   for (const d of definitions(src)) {
     if (d.params < 0 || seen.has(d.name)) continue;
     seen.add(d.name);
+    const words =
+      !/[\^_$]/.test(d.body) &&
+      (d.body.match(/\\[a-zA-Z@]+/g) ?? []).every((c) => TEXT_COMMANDS.has(c.slice(1)));
     const asText =
       d.kind !== 'operator' &&
-      (textOf(d.body, {}) !== null || (d.params > 0 && !MATHY.test(d.body)));
+      (textOf(d.body, {}) !== null || words || (d.params > 0 && !MATHY.test(d.body)));
     const args = '{}'.repeat(d.params);
     out.push({
       name: d.name.slice(1),
       detail: 'Defined in this paper',
       own: true,
+      text: asText,
       choice: asText
         ? { kind: 'command', tex: `${d.name}${args || '{}'}`, open: d.params > 0 }
         : { kind: 'formula', tex: `${d.name}${args}`, open: d.params > 0 },
@@ -147,8 +213,9 @@ export const LIST_MAX = 8;
 
 /**
  * The commands to offer for the letters typed after a backslash: those whose names start with
- * them, the shortest first (the one typed whole comes first), the paper's own before the
- * editor's where they are as long, at most `LIST_MAX`.
+ * them, the one typed whole first, then text commands before maths ones (the list is for running
+ * text), the shortest first, the paper's own before the editor's where they are as long, at most
+ * `LIST_MAX`.
  */
 export function commandList(letters: string, paper: readonly Command[]): Command[] {
   const have = new Set(paper.map((c) => c.name));
@@ -160,9 +227,16 @@ export function commandList(letters: string, paper: readonly Command[]): Command
     .sort(
       (x, y) =>
         Number(y.c.name === letters) - Number(x.c.name === letters) ||
+        Number(y.c.text) - Number(x.c.text) ||
         x.c.name.length - y.c.name.length ||
         x.i - y.i,
     )
     .slice(0, LIST_MAX)
     .map(({ c }) => c);
+}
+
+/** The command a whole word names (`alpha`, not `alp`): what a space or a brace after it completes. */
+export function knownCommand(word: string, paper: readonly Command[]): Command | null {
+  const first = commandList(word, paper)[0];
+  return first && first.name === word ? first : null;
 }

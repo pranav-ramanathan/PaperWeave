@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { ATOM, commandBefore, commandList, formulaBefore, paperCommands } from './habits';
+import {
+  ATOM,
+  commandBefore,
+  commandList,
+  formulaBefore,
+  knownCommand,
+  paperCommands,
+} from './habits';
 
 describe('formulaBefore: the closing $ just typed', () => {
   test('a formula is what is typed between two dollar signs, exactly', () => {
@@ -44,6 +51,8 @@ describe('commandList: what the page offers', () => {
   const paper = paperCommands(
     [
       '\\newcommand{\\method}{PaperWeave}',
+      '\\newcommand{\\sys}{\\textsc{Weave}}',
+      '\\newcommand{\\eps}{\\varepsilon}',
       '\\newcommand{\\RR}{\\mathbb{R}}',
       '\\newcommand{\\code}[1]{\\texttt{#1}}',
       '\\DeclareMathOperator{\\tr}{tr}',
@@ -54,20 +63,42 @@ describe('commandList: what the page offers', () => {
   test('the paper’s macros: words are a command in the text, maths are a formula', () => {
     const by = (n: string) => paper.find((c) => c.name === n)!.choice;
     expect(by('method')).toEqual({ kind: 'command', tex: '\\method{}', open: false });
+    // Not wrapped in $…$ because its body is a text command (G1-F20); a symbol still is a formula.
+    expect(by('sys')).toEqual({ kind: 'command', tex: '\\sys{}', open: false });
+    expect(by('eps')).toEqual({ kind: 'formula', tex: '\\eps', open: false });
     expect(by('code')).toEqual({ kind: 'command', tex: '\\code{}', open: true });
     expect(by('RR')).toEqual({ kind: 'formula', tex: '\\RR', open: false });
     expect(by('tr')).toEqual({ kind: 'formula', tex: '\\tr', open: false });
   });
   test('names that start with the letters, the whole one first, then the shortest', () => {
     expect(names('alp')).toEqual(['alpha']);
-    expect(names('in')).toEqual(['in', 'int', 'infty', 'includegraphics']);
+    expect(names('in')).toEqual(['in', 'includegraphics', 'int', 'infty']);
     expect(names('meth')).toEqual(['method']);
     expect(names('ALP')).toEqual(['alpha']);
   });
   test('a bare backslash lists the first few, and what has no node on the page is not offered', () => {
     expect(names('')).toHaveLength(8);
-    for (const none of ['documentclass', 'usepackage', 'maketitle', 'item', 'begin', 'emph'])
+    for (const none of ['documentclass', 'usepackage', 'maketitle', 'item', 'begin', 'textsc'])
       expect(names(none)).toEqual([]);
+  });
+  test('in text, text commands come before maths ones, the whole name typed first of all', () => {
+    expect(names('te')).toEqual(['textbf', 'textit', 'texttt', 'textasciitilde', 'text']);
+    expect(names('m')).toEqual(['method', 'mu', 'mathbb', 'mathrm', 'mathbf', 'mathcal']);
+    expect(names('text')).toEqual(['text', 'textbf', 'textit', 'texttt', 'textasciitilde']);
+    expect(names('ci')).toEqual(['cite', 'citep', 'citet']);
+  });
+  test('a whole name is a known command: what a space or a brace after it completes', () => {
+    expect(knownCommand('emph', paper)?.choice).toEqual({ kind: 'mark', mark: 'emph' });
+    expect(knownCommand('le', paper)?.choice).toEqual({
+      kind: 'formula',
+      tex: '\\le',
+      open: false,
+    });
+    expect(knownCommand('textasciitilde', paper)?.choice).toEqual({ kind: 'tilde' });
+    expect(knownCommand('eqref', paper)?.choice).toEqual({ kind: 'tool', tool: 'reference' });
+    expect(knownCommand('alp', paper)).toBeNull();
+    expect(knownCommand('foo', paper)).toBeNull();
+    expect(knownCommand('begin', paper)).toBeNull();
   });
   test('each command chooses the node the page has for it', () => {
     const one = (l: string) => commandList(l, paper)[0]!.choice;

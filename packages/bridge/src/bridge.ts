@@ -29,6 +29,9 @@ import {
   type Translation,
 } from './translate.ts';
 
+/** The origin of a change the person's undo history does not record (`Bridge.keepTyped`). */
+const UNRECORDED = { unrecorded: true };
+
 export type Host = { getState(): EditorState; dispatch(tr: Transaction): void };
 
 /** A structural edit: applied only if the text it was built against is still there. */
@@ -177,13 +180,13 @@ export class Bridge {
     }
   };
 
-  private splice(edits: Edit[]) {
+  private splice(edits: Edit[], origin: unknown = this) {
     this.ytext.doc!.transact(() => {
       for (const e of [...edits].reverse()) {
         if (e.to > e.from) this.ytext.delete(e.from, e.to - e.from);
         if (e.insert) this.ytext.insert(e.from, e.insert);
       }
-    }, this);
+    }, origin);
   }
 
   /**
@@ -432,6 +435,31 @@ export class Bridge {
   }
 
   /**
+   * The stretch `from` to `to` of one text block, if it is plain typed words that the source holds
+   * exactly as typing them writes it (`escape` of the words): the words and where they stand in the
+   * source (`a`, `b`), and the source. Null if it is anything else.
+   */
+  private typed(state: EditorState, from: number, to: number) {
+    const $from = state.doc.resolve(from);
+    const $to = state.doc.resolve(to);
+    if (from >= to || !$from.parent.isTextblock || !$from.sameParent($to)) return null;
+    let words = '';
+    let plain = true;
+    $from.parent.content.cut($from.parentOffset, $to.parentOffset).forEach((n) => {
+      if (n.isText && !n.marks.length) words += n.text;
+      else plain = false;
+    });
+    const spot = locate(this.model, state.doc, from);
+    const src = this.ytext.toString();
+    if (!plain || !spot || spot.block < 0 || src !== this.model.parsed.src) return null;
+    const a = toSrc(this.model, state.doc, from, 1);
+    const b = toSrc(this.model, state.doc, to, -1);
+    if (b <= a || src.slice(a, b) !== escape(words) || inPair(src, a) || inPair(src, b))
+      return null;
+    return { words, a, b, src };
+  }
+
+  /**
    * Put LaTeX in place of text just typed, in one splice (the page's input rules: `$x^2$` made a
    * formula, `\\alpha` a command). `from` to `to` is a stretch of one text block that is plain
    * typed words, no mark and no atom in it, and the source holds exactly what typing them writes
@@ -441,23 +469,17 @@ export class Bridge {
    * a display, and is refused. True once it is in; false, and nothing changed, otherwise. The
    * editor's own document follows the shared text: the caller puts the caret after it.
    */
-  replaceTyped(state: EditorState, from: number, to: number, latex: string): boolean {
-    const $from = state.doc.resolve(from);
-    const $to = state.doc.resolve(to);
-    if (from >= to || !$from.parent.isTextblock || !$from.sameParent($to) || !latex) return false;
-    let words = '';
-    let plain = true;
-    $from.parent.content.cut($from.parentOffset, $to.parentOffset).forEach((n) => {
-      if (n.isText && !n.marks.length) words += n.text;
-      else plain = false;
-    });
-    const spot = locate(this.model, state.doc, from);
-    const src = this.ytext.toString();
-    if (!plain || !spot || spot.block < 0 || src !== this.model.parsed.src) return false;
-    const a = toSrc(this.model, state.doc, from, 1);
-    const b = toSrc(this.model, state.doc, to, -1);
-    if (b <= a || src.slice(a, b) !== escape(words) || inPair(src, a) || inPair(src, b))
-      return false;
+  replaceTyped(
+    state: EditorState,
+    from: number,
+    to: number,
+    latex: string,
+    /** `latex` is a style group's two ends (`\\emph{}`), which text typed next goes between. */
+    group = false,
+  ): boolean {
+    const typed = latex ? this.typed(state, from, to) : null;
+    if (!typed) return false;
+    const { a, b, src } = typed;
     if ((latex.startsWith('$') && src[a - 1] === '$') || (latex.endsWith('$') && src[b] === '$'))
       return false;
     const lead = guard(src.slice(0, a), latex);
@@ -467,17 +489,39 @@ export class Bridge {
     const text = src.slice(0, a) + replacement + src.slice(b);
     const old = this.model.parsed;
     if (
-      !containedTyped(old, reparse(old, text), a, b - a, replacement.length) ||
+      !containedTyped(old, reparse(old, text), a, b - a, replacement.length, group) ||
       !containedTyped(
         old,
         parse(text, old.transparent, { ligatures: old.ligatures }),
         a,
         b - a,
         replacement.length,
+        group,
       )
     )
       return false;
     this.splice([{ from: a, to: b, insert: replacement }]);
+    return true;
+  }
+
+  /**
+   * Typed `\word` is kept as the text it is, so that undoing it gives the command: the text goes
+   * to the command (the source reads `\word`, as the page shows unknown commands), by a change
+   * the undo history does not record, and back to text by one it does. One undo then undoes the
+   * second and leaves the command. The caller cuts the history before this call, not after, so
+   * that the character that ended the word goes into the same step. False, nothing changed, if
+   * the words are not plain typed words as `replaceTyped` needs.
+   */
+  keepTyped(state: EditorState, from: number, to: number): boolean {
+    const typed = this.typed(state, from, to);
+    if (!typed) return false;
+    const { words, a, b, src } = typed;
+    const lead = guard(src.slice(0, a), words);
+    const trail = guard(src.slice(0, a) + lead + words, src[b] ?? '');
+    const raw = lead + words + trail;
+    if (HALF.test(raw)) return false;
+    this.splice([{ from: a, to: b, insert: raw }], UNRECORDED);
+    this.splice([{ from: a, to: a + raw.length, insert: escape(words) }]);
     return true;
   }
 

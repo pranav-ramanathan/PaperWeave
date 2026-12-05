@@ -96,6 +96,8 @@ export function containedTyped(
   from: number,
   was: number,
   len: number,
+  /** The change is a style group's two ends (`\emph{}`: nothing between), not one atom. */
+  group = false,
 ): boolean {
   if (old.blocks.length !== now.blocks.length || len === 0) return false;
   const a = leaves(old);
@@ -124,8 +126,12 @@ export function containedTyped(
     return false;
   // What is between: one atom, whole inside the change, with the words' own block around it.
   const within = b.filter((l) => !l.text && l.s >= from && l.e <= end);
-  if (within.length !== 1 || !within[0]!.atom) return false;
-  if (b.length !== aBefore.length + 1 + aAfter.length + b.filter((l) => l.text).length)
+  if (group) {
+    if (within.length !== 2 || !/:open:/.test(within[0]!.tag) || !/:close:/.test(within[1]!.tag))
+      return false;
+  } else if (within.length !== 1 || !within[0]!.atom) return false;
+  const made = within.length;
+  if (b.length !== aBefore.length + made + aAfter.length + b.filter((l) => l.text).length)
     return false;
   return b.every((l) => !(l.s < end && l.e > from) || l.own === at.own);
 }
