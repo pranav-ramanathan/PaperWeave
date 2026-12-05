@@ -345,14 +345,13 @@ test('a backslash nothing was made of stays text, and the page says so once; a n
   await savedAs(page, want);
 
   // A paragraph just opened with Enter: its first key is a backslash, and the list is there.
-  await clickAfterWord(page, 'Petrel');
-  await page.keyboard.press('End');
+  await clickAfterWord(page, 'shell.');
   await page.keyboard.press('Enter');
   await page.keyboard.type('\\alp');
   await expect.poll(() => offered(page)).toEqual(['alpha']);
   await page.keyboard.press('Tab');
   await page.keyboard.type(' last');
-  want = change(want, about('Petrel'), (p) => `${p}\n\n$\\alpha$ last`);
+  want = change(want, CODE, (p) => `${p}\n\n$\\alpha$ last`);
   await savedAs(page, want);
 });
 
