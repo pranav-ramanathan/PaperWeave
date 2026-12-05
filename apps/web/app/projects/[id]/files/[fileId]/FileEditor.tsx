@@ -399,7 +399,8 @@ type VisualFind = {
   replace(ms: Match[], replacement: string): Promise<{ done: number; skipped: number }>;
   caret(): number;
   selected(): string;
-  focus(): void;
+  /** Give the keyboard back to the text, with the match selected if one is given. */
+  focus(on?: Match): void;
   onChange(fn: () => void): () => void;
 };
 
@@ -1633,7 +1634,15 @@ export default function FileEditor(props: {
         const { from, to } = visual.editor.state.selection;
         return visual.editor.state.doc.textBetween(from, to, ' ');
       },
-      focus: () => visual.editor.view.focus(),
+      focus(on) {
+        // In Pages the text is the page's own, not the hidden visual editor: the keyboard goes
+        // there, with the match selected as a place in the file (G1-F12; before, the focus went
+        // to the hidden editor, which cannot hold it, and dropped to the page's body).
+        if (!pagesOn) return visual.editor.view.focus();
+        pagesHandle.current.land(
+          on ? { anchor: visual.toSource(on.from, 1), head: visual.toSource(on.to, -1) } : null,
+        );
+      },
       onChange(fn) {
         visual.editor.on('update', fn);
         return () => void visual.editor.off('update', fn);
@@ -2668,7 +2677,7 @@ function FindBar(props: {
   };
   const close = () => {
     onClose();
-    find.focus();
+    find.focus(current ?? undefined);
   };
   return (
     <div
