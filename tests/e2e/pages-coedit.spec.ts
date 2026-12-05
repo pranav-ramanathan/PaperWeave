@@ -120,8 +120,8 @@ async function bChanges(b: Page, from: string, digit: string) {
 async function aTypes(a: Page, digit: string) {
   await a.locator(INLINE).first().click();
   await expect(field(a)).toBeFocused();
+  // (The field holds what is inside the dollars: End is after the closing brace.)
   await a.keyboard.press('End');
-  await a.keyboard.press('ArrowLeft');
   await a.keyboard.press('ArrowLeft');
   await a.keyboard.press('Backspace');
   await a.keyboard.type(digit);
@@ -135,13 +135,13 @@ test('an open formula follows a co-author until typed in, and the edit made on i
 
   // 1. A opens the formula and has not typed: B's change shows in A's field as it arrives.
   await a.locator(INLINE).first().click();
-  await expect(field(a)).toHaveValue(FORMULA);
+  await expect(field(a)).toHaveValue('3 \\times 10^{-5}');
   await bChanges(b, '5', '6');
-  await expect(field(a)).toHaveValue('$3 \\times 10^{-6}$');
+  await expect(field(a)).toHaveValue('3 \\times 10^{-6}');
   // A now writes over what A sees, B's version: that is A's edit, and it is saved.
   await field(a).focus();
   await a.keyboard.press('ControlOrMeta+a');
-  await a.keyboard.type('$2 \\times 10^{-4}$');
+  await a.keyboard.type('2 \\times 10^{-4}');
   await a.keyboard.press('Escape');
   await expect(field(a)).toHaveCount(0);
   await expect.poll(() => fileText(b)).toContain('rate of $2 \\times 10^{-4}$ for 40');
@@ -168,11 +168,11 @@ test('a collision with a co-author is held, never saved: Use mine, Use theirs, O
 
   // 2. A types in the field; B then changes the same formula. A's field says it changed.
   await aTypes(a, '3');
-  await expect(field(a)).toHaveValue('$3 \\times 10^{-3}$');
+  await expect(field(a)).toHaveValue('3 \\times 10^{-3}');
   await bChanges(b, '5', '7');
   await expect.poll(() => fileText(a)).toContain('10^{-7}');
   await expect(a.locator(`${INLINE} .pw-m-note`)).toContainText('changed by someone else');
-  await expect(field(a)).toHaveValue('$3 \\times 10^{-3}$');
+  await expect(field(a)).toHaveValue('3 \\times 10^{-3}');
 
   // A clicks elsewhere on the page, moving on. The paper keeps B's version; A's is held: the
   // status line says so, and goes on saying so (never "All edits saved").

@@ -45,7 +45,15 @@ import { Decoration, DecorationSet, EditorView } from '@tiptap/pm/view';
 import type * as Y from 'yjs';
 import { VISUAL_SHORTCUTS } from '../visual';
 import { requestCompile } from '../workspace-bus';
-import { type FeatureEnv, footRoomOf, leadOf, mountFeatures, type Parts, roleOf } from './feature';
+import {
+  type FeatureEnv,
+  footRoomOf,
+  glueAfterOf,
+  leadOf,
+  mountFeatures,
+  type Parts,
+  roleOf,
+} from './feature';
 import { FEATURES } from './features';
 import { nearOf, roughLines, watchFar } from './far';
 import {
@@ -662,6 +670,8 @@ function lay(
       else if (laid.kind === 'heading') space = headOf(f, node.attrs.level).above;
       else if (prev.kind === 'heading') space = headOf(f, prev.node.attrs.level).below;
       else if (loose(laid) || loose(prev)) space = q(f.lineH / 2);
+      // Room something drawn after the block before it takes (a callout, G1-F19).
+      if (prev) space += glueAfterOf(ctx.parts, prev.node);
       height += space + laid.rows * laid.lh;
       const { at, changed } = laid.settled;
       units.push(
