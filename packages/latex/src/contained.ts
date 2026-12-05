@@ -2,7 +2,16 @@
 import { BRK, DEFAULT_TRANSPARENT, HARD, type Parsed, parse, textblocks } from './parse.ts';
 
 /** `atom` is true for an inline atom and for a display-math block. */
-type Leaf = { s: number; e: number; own: string; tag: string; atom: boolean; def: boolean };
+type Leaf = {
+  s: number;
+  e: number;
+  own: string;
+  tag: string;
+  atom: boolean;
+  def: boolean;
+  /** Running text: the one kind of piece that may be cut up differently by an edit. */
+  text: boolean;
+};
 
 /** Every stretch of source that is read as one thing, in order, with where it sits. */
 function leaves(p: Parsed): Leaf[] {
@@ -19,6 +28,7 @@ function leaves(p: Parsed): Leaf[] {
         tag: `${own}:${more}`,
         atom: b.body.kind === 'math',
         def: false,
+        text: false,
       });
       return;
     }
@@ -32,6 +42,7 @@ function leaves(p: Parsed): Leaf[] {
           tag: `${own}:${q.k}:${q.type ?? ''}:${q.mark ?? ''}:${q.ch ?? ''}:${q.marks.join()}`,
           atom: q.k === 'atom',
           def: q.type === 'def',
+          text: q.k === 'text' || q.k === 'esc',
         });
     });
   });
@@ -69,6 +80,54 @@ export function contained(
   if (b[i].s !== from || b[j - 1].e !== from + len || len === 0) return false;
   for (let k = i; k < j; k++) if (b[k].own !== a[i].own) return false;
   return true;
+}
+
+/**
+ * Whether replacing `was` bytes at `from` of `old`'s source, running text typed (escaped words),
+ * with `len` bytes of LaTeX (a formula, a command: one inline atom, with any guard `{}` it
+ * carries) gave `now` with everything else read as it was: the same blocks; every piece that is
+ * not running text (a style group's ends, an atom, a block's own command) outside the change the
+ * same, shifted by its change in length; none of them inside the typed words; and the change
+ * itself one atom and running text, in the block and list item the words were in.
+ */
+export function containedTyped(
+  old: Parsed,
+  now: Parsed,
+  from: number,
+  was: number,
+  len: number,
+): boolean {
+  if (old.blocks.length !== now.blocks.length || len === 0) return false;
+  const a = leaves(old);
+  const b = leaves(now);
+  const to = from + was;
+  const end = from + len;
+  const d = len - was;
+  const at = a.find((l) => l.text && l.s <= from && from < l.e);
+  if (!at) return false;
+  const before = (l: Leaf, edge: number) => !l.text && l.e <= edge;
+  const sameBefore = (x: Leaf, y: Leaf) => x.s === y.s && x.e === y.e && x.tag === y.tag;
+  // Nothing but running text lies in the typed words.
+  if (a.some((l) => !l.text && l.s < to && l.e > from)) return false;
+  const aBefore = a.filter((l) => before(l, from));
+  const bBefore = b.filter((l) => before(l, from));
+  if (aBefore.length !== bBefore.length || aBefore.some((l, i) => !sameBefore(l, bBefore[i]!)))
+    return false;
+  const aAfter = a.filter((l) => !l.text && l.s >= to);
+  const bAfter = b.filter((l) => !l.text && l.s >= end);
+  if (
+    aAfter.length !== bAfter.length ||
+    aAfter.some(
+      (l, i) => l.s + d !== bAfter[i]!.s || l.e + d !== bAfter[i]!.e || l.tag !== bAfter[i]!.tag,
+    )
+  )
+    return false;
+  // What is between: one atom, whole inside the change, with the words' own block around it.
+  const within = b.filter((l) => !l.text && l.s >= from && l.e <= end);
+  if (within.length !== 1 || !within[0]!.atom) return false;
+  if (b.length !== aBefore.length + 1 + aAfter.length + b.filter((l) => l.text).length)
+    return false;
+  return b.every((l) => !(l.s < end && l.e > from) || l.own === at.own);
 }
 
 /** The most source `containedNear` will parse. One paragraph with no blank line can be any size. */

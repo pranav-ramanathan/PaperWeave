@@ -13,7 +13,7 @@ import { onBuilds } from './settle';
 import { lookShown } from './honest';
 import { type HardFeed, hardFeed } from './hardfeed';
 import { MINI_CLASS } from './mini-editor';
-import { type ClassFile, classLook, watchClass } from './classlooks';
+import { type ClassFile, classLook, sameAsClass, watchClass } from './classlooks';
 import { frameFromLook, type Frame } from './sheets';
 import { declareServedFaces, facesOf, loadFaces, type WantedFace } from './servedfonts';
 import {
@@ -34,7 +34,13 @@ const fieldOpen = (host: HTMLElement) => !!host.querySelector(`.${MINI_CLASS}`);
  * is the paper's setup as the look reads it (`setupOf`): two looks with the same setup are the
  * same look, and the page is not drawn again for the second.
  */
-type Learned = { frame: Frame; styles: PageStyles; note: string | null; same: string };
+type Learned = {
+  frame: Frame;
+  styles: PageStyles;
+  note: string | null;
+  same: string;
+  look: ServedLook;
+};
 
 /**
  * The paper's own look as far as it is known: `build` is the build whose look was read last, and
@@ -122,7 +128,29 @@ function from(look: ServedLook): Learned {
     styles,
     note: approximateNote(look, styles),
     same: setupOf(look),
+    look,
   };
+}
+
+/**
+ * A paper too short to confirm what TeX said of its page, whose page is its class's checked-in
+ * one (the same paper, columns and type), is not a class new to PaperWeave: its note goes. The
+ * same object comes back for the same two looks, so that the view is not drawn again.
+ */
+const confirmed = new WeakMap<Learned, WeakMap<Learned, Learned>>();
+function confirmedBy(own: Learned | null | undefined, cls: Learned | null | undefined) {
+  if (!own || !cls || own === cls) return own;
+  const { look } = own;
+  if (look.confidence !== 'low' || look.reasons.some((r) => r !== 'few-lines')) return own;
+  if (!sameAsClass(look, cls.look)) return own;
+  let by = confirmed.get(own);
+  if (!by) confirmed.set(own, (by = new WeakMap()));
+  let made = by.get(cls);
+  if (!made) {
+    const sure: ServedLook = { ...look, confidence: 'high', reasons: [] };
+    by.set(cls, (made = { ...own, note: approximateNote(sure, own.styles) }));
+  }
+  return made;
 }
 
 /** The bar above the pages, made once for the frame: the status goes in it, then the messages. */
@@ -304,7 +332,7 @@ export function PagesView({
 
   // The look the page is drawn in: the paper's own when it has one, else the class's. Undefined,
   // and the page not yet drawn, while neither is known.
-  const learned = own?.learned ?? checked;
+  const learned = confirmedBy(own?.learned, checked) ?? checked;
 
   // The builds of the paper, for the pictures of the blocks Pages cannot draw (P31): one feed for
   // as long as the paper is shown. A view drawn again (in a new look) starts from the pictures the
@@ -378,12 +406,15 @@ export function PagesView({
   const tellLook = () =>
     lookShown({
       build: own?.build ?? null,
-      own: !!own?.learned && !own.unknown && drawnIn.current?.look === own.learned,
+      own:
+        !!own?.learned &&
+        !own.unknown &&
+        drawnIn.current?.look === confirmedBy(own.learned, checked),
       note: drawnIn.current?.note ?? null,
     });
   const tell = useRef(tellLook);
   tell.current = tellLook;
-  useEffect(() => tell.current(), [own]);
+  useEffect(() => tell.current(), [own, checked]);
   useEffect(() => () => lookShown({ build: null, own: false, note: null }), []);
 
   // The view on screen. A redraw (a new look, a new file) leaves it there, taking clicks and keys,

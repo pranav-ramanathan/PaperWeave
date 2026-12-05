@@ -3010,6 +3010,67 @@ describe('" typed in the visual view', () => {
   });
 });
 
+describe("TeX's ligatures typed and shown in Pages (the bridge asked for them)", () => {
+  const ON = { ligatures: true };
+  test('not asked for (the visual view), they are as typed: two hyphens, one caret step each', () => {
+    const r = replica('One -- two, "q" ``a\'\'.\n');
+    expect(shown(r)).toBe('One -- two, "q" ``a\'\'.');
+    const at = textblocks(r)[0].start + 4;
+    expect(r.dispatch(r.state.tr.insertText('X', at + 1))).toBe(true);
+    expect(r.src).toBe('One -X- two, "q" ``a\'\'.\n');
+    r.check();
+  });
+  test('a straight " shows as the PDF has it (”)', () => {
+    const r = replica('He said "hi" and left.\n', undefined, ON);
+    expect(shown(r)).toBe('He said \u201dhi\u201d and left.');
+    r.check();
+  });
+
+  test('-- is one character: the caret goes over it whole, and the splice is exact', () => {
+    const r = replica('One -- two.\n', undefined, ON);
+    expect(shown(r)).toBe('One \u2013 two.');
+    const at = textblocks(r)[0].start + 4; // before the dash
+    // Typed before it and after it: the source's bytes are where the characters are.
+    expect(r.dispatch(r.state.tr.insertText('X', at))).toBe(true);
+    expect(r.src).toBe('One X-- two.\n');
+    expect(r.dispatch(r.state.tr.insertText('Y', at + 2))).toBe(true);
+    expect(r.src).toBe('One X--Y two.\n');
+    r.check();
+    // One Backspace takes it whole, both bytes, and no more.
+    expect(r.dispatch(r.state.tr.delete(at + 1, at + 2))).toBe(true);
+    expect(r.src).toBe('One XY two.\n');
+    r.check();
+  });
+
+  test('a hyphen typed beside a hyphen makes the en dash, and a third the em dash', () => {
+    const r = replica('One - two.\n', undefined, ON);
+    const at = textblocks(r)[0].start + 5; // after the hyphen
+    expect(r.dispatch(r.state.tr.insertText('-', at))).toBe(true);
+    expect(r.src).toBe('One -- two.\n');
+    expect(shown(r)).toBe('One \u2013 two.');
+    r.check();
+    const after = textblocks(r)[0].start + 5; // after the en dash
+    expect(r.dispatch(r.state.tr.insertText('-', after))).toBe(true);
+    expect(r.src).toBe('One --- two.\n');
+    expect(shown(r)).toBe('One \u2014 two.');
+    r.check();
+  });
+
+  test("`` and '' are one curly quote each; the source keeps what was typed", () => {
+    const r = replica("The ``slow path'' covers.\n", undefined, ON);
+    expect(shown(r)).toBe('The \u201cslow path\u201d covers.');
+    const at = textblocks(r)[0].start + 5; // after the opening quote
+    expect(r.dispatch(r.state.tr.insertText('s', at))).toBe(true);
+    expect(r.src).toBe("The ``slow path'' covers.\n".replace('``', '``s'));
+    r.check();
+  });
+
+  test('a ligature in a typewriter face is not one', () => {
+    const r = replica('Run \\texttt{a--b} now.\n', undefined, ON);
+    expect(shown(r)).toBe('Run a--b now.');
+  });
+});
+
 describe('cut and paste of a stretch of source', () => {
   const SENT =
     'The effect was significant ($p < 0.05$) as shown by \\cite{smith2020} in Figure~\\ref{fig:a}\\footnote{See appendix.}, with p \\textless{} 0.05 in 50\\% of \\emph{all} cases.';
@@ -4028,6 +4089,104 @@ describe('where a change to the shared text is (unchangedOf)', () => {
       );
     }
     bridge.destroy();
+  });
+});
+
+describe('typed text made LaTeX (replaceTyped, G1-F10)', () => {
+  /** Type `text` at the end of the first paragraph, one key at a time, as the page's keys do. */
+  function typeIn(src: string, text: string, ligatures = false) {
+    const r = replica(src, undefined, { ligatures });
+    const b = textblocks(r)[0];
+    let at = b.start + b.size;
+    for (const c of text) {
+      expect(r.dispatch(r.state.tr.insertText(c, at))).toBe(true);
+      // A ligature (`--`) is one character where two were typed: the end is read, not counted.
+      const now = textblocks(r)[0];
+      at = now.start + now.size;
+    }
+    return { r, start: b.start, end: at };
+  }
+
+  test('what was typed is replaced by the LaTeX, in the source and in the document', () => {
+    const { r, start, end } = typeIn('Cost is.\n', ' of $x^2$');
+    expect(r.src).toBe('Cost is. of \\$x\\textasciicircum{}2\\$\n');
+    const from = start + 'Cost is. of '.length;
+    expect(r.bridge.replaceTyped(r.state, from, end, '$x^2$')).toBe(true);
+    expect(r.src).toBe('Cost is. of $x^2$\n');
+    r.check();
+    expect(r.state.doc.nodeAt(from)?.type.name).toBe('math_inline');
+    expect(r.state.doc.nodeAt(from)?.attrs.src).toBe('$x^2$');
+  });
+
+  test("a backslash typed is the formula's own", () => {
+    const { r, start, end } = typeIn('Every.\n', ' $\\tau$ ms');
+    const from = start + 'Every. '.length;
+    expect(r.bridge.replaceTyped(r.state, from, from + 6, '$\\tau$')).toBe(true);
+    expect(r.src).toBe('Every. $\\tau$ ms\n');
+    r.check();
+    expect(end).toBeGreaterThan(from);
+  });
+
+  test('refuses what is not plain typed text, or would change how its surroundings read', () => {
+    // Marked text: the typed words are inside \texttt.
+    const t = typeIn('a \\texttt{b}\n', '$z$');
+    const at = textblocks(t.r)[0].start + 'a b'.length;
+    expect(t.r.bridge.replaceTyped(t.r.state, at, at + 3, '$z$')).toBe(false);
+    expect(t.r.src).toBe('a \\texttt{b\\$z\\$}\n');
+    // Not what typing the words writes: the source has a bare group where the page shows letters.
+    const u = replica('{a}b c\n');
+    const s = textblocks(u)[0].start;
+    expect(u.bridge.replaceTyped(u.state, s, s + 2, '$x$')).toBe(false);
+    expect(u.src).toBe('{a}b c\n');
+    // A `$` before it would make `$$`.
+    const v = typeIn('A $a$ b\n', '$');
+    const e = textblocks(v.r)[0].start + 2;
+    expect(v.r.bridge.replaceTyped(v.r.state, e, e + 1, '$a$')).toBe(false);
+  });
+
+  test('a formula typed in a heading or a list item is made there', () => {
+    for (const [src, want] of [
+      ['\\section{Intro}\n\nText.\n', '\\section{Intro $y$}\n\nText.\n'],
+      [
+        '\\begin{itemize}\n\\item one\n\\item two\n\\end{itemize}\n',
+        '\\begin{itemize}\n\\item one $y$\n\\item two\n\\end{itemize}\n',
+      ],
+      ['Para % note\nsecond\n', 'Para % note\nsecond $y$\n'],
+    ] as const) {
+      const { r, end } = typeIn(src, ' $y$');
+      expect(r.bridge.replaceTyped(r.state, end - 3, end, '$y$'), src).toBe(true);
+      expect(r.src).toBe(want);
+      r.check();
+    }
+  });
+
+  test('with ligatures on (Pages), the formula is made and nothing else changes', () => {
+    // Dashes and quotes elsewhere in the paragraph.
+    const a = typeIn("Pages 1--2 and ``quoted'' words.\n", ' so $x^2$', true);
+    expect(a.r.src).toContain('\\$x\\textasciicircum{}2\\$');
+    const from = a.end - 5;
+    expect(a.r.bridge.replaceTyped(a.r.state, from, a.end, '$x^2$')).toBe(true);
+    expect(a.r.src).toBe("Pages 1--2 and ``quoted'' words. so $x^2$\n");
+    a.r.check();
+    // Right after an en dash.
+    const b = typeIn('a --', ' $x$', true);
+    const ok = b.r.bridge.replaceTyped(b.r.state, b.end - 3, b.end, '$x$');
+    expect(b.r.src).toBe(ok ? 'a -- $x$' : 'a -- \\$x\\$');
+    expect(ok).toBe(true);
+    b.r.check();
+    // Two hyphens typed, then a formula, in one paragraph.
+    const c = typeIn('Go.\n', ' a--b $y$', true);
+    expect(c.r.bridge.replaceTyped(c.r.state, c.end - 3, c.end, '$y$')).toBe(true);
+    expect(c.r.src).toBe('Go. a--b $y$\n');
+    c.r.check();
+  });
+
+  test('a command goes in guarded as typed text is', () => {
+    const { r, start, end } = typeIn('See.\n', ' \\method');
+    const from = start + 'See. '.length;
+    expect(r.bridge.replaceTyped(r.state, from, end, '\\method{}')).toBe(true);
+    expect(r.src).toBe('See. \\method{}\n');
+    r.check();
   });
 });
 

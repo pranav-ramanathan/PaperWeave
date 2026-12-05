@@ -41,6 +41,8 @@ export type Frame = {
   heads: Record<number, HeadShape>;
   /** The baseline of the page number, from the sheet's top, or null for none. */
   folio: number | null;
+  /** The middle of the page number, from the sheet's left: the text block's, as the class sets it. */
+  folioX: number;
   /** `\clubpenalty`, `\widowpenalty`. */
   club: number;
   widow: number;
@@ -95,6 +97,31 @@ function glueOf(
   };
 }
 
+/** `\footskip` of `article`'s plain page style, in points: the foot's baseline below the text. */
+const FOOTSKIP = 30;
+
+/**
+ * Where the class prints the page number, as the sheet's top and the text block's middle. A look
+ * says it in the PDF's own coordinates, up from the page's foot (a page's foot is where `article`
+ * prints it; `amsart` prints it in its head), so it is drawn where the PDF has it, if that is
+ * outside the text block. Else `article`'s plain page style: `\footskip` below the last baseline,
+ * in the text block's middle. A look that found no number draws none (IEEEtran's conference
+ * pages have none).
+ */
+function folioOf(look: LookNumbers, first: number, last: number): Pick<Frame, 'folio' | 'folioX'> {
+  const f = look.folio;
+  const left = look.columns[0]?.left ?? look.margins.left;
+  const right = look.columns[look.columns.length - 1]?.right ?? left + look.textBlock.width;
+  const middle = (left + right) / 2;
+  if (!f) return { folio: null, folioX: middle * PX };
+  const top = look.page.height - f.y;
+  const outside = top > 0 && top < look.page.height && (top < first - 4 || top > last + 4);
+  return {
+    folio: (outside ? top : last + FOOTSKIP) * PX,
+    folioX: (outside && f.x > left && f.x < right ? f.x : middle) * PX,
+  };
+}
+
 /** The page of a paper whose look is `look` (pdf.js measurements and TeX's own numbers). */
 export function frameFromLook(file: {
   look: LookNumbers;
@@ -142,7 +169,7 @@ export function frameFromLook(file: {
     indent: q((tex('paragraph indent (\\parindent)') ?? look.parIndent.value ?? 15) * PX),
     glue: glueOf(look.body.font, size, sizePx, tex),
     heads: { 1: head(1, size * 1.44), 2: head(2, size * 1.2), 3: head(3, size) },
-    folio: look.folio ? look.folio.y * PX : null,
+    ...folioOf(look, baseline, baseline + (lines - 1) * leading),
     club: 150,
     widow: 150,
   };
@@ -175,7 +202,8 @@ export const ARTICLE: Frame = frameFromLook({
     },
     textBlock: { width: 358.7, firstToLastBaseline: 533.95, linesPerColumn: 40 },
     parIndent: { value: 17, agree: 1, n: 1 },
-    folio: { y: 701.1, x: 297.64, n: 1 },
+    // Up from the foot, as a look says it: 30pt below the last baseline (\footskip).
+    folio: { y: 140.79, x: 305.1, n: 1 },
     headings: {
       section: {
         found: 1,
@@ -220,7 +248,7 @@ export function drawSheets(root: HTMLElement) {
   let drawn = '';
   return {
     update(pages: number, f: Frame) {
-      const key = `${pages}|${f.pageW}|${f.pageH}|${f.gap}|${f.folio}`;
+      const key = `${pages}|${f.pageW}|${f.pageH}|${f.gap}|${f.folio}|${f.folioX}`;
       if (key === drawn) return;
       drawn = key;
       root.style.height = `${pages * (f.pageH + f.gap)}px`;
@@ -237,6 +265,7 @@ export function drawSheets(root: HTMLElement) {
             const no = document.createElement('span');
             no.className = 'pg-folio';
             no.style.top = `${f.folio}px`;
+            no.style.left = `${f.folioX}px`;
             no.textContent = String(p + 1);
             sheet.append(no);
           }

@@ -322,12 +322,18 @@ function linesOf(pages: LookPage[], bodyKey: string): Line[] {
  */
 function columnsOf(body: Line[], bodySize: number): ColumnBox[] {
   const cols: ColumnBox[] = [];
-  for (const [r] of peaks(
+  // The strongest peak first: the column's own edge is where most lines end. A short last line
+  // of a paragraph that recurs (a list's item, a closing line) can make a peak of its own, left
+  // of the edge; taken first, it made a column of it and the real one then overlapped it.
+  const ends = peaks(
     body.map((l) => l.x1),
     1,
     0.08,
-  )) {
+  ).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  for (const [r] of ends) {
     const mine = body.filter((l) => Math.abs(l.x1 - r) <= 1.0);
+    // An edge two lines share is a coincidence of two lines, not a column.
+    if (mine.length < 3) continue;
     const lefts = peaks(
       mine.map((l) => l.x0),
       0.25,

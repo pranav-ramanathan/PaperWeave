@@ -18,7 +18,6 @@ import { builds, onPdf, pdfNow } from '../../pdfstate';
 import type { Here } from '../carry';
 import type { FeatureEnv, PagesFeature } from '../feature';
 import {
-  hasLigature,
   lookNow,
   onLook,
   overlaps,
@@ -212,9 +211,6 @@ function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
     // not know): the PDF prints something else there, or nothing.
     else if (p.node.type.name === 'raw_block' && !p.role && !isHard(p.node))
       tell(b, 'LaTeX is shown here as it is written, not as the PDF prints it');
-    if (p.node.isTextblock || p.node.type.name === 'list')
-      if (hasLigature(p.node.textContent))
-        tell(b, `${noun} shows -- or \`\` where the PDF has – or “`);
   }
   for (const [a, b] of overlaps(rows))
     tell(b, `${nounOf(L.placed(b).node)} is drawn over ${nounOf(L.placed(a).node)}`);
