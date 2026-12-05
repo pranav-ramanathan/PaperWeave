@@ -62,14 +62,11 @@ const WORDS =
   'holds for sparse networks in the general case where convergence remains linear and bounded';
 
 /**
- * article-basic, which Pages draws as the PDF is (pages-status.spec.ts, c: but for its sentence of
- * TeX's ligatures, put in words), with paragraphs added to its Introduction until it is four pages
+ * article-basic, which Pages draws as the PDF is (pages-status.spec.ts, c), with paragraphs added to its Introduction until it is four pages
  * long. One of them ends in a word to put the caret at, and the PDF puts it on page 2.
  */
 const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'article-basic');
-const CLEAN = readFileSync(join(FIXTURE, 'main.tex'), 'utf8')
-  .replace('one machine -- no network hops --', 'one machine, with no network hops,')
-  .replace("The ``slow path'' covers", 'The slow path covers');
+const CLEAN = readFileSync(join(FIXTURE, 'main.tex'), 'utf8');
 const LONG = (() => {
   const more: string[] = [];
   for (let i = 1; i <= 20; i++)

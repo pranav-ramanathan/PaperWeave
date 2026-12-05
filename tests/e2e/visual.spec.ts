@@ -1777,3 +1777,39 @@ test("a paper's own text macros read as words, and the source keeps what was wri
     .poll(() => sourceText(page))
     .toBe(main.replace('We built \\sys{}', 'We built fast \\sys{}').replace(/\n/g, ''));
 });
+
+// TeX's ligatures are Pages' (G1-F15): the visual view, with PAGES off, shows the text as typed.
+test("TeX's ligatures are not drawn in the visual view: -- --- `` '' and \" are as typed", async ({
+  browser,
+}) => {
+  const { page, email } = await person(browser, 'vis-ligatures');
+  const LINE = 'One machine -- no hops --- none, the ``slow\'\' way, "yes" alphaend.';
+  const main = [
+    '\\documentclass{article}',
+    '\\begin{document}',
+    LINE,
+    '',
+    'A second paragraph.',
+    '\\end{document}',
+    '',
+  ].join('\n');
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Ligatures ${run}.zip`);
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(main) }]));
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await expect(status(page)).toHaveText('All edits saved.');
+  // Shown literally, as on main.
+  await expect(page.locator(VISUAL).locator('p').filter({ hasText: 'One machine' })).toHaveText(
+    LINE,
+  );
+  // Typing - - gives two hyphens, and the source holds them, byte for byte.
+  await clickAfter(page, VISUAL, 'alphaend');
+  await page.keyboard.type('--');
+  await expect(page.locator(VISUAL).locator('p').filter({ hasText: 'One machine' })).toHaveText(
+    LINE.replace('alphaend.', 'alphaend--.'),
+  );
+  await showSource(page);
+  await expect.poll(() => sourceText(page)).toContain(LINE.replace('alphaend.', 'alphaend--.'));
+});

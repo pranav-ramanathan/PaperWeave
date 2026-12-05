@@ -58,9 +58,9 @@
 }
 .pg-folio {
   position: absolute;
-  left: 0;
-  right: 0;
-  translate: 0 -80%;
+  /* Its middle is set on it (left), the text block's middle; its baseline is its top, about. */
+  translate: -50% -80%;
+  white-space: nowrap;
   text-align: center;
   color: #111;
   font:

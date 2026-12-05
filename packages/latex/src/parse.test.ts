@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import {
   coverage,
   decodeFile,
@@ -11,6 +11,7 @@ import {
   citeIndex,
   includeGraph,
   labelIndex,
+  type Body,
   parse,
   REFS,
   reparse,
@@ -791,4 +792,71 @@ test('a command that prints nothing is an atom of its own', () => {
   expect(br[at][0]).toBe('atom');
   expect(br[at + 1][0]).toBe('ws');
   expect(pieces('a\\ b\n').filter((q) => q[0] === 'esc')).toEqual([['esc', '\\ ', ' ']]);
+});
+
+// TeX's ligatures: shown as the one character the PDF has, kept as typed in the source.
+describe('TeX ligatures in plain text, where asked for (Pages)', () => {
+  test('not asked for, nothing changes: the text stays as typed, and \\symbol{34} is a straight quote', () => {
+    const p = parse('a -- b --- c ``d\'\' "e" \\symbol{34}\n');
+    const pieces = (p.blocks[0].body as Extract<Body, { kind: 'para' }>).pieces;
+    expect(pieces.filter((x) => x.k === 'esc').map((x) => x.ch)).toEqual(['"']);
+    expect(p.ligatures).toBeUndefined();
+    expect(reparse(p, 'a -- b\n').ligatures).toBeUndefined();
+  });
+  test("asked for, it is kept by reparse, and \\symbol{34} is the quote OT1 prints, or T1's", () => {
+    const p = parse('a -- b\n', undefined, { ligatures: true });
+    expect(reparse(p, 'a -- b ---\n').ligatures).toBe(true);
+    const sym = (s: string) =>
+      (
+        parse(s, undefined, { ligatures: true }).blocks.find((b) => b.body.kind === 'para')!
+          .body as Extract<Body, { kind: 'para' }>
+      ).pieces
+        .filter((x) => x.k === 'esc')
+        .map((x) => x.ch);
+    expect(sym('\\symbol{34}x\n')).toEqual(['\u201d']);
+    expect(sym('\\usepackage[T1]{fontenc}\n\\begin{document}\n\\symbol{34}x\n')).toEqual(['"']);
+  });
+  const shown = (src: string) => {
+    const p = parse(src, undefined, { ligatures: true });
+    assertLossless(p);
+    const { start, body } = p.blocks.find((x) => x.body.kind === 'para')!;
+    return (body as Extract<Body, { kind: 'para' }>).pieces
+      .filter((x) => ['text', 'esc', 'atom', 'ws'].includes(x.k))
+      .map((x) => (x.k === 'esc' ? x.ch : src.slice(start + x.s, start + x.e)))
+      .join('');
+  };
+  test('-- and --- are an en and an em dash; a lone hyphen is not a ligature', () => {
+    expect(shown('one machine -- no hops --- none\n')).toBe(
+      'one machine \u2013 no hops \u2014 none',
+    );
+    expect(shown('pages 3--4, a well-known result\n')).toBe('pages 3\u20134, a well-known result');
+    expect(shown('a----b\n')).toBe('a\u2014-b');
+  });
+  test("`` and '' are curly double quotes; a single quote stays as typed", () => {
+    expect(shown("the ``slow path'' it's\n")).toBe("the \u201cslow path\u201d it's");
+  });
+  test('a straight " prints as the right double quote, or stays straight in T1', () => {
+    expect(shown('say "yes"\n')).toBe('say \u201dyes\u201d');
+    const t1 = '\\usepackage[T1]{fontenc}\n\\begin{document}\n\nsay "yes"\n';
+    expect(shown(t1)).toBe('say "yes"');
+  });
+  test('each ligature is one esc piece over exactly its source bytes', () => {
+    const src = "a--b---c``d''e\"f\n";
+    const p = parse(src, undefined, { ligatures: true });
+    const escs = (p.blocks[0].body as Extract<Body, { kind: 'para' }>).pieces.filter(
+      (x) => x.k === 'esc',
+    );
+    expect(escs.map((x) => [src.slice(x.s, x.e), x.ch])).toEqual([
+      ['--', '\u2013'],
+      ['---', '\u2014'],
+      ['``', '\u201c'],
+      ["''", '\u201d'],
+      ['"', '\u201d'],
+    ]);
+  });
+  test('not in a typewriter face, not across a group, not in an atom', () => {
+    expect(shown('\\texttt{a--b} c\n')).toBe('a--b c');
+    expect(shown('a-{}-b\n')).toBe('a-{}-b');
+    expect(shown('see \\url{http://x.org/a--b} now\n')).toBe('see \\url{http://x.org/a--b} now');
+  });
 });

@@ -238,6 +238,41 @@ describe('papers the look cannot fully trust', () => {
   });
 });
 
+describe('a long one-column paper', () => {
+  /** Five pages of justified lines, with a short last line that falls in the same place on each. */
+  function longPaper(): LookInput {
+    const base = input('article-basic');
+    const font = Object.keys(base.fonts).find((f) => base.fonts[f].name.includes('CMR10'))!;
+    const pages: LookPage[] = Array.from({ length: 5 }, () => ({
+      width: 595.28,
+      height: 841.89,
+      rotate: 0,
+      items: Array.from({ length: 40 }, (_, k) => {
+        const short = k % 7 === 6;
+        return {
+          str: 'a justified line of body text that is long enough to count',
+          x: 125.8,
+          y: 700 - 13.6 * k,
+          w: short ? 136.25 : 358.66,
+          size: 10.91,
+          font,
+        };
+      }),
+    }));
+    return { ...base, pages };
+  }
+
+  test("a short last line that recurs is not a column: the text block is TeX's, and it is trusted", () => {
+    const look = learnLook(longPaper());
+    expect(look.columns).toHaveLength(1);
+    expect(look.columns[0].left).toBeCloseTo(125.8, 1);
+    expect(look.columns[0].width).toBeCloseTo(358.66, 1);
+    expect(look.columnChanges).toEqual([]);
+    expect(look.reasons).toEqual([]);
+    expect(look.confidence).toBe('high');
+  });
+});
+
 describe('heading styles, found by matching the source to the print', () => {
   test('IEEEtran: sections in small capitals, centred, Roman numbers; subsections italic, "A."', () => {
     const h = learnLook(input('ieee-multifile')).headings;
