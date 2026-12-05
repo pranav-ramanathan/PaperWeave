@@ -200,7 +200,8 @@ export type MountedFeature = {
    */
   keys?: {
     moves?(event: KeyboardEvent): boolean;
-    down(view: EditorView, event: KeyboardEvent): boolean;
+    /** `laidOut`: the galley is shown as it is laid out (`asLaidOut`), not on sheets. */
+    down(view: EditorView, event: KeyboardEvent, laidOut: boolean): boolean;
   };
   /** The editor is made and has the file's text. */
   start?(view: EditorView): void;
@@ -248,7 +249,7 @@ export type Parts = {
   blockHeight: Map<string, (node: PMNode) => number>;
   inlineWidth: Map<string, (node: PMNode) => number>;
   moves: ((event: KeyboardEvent) => boolean)[];
-  keyDown: ((view: EditorView, event: KeyboardEvent) => boolean)[];
+  keyDown: ((view: EditorView, event: KeyboardEvent, laidOut: boolean) => boolean)[];
   start: ((view: EditorView) => void)[];
   applied: ((tr: Transaction) => void)[];
   asLaidOut: (() => boolean)[];
