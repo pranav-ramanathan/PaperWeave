@@ -276,7 +276,10 @@ everything, and so do pushes to main, the nightly run and a pull request labelle
 core (the editor's files, the Pages view, the shared packages, the build worker and the sync
 server: the map's core rule) always runs everything. The `repeat` job runs every spec the pull
 request adds or changes five times over (`--repeat-each 5`, three workers, no retries), leaving out
-the timing tests, so that a test that fails one time in five fails on the pull request.
+the timing tests, so that a test that fails one time in five fails on the pull request. The Pages
+key-to-paint rows (`@timing`) run in their own `timing` job, alone on its runner. Like `pages-perf`,
+it is not a required check: the longest task is wall time on a shared runner, and a stall of the
+runner reads as a long key. A red row there still gets its cause found.
 
 Editing in the PDF is off in browser test runs unless you set `PAPERWEAVE_PDF_EDIT=1`, and
 `tests/e2e/pdf-edit.spec.ts` only runs with it:

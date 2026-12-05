@@ -701,7 +701,14 @@ function Picker(props: {
 }) {
   const { request, load, onDone } = props;
   const box = useDialog(!!request);
-  const [choices, setChoices] = useState<Choice[] | null>(null);
+  // The list as read, with the opening it was read for. Only that opening's own list is shown:
+  // the last opening's list stood in the window as it opened again, Insert enabled, until the
+  // effect below cleared it a render later (a task or more, after the window was on screen). An
+  // Enter pressed on that list, once it had gone and the list was being read again, did nothing,
+  // and the window stayed open (pages-insert.spec.ts, "the shortcuts the toolbar advertises",
+  // the second citation; on CI).
+  const [read, setRead] = useState<{ request: object; choices: Choice[] } | null>(null);
+  const choices = read && read.request === request ? read.choices : null;
   const [filter, setFilter] = useState('');
   const [chosen, setChosen] = useState('');
   const [problem, setProblem] = useState('');
@@ -712,13 +719,12 @@ function Picker(props: {
   useEffect(() => {
     if (!request) return;
     let stop = false;
-    setChoices(null);
     setFilter('');
     setProblem('');
     loader
       .current()
-      .then((found) => !stop && setChoices(found))
-      .catch(() => !stop && setChoices([]));
+      .then((found) => !stop && setRead({ request, choices: found }))
+      .catch(() => !stop && setRead({ request, choices: [] }));
     return () => void (stop = true);
   }, [request]);
   const shown = (choices ?? []).filter((c) => c.match.toLowerCase().includes(filter.toLowerCase()));

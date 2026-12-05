@@ -12,7 +12,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readZip, writeZip } from '../../packages/server/src/archive';
-import { clickAfter, person, run, showSource, signIn, typingSaved } from './helpers';
+import { atRest, clickAfter, person, run, showSource, signIn, typingSaved } from './helpers';
 import { importZip, openOverview } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -30,6 +30,20 @@ const SOURCE = '.editor .cm-content';
 const unsettled = (page: Page) =>
   page.route('**/projects/*/builds/*/lines', (route) =>
     route.fulfill({ status: 202, json: { pending: true } }),
+  );
+
+/**
+ * For the timing row: the page is told that no build has a line map, and none is to come (404,
+ * as the server says it). It stays as its own breaker and paginator set it, as `unsettled` keeps
+ * it, but asks once per build instead of again and again: with 202 the settler and the printed text
+ * each asked again every 250 ms for a minute after every build (settle.ts, printedfeed.ts), and
+ * the windows, which start after the first build, were full of those answers. In traces, every
+ * frame in a window with no script and no rendering (45 to 149 ms, with under 2 ms of the main
+ * thread's CPU) was a task delivering one of them: the rows timed the test's stand-in.
+ */
+const withoutLineMaps = (page: Page) =>
+  page.route('**/projects/*/builds/*/lines', (route) =>
+    route.fulfill({ status: 404, json: { error: 'This build has no line map.' } }),
   );
 
 /** Prose that reads as prose, the same every run. */
@@ -447,18 +461,69 @@ test('the paper’s own look arriving leaves the page where it was on screen', a
   await expect(line).toHaveText(/^Yak /);
 });
 
-/** Event Timing: each keydown's duration from the press to the next paint (16 ms and more). */
+/**
+ * The view drawn in the paper's own look and at rest, and that drawing painted: where a timed
+ * window starts. The look comes with the paper's first build, which the editor asks for once the
+ * paper has been still for a moment; where that moment fell before the first key (a slower
+ * runner), the look landed inside the window, and its redraw (PagesView.ts: a new view made in one
+ * task, the scroll put back) was a long task of 52 to 93 ms, timed as a key's.
+ *
+ * At rest (helpers.ts `atRest`): no build is running and the text is not ahead of the PDF, so no
+ * build lands in the window (one is asked for only after a still moment, and the keys come every
+ * 70 ms), and nothing is left to lay out. No build has a line map (`withoutLineMaps`), so there is
+ * none to settle on: `held`. A later build's look is read again, but draws the view again only if the
+ * paper's setup changed (`setupOf`, PagesView.ts), which typing prose does not: `sameView` checks.
+ */
+async function inItsLook(page: Page) {
+  // At most a minute of asking for the look (PagesView.ts), after a build of a second or two.
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
+  await atRest(page, { held: true });
+  // Two frames: the first is painted once the second begins.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  // The view the window starts in, to see that no new look drew it again under the keys.
+  const root = (await page.locator(`${VIEW} .pg-root`).elementHandle())!;
+  return { sameView: () => root.evaluate((r) => r.isConnected) };
+}
+
+/**
+ * Event Timing: each keydown's duration from the press to the next paint (16 ms and more). And
+ * what each frame over 50 ms ran (Long Animation Frames), printed with the row: a long task in the
+ * window says what it was, whether a key's handler or something that came in beside the keys.
+ */
 async function observeKeys(page: Page) {
   await page.evaluate(() => {
-    const w = window as unknown as { __keys: number[]; __long: number[] };
+    const w = window as unknown as { __keys: number[]; __long: number[]; __frames: string[] };
     w.__keys = [];
     w.__long = [];
+    w.__frames = [];
     new PerformanceObserver((list) => {
       for (const e of list.getEntries()) if (e.name === 'keydown') w.__keys.push(e.duration);
     }).observe({ type: 'event', durationThreshold: 16 } as PerformanceObserverInit);
     new PerformanceObserver((list) => {
       for (const e of list.getEntries()) w.__long.push(e.duration);
     }).observe({ type: 'longtask' });
+    type Script = { invoker: string; sourceFunctionName: string; duration: number };
+    type Frame = PerformanceEntry & {
+      scripts: Script[];
+      renderStart: number;
+      blockingDuration: number;
+    };
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as Frame[]) {
+        if (e.duration <= 50) continue;
+        const ran = e.scripts.map(
+          (s) => `${s.invoker} ${s.sourceFunctionName || '?'} ${Math.round(s.duration)}`,
+        );
+        // Rendering (style, layout, paint) is the end of the frame from renderStart; 0: none.
+        const render = e.renderStart ? e.startTime + e.duration - e.renderStart : 0;
+        w.__frames.push(
+          `${Math.round(e.duration)} ms (render ${Math.round(render)}, blocking ` +
+            `${Math.round(e.blockingDuration)}): ${ran.join(', ') || 'no script'}`,
+        );
+      }
+    }).observe({ type: 'long-animation-frame' });
   });
 }
 
@@ -469,13 +534,14 @@ test(
   async ({ browser }) => {
     test.setTimeout(240_000);
     const { page, email } = await person(browser, 'pages-keys');
-    await unsettled(page);
+    await withoutLineMaps(page);
     await page.goto('/sign-in');
     await signIn(page, email);
     // In the paper's own look, with Latin Modern, 36 pages' worth of text set on 27 sheets, too few
     // for the wait below; 38 set on 29 (about 33 with the wider stand-in face of a runner without
     // the TeX fonts, under the 34 below).
     await openPaper(page, await zipOf('Pages keys', article(38)));
+    await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
     // About 30 pages (DESIGN 5's paper is 30).
     await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
     const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
@@ -484,6 +550,7 @@ test(
     const para = page.locator(`${GALLEY} p`).nth(65);
     await para.scrollIntoViewIfNeeded();
     await para.locator('[data-line]').first().click();
+    const drawn = await inItsLook(page);
     await observeKeys(page);
     const n = 200;
     const text = 'measured signal improves ';
@@ -494,8 +561,8 @@ test(
     }
     await page.waitForTimeout(200);
     const got = await page.evaluate(() => {
-      const w = window as unknown as { __keys: number[]; __long: number[] };
-      return { keys: w.__keys, long: w.__long };
+      const w = window as unknown as { __keys: number[]; __long: number[]; __frames: string[] };
+      return { keys: w.__keys, long: w.__long, frames: w.__frames };
     });
     // A key that is not reported took under 16 ms; it is counted as 16.
     const times = [...got.keys, ...Array(Math.max(0, n - got.keys.length)).fill(16)].sort(
@@ -510,9 +577,11 @@ test(
       over16: got.keys.filter((d) => d > 16).length,
       longTasks: got.long.length,
       longTaskMaxMs: Math.max(0, ...got.long),
+      frames: got.frames,
     };
     console.log(`pages, key to painted character (${sheets} pages): ${JSON.stringify(r)}`);
     await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+    expect(await drawn.sameView(), 'the view was not drawn again in the window').toBe(true);
     // DESIGN 5: the CI ceiling of the row (the target is one frame, 16 ms).
     expect(r.p95Ms).toBeLessThanOrEqual(50);
     expect(r.longTaskMaxMs).toBeLessThanOrEqual(50);
