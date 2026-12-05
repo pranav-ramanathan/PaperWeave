@@ -468,6 +468,13 @@ export default function FileEditor(props: {
   const [findOpen, setFindOpen] = useState<{ seed: string } | null>(null);
   /** Where the selection is on the screen, for the menu of things to do with it. */
   const [selRect, setSelRect] = useState<SelectionMenuRect | null>(null);
+  /**
+   * Which selection there is, counted: one more each time it is seen to be another (none, too).
+   * Kept here, not where it is looked at below, so that the count only ever goes up.
+   */
+  const selectionSeen = useRef<{ which: string | null; made: number }>({ which: null, made: 0 });
+  /** Look at the selection now (`lookAtSelection` below), and say its count. */
+  const selectionMade = useRef<() => number>(() => 0);
   const [wordCount, setWordCount] = useState<number | null>(null);
   /** Files dropped into either view: uploaded, and put in. Set on every draw. */
   const dropped = useRef<(files: File[], where: 'visual' | number) => void>(() => {});
@@ -1138,7 +1145,7 @@ export default function FileEditor(props: {
     const box = (
       a: { top: number; bottom: number; left: number },
       b: { top: number; bottom: number; left: number },
-    ): SelectionMenuRect => {
+    ): Omit<SelectionMenuRect, 'made'> => {
       const oneLine = Math.abs(a.top - b.top) < 2;
       return {
         top: Math.min(a.top, b.top),
@@ -1147,26 +1154,84 @@ export default function FileEditor(props: {
         width: oneLine ? Math.abs(b.left - a.left) : 0,
       };
     };
-    const selectionRect = (): SelectionMenuRect | null => {
+    /**
+     * The selection in the view shown, as it is now: null when nothing is selected, and undefined
+     * when the text has not the keyboard (there is no menu then, and nothing is known to have
+     * changed). The visual editor hears of a selection the browser made (a double-click, Shift
+     * and an arrow) a moment after it is made, at the browser's selectionchange, which can come
+     * frames later on a busy page. Until then the browser's is the one the person sees and acts
+     * on, so a text selection is read from the browser.
+     */
+    const selectionNow = ():
+      { which: string; at: () => Omit<SelectionMenuRect, 'made'> | null } | null | undefined => {
       const now = live.current;
-      if (!now) return null;
+      if (!now) return undefined;
       if (now.visual && modeNow.current === 'visual') {
         const v = now.visual.editor.view;
-        const { from, to, empty } = v.state.selection;
-        if (empty || !v.hasFocus()) return null;
-        return box(v.coordsAtPos(from), v.coordsAtPos(to));
+        if (!v.hasFocus()) return undefined;
+        let { from, to } = v.state.selection;
+        const dom = document.getSelection();
+        if (
+          v.state.selection instanceof TextSelection &&
+          dom?.anchorNode &&
+          dom.focusNode &&
+          v.dom.contains(dom.anchorNode) &&
+          v.dom.contains(dom.focusNode)
+        ) {
+          try {
+            const a = v.posAtDOM(dom.anchorNode, dom.anchorOffset);
+            const b = v.posAtDOM(dom.focusNode, dom.focusOffset);
+            [from, to] = [Math.min(a, b), Math.max(a, b)];
+          } catch {
+            // Not a place in the text (inside a widget): the editor's own, then.
+          }
+        }
+        if (from === to) return null;
+        return {
+          which: `visual:${from}:${to}`,
+          at: () => box(v.coordsAtPos(from), v.coordsAtPos(to)),
+        };
       }
       const v = now.view;
+      if (!v.hasFocus) return undefined;
       const { from, to, empty } = v.state.selection.main;
-      if (empty || !v.hasFocus) return null;
-      const [a, b] = [v.coordsAtPos(from), v.coordsAtPos(to)];
-      return a && b ? box(a, b) : null;
+      if (empty) return null;
+      return {
+        which: `source:${from}:${to}`,
+        at: () => {
+          const [a, b] = [v.coordsAtPos(from), v.coordsAtPos(to)];
+          return a && b ? box(a, b) : null;
+        },
+      };
+    };
+    /**
+     * Looks at the selection, and counts it when it is another than the one seen last. Escape
+     * puts the menu away for the selection there is until there is another (SelectionMenu), and
+     * the count is how the menu tells: the same words selected again are in the same place, but
+     * the selection was something else in between, if only a caret. So it is looked at whenever
+     * it may have become something else, not only once a frame. A double-click on the words
+     * already selected puts a caret down when its first click is let go and selects the words
+     * again at its second press, both within a frame (a test's always are, a person's can be on a
+     * busy page): the caret is there to be seen only as the second press starts, and neither the
+     * frame nor the visual editor ever sees it (`onPointerDown` on the text, below).
+     *
+     * Without the keyboard nothing is counted: the text given it back with the same words
+     * selected has the selection it had.
+     */
+    const lookAtSelection = () => {
+      const sel = selectionNow();
+      if (sel === undefined) return null;
+      const which = sel ? sel.which : null;
+      const seen = selectionSeen.current;
+      if (which !== seen.which) selectionSeen.current = { which, made: seen.made + 1 };
+      return sel;
     };
     const reportSelection = () => {
       if (selFrame) return;
       selFrame = requestAnimationFrame(() => {
         selFrame = 0;
-        const r = selectionRect();
+        const at = lookAtSelection()?.at();
+        const r = at ? { ...at, made: selectionSeen.current.made } : null;
         setSelRect((was) =>
           was === r ||
           (was &&
@@ -1174,11 +1239,18 @@ export default function FileEditor(props: {
             was.top === r.top &&
             was.left === r.left &&
             was.bottom === r.bottom &&
-            was.width === r.width)
+            was.width === r.width &&
+            was.made === r.made)
             ? was
             : r,
         );
       });
+    };
+    selectionMade.current = () => {
+      lookAtSelection();
+      // The menu is told where the selection is once a frame: what was seen here, at the next.
+      reportSelection();
+      return selectionSeen.current.made;
     };
     window.addEventListener('scroll', reportSelection, true);
 
@@ -2030,6 +2102,7 @@ export default function FileEditor(props: {
       publishWordCount(null);
       window.removeEventListener('scroll', reportSelection, true);
       if (selFrame) cancelAnimationFrame(selFrame);
+      selectionMade.current = () => selectionSeen.current.made;
       source.current = null;
       visualFind.current = null;
       insertAt.current = () => {};
@@ -2455,6 +2528,13 @@ export default function FileEditor(props: {
         id="text"
         tabIndex={-1}
         onFocus={(e) => e.target === e.currentTarget && inPages() && toText()}
+        // A selection made with the pointer is looked at as it is made (`lookAtSelection`): as a
+        // press starts, with what the click before left, as a drag goes, and when it is let go.
+        onPointerDown={() => selectionMade.current()}
+        onPointerUp={() => selectionMade.current()}
+        onPointerMove={(e) => {
+          if (e.buttons & 1) selectionMade.current();
+        }}
       >
         <div className="visual" ref={visualHost} hidden={mode !== 'visual' || pagesOn} />
         {pagesOn && mode === 'visual' && (
@@ -2509,6 +2589,7 @@ export default function FileEditor(props: {
           canComment={props.canComment}
           canPropose={props.canComment}
           canAskAi={props.canReview}
+          selectionMade={() => selectionMade.current()}
         />
       )}
       {reviewDrawer ? createPortal(review, reviewDrawer) : review}
