@@ -121,9 +121,10 @@ describe('the command that replaces one', () => {
 });
 
 describe('any other inline command (G1)', () => {
-  const runs = new Map([
+  const runs = new Map<string, Run>([
     ['\\method{}', { text: 'Weave', mono: false }],
     ['\\lstinline|q.len|', { text: 'q.len', mono: true }],
+    ['\\model{}', { text: 'CellFormer', mono: false, em: 5.78 }],
   ]);
 
   test('before a build its LaTeX stands in, as the page has always drawn it; after, what printed', () => {
@@ -139,6 +140,14 @@ describe('any other inline command (G1)', () => {
       mono: false,
     });
     expect(commandShown('\\lstinline|q.len|', runs).mono).toBe(true);
+    // The width the PDF gave it, where the build told it (G1-F18): drawn as one box that wide.
+    expect(commandShown('\\model{}', runs)).toEqual({
+      text: 'CellFormer',
+      how: 'build',
+      says: '\\model{}',
+      mono: false,
+      em: 5.78,
+    });
     // Not told by the build: still its LaTeX.
     expect(commandShown('\\other{}', runs).how).toBe('source');
   });

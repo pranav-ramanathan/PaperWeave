@@ -69,7 +69,7 @@ import {
   setBreakPolicy,
 } from './policy';
 import { NO_TEXT, pxOf, type Settled, settledFor, type SettledFrom, sliceOf } from './anchors';
-import { type Pin, pinnedLines, sameEnds } from './settle';
+import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
 import type { HeldEdits } from './held';
@@ -109,6 +109,8 @@ type Part = {
   width: number;
   /** Its lines are TeX's, from a build's pin (settle.ts). */
   pinned: boolean;
+  /** It has a pin, but TeX's lines are too wide for the face drawn (settle.ts `tooWide`). */
+  wide?: boolean;
   /** Its lines are an estimate (far.ts): it is far from the screen and not broken yet. */
   rough?: boolean;
 };
@@ -232,6 +234,7 @@ type Cached = {
   lines: Line[];
   pin?: Pin;
   pinned: boolean;
+  wide?: boolean;
   rough?: boolean;
 };
 
@@ -413,7 +416,15 @@ function partOf(
   const had = ctx.texts.get(node);
   const pin = ctx.pins.get(node);
   if (had && !had.rough && had.key === key && had.pin === pin)
-    return { node, pos, para: had.para, lines: had.lines, width, pinned: had.pinned };
+    return {
+      node,
+      pos,
+      para: had.para,
+      lines: had.lines,
+      width,
+      pinned: had.pinned,
+      wide: had.wide,
+    };
   const caret = typing !== null && typing.node === node;
   // Far from the screen and not broken for this setting: the lines it had stand for now, or an
   // estimate (far.ts). It is broken in a later step, or once it comes near.
@@ -443,10 +454,14 @@ function partOf(
   let lines = kept;
   // On TeX's lines, where a build pinned the block (settle.ts); marked if that moved a line end.
   let pinned = false;
+  let wide = false;
   if (!lines && pin) {
     // Justified to TeX's line width where the pin says it (a list's, the abstract's).
     const tex = pin.lines?.[0]?.width;
-    lines = pinnedLines(para, pin.ends, tex ? { ...set, width: pxOf(tex) } : set, ctx.measure);
+    const at = tex ? { ...set, width: pxOf(tex) } : set;
+    lines = pinnedLines(para, pin.ends, at, ctx.measure);
+    // Too wide for the face drawn: the page's own lines, never a line past the column or hidden.
+    if (lines && tooWide(para, lines, at)) [lines, wide] = [null, true];
     pinned = !!lines;
     if (lines && had && !had.rough && !sameEnds(had.lines, lines)) ctx.moved.add(node);
   }
@@ -457,8 +472,8 @@ function partOf(
     lines = broken.lines;
     if (caret) ctx.frozen = broken.frozen ? node : null;
   } else if (caret && ctx.frozen) ctx.frozen = node;
-  ctx.texts.set(node, { key, para, lines, pin, pinned });
-  return { node, pos, para, lines, width, pinned };
+  ctx.texts.set(node, { key, para, lines, pin, pinned, wide });
+  return { node, pos, para, lines, width, pinned, wide };
 }
 
 /** The paginator's block for a document block: the same object while nothing in it changed. */
@@ -734,7 +749,7 @@ function lay(
       return;
     }
     made.set(laid.node, { from, lines });
-    const pinned = laid.parts.some((part) => ctx.pins.has(part.node));
+    const pinned = laid.parts.some((part) => ctx.pins.has(part.node) && !part.wide);
     const moved = laid.parts.some((part) => ctx.moved.has(part.node));
     add.push(...decorate(laid, p, f, pinned, moved));
   });
@@ -895,10 +910,42 @@ function rowRange(layout: Layout, b: number, row: number) {
 const asLaidOut = (ctx: Ctx) => ctx.parts.asLaidOut.some((on) => on());
 
 /**
- * The place in the text nearest a point of the window, found from the layout: which sheet and
- * column, which row of it, and only then, from the text's own boxes, which letter of the row.
- * Null where the point is on a box (the editor's own answer is right there) or off the sheets,
- * or while the galley is shown as laid out.
+ * The place a point is on where it is on a glyph of the text as drawn: beside the character whose
+ * box holds it, on the side nearer the point (G1-F18). Null off the text's own glyphs, and on an
+ * atom's (its node view answers for itself). A line drawn otherwise than the layout has it (TeX's
+ * line in a face wider than TeX's, wrapped) is then still clicked where it is seen: from the rows
+ * of the layout, a click on a squeezed line put the caret on another line.
+ */
+function glyphAt(view: EditorView, left: number, top: number): number | null {
+  const hit = view.dom.ownerDocument.caretPositionFromPoint?.(left, top);
+  const text = hit?.offsetNode;
+  if (!(text instanceof Text) || !view.dom.contains(text)) return null;
+  if (
+    text.parentElement?.closest('[contenteditable="false"]') !==
+    view.dom.closest('[contenteditable="false"]')
+  )
+    return null;
+  const range = view.dom.ownerDocument.createRange();
+  for (const i of [hit!.offset - 1, hit!.offset]) {
+    if (i < 0 || i >= text.length) continue;
+    range.setStart(text, i);
+    range.setEnd(text, i + 1);
+    for (const r of range.getClientRects())
+      if (left >= r.left - 0.5 && left <= r.right + 0.5 && top >= r.top && top < r.bottom)
+        try {
+          return view.posAtDOM(text, hit!.offset);
+        } catch {
+          return null;
+        }
+  }
+  return null;
+}
+
+/**
+ * The place in the text nearest a point of the window: on a glyph, beside it (`glyphAt`); else
+ * found from the layout: which sheet and column, which row of it, and only then, from the text's
+ * own boxes, which letter of the row. Null where the point is on a box (the editor's own answer
+ * is right there) or off the sheets, or while the galley is shown as laid out.
  */
 function posAtPoint(view: EditorView, ctx: Ctx, left: number, top: number) {
   if (asLaidOut(ctx)) return null;
@@ -906,6 +953,8 @@ function posAtPoint(view: EditorView, ctx: Ctx, left: number, top: number) {
   const layout = layoutKey.getState(view.state)!;
   const { placement, blocks } = layout;
   if (!blocks.length) return null;
+  const glyph = glyphAt(view, left, top);
+  if (glyph !== null) return { pos: glyph, ...rowAt(layout, glyph) };
   const origin = view.dom.getBoundingClientRect();
   const x = left - origin.left;
   const y = top - origin.top;
@@ -1123,6 +1172,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           node: laid.node,
           text: laid.kind === 'text',
           pinned: laid.parts.length > 0 && laid.parts.every((part) => part.pinned),
+          wide: laid.parts.some((part) => part.wide),
           fixed: l.placement.pag.places[b]?.fixed !== undefined,
           changed: laid.settled.changed,
           role: roleOf(parts, laid.node)?.kind,

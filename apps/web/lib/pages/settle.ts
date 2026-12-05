@@ -121,6 +121,22 @@ export function pinnedLines(
   return lines;
 }
 
+/**
+ * Whether any of a block's pinned lines (`pinnedLines`) is wider than its room even shrunk by all
+ * it may be: the face the page draws in sets the text wider than TeX's did (a stand-in, a command
+ * drawn wider than it printed). Such a block is not pinned (G1-F18): drawn on TeX's line ends,
+ * its lines ran past the column, or wrapped inside a box made for TeX's number of lines and hid
+ * the rest of the paragraph. A hundredth of a pixel is rounding, not room.
+ */
+export function tooWide(para: Para, lines: readonly Line[], set: Setting): boolean {
+  return lines.some((l, i) => {
+    let gaps = 0;
+    for (let c = l.from; c < l.to - l.trail; c++) if (isGap(para.text[c])) gaps++;
+    const avail = set.width - (i === 0 ? set.indent : 0);
+    return l.natural + l.space * gaps > avail + 0.01;
+  });
+}
+
 /** Whether two sets of lines end in the same places (what a reader would see change). */
 export const sameEnds = (a: readonly Line[] | undefined, b: readonly Line[]) =>
   !!a && a.length === b.length && a.every((l, i) => l.to === b[i].to && l.hyphen === b[i].hyphen);

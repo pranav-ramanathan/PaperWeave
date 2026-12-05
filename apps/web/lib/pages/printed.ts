@@ -46,8 +46,15 @@ export type PageText = { view: number[]; items: PageItem[] };
 /** What the build printed, by the LaTeX of the command (`\cite{k}`, `\ref{l}`, `\method{}`). */
 export type Printed = ReadonlyMap<string, string>;
 
-/** What a command printed, and whether the PDF set it in a fixed-pitch face. */
-export type Run = { text: string; mono: boolean };
+/**
+ * What a command printed, whether the PDF set it in a fixed-pitch face, and how wide the PDF set
+ * it, in ems of its size (G1-F18): known where its first glyph starts a text item of the page and
+ * its last ends one, as they do where TeX changed fonts for it (`\textsc{..}`, `\textsf{..}`).
+ */
+export type Run = { text: string; mono: boolean; em?: number };
+
+/** How far apart two widths of one command may be (TeX's sizes of a face differ a little). */
+const SAME_WIDTH = 0.03;
 
 /**
  * Commands that are not read as text however they print: a footnote's mark is raised and its text
@@ -127,13 +134,36 @@ function lineText(page: PageText | undefined, line: { x: number; y: number; widt
   const top = page.view[3];
   let text = '';
   const mono: boolean[] = [];
+  /** Each character's item, and its place in the item's text. */
+  const from: Glyph[] = [];
   for (const item of page.items) {
     const [x, y] = [item.transform[4], top - item.transform[5]];
     if (Math.abs(y - line.y) > 1.5 || x < line.x - 2 || x > line.x + line.width + 2) continue;
     text += item.str;
-    for (let i = 0; i < item.str.length; i++) mono.push(!!item.mono);
+    for (let i = 0; i < item.str.length; i++) {
+      mono.push(!!item.mono);
+      from.push({ item, at: i });
+    }
   }
-  return text ? { text, mono } : null;
+  return text ? { text, mono, from } : null;
+}
+
+/** A character of a line of the PDF: its text item, and where in the item's text it is. */
+type Glyph = { item: PageItem; at: number };
+
+/**
+ * How wide the PDF set the characters from `a` to `b` (inclusive), in ems of their size: where
+ * `a` starts its item and `b` ends its own (but for spaces), and the two are one size. An item's
+ * width is shared out among its characters by count, which is exact for a space at its end only
+ * as near as a space is to an average letter, so only spaces may be left out of an item.
+ */
+function emsOf(a: Glyph, b: Glyph): number | undefined {
+  const size = (g: Glyph) => Math.hypot(g.item.transform[0], g.item.transform[1]);
+  if (a.at > 0 || b.item.str.slice(b.at + 1).trim() || Math.abs(size(a) - size(b)) > 0.01)
+    return undefined;
+  const right = b.item.transform[4] + (b.item.width * (b.at + 1)) / b.item.str.length;
+  const em = (right - a.item.transform[4]) / size(a);
+  return em > 0 && Number.isFinite(em) ? Math.round(em * 1e4) / 1e4 : undefined;
 }
 
 /** Where units lo..hi can be read in `P` from `pos` on, character for character (a hyphen at a line's end is TeX's). */
@@ -181,6 +211,7 @@ export function printedRuns(
   const unsure = new Set<string>();
   const byNode = new Map<unknown, Here<unknown>>();
   for (const h of here) byNode.set(h.node, h);
+  const unsized = new Set<string>();
   for (const c of carry(map.blocks, here, file)) {
     const h = byNode.get(c.node);
     if (!h || !hasPrintedAtom(h)) continue;
@@ -188,7 +219,16 @@ export function printedRuns(
       const had = out.get(src);
       if (!had) out.set(src, run);
       else if (cmd && (had.text !== run.text || had.mono !== run.mono)) unsure.add(src);
+      else if (
+        had.em !== undefined &&
+        (run.em === undefined || Math.abs(run.em - had.em) >= SAME_WIDTH * had.em)
+      )
+        unsized.add(src);
     }
+  }
+  for (const src of unsized) {
+    const { em: _, ...rest } = out.get(src)!;
+    out.set(src, rest);
   }
   for (const src of unsure) out.delete(src);
   return out;
@@ -210,6 +250,7 @@ function printedIn(
   // For each character of `raw`: its line (-1 for the space between lines) and whether it is mono.
   const lineOf: number[] = [];
   const monoOf: boolean[] = [];
+  const glyphOf: (Glyph | null)[] = [];
   for (const [li, l] of lines.entries()) {
     const got = lineText(pages[l.page - 1], l);
     if (got === null) return [];
@@ -218,11 +259,13 @@ function printedIn(
       raw += ' ';
       lineOf.push(-1);
       monoOf.push(false);
+      glyphOf.push(null);
     }
     for (let i = 0; i < text.length; i++) {
       for (const ch of canon(text[i])) P.push({ c: ch, line: li, at: raw.length + i });
       lineOf.push(li);
       monoOf.push(got.mono[i]);
+      glyphOf.push(got.from[i]);
     }
     raw += text;
   }
@@ -291,7 +334,8 @@ function printedIn(
       if (STRAY.test(text) || lineOf[a] < 0 || lineOf[a] !== lineOf[b - 1]) return;
       let mono = true;
       for (let i = a; i < b; i++) if (raw[i] !== ' ' && !monoOf[i]) mono = false;
-      out.push([src, { text, mono }, true]);
+      const em = emsOf(glyphOf[a]!, glyphOf[b - 1]!);
+      out.push([src, em === undefined ? { text, mono } : { text, mono, em }, true]);
     }
   };
   const start = (i: number) => P[segs[i].left].at;

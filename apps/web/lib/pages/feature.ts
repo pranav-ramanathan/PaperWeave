@@ -95,6 +95,8 @@ export type Placed = {
   text: boolean;
   /** Its text blocks are all on lines a build pinned. */
   pinned: boolean;
+  /** A text block of it has a pin whose lines are too wide for the face drawn (G1-F18). */
+  wide?: boolean;
   /** Its rows are where the build set them (the paginator's `Place.fixed`). */
   fixed: boolean;
   /** It is not as the settled build saw it: edited, or new. */

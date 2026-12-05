@@ -202,6 +202,8 @@ function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
     }
     const noun = nounOf(p.node);
     if (p.changed) tell(b, `${noun} has changed since the build`);
+    else if (p.text && !p.pinned && p.wide)
+      tell(b, `${noun} is on the page’s own lines: the PDF’s are wider in the face drawn here`);
     else if (p.text && !p.pinned) tell(b, `${noun} is not on the PDF’s lines yet`);
     else if (p.text && !p.fixed) tell(b, `${noun} is not where the PDF has it`);
     // A box a feature sets for itself (the abstract's heading) is that feature's drawing.

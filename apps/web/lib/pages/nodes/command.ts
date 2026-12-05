@@ -45,6 +45,8 @@ export type Shown = {
   mono?: boolean;
   /** It is raised and small, as a footnote's mark (G1-F8). */
   sup?: boolean;
+  /** How wide the build set it, in ems of its size (printed.ts `Run.em`, G1-F18). */
+  em?: number;
 };
 
 /** One kind of atom: its node type and what it shows for its command. */
@@ -123,6 +125,8 @@ const CSS = `
 .pw-c-key,.pw-c-unknown{color:${MUTED}}
 .pg-galley .pw-c.pw-c-mono{font-family:var(--pw-font-mono),monospace;font-style:normal}
 .pw-c.pw-c-sup{font-size:.7em;position:relative;top:-.45em}
+.pw-c.pw-c-box{display:inline-block;vertical-align:baseline}
+.pw-c-fit{display:inline-block;transform-origin:0 50%}
 .pw-c-quiet{display:inline-block;width:0;overflow:visible}
 .pw-c-quiet::before{content:'\\00b7';color:${MUTED};position:absolute;left:0}
 .pw-c.pw-open{display:inline-block;vertical-align:top;height:var(--pg-line)}
@@ -206,19 +210,32 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   // ---- sizes ---------------------------------------------------------------------------------
   const sizes = new Map<string, number>();
   let sizesFor = -1;
-  /** The width of `text` as drawn, in the faces of the marks it is under. */
-  const measure = (text: string, marks: readonly string[], mono = false, sup = false) => {
+  /**
+   * The width of `text` as drawn, in the faces of the marks it is under; with `em`, of a box that
+   * many ems wide, as one the build said the width of is drawn.
+   */
+  const measure = (
+    text: string,
+    marks: readonly string[],
+    mono = false,
+    sup = false,
+    em?: number,
+  ) => {
     const v = env.version();
     if (v !== sizesFor) {
       sizes.clear();
       sizesFor = v;
     }
-    const k = `${marks.join(',')}${mono ? ',mono' : ''}${sup ? ',sup' : ''}|${text}`;
+    const k = `${marks.join(',')}${mono ? ',mono' : ''}${sup ? ',sup' : ''}${em === undefined ? '' : `,${em}em`}|${text}`;
     let n = sizes.get(k);
     if (n === undefined) {
       const holder = document.createElement('span');
       holder.className = sup ? 'pw-c pw-c-sup' : 'pw-c';
       holder.textContent = text;
+      if (em !== undefined) {
+        holder.classList.add('pw-c-box');
+        holder.style.width = `${em}em`;
+      }
       let top: HTMLElement = holder;
       if (mono) {
         const wrap = document.createElement('code');
@@ -241,6 +258,19 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     return n;
   };
   const marksOf = (node: PMNode) => node.marks.map((m) => m.type.name);
+  /**
+   * A command drawn at the width the build set it (G1-F18): one box that wide, which nothing
+   * breaks, its characters drawn across it (`fit`: how much wider than they are in the face
+   * drawn). Null where the build did not say, or said a width these characters cannot be drawn
+   * at (half again as wide, or less than two thirds): they are then as wide as they are.
+   */
+  const boxOf = (shown: Shown, marks: readonly string[]) => {
+    if (shown.em === undefined || shown.how !== 'build') return null;
+    const natural = measure(shown.text, marks, shown.mono, shown.sup);
+    const width = measure(shown.text, marks, shown.mono, shown.sup, shown.em);
+    const fit = width / natural;
+    return natural > 0 && fit > 2 / 3 && fit < 1.5 ? { em: shown.em, width, fit } : null;
+  };
   const fieldWidth = (draft: string) =>
     Math.min(env.colW, Math.max(FIELD_MIN, Math.ceil(env.source(draft || ' ')) + 2 * PAD + 2));
   /** The kind that draws this node, if one does. */
@@ -255,7 +285,9 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     const shown = kind.shown(node.attrs.src, node);
     // The LaTeX of a command, as the page draws LaTeX: in the width the layout has always had.
     if (shown.how === 'source') return env.source(shown.text);
-    return shown.how === 'quiet' ? 0 : measure(shown.text, marksOf(node), shown.mono, shown.sup);
+    if (shown.how === 'quiet') return 0;
+    const box = boxOf(shown, marksOf(node));
+    return box ? box.width : measure(shown.text, marksOf(node), shown.mono, shown.sup);
   };
 
   // ---- the node view -------------------------------------------------------------------------
@@ -289,7 +321,17 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
         shown.how === 'source'
           ? `pw-atom pw-${this.kind.type} pw-c pw-c-source`
           : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}${shown.sup ? ' pw-c-sup' : ''}`;
-      dom.textContent = shown.text;
+      // At the width the build set it, where it said (G1-F18): one box, its characters across it.
+      const box = boxOf(shown, marksOf(this.node));
+      dom.style.width = box ? `${box.em}em` : '';
+      if (box) {
+        dom.classList.add('pw-c-box');
+        const fit = document.createElement('span');
+        fit.className = 'pw-c-fit';
+        fit.textContent = shown.text;
+        if (Math.abs(box.fit - 1) > 0.002) fit.style.transform = `scaleX(${box.fit.toFixed(4)})`;
+        dom.replaceChildren(fit);
+      } else dom.textContent = shown.text;
       dom.title = src;
       if (shown.how === 'source') {
         dom.removeAttribute('role');
