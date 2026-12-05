@@ -191,25 +191,22 @@ const drawn = (page: Page): Promise<Drawn[]> =>
   );
 
 /**
- * What is hidden: a row of text below its box's bottom or above its top, or past its right edge.
- * A row's line box is found from its glyphs: centred on them, as tall as the step from one row to
- * the next (a glyph's own box is taller or shorter than its line, by its face's ascent and
- * descent). Laid out with `contain: size`, a box does not grow to its text: what is outside it is
- * not seen.
+ * What is hidden: a row of text that is not inside its box, or runs past its right edge. Laid out
+ * with `contain: size`, a box does not grow to its text, and what is outside it is not seen. A
+ * row is inside where the middle of its glyphs is more than a quarter of a line inside the box's
+ * top and bottom (a glyph's own box is taller than its line by its face's ascent and descent; a
+ * line wrapped below a box made for one line fewer has its middle half a line below it).
  */
 function hidden(blocks: Drawn[]): string[] {
   const out: string[] = [];
   for (const b of blocks) {
     if (!b.rows.length) continue;
-    const first = b.rows[0];
-    const last = b.rows.at(-1)!;
-    const step =
-      b.rows.length > 1 ? (last.top - first.top) / (b.rows.length - 1) : last.bottom - last.top;
-    const bottom = (last.top + last.bottom) / 2 + step / 2;
-    if (bottom > b.height + 2)
-      out.push(`“${b.words}”: a line drawn ${Math.round(bottom - b.height)}px below its box`);
-    if ((first.top + first.bottom) / 2 - step / 2 < -2)
-      out.push(`“${b.words}”: a line drawn above its box`);
+    const middles = b.rows.map((r) => (r.top + r.bottom) / 2);
+    const steps = middles.slice(1).map((m, i) => m - middles[i]);
+    const step = steps.length ? Math.min(...steps) : b.rows[0].bottom - b.rows[0].top;
+    for (const [i, m] of middles.entries())
+      if (m + step / 4 > b.height || m - step / 4 < 0)
+        out.push(`“${b.words}”: line ${i + 1} is drawn outside its box`);
     for (const r of b.rows)
       if (r.right > b.width + 2)
         out.push(`“${b.words}”: “${r.text.slice(-12)}” past its right edge`);
@@ -266,16 +263,22 @@ test('a T1 paper is drawn in Latin Modern, every paragraph whole; the page passe
   expect.soft(f.approximate).toBe('false');
   const list = await unlike(page);
   expect.soft(list).not.toContain('stand-in');
+  // Laid out as main has it since #456: a block is as tall as the layout says, never its text.
+  expect(
+    await page
+      .locator(`${GALLEY} > p`)
+      .first()
+      .evaluate((p) => getComputedStyle(p).contain),
+  ).toContain('size');
   const blocks = await drawn(page);
   expect(hidden(blocks)).toEqual([]);
-  // On TeX's lines, as the paper without T1 is: the abstract and the paragraphs after it.
-  for (const words of [
-    'We present Ward',
-    'Each client sends',
-    'The leakage attack',
-    'Cover traffic',
-  ])
-    expect(blocks.find((b) => b.words.startsWith(words))?.pinned, `${words}: ${list}`).toBe(true);
+  // On TeX's lines, as the paper without T1 is: the abstract and the paragraphs after it are not
+  // listed as off them (a block far from the screen is drawn without its lines, so the list is
+  // what says; the abstract is on the screen, and says so itself). Where a page breaks is G1-F22.
+  expect(blocks.find((b) => b.words.startsWith('We present Ward'))?.pinned).toBe(true);
+  expect(list).not.toContain('own lines');
+  for (const words of ['We present', 'Each client', 'The leakage', 'Cover traffic'])
+    expect(list).not.toMatch(new RegExp(`“${words}[^”]*” is not on the PDF’s lines`));
   expect(await wrong(page)).toEqual([]);
 });
 

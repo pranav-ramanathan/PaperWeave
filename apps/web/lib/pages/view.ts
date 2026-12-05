@@ -723,7 +723,9 @@ function lay(
   blocks.forEach((laid, b) => {
     const p = placement.blocks[b];
     if (rough < 0 && roughOf(laid)) rough = b;
-    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}`;
+    // On TeX's lines from a build; not where they are too wide for the face drawn (G1-F18).
+    const pinned = laid.parts.some((part) => ctx.pins.has(part.node) && !part.wide);
+    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}|${pinned}`;
     const lines = laid.parts.map((part) => part.lines);
     const was = made.has(laid.node) ? undefined : before?.made.get(laid.node);
     const same =
@@ -751,7 +753,6 @@ function lay(
       return;
     }
     made.set(laid.node, { from, lines });
-    const pinned = laid.parts.some((part) => ctx.pins.has(part.node) && !part.wide);
     const moved = laid.parts.some((part) => ctx.moved.has(part.node));
     add.push(...decorate(laid, p, f, pinned, moved));
   });
