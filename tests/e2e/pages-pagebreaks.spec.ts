@@ -91,13 +91,14 @@ const PAPERS: Paper[] = [
   {
     // The PI reviewer's: TeX breaks the macro's text over two lines in Results ("Cell-" /
     // "Former"), which the page cannot draw (a macro is one box), so that paragraph is listed, on
-    // every machine. The page sets it on lines of its own, and what those are depends on the
-    // machine: where TeX's breaker finds no line within its tolerance it keeps one a little wider
-    // than the column (as TeX keeps an overfull box), which is drawn on a row more than the layout
-    // gave the paragraph, into the table's place; the table is then set lower, clear of it, and the
-    // list says by how much. On another machine's measures a looser line is within the tolerance,
-    // nothing runs into the table, and it is at its place. (G1-F18 ends that: no line is kept that
-    // is wider than its column.) Either is held to what is drawn, below.
+    // every machine. The page sets it on lines of its own, the same on every machine seen: the
+    // first ends after "CellFormer", where TeX's breaker finds no line within its tolerance and
+    // keeps one wider than the column at its tightest (as TeX keeps an overfull box). What the
+    // browser makes of that line depends on the machine. On one it is drawn on its row. On
+    // another it is 3 px too wide and its last letter wraps onto a row of its own, a row more than
+    // the layout gave the paragraph, into the table's place; the table is then set lower, clear
+    // of it (G1-F16), and the list says by how much. (G1-F18 ends that: no line is kept that is
+    // wider than its column.) Either is held to what is drawn, below.
     name: 'reviewer',
     files: [file(HERE, 'reviewer.tex', 'main.tex'), file(HERE, 'reviewer.bib', 'refs.bib')],
     pages: 2,
@@ -267,6 +268,8 @@ type Drawn = {
   env?: string;
   /** A row of a block on the build's lines. */
   pinned?: boolean;
+  /** A row's width as drawn, in CSS pixels. */
+  width?: number;
 };
 
 /** Everything drawn on the sheets, as the reader sees it: by sheet, top to bottom. */
@@ -333,7 +336,8 @@ async function drawn(page: Page): Promise<Drawn[]> {
         const pinned = el.hasAttribute('data-pinned');
         // The pieces of a line (its text, and each formula, reference or macro in it) are side by
         // side: a piece whose middle is below the row so far starts the next row.
-        let row: { top: number; bottom: number; text: string } | null = null;
+        let row: { top: number; bottom: number; left: number; right: number; text: string } | null =
+          null;
         const number = el.querySelector('.pg-hnum');
         for (const piece of pieces) {
           for (const r of piece.getClientRects()) {
@@ -341,18 +345,21 @@ async function drawn(page: Page): Promise<Drawn[]> {
             const mid = (r.top + r.bottom) / 2;
             if (row && mid < row.bottom && mid > row.top) {
               row.text += words(piece);
+              row.right = Math.max(row.right, r.right);
               continue;
             }
-            if (row) add('row', row, row.text, { pinned });
+            if (row) add('row', row, row.text, { pinned, width: row.right - row.left });
             row = {
               top: r.top,
               bottom: r.bottom,
+              left: r.left,
+              right: r.right,
               text: (row || !number ? '' : words(number)) + words(piece),
             };
             break;
           }
         }
-        if (row) add('row', row, row.text, { pinned });
+        if (row) add('row', row, row.text, { pinned, width: row.right - row.left });
       }
       return out as unknown as Drawn[];
     },
@@ -391,7 +398,7 @@ for (const paper of PAPERS)
       `pages-pagebreaks own rows, ${paper.name}: ${JSON.stringify(
         things
           .filter((t) => t.kind === 'row' && t.pinned === false && t.text.length > 30)
-          .map((t) => `p${t.sheet} ${t.top.toFixed(1)}: ${t.text}`),
+          .map((t) => `p${t.sheet} ${t.top.toFixed(1)} (${t.width?.toFixed(2)} px): ${t.text}`),
       )}`,
     );
     await info.attach(`${paper.name}.json`, {
