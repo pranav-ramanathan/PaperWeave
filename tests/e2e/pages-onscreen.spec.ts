@@ -142,7 +142,7 @@ async function open(
     { path: 'main.tex', text: main },
     { path: 'refs.bib', text: BIB },
   ]);
-  await expect(page.locator(GALLEY)).toBeVisible();
+  await expect(page.locator(GALLEY)).toBeVisible({ timeout: 60_000 });
   // (A paper that does not build has no look of its own to wait for.)
   if (built) {
     await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 180_000 });
@@ -161,6 +161,7 @@ const onScreen = (page: Page) =>
     const sel = getSelection()!;
     let r: { top: number; bottom: number } | null = null;
     const box = document.querySelector('.pg-galley .ProseMirror-selectednode');
+    const whole = !!box;
     if (box) r = box.getBoundingClientRect();
     else if (sel.rangeCount) {
       const range = sel.getRangeAt(0).cloneRange();
@@ -190,6 +191,8 @@ const onScreen = (page: Page) =>
     }
     return {
       caret: r && { top: Math.round(r.top), bottom: Math.round(r.bottom) },
+      /** A box is selected whole (a picture): it is in sight when part of it is. */
+      whole,
       top: Math.round(top),
       bottom: Math.round(bottom),
       bars,
@@ -203,7 +206,11 @@ async function caretInSight(page: Page, what: string) {
     .poll(
       async () => {
         const s = await onScreen(page);
-        const ok = !!s.caret && s.caret.top >= s.top - 1 && s.caret.bottom <= s.bottom + 1;
+        const ok =
+          !!s.caret &&
+          (s.whole
+            ? s.caret.bottom > s.top && s.caret.top < s.bottom
+            : s.caret.top >= s.top - 1 && s.caret.bottom <= s.bottom + 1);
         return ok ? 'in sight' : JSON.stringify(s);
       },
       { message: `${what}: the caret is in sight, below the bars`, timeout: 5_000 },

@@ -1928,6 +1928,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
    * another is (a feature's view dispatching as it is updated) has its own, and the outer one is
    * kept for after it: one in place of the other lost the outer change's move.
    */
+  /** The change being drawn changes the text (a key typed): see `handleScrollToSelection`. */
+  let typing = false;
   let still: (() => void) | null = null;
 
   const opening = bridge.doc();
@@ -1976,10 +1978,25 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     // heights are the scroller's scroll padding, PagesView): the editor's own scroll put a line
     // it brought into view under them (G1-F28, keyboard-sr F4).
     // The eye is kept still first, if the change moved it: then the caret is where it was.
-    handleScrollToSelection: (view) => (still?.(), revealCaret(view), true),
+    handleScrollToSelection: (view) => {
+      still?.();
+      revealCaret(view);
+      // A caret put somewhere (not a key typed) is looked at again a frame on: what it came back
+      // from may still change size then (a picture's LaTeX closed, its picture drawn again), and in
+      // the reading layout nothing follows that. Brought back into view if it is out of it.
+      if (!typing) {
+        const { selection } = view.state;
+        requestAnimationFrame(() => {
+          if (!view.isDestroyed && view.hasFocus() && view.state.selection.eq(selection))
+            revealCaret(view);
+        });
+      }
+      return true;
+    },
     dispatchTransaction(tr) {
       const was = view.state;
       const { state, transactions } = was.applyTransaction(tr);
+      typing = transactions.some((t) => t.docChanged);
       const keep = keepEye(was, state, transactions);
       const outer = still;
       still = keep;
