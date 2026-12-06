@@ -7,6 +7,7 @@
 import type { PagesFeature } from './feature';
 import { cites } from './features/cites';
 import { clipboard } from './features/clipboard';
+import { erase } from './features/erase';
 import { hard } from './features/hard';
 import { habits } from './features/habits';
 import { headings } from './features/headings';
@@ -29,6 +30,7 @@ export const FEATURES: readonly PagesFeature[] = [
   maths,
   hard,
   cites,
+  erase,
   // -- Headings: what is drawn before their text. New ones at the end of this group.
   headings,
   // -- Page one: what is not printed, and the abstract. New ones at the end of this group.
