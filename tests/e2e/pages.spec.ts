@@ -12,7 +12,16 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readZip, writeZip } from '../../packages/server/src/archive';
-import { atRest, clickAfter, person, run, showSource, signIn, typingSaved } from './helpers';
+import {
+  atRest,
+  clickAfter,
+  languageChecks,
+  person,
+  run,
+  showSource,
+  signIn,
+  typingSaved,
+} from './helpers';
 import { importZip, openOverview } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -474,10 +483,12 @@ test('the paper’s own look arriving leaves the page where it was on screen', a
  * none to settle on: `held`. A later build's look is read again, but draws the view again only if the
  * paper's setup changed (`setupOf`, PagesView.ts), which typing prose does not: `sameView` checks.
  */
-async function inItsLook(page: Page) {
+async function inItsLook(page: Page, checks: ReturnType<typeof languageChecks>) {
   // At most a minute of asking for the look (PagesView.ts), after a build of a second or two.
   await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
   await atRest(page, { held: true });
+  // The checker shares the machine: no check of this paper is running in the window (helpers.ts).
+  await checks.answered();
   // Two frames: the first is painted once the second begins.
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
@@ -490,14 +501,23 @@ async function inItsLook(page: Page) {
 /**
  * Event Timing: each keydown's duration from the press to the next paint (16 ms and more). And
  * what each frame over 50 ms ran (Long Animation Frames), printed with the row: a long task in the
- * window says what it was, whether a key's handler or something that came in beside the keys.
+ * window says what it was, whether a key's handler (and which key's, counted from 0) or something
+ * that came in beside the keys.
  */
 async function observeKeys(page: Page) {
   await page.evaluate(() => {
-    const w = window as unknown as { __keys: number[]; __long: number[]; __frames: string[] };
+    const w = window as unknown as {
+      __keys: number[];
+      __long: number[];
+      __frames: string[];
+      __at: number[];
+    };
     w.__keys = [];
     w.__long = [];
     w.__frames = [];
+    // When each key of the window was pressed, to name the key of a long frame.
+    w.__at = [];
+    document.addEventListener('keydown', (e) => w.__at.push(e.timeStamp), true);
     new PerformanceObserver((list) => {
       for (const e of list.getEntries()) if (e.name === 'keydown') w.__keys.push(e.duration);
     }).observe({ type: 'event', durationThreshold: 16 } as PerformanceObserverInit);
@@ -518,8 +538,12 @@ async function observeKeys(page: Page) {
         );
         // Rendering (style, layout, paint) is the end of the frame from renderStart; 0: none.
         const render = e.renderStart ? e.startTime + e.duration - e.renderStart : 0;
+        // Which key's frame it is: the last key pressed before the frame ended, if it was pressed
+        // in the frame (or just before it: the press comes before the frame's first task).
+        const k = w.__at.findLastIndex((t) => t <= e.startTime + e.duration);
+        const key = k >= 0 && w.__at[k] >= e.startTime - 20 ? `key ${k}` : `after key ${k}`;
         w.__frames.push(
-          `${Math.round(e.duration)} ms (render ${Math.round(render)}, blocking ` +
+          `${Math.round(e.duration)} ms, ${key} (render ${Math.round(render)}, blocking ` +
             `${Math.round(e.blockingDuration)}): ${ran.join(', ') || 'no script'}`,
         );
       }
@@ -534,6 +558,7 @@ test(
   async ({ browser }) => {
     test.setTimeout(240_000);
     const { page, email } = await person(browser, 'pages-keys');
+    const checks = languageChecks(page);
     await withoutLineMaps(page);
     await page.goto('/sign-in');
     await signIn(page, email);
@@ -550,7 +575,7 @@ test(
     const para = page.locator(`${GALLEY} p`).nth(65);
     await para.scrollIntoViewIfNeeded();
     await para.locator('[data-line]').first().click();
-    const drawn = await inItsLook(page);
+    const drawn = await inItsLook(page, checks);
     await observeKeys(page);
     const n = 200;
     const text = 'measured signal improves ';
@@ -561,7 +586,12 @@ test(
     }
     await page.waitForTimeout(200);
     const got = await page.evaluate(() => {
-      const w = window as unknown as { __keys: number[]; __long: number[]; __frames: string[] };
+      const w = window as unknown as {
+        __keys: number[];
+        __long: number[];
+        __frames: string[];
+        __at: number[];
+      };
       return { keys: w.__keys, long: w.__long, frames: w.__frames };
     });
     // A key that is not reported took under 16 ms; it is counted as 16.
