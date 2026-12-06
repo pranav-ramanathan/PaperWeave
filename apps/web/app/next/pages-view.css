@@ -285,6 +285,12 @@
 .pg-status:empty {
   visibility: hidden;
 }
+/* A line of text the reader cannot see (covered.ts, G1-F26): in red, never "Approximate". */
+.pg-status[data-state='covered'] {
+  border-color: #8a1c1c;
+  background: #fdecec;
+  color: #8a1c1c;
+}
 .pg-which {
   min-height: 1.5rem;
   padding: 0.125rem 0.625rem;
@@ -355,6 +361,26 @@
   text-align: center;
 }
 .pg-said:empty {
+  display: none;
+}
+/* The Undo of a notice that stays (what was kept as text, G1-F24): on the notice's line. */
+.pg-said:not(:empty):has(+ .pg-said-undo:not([hidden])) {
+  flex-basis: auto;
+}
+.pg-said-undo {
+  order: 3;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.pg-said-undo:hover {
+  background: var(--muted);
+}
+.pg-said-undo[hidden] {
   display: none;
 }
 /* D7: the look is poor (a class new to PaperWeave, bitmap fonts, stand-in faces): said once, above
