@@ -360,7 +360,9 @@ width; TeX's parameters from the look. Two policies:
 While the caret is in a paragraph and keys are arriving, lines **above the caret's line are
 frozen** and only the rest is re-broken, so text above the caret does not shuffle as you type
 (total-fit would otherwise move earlier lines). The full paragraph is re-broken when the caret
-leaves it or the build settles it.
+leaves it or the build settles it. Neither happens inside a click: while a press on the pages is
+under way (until the pointer is up and no second press of a double click can come), the layout is
+not made again, so that the lines do not move from under the pointer (`pressOf`, `view.ts`).
 
 **Metrics** (`packages/layout/src/metrics.ts`). The breaker needs widths, kerns and ligatures. Two
 providers behind one interface: (a) tables made from the `.tfm` files TeX used (pdfLaTeX; a few

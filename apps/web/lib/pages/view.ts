@@ -1253,6 +1253,119 @@ function readScreen(view: EditorView) {
   observer.flush();
 }
 
+/** How long after a press a second one makes a double click of it (the editor's own measure). */
+const DOUBLE_MS = 500;
+/** How long a press with nothing heard of its pointer is taken to be still under way. */
+const PRESS_MS = DOUBLE_MS + 1000;
+
+/**
+ * A press on the pages, and what waits for it to be over (CLICK-CARET). The person aims at what
+ * the page shows when the pointer goes down, and goes on aiming at it until the press is over:
+ * the pointer up again, and no second press of a double click to come. If the lines move in
+ * between, what follows lands on other text than was aimed at:
+ *
+ * - the second press of a double click selects a word a line below the one pressed on;
+ * - a pointer that moves a pixel before it is let go (most do) drags a selection from the caret,
+ *   which went up with its line, to the place now under the pointer: a line of text is selected,
+ *   and the next key typed replaces it.
+ *
+ * And a press is itself what moves them: it takes the caret out of the paragraph just typed in,
+ * whose first lines were kept as they were while it was typed in (DESIGN 4.2) and which is broken
+ * whole again once the caret leaves it, often a line shorter (after a typed `\citep{…}` became a
+ * citation). The editor hears of the caret a task after the pointer went down, so that was inside
+ * the click. A build that settles, citation labels or a face arriving do the same by chance.
+ *
+ * So while a press is on, the layout is not made again. Only the layout waits: a change of the
+ * text (a co-author's, a key) is laid out at once, as ever. What asked for a layout is told once
+ * the press is over (`over`), each kind once.
+ *
+ * The press is over `DOUBLE_MS` after the pointer came up, or at once when the person does
+ * something else (a key that is not a modifier's, the wheel), and always: the pointer cancelled,
+ * its capture lost, a menu opened on it, the window left, a move with no button down, or nothing
+ * heard of the pointer for `PRESS_MS`. While it is dragged it is heard of, and the layout waits
+ * for the drag to end.
+ */
+function pressOf(root: HTMLElement, over: (tolds: Told[]) => void) {
+  /** The pointer is down. */
+  let down = false;
+  /** When the press is over, if nothing else happens (the page's clock). */
+  let until = -Infinity;
+  let timer = 0;
+  const due = new Map<string, Told>();
+  const win = root.ownerDocument.defaultView ?? window;
+  const on = () => performance.now() < until;
+  const end = () => {
+    win.clearTimeout(timer);
+    timer = 0;
+    const was = until;
+    down = false;
+    until = -Infinity;
+    if (was === -Infinity) return;
+    const tolds = [...due.values()];
+    due.clear();
+    over(tolds);
+  };
+  const hold = (ms: number) => {
+    until = performance.now() + ms;
+    win.clearTimeout(timer);
+    timer = win.setTimeout(end, ms);
+  };
+  const pressed = (event: PointerEvent) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    down = true;
+    hold(PRESS_MS);
+  };
+  const moved = (event: PointerEvent) => {
+    if (!down || !event.isPrimary) return;
+    if (event.buttons === 0) end();
+    else hold(PRESS_MS);
+  };
+  const released = (event: PointerEvent) => {
+    if (!down || !event.isPrimary) return;
+    down = false;
+    hold(DOUBLE_MS);
+  };
+  const cancelled = () => void (on() && end());
+  /** Something else done with no pointer down: no second press is waited for. */
+  const other = () => void (!down && on() && end());
+  root.addEventListener('pointerdown', pressed, true);
+  root.addEventListener('wheel', other, { capture: true, passive: true });
+  root.addEventListener('contextmenu', cancelled, true);
+  win.addEventListener('pointermove', moved, true);
+  win.addEventListener('pointerup', released, true);
+  win.addEventListener('pointercancel', cancelled, true);
+  win.addEventListener('lostpointercapture', cancelled, true);
+  win.addEventListener('blur', cancelled);
+  return {
+    /** A press is under way: the layout waits. */
+    on,
+    /** A layout was asked for during the press: made once it is over. */
+    wait(told: Told) {
+      // The kind is the key: of two of a kind the later says all the earlier did.
+      due.set(Object.keys(told)[0] ?? '', told);
+    },
+    /** Whether a layout is waiting for the press to be over. */
+    waiting: () => on() && due.size > 0,
+    /** A key pressed in the text: unless it is a modifier's (Shift, for the next press). */
+    key(event: KeyboardEvent) {
+      if (!['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(event.key)) other();
+    },
+    destroy() {
+      win.clearTimeout(timer);
+      until = -Infinity;
+      due.clear();
+      root.removeEventListener('pointerdown', pressed, true);
+      root.removeEventListener('wheel', other, true);
+      root.removeEventListener('contextmenu', cancelled, true);
+      win.removeEventListener('pointermove', moved, true);
+      win.removeEventListener('pointerup', released, true);
+      win.removeEventListener('pointercancel', cancelled, true);
+      win.removeEventListener('lostpointercapture', cancelled, true);
+      win.removeEventListener('blur', cancelled);
+    },
+  };
+}
+
 /** What the view gives its owner. */
 export type Mounted = {
   view: EditorView;
@@ -1342,9 +1455,31 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
    * screen's selection back where it was, and Mod+B made "G\\textbf{annet}" of "Gannet".
    */
   const layAgain = (told: Told) => {
+    if (press.on()) {
+      press.wait(told);
+      // The view says it is behind until then (`data-pending`).
+      afterPress();
+      return;
+    }
     if (!view.composing) readScreen(view);
     view.dispatch(view.state.tr.setMeta(layoutKey, told));
   };
+  /**
+   * A press on the pages, during which the layout is not made again (`pressOf`): what asks for
+   * one meanwhile is answered once the press is over.
+   */
+  const press = pressOf(root, (tolds) => {
+    if (view.isDestroyed) return;
+    for (const told of tolds) layAgain(told);
+    // The block the caret left with the press, its first lines still as they were typed.
+    if (ctx.frozen && ctx.frozen !== view.state.selection.$head.parent) {
+      if (!view.composing) readScreen(view);
+      view.dispatch(view.state.tr);
+    }
+    afterPress();
+  });
+  /** The pages out of sight are gone on with after a press (far.ts), once the view has them. */
+  let afterPress = () => {};
   const env: FeatureEnv = {
     root,
     source,
@@ -1509,8 +1644,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
             told.budget,
             true,
           );
-        // The caret has left the block it was typing in: that block is broken whole again.
-        if (ctx.frozen && ctx.frozen !== state.selection.$head.parent) {
+        // The caret has left the block it was typing in: that block is broken whole again. Not
+        // while the press that took the caret out of it is under way (`pressOf`): broken again,
+        // the block may be a line shorter, and every line below it, the one pressed on too,
+        // would move from under the pointer.
+        if (ctx.frozen && ctx.frozen !== state.selection.$head.parent && !press.on()) {
           ctx.texts.delete(ctx.frozen);
           ctx.frozen = null;
           next = lay(state.doc, next, next.decos, ctx, near(), null);
@@ -1520,7 +1658,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     },
     props: {
       decorations: (state) => layoutKey.getState(state)!.decos,
-      handleKeyDown: (view, event) => ((lastKey = performance.now()), keyDown(view, event)),
+      handleKeyDown: (view, event) => (
+        press.key(event),
+        (lastKey = performance.now()),
+        keyDown(view, event)
+      ),
       handleKeyPress: (view, event) => firstLetter(view, event),
     },
     view: (view) => {
@@ -1547,9 +1689,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         },
         rough: () => layoutKey.getState(view.state)!.rough >= 0,
         flush: (upTo, budget) => layAgain({ flush: upTo, budget }),
-        busy: () => view.composing || fontsDue !== null,
+        busy: () => view.composing || fontsDue !== null || press.on(),
+        held: () => press.waiting(),
         lastKey: () => lastKey,
       });
+      afterPress = far.later;
       // Faces that arrived since the last layout, not laid out for yet (`fontsChanged`).
       let fontsDue: 'all' | 'maths' | null = null;
       let fontsFrame = 0;
@@ -1558,7 +1702,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // A press that is not on a line's own text (a margin, after a short line, below a column's
       // last line): the browser would look for the nearest text in the galley as it is laid out,
       // not as it is shown, so the place is found from the layout instead.
-      const press = (event: MouseEvent) => {
+      const beside = (event: MouseEvent) => {
         pressed = true;
         // Taken already: a press on a picture selects it (nodes/hardview.ts, G1-F16).
         if (event.button !== 0 || event.detail > 1 || event.defaultPrevented) return;
@@ -1636,7 +1780,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         layAgain({ policy });
         source.say?.(`Line breaking: ${POLICY_NAMES[policy]}.`);
       });
-      root.addEventListener('mousedown', press);
+      root.addEventListener('mousedown', beside);
       view.dom.addEventListener('compositionend', composed);
       document.fonts.addEventListener('loadingdone', fontsChanged);
       return {
@@ -1650,7 +1794,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           clearTimeout(fontsFrame);
           offPolicy();
           far.destroy();
-          root.removeEventListener('mousedown', press);
+          root.removeEventListener('mousedown', beside);
           view.dom.removeEventListener('compositionend', composed);
           document.fonts.removeEventListener('loadingdone', fontsChanged);
           rules.destroy();
@@ -2013,6 +2157,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       return stretchOf(bridge.model, view.state.doc, from, to);
     },
     destroy() {
+      press.destroy();
       root.removeEventListener('blur', leave, true);
       keepAfter = null;
       undo.removeTrackedOrigin(bridge);
