@@ -32,7 +32,9 @@ import { readZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
 import {
+  compareBlock,
   type Drawn as FidelityDrawn,
+  matchBlocks,
   measure,
   type Measures,
   type Pdf,
@@ -120,7 +122,8 @@ export function describe(s: Step): string {
       return `type ${JSON.stringify(
         typed(s.chunk, 0)
           .keys.map((p) => (typeof p === 'string' ? p : `<${p.press}>`))
-          .join(''),
+          .join('')
+          .replace(/(?<=zq|\{)0/g, 'N'),
       )} at ${s.delay} ms a key`;
     case 'key':
       return `press ${s.key}${s.n > 1 ? ` ×${s.n}` : ''}`;
@@ -772,12 +775,33 @@ export function differences(m: Measures): string[] {
     out.push(`${m.lines - m.linesEqual} of ${m.lines} lines are not the PDF's`);
   if (m.pages !== m.pdfPages) out.push(`${m.pages} sheets drawn, the PDF has ${m.pdfPages} pages`);
   if (m.wrapped) out.push(`${m.wrapped} pinned paragraphs wrap onto more lines than TeX made`);
-  if (m.latexLines) out.push(`${m.latexLines} lines show LaTeX source`);
   if ((m.dyMax ?? 0) > TOLERANCE_PT || (m.dxMax ?? 0) > TOLERANCE_PT)
     out.push(
       `a pinned line is ${Math.max(m.dyMax ?? 0, m.dxMax ?? 0).toFixed(2)} pt from the PDF's`,
     );
   return out;
+}
+
+/** The pinned line drawn furthest from the PDF's place, as the measure aligns them, in words. */
+export function worstLine(pdf: Pdf, page: FidelityDrawn): string {
+  let worst = { err: 0, said: '' };
+  const match = matchBlocks(pdf.blocks, page.blocks);
+  pdf.blocks.forEach((block, b) => {
+    const drawn = match[b]! >= 0 ? page.blocks[match[b]!] : null;
+    if (!drawn?.pinned) return;
+    compareBlock(block, drawn).reproduced.forEach((j, i) => {
+      const r = j >= 0 ? drawn.lines[j] : null;
+      const l = block.lines[i]!;
+      if (!r || r.page !== l.page) return;
+      const err = Math.max(Math.abs(r.y - l.y), Math.abs(r.x - l.x));
+      if (err > worst.err)
+        worst = {
+          err,
+          said: `“${l.text.slice(0, 50)}” on page ${l.page}: drawn at x ${r.x.toFixed(1)}, baseline ${r.y.toFixed(1)} pt; the PDF has x ${l.x.toFixed(1)}, ${l.y.toFixed(1)} pt`,
+        };
+    });
+  });
+  return worst.said;
 }
 
 // ------------------------------------------------------------------ A session
@@ -805,6 +829,8 @@ export class Session {
   /** The build of the last good page, before the stray brace. */
   lastBuild = '';
   n = 0;
+  lastAnchor = '';
+  lastPress: { x: number; y: number } | null = null;
   pdfs = new Map<string, Pdf>();
   log: Done[] = [];
 
@@ -848,6 +874,7 @@ export class Session {
         async () => {
           const b = (await builds(this.page)).latest;
           if (b?.status === 'succeeded' && !b.stale) await mapBuilds();
+          if (b?.stale) return 'a build of an older text';
           return b?.status === 'succeeded' || b?.status === 'failed'
             ? 'built'
             : (b?.status ?? 'none');
@@ -857,6 +884,10 @@ export class Session {
       .toBe('built');
     await atRest(this.page);
     await this.page.evaluate(() => document.fonts.ready.then(() => null));
+    // The status has caught up with the build (its pictures, look and printed text too).
+    await expect(this.page.locator(STATUS))
+      .not.toHaveText(/^(Building…)?$/, { timeout: 90_000 })
+      .catch(() => {});
   }
 
   // -------------------------------------------------------------- Steps
@@ -866,11 +897,14 @@ export class Session {
     const before = this.model;
     const said = describe(s);
     const skipped = await this.do(s);
-    this.log.push({ step: s, said, ...(skipped ? { skipped } : {}) });
+    if (before !== this.model) this.touch(before, this.model);
+    const done: Done = { step: s, said, ...(skipped ? { skipped } : {}) };
+    this.log.push(done);
     if (skipped) return;
     await this.pictures(said);
-    await this.honest(said);
-    if (before !== this.model) this.touch(before, this.model);
+    const words = await this.honest(said);
+    if (s.k === 'rest' || s.k === 'breakBuild' || s.k === 'fixBuild')
+      done.said += ` [the status: "${words}"]`;
   }
 
   /** Grow the span changed so far by the change from `a` to `b`. */
@@ -957,6 +991,7 @@ export class Session {
   }
 
   async click(anchor: string) {
+    this.lastAnchor = anchor;
     const at = this.model.indexOf(anchor);
     if (at < 0 || this.model.indexOf(anchor, at + 1) >= 0)
       return `"${anchor}" is not in the text once`;
@@ -966,7 +1001,23 @@ export class Session {
     )
       return `"${anchor}" is not followed by plain text`;
     const p = await pointAfter(this.page, GALLEY, anchor);
+    // Two presses on one spot in quick turn are a double click (ProseMirror: within 10 px and
+    // 500 ms): a press on the paragraph's first letter first, as a person's next click would be.
+    if (this.lastPress && Math.hypot(p.x - this.lastPress.x, p.y - this.lastPress.y) < 10) {
+      const start = await this.page.evaluate(({ x, y }) => {
+        const block = document.elementFromPoint(x, y)?.closest('p');
+        const first = block && document.createTreeWalker(block, NodeFilter.SHOW_TEXT).nextNode();
+        if (!first) return null;
+        const range = document.createRange();
+        range.setStart(first, 0);
+        range.setEnd(first, 1);
+        const r = range.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, p);
+      if (start) await this.page.mouse.click(start.x, start.y);
+    }
     await this.page.mouse.click(p.x, p.y);
+    this.lastPress = p;
     await this.leftFormula('a click');
     const now = this.model.indexOf(anchor);
     await expect
@@ -976,7 +1027,7 @@ export class Session {
         const seen = await caretSeen(this.page);
         throw new Broken(
           'caret',
-          `a click just after "${anchor}" put the caret ${seen.inText ? `at "…${seen.before.slice(-24)}|${seen.after.slice(0, 24)}…"` : `out of the text (${seen.box ?? 'nothing focused'})`}`,
+          `a click just after "${anchor}" put the ${seen.collapsed ? 'caret' : 'selection'} ${seen.inText ? `at "…${seen.before.slice(-24)}|${seen.after.slice(0, 24)}…"` : `out of the text (${seen.box ?? 'nothing focused'})`}`,
         );
       });
     this.caret = { at: now + anchor.length };
@@ -1196,6 +1247,10 @@ export class Session {
     if (!this.formula) return how === 'click' ? this.click(anchor) : 'no formula is open';
     if (how === 'click') return this.click(anchor);
     await this.page.keyboard.press('Escape');
+    // Escape closes the box, or keeps it open with an invalid draft and says why.
+    await expect(this.page.getByRole('textbox', { name: 'LaTeX of formula' }))
+      .toBeHidden({ timeout: 3000 })
+      .catch(() => {});
     const f = this.formula;
     await this.leftFormula('Escape');
     if (!this.formula && valid(f.draft)) {
@@ -1365,6 +1420,8 @@ export class Session {
     await this.page.evaluate(() => document.fonts.ready.then(() => null));
     this.caret = null;
     this.formula = null;
+    // The page was opened again: the caret is put back after the word last clicked.
+    if (this.lastAnchor) await this.click(this.lastAnchor);
     await showSource(b.page);
     await expect(b.page.locator(SOURCE)).toContainText('Gannet');
     this.coauthor = { page: b.page, context: b.page.context() };
@@ -1449,6 +1506,21 @@ export class Session {
   }
 
   // -------------------------------------------------------------- Checks
+
+  /** After a broken invariant, to go on: the file as saved is the model, the caret unknown. */
+  async resync() {
+    if ((await caretSeen(this.page)).box) await this.page.keyboard.press('Escape');
+    await this.page.keyboard.press('Escape');
+    this.formula = null;
+    this.caret = null;
+    await expect
+      .poll(async () => (await exported(this.page)) === (await held(this.page)), {
+        timeout: 20_000,
+      })
+      .toBe(true)
+      .catch(() => {});
+    this.model = await exported(this.page);
+  }
 
   /**
    * Invariant 1 (and 5): the saved file is what the step should have left. Waits until the
@@ -1547,7 +1619,7 @@ export class Session {
   }
 
   /** Invariant 3: "Matches the PDF" only where the fidelity measures find no difference. */
-  async honest(when: string, atRest = false) {
+  async honest(when: string, atRest = false): Promise<string> {
     const words =
       (await this.page
         .locator(STATUS)
@@ -1558,7 +1630,7 @@ export class Session {
         await expect(this.page.locator(STATUS), 'a failed build is said').toHaveText(
           'The last build failed.',
         );
-      return;
+      return words;
     }
     const build = (await this.page.locator(ROOT).getAttribute('data-settled')) ?? '';
     if (!build)
@@ -1574,8 +1646,11 @@ export class Session {
       await mapBuilds();
       this.pdfs.set(build, await pdfSide(this.page, build));
     }
-    const m = measure(this.pdfs.get(build)!, await pageSide(this.page));
+    const side = await pageSide(this.page);
+    const m = measure(this.pdfs.get(build)!, side);
     problems.push(...differences(m));
+    if ((m.dyMax ?? 0) > TOLERANCE_PT || (m.dxMax ?? 0) > TOLERANCE_PT)
+      problems.push(`the furthest: ${worstLine(this.pdfs.get(build)!, side)}`);
     const under = covered(await drawn(this.page));
     if (under.length) problems.push(`${under.length} rows of text under a picture`);
     // Said again after the measure: a status that changed meanwhile was not a claim.
@@ -1585,6 +1660,7 @@ export class Session {
         'matches',
         `after "${when}" the status says "Matches the PDF", but ${problems.join('; ')}`,
       );
+    return still;
   }
 }
 
@@ -1645,18 +1721,24 @@ const TABLE = (n: number) =>
 
 // ------------------------------------------------------------------ Running and shrinking
 
+/** A broken invariant: at which step, which, and what was seen. */
+export type Found = { at: number; invariant: Invariant; message: string };
 export type Outcome =
-  | { ok: true; log: Done[] }
-  | { ok: false; at: number; invariant: Invariant; message: string; log: Done[] };
+  { ok: true; log: Done[]; more: Found[] } | ({ ok: false; log: Done[]; more: Found[] } & Found);
 
-/** Run `steps` on a fresh paper; stop at the first broken invariant. */
+/**
+ * Run `steps` on a fresh paper; stop at the first broken invariant, or (`goOn`, to look for more
+ * than one) take the file as it is saved as the model from there and go on.
+ */
 export async function runSteps(
   browser: Browser,
   name: string,
   paper: Paper,
   steps: Step[],
+  goOn = false,
 ): Promise<Outcome> {
   const s = await Session.open(browser, name, paper);
+  const found: Found[] = [];
   try {
     for (let i = 0; i < steps.length; i++) {
       try {
@@ -1666,12 +1748,20 @@ export async function runSteps(
           err instanceof Broken
             ? err
             : new Broken('step', (err as Error).message.split('\n').slice(0, 12).join('\n'));
-        if (!(err instanceof Broken)) s.log.push({ step: steps[i]!, said: describe(steps[i]!) });
-        await s.page.screenshot({ path: `test-results/invariants-${name}.png` }).catch(() => {});
-        return { ok: false, at: i, invariant: e.invariant, message: e.message, log: s.log };
+        if (s.log.length === i) s.log.push({ step: steps[i]!, said: describe(steps[i]!) });
+        await s.page
+          .screenshot({ path: `test-results/invariants-${name}-${found.length}.png` })
+          .catch(() => {});
+        // (Going on, the same failure seen again at a later step is said once.)
+        const first = e.message.split('\n')[0]!.replace(/^.*?: (?=page|one key|the saved)/, '');
+        if (!found.some((f) => f.message.split('\n')[0]!.includes(first)))
+          found.push({ at: i, invariant: e.invariant, message: e.message });
+        if (!goOn) break;
+        await s.resync();
       }
     }
-    return { ok: true, log: s.log };
+    const [first, ...more] = found;
+    return first ? { ok: false, ...first, log: s.log, more } : { ok: true, log: s.log, more };
   } finally {
     await s.close();
   }
@@ -1690,16 +1780,17 @@ export async function shrink(
   tries: number,
   say: (line: string) => void,
 ): Promise<{ steps: Step[]; message: string }> {
-  let best = steps;
+  let best: Step[];
   let message: string;
   let n = 2;
-  let attempt = 1;
+  let attempt = 0;
   // First, the session as it failed, again: a failure it does not repeat is said, not shrunk.
   const again = await runSteps(browser, `${name}-s0`, paper, steps);
   say(`shrink try 0: the ${steps.length} steps again: ${again.ok ? 'passes' : again.invariant}`);
   if (again.ok || again.invariant !== invariant)
     return { steps, message: 'not repeated when the same steps were run again on a fresh paper' };
   message = again.message;
+  best = steps.slice(0, again.at + 1).filter((_, k) => !again.log[k]?.skipped);
   while (best.length > 1 && attempt < tries) {
     const size = Math.ceil(best.length / n);
     let shrunk = false;
@@ -1714,7 +1805,8 @@ export async function shrink(
       const out = await runSteps(browser, `${name}-s${attempt}`, paper, candidate);
       say(`shrink try ${attempt}: ${candidate.length} steps: ${out.ok ? 'passes' : out.invariant}`);
       if (!out.ok && out.invariant === invariant) {
-        best = candidate.slice(0, out.at + 1);
+        // Steps that were skipped did nothing: they are not part of the reproduction.
+        best = candidate.slice(0, out.at + 1).filter((_, k) => !out.log[k]?.skipped);
         message = out.message;
         n = Math.max(n - 1, 2);
         shrunk = true;

@@ -37,7 +37,14 @@ const CI: Seeded[] = [
 const long = Number(process.env.INVARIANTS) || 0;
 const from = Number(process.env.INVARIANTS_SEED) || 1;
 const replay = process.env.INVARIANTS_REPLAY;
-const tries = Number(process.env.INVARIANTS_SHRINK) || (long || replay ? 30 : 4);
+/** INVARIANTS_GO_ON=1: after a broken invariant, go on with the file as saved, to find more. */
+const goOn = process.env.INVARIANTS_GO_ON === '1';
+const tries =
+  process.env.INVARIANTS_SHRINK !== undefined
+    ? Number(process.env.INVARIANTS_SHRINK)
+    : long || replay
+      ? 30
+      : 4;
 
 /** Run a session; on a broken invariant, shrink it and fail with the reproduction. */
 async function session(
@@ -47,7 +54,7 @@ async function session(
   steps: Step[],
 ) {
   const name = `pages-inv-${seed}`;
-  const out = await runSteps(browser, name, paper, steps);
+  const out = await runSteps(browser, name, paper, steps, goOn);
   const log = out.log
     .map(
       (d, i) =>
@@ -57,7 +64,11 @@ async function session(
   console.log(
     `seed ${seed}: ${out.ok ? 'every invariant held' : `${out.invariant} broken at step ${out.at + 1}`}\n${log}`,
   );
+  for (const f of out.more)
+    console.log(`seed ${seed}: also ${f.invariant} broken at step ${f.at + 1}: ${f.message}`);
   if (out.ok) return;
+  if (!tries)
+    throw new Error(`${out.message}\n\n${printed(seed, paper, steps.slice(0, out.at + 1))}`);
   const small = await shrink(
     browser,
     name,
@@ -67,15 +78,15 @@ async function session(
     tries,
     (l) => console.log(`seed ${seed}: ${l}`),
   );
-  throw new Error(
-    [
-      `${out.message}`,
-      '',
-      `Shrunk to ${small.steps.length} of ${out.at + 1} steps:`,
-      printed(seed, paper, small.steps),
-      ...(small.message && small.message !== out.message ? ['', `There: ${small.message}`] : []),
-    ].join('\n'),
-  );
+  const report = [
+    `${out.message}`,
+    '',
+    `Shrunk to ${small.steps.length} of ${out.at + 1} steps:`,
+    printed(seed, paper, small.steps),
+    ...(small.message && small.message !== out.message ? ['', `There: ${small.message}`] : []),
+  ].join('\n');
+  console.log(`seed ${seed}: FAILED\n${report}`);
+  throw new Error(report);
 }
 
 if (replay)
