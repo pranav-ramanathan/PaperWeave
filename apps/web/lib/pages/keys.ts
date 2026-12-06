@@ -465,29 +465,61 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
   };
 
   /**
-   * Tabbed into, the view has the keyboard, but the browser may have nowhere to put a caret: a
-   * file begins with its preamble, which is not text. The editor then assumes there is nothing to
-   * do, and the arrow keys do nothing either. So the caret is put where the editor's own
-   * selection is, as the visual view does. Only when the keyboard brought the focus: a press puts
-   * the caret where it was, and is left alone. Returns what undoes it.
+   * Given the keyboard with no press on the text (tabbed into, or handed back by a window that
+   * closed), the view has the focus but the document's selection is still where the keyboard came
+   * from: in a window that is gone, which to the browser is no selection at all. Chrome, given
+   * the page's focus in that state (the window comes back to the front, or a driver sends the
+   * next key or mouse event: view.ts, `keepBlock`), puts a caret of its own at the first place of
+   * the text and says so (`selectionchange`), and the editor takes that for a move of the caret:
+   * ProseMirror undoes such a reset only where the document starts with text, and a paper starts
+   * with its preamble, which is not text. (Tabbed into, with nothing done, the browser may have
+   * nowhere to put a caret at all, and then the arrow keys do nothing.)
+   *
+   * So the editor's own selection is put on the screen in the `focus` event itself: with a
+   * selection in the text, there is nothing for the browser to reset. It was once put there
+   * later: by the window's `close`, a task of its own, or by ProseMirror 20 ms after the focus,
+   * or a frame later here. A driver's key up, sent straight after the Escape that closed the
+   * window, could come before all three, and the keyboard was then at the start of the paper
+   * (the first heading), not where it was. The frame later is kept for a browser that gives the
+   * focus before it can take a selection.
+   *
+   * Not when a press brought the focus: a press puts the caret where it pressed, and is left
+   * alone. A mouse gives the focus while its button is down; a finger or a pen gives it after it
+   * has lifted, so for those it is the half second after the touch. Returns what undoes it.
    */
   const watch = (view: EditorView) => {
-    let byPointer = 0;
-    const pointer = () => (byPointer = Date.now());
-    const focus = () => {
-      if (Date.now() - byPointer < 500) return;
-      requestAnimationFrame(() => {
-        if (view.isDestroyed || !view.hasFocus() || Date.now() - byPointer < 500) return;
-        const sel = view.dom.ownerDocument.getSelection();
-        if (sel?.anchorNode && view.dom.contains(sel.anchorNode)) return;
-        view.focus();
-      });
+    /** A press on the text is under way. */
+    let pressing = false;
+    /** When the text was last touched with something that is not a mouse. */
+    let touched = 0;
+    const pressed = () => pressing || Date.now() - touched < 500;
+    const pointer = (event: PointerEvent) => {
+      pressing = true;
+      if (event.pointerType !== 'mouse') touched = Date.now();
     };
+    const released = () => (pressing = false);
+    /** The editor's selection on the screen, unless a selection is in the text already. */
+    const put = () => {
+      if (view.isDestroyed || !view.hasFocus() || pressed()) return;
+      const sel = view.dom.ownerDocument.getSelection();
+      if (sel?.anchorNode && view.dom.contains(sel.anchorNode)) return;
+      view.focus();
+    };
+    const focus = () => {
+      if (pressed()) return;
+      put();
+      requestAnimationFrame(put);
+    };
+    const win = view.dom.ownerDocument.defaultView;
     view.dom.addEventListener('pointerdown', pointer, true);
     view.dom.addEventListener('focus', focus);
+    win?.addEventListener('pointerup', released, true);
+    win?.addEventListener('pointercancel', released, true);
     return () => {
       view.dom.removeEventListener('pointerdown', pointer, true);
       view.dom.removeEventListener('focus', focus);
+      win?.removeEventListener('pointerup', released, true);
+      win?.removeEventListener('pointercancel', released, true);
     };
   };
 
