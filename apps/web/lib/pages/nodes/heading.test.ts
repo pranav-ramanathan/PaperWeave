@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { provisional } from '../numbers';
-import { agrees, GAP_EM, headingNumbers, structureOf } from './heading';
+import { agrees, arrivals, GAP_EM, headingNumbers, structureOf } from './heading';
 
 // The number a heading is drawn with: P19's count of the text, or the build's where the build is
 // of this very text. The paper is `article-basic`, whose real build prints 1, 2, 2.1 and 3.
@@ -121,6 +121,28 @@ describe('which text the build belongs to', () => {
       structureOf(count(FIXTURE.replace('\\subsection{Setup}', '\\subsubsection{Setup}'))),
     ).not.toBe(base);
     expect(structureOf(count(FIXTURE.replace('\\subsection{Setup}', '')))).not.toBe(base);
+  });
+});
+
+describe('the text a build\u2019s numbers arrived to', () => {
+  it('is read when they arrive, and not again by a view made after the text moved on', () => {
+    const arrivedTo = arrivals<object, object>();
+    const numbers = {};
+    const text = {};
+    let now = FIXTURE;
+    const read = () => structureOf(count(now, BUILD.labels));
+    // The view there when the numbers arrive reads the text as it is then.
+    const then = arrivedTo(numbers, text, read);
+    expect(then).toBe(structureOf(count(FIXTURE)));
+    // A section is added; the builds have not been heard since, so the numbers are the same.
+    now = FIXTURE.replace('\\section{Results}', '\\section{Inserted}\n\n\\section{Results}');
+    expect(structureOf(count(now))).not.toBe(then);
+    // The view drawn again asks: the build is still of the text it arrived to, not of this one.
+    expect(arrivedTo(numbers, text, read)).toBe(then);
+    // Numbers that arrive now (another build's, or the same ones heard again) are read now.
+    expect(arrivedTo({}, text, read)).toBe(structureOf(count(now)));
+    // And each text has its own answer.
+    expect(arrivedTo(numbers, {}, () => null)).toBeNull();
   });
 });
 

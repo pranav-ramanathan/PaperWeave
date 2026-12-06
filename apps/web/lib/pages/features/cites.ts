@@ -67,8 +67,19 @@ export const cites: PagesFeature = {
       kinds,
     );
 
-    /** The width each atom had when the blocks that hold it were last asked to be broken again. */
-    const drawnAt = new WeakMap<PMNode, number>();
+    /**
+     * How each atom was drawn when the blocks that hold it were last asked to be broken again: its
+     * width, and whether it is drawn otherwise than the PDF printed it (`unlike`, below). Both set
+     * the block's lines: the second decides whether TeX's lines are judged for the face drawn
+     * (view.ts `partOf`, G1-F18), and a footnote's mark counted "1" and printed "1" is as wide.
+     */
+    const drawnAt = new WeakMap<PMNode, string>();
+    /** Whether an atom is drawn as its key or its LaTeX (`unlike`): not as the PDF printed it. */
+    const drawnOtherwise = (node: PMNode) => {
+      const kind = kinds.find((k) => k.type === node.type.name && (!k.draws || k.draws(node)));
+      const how = kind?.shown(node.attrs.src as string, node).how;
+      return how === 'key' || how === 'unknown' || how === 'source';
+    };
     /** What an atom shows has changed: draw them again, and break the blocks that hold them. */
     let scheduled = false;
     const changed = () => {
@@ -89,14 +100,18 @@ export const cites: PagesFeature = {
             !isFootnote(node)
           )
             return;
-          // Only where what it shows is another width: a build of the same paper a few words on
-          // says again what the last one said of nearly every atom, and breaking every paragraph
-          // that holds one again (and sizing every box again, in hundreds of steps each a walk of
-          // the paper) was most of the work between keys on a long paper (G1-F23).
+          // Only where what it shows is another width, or is now (or no longer) as the PDF
+          // printed it: a build of the same paper a few words on says again what the last one
+          // said of nearly every atom, and breaking every paragraph that holds one again (and
+          // sizing every box again, in hundreds of steps each a walk of the paper) was most of
+          // the work between keys on a long paper (G1-F23).
           const size = atoms.widths[node.type.name] ?? atoms.sharedWidths[node.type.name];
           const width = size?.(node);
-          if (width !== undefined && drawnAt.get(node) === width) return;
-          if (width !== undefined) drawnAt.set(node, width);
+          if (width !== undefined) {
+            const drawn = `${width}|${drawnOtherwise(node)}`;
+            if (drawnAt.get(node) === drawn) return;
+            drawnAt.set(node, drawn);
+          }
           env.forget(doc.resolve(pos).parent);
           any = true;
         });

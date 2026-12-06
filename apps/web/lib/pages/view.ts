@@ -78,7 +78,7 @@ import {
 } from './policy';
 import { NO_TEXT, pxOf, type Settled, settledFor, type SettledFrom, sliceOf } from './anchors';
 import { unprintedOf } from './pageone';
-import { type Pin, pinnedLines, sameEnds } from './settle';
+import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
 import type { HeldEdits } from './held';
@@ -122,6 +122,8 @@ type Part = {
   width: number;
   /** Its lines are TeX's, from a build's pin (settle.ts). */
   pinned: boolean;
+  /** It has a pin, but TeX's lines are too wide for the face drawn (settle.ts `tooWide`). */
+  wide?: boolean;
   /** Its lines are an estimate (far.ts): it is far from the screen and not broken yet. */
   rough?: boolean;
 };
@@ -227,6 +229,15 @@ type Ctx = {
   moved: Set<PMNode>;
   /** The features' parts (features.ts): sizes of atoms they draw, and words before a layout. */
   parts: Parts;
+  /**
+   * Whether an atom of the text block whose content starts at `pos` is open (its LaTeX in a
+   * field), from the view once there is one: its line is then not TeX's in any case.
+   */
+  opened?: (pos: number) => boolean;
+  /** Text blocks whose pins were last found too wide for the face drawn (`tooWide`). */
+  wide: WeakSet<PMNode>;
+  /** Text blocks last broken looser than TeX's breaker would, its lines too wide as drawn. */
+  loose: WeakSet<PMNode>;
   /** An average character's width in a font, for estimated lines (`roughLines`). */
   charW: Map<FontKey, number>;
   /** A block atom's height as a feature last gave it, and when (`sizes`). */
@@ -249,6 +260,7 @@ type Cached = {
   lines: Line[];
   pin?: Pin;
   pinned: boolean;
+  wide?: boolean;
   rough?: boolean;
 };
 
@@ -431,7 +443,15 @@ function partOf(
   const had = ctx.texts.get(node);
   const pin = ctx.pins.get(node);
   if (had && !had.rough && had.key === key && had.pin === pin)
-    return { node, pos, para: had.para, lines: had.lines, width, pinned: had.pinned };
+    return {
+      node,
+      pos,
+      para: had.para,
+      lines: had.lines,
+      width,
+      pinned: had.pinned,
+      wide: had.wide,
+    };
   const caret = typing !== null && typing.node === node;
   // Far from the screen and not broken for this setting: the lines it had stand for now, or an
   // estimate (far.ts). It is broken in a later step, or once it comes near.
@@ -448,12 +468,14 @@ function partOf(
     ctx.texts.set(node, { key: '', para: guess, lines, pin, pinned: false, rough: true });
     return { node, pos, para: guess, lines, width, pinned: false, rough: true };
   }
+  // The size of the block's text over the body's: an atom is sized at the body's (G1-F18).
+  const scale = ctx.fonts.size(tag) / ctx.fonts.size('p');
   const para = readPara(
     node,
     (marks) => ctx.fonts.of(tag, marks),
     (atom) => {
       const sized = ctx.parts.inlineWidth.get(atom.type.name);
-      return sized ? sized(atom) : ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom);
+      return sized ? sized(atom, scale) : ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom);
     },
   );
   const kept = hold?.(pos, para, set) ?? null;
@@ -461,23 +483,56 @@ function partOf(
   let lines = kept;
   // On TeX's lines, where a build pinned the block (settle.ts); marked if that moved a line end.
   let pinned = false;
+  let wide = false;
+  // Only the face is judged, on the text as the build saw it (G1-F18): a block typed in since
+  // keeps its pin until it is built again (settle.ts), and where an atom is drawn otherwise than
+  // the PDF printed it (its key, its LaTeX), its line runs on past the column for now. While an
+  // atom is open in a field, the block is set as it was found before: its lines do not move
+  // under the field.
+  let judge: boolean | undefined;
+  const judged = () => (judge ??= ctx.built.has(node) && !unlikeOf(ctx, node));
+  const open = () => !!ctx.opened?.(pos);
   if (!lines && pin) {
     // Justified to TeX's line width where the pin says it (a list's, the abstract's).
     const tex = pin.lines?.[0]?.width;
-    lines = pinnedLines(para, pin.ends, tex ? { ...set, width: pxOf(tex) } : set, ctx.measure);
+    const at = tex ? { ...set, width: pxOf(tex) } : set;
+    lines = pinnedLines(para, pin.ends, at, ctx.measure);
+    // Too wide for the face drawn: the page's own lines, never a line past the column or hidden.
+    // Pure arithmetic first: the features and the DOM are asked only of a block that is, or
+    // was, too wide (a key costs what it did: G1-F18's CI timing).
+    const over = !!lines && tooWide(para, lines, at);
+    if (lines && (over || ctx.wide.has(node)) && judged()) {
+      if (!open()) {
+        if (over) ctx.wide.add(node);
+        else ctx.wide.delete(node);
+      }
+      if (ctx.wide.has(node)) [lines, wide] = [null, true];
+    }
     pinned = !!lines;
     if (lines && had && !had.rough && !sameEnds(had.lines, lines)) ctx.moved.add(node);
   }
   if (!lines) {
     // In the caret's block, the lines above the caret stay as they are (DESIGN 4.2).
     const frozen = caret && typing.was.key === key ? frozenOf(typing, para) : undefined;
-    const broken = breakText(para, set, ctx.measure, { policy: ctx.policy, frozen });
+    const broken = breakText(para, set, ctx.measure, {
+      policy: ctx.policy,
+      frozen,
+      overfull: () => !judged() || (open() && !ctx.loose.has(node)),
+    });
+    // Asked only where it fell back, or had: `overfull` above has asked `judged` already then.
+    if ((broken.loose || ctx.loose.has(node)) && judged() && !open()) {
+      if (broken.loose) ctx.loose.add(node);
+      else ctx.loose.delete(node);
+    }
     lines = broken.lines;
     if (caret) ctx.frozen = broken.frozen ? node : null;
   } else if (caret && ctx.frozen) ctx.frozen = node;
-  ctx.texts.set(node, { key, para, lines, pin, pinned });
-  return { node, pos, para, lines, width, pinned };
+  ctx.texts.set(node, { key, para, lines, pin, pinned, wide });
+  return { node, pos, para, lines, width, pinned, wide };
 }
+
+/** Whether a feature says a block is drawn otherwise than the PDF has it (an atom by its key). */
+const unlikeOf = (ctx: Ctx, node: PMNode) => ctx.parts.unlike.some((unlike) => !!unlike(node));
 
 /** The paginator's block for a document block: the same object while nothing in it changed. */
 function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
@@ -763,7 +818,9 @@ function drawn(
   const draw = (laid: Laid, b: number) => {
     const p = placement.blocks[b];
     if (rough < 0 && roughOf(laid)) rough = b;
-    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}|${p.apart ? p.shown![0] : ''}`;
+    // On TeX's lines from a build; not where they are too wide for the face drawn (G1-F18).
+    const pinned = laid.parts.some((part) => ctx.pins.has(part.node) && !part.wide);
+    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}|${pinned}|${p.apart ? p.shown![0] : ''}`;
     const lines = laid.parts.map((part) => part.lines);
     // A node that stands twice in the document is drawn once for each place.
     const was = only
@@ -796,7 +853,6 @@ function drawn(
       return;
     }
     made.set(laid.node, { from, lines });
-    const pinned = laid.parts.some((part) => ctx.pins.has(part.node));
     const moved = laid.parts.some((part) => ctx.moved.has(part.node));
     add.push(...decorate(laid, p, f, pinned, moved));
   };
@@ -963,10 +1019,42 @@ function rowRange(layout: Layout, b: number, row: number) {
 const asLaidOut = (ctx: Ctx) => ctx.parts.asLaidOut.some((on) => on());
 
 /**
- * The place in the text nearest a point of the window, found from the layout: which sheet and
- * column, which row of it, and only then, from the text's own boxes, which letter of the row.
- * Null where the point is on a box (the editor's own answer is right there) or off the sheets,
- * or while the galley is shown as laid out.
+ * The place a point is on where it is on a glyph of the text as drawn: beside the character whose
+ * box holds it, on the side nearer the point (G1-F18). Null off the text's own glyphs, and on an
+ * atom's (its node view answers for itself). A line drawn otherwise than the layout has it (TeX's
+ * line in a face wider than TeX's, wrapped) is then still clicked where it is seen: from the rows
+ * of the layout, a click on a squeezed line put the caret on another line.
+ */
+function glyphAt(view: EditorView, left: number, top: number): number | null {
+  const hit = view.dom.ownerDocument.caretPositionFromPoint?.(left, top);
+  const text = hit?.offsetNode;
+  if (!(text instanceof Text) || !view.dom.contains(text)) return null;
+  if (
+    text.parentElement?.closest('[contenteditable="false"]') !==
+    view.dom.closest('[contenteditable="false"]')
+  )
+    return null;
+  const range = view.dom.ownerDocument.createRange();
+  for (const i of [hit!.offset - 1, hit!.offset]) {
+    if (i < 0 || i >= text.length) continue;
+    range.setStart(text, i);
+    range.setEnd(text, i + 1);
+    for (const r of range.getClientRects())
+      if (left >= r.left - 0.5 && left <= r.right + 0.5 && top >= r.top && top < r.bottom)
+        try {
+          return view.posAtDOM(text, hit!.offset);
+        } catch {
+          return null;
+        }
+  }
+  return null;
+}
+
+/**
+ * The place in the text nearest a point of the window: on a glyph, beside it (`glyphAt`); else
+ * found from the layout: which sheet and column, which row of it, and only then, from the text's
+ * own boxes, which letter of the row. Null where the point is on a box (the editor's own answer
+ * is right there) or off the sheets, or while the galley is shown as laid out.
  */
 function posAtPoint(view: EditorView, ctx: Ctx, left: number, top: number) {
   if (asLaidOut(ctx)) return null;
@@ -974,6 +1062,8 @@ function posAtPoint(view: EditorView, ctx: Ctx, left: number, top: number) {
   const layout = layoutKey.getState(view.state)!;
   const { placement, blocks } = layout;
   if (!blocks.length) return null;
+  const glyph = glyphAt(view, left, top);
+  if (glyph !== null) return { pos: glyph, ...rowAt(layout, glyph) };
   const origin = view.dom.getBoundingClientRect();
   const x = left - origin.left;
   const y = top - origin.top;
@@ -1246,6 +1336,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           node: laid.node,
           text: laid.kind === 'text',
           pinned: laid.parts.length > 0 && laid.parts.every((part) => part.pinned),
+          wide: laid.parts.some((part) => part.wide),
           fixed: l.placement.pag.places[b]?.fixed !== undefined,
           anchored: !!laid.settled.at,
           built: laid.settled.at ?? null,
@@ -1288,6 +1379,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     frozen: null,
     pins,
     built,
+    wide: new WeakSet(),
+    loose: new WeakSet(),
     moved: new Set(),
     parts,
     charW: new Map(),
@@ -1660,6 +1753,13 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       if (at.b === want.b && at.row === want.row) return own;
     }
     return { pos: want.pos, inside: -1 };
+  };
+  ctx.opened = (pos) => {
+    try {
+      return !!(view.nodeDOM(pos - 1) as HTMLElement | null)?.querySelector?.('.pw-open');
+    } catch {
+      return false;
+    }
   };
   // A selection the browser dropped by itself is never read as the person's (`keepBlock`).
   keepsBlocks(view);

@@ -11,10 +11,11 @@
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { numbers, onNumbers } from '../../numbers';
+import { type Numbers, numbers, onNumbers } from '../../numbers';
 import type { PagesFeature } from '../feature';
 import {
   agrees,
+  arrivals,
   type Built,
   GAP_EM,
   type HeadingNumber,
@@ -23,6 +24,12 @@ import {
 } from '../nodes/heading';
 import { countedOf } from '../counted';
 import type { Numbered } from '../numbers';
+
+/**
+ * The sectioning each set of the build's numbers arrived to, per text: kept past the view that
+ * was there when they arrived, for the one drawn after it (nodes/heading.ts `arrivals`).
+ */
+const arrivedTo = arrivals<Numbers, object>();
 
 /** How long the text rests before its numbers are counted again (milliseconds). */
 const REST = 60;
@@ -120,7 +127,10 @@ export const headings: PagesFeature = {
     /** The sectioning the build's numbers belong to: the text, as it is when they arrive. */
     const takeBuild = () => {
       const n = numbers();
-      built = n.known && !n.stale ? structureOf(countedOf(ytext, FILE, n.labels)) : null;
+      // Read once for these numbers and this text (`arrivedTo`), from the one count (counted.ts).
+      built = arrivedTo(n, ytext, () =>
+        n.known && !n.stale ? structureOf(countedOf(ytext, FILE, n.labels)) : null,
+      );
     };
     takeBuild();
     const offBuilt = onNumbers(() => {

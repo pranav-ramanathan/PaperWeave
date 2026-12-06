@@ -95,6 +95,8 @@ export type Placed = {
   text: boolean;
   /** Its text blocks are all on lines a build pinned. */
   pinned: boolean;
+  /** A text block of it has a pin whose lines are too wide for the face drawn (G1-F18). */
+  wide?: boolean;
   /** Its rows are where the build set them (the paginator's `Place.fixed`). */
   fixed: boolean;
   /** The build said where it goes (`Block.at`): a box's place too (a picture, G1-F8). */
@@ -178,14 +180,18 @@ export type FeatureLayout = {
   glueAfter?(node: PMNode): number;
   /** A block atom's height (a column's at most is taken). */
   blockHeight?: Record<string, (node: PMNode) => number>;
-  /** An inline atom's width. */
-  inlineWidth?: Record<string, (node: PMNode) => number>;
+  /**
+   * An inline atom's width. `size`: the size of the text block it is in over the body's (the
+   * abstract's is smaller): an atom drawn in its block's size is that much narrower or wider than
+   * at the body's (G1-F18); one drawn at a size of its own (its LaTeX, an open field) is not.
+   */
+  inlineWidth?: Record<string, (node: PMNode, size?: number) => number>;
   /**
    * An inline atom's width, for some of the nodes of a type another feature sizes the rest of
    * (CORE, as `sharedNodeViews` is for drawing): undefined for a node it does not size. The
    * features are asked in the list's order, then the one that owns the type, which must exist.
    */
-  sharedInlineWidth?: Record<string, (node: PMNode) => number | undefined>;
+  sharedInlineWidth?: Record<string, (node: PMNode, size?: number) => number | undefined>;
 };
 
 /** A node view for some of the nodes of a type: undefined for the others. */
@@ -258,7 +264,7 @@ export type Parts = {
   footRoom: (() => ReadonlyMap<number, number>)[];
   glueAfter: ((node: PMNode) => number)[];
   blockHeight: Map<string, (node: PMNode) => number>;
-  inlineWidth: Map<string, (node: PMNode) => number>;
+  inlineWidth: Map<string, (node: PMNode, size?: number) => number>;
   moves: ((event: KeyboardEvent) => boolean)[];
   keyDown: ((view: EditorView, event: KeyboardEvent, laidOut: boolean) => boolean)[];
   start: ((view: EditorView) => void)[];
@@ -295,7 +301,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
   };
   const owner = new Map<string, string>();
   const shared = new Map<string, SharedNodeView[]>();
-  const sharedWidth = new Map<string, ((node: PMNode) => number | undefined)[]>();
+  const sharedWidth = new Map<string, ((node: PMNode, size?: number) => number | undefined)[]>();
   const claim = (what: string, type: string, name: string) => {
     const had = owner.get(`${what}|${type}`);
     if (had) throw new Error(`Pages features ${had} and ${name} both give the ${what} of ${type}`);
@@ -352,12 +358,12 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
   for (const [type, sizes] of sharedWidth) {
     const owned = parts.inlineWidth.get(type);
     if (!owned) throw new Error(`Pages feature gives some widths of ${type}, which nobody owns`);
-    parts.inlineWidth.set(type, (node) => {
+    parts.inlineWidth.set(type, (node, scale) => {
       for (const size of sizes) {
-        const n = size(node);
+        const n = size(node, scale);
         if (n !== undefined) return n;
       }
-      return owned(node);
+      return owned(node, scale);
     });
   }
   return parts;

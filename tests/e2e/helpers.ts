@@ -612,6 +612,50 @@ export async function atRest(page: Page, { held = false }: { held?: boolean } = 
     .toBe('at rest');
 }
 
+/**
+ * The page's spelling and grammar checks, watched from now on (call it before the paper opens).
+ * `answered` waits for the check of the text as it now stands: the one asked for after the last
+ * edit (`edited` says there was one), and its answer. For the rows that time keys (@timing).
+ *
+ * The editor asks for a check when a file opens, and again 1.5 s after what was typed is saved
+ * (Language.tsx). The checker, LanguageTool, runs on the test machine, beside the browser, and a
+ * check of a 30-page paper keeps it on two to three of a runner's four CPUs: for 1 to 8 s after
+ * the job's first paper opens (its JVM is cold), and again after the first window's 200 keys. A
+ * window that began meanwhile was timed with the page's main thread waiting for a CPU: the kernel
+ * counted 15 to 70 ms of waiting inside single key tasks that used 10 to 28 ms of CPU, java the
+ * largest user of the CPUs each time (PR #470). A person's checker is on a server, not on the
+ * machine they type on, so a window starts once the check is answered. The answer's own work in
+ * the page (the findings drawn, 25 a frame) is over by then too.
+ */
+export function languageChecks(page: Page) {
+  const seen = { pending: 0, lastAsked: 0 };
+  let edit = Date.now();
+  const check = (r: { url(): string; method(): string }) =>
+    r.method() === 'GET' && /\/projects\/[^/]+\/grammar\?file=/.test(r.url());
+  page.on('request', (r) => {
+    if (!check(r)) return;
+    seen.pending++;
+    seen.lastAsked = Date.now();
+  });
+  const over = (r: { url(): string; method(): string }) => {
+    if (check(r)) seen.pending--;
+  };
+  page.on('requestfinished', over);
+  page.on('requestfailed', over);
+  return {
+    /** The text was changed just now. */
+    edited: () => void (edit = Date.now()),
+    answered: () =>
+      expect
+        .poll(() => seen.lastAsked >= edit && seen.pending === 0, {
+          message: 'the language check of the text as it stands is answered',
+          timeout: 60_000,
+          intervals: [100],
+        })
+        .toBe(true),
+  };
+}
+
 /** What axe finds on the page (WCAG 2.1 A and AA), one line each, named for `what`. */
 export async function axeFound(page: Page, what: string) {
   // On a client-side navigation the new page is drawn a moment (tens of milliseconds) before its
