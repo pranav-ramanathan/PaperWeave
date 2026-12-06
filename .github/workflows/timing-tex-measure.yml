@@ -1,0 +1,57 @@
+# Measuring only (never merged): which key of the @timing rows is long on CI's runners, and whether
+# the CPU was running for it (a trace's thread time per task). "f23" is #469's app under the same
+# spec. Each sample is a job on a runner of its own.
+name: Pages timing tex (measure)
+on:
+  push:
+    branches: [wip/pages/timing-tex-ci]
+  workflow_dispatch:
+env:
+  F23: 91e9e6f6ff35fc2751e9191c7cf40657788fdba1
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [main, f23]
+        rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        exclude:
+          - { side: f23, rep: 7 }
+          - { side: f23, rep: 8 }
+          - { side: f23, rep: 9 }
+          - { side: f23, rep: 10 }
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.side == 'f23'
+        run: |
+          git fetch --no-tags --depth=1 origin "$F23"
+          git checkout "$F23" -- apps packages
+          git checkout HEAD -- apps/web/next.config.ts
+          git status --short | head -40
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
+      - run: pnpm exec playwright install --with-deps chromium
+      - uses: ./.github/actions/tex-image
+      - run: nproc; cat /proc/cpuinfo | grep "model name" | sort | uniq -c
+      - run: pnpm e2e --project=e2e tests/e2e/measure-timingtex.spec.ts --grep @measure || true
+        env:
+          PAGES: 1
+          PW_SOURCEMAPS: 1
+          M_REPS: 3
+          M_PROFILE: ${{ matrix.rep <= 2 && '1' || '0' }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: measure-${{ matrix.side }}-${{ matrix.rep }}
+          path: |
+            test-results/
+            apps/web/.next/static/chunks/*.map
+          if-no-files-found: ignore
+          retention-days: 5
