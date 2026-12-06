@@ -31,6 +31,7 @@ import type { LineMap, LineMapPage } from '../../packages/latex/src/linemap.ts';
 import { readZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
+import { bytesOfLog, readLogs } from '../../packages/server/src/sync';
 import {
   compareBlock,
   type Drawn as FidelityDrawn,
@@ -111,6 +112,7 @@ export type Step =
   | { k: 'coauthor'; anchor: string }
   | { k: 'breakBuild'; anchor: string }
   | { k: 'fixBuild' }
+  | { k: 'burst'; typed: number; back: number; delay: number }
   | { k: 'rest' };
 
 /** A step in words, for the report. */
@@ -151,6 +153,8 @@ export function describe(s: Step): string {
       return `co-author in Source types a stray "}" after "${s.anchor}" (the build fails)`;
     case 'fixBuild':
       return 'co-author deletes the stray "}" (the build passes)';
+    case 'burst':
+      return `type ${JSON.stringify(BURST(0, s.typed))} then Backspace ×${s.back}, all at ${s.delay} ms a key`;
     case 'rest':
       return 'wait until the page is at rest (built and settled)';
   }
@@ -226,6 +230,7 @@ export function generate(seed: number, length: number): Step[] {
       undo: 2,
       undoRedo: 4,
       coauthor: 4,
+      burst: 6,
       build: 2,
       rest: 2,
     });
@@ -314,6 +319,13 @@ export function generate(seed: number, length: number): Step[] {
       case 'rest':
         steps.push({ k: 'rest' });
         break;
+      case 'burst': {
+        // 10 to 20 keys in quick turn: a run of letters, then a run of Backspaces.
+        const typed = 6 + Math.floor(rnd() * 9);
+        const back = Math.max(4, Math.min(typed, 10 + Math.floor(rnd() * 11) - typed));
+        steps.push({ k: 'burst', typed, back, delay: pick([20, 30, 50] as const) });
+        break;
+      }
     }
   }
   if (formula !== 'closed') steps.push({ k: 'leave', how: 'click', anchor: pick(ANCHORS) });
@@ -323,6 +335,10 @@ export function generate(seed: number, length: number): Step[] {
 }
 
 // ------------------------------------------------------------------ What typing saves
+
+/** What a burst types: its number, then the first `n` letters of a phrase. */
+export const BURST = (z: number, n: number) =>
+  ` zq${z || 'N'}${' Overall, we plainly see more'.slice(0, n)}`;
 
 /** A key press inside typed text (Escape puts a list away). */
 type Press = { press: string };
@@ -394,7 +410,7 @@ type Expect =
 
 /** A failed invariant: which, and what was seen. */
 export type Invariant =
-  'saved file' | 'covered' | 'matches' | 'caret' | 'one key' | 'build' | 'step';
+  'saved file' | 'page' | 'covered' | 'matches' | 'caret' | 'one key' | 'build' | 'step';
 export class Broken extends Error {
   readonly invariant: Invariant;
   constructor(invariant: Invariant, message: string) {
@@ -450,6 +466,19 @@ type CM = {
   dispatch(tr: { selection: { anchor: number; head?: number } }): void;
   focus(): void;
 };
+const DATABASE =
+  process.env.DATABASE_URL ?? 'postgres://paperweave:paperweave@localhost:5432/paperweave';
+/**
+ * main.tex as the database holds it: what is saved for good, and what the export zips. Asked
+ * while waiting for a save (each export cuts a revision and reads the file store); the export
+ * itself is read at rest and at the end of every step that waited on this.
+ */
+async function savedText(pool: ReturnType<typeof connect>, page: Page) {
+  const fileId = /\/files\/([0-9a-f-]{36})/.exec(page.url())![1]!;
+  const log = (await readLogs(pool, [fileId])).get(fileId);
+  return log ? new TextDecoder().decode(bytesOfLog({ eol: 'lf', bom: false }, log)) : null;
+}
+
 /** The text the page's editor holds (the source editor bound to the file, hidden under Pages). */
 const held = (page: Page) =>
   page.locator(SOURCE).evaluate((content) => {
@@ -841,6 +870,7 @@ export class Session {
   /** The build of the last good page, before the stray brace. */
   lastBuild = '';
   n = 0;
+  pool = connect(DATABASE);
   lastAnchor = '';
   lastPress: { x: number; y: number } | null = null;
   pdfs = new Map<string, Pdf>();
@@ -864,6 +894,15 @@ export class Session {
       { path: 'refs.bib', text: BIB },
     ]);
     const s = new Session(browser, page, name);
+    // INVARIANTS_THROTTLE=4: the page's CPU four times slower (DevTools' throttling), as a
+    // loaded machine is: two agents saw keys of a quick run lost under load.
+    const rate = Number(process.env.INVARIANTS_THROTTLE) || 1;
+    if (rate > 1)
+      await (
+        await page.context().newCDPSession(page)
+      ).send('Emulation.setCPUThrottlingRate', {
+        rate,
+      });
     await expect(page.locator(GALLEY)).toContainText('Gannet', { timeout: 60_000 });
     await s.rest();
     s.model = await exported(page);
@@ -872,11 +911,10 @@ export class Session {
   }
 
   async close() {
-    await this.coauthor?.context.close().catch(() => {});
-    await this.page
-      .context()
-      .close()
-      .catch(() => {});
+    await this.pool.end().catch(() => {});
+    // The windows are closed; their contexts are helpers.ts `person`'s to close (with its routes).
+    await this.coauthor?.page.close().catch(() => {});
+    await this.page.close().catch(() => {});
   }
 
   /** Built, mapped and settled, with nothing left to lay out. */
@@ -990,6 +1028,8 @@ export class Session {
       }
       case 'coauthor':
         return this.coType(s.anchor, ` zq${++this.n} co`);
+      case 'burst':
+        return this.burst(s.typed, s.back, s.delay);
       case 'breakBuild':
         return this.breakBuild(s.anchor);
       case 'fixBuild':
@@ -997,6 +1037,12 @@ export class Session {
       case 'rest':
         if (this.formula) return 'a formula is open';
         await this.rest();
+        // The paper's export (Download) is the file as saved.
+        if ((await exported(page)) !== this.model)
+          throw new Broken(
+            'saved file',
+            `at rest, the export is not the saved file:\n${diff(this.model, await exported(page))}`,
+          );
         await this.pictures('at rest');
         await this.honest('at rest', true);
         return;
@@ -1118,6 +1164,49 @@ export class Session {
     }
   }
 
+  /**
+   * A burst: letters, then Backspaces, 20 to 50 ms a key (two agents saw keys of such a run not
+   * applied under load). The page's text and the saved file must both be the model, within a
+   * generous wait.
+   */
+  async burst(typed: number, back: number, delay: number) {
+    const seen = await caretSeen(this.page);
+    if (seen.box) return `the box "${seen.box}" has the keyboard`;
+    if (!seen.inText) return 'the keyboard is not in the text';
+    const n = ++this.n;
+    const text = BURST(n, typed);
+    const kept = text.slice(0, text.length - back);
+    await this.page.keyboard.type(text, { delay });
+    for (let i = 0; i < back; i++) await this.page.keyboard.press('Backspace', { delay });
+    const c = this.caret;
+    if (c && 'at' in c) {
+      const at = c.at;
+      const want = this.model.slice(0, at) + kept + this.model.slice(at);
+      await this.saved({ exact: [want] }, 'a burst of keys is saved as typed', 30_000);
+      this.caret = { at: at + kept.length };
+    } else {
+      const block = blockSeen(this.model, seen) ?? [0, this.model.length];
+      await this.saved(
+        {
+          region: widen(this.model, block),
+          counts: { [`zq${n}`]: 1 },
+          why: 'a burst of keys is saved where the caret is',
+        },
+        '',
+        30_000,
+      );
+      this.caret = await this.caretNow(null);
+    }
+    // The page shows what was kept, just before the caret.
+    const now = await caretSeen(this.page);
+    const norm = (t: string) => t.replace(/\s+/g, ' ').trimEnd();
+    if (!norm(now.before).endsWith(norm(kept).slice(-12)))
+      throw new Broken(
+        'page',
+        `after a burst the page shows "…${now.before.slice(-30)}|" before the caret; the model has "…${kept.slice(-12)}" there`,
+      );
+  }
+
   /** The strings typed text adds (and the escapes it does not), each by how many. */
   private counts(saved: string): Record<string, number> {
     const out: Record<string, number> = {};
@@ -1185,8 +1274,11 @@ export class Session {
         this.caret = await this.caretNow(null);
         if (key === 'ArrowLeft' && was && 'at' in was && this.caret === null) {
           // Into a formula's box: ← from just after it opens it (G1-F17).
-          if ((await caretSeen(this.page)).box === 'LaTeX of formula')
+          if ((await caretSeen(this.page)).box === 'LaTeX of formula') {
+            // The caret was just after it.
+            this.caret = was;
             return this.formulaOpened('ArrowLeft');
+          }
         }
         if (key === 'End') await this.wholeWord();
       }
@@ -1207,16 +1299,25 @@ export class Session {
   /** A formula's box was opened (by ← from just after it): which formula, and its LaTeX. */
   private async formulaOpened(how: string) {
     const field = this.page.getByRole('textbox', { name: 'LaTeX of formula' });
-    const latex = await field.inputValue();
-    // The `$…$` in the model that holds this LaTeX and ends nearest before the caret.
-    const at = this.caret && 'at' in this.caret ? this.caret.at : this.model.length;
-    const end = this.model.lastIndexOf(`$${latex}$`, at);
-    if (end < 0 || this.model.indexOf(`$${latex}$`) !== end)
+    const shown = await field.inputValue();
+    const at = this.caret && 'at' in this.caret ? this.caret.at : -1;
+    if (at > 0 && this.model[at - 1] === '$') {
+      // The formula that ends just before the caret: its LaTeX as saved, and in the box either
+      // that or the draft kept beside it when it was left with an edit refused (G1-F25: parked).
+      const start = this.model.lastIndexOf('$', at - 2);
+      const latex = this.model.slice(start + 1, at - 1);
+      this.formula = { start, end: at, latex, draft: shown };
+      this.caret = null;
+      return;
+    }
+    // Else the `$…$` in the model that holds this LaTeX, once.
+    const end = this.model.indexOf(`$${shown}$`);
+    if (end < 0 || this.model.indexOf(`$${shown}$`, end + 1) >= 0)
       throw new Broken(
         'step',
-        `${how} opened a formula with "${latex}", not one the saved file has once`,
+        `${how} opened a formula with "${shown}", not one the saved file has once`,
       );
-    this.formula = { start: end, end: end + latex.length + 2, latex, draft: latex };
+    this.formula = { start: end, end: end + shown.length + 2, latex: shown, draft: shown };
     this.caret = null;
   }
 
@@ -1548,30 +1649,36 @@ export class Session {
     this.formula = null;
     this.caret = null;
     await expect
-      .poll(async () => (await exported(this.page)) === (await held(this.page)), {
+      .poll(async () => (await savedText(this.pool, this.page)) === (await held(this.page)), {
         timeout: 20_000,
       })
       .toBe(true)
       .catch(() => {});
-    this.model = await exported(this.page);
+    this.model = (await savedText(this.pool, this.page)) ?? this.model;
   }
 
   /**
    * Invariant 1 (and 5): the saved file is what the step should have left. Waits until the
    * export holds what the editor holds and that meets `want`, or says why it does not.
    */
-  async saved(want: Expect, what = '') {
+  async saved(want: Expect, what = '', timeout?: number) {
     let last = '';
-    let why = 'the export does not hold what the editor holds yet';
+    let editorHeld: string | null = '';
+    let why = 'what is saved is not what the editor holds yet';
     const ok = await expect
       .poll(
         async () => {
-          const [file, editor] = await Promise.all([exported(this.page), held(this.page)]);
+          const [file, editor] = await Promise.all([
+            savedText(this.pool, this.page),
+            held(this.page),
+          ]);
+          if (file === null) return (why = 'nothing is saved yet');
           last = file;
-          if (file !== editor) return (why = 'the export does not hold what the editor holds yet');
+          editorHeld = editor;
+          if (file !== editor) return (why = 'what is saved is not what the editor holds yet');
           return (why = this.meets(file, want));
         },
-        { timeout: 'exact' in want ? 12_000 : 8_000, intervals: [250, 500, 1000] },
+        { timeout: timeout ?? ('exact' in want ? 12_000 : 8_000), intervals: [250, 500, 1000] },
       )
       .toBe('')
       .then(() => true)
@@ -1580,7 +1687,11 @@ export class Session {
       const kind = why.startsWith('one key') ? 'one key' : 'saved file';
       throw new Broken(
         kind,
-        `${what || ('why' in want ? want.why : '')}: ${why}\n${'exact' in want ? diff(want.exact[0]!, last) : diff(this.model, last)}`,
+        `${what || ('why' in want ? want.why : '')}: ${why}\n${'exact' in want ? diff(want.exact[0]!, last) : diff(this.model, last)}${
+          editorHeld !== last && editorHeld !== null
+            ? `\nThe editor holds${'exact' in want && want.exact.includes(editorHeld) ? ' the model' : ''}:\n${diff(last, editorHeld)}`
+            : ''
+        }`,
       );
     }
     this.model = last;

@@ -14,6 +14,7 @@
 // 4 in CI, 30 otherwise), and the seed and the steps are printed. Runs only where the web server
 // was started with PAGES=1 (README.md, "Test slots").
 import { test } from '@playwright/test';
+import { type ChildProcess, spawn } from 'node:child_process';
 import {
   generate,
   type Invariant,
@@ -26,6 +27,18 @@ import {
 } from './pages-invariants';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
+
+// INVARIANTS_BUSY=3: three busy loops on the machine while the sessions run (CPU load, as two
+// agents had when keys of a quick run went missing). INVARIANTS_THROTTLE=4 slows the page's own
+// CPU (pages-invariants.ts).
+const busy: ChildProcess[] = [];
+test.beforeAll(() => {
+  for (let i = 0; i < (Number(process.env.INVARIANTS_BUSY) || 0); i++)
+    busy.push(spawn(process.execPath, ['-e', 'for (;;);'], { stdio: 'ignore' }));
+});
+test.afterAll(() => {
+  for (const p of busy.splice(0)) p.kill('SIGKILL');
+});
 
 /** A seed of CI mode, its length, and the issue it is held by while that is open (fixme). */
 type Seeded = { seed: number; length: number; fixme?: string };
