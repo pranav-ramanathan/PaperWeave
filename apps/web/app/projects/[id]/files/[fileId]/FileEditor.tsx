@@ -74,6 +74,7 @@ import {
   applyWords,
   whyGone,
 } from '../../../../../lib/restored';
+import { loadsAmsmath } from '../../../../../lib/aligned';
 import {
   type PagesHandle,
   type PagesPlace,
@@ -651,6 +652,8 @@ export default function FileEditor(props: {
     !inPages()
       ? apply
       : async (...a: A) => {
+          // (An insert made before this one is not this one's.)
+          live.current?.visual?.inserted();
           const result = await apply(...a);
           const visual = live.current?.visual;
           if (result === 'conflict')
@@ -659,7 +662,14 @@ export default function FileEditor(props: {
             );
           else if ((result === 'applied' || result === 'duplicate') && visual) {
             const { from, to } = visual.editor.state.selection;
-            landing.current = { anchor: visual.toSource(from, -1), head: visual.toSource(to, -1) };
+            // Where the insert itself says the caret goes, in the file: the visual editor's own
+            // caret can only stand in text, and after a display that a picture follows that is
+            // past the picture (G1-F25).
+            const at = from === to ? visual.inserted() : null;
+            landing.current =
+              at !== null
+                ? { anchor: at, head: at }
+                : { anchor: visual.toSource(from, -1), head: visual.toSource(to, -1) };
             setNote(`${name} inserted.`);
           }
           return result;
@@ -718,7 +728,16 @@ export default function FileEditor(props: {
     if (put?.(latex, words ? latex.length : latex.length - 1)) source.current?.focus();
   };
   const askEquation = () =>
-    insertHere('Equation', (apply) => setFormula({ src: '', place: 'inline', apply }), false, true);
+    insertHere(
+      'Equation',
+      (apply) => {
+        const file = live.current?.view.state.doc.toString();
+        const amsmath = file === undefined ? null : loadsAmsmath(file);
+        setFormula({ src: '', place: 'inline', apply, amsmath });
+      },
+      false,
+      true,
+    );
   const askReference = () => insertHere('Reference', (apply) => setPicker({ apply }));
   const askCitation = () => insertHere('Citation', (apply) => setCiting({ apply }));
   const askFootnote = () => {

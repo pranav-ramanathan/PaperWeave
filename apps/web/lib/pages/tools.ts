@@ -5,6 +5,10 @@
 // moment as places in the shared text that move with it, so that what others type meanwhile moves
 // it along; and if the characters it stood by are deleted meanwhile, the place is gone, and the
 // tool is refused rather than put somewhere near.
+//
+// A formula open in place has the keyboard in its own field: a tool pressed then acts just after
+// that formula, where it is in the text now (G1-F25). Never at a place kept before: the place is
+// kept again whenever the keyboard leaves the page, from the text or from a field in it.
 import * as Y from 'yjs';
 import { ALT_KEYS, type AskWhat, VISUAL_SHORTCUTS } from '../visual';
 

@@ -3724,6 +3724,8 @@ describe('an equation typed into the Insert window', () => {
     'display, blank line': D('a = b\n\n  c'),
     'display, inner end': D('a \\end{equation} b'),
     'display, open brace': D('\\frac{a}{b'),
+    'align, open brace': '\n\\begin{align}\n  a &= \\frac{b}{c \\\\\n  &= d\n\\end{align}\n',
+    'align, inner end': '\n\\begin{align}\n  a &= b \\end{align} c\n\\end{align}\n',
     section: '$a \\section{x}$',
     'end of document': '$a$\\end{document}',
   };
@@ -3735,6 +3737,8 @@ describe('an equation typed into the Insert window', () => {
     'numbered display': D('a = b'),
     'comment, then a line': D('a = b % note\n  + c'),
     aligned: D('\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}'),
+    // More than one line, as the Equation window wraps it (G1-F25).
+    'two lines, as align': '\n\\begin{align}\n  a &= b + c \\\\\n  &= d\n\\end{align}\n',
   };
 
   test('an equation that would break the paper is not inserted', () => {

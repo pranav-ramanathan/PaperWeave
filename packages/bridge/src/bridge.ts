@@ -870,9 +870,9 @@ export class Bridge {
     const body = latex.trim();
     if (!formulaText(body) || HALF.test(body)) return 'spills';
     // A stand-in of the same shape, to find out where the formula would sit.
-    const plain = body.startsWith('\\begin{equation}')
-      ? '\\begin{equation}\n  x\n\\end{equation}'
-      : '$x$';
+    // (A display of more than one line goes in as `align`, G1-F25: its stand-in is an `align`.)
+    const env = /^\\begin\{(equation|align)\}/.exec(body)?.[1];
+    const plain = env ? `\\begin{${env}}\n  x\n\\end{${env}}` : '$x$';
     const put = (inner: string) => {
       const whole = latex.replace(body, () => inner);
       const filled = this.fillCommand(c, whole).replacement;
