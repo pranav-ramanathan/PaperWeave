@@ -721,7 +721,7 @@ function lay(
   blocks.forEach((laid, b) => {
     const p = placement.blocks[b];
     if (rough < 0 && roughOf(laid)) rough = b;
-    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}`;
+    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}|${p.apart ? p.shown![0] : ''}`;
     const lines = laid.parts.map((part) => part.lines);
     const was = made.has(laid.node) ? undefined : before?.made.get(laid.node);
     const same =
@@ -745,7 +745,7 @@ function lay(
       // Far from the screen, and new or changed: the cheap form, brought up to date later.
       if (stale < 0) stale = b;
       made.set(laid.node, { from: '', lines, far: true });
-      add.push(decorateFar(laid, p));
+      add.push(decorateFar(laid, p, f));
       return;
     }
     made.set(laid.node, { from, lines });
@@ -788,10 +788,10 @@ const roughOf = (laid: Laid) => !!laid.rough || laid.parts.some((part) => part.r
  * A block far from the screen, drawn cheaply (far.ts): its slice and box only. Its text wraps as
  * the browser likes, in a box of its height that is neither laid out nor painted off the screen.
  */
-function decorateFar(laid: Laid, p: Placement['blocks'][number]): Decoration {
+function decorateFar(laid: Laid, p: Placement['blocks'][number], f: Frame): Decoration {
   return Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
     class: `pg-b pg-far s${p.slice}${laid.flush ? ' pg-ni' : ''}`,
-    style: placeOf(p),
+    style: placeOf(p, f),
   });
 }
 
@@ -799,10 +799,13 @@ function decorateFar(laid: Laid, p: Placement['blocks'][number]): Decoration {
  * A block's box where the layout put it. Set where a build set it (slices.ts): a padding less
  * than nothing is a margin, and its lines start where TeX's do.
  */
-const placeOf = (p: Placement['blocks'][number]) =>
-  p.pad < 0
-    ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
-    : `height:${p.height}px;padding-top:${p.pad}px`;
+const placeOf = (p: Placement['blocks'][number], f: Frame) =>
+  p.apart
+    ? // A float: out of the flow, where the build set it (slices.ts `Placed.apart`).
+      `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${f.colW}px;height:${p.height}px;padding-top:0`
+    : p.pad < 0
+      ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
+      : `height:${p.height}px;padding-top:${p.pad}px`;
 
 /** The decorations of one block: its slice and box, and the lines of its text blocks. */
 function decorate(
@@ -813,7 +816,7 @@ function decorate(
   moved = false,
 ): Decoration[] {
   const split = p.splits.length > 0;
-  const where = placeOf(p);
+  const where = placeOf(p, f);
   // A paragraph's box is TeX's line box too: as wide as its lines (the abstract's is narrower).
   const { shift, width } = laid.settled;
   const left = p.shown && shift ? `;left:${target(p.slice, f).x + shift}px` : '';
@@ -934,8 +937,11 @@ function posAtPoint(view: EditorView, ctx: Ctx, left: number, top: number) {
   // The rows of slice k, in order, from the block its column starts with.
   const first = placement.pag.columns[Math.min(k, placement.pag.columns.length - 1)]?.block ?? 0;
   let found: { b: number; row: number } | null = null;
-  for (let b = first; b < blocks.length && placement.blocks[b].slice <= k; b++) {
+  for (let b = first; b < blocks.length; b++) {
     const p = placement.blocks[b];
+    // A float is a box out of the rows' order (and maybe on another slice): never a row of text.
+    if (p.apart) continue;
+    if (p.slice > k) break;
     const rows = blocks[b].rows;
     for (let row = 0; row < rows; row++) {
       const s = sliceOfRow(p, row).slice;
@@ -1173,7 +1179,9 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       shown(b, row) {
         const l = now();
         const box = rowBox(l.placement.blocks[b], row, l.blocks[b].lh, f);
-        return { slice: box.slice, x: box.x, y: box.y, h: l.blocks[b].lh };
+        // A box the paginator gave less room than its height is drawn in that room (G1-F22).
+        const h = l.placement.pag.places[b]?.room ?? l.blocks[b].lh;
+        return { slice: box.slice, x: box.x, y: box.y, h };
       },
       head(k) {
         const c = now().placement.pag.columns[k];
@@ -1190,6 +1198,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           pinned: laid.parts.length > 0 && laid.parts.every((part) => part.pinned),
           fixed: l.placement.pag.places[b]?.fixed !== undefined,
           anchored: !!laid.settled.at,
+          built: laid.settled.at ?? null,
+          apart: !!l.placement.pag.places[b]?.apart,
           changed: laid.settled.changed,
           role: roleOf(parts, laid.node)?.kind,
           rows: laid.rows,

@@ -88,6 +88,12 @@ export type Placed = {
    */
   jumps?: (number | undefined)[];
   shown?: number[];
+  /**
+   * A float (the paginator's `Place.apart`): its box is taken out of the galley's flow and put
+   * where the build set it (`shown`), on its slice, at this height. It takes no room in the
+   * galley: `top` is where the galley was when it came, and the block after it goes on from there.
+   */
+  apart?: true;
 };
 
 export type Placement = {
@@ -118,7 +124,13 @@ export function place(
   let g = 0; // the galley's bottom so far
   for (let b = 0; b < blocks.length; b++) {
     const block = blocks[b];
-    const { slice: k, splits, fixed } = pag.places[b];
+    const { slice: k, splits, fixed, set, room, apart } = pag.places[b];
+    if (apart) {
+      // A float: where the build set it, out of the galley's flow (`Placed.apart`).
+      const shown = [target(k, f).y + block.at![0]!.top];
+      out[b] = { slice: k, top: g, pad: 0, height: block.height!, splits: [], shown, apart: true };
+      continue;
+    }
     if (fixed !== undefined) {
       out[b] = placeSet(block, pag, b, g, rules, f);
       g = out[b].top + out[b].height;
@@ -126,11 +138,16 @@ export function place(
     }
     const col = pag.columns[k];
     const starts = col.block === b && col.line === 0;
-    // At a slice's head: down to it (the glue above is dropped there, as TeX drops it). A box
-    // taller than a column can leave the galley below the head; it then starts where it is.
-    const pad = starts ? Math.max(0, k * H - g) : (block.space ?? 0);
+    // Where its first row goes in the galley. Where the paginator set it (`Place.set`: in the room
+    // a build left between two blocks it proved); or at a slice's head, down to it (the glue above
+    // is dropped there, as TeX drops it; a box taller than a column can leave the galley below the
+    // head, and it then starts where it is); or below the block before it, its glue between.
+    const first =
+      set !== undefined ? k * H + set : starts ? Math.max(g, k * H) : g + (block.space ?? 0);
+    // Less than nothing where the room a build left is less than the glue.
+    const pad = first - g;
     const lh = block.lineHeight ?? rules.leading;
-    const rows = block.kind === 'box' ? block.height! : block.lines! * lh;
+    const rows = block.kind === 'box' ? (room ?? block.height!) : block.lines! * lh;
     const top = g;
     const shownTop = top + offset(k, f).y;
     let extra = 0;
@@ -306,7 +323,7 @@ ${R}{width:auto!important;height:auto!important;max-width:100%;margin:0;overflow
 ${R} .pg-sheets,${R} .pg-jump{display:none!important}
 ${R} .pg-hy::before{content:none!important}
 ${R} .pg-galley{width:auto;max-width:44rem;margin:0 auto;padding:1rem;box-sizing:border-box;background:#fff;text-align:left;overflow-wrap:anywhere}
-${R} .pg-galley .pg-b,${R} .pg-galley .pg-b.pg-x{left:auto!important;top:auto!important;width:auto!important;height:auto!important;padding-top:0!important;content-visibility:visible!important}
+${R} .pg-galley .pg-b,${R} .pg-galley .pg-b.pg-x{position:relative!important;left:auto!important;top:auto!important;width:auto!important;height:auto!important;padding-top:0!important;content-visibility:visible!important}
 ${R} .pg-galley .pg-b:not(li){margin-bottom:.7em}
 ${R} .pg-galley :is(h2,h3,h4,h5,h6).pg-b{margin-top:1em}
 ${R} .pg-l{white-space:pre-wrap;word-spacing:normal!important;margin-left:0!important}
