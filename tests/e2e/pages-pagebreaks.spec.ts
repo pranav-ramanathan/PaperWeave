@@ -23,7 +23,9 @@
 // - "Show which" lists each difference by what the block prints and what differs, never "is not
 //   where the PDF has it", and each item puts the selection on its block and brings it into view;
 // - the status is "Matches the PDF" on the papers where nothing differs, and on the others every
-//   part listed is one the PDF bears out.
+//   part listed is one the PDF bears out. What the list must have on every machine is held word for
+//   word; what depends on the machine's measures (a picture set lower, clear of a paragraph the
+//   page broke its own way) may be there or not, and is held to what is drawn either way.
 //
 // Waits are on what the page says it is doing (`data-settled`, `data-printed`, `atRest`), and on
 // the selection changing, never on a clock. Runs only where the web server was started with
@@ -72,24 +74,37 @@ type Paper = {
   files: { path: string; text: Buffer }[];
   pages: number;
   /**
-   * What the status says: "Matches the PDF", or the parts of the list (each a pattern for one
-   * item, in order): what the PDF and the page really differ in, which the test checks too.
+   * What the status says: "Matches the PDF" (null), or the parts the list must have on every
+   * machine, in order (each a pattern for one item): what the PDF and the page differ in whatever
+   * the page's faces measure.
    */
   parts: RegExp[] | null;
+  /**
+   * Parts the list may have besides, after those: differences that are there on one machine and
+   * not on another. Each is held to what is drawn (a picture said to be lower is that much lower,
+   * with a row of text in its place; one not said to be is at its place).
+   */
+  may?: RegExp[];
 };
 
 const PAPERS: Paper[] = [
   {
     // The PI reviewer's: TeX breaks the macro's text over two lines in Results ("Cell-" /
-    // "Former"), which the page cannot draw (a macro is one box), so that paragraph is listed, and
-    // the table it runs into.
+    // "Former"), which the page cannot draw (a macro is one box), so that paragraph is listed, on
+    // every machine. The page sets it on lines of its own, and what those are depends on the
+    // machine: where TeX's breaker finds no line within its tolerance it keeps one a little wider
+    // than the column (as TeX keeps an overfull box), which is drawn on a row more than the layout
+    // gave the paragraph, into the table's place; the table is then set lower, clear of it, and the
+    // list says by how much. On another machine's measures a looser line is within the tolerance,
+    // nothing runs into the table, and it is at its place. (G1-F18 ends that: no line is kept that
+    // is wider than its column.) Either is held to what is drawn, below.
     name: 'reviewer',
     files: [file(HERE, 'reviewer.tex', 'main.tex'), file(HERE, 'reviewer.bib', 'refs.bib')],
     pages: 2,
     parts: [
       /^Page 2: the paragraph “Table 1 reports the…” may break its lines differently: its line ends could not be read from the PDF\.$/,
-      /^Page 2: Table 1 is drawn \d+ pt lower than in the PDF, clear of the text before it\.$/,
     ],
+    may: [/^Page 2: Table 1 is drawn \d+ pt lower than in the PDF, clear of the text before it\.$/],
   },
   {
     // The Overleaf user's: a footnote in the first paragraph and an `enumerate` are not in the
@@ -370,6 +385,15 @@ for (const paper of PAPERS)
     const { status, parts } = await said(page);
     const things = await drawn(page);
     const sheets = [...new Set(things.map((t) => t.sheet))];
+    // The rows the page set on lines of its own (said, so that a run's log shows how this machine
+    // broke them: they are what may differ from one machine to another).
+    console.log(
+      `pages-pagebreaks own rows, ${paper.name}: ${JSON.stringify(
+        things
+          .filter((t) => t.kind === 'row' && t.pinned === false && t.text.length > 30)
+          .map((t) => `p${t.sheet} ${t.top.toFixed(1)}: ${t.text}`),
+      )}`,
+    );
     await info.attach(`${paper.name}.json`, {
       body: JSON.stringify({ status, parts, tops, things }, null, 1),
       contentType: 'application/json',
@@ -450,7 +474,21 @@ for (const paper of PAPERS)
         Math.abs(shown[0]!.top - r.y - off),
         `${r.env} ${r.n} is at ${shown[0]!.top.toFixed(1)} pt, the PDF’s at ${r.y} pt${off ? ` (the status says ${off} pt lower)` : ''}`,
       ).toBeLessThanOrEqual(1.5);
+      // And it is lower for the reason the status gives: a row of text is drawn in its PDF place.
+      if (off)
+        expect(
+          things.some(
+            (t) =>
+              t.kind === 'row' && t.sheet === r.page && t.bottom > r.y + 1 && t.top < r.y + r.h,
+          ),
+          `${r.env} ${r.n} is set lower: a row of text is drawn where the PDF has it`,
+        ).toBe(true);
     }
+    expect(lowered.size, 'every picture said to be lower is one of the pictures').toBe(
+      blocks.filter((r) =>
+        [...lowered.keys()].some((k) => norm(pictures[blocks.indexOf(r)]!.label).includes(norm(k))),
+      ).length,
+    );
     // No row of text is under a picture, and none in the room of another.
     for (const pic of things.filter((t) => t.kind === 'picture'))
       for (const row of things.filter((t) => t.kind === 'row' && t.sheet === pic.sheet)) {
@@ -478,14 +516,26 @@ for (const paper of PAPERS)
       expect(status).toBe(MATCHES);
       expect(parts).toEqual([]);
     } else {
+      // The status counts what the list has, whatever that is on this machine.
       expect(status).toBe(
-        `Approximate: ${paper.parts.length} part${paper.parts.length === 1 ? '' : 's'} of this page ${paper.parts.length === 1 ? 'isn’t' : 'aren’t'} drawn as in the PDF yet.`,
+        `Approximate: ${parts.length} part${parts.length === 1 ? '' : 's'} of this page ${parts.length === 1 ? 'isn’t' : 'aren’t'} drawn as in the PDF yet.`,
       );
-      expect(parts).toHaveLength(paper.parts.length);
+      // What differs on every machine is listed, first and in order...
+      expect(parts.length).toBeGreaterThanOrEqual(paper.parts.length);
       paper.parts.forEach((want, i) => expect(parts[i]).toMatch(want));
+      // ...and anything more is a difference this paper can have (and is as drawn: above).
+      for (const more of parts.slice(paper.parts.length))
+        expect(
+          (paper.may ?? []).some((m) => m.test(more)),
+          `“${more}” is a difference this paper can have`,
+        ).toBe(true);
       // What is listed as not on the PDF's lines is what the line map does not prove, no more.
-      const unproven = map.blocks.filter((b) => !b.lines.length).length;
-      expect(unproven, 'blocks the line map does not prove').toBeGreaterThan(0);
+      const unproven = map.blocks.filter((b) => !b.lines.length && !pictured(b));
+      expect(unproven.length, 'blocks the line map does not prove').toBeGreaterThan(0);
+      expect(
+        parts.filter((part) => /may break its lines differently/.test(part)).length,
+        'a part for each paragraph or list with a block the line map does not prove, at most',
+      ).toBeLessThanOrEqual(unproven.length);
     }
 
     // ---- Each item of the list puts the selection on its block and brings it into view.
