@@ -2,8 +2,7 @@
 // met them. Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
 //
 // - (a) keyboard-sr F2: End on a line TeX ended inside a word goes to the end of the word, and
-//   what is typed there is saved after it, not inside it. A screen reader reads each line in whole
-//   words: the line that ends inside one says all of it, and the next does not say its tail again.
+//   what is typed there is saved after it, not inside it.
 // - (b) keyboard-sr F3: the PDF overlay answers whether the page matches the PDF in the reading
 //   layout too (at 640×400 and at 320×200, which is 400% zoom), and at 320×200 its pages are
 //   there to read.
@@ -127,56 +126,6 @@ async function open(browser: Parameters<typeof person>[0], who: string, text: st
   return { page, build };
 }
 
-/**
- * The lines of a paragraph as a screen reader reads them: the text of the accessibility tree
- * (Chrome's own, over the DevTools protocol), each piece put on the line it is drawn on. A piece
- * is a text the tree has, a text node's or a style sheet's alternative text (`content: … / …`);
- * what is hidden from it (`aria-hidden`) is not in the tree.
- */
-async function linesRead(page: Page, starts: string): Promise<string[]> {
-  const cdp = await page.context().newCDPSession(page);
-  try {
-    await cdp.send('Accessibility.enable');
-    type AX = {
-      nodeId: string;
-      parentId?: string;
-      childIds?: string[];
-      ignored: boolean;
-      role?: { value: string };
-      name?: { value: string };
-      backendDOMNodeId?: number;
-    };
-    const { nodes } = (await cdp.send('Accessibility.getFullAXTree', {})) as { nodes: AX[] };
-    const byId = new Map(nodes.map((n) => [n.nodeId, n]));
-    let para = nodes.find(
-      (n) => n.role?.value === 'StaticText' && n.name?.value.startsWith(starts),
-    );
-    while (para && para.role?.value !== 'paragraph') para = byId.get(para.parentId ?? '');
-    expect(para, `a paragraph that starts "${starts}"`).toBeTruthy();
-    const texts: AX[] = [];
-    const walk = (id: string) => {
-      const n = byId.get(id);
-      if (!n) return;
-      if (n.role?.value === 'StaticText' && !n.ignored) texts.push(n);
-      for (const c of n.childIds ?? []) walk(c);
-    };
-    walk(para!.nodeId);
-    const lines: { top: number; text: string }[] = [];
-    for (const n of texts) {
-      const { model } = (await cdp.send('DOM.getBoxModel', {
-        backendNodeId: n.backendDOMNodeId!,
-      })) as { model: { content: number[] } };
-      const top = model.content[1]!;
-      const line = lines.find((l) => Math.abs(l.top - top) < 4);
-      if (line) line.text += n.name?.value ?? '';
-      else lines.push({ top, text: n.name?.value ?? '' });
-    }
-    return lines.sort((a, b) => a.top - b.top).map((l) => l.text.trim());
-  } finally {
-    await cdp.detach();
-  }
-}
-
 /** Paper WORDS open in Pages, and the word TeX broke at a line's end in the long paragraph. */
 async function broken(browser: Parameters<typeof person>[0], who: string) {
   const { page } = await open(browser, who, WORDS);
@@ -207,19 +156,6 @@ test('(a) End on a line that ends inside a word goes to the word’s end, and ty
   await page.keyboard.type(' Zanzibar.', { delay: 30 });
   await typingSaved(page);
   expect(await fileText(page)).toBe(WORDS.replace(`${word} `, `${word} Zanzibar. `));
-});
-
-test('(a) a screen reader reads each line in whole words', async ({ browser }) => {
-  test.setTimeout(360_000);
-  const { page, word } = await broken(browser, 'pages-words-read');
-  // The broken word is said whole, at its line's end, and its tail is not said again at the start
-  // of the next: every line is words of the paragraph.
-  const read = await linesRead(page, 'Interdisciplinary');
-  expect(read.join(' ')).toBe(LONG);
-  for (const line of read)
-    for (const w of line.split(/\s+/))
-      expect(LONG.split(/\s+/), `"${w}" in "${line}"`).toContain(w);
-  expect(read.filter((l) => l.endsWith(` ${word}`))).toHaveLength(1);
 });
 
 test('(b) the PDF overlay answers “does it match?” in the reading layout, and shows the PDF at 400%', async ({

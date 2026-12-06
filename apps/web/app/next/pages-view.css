@@ -205,11 +205,9 @@
 .pg-l {
   white-space: pre;
 }
-/* A hyphen drawn by the style sheet, so that it is in no text: not found, copied or read. Read
-   out instead: the rest of the word, whose letters on the next line are hidden from a screen
-   reader (lines.ts, G1-F31). */
+/* A hyphen drawn by the style sheet, so that it is in no text: not found, copied or read. */
 .pg-hy::before {
-  content: '-' / var(--pg-rest, '');
+  content: '-';
 }
 /* A line end whose next line is in another slice: its margin moves the flow there. */
 .pg-jump {

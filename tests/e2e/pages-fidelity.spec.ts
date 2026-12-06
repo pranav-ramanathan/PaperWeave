@@ -370,10 +370,7 @@ const drawn = (page: Page): Promise<Drawn> =>
               if (r && text) put(text, r, null);
               return;
             }
-            // Hidden from a screen reader is not drawn, but for a word's tail on the line after
-            // its hyphen (`pg-tail`): it is read out with the hyphen, and drawn here (G1-F31).
-            if (e.getAttribute('aria-hidden') === 'true' && !e.classList.contains('pg-tail'))
-              return;
+            if (e.getAttribute('aria-hidden') === 'true') return;
             for (const c of e.childNodes) visit(c);
             return;
           }

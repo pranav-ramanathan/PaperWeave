@@ -86,7 +86,7 @@ export const ATOM = '￼';
  * Where the word that goes on at `from` in a text block's text ends: at the first space, or the
  * first atom, from there on; else at the end of the text. A word is what spaces part, so its
  * punctuation is in it ("durability." ends after the full stop). (G1-F31: End on a line that
- * ends inside a word, and the word as it is read out.)
+ * ends inside a word.)
  */
 export function wordEnd(text: string, from: number): number {
   const rest = text.slice(from).search(/[\s\u00a0\ufffc]/);
@@ -726,21 +726,12 @@ export function lineDecorations(
     if (li < lines.length - 1) {
       const jump = s.jumpBefore(li + 1);
       const soft = wraps(lines, li, s);
-      // A word broken at the line's end is read out whole, on this line (G1-F31): the rest of it
-      // is said by the hyphen, and its letters on the next line are not said again. A screen
-      // reader read "and no ac", then "knowledged edit is lost."
-      const end = line.hyphen && para ? wordEnd(para.text, line.to) : line.to;
-      const rest = para ? para.text.slice(line.to, end) : '';
-      if (end > line.to)
-        out.push(
-          Decoration.inline(pos + line.to, pos + end, { class: 'pg-tail', 'aria-hidden': 'true' }),
-        );
       // Where the line may wrap after the spaces it ends in, the browser wraps there itself.
       if (!(soft && line.trail && !line.hyphen && jump === null))
         out.push(
-          Decoration.widget(pos + line.to, lineEnd(line.hyphen, jump, soft, rest), {
+          Decoration.widget(pos + line.to, lineEnd(line.hyphen, jump, soft), {
             side: -1,
-            key: `${line.hyphen ? `hy${rest}` : 'br'}${jump ?? ''}${soft ? 's' : ''}`,
+            key: `${line.hyphen ? 'hy' : 'br'}${jump ?? ''}${soft ? 's' : ''}`,
           }),
         );
     }
@@ -765,13 +756,8 @@ export function lineDecorations(
 /**
  * The end of a line: a break, after a hyphen if the line ends inside a word. Where the next line
  * is in another slice the break is a block, whose margin moves the flow there.
- *
- * The hyphen is drawn by the style sheet, so it is in no text (not found or copied), and is not
- * read out: its alternative text is `rest`, the rest of the word, which the next line's letters
- * are hidden from a screen reader for (G1-F31). The break itself is hidden too, so that the word
- * is one word to it.
  */
-function lineEnd(hyphen: boolean, jump: number | null, soft: boolean, rest = '') {
+function lineEnd(hyphen: boolean, jump: number | null, soft: boolean) {
   return () => {
     let end: HTMLElement;
     if (jump === null) end = document.createElement(soft ? 'wbr' : 'br');
@@ -783,11 +769,8 @@ function lineEnd(hyphen: boolean, jump: number | null, soft: boolean, rest = '')
     if (!hyphen) return end;
     const span = document.createElement('span');
     span.className = 'pg-hy';
-    span.style.setProperty('--pg-rest', JSON.stringify(rest));
-    const quiet = document.createElement('span');
-    quiet.setAttribute('aria-hidden', 'true');
-    quiet.append(end);
-    span.append(quiet);
+    span.setAttribute('aria-hidden', 'true');
+    span.append(end);
     return span;
   };
 }
