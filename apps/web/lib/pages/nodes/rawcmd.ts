@@ -9,16 +9,18 @@
 // command and a footnote are drawn as they were. Math, citations, references, emphasis and hard
 // blocks are drawn by their own code and are not here.
 //
-// The face: the body's, or the monospaced one where the PDF set the characters in a fixed-pitch
-// face (`\newcommand{\code}[1]{\texttt{#1}}` used as `\code{x}`). Bold, italic and small caps are
-// not told by the PDF's text layer (pdf.js says only serif, sans-serif or monospace), so a macro
-// that prints those (`\textsc{Weave}`) is drawn in the body face, as plain text: the characters
-// are TeX's, the weight and the capitals are not. (`\lstinline` is set in the body's face by the
-// listings package's default style, and so is drawn in it.) Where the PDF tells how wide it set
-// them (printed.ts `Run.em`), they are one box that wide (G1-F18, command.ts), so that the
-// paragraph breaks where TeX's did: CELLFORMER in small capitals is wider than CellFormer is.
+// The face: the monospaced one where the PDF set the characters in a fixed-pitch face
+// (`\newcommand{\code}[1]{\texttt{#1}}` used as `\code{x}`). Bold, italic, sans and small caps are
+// not told by the PDF's text layer (pdf.js says only serif, sans-serif or monospace), so they are
+// read from the command's LaTeX and the paper's definitions (macroface.ts, G1-F27): `\sys` =
+// `\textsf{Ward}` is drawn in sans, `\textsc{Weave}` in small capitals. One whose LaTeX sets a
+// face the page cannot draw (a size, `\fontfamily`) is drawn in the body face and said not to be
+// as in the PDF. (`\lstinline` is set in the body's face by the listings package's default style,
+// and so is drawn in it.) Where the PDF tells how wide it set them (printed.ts `Run.em`), they are
+// one box that wide (G1-F18, command.ts), so that the paragraph breaks where TeX's did.
 
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { commandFace } from '../macroface';
 import type { Run } from '../printed';
 import { isCommand } from '../printed';
 import { type Kind, type Shown, oneAtom } from './command';
@@ -29,21 +31,32 @@ export const isCommandNode = (node: PMNode) =>
   typeof node.attrs.src === 'string' &&
   isCommand(node.attrs.src);
 
-/** What a command shows: what the build printed, or its LaTeX until one has. */
-export function commandShown(src: string, runs: ReadonlyMap<string, Run>): Shown {
+/**
+ * What a command shows: what the build printed, in the face its LaTeX names (`macros`: the
+ * paper's definitions), or its LaTeX until a build has printed it.
+ */
+export function commandShown(
+  src: string,
+  runs: ReadonlyMap<string, Run>,
+  macros: Readonly<Record<string, string>> = {},
+): Shown {
   const run = runs.get(src);
-  if (run)
-    return run.em === undefined
-      ? { text: run.text, how: 'build', says: src, mono: run.mono }
-      : { text: run.text, how: 'build', says: src, mono: run.mono, em: run.em };
-  return { text: src, how: 'source', says: src };
+  if (!run) return { text: src, how: 'source', says: src };
+  const shown: Shown = { text: run.text, how: 'build', says: src, mono: run.mono };
+  if (run.em !== undefined) shown.em = run.em;
+  const face = commandFace(src, macros);
+  if (face !== undefined) shown.face = face;
+  return shown;
 }
 
 /** The command as a kind of atom the page draws. */
-export const commandKind = (runs: () => ReadonlyMap<string, Run>): Kind => ({
+export const commandKind = (
+  runs: () => ReadonlyMap<string, Run>,
+  macros: () => Readonly<Record<string, string>> | undefined = () => undefined,
+): Kind => ({
   type: 'raw_inline',
   noun: 'command',
-  shown: (src) => commandShown(src, runs()),
+  shown: (src) => commandShown(src, runs(), macros()),
   draws: isCommandNode,
   accepts: (next) => isCommand(next) && oneAtom(next, (type) => type === 'raw', true),
   one: 'one command',

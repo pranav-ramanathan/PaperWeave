@@ -6,6 +6,7 @@ import { EditorState } from '@tiptap/pm/state';
 import { expect, test } from 'vitest';
 import {
   anchorOf,
+  indentedInPdf,
   NO_TEXT,
   pxOf,
   type Settled,
@@ -241,4 +242,20 @@ test('settledFor: the same answer object while what it reads is the same, a new 
   expect(unseen.changed).toBe(true);
   built.add(box);
   expect(settledFor(memo, box, [], state, NO_TEXT(f)).changed).toBe(false);
+});
+
+test('the build indented a block where its first character is over half the indent into its box (G1-F27)', () => {
+  const f = ARTICLE;
+  const pin = (lead?: number): Pin => ({
+    build: 'b',
+    ends: [],
+    lines: [{ page: 1, x: 72, y: 100, width: 300, ...(lead === undefined ? {} : { lead }) }],
+  });
+  // `f.indent` is in pixels; a line's lead in points.
+  expect(indentedInPdf(pin(f.indent / pxOf(1)), f)).toBe(true);
+  expect(indentedInPdf(pin(0), f)).toBe(false);
+  expect(indentedInPdf(pin(f.indent / pxOf(1) / 3), f)).toBe(false);
+  // A map made before the lead was read says nothing.
+  expect(indentedInPdf(pin(), f)).toBe(false);
+  expect(indentedInPdf(undefined, f)).toBe(false);
 });

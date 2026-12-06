@@ -590,6 +590,26 @@ export function tooWide(para: Para, lines: readonly Line[], set: Setting): boole
  */
 export const SHRINK = 3 / 4;
 
+/**
+ * The least a word space may be drawn at, as a share of the face's space, for a line to count as
+ * drawn as the PDF has it (G1-F27). TeX never shrinks a space below two thirds (Computer
+ * Modern's shrink is a third); a line drawn tighter than half a space is TeX's line squeezed to
+ * fit something the page draws wider than the PDF does, and reads as words run together
+ * ("forthecovarianceofarandomvector"): the status counts it.
+ */
+export const MIN_SPACE = 1 / 2;
+
+/**
+ * The first line of a block whose word spaces are drawn below `MIN_SPACE` of its body face's
+ * space, or -1. Pure arithmetic on the lines as set: nothing is drawn or read.
+ */
+export function squeezedLine(para: Para, lines: readonly Line[], measure: Measure): number {
+  const body = bodyOf(para);
+  if (!body) return -1;
+  const least = -(1 - MIN_SPACE) * measure(' ', body);
+  return lines.findIndex((l) => l.space < least - 0.01);
+}
+
 /** A line, its word spaces counted and its stretch worked out (never below `least`). */
 function finish(
   para: Para,

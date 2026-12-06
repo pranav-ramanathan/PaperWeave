@@ -16,12 +16,22 @@ import { target } from './slices';
 
 /**
  * A line of a pinned block as the build set it: its page (1 is the first), its box's left edge,
- * baseline and width (TeX's line width: the column's, or less in a list or the abstract).
+ * baseline and width (TeX's line width: the column's, or less in a list or the abstract), and how
+ * far into the box its first character is (`lead`: a paragraph's indent, G1-F27), in points.
  */
-export type BuiltLine = { page: number; x: number; y: number; width: number };
+export type BuiltLine = { page: number; x: number; y: number; width: number; lead?: number };
 
 /** PDF points to the view's CSS pixels, at the scale the sheets are drawn at. */
 export const pxOf = (pt: number) => pt * PX;
+
+/**
+ * Whether the build indented a block's first line (G1-F27): its first character is more than half
+ * the paragraph indent into its line box. Unknown (a map made before `lead` was read): false.
+ */
+export const indentedInPdf = (pin: Pin | undefined, f: Frame) => {
+  const lead = pin?.lines?.[0]?.lead;
+  return lead !== undefined && pxOf(lead) > f.indent / 2;
+};
 
 /** The slice (one column of one page) a line the build set is in. */
 export function sliceOf(line: BuiltLine, f: Frame): number {

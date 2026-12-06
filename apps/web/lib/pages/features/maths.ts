@@ -2,6 +2,7 @@
 // their LaTeX where they sit. The layout asks them for their sizes; they tell it when a size
 // changes, and the text block the formula is in is broken again (a display is a box, sized
 // afresh).
+import type { Bridge } from '@paperweave/bridge';
 import { mathMacros } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { PagesFeature } from '../feature';
@@ -13,6 +14,8 @@ export const maths: PagesFeature = {
   mount(env) {
     const { source, frame: f } = env;
     let doc: PMNode | null = null;
+    /** The paragraphs after a display that start a paragraph of their own, for `doc` (G1-F27). */
+    let starts: { doc: PMNode; nodes: Set<PMNode> } | null = null;
     const m = createMaths({
       root: env.root,
       nonce: env.opts.nonce,
@@ -109,6 +112,12 @@ export const maths: PagesFeature = {
           },
         },
         inlineWidth: { math_inline: m.width },
+        newParagraph(node) {
+          if (!doc) return false;
+          if (starts?.doc !== doc)
+            starts = { doc, nodes: paragraphsAfterDisplays(env.bridge, doc) };
+          return starts.nodes.has(node);
+        },
       },
       destroy() {
         offChip?.();
@@ -132,4 +141,39 @@ function displaysAfter(doc: PMNode, display: PMNode): PMNode[] {
     if (from >= 0 && i - from <= NEAR_BLOCKS && node.type.name === 'math_block') out.push(node);
   });
   return out.length ? out : [display];
+}
+
+/**
+ * Whether the source between a display and the text after it starts a new paragraph, as TeX reads
+ * it: an empty line (spaces only: a line with a comment on it is not empty), or `\par`. A
+ * paragraph that opens with `\noindent` is set flush however it starts.
+ */
+export function startsParagraph(between: string, text: string): boolean {
+  if (/^\s*\\noindent(?![a-zA-Z])/.test(text)) return false;
+  const lines = between.split('\n');
+  // The first is the rest of the display's own line; the last, the start of the text's line.
+  if (lines.slice(1, -1).some((line) => !line.trim())) return true;
+  return lines.some((line) => /\\par(?![a-zA-Z])/.test(line.replace(/(^|[^\\])%.*$/, '$1')));
+}
+
+/**
+ * The paragraphs of the document that follow a display and start a paragraph of their own in the
+ * source (`startsParagraph`): TeX indents them. The bridge's blocks are the document's, in order,
+ * but for a phantom paragraph the editor shows and the text does not have (settle.ts `textBlocks`).
+ */
+export function paragraphsAfterDisplays(bridge: Bridge, doc: PMNode): Set<PMNode> {
+  const out = new Set<PMNode>();
+  const m = bridge.model;
+  const src = m.parsed.src;
+  for (let i = 1; i < m.blocks.length; i++) {
+    const [before, block] = [m.blocks[i - 1]!, m.blocks[i]!];
+    if (before.body.kind !== 'math' || block.body.kind !== 'para') continue;
+    const child = m.phantom && i >= m.phantom.index ? i + 1 : i;
+    if (child >= doc.childCount) continue;
+    const node = doc.child(child);
+    if (node.type.name !== 'paragraph') continue;
+    const between = src.slice(before.start + before.body.text.length, block.start);
+    if (startsParagraph(between, block.body.text)) out.add(node);
+  }
+  return out;
 }

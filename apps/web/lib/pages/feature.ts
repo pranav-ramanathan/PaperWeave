@@ -103,6 +103,10 @@ export type Placed = {
   pinned: boolean;
   /** A text block of it has a pin whose lines are too wide for the face drawn (G1-F18). */
   wide?: boolean;
+  /** A line of it is drawn with word spaces below the least (lines.ts `MIN_SPACE`, G1-F27). */
+  squeezed?: boolean;
+  /** The build indented its first line and the page draws it flush (G1-F27). */
+  unindented?: boolean;
   /** Its rows are where the build set them (the paginator's `Place.fixed`). */
   fixed: boolean;
   /** The build said where it goes (`Block.at`): a box's place too (a picture, G1-F8). */
@@ -187,6 +191,13 @@ export type FeatureLayout = {
   /** A block atom's height (a column's at most is taken). */
   blockHeight?: Record<string, (node: PMNode) => number>;
   /**
+   * Whether a paragraph after a display is a paragraph of its own, which TeX indents (a blank line
+   * or `\par` between them in the source, G1-F27), and not the display's sentence going on, which
+   * it sets flush. Asked after `begin`, of a paragraph whose block before is a display; true from
+   * any feature makes it indented.
+   */
+  newParagraph?(node: PMNode): boolean;
+  /**
    * An inline atom's width. `size`: the size of the text block it is in over the body's (the
    * abstract's is smaller): an atom drawn in its block's size is that much narrower or wider than
    * at the body's (G1-F18); one drawn at a size of its own (its LaTeX, an open field) is not.
@@ -269,6 +280,7 @@ export type Parts = {
   lead: ((node: PMNode) => number)[];
   footRoom: (() => ReadonlyMap<number, number>)[];
   glueAfter: ((node: PMNode) => number)[];
+  newParagraph: ((node: PMNode) => boolean)[];
   blockHeight: Map<string, (node: PMNode) => number>;
   inlineWidth: Map<string, (node: PMNode, size?: number) => number>;
   moves: ((event: KeyboardEvent) => boolean)[];
@@ -294,6 +306,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     lead: [],
     footRoom: [],
     glueAfter: [],
+    newParagraph: [],
     blockHeight: new Map(),
     inlineWidth: new Map(),
     moves: [],
@@ -328,6 +341,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     if (m.layout?.lead) parts.lead.push(m.layout.lead);
     if (m.layout?.footRoom) parts.footRoom.push(m.layout.footRoom);
     if (m.layout?.glueAfter) parts.glueAfter.push(m.layout.glueAfter);
+    if (m.layout?.newParagraph) parts.newParagraph.push(m.layout.newParagraph);
     for (const [type, size] of Object.entries(m.layout?.blockHeight ?? {})) {
       claim('height', type, name);
       parts.blockHeight.set(type, size);

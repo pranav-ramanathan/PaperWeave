@@ -132,6 +132,7 @@ export type LineBox = {
   x: number;
   y: number; // baseline
   width: number;
+  lead?: number; // how far into the box its first character is (a paragraph's indent), points
   to: number; // source offset where the line ends
   hyphen: boolean;
 };

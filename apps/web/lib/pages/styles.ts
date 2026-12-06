@@ -38,6 +38,12 @@ const PAGELLA = stack('PW TeX Gyre Pagella', 'TeX Gyre Pagella', 'P052', 'Palati
 const HEROS = stack('PW TeX Gyre Heros', 'TeX Gyre Heros', 'Nimbus Sans', 'Helvetica', 'Arial');
 const CURSOR = stack('PW TeX Gyre Cursor', 'TeX Gyre Cursor', 'Nimbus Mono PS', 'Courier New');
 const LIBERTINE = stack('PW Linux Libertine', 'Linux Libertine O', 'Libertinus Serif');
+/**
+ * The sans a paper's `\textsf` is set in beside its body (G1-F27): Computer Modern's (KaTeX's copy
+ * of cmss, which the app serves) beside Latin Modern, Helvetica beside the PostScript families.
+ */
+const CM_SANS = '"KaTeX_SansSerif", "Latin Modern Sans", "CMU Sans Serif", sans-serif';
+export const sansOf = (body: string) => (body === LM ? CM_SANS : HEROS);
 
 /** Family by the start of the PostScript name, after the subset tag and before weight and slant. */
 const FAMILIES: [RegExp, Family][] = [
@@ -257,6 +263,7 @@ const fontVars = (prefix: string, f: Face): Record<string, string> => ({
 export function styleVariables(s: PageStyles): Record<string, string> {
   const v: Record<string, string> = {
     '--pages-font-body': s.body.face.family,
+    '--pg-sans': sansOf(s.body.face.family),
     '--pg-body-weight': String(s.body.face.weight),
     '--pg-body-style': s.body.face.style,
     '--pg-size': px(s.body.size),
