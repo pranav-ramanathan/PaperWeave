@@ -34,6 +34,9 @@ export default defineConfig({
       ...(process.env.SLOW ? [] : SLOW),
       ...(group === '2' ? TEX_HEAVY : []),
     ],
+    // The sandbox tests copy one migrated database, made here before the first of them starts
+    // (packages/server/src/testing.ts).
+    globalSetup: process.env.SANDBOX ? ['packages/server/src/testing-setup.ts'] : [],
     testTimeout: 900_000,
     // On a pull request CI runs only the tests that import what changed (vitest --changed). Some
     // tests read files instead of importing them: the fixtures, docs/settings.md, style sheets,
