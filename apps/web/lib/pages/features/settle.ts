@@ -302,6 +302,10 @@ function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
           ? `${noun(b)} is on the page’s own lines: the PDF’s are wider in the face drawn here`
           : `${noun(b)} may break its lines differently: its line ends could not be read from the PDF`,
       );
+    // TeX's line drawn with its word spaces squeezed below the least (G1-F27): something on it is
+    // drawn wider than the PDF has it, and the words run together.
+    if (p.text && p.squeezed && !p.changed)
+      tell(b, `${noun(b)} has a line whose word spaces are squeezed below half a space`);
     // A box a feature sets for itself (the abstract's heading) is that feature's drawing; a
     // picture the build placed says for itself where it is not as the build drew it (G1-F16).
     const own = p.role === 'box' && !p.anchored ? null : env.unlike(p.node);

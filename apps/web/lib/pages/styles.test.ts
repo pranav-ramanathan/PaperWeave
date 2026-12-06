@@ -157,6 +157,8 @@ test('the variables the style sheet reads', () => {
   expect(v['--pg-h2-weight']).toBe('700');
   expect(v['--pg-h2-transform']).toBe('none');
   expect(parseFloat(v['--pg-size']!) * PT).toBeCloseTo(10.95, 6);
+  // `\textsf` beside Computer Modern is Computer Modern's sans (G1-F27).
+  expect(v['--pg-sans']).toMatch(/^"KaTeX_SansSerif"/);
 });
 
 test('the frame carries TeX’s word space for the breaker: the build’s, else Computer Modern’s', async () => {

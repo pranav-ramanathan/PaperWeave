@@ -420,3 +420,15 @@ test('emphasis: the correction counts where a line goes on, and is drawn there o
   // The line ends after `bbb`: no margin, as no kern.
   expect(margins([line(0, 8, 1), line(8, 15, 0)])).toEqual([]);
 });
+
+test('squeezedLine: a line whose word spaces are drawn below half a space is found (G1-F27)', async () => {
+  const { squeezedLine, MIN_SPACE } = await import('./lines');
+  const p = para('aaa bbb ccc ddd');
+  const line = (space: number): Line => ({ from: 0, to: 15, trail: 0, hyphen: false, space, natural: 0 });
+  // The face's space is 3 px: half of it may be given up, no more.
+  expect(MIN_SPACE).toBe(0.5);
+  expect(squeezedLine(p, [line(0), line(-1.5)], measure)).toBe(-1);
+  expect(squeezedLine(p, [line(0), line(-1.6)], measure)).toBe(1);
+  // The testers' line: `word-spacing: -3.162px` on a space of 4.2 px.
+  expect(squeezedLine(p, [line(-3.162 * (3 / 4.2))], measure)).toBe(0);
+});

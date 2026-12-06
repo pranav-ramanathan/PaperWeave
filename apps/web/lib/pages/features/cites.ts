@@ -55,7 +55,8 @@ export const cites: PagesFeature = {
     const kinds = [
       citeKind(printed, bibliography),
       refKind(printed, numbers),
-      commandKind(() => feed?.runs() ?? new Map()),
+      // In the face the paper's definitions name (G1-F27: `\sys` = `\textsf{Ward}` in sans).
+      commandKind(() => feed?.runs() ?? new Map(), () => source.macros?.()),
       footmarkKind(env.bridge, () => {
         // Asked while the editor is being made too (its first layout): then there is none yet.
         try {
@@ -127,6 +128,15 @@ export const cites: PagesFeature = {
       });
     };
     const offs = [onBibliography(changed), onNumbers(changed), onFootnotes(env.bridge, changed)];
+    // A command drawn in sans is drawn in KaTeX's copy of Computer Modern's (G1-F27), which the
+    // galley's text does not use: once it arrives, what was measured in its stand-in is measured
+    // again (a box the PDF's width keeps its width; its letters are fitted to it anew).
+    const arrived = (event: Event) => {
+      const faces = (event as FontFaceSetLoadEvent).fontfaces ?? [];
+      if (faces.some((f) => /katex_sansserif/i.test(f.family))) atoms.facesArrived();
+    };
+    document.fonts?.addEventListener('loadingdone', arrived);
+    offs.push(() => document.fonts?.removeEventListener('loadingdone', arrived));
 
     return {
       plugins: [atoms.plugin],
@@ -159,6 +169,8 @@ export const cites: PagesFeature = {
           if (how === 'key' || how === 'unknown')
             said = `a ${kind.noun} is shown by its key, not as the PDF prints it`;
           else if (how === 'source') said = `a ${kind.noun} is shown as its LaTeX`;
+          // Printed, but in another face or size than the PDF's (G1-F27).
+          else said = atoms.notAsBuilt(child);
           return false;
         });
         return said;

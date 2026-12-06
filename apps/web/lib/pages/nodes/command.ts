@@ -30,6 +30,7 @@ import { NodeSelection, Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
 import type * as Y from 'yjs';
 import type { HeldEdits } from '../held';
+import { faceClasses, type MacroFace } from '../macroface';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 
 /** What an atom shows, and where that came from. */
@@ -47,6 +48,12 @@ export type Shown = {
   sup?: boolean;
   /** How wide the build set it, in ems of its size (printed.ts `Run.em`, G1-F18). */
   em?: number;
+  /**
+   * The face the build set it in, read from its LaTeX (macroface.ts, G1-F27): absent where its
+   * LaTeX says nothing of one; null where it says one the page cannot draw (a size, a family
+   * named by `\fontfamily`), which is then drawn in the text's face and is not as the PDF has it.
+   */
+  face?: MacroFace | null;
 };
 
 /** One kind of atom: its node type and what it shows for its command. */
@@ -107,6 +114,10 @@ export type Atoms = {
   >;
   /** What an atom shows has changed (a build, the bibliography): draw them all again. */
   redraw(): void;
+  /** Why an atom the build printed is not drawn as the PDF has it (its face, its width), or null. */
+  notAsBuilt(node: PMNode): string | null;
+  /** A face arrived: what was measured in its stand-in is measured again, and drawn again. */
+  facesArrived(): void;
   destroy(): void;
 };
 
@@ -115,7 +126,42 @@ const key = new PluginKey('pages-command-atoms');
 /** Room the open field adds to its text, each side, and the field's least width. */
 const PAD = 4;
 const FIELD_MIN = 24;
+/**
+ * How far the PDF's width of a command's characters may be from their width in the face drawn
+ * before the page says it is drawn otherwise (G1-F27): TeX's design sizes and the served faces
+ * differ by a few hundredths (`\textsf{Ward}`, Computer Modern Sans at 11 pt, is 2% wider than
+ * its 10 pt design scaled); another face or size is a tenth or more.
+ */
+export const FIT = 0.05;
 export const MUTED = '#595959';
+/**
+ * The size, in ems, small capitals' lowercase letters are drawn at as capitals. In Computer
+ * Modern's small capitals (cmcsc10, TFM widths) a lowercase letter is 0.818 as wide as the roman's
+ * capital (a 0.613 against A 0.750, e 0.558 against E 0.681), and its capitals are 8% wider than
+ * the roman's: `\textsc{Weave}` is then 2% narrower than the PDF's, and its box makes up the rest.
+ * The browser's own small capitals are the capitals at 0.7, and were 15% narrower.
+ */
+const SMALL_CAPS = 0.82;
+
+/**
+ * A command's characters as drawn in its face: as they are, but in small capitals, where each run
+ * of lowercase letters is a span the style sheet draws as capitals at `SMALL_CAPS` (`pw-c-scl`).
+ * The text is unchanged: it is what is read out, found and copied.
+ */
+export function lettersOf(text: string, face: readonly string[]): Node[] {
+  if (!face.includes('pw-c-sc')) return [document.createTextNode(text)];
+  const out: Node[] = [];
+  for (const part of text.split(/(\p{Ll}+)/u)) {
+    if (!part) continue;
+    if (/^\p{Ll}/u.test(part)) {
+      const span = document.createElement('span');
+      span.className = 'pw-c-scl';
+      span.textContent = part;
+      out.push(span);
+    } else out.push(document.createTextNode(part));
+  }
+  return out;
+}
 
 const CSS = `
 .pw-c-probe{font:400 var(--pg-size)/var(--pg-line) var(--pages-font-body,var(--pw-font-serif)),serif;font-kerning:normal;text-indent:0}
@@ -128,6 +174,21 @@ const CSS = `
 .pw-c.pw-c-sup{font-size:.7em;position:relative;top:-.45em}
 .pw-c.pw-c-box{display:inline-block;vertical-align:baseline}
 .pw-c-fit{display:inline-block;transform-origin:0 50%}
+/* The face the build set a command in (G1-F27): TeX's sans is Computer Modern's (KaTeX's copy of
+   it), or the look's (--pg-sans: Helvetica beside Times). */
+.pw-c.pw-c-sf{font-family:var(--pg-sans,"KaTeX_SansSerif"),sans-serif}
+.pw-c.pw-c-tt{font-family:var(--pw-font-mono),monospace}
+.pw-c.pw-c-sc{font-variant-caps:small-caps}
+/* TeX's small capitals (cmcsc) are capitals cut for a smaller size: wider than the browser's,
+   which scales the face's capitals to 70%: lowercase letters are drawn so (lettersOf). */
+.pw-c-scl{font-size:${SMALL_CAPS}em;text-transform:uppercase}
+.pw-c.pw-c-it{font-style:italic}
+.pw-c.pw-c-sl{font-style:oblique}
+.pw-c.pw-c-bf{font-weight:700}
+/* Reading layout: the text wraps to the window, not to the PDF's lines. A command is one word as
+   wide as it is drawn, never a box of the PDF's width that its letters wrap inside. */
+.pg-root[data-reading] .pw-c.pw-c-box{width:auto!important;overflow-wrap:normal}
+.pg-root[data-reading] .pw-c-fit{transform:none!important}
 .pw-c-quiet{display:inline-block;width:0;overflow:visible}
 .pw-c-quiet::before{content:'\\00b7';color:${MUTED};position:absolute;left:0}
 .pw-c.pw-open{display:inline-block;vertical-align:top;height:var(--pg-line)}
@@ -221,18 +282,20 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     mono = false,
     sup = false,
     em?: number,
+    face: readonly string[] = [],
   ) => {
     const v = env.version();
     if (v !== sizesFor) {
       sizes.clear();
       sizesFor = v;
     }
-    const k = `${marks.join(',')}${mono ? ',mono' : ''}${sup ? ',sup' : ''}${em === undefined ? '' : `,${em}em`}|${text}`;
+    const k = `${marks.join(',')}${mono ? ',mono' : ''}${sup ? ',sup' : ''}${em === undefined ? '' : `,${em}em`}${face.length ? `,${face.join(',')}` : ''}|${text}`;
     let n = sizes.get(k);
     if (n === undefined) {
       const holder = document.createElement('span');
       holder.className = sup ? 'pw-c pw-c-sup' : 'pw-c';
-      holder.textContent = text;
+      holder.classList.add(...face);
+      holder.replaceChildren(...lettersOf(text, face));
       if (em !== undefined) {
         holder.classList.add('pw-c-box');
         holder.style.width = `${em}em`;
@@ -267,8 +330,9 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
    */
   const boxOf = (shown: Shown, marks: readonly string[]) => {
     if (shown.em === undefined || shown.how !== 'build') return null;
-    const natural = measure(shown.text, marks, shown.mono, shown.sup);
-    const width = measure(shown.text, marks, shown.mono, shown.sup, shown.em);
+    const face = faceClasses(shown.face);
+    const natural = measure(shown.text, marks, shown.mono, shown.sup, undefined, face);
+    const width = measure(shown.text, marks, shown.mono, shown.sup, shown.em, face);
     const fit = width / natural;
     return natural > 0 && fit > 2 / 3 && fit < 1.5 ? { em: shown.em, width, fit } : null;
   };
@@ -289,7 +353,27 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     if (shown.how === 'quiet') return 0;
     // Drawn in its block's size (the abstract's, smaller), and measured in the body's.
     const box = boxOf(shown, marksOf(node));
-    return size * (box ? box.width : measure(shown.text, marksOf(node), shown.mono, shown.sup));
+    if (box) return size * box.width;
+    const face = faceClasses(shown.face);
+    return size * measure(shown.text, marksOf(node), shown.mono, shown.sup, undefined, face);
+  };
+  /**
+   * Why an atom the build printed is not drawn as the PDF has it (G1-F27), or null: a face its
+   * LaTeX names that the page cannot draw, or characters that are not as wide in the face drawn
+   * as the PDF set them (by more than `FIT`: another face or size, as small capitals drawn in
+   * roman were 20% narrower than the PDF's). Only for an atom the build printed: one drawn by
+   * its key or its LaTeX is said so by its feature.
+   */
+  const notAsBuilt = (node: PMNode): string | null => {
+    const kind = kindOf(node);
+    if (!kind) return null;
+    if (current && current.node === node && current.open) return null;
+    const shown = kind.shown(node.attrs.src, node);
+    if (shown.how !== 'build') return null;
+    const box = boxOf(shown, marksOf(node));
+    if (shown.face === null || (box && Math.abs(box.fit - 1) > FIT))
+      return `${node.attrs.src} is drawn in another face or size than in the PDF`;
+    return null;
   };
 
   // ---- the node view -------------------------------------------------------------------------
@@ -323,6 +407,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
         shown.how === 'source'
           ? `pw-atom pw-${this.kind.type} pw-c pw-c-source`
           : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}${shown.sup ? ' pw-c-sup' : ''}`;
+      if (shown.how === 'build') dom.classList.add(...faceClasses(shown.face));
       // At the width the build set it, where it said (G1-F18): one box, its characters across it.
       const box = boxOf(shown, marksOf(this.node));
       dom.style.width = box ? `${box.em}em` : '';
@@ -330,10 +415,10 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
         dom.classList.add('pw-c-box');
         const fit = document.createElement('span');
         fit.className = 'pw-c-fit';
-        fit.textContent = shown.text;
+        fit.replaceChildren(...lettersOf(shown.text, faceClasses(shown.face)));
         if (Math.abs(box.fit - 1) > 0.002) fit.style.transform = `scaleX(${box.fit.toFixed(4)})`;
         dom.replaceChildren(fit);
-      } else dom.textContent = shown.text;
+      } else dom.replaceChildren(...lettersOf(shown.text, faceClasses(shown.face)));
       dom.title = src;
       if (shown.how === 'source') {
         dom.removeAttribute('role');
@@ -640,6 +725,11 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     ),
     sharedWidths: Object.fromEntries(shared.map((type) => [type, width])),
     redraw() {
+      for (const a of live) if (!a.open) a.show();
+    },
+    notAsBuilt,
+    facesArrived() {
+      sizes.clear();
       for (const a of live) if (!a.open) a.show();
     },
     destroy() {

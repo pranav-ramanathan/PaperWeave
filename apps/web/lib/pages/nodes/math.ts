@@ -85,8 +85,8 @@ export type Maths = {
     (node: PMNode, view: EditorView, getPos: () => number | undefined) => NodeView
   >;
   plugin: Plugin;
-  /** An inline formula's width, as drawn or as open. */
-  width(node: PMNode): number;
+  /** An inline formula's width, as drawn or as open (`scale`: its text block's size over the body's). */
+  width(node: PMNode, scale?: number): number;
   /** A display formula's height, as drawn or as open. */
   height(node: PMNode): number;
   /**
@@ -155,7 +155,14 @@ const FIELD_MIN = 24;
 const CSS = `
 .pw-m-probe{font:400 var(--pg-size)/var(--pg-line) var(--pages-font-body,var(--pw-font-serif)),serif;font-kerning:normal;text-indent:0}
 .pw-m{position:relative;color:#111}
+/* At the size of the text around it, as TeX sets maths (G1-F27): KaTeX's own 1.21em is for a web
+   page's body face beside Computer Modern; the page's text is TeX's face at TeX's size. In the
+   abstract, \small, it is the abstract's size. */
+.pw-m .katex{font-size:1em}
 .pw-m-i{display:inline-block;height:var(--pg-line);line-height:var(--pg-line);vertical-align:top;white-space:nowrap;text-indent:0}
+.pg-abs .pw-m-i{height:var(--pg-abstract-line,var(--pg-line));line-height:var(--pg-abstract-line,var(--pg-line))}
+/* Reading layout: the text's own lines, of the window's width; a formula sits on their baseline. */
+.pg-root[data-reading] .pw-m-i{height:auto;line-height:inherit;vertical-align:baseline}
 .pw-m-d{display:flex;align-items:center;justify-content:center;overflow:clip;text-align:center;text-indent:0;white-space:normal}
 .pw-m-d .katex-display{margin:0;width:100%}
 .pw-m .katex-mathml{top:50%;left:50%}
@@ -396,16 +403,21 @@ export function createMaths(env: MathEnv): Maths {
       env.lineH,
     );
 
-  const width = (node: PMNode) => {
+  /**
+   * An inline formula's width: the open field's, or the formula's as drawn in a text block whose
+   * size is `scale` of the body's (the abstract's, smaller: G1-F27). It is measured at the body's
+   * size; KaTeX sets it in ems of the text around it, so it is that much narrower there. A formula
+   * drawn as its LaTeX is in the source's face, whose size is its own.
+   */
+  const width = (node: PMNode, scale = 1) => {
     if (current && current.node === node && current.open)
       return fieldWidth(current.open.mini.value());
     const src: string = node.attrs.src;
-    return Math.ceil(
-      sized('w', src, () => {
-        const m = measure(src, false);
-        return m.how === 'raw' ? env.source(src) : m.w;
-      }),
-    );
+    const w = sized('w', src, () => {
+      const m = measure(src, false);
+      return m.how === 'raw' ? env.source(src) : m.w;
+    });
+    return Math.ceil(drawnAs.get(src) === 'raw' ? w : w * scale);
   };
   const height = (node: PMNode) => {
     const src: string = node.attrs.src;
