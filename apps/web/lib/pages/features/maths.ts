@@ -73,9 +73,11 @@ export const maths: PagesFeature = {
         if (first) held.reopen(first.key);
       });
       env.opts.bar.prepend(button);
+      // An edit still being typed in an open box is not one (G1-F29): `chipWords` says ''.
       const draw = (list: readonly { conflict: boolean }[]) => {
-        button.hidden = list.length === 0;
-        if (list.length) button.textContent = chipWords(list as readonly HeldEdit[]);
+        const words = chipWords(list as readonly HeldEdit[]);
+        button.hidden = !words;
+        if (words) button.textContent = words;
       };
       draw(held.list());
       offChip = held.onChange(draw);

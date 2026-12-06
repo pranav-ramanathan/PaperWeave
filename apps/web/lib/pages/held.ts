@@ -38,6 +38,11 @@ export type HeldEdit = {
   was?: string;
   /** The text's state when the edit was begun: who changed the place since is told (`replaced`). */
   since?: Uint8Array;
+  /**
+   * The edit is being typed in a box that is still open, by the name the box has ("Table 1"): it
+   * is applied when the box is left, and has not failed (G1-F29). Not kept through a reload.
+   */
+  editing?: string | null;
 };
 
 /** The open field that shows a held edit on the page, while there is one. */
@@ -305,8 +310,14 @@ export function sectionOf(text: string, at: number): string {
   return `§${parts.join('.')}`;
 }
 
-/** What the status line says while edits are held. */
-export function notSavedWords(list: readonly HeldEdit[]): string {
+/**
+ * What the status line says while edits are held. An edit still being typed in an open box is not
+ * "not saved": it applies when the box is left, and the status says so (G1-F29).
+ */
+export function notSavedWords(all: readonly HeldEdit[]): string {
+  const list = all.filter((e) => !e.editing);
+  if (!list.length && all.length)
+    return `Editing ${all[0]!.editing}; changes apply when you leave the box.`;
   const n = list.length;
   const edits = `${n} edit${n === 1 ? '' : 's'} not saved`;
   const first = list[0]!;
@@ -318,9 +329,11 @@ export function notSavedWords(list: readonly HeldEdit[]): string {
   return n === 1 ? `${edits}: your ${first.what} is not in the paper.` : `${edits}.`;
 }
 
-/** What the chip on the page says: the status line's first words. */
-export function chipWords(list: readonly HeldEdit[]): string {
+/** What the chip on the page says: the status line's first words ('' for no chip). */
+export function chipWords(all: readonly HeldEdit[]): string {
+  const list = all.filter((e) => !e.editing);
   const n = list.length;
+  if (!n) return '';
   const edits = `${n} edit${n === 1 ? '' : 's'} not saved`;
   return list.some((e) => e.conflict) ? `${edits}: conflict` : edits;
 }

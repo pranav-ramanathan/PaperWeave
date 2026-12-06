@@ -122,12 +122,29 @@ export const settle: PagesFeature = {
          * (`data-newest`), beside the build it is settled on (`data-settled`): until they are the
          * same, a settle is still to come and will move lines (tests read the page at rest so).
          */
+        /** What the page was found to be when no picture's box was open (G1-F29). */
+        let shut: PageFacts | null = null;
         const look = () => {
           const last = builds()?.lastGood;
           const newest = last?.status === 'succeeded' && last.hasPdf ? last.id : '';
           if (root.dataset.newest !== newest) root.dataset.newest = newest;
           seeAll();
-          status?.show({ ...facts(env, settledOf()), hidden });
+          let f = facts(env, settledOf());
+          // An open box is not a difference (G1-F29): its field takes room, and the blocks after
+          // it move down while it is open, but nothing is in the text until it is left. While one
+          // is open, the page is what it was found to be with it shut, on the same build and the
+          // same text; anything else (a co-author's edit, a new build) is looked at as it is.
+          if (!root.querySelector('.pg-hard-open')) shut = f;
+          else if (
+            shut &&
+            shut.pdf === f.pdf &&
+            shut.latest === f.latest &&
+            shut.settled === f.settled &&
+            shut.caughtUp === f.caughtUp &&
+            shut.reading === f.reading
+          )
+            f = shut;
+          status?.show({ ...f, hidden });
         };
         // ---- No line hidden (covered.ts) ----
         /** The lines found hidden when the page was last looked at. */

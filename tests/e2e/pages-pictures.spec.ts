@@ -626,8 +626,11 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     for (let i = 0; i < 'Ensemble size & 4'.length; i++) await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Shift+ArrowRight');
     await page.keyboard.type('1');
-    // While the field holds the edit, it is not saved, and the status says so.
-    await expect(saveStatus(page)).toHaveText(/^1 edit not saved/);
+    // While the field holds the edit, it is not saved, and the status says so: as an edit that
+    // applies when the box is left, never as one that failed (G1-F29).
+    await expect(saveStatus(page)).toHaveText(
+      'Editing Table 1; changes apply when you leave the box.',
+    );
     await page.keyboard.press('Escape');
     await expect(page.locator(MINI)).toHaveCount(0);
     await expect(page.locator(GALLEY)).toBeFocused();
