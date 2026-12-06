@@ -153,6 +153,23 @@ export function paginateSettled(
   /** Where slice `s` is clear of the floats that start above `limit` on it: below them. */
   const headOf = (among: readonly Room[], s: number, limit: number) =>
     among.reduce((y, f) => (f.slice === s && f.top < limit ? Math.max(y, f.bottom) : y), 0);
+  /**
+   * Where slice `s` is clear of the floats for what the page builder sets from `y` down: below
+   * every float whose room `y` is in, or that starts less than a line below it (no row fits in
+   * between), and so on below the float after that one (G1-F26: a table and a figure stacked at
+   * the head of a page; a float taller than the room the build gave it, into the next one's).
+   */
+  const clearOf = (among: readonly Room[], s: number, y: number) => {
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const f of among)
+        if (f.slice === s && f.bottom > y + FIT && f.top < y + rules.leading - FIT) {
+          y = f.bottom;
+          moved = true;
+        }
+    }
+    return y;
+  };
   /** The foot of slice `s` for what is set from `from` down: the column's, or a float's top. */
   const footOf = (among: readonly Room[], s: number, from: number) =>
     among.reduce(
@@ -175,8 +192,9 @@ export function paginateSettled(
   const open = (to: number, b: number, line: number) => {
     while (columns.length <= to) columns.push({ block: b, line, seen: n });
     if (to > k) {
-      // Below a float set at the slice's head already: the glue above what comes next is kept.
-      const head = headOf(done, to, rules.leading);
+      // Below the floats set at the slice's head already (one, or one under another): the glue
+      // above what comes next is kept.
+      const head = clearOf(done, to, 0);
       [k, y, empty, lastH, below] = [to, head, head === 0, 0, head > 0];
     }
   };
@@ -250,8 +268,18 @@ export function paginateSettled(
     for (;;) {
       if (b >= n) return null;
       open(k, b, line);
-      const used = empty ? 0 : y;
-      const next = buildColumn(blocks, b, line, footOf(done, k, used), rules, used);
+      let used = empty ? 0 : y;
+      let foot = used;
+      // What is set so far ends in a float's room, or less than a line above one: a block goes
+      // on below that float (it says where it is: `stack`). The rows of a block cannot be set
+      // apart from each other: one cut here goes on in the next slice (this one is full).
+      const clear = clearOf(done, k, used);
+      if (clear <= used + FIT) foot = footOf(done, k, used);
+      else if (line === 0 && clear < height(k) - FIT) {
+        [y, empty, below, used] = [clear, false, true, clear];
+        foot = footOf(done, k, used);
+      }
+      const next = buildColumn(blocks, b, line, foot, rules, used);
       for (let i = b; i <= next.block && i < n; i++) {
         const from = i === b ? line : 0;
         const to = i === next.block ? next.line : rowsOf(blocks[i]);

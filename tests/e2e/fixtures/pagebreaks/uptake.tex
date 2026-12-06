@@ -1,0 +1,88 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{graphicx}
+
+\title{Vaccine uptake in rural clinics}
+\author{A. Okafor}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We surveyed 412 parents in 18 clinics and interviewed 24 nurses. Uptake was 71\% overall;
+distance, cost and trust were the main barriers.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+State the question and why it matters. Say what is new here, and what
+the rest of the paper holds\footnote{A pilot ran in 2025.}.
+
+Rural parents travel far to reach a clinic, and many say the cost of a day off work matters
+more than the cost of the vaccine itself. A return trip costs most families half a day of
+wages\footnote{Based on the 2025 minimum wage in the study region.}. Earlier studies looked at
+access in cities; few asked nurses why parents don't come back for the second dose, the dose
+that matters most. The plan: Section~\ref{sec:method} and Section~\ref{sec:results} hold.
+
+\begin{table}[t]
+  \centering
+  \caption{Uptake by distance band.}
+  \label{tab:uptake}
+  \begin{tabular}{lll}
+    \hline
+    Distance to clinic & Parents & Uptake \\
+    \hline
+    Under 5 km & 210 & 82 \\
+    5 km or more & 202 & 59 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Method}
+\label{sec:method}
+
+\begin{figure}[t]
+  \centering
+  \rule{0.8\linewidth}{5cm}
+  \caption{Uptake by distance to the clinic.}
+  \label{fig:uptake}
+\end{figure}
+
+Describe what was done, in enough detail that someone else could do it again. We visited each
+clinic twice, six weeks apart, and asked every parent in the waiting room the same twelve
+questions. The questions were read aloud in the local language by a nurse who did not work at
+that clinic, and the answers were written down on paper and typed up the same evening. The second visit asked only whether the
+child had come back for the second dose, and if not, why not. Each clinic kept its own list
+of the children who were due, and we copied the dates from it by hand. A quantity can be written inline, as $n = 12$, or set apart and numbered:
+\begin{equation}
+  \label{eq:mean}
+  \bar{x} = \frac{1}{n} \sum_{i=1}^{n} x_i .
+\end{equation}
+
+\section{Results}
+\label{sec:results}
+
+Report what was found. Equation~\eqref{eq:mean} gives the mean reported here. Of the
+412 parents, 292 had completed the schedule. We fitted a logistic model:
+\begin{equation}
+  \label{eq:logit}
+  \log \frac{p}{1 - p} = \beta_0 + \beta_1 d
+\end{equation}
+where $d$ is the distance to the clinic in kilometres.
+
+In short, distance matters most.
+
+Distance, not distrust, was the main barrier\footnote{In all clinics.}. Nurses suggested
+outreach days in the villages, reminder text messages in the local language, and reimbursing
+transport costs for parents who live far from the clinic. Interdisciplinary collaboration
+between epidemiologists and transport planners would help to place the outreach days.
+
+\section{Conclusion}
+
+Say what follows from the results, and what does not. Uptake falls with distance, and the
+second dose is the one that is missed.
+
+\end{document}
