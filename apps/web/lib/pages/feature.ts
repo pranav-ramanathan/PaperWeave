@@ -26,6 +26,7 @@ import type { Bridge } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { Plugin, Transaction } from '@tiptap/pm/state';
 import type { EditorView, NodeViewConstructor } from '@tiptap/pm/view';
+import type { AtomSaid } from './erase';
 import type { KeyLayout } from './keys';
 import type { Pin } from './settle';
 import type { Frame } from './sheets';
@@ -77,6 +78,11 @@ export type FeatureEnv = {
   };
   /** The features' word on a block (`MountedFeature.unlike`): the first that has one, or null. */
   unlike(node: PMNode): string | null;
+  /**
+   * How the atom at `pos` is named, and whether a key may select or delete it
+   * (`MountedFeature.atom`): the first feature's word, else its LaTeX (erase.ts).
+   */
+  atomSaid(node: PMNode, pos: number): AtomSaid;
   /** Whether every feature has caught up with a build (`MountedFeature.caughtUp`). */
   caughtUp(build: string): boolean;
   /** Forget a text block's lines: the next layout breaks it again. */
@@ -261,6 +267,12 @@ export type MountedFeature = {
    */
   unlike?(node: PMNode): string | null;
   /**
+   * An atom the feature draws, as Backspace and Delete say it before they delete it (erase.ts):
+   * its name, and whether the page shows nothing of it, or it is more than the one block.
+   * Undefined for an atom that is not the feature's.
+   */
+  atom?(node: PMNode, pos: number): AtomSaid | undefined;
+  /**
    * Whether what the feature takes from the builds (pictures, printed text) has caught up with
    * `build`: until every feature has, the status says the build is still on its way.
    */
@@ -297,6 +309,7 @@ export type Parts = {
   applied: ((tr: Transaction) => void)[];
   asLaidOut: (() => boolean)[];
   unlike: ((node: PMNode) => string | null)[];
+  atom: ((node: PMNode, pos: number) => AtomSaid | undefined)[];
   caughtUp: ((build: string) => boolean)[];
   destroy: (() => void)[];
 };
@@ -323,6 +336,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     applied: [],
     asLaidOut: [],
     unlike: [],
+    atom: [],
     caughtUp: [],
     destroy: [],
   };
@@ -366,6 +380,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     if (m.applied) parts.applied.push(m.applied);
     if (m.asLaidOut) parts.asLaidOut.push(m.asLaidOut);
     if (m.unlike) parts.unlike.push(m.unlike);
+    if (m.atom) parts.atom.push(m.atom);
     if (m.caughtUp) parts.caughtUp.push(m.caughtUp);
     if (m.destroy) parts.destroy.push(m.destroy);
   }

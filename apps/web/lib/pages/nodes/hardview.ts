@@ -69,6 +69,7 @@ import type { BlockRole } from '../feature';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { builds, onPdf, pdfNow } from '../../pdfstate';
 import { sliceOf } from '../anchors';
+import { type AtomSaid, cut } from '../erase';
 import { Crops, cropState, type HardBlock, matchRects, type Rect } from '../crops';
 import { setFootnotes } from '../footmarks';
 import type { HardFeed } from '../hardfeed';
@@ -140,6 +141,8 @@ export type Hards = {
   height(node: PMNode): number;
   /** Where a block is not shown as the build drew it, in words (the status, G1-F7); or null. */
   unlike(node: PMNode): string | null;
+  /** A block as Backspace and Delete say it before they delete it (erase.ts); not one of ours: undefined. */
+  atom(node: PMNode): AtomSaid | undefined;
   /** Whether the pictures are the ones of `build`. */
   caughtUp(build: string): boolean;
   /** How a block is set where it is not as its type says: a picture where the build put it, or
@@ -1185,6 +1188,10 @@ export function createHard(env: HardEnv): Hards {
    * the page says how to edit it. From the text, an arrow at the edge of its block goes onto the
    * picture next to it.
    */
+  /** Keys that only hold a modifier down. */
+  const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph']);
+  /** The keys typed on the selected picture and refused, not yet taken back by Backspace. */
+  let refused: { hv: HardView; keys: number } | null = null;
   const keyDown = (view: EditorView, event: KeyboardEvent) => {
     if (event.defaultPrevented || view.composing || event.isComposing) return false;
     const plain = !event.altKey && !event.ctrlKey && !event.metaKey;
@@ -1199,11 +1206,13 @@ export function createHard(env: HardEnv): Hards {
       if (hv.open || !plain) return false;
       if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault();
+        refused = null;
         hv.openAt('start');
         return true;
       }
       if (dir && !event.shiftKey) {
         event.preventDefault();
+        refused = null;
         const { doc } = view.state;
         const i = doc.resolve(view.state.selection.from).index(0);
         const j = nextBlock(doc, dir > 0 ? (theoremOf(doc.child(i))?.last ?? i) + 1 : i - 1, dir);
@@ -1213,6 +1222,7 @@ export function createHard(env: HardEnv): Hards {
       }
       if ([...event.key].length === 1) {
         event.preventDefault();
+        refused = { hv, keys: (refused?.hv === hv ? refused.keys : 0) + 1 };
         // Said with what became of the key (G1-F25: "Press Enter to edit Lemma 2." alone read
         // as a hint, and the keys typed after Escape from a proof were taken to have vanished).
         env.say?.(
@@ -1220,8 +1230,25 @@ export function createHard(env: HardEnv): Hards {
         );
         return true;
       }
+      if (event.key === 'Backspace' && refused?.hv === hv && refused.keys > 0) {
+        // Taking back a key that was refused (G1-INV): there is nothing of it to delete, and the
+        // picture is not what the person means to. A word typed onto a selected figure and
+        // taken back with as many Backspaces deleted the figure, the table before it and the
+        // end of the paragraph before that.
+        event.preventDefault();
+        refused.keys--;
+        env.say?.(
+          `Nothing was typed on ${refName(hv.printed())}, so Backspace deleted nothing. Pictures are edited with Enter.`,
+        );
+        return true;
+      }
+      // Shift going down for a capital is part of the typing, not another key.
+      if (MODIFIERS.has(event.key)) return false;
+      // Any other key (Backspace or Delete on the picture itself: erase.ts) starts afresh.
+      refused = null;
       return false;
     }
+    refused = null;
     if (!dir || !plain || event.shiftKey) return false;
     readScreen(view);
     const sel = view.state.selection;
@@ -1244,6 +1271,7 @@ export function createHard(env: HardEnv): Hards {
    */
   const pressDown = (view: EditorView, event: MouseEvent) => {
     pending = null;
+    refused = null;
     if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
       return false;
     const t = event.target;
@@ -1406,6 +1434,20 @@ export function createHard(env: HardEnv): Hards {
         shownVersion++;
         queueMicrotask(() => env.resize());
       }
+    },
+    atom(node) {
+      if (node.type.name !== 'raw_block') return undefined;
+      const doc = env.doc();
+      readDoc(doc);
+      const src = String(node.attrs.src ?? '');
+      // What a picture covers, and what prints nothing: the page shows nothing of it.
+      if (passed(node)) return { name: cut(src), hidden: true };
+      const hv = [...live].find((v) => v.node === node);
+      const t = theoremOf(node);
+      return {
+        name: hv && !hv.dead ? refName(hv.printed()) : `Block ${cut(src)}`,
+        more: !!t && t.last > t.first,
+      };
     },
     unlike(node) {
       if (covers.has(node) && covered(node)) return null;

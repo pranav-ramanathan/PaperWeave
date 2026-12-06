@@ -49,6 +49,10 @@ export const VIEW = '[data-testid="pages-view"]';
 export const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
 const ROOT = `${VIEW} .pg-root`;
 const STATUS = `${VIEW} .pg-status`;
+/** What the page says to the person (PagesView.ts): a key refused, an atom selected or deleted. */
+const SAID = `${VIEW} .pg-said`;
+/** The toolbar's line of news (FileEditor.tsx `Note`): a tool refused. */
+const NOTE = '[role="toolbar"][aria-label="Editor tools"] .note';
 const SOURCE = '.editor .source .cm-content';
 
 // ------------------------------------------------------------------ The paper
@@ -533,6 +537,8 @@ const caretSeen = (page: Page) =>
           active.tagName.toLowerCase())
         : null;
     const selectedNode = !!g?.querySelector('.ProseMirror-selectednode');
+    // A picture (a block of LaTeX drawn from the PDF) is selected: there is no caret.
+    const selectedPicture = !!g?.querySelector(':scope > .pg-hard-wrap.ProseMirror-selectednode');
     const sel = getSelection();
     const inText = !!(g && active === g && sel?.focusNode && g.contains(sel.focusNode));
     if (!inText || !sel?.isCollapsed)
@@ -541,6 +547,7 @@ const caretSeen = (page: Page) =>
         collapsed: !!sel?.isCollapsed,
         box,
         selectedNode,
+        selectedPicture,
         before: '',
         after: '',
         block: '',
@@ -556,6 +563,7 @@ const caretSeen = (page: Page) =>
         collapsed: true,
         box,
         selectedNode,
+        selectedPicture,
         before: '',
         after: '',
         block: '',
@@ -566,8 +574,24 @@ const caretSeen = (page: Page) =>
     let before = '';
     let after = '';
     let past = false;
+    // The caret between children of an element (at a paragraph's start, beside a footnote's mark
+    // or a formula) is before the child at its offset, and so before all the text from that
+    // child on. Read by where each text is in the document, not by whether the child itself has
+    // text: beside a mark that has none to read (a footnote's "1" is skipped below; the editor's
+    // own separator is an image), every word of the paragraph was counted as before the caret,
+    // and a caret drawn at the paragraph's start was read as one at its end (G1-INV, INV-5).
+    const child = node.nodeType === 1 ? (node as Element).childNodes[sel.focusOffset] : undefined;
+    const fromChild = (t: Node) =>
+      child
+        ? child === t ||
+          child.contains(t) ||
+          !!(child.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)
+        : // After the element's last child: what comes after the element itself.
+          !node.contains(t) &&
+          !!(node.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING);
     const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (node.nodeType === 1 && !past && fromChild(t)) past = true;
       if (skip(t)) {
         if (t === node) past = true;
         continue;
@@ -578,14 +602,7 @@ const caretSeen = (page: Page) =>
         after += s.slice(sel.focusOffset);
         past = true;
       } else if (past) after += s;
-      else if (node.nodeType === 1 && (node as Element).contains(t)) {
-        // The caret is between children of an element: before the child at its offset.
-        const child = (node as Element).childNodes[sel.focusOffset];
-        if (child && (child === t || child.contains(t))) {
-          past = true;
-          after += s;
-        } else before += s;
-      } else before += s;
+      else before += s;
     }
     const clean = (s: string) => s.replace(/[\u200b\u2060\u00ad]/g, '');
     return {
@@ -593,6 +610,7 @@ const caretSeen = (page: Page) =>
       collapsed: true,
       box,
       selectedNode,
+      selectedPicture,
       before: clean(before),
       after: clean(after),
       block: clean(before + after),
@@ -1165,6 +1183,9 @@ export class Session {
     for (const k of keys)
       if (typeof k === 'string') await this.page.keyboard.type(k, { delay });
       else await this.page.keyboard.press(k.press);
+    // On a selected picture there is no caret: what is typed is refused, and the page says so
+    // (G1-F16, G1-INV). Nothing of it is in the file, and nothing else changed.
+    if (seen.selectedPicture) return this.refusedOnPicture('keys typed on a selected picture');
     const counts = this.counts(saved);
     const c = this.caret;
     if (c && 'at' in c && !seen.selectedNode) {
@@ -1196,6 +1217,28 @@ export class Session {
   }
 
   /**
+   * Keys were pressed with a picture selected (letters, and the Backspaces that take them back):
+   * the page said that nothing was typed, the picture is still there and still selected, and the
+   * file is as it was.
+   */
+  private async refusedOnPicture(what: string) {
+    const said = (await this.page.locator(SAID).textContent()) ?? '';
+    if (
+      !/^(Press Enter to edit .+\. Pictures are edited with Enter: nothing was typed\.|Nothing was typed on .+, so Backspace deleted nothing\. Pictures are edited with Enter\.)$/.test(
+        said,
+      )
+    )
+      throw new Broken(
+        'saved file',
+        `${what} are refused, but the page did not say so: it says "${said}"`,
+      );
+    await this.saved({ exact: [this.model] }, `${what} change nothing`);
+    if (!(await caretSeen(this.page)).selectedPicture)
+      throw new Broken('caret', `after ${what} the picture is not selected any more`);
+    this.caret = null;
+  }
+
+  /**
    * A burst: letters, then Backspaces, 20 to 50 ms a key (two agents saw keys of such a run not
    * applied under load). The page's text and the saved file must both be the model, within a
    * generous wait.
@@ -1209,6 +1252,11 @@ export class Session {
     const kept = text.slice(0, text.length - back);
     await this.page.keyboard.type(text, { delay });
     for (let i = 0; i < back; i++) await this.page.keyboard.press('Backspace', { delay });
+    // On a selected picture: the letters are refused, and so are the Backspaces that take them
+    // back (never more of them than letters). Seed 6: they deleted the figure, the table before
+    // it and the end of the paragraph before that.
+    if (seen.selectedPicture)
+      return this.refusedOnPicture('a burst of keys and Backspaces on a selected picture');
     const c = this.caret;
     if (c && 'at' in c) {
       const at = c.at;
@@ -1291,6 +1339,19 @@ export class Session {
         }
       } else if (key === 'Backspace' || key === 'Delete') {
         const back = key === 'Backspace';
+        // Beside an atom (a formula, a footnote, a picture) the first press selects it and says
+        // so, and deletes nothing (G1-F25 for formulas; G1-INV for every atom).
+        if (!now.selectedNode && (await caretSeen(this.page)).selectedNode) {
+          const said = (await this.page.locator(SAID).textContent()) ?? '';
+          if (!new RegExp(` selected; ${key} again to delete it\\.$`).test(said))
+            throw new Broken(
+              'one key',
+              `${key} selected what is beside the caret and the page did not say so: it says "${said}"`,
+            );
+          await this.saved({ exact: [m] }, `${key} beside an atom selects it and deletes nothing`);
+          this.caret = null;
+          continue;
+        }
         const ch = c === null ? undefined : m[back ? c - 1 : c];
         if (c !== null && !now.selectedNode && ch !== undefined && PLAIN.test(ch) && ch !== ' ') {
           const want = back ? m.slice(0, c - 1) + m.slice(c) : m.slice(0, c) + m.slice(c + 1);
@@ -1309,6 +1370,16 @@ export class Session {
             // character's escape), or what was selected: never a formula or a picture unselected.
             maxDelete: now.selectedNode || !now.collapsed ? undefined : 3,
           });
+          // A whole atom that went (a formula, a footnote, a picture: it was selected) is said.
+          const lost = deleted(m, this.model);
+          if (now.selectedNode && lost.length > 3) {
+            const said = (await this.page.locator(SAID).textContent()) ?? '';
+            if (!/ deleted\. Undo brings it back\.$/.test(said))
+              throw new Broken(
+                'one key',
+                `${key} deleted ${JSON.stringify(lost.slice(0, 60))} and the page did not say so: it says "${said}"`,
+              );
+          }
           this.caret = await this.caretNow(null);
         }
       } else {
@@ -1445,8 +1516,13 @@ export class Session {
       `a click on the ${env}'s picture selects it`,
     ).toHaveCount(1);
     if (then !== 'none') {
+      // A second click on a picture a click selected opens its LaTeX, as Enter does (G1-F16):
+      // then it is open already, and an Enter would be typed into it.
+      const opened = await this.page
+        .getByRole('textbox', { name: /^LaTeX of (Table|Figure)/ })
+        .count();
       if (then === 'Enter-Escape') {
-        await this.page.keyboard.press('Enter');
+        if (!opened) await this.page.keyboard.press('Enter');
         await expect(
           this.page.getByRole('textbox', { name: /^LaTeX of (Table|Figure)/ }),
         ).toBeFocused();
@@ -1508,6 +1584,22 @@ export class Session {
       .then(() => true)
       .catch(() => false);
     const f = this.formula;
+    if (seen.selectedPicture) {
+      // A selected picture has no caret, so no place for an insert: refused, as typed keys are,
+      // and the toolbar says how (G1-INV: a footnote went in at the start of the paragraph after
+      // the figure, where no caret was drawn).
+      if (opened)
+        throw new Broken(
+          'saved file',
+          `${what} was offered with a picture selected, where no caret is drawn`,
+        );
+      await expect(
+        page.locator(NOTE),
+        `${what} on a selected picture is refused in words`,
+      ).toHaveText('Put the caret in the text where it should go, then try again.');
+      await this.saved({ exact: [this.model] }, `${what} refused changes nothing`);
+      return;
+    }
     if (!opened) {
       // Refused (and said): nothing changes.
       await this.saved({ exact: [this.model] }, `${what} refused changes nothing`);

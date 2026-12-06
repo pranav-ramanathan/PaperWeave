@@ -88,6 +88,7 @@ export const maths: PagesFeature = {
     return {
       plugins: [m.plugin],
       nodeViews: m.nodeViews,
+      atom: (node) => (node.type.name.startsWith('math_') ? { name: m.named(node) } : undefined),
       unlike(node) {
         if (node.type.name === 'math_block') return why(node.attrs.src as string);
         let said: string | null = null;
