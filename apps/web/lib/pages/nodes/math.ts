@@ -910,6 +910,18 @@ export function createMaths(env: MathEnv): Maths {
      * The note inside the column: under a display it wraps, and the rows it takes are its room;
      * under an inline formula it is no wider than the column and moved left to end inside it.
      */
+    /**
+     * Place the note again where the page is now laid out: the paragraph is broken again around
+     * an open field (its width, a co-author's change), and a callout placed under its last line
+     * before that stayed where that line was. It moved up a line only when the field lost the
+     * keyboard, on the press of its own Use theirs, and the release landed on the text below:
+     * the press did nothing (G1-F27, pages-conflict on CI).
+     */
+    placeAgain() {
+      const o = this.open;
+      if (o && !o.note.hidden && !this.display) this.placeNote(o);
+    }
+
     private placeNote(o: OpenState) {
       if (!this.dom.isConnected) return;
       const block = this.dom.closest('.pg-b') ?? env.root;
@@ -1189,6 +1201,8 @@ export function createMaths(env: MathEnv): Maths {
     view: () => ({
       update(view, prev) {
         if (view.state.doc !== prev.doc) stale();
+        // Laid out again (each layout is a transaction): an open formula's note follows it.
+        current?.placeAgain();
         const sel = view.state.selection;
         if (sel === prev.selection || !(sel instanceof NodeSelection)) return;
         if (!sel.node.type.name.startsWith('math_')) return;

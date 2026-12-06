@@ -78,8 +78,14 @@ async function built(page: Page) {
 }
 
 /** Sign in, import the files, open main.tex in Pages and wait until it is settled on its build. */
-async function open(browser: Parameters<typeof person>[0], who: string, files: Files) {
+async function open(
+  browser: Parameters<typeof person>[0],
+  who: string,
+  files: Files,
+  before?: (page: Page) => Promise<void>,
+) {
   const { page, email } = await person(browser, who);
+  await before?.(page);
   await page.goto('/sign-in');
   await signIn(page, email);
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `${who} ${run}.zip`);
@@ -102,17 +108,21 @@ async function open(browser: Parameters<typeof person>[0], who: string, files: F
   return page;
 }
 
-/** What the status says, and what "Show which" lists (empty where there is no list). */
+/**
+ * What the status says, and what "Show which" lists (empty where there is no list): the list is
+ * opened first, then both are read in one look at the page, so that what is read of the one is
+ * of the same moment as the other (CI read "Approximate: 1 part" and then no list, a moment on).
+ */
 async function said(page: Page) {
-  const status = (await page.locator(STATUS).textContent()) ?? '';
   const which = page.getByRole('button', { name: 'Show which' });
-  let parts = '';
-  if (await which.isVisible()) {
-    if ((await which.getAttribute('aria-expanded')) !== 'true') await which.click();
-    parts = await page
-      .locator(`${VIEW} .pg-unlike`)
-      .evaluate((ul) => (ul as HTMLElement).innerText);
-  }
+  if (await which.isVisible()) await which.click().catch(() => {});
+  const { status, parts } = await page.evaluate((view) => {
+    const items = [...document.querySelectorAll(`${view} .pg-unlike li`)];
+    return {
+      status: document.querySelector(`${view} .pg-status`)?.textContent ?? '',
+      parts: items.map((li) => (li as HTMLElement).innerText).join('\n'),
+    };
+  }, VIEW);
   console.log(`pages status: ${JSON.stringify({ status, parts })}`);
   return { status, parts };
 }
@@ -265,7 +275,21 @@ test('a macro drawn in another face or size than the PDF’s turns “Matches”
       '\\end{document}',
       '',
     ].join('\n');
-  const same = await open(browser, 'sizes-face-same', [{ path: 'main.tex', text: main(false) }]);
+  // The sans arrives late, as on a slow runner (CI, 1 run in 5): what is measured before it comes
+  // is measured in the machine's own sans, and the status said for a moment that `\sys` was in
+  // another face. The status waits for the face; the font's answer is held back (past the build,
+  // so that the page is settled before it comes), not the test.
+  const slowSans = (page: Page) =>
+    page.route('**/KaTeX_SansSerif-Regular*', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 20_000));
+      await route.continue();
+    });
+  const same = await open(
+    browser,
+    'sizes-face-same',
+    [{ path: 'main.tex', text: main(false) }],
+    slowSans,
+  );
   expect((await said(same)).status).toBe('Matches the PDF');
   const other = await open(browser, 'sizes-face-other', [{ path: 'main.tex', text: main(true) }]);
   const { status, parts } = await said(other);

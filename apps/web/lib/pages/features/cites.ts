@@ -131,20 +131,40 @@ export const cites: PagesFeature = {
       });
     };
     const offs = [onBibliography(changed), onNumbers(changed), onFootnotes(env.bridge, changed)];
-    // A command drawn in sans is drawn in KaTeX's copy of Computer Modern's (G1-F27), which the
-    // galley's text does not use: once it arrives, what was measured in its stand-in is measured
-    // again (a box the PDF's width keeps its width; its letters are fitted to it anew; one with
-    // no width from the PDF is as wide as it is drawn, and its block is broken again).
-    const arrived = (event: Event) => {
-      const faces = (event as FontFaceSetLoadEvent).fontfaces ?? [];
-      if (!faces.some((f) => /katex_sansserif/i.test(f.family))) return;
-      atoms.facesArrived();
-      // A command the PDF gave no width is as wide as it is drawn: its block is broken again
-      // (once the editor is there: before, the first layout measures it).
-      if (feed) changed();
+    // A command drawn in sans is drawn in the look's sans (G1-F27: KaTeX's copy of Computer
+    // Modern's beside Latin Modern), which the galley's text does not use, so nothing has loaded
+    // it when a command is first measured in it: measured in the machine's own sans, `\sys` was
+    // more than 5% off the PDF's width, and the status said for a moment that it was drawn in
+    // another face (CI, 1 run in 5). It is asked for by name here, and until it is in, the
+    // atoms have not caught up with a build (`caughtUp`): the status does not judge them yet.
+    // Once it is in, what was measured in its stand-in is measured again (a box of the PDF's
+    // width keeps its width, its letters are fitted to it anew; a command the PDF gave no width
+    // is as wide as it is drawn, and its block is broken again), and the page laid out again,
+    // which has the status look again.
+    let sansFor = '';
+    let sansIn = false;
+    let stopped = false;
+    const loadSans = () => {
+      const named = getComputedStyle(root).getPropertyValue('--pg-sans').split(',')[0] ?? '';
+      const family = named.trim().replace(/^["']|["']$/g, '') || 'KaTeX_SansSerif';
+      if (family === sansFor) return;
+      sansFor = family;
+      sansIn = false;
+      const loading = document.fonts?.load(`16px "${family}"`) ?? Promise.resolve([]);
+      void loading
+        .catch(() => [])
+        .then(() => {
+          if (sansFor !== family || stopped) return;
+          sansIn = true;
+          atoms.facesArrived();
+          // Once the editor is there: before, its first layout measures them in the face.
+          if (!feed) return;
+          changed();
+          env.relayout('rebreak');
+        });
     };
-    document.fonts?.addEventListener('loadingdone', arrived);
-    offs.push(() => document.fonts?.removeEventListener('loadingdone', arrived));
+    offs.push(() => void (stopped = true));
+    loadSans();
 
     return {
       plugins: [atoms.plugin],
@@ -158,6 +178,8 @@ export const cites: PagesFeature = {
           file: () => source.path ?? null,
           told(build, differs) {
             printedBy = build;
+            // The look may have named another sans (Helvetica beside Times): asked for.
+            loadSans();
             if (differs) changed();
             // After the redraw: a test, or a person, may look.
             queueMicrotask(() => queueMicrotask(() => void (root.dataset.printed = build)));
@@ -183,7 +205,7 @@ export const cites: PagesFeature = {
         });
         return said;
       },
-      caughtUp: (build) => printedBy === build,
+      caughtUp: (build) => printedBy === build && sansIn,
       destroy() {
         feed?.stop();
         for (const off of offs) off();
