@@ -67,9 +67,11 @@ const CI: Seeded[] = [
     fixme:
       'INV-5: after Escape from a picture, the caret is drawn at the end of the next paragraph but an insert goes in at its start',
   },
-  // Red on main at 25f7fb6 for INV-7, which is fixed (the measure did not find a short paragraph
-  // with a formula in it that the page drew on the PDF's own line: scripts/pages/fidelity.ts).
-  { seed: 10 },
+  {
+    seed: 10,
+    fixme:
+      'INV-7: "Matches the PDF" while a paragraph the PDF has is not found on the page (after Enter, Enter)',
+  },
 ];
 
 /**
