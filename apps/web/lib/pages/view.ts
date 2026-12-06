@@ -87,6 +87,7 @@ import {
   type SettledFrom,
   sliceOf,
 } from './anchors';
+import { reveal, scrollBy, scrollerOf, sight } from './eye';
 import { unprintedOf } from './pageone';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
@@ -1161,6 +1162,26 @@ function posAtPoint(view: EditorView, ctx: Ctx, left: number, top: number) {
 }
 
 /**
+ * Bring the caret (or the box selected) into view below the bars that stay on screen over the
+ * pages: the least scroll that does it, or with it a third of the way down (`third`: a jump).
+ */
+function revealCaret(view: EditorView, how: 'nearest' | 'third' = 'nearest') {
+  if (view.isDestroyed) return;
+  const { selection } = view.state;
+  let rect: { top: number; bottom: number; left: number; right: number } | null = null;
+  if (selection instanceof NodeSelection) {
+    const dom = view.nodeDOM(selection.from);
+    if (dom instanceof HTMLElement) rect = dom.getBoundingClientRect();
+  }
+  try {
+    rect ??= view.coordsAtPos(selection.head);
+  } catch {
+    return;
+  }
+  reveal(view.dom, rect, how);
+}
+
+/**
  * Take the selection as the screen has it. The browser tells the editor of a click's new caret
  * in a task of its own, and a key can be handled first (input comes first in Chromium): Enter
  * pressed just after a click would split the paragraph the caret was in before. The visual view
@@ -1273,7 +1294,13 @@ export type Mounted = {
    * place in the file's text (`select`). A caret just after a block put in at a paragraph's end
    * (a display, a figure, a table) is in a new paragraph after it, not in what follows (G1-F17).
    */
-  land(anchor: number, head: number): void;
+  land(anchor: number, head: number, how?: 'nearest' | 'third'): void;
+  /**
+   * The keyboard back to the text, at its caret, with the caret's line brought into view below
+   * the bars that stay on screen (G1-F28: after the PDF overlay, Find or "Skip to the text" the
+   * caret was off screen, or under those bars).
+   */
+  focus(): void;
   /**
    * Where the toolbar's tools act (tools.ts, G1-F6): the selection as it is while the text has
    * the keyboard, or else as it was when the keyboard left it, followed through the edits since.
@@ -1765,6 +1792,85 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     },
   });
 
+  /**
+   * Keep the eye still through a change of the layout (G1-F28). Whatever moves the lines (a build
+   * settling, a page laid out after the keys, someone else's edit, the person's own key moving a
+   * paragraph to the other page) moves the view by as much, in the same frame: the line the eye
+   * is on stays at its height in the window. The eye is on the caret's line while the text has
+   * the keyboard and the caret is in sight, and else on the first line in sight. Before, a settle
+   * that moved Results between pages 1 and 2 moved the line being typed 404 px down the screen,
+   * and under first fit off it (pi-reviewer F3).
+   *
+   * For a key the person typed the layout answers, from the rows before and after, with nothing
+   * read from the screen (a key's cost, DESIGN 5): the line the caret was on is followed, from its
+   * first place, so that a line wrapped by the key is not taken for a move. For anything else the
+   * screen is read before and after, to the pixel (a pinned line is set at the build's baseline).
+   * Gives what to do once the change is drawn, which is done once (`still`), or null.
+   */
+  const keepEye = (
+    was: EditorState,
+    state: EditorState,
+    trs: readonly Transaction[],
+  ): (() => void) | null => {
+    const before = layoutKey.getState(was)!;
+    const after = layoutKey.getState(state)!;
+    if (before === after || view.isDestroyed || !before.blocks.length || asLaidOut(ctx))
+      return null;
+    const map = (pos: number) => trs.reduce((at, t) => t.mapping.map(at, -1), pos);
+    let done = false;
+    const once = (fn: () => void) => () => {
+      if (done) return;
+      done = true;
+      fn();
+    };
+    if (trs.some((t) => t.docChanged && !t.getMeta('projection'))) {
+      if (!view.hasFocus()) return null;
+      const top = (l: Layout, r: { b: number; row: number }) =>
+        rowBox(l.placement.blocks[r.b], r.row, l.blocks[r.b].lh, f).y;
+      const r = rowAt(before, was.selection.head);
+      const at = lineOfRow(before.blocks[r.b], r.row);
+      const first = at ? at.part.pos + at.part.lines[at.li].from : before.blocks[r.b].start;
+      const y0 = top(before, r);
+      return once(() => {
+        const moved = top(after, rowAt(after, map(first))) - y0;
+        if (Math.abs(moved) >= 1) scrollBy(scrollerOf(view.dom), moved);
+      });
+    }
+    const scroller = scrollerOf(view.dom);
+    const shown = sight(scroller);
+    const coords = (pos: number) => {
+      try {
+        return view.coordsAtPos(pos);
+      } catch {
+        return null;
+      }
+    };
+    let pos: number | null = null;
+    if (view.hasFocus()) {
+      const c = coords(was.selection.head);
+      if (c && c.bottom > shown.top && c.top < shown.bottom) pos = was.selection.head;
+    }
+    if (pos === null) {
+      const o = view.dom.getBoundingClientRect();
+      pos =
+        view.posAtCoords({ left: o.left + f.x + 2, top: Math.max(shown.top, o.top) + 2 })?.pos ??
+        null;
+    }
+    const y0 = pos === null ? null : coords(pos)?.top;
+    if (pos === null || y0 == null) return null;
+    const eye = pos;
+    return once(() => {
+      const y1 = coords(map(eye))?.top;
+      if (y1 != null && Math.abs(y1 - y0) > 0.5) scrollBy(scrollerOf(view.dom), y1 - y0);
+    });
+  };
+  /**
+   * What keeps the eye still through the change being drawn now (`keepEye`). A change drawn while
+   * another is (a feature's view dispatching as it is updated) has its own, and the outer one is
+   * kept for after it: one in place of the other lost the outer change's move.
+   */
+  let still: (() => void) | null = null;
+
   const opening = bridge.doc();
   const view: EditorView = new EditorView(host, {
     state: EditorState.create({
@@ -1807,9 +1913,20 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       spellcheck: 'false',
       ...(editable ? {} : { 'aria-readonly': 'true' }),
     }),
+    // The caret brought into view below the bars that stay on screen over the pages (their
+    // heights are the scroller's scroll padding, PagesView): the editor's own scroll put a line
+    // it brought into view under them (G1-F28, keyboard-sr F4).
+    // The eye is kept still first, if the change moved it: then the caret is where it was.
+    handleScrollToSelection: (view) => (still?.(), revealCaret(view), true),
     dispatchTransaction(tr) {
-      const { state } = view.state.applyTransaction(tr);
+      const was = view.state;
+      const { state, transactions } = was.applyTransaction(tr);
+      const keep = keepEye(was, state, transactions);
+      const outer = still;
+      still = keep;
       view.updateState(state);
+      keep?.();
+      still = outer;
       bridge.applied(tr);
       for (const applied of parts.applied) applied(tr);
     },
@@ -1986,9 +2103,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // where the keyboard left the text.
       if (!view.hasFocus()) keep();
     },
-    land(anchor, head) {
+    land(anchor, head, how = 'nearest') {
       const { blocks, phantom } = bridge.model;
-      if (anchor === head && !phantom) {
+      // (Not on a jump, G1-F28: the outline's heading is where the caret goes.)
+      if (how === 'nearest' && anchor === head && !phantom) {
         // In the blank lines just after a block that is not text (a display just put in at a
         // paragraph's end, a figure, a table): a new paragraph right there, whatever comes after
         // it. `select` puts the caret in the nearest text, and after a display that a picture
@@ -2014,9 +2132,27 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           return;
         }
       }
-      this.select(anchor, head);
+      this.select(anchor, head, true, how === 'nearest');
       const { selection } = view.state;
-      if (selection.empty && afterBlock(selection.$head)) openAt(selection.$head.before(1));
+      // (Not on a jump: the outline's heading after a list is where the caret goes, not a new
+      // paragraph before it.)
+      if (how === 'nearest' && selection.empty && afterBlock(selection.$head))
+        openAt(selection.$head.before(1));
+      // A jump (the outline, a link to a line): the place a third of the way down the view, not
+      // at its edge, where the eye has to look for it (G1-F28).
+      if (how === 'third') revealCaret(view, 'third');
+    },
+    focus() {
+      view.focus();
+      revealCaret(view);
+      // The browser may scroll after the keyboard has come back ("Skip to the text" is a link to
+      // the text's frame, which it scrolls to the top once the focus is there): the caret is
+      // brought into view again after it, unless something has moved it since.
+      const { selection } = view.state;
+      requestAnimationFrame(() => {
+        if (!view.isDestroyed && view.hasFocus() && view.state.selection.eq(selection))
+          revealCaret(view);
+      });
     },
     held() {
       if (view.hasFocus()) return heldNow();

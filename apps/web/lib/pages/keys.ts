@@ -9,8 +9,8 @@
 // - Up and Down where the next line is in another slice (the foot of a column to the head of the
 //   next, a page to the next page): the line after in the text, at the nearest place to the same
 //   distance from its column's edge. Inside one slice the browser's own movement is kept.
-// - Page Up and Page Down: a screen of lines up or down, at the same distance from the edge, with
-//   the view scrolled by as much as the caret moved, so it stays where it was on the screen.
+// - Page Up and Page Down: the view moves by nine tenths of a screen, and the caret goes to the
+//   line now where it was on the screen, at the same distance from the edge; a new page is said.
 // - Mod+Alt+Up and Down: the head of the page before or after (Up goes to the head of this page
 //   first, if the caret is not there yet).
 // - Home and End: the first and last place of the line as shown. End stops before the spaces the
@@ -41,6 +41,7 @@
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
+import { scrollBy, scrollerOf, sight } from './eye';
 import type { Line } from './lines';
 import { unprintedOf } from './pageone';
 import { target } from './slices';
@@ -96,22 +97,8 @@ const MOVES = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'En
 const isMac = () =>
   typeof navigator !== 'undefined' && /Mac|iP(hone|[oa]d)/.test(navigator.platform);
 
-/** The element that scrolls the view up and down: the nearest that can, else the page. */
-function scrollerOf(el: HTMLElement): HTMLElement {
-  for (let n = el.parentElement; n; n = n.parentElement) {
-    const { overflowY } = getComputedStyle(n);
-    if ((overflowY === 'auto' || overflowY === 'scroll') && n.scrollHeight > n.clientHeight + 1)
-      return n;
-  }
-  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
-}
-
-/** The band of the window the scroller shows. */
-function band(scroller: HTMLElement) {
-  if (scroller === document.scrollingElement) return { top: 0, bottom: window.innerHeight };
-  const r = scroller.getBoundingClientRect();
-  return { top: Math.max(0, r.top), bottom: Math.min(window.innerHeight, r.bottom) };
-}
+/** The band of the window the scroller shows text in, below the bars stuck over it (eye.ts). */
+const band = sight;
 
 /**
  * The keys of the view, over the layout `L`: `down` for a key, `watch` for the view's focus, and
@@ -261,42 +248,55 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
   };
 
   /**
-   * Page Up and Page Down: as many rows of text as fill a screen, less two that stay in sight, as
-   * a browser keeps some of what was there. Counted in rows, not in pixels, so that the room
-   * between two sheets is not counted as text and Page Up takes back what Page Down did. The
-   * view moves as far as the caret is shown to move, so the caret stays where it was on the
-   * screen.
+   * Page Up and Page Down: one screen, as a browser moves (G1-F28). The view is scrolled by nine
+   * tenths of what it shows below the bars that stay on screen, so a line of what was shown is
+   * still in sight, and the caret goes to the line now at the height it was drawn at, as near the
+   * same distance from the column's edge as there is: it stays where it was on the screen. When
+   * the page the caret is on changes, its number is said. Where the view can scroll no further
+   * that way, the caret goes to the edge of the text, and the end is said. Before, the caret was
+   * moved by a screen's worth of rows and the view after it: the room between sheets and around
+   * the pictures was not counted, and one press moved 1211 px in a 751 px view, past a theorem,
+   * a figure and a section never shown (keyboard-sr F6).
    */
   const screen = (view: EditorView, dir: 1 | -1, shift: boolean) => {
     const { selection, doc } = view.state;
     const here = caretRow(view);
     const x = caretX(view, here, selection.head);
     const scroller = scrollerOf(view.dom);
-    const { top, bottom } = band(scroller);
-    const by = Math.max(f.lineH, bottom - top - 2 * f.lineH);
-    let to: Row | null = null;
-    let sum = 0;
-    for (let r = step(L, here, dir); r; r = step(L, r, dir)) {
-      const { h } = L.shown(r.b, r.row);
-      if (to && sum + h > by) break;
-      sum += h;
-      if (L.line(r.b, r.row)) to = r;
-    }
-    let pos: number;
-    if (to) {
-      pos = nearest(view, to, x);
-      goal = { x, at: pos };
-    } else {
-      // No row further that way: to the edge of the text.
+    const shown = sight(scroller);
+    const pages = Math.ceil(L.slices() / f.cols);
+    const pageOf = (r: Row) => target(L.shown(r.b, r.row).slice, f).page;
+    // Where the caret is drawn in the window, before the view moves.
+    const caret = view.coordsAtPos(selection.head);
+    const was = scroller.scrollTop;
+    scrollBy(scroller, dir * Math.max(f.lineH, 0.9 * (shown.bottom - shown.top)));
+    if (Math.abs(scroller.scrollTop - was) < 1) {
+      // No further that way: to the edge of the text.
       const edge = Selection.findFrom(doc.resolve(dir > 0 ? doc.content.size : 0), -dir, true);
       if (!edge) return false;
       if (edge.head === selection.head) return stop(view, dir, shift);
-      pos = edge.head;
-      to = L.rowAt(pos);
+      goal = null;
+      go(view, edge.head, shift);
       say(dir > 0 ? 'End of paper' : 'Start of paper');
+      return true;
     }
-    scroller.scrollTop += L.shown(to.b, to.row).y - L.shown(here.b, here.row).y;
-    return go(view, pos, shift);
+    // The place now drawn where the caret was, as a browser finds it: under the same point, or
+    // the nearest text below it (past the room between two sheets, or a picture), else above.
+    const at = (top: number) => {
+      const hit = view.posAtCoords({ left: caret.left, top });
+      return hit && doc.resolve(hit.pos).parent.inlineContent ? hit.pos : null;
+    };
+    const y = (caret.top + caret.bottom) / 2;
+    let pos: number | null = null;
+    for (let t = y; pos === null && t < shown.bottom; t += f.lineH / 2) pos = at(t);
+    for (let t = y; pos === null && t > shown.top; t -= f.lineH / 2) pos = at(t);
+    if (pos === null) return stop(view, dir, shift);
+    const to = L.rowAt(pos);
+    goal = { x, at: pos };
+    go(view, pos, shift, false);
+    const page = pageOf(to);
+    if (page !== pageOf(here)) say(`Page ${page + 1} of ${pages}`);
+    return true;
   };
 
   /** Mod+Alt+Up and Down: the head of the page before or after. */

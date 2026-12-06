@@ -3,6 +3,9 @@
  * the workspace. P17 and the tasks after it write here; `:root` is the page's <main> (next.css).
  */
 .pages-view {
+  /* The view keeps the eye still itself, as lines move between pages (lib/pages/view.ts,
+     `keepEye`): the browser's own scroll anchoring would move it a second time. */
+  overflow-anchor: none;
   min-height: 74vh;
   min-width: 0;
   background: var(--desk);
@@ -254,7 +257,8 @@
    chips take the pointer; the page shows between them. */
 .pages-bar {
   position: sticky;
-  top: 0;
+  /* Below the editor's strip and toolbar where they are stuck too (toolbar.css, G1-F28). */
+  top: var(--pw-head, 0px);
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
@@ -453,4 +457,30 @@
 }
 .pg-cmd[aria-selected='true'] .pg-cmd-detail {
   color: inherit;
+}
+/* What the view says is shown under the bar, over the page, not in the bar's row: said in the bar,
+   it made the bar taller, and every line of the paper moved down by its height as it came and up
+   as it went (G1-F28: Page Down's "Page 2 of 2" moved the line it had just brought up under the
+   bar). A notice with an Undo stays in the bar's row, beside its button. */
+.pg-said:not(:has(+ .pg-said-undo:not([hidden]))) {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 0.25rem;
+  transform: translateX(-50%);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
+}
+/* What the view said fades after a few seconds (PagesView, G1-F28): it covered a line of the
+   paper for as long as it stood. Its words stay in the live region, and in its place in the bar. */
+.pg-said[data-faded] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 400ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg-said[data-faded] {
+    transition: none;
+  }
 }

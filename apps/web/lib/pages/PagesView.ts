@@ -26,6 +26,10 @@ import {
 } from './styles';
 import { type Mounted, mountPages, type PagesSource } from './view';
 import type { Refused, SourceRange } from './stretch';
+import { keepStuck } from './stuck';
+
+/** How long what the view says stays on screen before it fades (`fadeLater`). */
+const SAID_MS = 4000;
 
 /** Whether a field (a formula's or a hard block's LaTeX) is open in the view under `host`. */
 const fieldOpen = (host: HTMLElement) => !!host.querySelector(`.${MINI_CLASS}`);
@@ -238,7 +242,12 @@ export type PagesHandle = {
   start: PagesPlace | null;
   read: () => PagesPlace | null;
   held: () => PagesPlace | 'gone' | 'new' | null;
-  land: (at: PagesPlace | null) => void;
+  /**
+   * The keyboard back to the text: at a place in the file's text, or at the caret (null), which is
+   * brought into view below the bars that stay on screen. `third`: a jump (the outline, a link
+   * to a line), which puts the place a third of the way down the view (G1-F28).
+   */
+  land: (at: PagesPlace | null, how?: 'nearest' | 'third') => void;
   /** What a comment or a proposal made now is about (`Mounted.stretch`, G1-F30). */
   stretch: () => SourceRange | Refused | null;
   /** Select a stretch of the file's text on the page, scrolled to, with the keyboard (G1-F30). */
@@ -386,13 +395,26 @@ export function PagesView({
     scroll: HTMLElement;
     /** The notice shown stays when the text changes (it has an Undo). */
     stays: boolean;
+    /** When what is said fades from the screen (`SAID_MS`). */
+    fading: number;
   } | null>(null);
+  /**
+   * What is said is on screen for a few seconds, then fades (G1-F28: "End of paper" stayed 8 s
+   * and more, over a line of the paper). It is still there to be read: the live region keeps its
+   * words, and they come back with the next thing said. A notice with an Undo stays.
+   */
+  const fadeLater = (p: NonNullable<typeof parts.current>) => {
+    clearTimeout(p.fading);
+    p.said.removeAttribute('data-faded');
+    if (p.said.textContent && !p.stays)
+      p.fading = window.setTimeout(() => p.said.setAttribute('data-faded', ''), SAID_MS);
+  };
   const partsOf = (host: HTMLElement) => {
     if (!parts.current) {
       const { bar, said, undo } = makeBar();
       const scroll = document.createElement('div');
       scroll.className = 'pages-scroll';
-      parts.current = { bar, said, undo, scroll, stays: false };
+      parts.current = { bar, said, undo, scroll, stays: false, fading: 0 };
     }
     const p = parts.current;
     if (p.bar.parentElement !== host) host.append(p.bar, p.scroll);
@@ -414,6 +436,7 @@ export function PagesView({
           p.undo.hidden = !p.stays;
           p.undo.onclick = note ? () => note.undo() : null;
           if (note) p.undo.setAttribute('aria-label', note.label);
+          fadeLater(p);
         },
         unsay(message: string) {
           const p = parts.current;
@@ -535,7 +558,7 @@ export function PagesView({
         if (at) {
           at.read = () => m.place();
           at.held = () => m.held();
-          at.land = (p) => (p ? m.land(p.anchor, p.head) : m.view.focus());
+          at.land = (p, how) => (p ? m.land(p.anchor, p.head, how) : m.focus());
           at.stretch = () => m.stretch();
           at.select = (from, to) => m.select(from, to);
         }
@@ -585,6 +608,15 @@ export function PagesView({
 
   // The frame goes: the view on screen goes with it.
   useEffect(() => clear, []);
+
+  // The bars that stay on screen over the pages, and the room they cover (stuck.ts, G1-F28):
+  // from when the first view is drawn, which makes the page's bar.
+  const hasBar = drawn !== undefined;
+  useEffect(() => {
+    const host = frame.current;
+    const bar = parts.current?.bar;
+    return hasBar && host && bar ? keepStuck(host, bar) : undefined;
+  }, [hasBar]);
 
   useEffect(() => mounted.current?.setEditable(editable), [editable]);
 

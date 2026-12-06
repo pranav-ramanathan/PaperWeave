@@ -318,3 +318,36 @@
     min-height: 2.5rem;
   }
 }
+
+/* Wide and tall, where the editor's pane scrolls the text: the strip, the toolbar and Find stay at
+   the top of the pane as the text scrolls under them (G1-F28: the toolbar scrolled away with the
+   paper, so every Citation, Reference or Equation press meant a trip back to page 1). Each is stuck
+   below the one before; their heights are measured (lib/pages/stuck.ts), and the room they cover
+   is the pane's scroll padding, so a line brought into view is never brought under them. */
+@media (min-width: 60rem) and (min-height: 37.5rem) {
+  .workspace section[aria-label^='Editor for'] > :is(.editor-bar, .toolbar, .editor-find) {
+    position: sticky;
+    z-index: 4;
+  }
+  /* A box stuck in a pane sticks inside the pane's padding: the strip takes the padding above it
+     as its own (in its colour), so that no text shows above it either. The pane's top padding is
+     0.75rem (editor.css); the tops below are measured from there. */
+  .workspace section[aria-label^='Editor for'] > .editor-bar {
+    top: -0.75rem;
+    margin-top: -0.75rem;
+    padding-top: 0.75rem;
+    /* The gap below it is its own, in its colour: no text shows between it and the toolbar. */
+    margin-bottom: 0;
+    padding-bottom: 0.5rem;
+    background: var(--background);
+  }
+  .workspace section[aria-label^='Editor for'] > .toolbar {
+    top: var(--pw-strip, 0px);
+    /* The gap under the toolbar, and beside it, in the pane's colour. */
+    outline: 0.5rem solid var(--background);
+  }
+  .workspace section[aria-label^='Editor for'] > .editor-find {
+    top: calc(var(--pw-tools, 0px) + 0.5rem);
+    background: var(--background);
+  }
+}

@@ -98,18 +98,13 @@ export const settle: PagesFeature = {
             return grew;
           },
           apply(changes) {
-            // The eye is kept still: what it is on is put back at the same height in the window.
-            const eye = eyeOn(view);
             for (const [node, pin] of changes) {
               if (pin) env.pins.set(node, pin);
               else env.pins.delete(node);
             }
+            // The eye is kept still by the view, as through every change of the layout (view.ts,
+            // `keepEye`): what it is on stays at the same height in the window.
             env.relayout('settle');
-            if (eye) {
-              const moved = eye.top() - eye.was;
-              if (Math.abs(moved) > 0.01)
-                scrollerOf(root).scrollBy({ top: moved, behavior: 'instant' });
-            }
           },
           settledOn: (build) => {
             root.dataset.settled = build;
@@ -617,39 +612,4 @@ export function textBlocks(bridge: Bridge, doc: PMNode): Here<PMNode>[] {
       });
   });
   return out;
-}
-
-/** The nearest box that scrolls the view up and down: the window's, if none inside it does. */
-function scrollerOf(el: HTMLElement): Element {
-  for (let at = el.parentElement; at; at = at.parentElement) {
-    const { overflowY } = getComputedStyle(at);
-    if ((overflowY === 'auto' || overflowY === 'scroll') && at.scrollHeight > at.clientHeight)
-      return at;
-  }
-  return document.scrollingElement ?? document.documentElement;
-}
-
-/**
- * What the eye is on: the caret, with focus, or else the first line in sight. `top` measures it
- * again (after a settle) and `was` is where it was.
- */
-function eyeOn(view: EditorView): { was: number; top: () => number } | null {
-  const at = (pos: number) => () => view.coordsAtPos(pos).top;
-  if (view.hasFocus()) {
-    const top = at(view.state.selection.head);
-    return { was: top(), top };
-  }
-  const box = scrollerOf(view.dom as HTMLElement);
-  const sight = box === document.scrollingElement ? 0 : box.getBoundingClientRect().top;
-  for (const line of view.dom.querySelectorAll<HTMLElement>('[data-line]')) {
-    const r = line.getBoundingClientRect();
-    if (r.bottom <= sight) continue;
-    try {
-      const top = at(view.posAtDOM(line, 0));
-      return { was: top(), top };
-    } catch {
-      return null;
-    }
-  }
-  return null;
 }
