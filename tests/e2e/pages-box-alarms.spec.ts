@@ -146,15 +146,16 @@ async function listen(page: Page) {
     const w = window as unknown as { __heard: string[] };
     w.__heard = [];
     const last = new Map<Element, string>();
-    const take = () => {
+    const take = (said: boolean) => {
       for (const el of document.querySelectorAll('[role="status"], [aria-live], [role="alert"]')) {
         const text = (el.textContent ?? '').trim();
-        if (text && last.get(el) !== text) w.__heard.push(text);
+        if (said && text && last.get(el) !== text) w.__heard.push(text);
         last.set(el, text);
       }
     };
-    take();
-    new MutationObserver(take).observe(document.body, {
+    // What is on screen already was said before: only what changes from now on is heard.
+    take(false);
+    new MutationObserver(() => take(true)).observe(document.body, {
       subtree: true,
       childList: true,
       characterData: true,
@@ -239,8 +240,9 @@ test.describe('tables and figures without false alarms (G1-F29)', () => {
     await caretBefore(page, END_TABULAR);
     await page.keyboard.type(ROW);
     await page.keyboard.press('Enter');
-    // While the box holds the edit, it applies on leaving: no "not saved" alarm.
-    await expect(saveStatus(page)).toHaveText(
+    // While the box holds the edit, it applies on leaving: no "not saved" alarm. (Soft: what
+    // leaving says is looked at too, whatever this says.)
+    await expect.soft(saveStatus(page)).toHaveText(
       'Editing Table 1; changes apply when you leave the box.',
     );
     await page.keyboard.press('Escape');
