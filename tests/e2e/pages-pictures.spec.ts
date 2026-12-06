@@ -482,10 +482,11 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
       await expect(sel.locator('.pg-hard')).toHaveCSS('outline-style', 'solid');
       await expect(sel).toHaveAttribute('role', 'group');
       await expect(sel).toHaveAttribute('aria-label', new RegExp(`^${literally(name)}\\b`));
-      // A key typed on it changes nothing, and is not dropped silently.
+      // A key typed on it changes nothing, and is not dropped silently: the page says how a
+      // picture is edited, and that the key was not typed (G1-F25).
       await page.keyboard.type('XX');
       await expect(page.locator(SAID)).toHaveText(
-        `Press Enter to edit ${name === 'Title' ? 'the title' : name}.`,
+        `Press Enter to edit ${name === 'Title' ? 'the title' : name}. Pictures are edited with Enter: nothing was typed.`,
       );
       expect((await where(page)).picture).toBe(env);
       // Enter opens this picture's own LaTeX, the caret at its start.
@@ -514,7 +515,9 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
       await page.mouse.click(box.x + box.width / 2, box.y + box.height * frac);
       await expect.poll(async () => (await where(page)).picture, `at ${frac}`).toBe('definition');
       await page.keyboard.type('XX');
-      await expect(page.locator(SAID)).toHaveText('Press Enter to edit Definition 1.1.');
+      await expect(page.locator(SAID)).toHaveText(
+        'Press Enter to edit Definition 1.1. Pictures are edited with Enter: nothing was typed.',
+      );
     }
     // Nothing typed went anywhere.
     expect(await fileText(page)).toBe(THEOREMS);

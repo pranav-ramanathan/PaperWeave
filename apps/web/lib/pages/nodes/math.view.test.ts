@@ -169,3 +169,37 @@ test('an inline formula drawn again keeps the classes the editor put on it', () 
     expect(dom.classList.contains(name), name).toBe(true);
   m.destroy();
 });
+
+// G1-F25: an `equation` with no label carries its number on a label of this file's own
+// (`pw-own`). Where the formula cannot be drawn and is shown as its LaTeX, the LaTeX shown is the
+// paper's, which has no such label (a tester read `\label{pw-own}` on the page), and the formula
+// is known as one shown as its LaTeX by the LaTeX the paper has.
+test('an unlabelled equation shown as its LaTeX shows the paper’s LaTeX, not the label that carries its number', () => {
+  const src = '\\begin{equation}\n  a &= b \\\\\n  &= c\n\\end{equation}';
+  const ytext = new Y.Doc().getText('main.tex');
+  ytext.insert(0, `\\documentclass{article}\n\\begin{document}\n${src}\n\\end{document}\n`);
+  const at = ytext.toString().indexOf(src);
+  const env: MathEnv = {
+    root: new FakeElement('div') as unknown as HTMLElement,
+    nonce: '',
+    bridge: {
+      atomCommand: () => ({ from: Y.createRelativePositionFromTypeIndex(ytext, at) }),
+    } as unknown as Bridge,
+    ytext,
+    editable: () => true,
+    source: () => 0,
+    lineH: 27,
+    colW: 400,
+    version: () => 0,
+    resize: () => {},
+  };
+  const m = createMaths(env);
+  const node = schema.nodes.math_block.create({ src });
+  const nv = m.nodeViews.math_block(node, { state: {}, isDestroyed: false } as EditorView, () => 0);
+  const dom = nv.dom as unknown as FakeElement;
+  nearScreen();
+  expect(dom.textContent).toBe(src);
+  expect(dom.textContent).not.toContain('pw-own');
+  expect(m.raw(src), 'known as shown as its LaTeX, by the paper’s LaTeX').toBe(true);
+  m.destroy();
+});

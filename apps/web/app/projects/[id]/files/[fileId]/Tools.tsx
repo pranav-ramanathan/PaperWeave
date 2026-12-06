@@ -143,11 +143,7 @@ export function FormulaBox(props: {
   }, [request]);
   /** What goes into the paper: what was typed, inside the delimiters its place calls for. */
   const latex =
-    place === 'inline'
-      ? `$${draft.trim()}$`
-      : place === 'display'
-        ? displayed(draft)
-        : draft;
+    place === 'inline' ? `$${draft.trim()}$` : place === 'display' ? displayed(draft) : draft;
   // More than one line (a `\\` or an `&` of its own): `equation` would not build with it, and
   // it goes in as `align` (G1-F25). Not where the paper does not load amsmath: said, not inserted.
   const aligned = place === 'display' && manyLines(draft);

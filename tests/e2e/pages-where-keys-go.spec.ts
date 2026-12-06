@@ -107,7 +107,10 @@ async function open(page: Page, email: string, name: string, main: string, shown
 
 /** The editor's save status. */
 const status = (page: Page) =>
-  page.getByRole('region', { name: /^Editor for/ }).locator('.editor-bar').getByRole('status');
+  page
+    .getByRole('region', { name: /^Editor for/ })
+    .locator('.editor-bar')
+    .getByRole('status');
 
 const field = (page: Page) => page.getByRole('textbox', { name: 'LaTeX of formula' });
 
@@ -186,7 +189,7 @@ const painted = (page: Page, n: number) =>
     .toBeGreaterThanOrEqual(n);
 
 /** The paper's newest build has succeeded, for the text as it is. */
-const builds_ = (page: Page) =>
+const buildsAsSaved = (page: Page) =>
   expect
     .poll(
       async () => {
@@ -263,7 +266,7 @@ for (const leaving of ['a click', 'Escape, then a click'] as const) {
     await expect(field(page)).toHaveCount(0);
 
     // A Backspace too goes where the caret is.
-    for (const _ of ' plainly see') await page.keyboard.press('Backspace');
+    for (let i = 0; i < ' plainly see'.length; i++) await page.keyboard.press('Backspace');
 
     await savedIs(
       page,
@@ -401,7 +404,7 @@ test('after a numbered display is inserted, the next sentence is a paragraph rig
   );
   await savedIs(page, two, 'the two lines went in as align, and the sentence after them');
   // It builds, and nothing of the page's own is shown as the paper's.
-  await builds_(page);
+  await buildsAsSaved(page);
   await expect(page.locator(GALLEY)).not.toContainText('pw-own');
 });
 
@@ -502,7 +505,9 @@ test('after Escape from a proof’s LaTeX, a key typed on the next picture is no
   const selected = () =>
     page
       .locator(`${GALLEY} .pg-hard-wrap.ProseMirror-selectednode`)
-      .evaluateAll((els) => els.map((e) => /^\w+( \d+)?/.exec(e.getAttribute('aria-label') ?? '')?.[0]));
+      .evaluateAll((els) =>
+        els.map((e) => /^\w+( \d+)?/.exec(e.getAttribute('aria-label') ?? '')?.[0]),
+      );
 
   // The proof: a click selects it, Enter opens its LaTeX, Escape leaves it.
   const proof = page.locator(`${GALLEY} .pg-hard-wrap[data-crop="proof"] canvas`).first();
@@ -523,7 +528,7 @@ test('after Escape from a proof’s LaTeX, a key typed on the next picture is no
   // Keys typed there are not typed, and the page says so, and how a picture is edited.
   await page.keyboard.type('Kx', { delay: 40 });
   await expect(page.locator(SAID)).toHaveText(
-    'Pictures are edited with Enter: press Enter to edit Lemma 2. Nothing was typed.',
+    'Press Enter to edit Lemma 2. Pictures are edited with Enter: nothing was typed.',
   );
   await expect.poll(selected).toEqual(['Lemma 2']);
   // On into the text: what is typed there is typed.

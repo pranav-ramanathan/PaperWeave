@@ -831,7 +831,7 @@ export function createMaths(env: MathEnv): Maths {
      */
     private take() {
       if (current && current !== this && !current.open?.parked) void current.leave('blur');
-      current = this;
+      current = byDom.get(this.dom) ?? null;
       const pos = this.getPos();
       if (pos === undefined || this.view.isDestroyed) return;
       const { selection, doc, tr } = this.view.state;
@@ -1128,8 +1128,7 @@ export function createMaths(env: MathEnv): Maths {
           o.mini.stay();
           // The keyboard has gone elsewhere (not to this formula's own buttons): no key comes
           // back. The draft is kept beside the formula, which is drawn as the paper has it.
-          if (how === 'blur' && !(to instanceof Node && this.dom.contains(to)))
-            return this.park(o);
+          if (how === 'blur' && !(to instanceof Node && this.dom.contains(to))) return this.park(o);
           this.fit();
           this.size();
           if (how !== 'blur') o.mini.focus('end');
@@ -1283,7 +1282,9 @@ export function createMaths(env: MathEnv): Maths {
 
   /** A formula as it is named when it is selected or deleted: its LaTeX, cut short. */
   const named = (node: PMNode) => {
-    const inside = delimited(node.attrs.src as string).inside.replace(/\s+/g, ' ').trim();
+    const inside = delimited(node.attrs.src as string)
+      .inside.replace(/\s+/g, ' ')
+      .trim();
     const what = node.type.name === 'math_block' ? 'Equation' : 'Formula';
     return `${what} ${inside.length > 48 ? `${inside.slice(0, 47)}…` : inside}`;
   };

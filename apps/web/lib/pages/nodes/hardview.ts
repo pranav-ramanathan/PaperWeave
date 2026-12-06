@@ -1169,7 +1169,7 @@ export function createHard(env: HardEnv): Hards {
         // Said with what became of the key (G1-F25: "Press Enter to edit Lemma 2." alone read
         // as a hint, and the keys typed after Escape from a proof were taken to have vanished).
         env.say?.(
-          `Pictures are edited with Enter: press Enter to edit ${refName(hv.printed())}. Nothing was typed.`,
+          `Press Enter to edit ${refName(hv.printed())}. Pictures are edited with Enter: nothing was typed.`,
         );
         return true;
       }
