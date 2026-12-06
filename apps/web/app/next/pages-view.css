@@ -357,6 +357,26 @@
 .pg-said:empty {
   display: none;
 }
+/* The Undo of a notice that stays (what was kept as text, G1-F24): on the notice's line. */
+.pg-said:not(:empty):has(+ .pg-said-undo:not([hidden])) {
+  flex-basis: auto;
+}
+.pg-said-undo {
+  order: 3;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.pg-said-undo:hover {
+  background: var(--muted);
+}
+.pg-said-undo[hidden] {
+  display: none;
+}
 /* D7: the look is poor (a class new to PaperWeave, bitmap fonts, stand-in faces): said once, above
    the sheets, in the app's own type and colours. It sits on the desk, not on the page (which is
    white in either theme, D10), so it takes the app's muted pair, which is legible in both. */

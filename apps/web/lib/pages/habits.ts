@@ -13,6 +13,15 @@
 //   tools, a mark (`\emph`), or a command as the page shows unknown commands (a raw inline atom).
 //   Text commands come before maths ones: the list is for running text (G1-F20).
 // - `knownCommand`: the command a whole word names, which a space or a brace after it completes.
+//
+// G1-F24: typed LaTeX is paired on the keys typed. From a typed `$` to its closing one, and from
+// a command's `{` to the `}` that ends its last argument, nothing is made of what is typed
+// between: it is that one formula's, or that one command's, source.
+//
+// - `dollarOpen`: the text from a typed `$` on still reads as a formula being typed.
+// - `groupsTyped`: the arguments typed after a command's name, and whether one is still open.
+// - `asTyped`: typed words as the LaTeX they are (a tie is drawn as a no-break space).
+// - `keyBefore`: the key being typed in `\cite{…`, for the list of the paper's keys.
 import { definitions, textOf } from '@paperweave/latex';
 import { LATEX_COMMANDS } from '../cm-latex';
 import type { PagesTool } from './tools';
@@ -39,6 +48,54 @@ export function formulaBefore(before: string): { at: number; tex: string } | nul
   return { at, tex };
 }
 
+/** Typed words as LaTeX: a `~` typed is drawn (and held) as a no-break space, and written `~`. */
+export const asTyped = (words: string) => words.replaceAll('\u00a0', '~');
+
+/**
+ * Whether `rest`, the text from a typed `$` to the caret, is a formula still being typed: the `$`
+ * has something that is not a space after it (or nothing yet), and no atom and no other `$`
+ * stands between. `$ ` is a dollar sign and a space, as `formulaBefore` reads it.
+ */
+export function dollarOpen(rest: string): boolean {
+  if (rest[0] !== '$') return false;
+  const tex = rest.slice(1);
+  return !/^\s/.test(tex) && !tex.includes(ATOM) && !tex.includes('$');
+}
+
+/**
+ * The brace groups typed straight after a command's name (`rest` starts at the first `{`): how
+ * many are closed, whether one is still open, and whether something else follows the last closed
+ * one. A brace after a backslash (`\{`) is a character, not a group's edge.
+ */
+export function groupsTyped(rest: string): { closed: number; open: boolean; over: boolean } {
+  let closed = 0;
+  let i = 0;
+  while (rest[i] === '{') {
+    let depth = 0;
+    for (; i < rest.length; i++) {
+      const c = rest[i];
+      if (c === '\\') i++;
+      else if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) break;
+    }
+    if (i >= rest.length) return { closed, open: true, over: false };
+    closed++;
+    i++;
+  }
+  return { closed, open: false, over: i < rest.length };
+}
+
+/**
+ * The key being typed at the end of an open argument (`inside`: the text after its `{`): the
+ * letters after the last comma. Null where it is no key (a space in it, a brace, a backslash).
+ */
+export function keyBefore(inside: string): { at: number; letters: string } | null {
+  const at = inside.lastIndexOf(',') + 1;
+  const lead = /^\s*/.exec(inside.slice(at))![0].length;
+  const letters = inside.slice(at + lead);
+  return /^[^\s{}\\$%~#&^,]*$/.test(letters) ? { at: at + lead, letters } : null;
+}
+
 /** The backslash and letters at the end of `before`: where the backslash is and the letters. */
 export function commandBefore(before: string): { at: number; letters: string } | null {
   const m = /\\([A-Za-z@]*)$/.exec(before);
@@ -59,7 +116,9 @@ export type Choice =
   /** Emphasis, bold, italic or typewriter text: a mark that starts where the letters were. */
   | { kind: 'mark'; mark: MarkName }
   /** A tilde as a character (`~` typed is a tie, a non-breaking space). */
-  | { kind: 'tilde' };
+  | { kind: 'tilde' }
+  /** A key of the paper (a bibliography entry, a label), for the argument being typed. */
+  | { kind: 'key' };
 
 /** The marks a command starts (the schema's, packages/bridge/src/schema.ts). */
 export type MarkName = 'emph' | 'textbf' | 'textit' | 'texttt';
@@ -206,6 +265,29 @@ export function paperCommands(src: string): Command[] {
     });
   }
   return out;
+}
+
+/**
+ * How many arguments a command takes, as its choice writes them (`\\frac{}{}`: two). A `{` typed
+ * after one that takes none is still a group of its own (`\\EnKF{}`), so at least one is read.
+ */
+export function argsOf(c: Command): number {
+  const tex = c.choice.kind === 'formula' || c.choice.kind === 'command' ? c.choice.tex : '';
+  return Math.max(1, tex.match(/\{\}/g)?.length ?? 0);
+}
+
+/**
+ * The keys to offer for the letters typed in `\\cite{…`: those that start with them first, then
+ * those that hold them, at most `LIST_MAX`. `keys` is each key and what it stands for.
+ */
+export function keyList(letters: string, keys: Readonly<Record<string, string>>): Command[] {
+  const q = letters.toLowerCase();
+  return Object.entries(keys)
+    .map(([name, detail]) => ({ name, detail, at: name.toLowerCase().indexOf(q) }))
+    .filter((k) => k.at >= 0)
+    .sort((x, y) => Number(x.at > 0) - Number(y.at > 0) || x.name.localeCompare(y.name))
+    .slice(0, LIST_MAX)
+    .map(({ name, detail }) => ({ name, detail, text: true, choice: { kind: 'key' } }));
 }
 
 /** How many commands the list shows at most. */

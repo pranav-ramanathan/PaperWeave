@@ -597,6 +597,11 @@ export default function FileEditor(props: {
    * (set for the length of the ask, which is made at once): the insert takes them in place.
    */
   const replacing = useRef<{ anchor: number; head: number } | null>(null);
+  /**
+   * In Pages, what to do if the window such a command opened closes with nothing inserted
+   * (G1-F24: the letters typed are given back as LaTeX, never left as `\textbackslash{}cite`).
+   */
+  const typedAsk = useRef<(() => void) | null>(null);
   /** Start inserting something where the caret is. The place is fixed now, not when it is done. */
   const inSource = () => modeNow.current === 'source' || !live.current?.visual;
   const inPages = () => pagesOn && modeNow.current === 'visual';
@@ -660,6 +665,7 @@ export default function FileEditor(props: {
           else if ((result === 'applied' || result === 'duplicate') && visual) {
             const { from, to } = visual.editor.state.selection;
             landing.current = { anchor: visual.toSource(from, -1), head: visual.toSource(to, -1) };
+            typedAsk.current = null;
             setNote(`${name} inserted.`);
           }
           return result;
@@ -799,9 +805,14 @@ export default function FileEditor(props: {
   const windowOpen = !!formula || !!picker || !!citing || !!float || !!heading || !!footnote;
   const hadWindow = useRef(false);
   useLayoutEffect(() => {
-    if (hadWindow.current && !windowOpen)
+    if (hadWindow.current && !windowOpen) {
       if (mode === 'visual') backToText();
       else live.current?.view.focus();
+      // Closed with nothing inserted: the command typed for it is given back (G1-F24).
+      const cancelled = typedAsk.current;
+      typedAsk.current = null;
+      cancelled?.();
+    }
     hadWindow.current = windowOpen;
   }, [windowOpen, mode]);
   // What the bibliography holds, so that citations can say what they cite. Read when the page
@@ -1720,8 +1731,9 @@ export default function FileEditor(props: {
         macros: () => macros.current,
         path: props.path,
         // The toolbar's shortcuts, pressed on the page.
-        tool: (what, over) => {
+        tool: (what, over, cancelled) => {
           replacing.current = over ?? null;
+          typedAsk.current = cancelled ?? null;
           try {
             asks.current[what]();
           } finally {
