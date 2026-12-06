@@ -49,7 +49,7 @@ type Seeded = { seed: number; fixme?: string };
 const CI: Seeded[] = [
   { seed: 2 },
   { seed: 104 },
-  // Red on main at 5a577e7, each for a finding of this suite with its reproduction in PR #INV.
+  // Red on main at 5a577e7, each for a finding of this suite with its reproduction in PR #481.
   {
     seed: 1,
     fixme:

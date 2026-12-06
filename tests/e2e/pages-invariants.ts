@@ -873,6 +873,8 @@ export class Session {
   coauthor: Coauthor | null = null;
   /** The stray brace the co-author typed, where it is. */
   stray: number | null = null;
+  /** The word the stray brace was typed after. */
+  strayAfter = '';
   /** The build of the last good page, before the stray brace. */
   lastBuild = '';
   n = 0;
@@ -1648,6 +1650,7 @@ export class Session {
     const skip = await this.coType(anchor, '}');
     if (skip) return skip;
     this.stray = this.model.indexOf(`${anchor}}`) + anchor.length;
+    this.strayAfter = anchor;
     await expect
       .poll(
         async () => {
@@ -1668,8 +1671,10 @@ export class Session {
 
   async fixBuild() {
     if (this.stray === null) return 'the build is not broken';
-    const at = this.model.indexOf('}', this.stray);
-    if (at !== this.stray) return 'the stray brace has moved';
+    // Where it is now: just after the word it was typed after (the text may have moved since).
+    const word = this.model.indexOf(`${this.strayAfter}}`);
+    const at = word < 0 ? -1 : word + this.strayAfter.length;
+    if (at < 0) return 'the stray brace is no longer just after its word';
     const b = await this.coCaret(at + 1);
     await b.keyboard.press('Backspace');
     this.stray = null;
