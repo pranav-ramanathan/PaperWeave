@@ -597,6 +597,11 @@ export default function FileEditor(props: {
    * (set for the length of the ask, which is made at once): the insert takes them in place.
    */
   const replacing = useRef<{ anchor: number; head: number } | null>(null);
+  /**
+   * In Pages, what to do if the window such a command opened closes with nothing inserted
+   * (G1-F24: the letters typed are given back as LaTeX, never left as `\textbackslash{}cite`).
+   */
+  const typedAsk = useRef<(() => void) | null>(null);
   /** Start inserting something where the caret is. The place is fixed now, not when it is done. */
   const inSource = () => modeNow.current === 'source' || !live.current?.visual;
   const inPages = () => pagesOn && modeNow.current === 'visual';
@@ -653,6 +658,8 @@ export default function FileEditor(props: {
       : async (...a: A) => {
           const result = await apply(...a);
           const visual = live.current?.visual;
+          // It went in: the command typed for it (G1-F24) is not given back.
+          if (result === 'applied' || result === 'duplicate') typedAsk.current = null;
           if (result === 'conflict')
             setNote(
               `The text there changed before the ${name.toLowerCase()} went in. Nothing was inserted: try again.`,
@@ -799,9 +806,14 @@ export default function FileEditor(props: {
   const windowOpen = !!formula || !!picker || !!citing || !!float || !!heading || !!footnote;
   const hadWindow = useRef(false);
   useLayoutEffect(() => {
-    if (hadWindow.current && !windowOpen)
+    if (hadWindow.current && !windowOpen) {
       if (mode === 'visual') backToText();
       else live.current?.view.focus();
+      // Closed with nothing inserted: the command typed for it is given back (G1-F24).
+      const cancelled = typedAsk.current;
+      typedAsk.current = null;
+      cancelled?.();
+    }
     hadWindow.current = windowOpen;
   }, [windowOpen, mode]);
   // What the bibliography holds, so that citations can say what they cite. Read when the page
@@ -1720,8 +1732,9 @@ export default function FileEditor(props: {
         macros: () => macros.current,
         path: props.path,
         // The toolbar's shortcuts, pressed on the page.
-        tool: (what, over) => {
+        tool: (what, over, cancelled) => {
           replacing.current = over ?? null;
+          typedAsk.current = cancelled ?? null;
           try {
             asks.current[what]();
           } finally {
