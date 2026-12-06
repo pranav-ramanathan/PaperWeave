@@ -26,6 +26,11 @@ export type MapLine = {
   x: number;
   y: number;
   width: number;
+  /**
+   * How far right of the box's left edge its first character is drawn, in points: a paragraph's
+   * indent is inside its first line's box (G1-F27). Absent in maps made before it was read.
+   */
+  lead?: number;
   /** Source offset where what is on the line ends. */
   to: number;
   /** Source offset where the next line begins (after the space the break ate); null on the last. */
@@ -99,6 +104,8 @@ type PdfLine = {
   chars: string;
   /** A text item begins on it and runs past its end: its text cannot be trusted. */
   dirty: boolean;
+  /** How far right of `x` its first text item starts (Infinity: it has none). */
+  lead: number;
 };
 
 /** Text may stick out of its line box by this much (margin kerning, an overfull line). */
@@ -147,7 +154,19 @@ function pdfLines(sync: SyncTeX, pages: LineMapPage[]) {
     let line = made.get(n);
     if (!line) {
       const { x, y, w, h, d } = boxes[n];
-      line = { page: r.page, x, y, w, h, d, order: n, recs: [], chars: '', dirty: false };
+      line = {
+        page: r.page,
+        x,
+        y,
+        w,
+        h,
+        d,
+        order: n,
+        recs: [],
+        chars: '',
+        dirty: false,
+        lead: Infinity,
+      };
       made.set(n, line);
       lines.push(line);
     }
@@ -189,13 +208,15 @@ function pdfLines(sync: SyncTeX, pages: LineMapPage[]) {
       else parts.set(best, [{ x, str: it.str, i }]);
     });
   });
-  for (const [l, list] of parts)
+  for (const [l, list] of parts) {
     l.chars = canon(
       list
         .sort((p, q) => p.x - q.x || p.i - q.i)
         .map((v) => v.str)
         .join(''),
     );
+    l.lead = list[0]!.x - l.x;
+  }
   // Which lines hold something of a source line, by file index and line.
   const bySource = new Map<string, PdfLine[]>();
   for (const l of lines)
@@ -467,6 +488,7 @@ function mapBlock(
     x: round(l.x),
     y: round(l.y),
     width: round(l.w),
+    ...(Number.isFinite(l.lead) ? { lead: round(l.lead) || 0 } : {}),
     ...(j < lines.length - 1 ? out[j] : { to, next: null, hyphen: false, how: 'end' as const }),
   }));
   // SyncTeX's own word on each line: the source lines it names there must be the ones the map

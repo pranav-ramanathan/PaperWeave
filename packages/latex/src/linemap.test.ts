@@ -14,7 +14,15 @@ const HEIGHT = 792;
 const ITEM_H = 10;
 
 type Word = { t: string; line: number; up?: number };
-type Line = { y: number; box: number; words: Word[]; page?: number; long?: boolean };
+type Line = {
+  y: number;
+  box: number;
+  words: Word[];
+  page?: number;
+  long?: boolean;
+  /** Its first word starts this far into its box (a paragraph's indent). */
+  indent?: number;
+};
 
 /** One word a line of the source writes down, in that line. */
 const w = (t: string, line: number, up?: number): Word => ({ t, line, up });
@@ -37,7 +45,7 @@ function typeset(lines: Line[]) {
     sync.push(`{${n}`, `[2,1:${at(72, 700)}:${pt(300)},${pt(650)},0`);
     for (const line of lines.filter((l) => (l.page ?? 1) === n)) {
       sync.push(`(1,${line.box}:${at(72, line.y)}:${pt(300)},${pt(8)},${pt(2)}`);
-      let x = 72;
+      let x = 72 + (line.indent ?? 0);
       for (const word of line.words) {
         const width = 5 * word.t.length;
         if (word.up) {
@@ -105,6 +113,8 @@ describe('a plain paragraph', () => {
         x: 72,
         y: 100,
         width: 300,
+        // Its first word starts at the box's left edge: no indent.
+        lead: 0,
         to: end(SRC, 'gamma'),
         next: start(SRC, 'delta'),
         hyphen: false,
@@ -116,6 +126,7 @@ describe('a plain paragraph', () => {
         x: 72,
         y: 112,
         width: 300,
+        lead: 0,
         to: end(SRC, 'zeta'),
         next: start(SRC, ' eta ') + 1,
         hyphen: false,
@@ -126,6 +137,7 @@ describe('a plain paragraph', () => {
         x: 72,
         y: 124,
         width: 300,
+        lead: 0,
         to: end(SRC, 'theta.'),
         next: null,
         hyphen: false,
@@ -279,6 +291,18 @@ test('the items of a list are blocks of their own; a label may print anything be
     ['item', 'exact', 1],
   ]);
   expect(result.blocks[0].lines[0]).toMatchObject({ to: end(SRC, 'First item'), how: 'text' });
+});
+
+test('a line says how far into its box its first character is: a paragraph’s indent (G1-F27)', () => {
+  const SRC = 'Alpha beta gamma\ndelta epsilon.\n\n';
+  const result = map(SRC, [
+    { y: 100, box: 2, indent: 15, words: [w('Alpha', 1), w('beta', 1), w('gamma', 1)] },
+    { y: 112, box: 2, words: [w('delta', 2), w('epsilon.', 2)] },
+  ]);
+  expect(result.blocks[0].lines.map((l) => [l.x, l.lead])).toEqual([
+    [72, 15],
+    [72, 0],
+  ]);
 });
 
 test('a map is a LineMap of the layout package, and survives JSON', () => {

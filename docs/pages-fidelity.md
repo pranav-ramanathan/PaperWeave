@@ -26,7 +26,7 @@ citation, a reference, a macro) that the PDF prints as its result.
 
 | Fixture                  | Policy    | Phase   | Exact blocks (of map) | Pinned | Paragraphs equal | Lines equal    | Lines on their page | Sheets / PDF pages | dy median / max (pt) | dx max (pt) | Pinned pages within 0.5 pt | Pinned blocks wrapped | Lines showing LaTeX |
 | ------------------------ | --------- | ------- | --------------------- | ------ | ---------------- | -------------- | ------------------- | ------------------ | -------------------- | ----------- | -------------------------- | --------------------- | ------------------- |
-| article-basic            | tex       | live    | 11 of 11 (found 11)   | 0      | 73% (8/11)       | 67% (12/18)    | 100% (18/18)        | 2 / 2              | – / –                | –           | none pinned                | 0                     | 1                   |
+| article-basic            | tex       | live    | 11 of 11 (found 11)   | 0      | 82% (9/11)       | 78% (14/18)    | 100% (18/18)        | 2 / 2              | – / –                | –           | none pinned                | 0                     | 1                   |
 | article-basic            | tex       | settled | 11 of 11 (found 11)   | 11     | 100% (11/11)     | 100% (18/18)   | 100% (18/18)        | 2 / 2              | 0.01 / 0.01          | 0.04        | 100% (2/2)                 | 0                     | 0                   |
 | article-basic            | first-fit | live    | 11 of 11 (found 11)   | 0      | 64% (7/11)       | 50% (9/18)     | 100% (18/18)        | 2 / 2              | – / –                | –           | none pinned                | 0                     | 1                   |
 | article-basic            | first-fit | settled | 11 of 11 (found 11)   | 11     | 100% (11/11)     | 100% (18/18)   | 100% (18/18)        | 2 / 2              | 0.01 / 0.01          | 0.04        | 100% (2/2)                 | 0                     | 0                   |
@@ -98,7 +98,7 @@ citation, a reference, a macro) that the PDF prints as its result.
 
 ## Where it falls short
 
-- article-basic, tex: 8 of 11 paragraphs typed in equal TeX's (budget 85%).
+- article-basic, tex: 9 of 11 paragraphs typed in equal TeX's (budget 85%).
 - article-basic, first-fit: 7 of 11 paragraphs typed in equal TeX's (budget 85%).
 - article-long (generated), tex: 28 of 35 paragraphs typed in equal TeX's (budget 85%).
 - article-long (generated), first-fit: 0 of 35 paragraphs typed in equal TeX's (budget 85%).
