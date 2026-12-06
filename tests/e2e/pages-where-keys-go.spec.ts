@@ -257,6 +257,14 @@ for (const leaving of ['a click', 'Escape, then a click'] as const) {
     await expect.poll(async () => (await aroundCaret(page))?.before).toBe('');
     await expect(page.locator(VIEW)).toContainText('Not saved');
     await expect(page.locator(VIEW)).toContainText('Fix it here');
+    // The callout is in the column, under the paragraph: placed where the formula stands now
+    // that it is drawn again, narrower than its box was.
+    const inside = await page.locator(`${INLINE} .pw-m-note`).evaluate((el) => {
+      const block = el.closest('.pg-b')!.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return box.left >= block.left - 1 && box.right <= block.right + 1;
+    });
+    expect(inside, 'the callout is inside the column').toBe(true);
 
     // Typed at a person's pace: every key lands at the click.
     await page.keyboard.type('Overall, we plainly see', { delay: 90 });

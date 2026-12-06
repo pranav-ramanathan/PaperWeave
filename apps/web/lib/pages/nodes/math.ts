@@ -815,7 +815,7 @@ export function createMaths(env: MathEnv): Maths {
       // this formula is taken off it.
       if (!focus) {
         this.unselect();
-        return this.size();
+        return this.resized(o);
       }
       this.take();
       env.say?.(`Editing LaTeX of ${this.display ? 'equation' : 'formula'}.`);
@@ -851,8 +851,20 @@ export function createMaths(env: MathEnv): Maths {
       if (current === this) current = null;
       this.unselect();
       this.fit();
-      this.size();
+      this.resized(o);
       this.leftAt();
+    }
+
+    /**
+     * Tell the view the size changed, and put the note where the formula is once the page is
+     * laid out again. The note is placed from where the formula stands (`placeNote`), and a
+     * formula that goes from its field to its drawing (or back) is narrower: its line is broken
+     * again and it moves. Placed only before that, the callout was left where the field had
+     * been, out of the column (pages-coedit.spec.ts on CI, G1-F25).
+     */
+    private resized(o: OpenState) {
+      this.size();
+      if (!this.dead && this.open === o && !o.note.hidden) this.placeNote(o);
     }
 
     /** Tell the view where this formula ends now: the toolbar's tools act there (`left`). */
@@ -1033,7 +1045,7 @@ export function createMaths(env: MathEnv): Maths {
         o.parked = false;
         o.stillFor = null;
         this.fit();
-        this.size();
+        this.resized(o);
       }
       this.take();
       o.mini.stay();
