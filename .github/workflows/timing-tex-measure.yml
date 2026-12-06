@@ -1,30 +1,24 @@
-# Measuring only (never merged): which key of the @timing rows is long on CI's runners, and whether
-# the CPU was running for it (a trace's thread time per task). "f23" is #469's app under the same
-# spec. Each sample is a job on a runner of its own.
+# Measuring only (never merged): the `timing` job's own command, on main and on #470's branch, each
+# sample a job on a runner of its own, the same pool at the same time.
 name: Pages timing tex (measure)
 on:
   push:
     branches: [wip/pages/timing-tex-ci]
   workflow_dispatch:
-env:
-  F23: 91e9e6f6ff35fc2751e9191c7cf40657788fdba1
 jobs:
-  measure:
+  timing:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        side: [quiet, both]
-        rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        side: [main, pages/timing-tex-input]
+        rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
       - uses: actions/checkout@v4
-      - if: matrix.side == 'f23'
-        run: |
-          git fetch --no-tags --depth=1 origin "$F23"
-          git checkout "$F23" -- apps packages
-          git checkout HEAD -- apps/web/next.config.ts
-          git status --short | head -40
+        with:
+          ref: ${{ matrix.side }}
+      - run: git log --oneline -1
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -34,21 +28,6 @@ jobs:
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
       - uses: ./.github/actions/tex-image
-      - run: cat /proc/1/schedstat; cat /proc/pressure/cpu || true; df -h /dev/shm /tmp; mount | grep -E ' / | /tmp '
-      - run: nproc; cat /proc/cpuinfo | grep "model name" | sort | uniq -c
-      - run: pnpm e2e --project=e2e tests/e2e/measure-timingtex.spec.ts --grep @measure || true
+      - run: pnpm e2e --project=timing tests/e2e/pages- tests/e2e/pages.spec.ts || true
         env:
           PAGES: 1
-          PW_SOURCEMAPS: 1
-          M_REPS: 8
-          M_SUDO: 1
-          M_QUIET: ${{ (matrix.side == 'quiet' || matrix.side == 'both') && '1' || '0' }}
-          PW_SHM: ${{ (matrix.side == 'shm' || matrix.side == 'both') && '1' || '0' }}
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: measure-${{ matrix.side }}-${{ matrix.rep }}
-          path: |
-            test-results/
-          if-no-files-found: ignore
-          retention-days: 5
