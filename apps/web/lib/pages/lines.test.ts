@@ -13,6 +13,7 @@ import {
   type Setting,
   slackOf,
   widthOf,
+  wordEnd,
 } from './lines';
 
 // A font where every character is 7 px wide and a space 3 px: widths are easy to check.
@@ -438,4 +439,42 @@ test('squeezedLine: a line whose word spaces are drawn below half a space is fou
   expect(squeezedLine(p, [line(0), line(-1.6)], measure)).toBe(1);
   // The testers' line: `word-spacing: -3.162px` on a space of 4.2 px.
   expect(squeezedLine(p, [line(-3.162 * (3 / 4.2))], measure)).toBe(0);
+});
+
+test('a word broken at a line end is read whole: the rest is the hyphen’s, its letters below are hidden (G1-F31)', () => {
+  // "and no ac-" "knowledged edit is lost.": TeX hyphenated "acknowledged".
+  const p: Para = { text: 'and no acknowledged edit is lost.', runs: [] };
+  const lines: Line[] = [
+    { from: 0, to: 9, trail: 0, hyphen: true, space: 0, natural: 0 },
+    { from: 9, to: 33, trail: 0, hyphen: false, space: 0, natural: 0 },
+  ];
+  const s: LineSetting = {
+    soft: true,
+    split: false,
+    width: 1000,
+    jumpBefore: () => null,
+    column: () => 0,
+  };
+  type Spec = { type: { attrs?: Record<string, string>; spec?: { key?: string } } };
+  const decos = lineDecorations(10, lines, s, p);
+  const hidden = decos
+    .filter((d) => (d as unknown as Spec).type.attrs?.['aria-hidden'] === 'true')
+    .map((d) => p.text.slice(d.from - 10, d.to - 10));
+  expect(hidden).toEqual(['knowledged']);
+  // The hyphen's widget, at the break, carries the rest of the word in its key (and in its
+  // `--pg-rest`, which the style sheet reads out as the hyphen's alternative text).
+  const keys = decos.map((d) => (d as unknown as Spec).type.spec?.key).filter(Boolean);
+  expect(keys.filter((k) => k!.startsWith('hy'))).toEqual(['hyknowledged']);
+  // A line that ends after a space hides nothing.
+  const plain = lineDecorations(
+    10,
+    [{ ...lines[0], to: 7, trail: 1, hyphen: false }, lines[1]],
+    s,
+    p,
+  );
+  expect(plain.some((d) => (d as unknown as Spec).type.attrs?.['aria-hidden'])).toBe(false);
+  // The word ends where the spaces (or an atom) do, punctuation in it.
+  expect(wordEnd('about durability. We', 10)).toBe(17);
+  expect(wordEnd('wages￼. Then', 2)).toBe(5);
+  expect(wordEnd('the end', 5)).toBe(7);
 });

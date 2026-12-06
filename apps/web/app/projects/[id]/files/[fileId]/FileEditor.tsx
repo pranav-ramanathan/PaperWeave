@@ -82,6 +82,7 @@ import {
   type PagesSource,
 } from '../../../../../lib/pages';
 import { type Held, type HeldEdits, heldEdits, notSavedWords } from '../../../../../lib/pages/held';
+import { findIn, piecesOf } from '../../../../../lib/pages/shown';
 import { PagesPdfButton } from '../../../../../components/pages-pdf';
 import { setTyping } from '../../../../../lib/typing';
 import { type Unsaved, unsavedFlag } from '../../../../../lib/unsaved';
@@ -1797,19 +1798,16 @@ export default function FileEditor(props: {
     };
 
     // Finding in the visual view: its text, a block at a time, so that a match can run across
-    // bold or a citation but not from one paragraph into the next. Atoms count as one character.
+    // bold or a citation but not from one paragraph into the next. An atom is read as what Pages
+    // shows for it (a citation's "[2]", a macro's print: G1-F31), else as one character.
     visualFind.current = visual && {
       search(query, matchCase) {
         if (!query) return [];
         const found: { from: number; to: number }[] = [];
-        const want = matchCase ? query : query.toLowerCase();
         visual.editor.state.doc.descendants((node, pos) => {
           if (!node.isTextblock) return true;
-          let words = node.textBetween(0, node.content.size, undefined, () => '\ufffc');
-          if (!matchCase) words = words.toLowerCase();
-          // Leaves are one position each, so an index in `words` is a position in the block.
-          for (let i = words.indexOf(want); i >= 0; i = words.indexOf(want, i + want.length))
-            found.push({ from: pos + 1 + i, to: pos + 1 + i + want.length });
+          for (const m of findIn(piecesOf(node), query, matchCase))
+            found.push({ from: pos + 1 + m.from, to: pos + 1 + m.to });
           return false;
         });
         return found;

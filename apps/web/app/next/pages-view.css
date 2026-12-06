@@ -205,9 +205,11 @@
 .pg-l {
   white-space: pre;
 }
-/* A hyphen drawn by the style sheet, so that it is in no text: not found, copied or read. */
+/* A hyphen drawn by the style sheet, so that it is in no text: not found, copied or read. Read
+   out instead: the rest of the word, whose letters on the next line are hidden from a screen
+   reader (lines.ts, G1-F31). */
 .pg-hy::before {
-  content: '-';
+  content: '-' / var(--pg-rest, '');
 }
 /* A line end whose next line is in another slice: its margin moves the flow there. */
 .pg-jump {
@@ -291,7 +293,8 @@
   background: #fdecec;
   color: #8a1c1c;
 }
-.pg-which {
+.pg-which,
+.pg-error {
   min-height: 1.5rem;
   padding: 0.125rem 0.625rem;
   border: 1px solid var(--border);
@@ -318,6 +321,7 @@
   display: none;
 }
 .pg-which[hidden],
+.pg-error[hidden],
 .pg-unlike[hidden] {
   display: none;
 }

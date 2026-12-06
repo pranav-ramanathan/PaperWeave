@@ -18,7 +18,7 @@
 //    made, no citation shown by its key, no `--` or ``` `` ``` where the PDF has – and “.
 //
 // Where 1 or 2 fail the status says where the build is ("Your text is ahead of the PDF.",
-// "Building…", "The last build failed."). Where 3 to 6 fail it says "Approximate", how many
+// "Building…", "The last build failed: " and its first error). Where 3 to 6 fail it says "Approximate", how many
 // parts, and the list says which (D7: Pages is shown with an approximate note, never a page that
 // claims more than it is). Pure: the facts come in, the words go out.
 //
@@ -34,6 +34,21 @@ export const AHEAD = 'Your text is ahead of the PDF.';
 export const FAILED = 'The last build failed.';
 export const NOT_BUILT = 'Not built yet.';
 export const READING = 'Reading layout: the text in one column, not laid out as the PDF’s pages.';
+
+/** The first error of a failed build, as the build said it (the log's file and line, if any). */
+export type BuildError = { message: string; file?: string; line?: number };
+
+/**
+ * What the status says of a failed build (G1-F31): its first error in the build's words, and
+ * where, so that the reader of Pages learns what Source's diagnostics say ("main.tex:71 Too many
+ * }'s"), not only that it failed. Without an error the build said, as before.
+ */
+export function failedWords(error: BuildError | null | undefined): string {
+  if (!error?.message) return FAILED;
+  const said = error.message.trim().replace(/\.$/, '');
+  const where = error.file ? ` (${error.file}${error.line ? `, line ${error.line}` : ''})` : '';
+  return `The last build failed: ${said}${where}.`;
+}
 
 /** "Approximate: 3 parts of this page aren't drawn as in the PDF yet." */
 export const approximately = (n: number) =>
@@ -63,6 +78,8 @@ export type PageFacts = {
   unlike: readonly Unlike[];
   /** Lines of text the reader cannot see (covered.ts), as last looked for; none: all are seen. */
   hidden?: readonly Hidden[];
+  /** Where the latest build failed: its first error (G1-F31). */
+  error?: BuildError | null;
 };
 
 export type PageState =
@@ -88,7 +105,7 @@ export function pageStatus(f: PageFacts): { state: PageState; words: string } {
     case 'building':
       return { state: 'building', words: BUILDING };
     case 'failed':
-      return { state: 'failed', words: FAILED };
+      return { state: 'failed', words: failedWords(f.error) };
     case 'ahead':
       return { state: 'ahead', words: AHEAD };
   }
@@ -196,13 +213,21 @@ export function partWords(u: Unlike): string {
 
 // ------------------------------------------------------------------ What the page says now
 
+/**
+ * What Pages says now. `pages` is what it says of the page laid out as the PDF's pages: the same
+ * as `words`, but in the reading layout, where `words` says only that the pages are not drawn,
+ * and the PDF overlay still answers whether they match (G1-F31).
+ */
+export type PageSaid = { state: PageState; words: string; pages?: string };
+
 /** The status Pages shows now, for the PDF overlay to say the same (pages-pdf.tsx). */
-let said: { state: PageState; words: string } | null = null;
+let said: PageSaid | null = null;
 const listeners = new Set<() => void>();
 
 /** Pages says this now (`null`: no Pages view is shown). */
-export function pageSays(next: { state: PageState; words: string } | null) {
-  if (next?.words === said?.words && next?.state === said?.state) return;
+export function pageSays(next: PageSaid | null) {
+  if (next?.words === said?.words && next?.state === said?.state && next?.pages === said?.pages)
+    return;
   said = next;
   for (const f of [...listeners]) f();
 }

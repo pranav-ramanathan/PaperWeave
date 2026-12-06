@@ -22,7 +22,9 @@ import { citeKind } from '../nodes/cite';
 import { commandKind, isCommandNode } from '../nodes/rawcmd';
 import { refKind } from '../nodes/ref';
 import { isFootnote } from '../regions';
+import { isCommand } from '../printed';
 import { printedFeed } from '../printedfeed';
+import { pageShows } from '../shown';
 import { textBlocks } from './settle';
 
 /**
@@ -131,6 +133,17 @@ export const cites: PagesFeature = {
       });
     };
     const offs = [onBibliography(changed), onNumbers(changed), onFootnotes(env.bridge, changed)];
+    // Find reads an atom as the page draws it (shown.ts, G1-F31): a citation, a reference, a
+    // command, by the words it shows now. A footnote's mark is not words of the sentence.
+    offs.push(
+      pageShows((type, src) => {
+        const kind = kinds.find(
+          (k) =>
+            k.type === type && (type !== 'raw_inline' || (k.noun === 'command' && isCommand(src))),
+        );
+        return kind ? kind.shown(src).text : null;
+      }),
+    );
     // A command drawn in sans is drawn in the look's sans (G1-F27: KaTeX's copy of Computer
     // Modern's beside Latin Modern), which the galley's text does not use, so nothing has loaded
     // it when a command is first measured in it: measured in the machine's own sans, `\sys` was

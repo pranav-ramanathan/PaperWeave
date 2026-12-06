@@ -18,6 +18,8 @@ const CLOCK_EVERY_MS = 30_000;
 
 /** What the header says where the page's own status says it matches the PDF (G1-F14). */
 export const PAGE_MATCHES = 'The page matches this PDF';
+/** The same, in the reading layout: the pages it answers for are not drawn there (G1-F31). */
+export const PAGES_MATCH = 'In page layout, the page matches this PDF.';
 
 const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -43,6 +45,7 @@ export function pdfSaid(
   builds: Builds | null,
   now: number,
   page: string | null = null,
+  reading = false,
 ): { built: string; status: string } {
   if (!builds) return { built: 'Checking for a PDF…', status: '' };
   const { latest, lastGood } = builds;
@@ -67,7 +70,9 @@ export function pdfSaid(
     status: ahead
       ? 'Your text is ahead of this PDF. Building…'
       : page === MATCHES
-        ? PAGE_MATCHES
+        ? reading
+          ? PAGES_MATCH
+          : PAGE_MATCHES
         : page || 'The PDF is up to date.',
   };
 }
@@ -125,13 +130,19 @@ export function PagesPdfButton({
     };
   }, [open, id]);
 
-  // What the page says of itself against the PDF: the overlay says the same (honest.ts).
+  // What the page says of itself against the PDF: the overlay says the same (honest.ts). In the
+  // reading layout, what it says of the pages, which the overlay is there to compare (G1-F31).
   const page = useSyncExternalStore(
     onPageSays,
-    () => pageSaid()?.words ?? null,
+    () => pageSaid()?.pages ?? pageSaid()?.words ?? null,
     () => null,
   );
-  const said = pdfSaid(builds, now, page);
+  const reading = useSyncExternalStore(
+    onPageSays,
+    () => pageSaid()?.state === 'reading',
+    () => false,
+  );
+  const said = pdfSaid(builds, now, page, reading);
   const shown = builds?.lastGood ?? null;
   const shownId = shown?.id ?? null;
 
@@ -164,7 +175,10 @@ export function PagesPdfButton({
         <button type="button">PDF</button>
       </DialogTrigger>
       <DialogContent
-        className="h-[calc(100dvh-2rem)] grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden sm:max-w-[56rem]"
+        // The pages get the rest of the dialog, but never less than 20rem or 70% of the window:
+        // where the header takes more than that leaves (a window 200 px high, 400% zoom), the
+        // dialog scrolls, and the pages are still there to read (G1-F31: they were 2 px high).
+        className="h-[calc(100dvh-2rem)] grid-rows-[auto_auto_minmax(min(20rem,70dvh),1fr)] sm:max-w-[56rem]"
         // Focus starts on Close, also where the pages are shown at once (they are the first thing
         // to Tab to, and a reader who opens it to look should not land in them).
         ref={content}
