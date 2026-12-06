@@ -29,14 +29,14 @@ const urlOf = (database: string) => {
 };
 
 /**
- * A migrated database for `testDb` to copy, made once for a whole test run (vitest.config.ts runs
- * this before any test file). Returns what drops it again.
+ * A migrated database for `testDb` to copy, made once for a whole test run (testing-setup.ts,
+ * before any test file starts). Returns what drops it again.
  *
- * Every test file used to migrate its own database: 46 transactions of DDL, which is 0.5 to 0.9
- * seconds of the database's time on a quiet machine, in a `beforeAll` that has ten. When the
- * database was short of processor (four test files at once, beside TeX builds and the grammar
- * checker) that took ten times as long, and the hook timed out. A copy of a migrated database is
- * a tenth of the work.
+ * Every test file used to migrate its own database in its `beforeAll`: 46 transactions of DDL,
+ * half a second to a second of the database's work when it has the machine to itself, in a hook
+ * that has ten. On a runner where the database was held up for a while (short of processor, or
+ * waiting for the disk) that took more than the ten, and the file failed before its first test.
+ * A copy is a fifth of the work, and one statement.
  */
 export async function testTemplate() {
   const name = `test_template_${randomBytes(6).toString('hex')}`;
@@ -72,6 +72,9 @@ export async function testDb() {
   // A copy of the run's template. Without one (a run that did not make it), migrated here.
   const template = process.env[TEMPLATE];
   await admin.query(`create database ${name}${template ? ` template ${template}` : ''}`);
+  // A commit here does not wait for the disk: nothing in a test database outlives its test file,
+  // and signing five people in was some forty such waits.
+  await admin.query(`alter database ${name} set synchronous_commit to off`);
   const url = urlOf(name);
   // Made the way the services make theirs, so that it too survives a connection being lost.
   const pool = connect(url);
