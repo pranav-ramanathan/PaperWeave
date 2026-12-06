@@ -955,7 +955,11 @@ export function createHard(env: HardEnv): Hards {
         return;
       }
       this.close(how);
-      env.say?.(`${printed} saved. Its picture is redrawn after the next build.`);
+      // Where the keyboard is now, when that is a picture (the next stop after this one).
+      const on = how === 'blur' ? null : selectedView(this.view);
+      env.say?.(
+        `${printed} saved. Its picture is redrawn after the next build.${on ? ` The keyboard is on ${refName(on.printed())}: Enter edits it.` : ''}`,
+      );
     }
 
     /** The new LaTeX as a command; null when it was made, else what is wrong, in words. */
@@ -1168,7 +1172,11 @@ export function createHard(env: HardEnv): Hards {
       }
       if ([...event.key].length === 1) {
         event.preventDefault();
-        env.say?.(`Press Enter to edit ${refName(hv.printed())}.`);
+        // Said with what became of the key (G1-F25: "Press Enter to edit Lemma 2." alone read
+        // as a hint, and the keys typed after Escape from a proof were taken to have vanished).
+        env.say?.(
+          `Press Enter to edit ${refName(hv.printed())}. Pictures are edited with Enter: nothing was typed.`,
+        );
         return true;
       }
       return false;
