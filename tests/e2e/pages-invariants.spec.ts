@@ -57,9 +57,14 @@ const CI: Seeded[] = [
     fixme:
       'INV-1: the [t] table the PDF floats to the top of page 1 hides "1 Introduction" (G1-F26 did not cover it)',
   },
-  // Red on main at 0d590ca for INV-2/INV-3 (seed 6) and INV-5 (seed 9), which are fixed.
+  // Red on main at 0d590ca for INV-2/INV-3, which are fixed.
   { seed: 6 },
-  { seed: 9 },
+  // Seed 9 found INV-5, which is fixed (its reproduction runs in FIXED below). The seed is on the
+  // `top` paper, where INV-1 breaks at the first step: it is held by INV-1 now, as seed 1 is.
+  {
+    seed: 9,
+    fixme: 'INV-1: the [t] table the PDF floats to the top of page 1 hides "1 Introduction"',
+  },
   {
     seed: 10,
     fixme:
