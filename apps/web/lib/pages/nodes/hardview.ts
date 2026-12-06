@@ -26,7 +26,7 @@
 //   While the field holds an edit, or one was refused, it is held (held.ts): "1 edit not saved".
 // - New LaTeX stands alone if it does without the comments it ends in (regions.ts).
 // - No picture is drawn over a line of text: where the text before one runs into it, it is set
-//   lower (`guard`), and the status says it is not where the PDF has it.
+//   lower (`guard`), and the status says by how much.
 //
 // How it sits in the layout: the layout asks `height` (the picture's, as tall as the PDF has it;
 // the source's rows when it has none; the picture and the field when open) and `begin` once for the
@@ -1360,7 +1360,13 @@ export function createHard(env: HardEnv): Hards {
       if (state === 'source') return `${article(what)} is not drawn in Pages yet`;
       if (state !== 'fresh') return `${article(what)} is drawn from an older build`;
       // Set lower than the build put it, so as not to cover a line of text (G1-F16).
-      if (clearOf(node) > 0) return `${article(what)} is not where the PDF has it`;
+      // By how much, and why, said of it by the name the PDF prints (G1-F22).
+      const clear = clearOf(node);
+      if (clear > 0) {
+        const name = [...live].find((v) => v.node === node)?.printed();
+        const pt = Math.max(1, Math.round(clear / PX));
+        return `${name ? refName(name) : article(what)} is drawn ${pt} pt lower than in the PDF, clear of the text before it`;
+      }
       return null;
     },
     // With no hard block on the page there is no picture to wait for.

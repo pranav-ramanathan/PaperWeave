@@ -698,13 +698,13 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     );
     expect(await covered(page)).toEqual([]);
     // Where the text before the table runs on past the room the layout gave it, the table is set
-    // lower, and the status says it is not where the PDF has it.
+    // lower, and the status says by how much (G1-F22: by its printed name, never vaguely).
     const lower = await page
       .locator(`${GALLEY} .pg-hard-wrap[data-crop="table"] figure`)
       .evaluate((f) => parseFloat(getComputedStyle(f).marginTop) || 0);
     if (lower > 0)
       expect(await parts(page)).toContainEqual(
-        expect.stringMatching(/a table is not where the PDF has it/),
+        expect.stringMatching(/Table 1 is drawn \d+ pt lower than in the PDF/),
       );
 
     // The references: an edit with Escape gives the keyboard back to the text, not to the page.
