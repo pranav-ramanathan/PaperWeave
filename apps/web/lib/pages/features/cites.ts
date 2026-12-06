@@ -11,6 +11,7 @@
 //
 // G1-F8: and a footnote's mark (nodes/footmark.ts), from what the hard feature reads of the PDF at
 // the footnote's text.
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { bibliography, onBibliography } from '../../bibliography';
 import { numbers, onNumbers } from '../../numbers';
 import type { PagesFeature } from '../feature';
@@ -66,6 +67,8 @@ export const cites: PagesFeature = {
       kinds,
     );
 
+    /** The width each atom had when the blocks that hold it were last asked to be broken again. */
+    const drawnAt = new WeakMap<PMNode, number>();
     /** What an atom shows has changed: draw them again, and break the blocks that hold them. */
     let scheduled = false;
     const changed = () => {
@@ -86,6 +89,14 @@ export const cites: PagesFeature = {
             !isFootnote(node)
           )
             return;
+          // Only where what it shows is another width: a build of the same paper a few words on
+          // says again what the last one said of nearly every atom, and breaking every paragraph
+          // that holds one again (and sizing every box again, in hundreds of steps each a walk of
+          // the paper) was most of the work between keys on a long paper (G1-F23).
+          const size = atoms.widths[node.type.name] ?? atoms.sharedWidths[node.type.name];
+          const width = size?.(node);
+          if (width !== undefined && drawnAt.get(node) === width) return;
+          if (width !== undefined) drawnAt.set(node, width);
           env.forget(doc.resolve(pos).parent);
           any = true;
         });
