@@ -494,6 +494,19 @@ for (let rep = 1; rep <= (Number(process.env.M_REPS) || 1); rep++)
     const rate = Number(process.env.M_THROTTLE) || 1;
     const prof = process.env.M_PROFILE === '1';
     const { page, email } = await person(browser, `pages-typing-keys-${rep}`);
+    const checks = { started: 0, pending: 0, lastStart: 0 };
+    page.on('request', (r) => {
+      if (!/\/grammar\?file=/.test(r.url())) return;
+      checks.started++;
+      checks.pending++;
+      checks.lastStart = Date.now();
+    });
+    const over = (r: { url(): string }) => {
+      if (/\/grammar\?file=/.test(r.url())) checks.pending--;
+    };
+    page.on('requestfinished', over);
+    page.on('requestfailed', over);
+    let lastEdit = Date.now();
     await withoutLineMaps(page);
     await page.goto('/sign-in');
     await signIn(page, email);
@@ -524,12 +537,19 @@ for (let rep = 1; rep <= (Number(process.env.M_REPS) || 1); rep++)
       await para.scrollIntoViewIfNeeded();
       await para.locator('[data-line]').first().click();
       await inItsLook(page);
+      if (process.env.M_QUIET === '1') {
+        const t = Date.now();
+        await expect
+          .poll(() => checks.lastStart > lastEdit && checks.pending === 0, { timeout: 60_000, intervals: [100] })
+          .toBe(true);
+        console.log(`QUIET ${JSON.stringify({ rep, policy, waitedMs: Date.now() - t, checks: checks.started })}`);
+      }
       await page.evaluate(() => ((window as unknown as { __k: unknown[] }).__k.length = 0));
       if (rate > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate });
       const schedFile = `${OUT}/${rep}-${policy}.sched.json`;
       const sampler = spawn(process.execPath, [process.env.M_SCHED ?? 'tests/e2e/measure-sched.mjs', schedFile], { stdio: 'inherit' });
       await browser.startTracing(page, {
-        categories: ['toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'disabled-by-default-v8.gc'],
+        categories: ['toplevel', 'mojom', 'ipc', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'disabled-by-default-v8.gc'],
       });
       if (prof) {
         await cdp.send('Profiler.enable');
@@ -538,6 +558,8 @@ for (let rep = 1; rep <= (Number(process.env.M_REPS) || 1); rep++)
         await page.waitForTimeout(1500);
       }
       const r = await typeTimed(page, Number(process.env.M_KEYS) || 200);
+      lastEdit = Date.now();
+      console.log(`CHECKS ${JSON.stringify({ rep, policy, started: checks.started, pending: checks.pending })}`);
       let profile: unknown = null;
       if (prof) ({ profile } = await cdp.send('Profiler.stop'));
       const buf = await browser.stopTracing();
@@ -584,6 +606,9 @@ for (let rep = 1; rep <= (Number(process.env.M_REPS) || 1); rep++)
             waitingForCpuMs: c0 && c1 ? Math.round((c1[2] - c0[2]) / 1e5) / 10 : null,
             // The machine, in ticks of 10 ms summed over its CPUs: busy, idle, steal.
             machine: { busy: m1[0] + m1[1] + m1[2] + m1[5] + m1[6] - (m0[0] + m0[1] + m0[2] + m0[5] + m0[6]), idle: m1[3] - m0[3], iowait: m1[4] - m0[4], steal: m1[7] - m0[7] },
+            majorFaults: c0 && c1 ? c1[4] - c0[4] : null,
+            minorFaults: c0 && c1 ? c1[3] - c0[3] : null,
+            dirtyKb: (h0 as unknown as unknown[])[2],
             samplerMaxGapMs: Math.round(gap / 100) / 10,
             hogsOverMs: Math.round((h1[0] - h0[0]) / 1000),
             hogs: used,

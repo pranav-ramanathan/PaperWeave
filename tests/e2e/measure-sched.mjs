@@ -25,7 +25,9 @@ const tick = () => {
   for (const p of pids) {
     try {
       const [cpu, wait] = readFileSync(`/proc/${p}/task/${p}/schedstat`, 'utf8').split(' ');
-      row.push([p, Number(cpu), Number(wait)]);
+      const st = readFileSync(`/proc/${p}/task/${p}/stat`, 'utf8');
+      const f = st.slice(st.lastIndexOf(')') + 2).split(' ');
+      row.push([p, Number(cpu), Number(wait), Number(f[7]), Number(f[9])]);
     } catch {}
   }
   // cpu  user nice system idle iowait irq softirq steal
@@ -44,7 +46,8 @@ const tick = () => {
         m[d] = [s.slice(s.indexOf('(') + 1, close), Number(f[11]) + Number(f[12])];
       } catch {}
     }
-    hogs.push([t, m]);
+    const mem = readFileSync('/proc/meminfo', 'utf8');
+    hogs.push([t, m, [Number(/Dirty:\s+(\d+)/.exec(mem)?.[1]), Number(/Writeback:\s+(\d+)/.exec(mem)?.[1])]]);
   }
 };
 const timer = setInterval(tick, 2);
