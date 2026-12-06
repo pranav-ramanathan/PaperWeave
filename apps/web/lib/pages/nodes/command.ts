@@ -168,10 +168,7 @@ const CSS = `
 .pw-c-probe em,.pw-c-probe i{font-style:italic}
 .pw-c-probe strong{font-weight:700}
 .pw-c-probe code{font-family:var(--pw-font-mono),monospace}
-/* Unhinted, at the size asked (G1-F27): a hinted face (KaTeX's sans) is otherwise set at a whole
-   pixel size with each advance rounded where the browser hints glyphs, as CI's does. Ward in
-   sans was 34 px for its 33.2, and squeezed to scaleX(0.952) to the PDF's width. */
-.pw-c{position:relative;white-space:nowrap;word-spacing:0!important;letter-spacing:0;text-indent:0;text-rendering:geometricPrecision}
+.pw-c{position:relative;white-space:nowrap;word-spacing:0!important;letter-spacing:0;text-indent:0}
 .pw-c-key,.pw-c-unknown{color:${MUTED}}
 .pg-galley .pw-c.pw-c-mono{font-family:var(--pw-font-mono),monospace;font-style:normal}
 .pw-c.pw-c-sup{font-size:.7em;position:relative;top:-.45em}
@@ -179,7 +176,11 @@ const CSS = `
 .pw-c-fit{display:inline-block;transform-origin:0 50%}
 /* The face the build set a command in (G1-F27): TeX's sans is Computer Modern's (KaTeX's copy of
    it), or the look's (--pg-sans: Helvetica beside Times). */
-.pw-c.pw-c-sf{font-family:var(--pg-sans,"KaTeX_SansSerif"),sans-serif}
+/* Unhinted, at the size asked: KaTeX's faces are hinted, and where the browser hints glyphs (as
+   CI's does) a hinted face is set at a whole pixel size with each advance rounded: Ward was 34 px
+   for its 33.2 and squeezed to scaleX(0.952). The served TeX faces are not hinted, and are drawn
+   as the rest of the text is. */
+.pw-c.pw-c-sf{font-family:var(--pg-sans,"KaTeX_SansSerif"),sans-serif;text-rendering:geometricPrecision}
 .pw-c.pw-c-tt{font-family:var(--pw-font-mono),monospace}
 .pw-c.pw-c-sc{font-variant-caps:small-caps}
 /* TeX's small capitals (cmcsc) are capitals cut for a smaller size: wider than the browser's,
