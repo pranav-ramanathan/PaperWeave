@@ -177,15 +177,13 @@ async function linesRead(page: Page, starts: string): Promise<string[]> {
   }
 }
 
-test('(a) End on a line that ends inside a word goes to the word’s end; the word is read whole', async ({
-  browser,
-}) => {
-  test.setTimeout(360_000);
-  const { page } = await open(browser, 'pages-words-end', WORDS);
+/** Paper WORDS open in Pages, and the word TeX broke at a line's end in the long paragraph. */
+async function broken(browser: Parameters<typeof person>[0], who: string) {
+  const { page } = await open(browser, who, WORDS);
   const para = page.locator(`${GALLEY} p`).filter({ hasText: 'Interdisciplinary' });
   // TeX broke a word of the paragraph at a line's end: the line before the hyphen.
   await expect(para.locator('.pg-hy')).toHaveCount(1);
-  // The word TeX broke: the last word of the line that ends in the hyphen, made whole from the text.
+  // The word: the last word of the line that ends in the hyphen, made whole from the text.
   const lineText = await para.evaluate((p) => {
     const hy = p.querySelector('.pg-hy')!;
     let el = hy.previousElementSibling;
@@ -195,23 +193,33 @@ test('(a) End on a line that ends inside a word goes to the word’s end; the wo
   const head = lineText.trim().split(/\s+/).at(-1)!;
   const word = LONG.split(/\s+/).find((w) => w.startsWith(head) && w !== head)!;
   expect(word, `the word broken after "${head}"`).toBeTruthy();
-  const first = lineText.trim().split(/\s+/)[0]!;
+  return { page, word, first: lineText.trim().split(/\s+/)[0]! };
+}
 
-  // A screen reader reads each line in whole words: the broken one whole, at the line's end, and
-  // its tail is not said again at the start of the next.
-  const read = await linesRead(page, 'Interdisciplinary');
-  expect(read.join(' ')).toBe(LONG);
-  for (const line of read)
-    for (const w of line.split(/\s+/))
-      expect(LONG.split(/\s+/), `"${w}" in "${line}"`).toContain(w);
-  expect(read.filter((l) => l.endsWith(` ${word}`))).toHaveLength(1);
-
+test('(a) End on a line that ends inside a word goes to the word’s end, and typing goes after it', async ({
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const { page, word, first } = await broken(browser, 'pages-words-end');
   // End from the line's first word, then a sentence typed: it goes after the whole word.
   await clickAfter(page, GALLEY, first);
   await page.keyboard.press('End');
   await page.keyboard.type(' Zanzibar.', { delay: 30 });
   await typingSaved(page);
   expect(await fileText(page)).toBe(WORDS.replace(`${word} `, `${word} Zanzibar. `));
+});
+
+test('(a) a screen reader reads each line in whole words', async ({ browser }) => {
+  test.setTimeout(360_000);
+  const { page, word } = await broken(browser, 'pages-words-read');
+  // The broken word is said whole, at its line's end, and its tail is not said again at the start
+  // of the next: every line is words of the paragraph.
+  const read = await linesRead(page, 'Interdisciplinary');
+  expect(read.join(' ')).toBe(LONG);
+  for (const line of read)
+    for (const w of line.split(/\s+/))
+      expect(LONG.split(/\s+/), `"${w}" in "${line}"`).toContain(w);
+  expect(read.filter((l) => l.endsWith(` ${word}`))).toHaveLength(1);
 });
 
 test('(b) the PDF overlay answers “does it match?” in the reading layout, and shows the PDF at 400%', async ({
@@ -235,9 +243,9 @@ test('(b) the PDF overlay answers “does it match?” in the reading layout, an
     );
     await page.getByRole('button', { name: 'PDF', exact: true }).click();
     await expect(dialog).toBeVisible();
-    await expect(status, `${width}×${height}`).toHaveText(
-      'In page layout, the page matches this PDF.',
-    );
+    await expect
+      .soft(status, `${width}×${height}`)
+      .toHaveText('In page layout, the page matches this PDF.');
     // The pages are there to read: a page is drawn in the box, and the box is most of the window
     // high (the dialog scrolls to show the rest of it).
     const pane = dialog.getByRole('region', { name: 'Pages of the PDF' });
