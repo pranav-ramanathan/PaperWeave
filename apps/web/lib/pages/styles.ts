@@ -59,9 +59,40 @@ export function fontKey(name: string): string {
   return name.replace(/^[A-Z]{6}\+/, '').replace(/[\s_]/g, '');
 }
 
+/**
+ * The EC fonts (Computer Modern in T1, `\usepackage[T1]{fontenc}`: `ecrm1095`) and their Type 1
+ * form in CM-Super (`SFRM1095`, the name a PDF of such a paper has): Computer Modern's shapes, by
+ * their two letters, as the Computer Modern name of the same shape and what that name does not
+ * say (bold, slanted). Drawn in the same served Latin Modern faces as Computer Modern (G1-F18):
+ * the EC fonts' widths are Computer Modern's (over the letters of a line, ecrm1000 is 0.02%
+ * narrower than cmr10; ecrm1095, an 11 pt paper's, 0.6% narrower than cmr10 at 10.95 pt, as cmr12
+ * is 2% narrower than the 10 pt face at 12 pt), and Latin Modern has the accented letters as
+ * glyphs of their own. Before, a T1 paper was drawn in the app's serif, and said so.
+ */
+const EC_SHAPES: Record<string, [cm: string, bold?: boolean, italic?: boolean]> = {
+  RM: ['CMR10'],
+  BX: ['CMBX10'],
+  TI: ['CMTI10'],
+  SL: ['CMSL10'],
+  CC: ['CMCSC10'],
+  XC: ['CMCSC10', true],
+  BI: ['CMBX10', false, true],
+  BL: ['CMBX10', false, true],
+  TT: ['CMTT10'],
+  IT: ['CMTT10', false, true],
+  ST: ['CMTT10', false, true],
+  SS: ['CMSS10'],
+  SX: ['CMSSBX10'],
+  SI: ['CMSSI10'],
+  SO: ['CMSSI10'],
+};
+const EC = /^(?:SF|EC)([A-Z]{2})\d{4}$/i;
+
 /** The face for a PDF font name, as the look gives it ("CMBX12", "NimbusRomNo9L-Medi"). */
 export function faceOf(name: string, bold = false, italic = false): Face {
   const key = fontKey(name);
+  const ec = EC_SHAPES[EC.exec(key)?.[1]?.toUpperCase() ?? ''];
+  if (ec) return faceOf(ec[0], bold || !!ec[1], italic || !!ec[2]);
   const [base = '', rest = ''] = key.split('-', 2);
   const code = base.replace(/\d+$/, '');
   const cm = /^CM/i.test(base) && CM.test(base);

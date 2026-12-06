@@ -1,0 +1,116 @@
+% Pages faces fixture (G1-F18): overleaf-power's paper from the second G1 persona run, less its
+% threat model. Without T1: set in Computer Modern (OT1).
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{xspace}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\newcommand{\sys}{\textsf{Ward}\xspace}
+\newcommand{\adv}{\mathcal{A}}
+\newcommand{\negl}[1]{\mathsf{negl}(#1)}
+\newcommand{\Exp}[2]{\mathsf{Exp}^{\mathrm{#1}}_{#2}}
+\newcommand{\todo}[1]{\textbf{[TODO: #1]}}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+
+\title{Ward: Metadata-Private Messaging with Bounded Leakage}
+\author{T. Wieczorek}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present \sys, a messaging system that hides who talks to whom even against a
+global passive adversary $\adv$. \sys bounds leakage to $\epsilon = 0.1$ per round
+and costs 1.8$\times$ the bandwidth of a plain mixnet~\cite{chaum1981,vandenhooff2015}.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Metadata reveals more than content~\cite{chaum1981}. Mixnets hide the link between
+sender and receiver, but they leak through timing and volume. % reviewer 2 wants a number here
+We show in Section~\ref{sec:design} how \sys removes the volume channel, and in
+Section~\ref{sec:eval} that the cost is modest.\footnote{Our artefact is public.}
+
+Our contributions are:
+\begin{enumerate}
+  \item a cover-traffic schedule with provable bound (Theorem~\ref{thm:bound});
+  \item an implementation that sustains $10^6$ users on 12 servers;
+  \item a leakage audit against the attack of~\cite{danezis2004}.
+\end{enumerate}
+
+\section{Design}
+\label{sec:design}
+
+Each client $u_i$ sends exactly $k$ messages per round. Real messages replace cover
+messages, so the observed volume is constant. Let $r_t$ denote the number of real
+messages in round $t$; the server sees
+\begin{align}
+  V_t &= \sum_{i=1}^{n} k = nk, \label{eq:volume}\\
+  \hat{u} &= \argmax_{u} \Pr[u \mid V_1, \dots, V_t]. \label{eq:guess}
+\end{align}
+Equation~\eqref{eq:volume} is independent of $r_t$, so the volume channel is closed.
+
+\begin{theorem}
+\label{thm:bound}
+Under the schedule of Section~\ref{sec:design}, \sys is $\epsilon$-unlinkable with
+$\epsilon \le k^{-1/2}$.
+\end{theorem}
+
+\begin{proof}
+By a hybrid argument over the $t$ rounds; each hybrid changes one cover message and
+costs at most $\negl{\lambda}$. \todo{write out the hybrids}
+\end{proof}
+
+\begin{lemma}
+\label{lem:mono}
+The bound of Theorem~\ref{thm:bound} is monotone in $k$.
+\end{lemma}
+
+\section{Evaluation}
+\label{sec:eval}
+
+Table~\ref{tab:cost} compares \sys with two baselines. We ran each configuration
+five times and report the median; the variance was below 3\%.
+
+\begin{table}[t]
+  \centering
+  \begin{tabular}{lrr}
+    \toprule
+    System & Latency (s) & Bandwidth (KB/msg) \\
+    \midrule
+    Mixnet~\cite{chaum1981} & 4.1 & 1.0 \\
+    Vuvuzela~\cite{vandenhooff2015} & 37.0 & 2.6 \\
+    \sys & 6.3 & 1.8 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Cost per message for $10^6$ users.}
+  \label{tab:cost}
+\end{table}
+
+The leakage attack of Danezis~\cite{danezis2004} recovers 94\% of pairs against the
+plain mixnet after 50 rounds and 51\% against \sys, which is chance level for our
+pairing task. This matches the bound of Theorem~\ref{thm:bound} with $k = 16$.
+
+\section{Related work}
+\label{sec:related}
+
+Cover traffic is old~\cite{chaum1981}. Vuvuzela~\cite{vandenhooff2015} adds differential
+privacy noise; Loopix uses Poisson mixing. Our schedule is closer to constant-rate
+padding, but with a tighter analysis.
+
+\section{Conclusion}
+\label{sec:conc}
+
+\sys closes the volume channel at a cost of 1.8$\times$ bandwidth.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}

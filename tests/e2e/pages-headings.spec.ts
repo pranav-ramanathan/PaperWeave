@@ -239,3 +239,88 @@ test('article-basic: headings are drawn with their numbers, before and after a b
     .poll(async () => Buffer.compare(await exported(page), original), { timeout: 30_000 })
     .toBe(0);
 });
+
+test('a page drawn again in the paper\u2019s look does not take an older build\u2019s numbers for the text\u2019s', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-headings-redraw');
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  // The paper's own look is held back: the page is drawn in the class's until the test lets it
+  // through, and is then drawn again, a new view. And, from when the test says, this page hears
+  // nothing more of the builds: what it knows of them is what it knew before the text changed
+  // (as it is between two of its polls, five seconds apart when nothing is under way).
+  let showLook = () => {};
+  const look = new Promise<void>((r) => (showLook = r));
+  await page.route('**/projects/*/builds/*/look', async (route) => {
+    await look;
+    await route.fallback();
+  });
+  let deaf = false;
+  let hear = () => {};
+  const heard = new Promise<void>((r) => (hear = r));
+  await page.route(/\/projects\/[0-9a-f-]{36}\/builds$/, async (route) => {
+    if (deaf && route.request().method() === 'GET') await heard;
+    await route.fallback().catch(() => {});
+  });
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  const files = ['main.tex', 'refs.bib'].map((path) => ({
+    path,
+    bytes: readFileSync(join(FIXTURE, path)),
+  }));
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Redraw ${run}.zip`);
+  writeFileSync(zip, await writeZip(files));
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 60_000 });
+
+  // The build's numbers, on the page as the class's look draws it.
+  await lastGood(page);
+  await expect
+    .poll(async () => (await headings(page)).map((h) => h.from), { timeout: 60_000 })
+    .toEqual(['build', 'build', 'count', 'build']);
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'pending');
+  deaf = true;
+
+  // A section is added from another tab. The page counts again: the build was of other text.
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await showSource(other);
+  await other
+    .locator('.editor .cm-content .cm-line')
+    .filter({ hasText: '\\section{Results}' })
+    .click();
+  await other.keyboard.press('Home');
+  await other.keyboard.insertText('\\section{Inserted}\n\n');
+  const counted = ['1 Introduction', '2 Method', '2.1 Setup', '3 Inserted', '4 Results'];
+  const drawn = async () => (await headings(page)).map((h) => `${h.number} ${h.title}`);
+  await expect.poll(drawn, { timeout: 15_000 }).toEqual(counted);
+  expect((await headings(page)).map((h) => h.from)).not.toContain('build');
+
+  // The look arrives, and the page is drawn again: a new view, which has the numbers of the build
+  // the page knows (the one before the section), not yet known to be behind. They are still of
+  // the text they arrived to: "Results" is 4, counted, never the build's 3 beside "3 Inserted".
+  await page.locator(GALLEY).evaluate((el) => el.setAttribute('data-was', ''));
+  showLook();
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 60_000 });
+  await expect(page.locator(`${GALLEY}[data-was]`), 'the page was drawn again').toHaveCount(0);
+  await expect(page.locator(GALLEY)).toHaveCount(1);
+  expect(await drawn()).toEqual(counted);
+  expect((await headings(page)).map((h) => h.from)).not.toContain('build');
+
+  // Hearing of the builds again, the page takes the next build's numbers, which are the PDF's.
+  hear();
+  await expect
+    .poll(async () => (await headings(page)).map((h) => `${h.number} ${h.title} ${h.from}`), {
+      timeout: 120_000,
+    })
+    .toEqual([
+      '1 Introduction build',
+      '2 Method build',
+      '2.1 Setup count',
+      '3 Inserted count',
+      '4 Results build',
+    ]);
+});

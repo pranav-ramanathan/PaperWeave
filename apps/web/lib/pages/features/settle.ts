@@ -294,10 +294,13 @@ function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
       const where = placeWords(inPdf[b]!, pageOf(b), off);
       if (where) tell(b, `${noun(b)} ${where}`);
     }
+    // Not on TeX's lines: they are too wide for the face drawn (G1-F18), or were not read.
     if (p.text && !p.pinned && !p.changed)
       tell(
         b,
-        `${noun(b)} may break its lines differently: its line ends could not be read from the PDF`,
+        p.wide
+          ? `${noun(b)} is on the page’s own lines: the PDF’s are wider in the face drawn here`
+          : `${noun(b)} may break its lines differently: its line ends could not be read from the PDF`,
       );
     // A box a feature sets for itself (the abstract's heading) is that feature's drawing; a
     // picture the build placed says for itself where it is not as the build drew it (G1-F16).
