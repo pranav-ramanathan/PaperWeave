@@ -1,0 +1,103 @@
+// Pages' trust invariants after every step of a seeded random session (G1-INV). Gate G1 was held
+// three times on new cases of the same three failures, each found by a persona tester in a state
+// nobody had tested: text saved in the wrong place, text hidden under a picture, and "Matches the
+// PDF" said over a page that differs. This runs the testers' search in CI: sessions of 30 to 80
+// steps drawn from what they did, with the saved file, the pictures, the status and the caret
+// checked after every step (the driver and the invariants: tests/e2e/pages-invariants.ts).
+//
+// Two modes:
+// - CI: the fixed seeds below, small enough for the `pages` job.
+// - Long, on a machine of your own: INVARIANTS=500 runs 500 sessions from INVARIANTS_SEED
+//   (default 1). INVARIANTS_REPLAY='[…]' replays one printed session as it is.
+//
+// A failing session is shrunk to a short reproduction (INVARIANTS_SHRINK fresh papers at most:
+// 4 in CI, 30 otherwise), and the seed and the steps are printed. Runs only where the web server
+// was started with PAGES=1 (README.md, "Test slots").
+import { test } from '@playwright/test';
+import {
+  generate,
+  type Paper,
+  paperOf,
+  printed,
+  runSteps,
+  shrink,
+  type Step,
+} from './pages-invariants';
+
+test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
+
+/** A seed of CI mode, its length, and the issue it is held by while that is open (fixme). */
+type Seeded = { seed: number; length: number; fixme?: string };
+
+const CI: Seeded[] = [
+  { seed: 1, length: 40 },
+  { seed: 2, length: 40 },
+];
+
+const long = Number(process.env.INVARIANTS) || 0;
+const from = Number(process.env.INVARIANTS_SEED) || 1;
+const replay = process.env.INVARIANTS_REPLAY;
+const tries = Number(process.env.INVARIANTS_SHRINK) || (long || replay ? 30 : 4);
+
+/** Run a session; on a broken invariant, shrink it and fail with the reproduction. */
+async function session(
+  browser: Parameters<typeof runSteps>[0],
+  seed: number,
+  paper: Paper,
+  steps: Step[],
+) {
+  const name = `pages-inv-${seed}`;
+  const out = await runSteps(browser, name, paper, steps);
+  const log = out.log
+    .map(
+      (d, i) =>
+        `  ${String(i + 1).padStart(2)}. ${d.said}${d.skipped ? ` (skipped: ${d.skipped})` : ''}`,
+    )
+    .join('\n');
+  console.log(
+    `seed ${seed}: ${out.ok ? 'every invariant held' : `${out.invariant} broken at step ${out.at + 1}`}\n${log}`,
+  );
+  if (out.ok) return;
+  const small = await shrink(
+    browser,
+    name,
+    paper,
+    steps.slice(0, out.at + 1),
+    out.invariant,
+    tries,
+    (l) => console.log(`seed ${seed}: ${l}`),
+  );
+  throw new Error(
+    [
+      `${out.message}`,
+      '',
+      `Shrunk to ${small.steps.length} of ${out.at + 1} steps:`,
+      printed(seed, paper, small.steps),
+      ...(small.message && small.message !== out.message ? ['', `There: ${small.message}`] : []),
+    ].join('\n'),
+  );
+}
+
+if (replay)
+  test('replay', async ({ browser }) => {
+    test.setTimeout(60 * 60_000);
+    await session(
+      browser,
+      0,
+      (process.env.INVARIANTS_PAPER ?? 'inline') as Paper,
+      JSON.parse(replay) as Step[],
+    );
+  });
+else if (long)
+  for (let seed = from; seed < from + long; seed++)
+    test(`seed ${seed}`, async ({ browser }) => {
+      test.setTimeout(60 * 60_000);
+      await session(browser, seed, paperOf(seed), generate(seed, 30 + (seed % 51)));
+    });
+else
+  for (const { seed, length, fixme } of CI)
+    test(`seed ${seed}: ${length} steps, every invariant after every step`, async ({ browser }) => {
+      test.fixme(!!fixme, fixme);
+      test.setTimeout(20 * 60_000);
+      await session(browser, seed, paperOf(seed), generate(seed, length));
+    });
