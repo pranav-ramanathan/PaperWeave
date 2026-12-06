@@ -23,7 +23,12 @@
 // - Enter opens the LaTeX with the caret at its start, brought fully into view, its long lines
 //   wrapped; the arrows stay in it; Escape closes it and gives the keyboard to the next stop after
 //   the block, even where the edit made the block again as something else; an edit saved says so.
-//   While the field holds an edit, or one was refused, it is held (held.ts): "1 edit not saved".
+//   While the field holds an edit, it is held (held.ts) as one that applies on leaving ("Editing
+//   Table 1; changes apply when you leave the box", G1-F29); one refused is "1 edit not saved".
+// - It is "changed by someone else" only when the block's source is no longer the source it was
+//   opened with, while it is open and not being left: the box's own edit going in is not one
+//   (G1-F29). A bare `%` that hides the rest of its line is flagged as it is typed (percent.ts),
+//   and Ctrl+. writes `\%` there.
 // - New LaTeX stands alone if it does without the comments it ends in (regions.ts).
 // - No picture is drawn over a line of text: where the text before one runs into it, it is set
 //   lower (`guard`), and the status says by how much.

@@ -10,7 +10,8 @@
 // - **Fix it here**: the field opens again with their version, to put right what is invalid.
 //
 // While an edit is held the editor's status line says so ("1 edit not saved: conflict") and never
-// "All edits saved". A held edit is shown on the page by its open field while there is one; when
+// "All edits saved". An edit still being typed in a picture's open box is held too, as `editing`:
+// it applies when the box is left, and the status says that instead (G1-F29). A held edit is shown on the page by its open field while there is one; when
 // the field goes (Pages is closed, or the formula itself is redrawn or deleted), it is kept here,
 // with the place it was for, and the status line still says it is not saved. The chip on the page
 // reopens it (`reopen`), and Pages opens it again by itself when it is drawn again (`stranded`).
