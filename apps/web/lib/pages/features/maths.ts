@@ -34,6 +34,7 @@ export const maths: PagesFeature = {
         env.forget(env.view().state.doc.resolve(pos).parent);
         env.relayout('rebreak');
       },
+      left: env.toolsAfter,
     });
     // The macros the formulas are drawn with are the paper's as they were when the page was made
     // (FileEditor's `macros`). One the file's text defines differently now is drawn the old way,
