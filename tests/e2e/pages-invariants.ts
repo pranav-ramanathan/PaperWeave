@@ -1050,7 +1050,10 @@ export class Session {
         return this.insert(s.what, s.via, s.cancel);
       case 'undo': {
         if (!this.touched) return 'nothing has changed yet';
-        await this.guard();
+        {
+          const held = await this.held();
+          if (held) return held;
+        }
         await page.keyboard.press('Control+z');
         await this.saved({
           region: around2(this.model, this.touched),
@@ -1062,7 +1065,10 @@ export class Session {
       }
       case 'undoRedo': {
         if (!this.touched) return 'nothing has changed yet';
-        await this.guard();
+        {
+          const held = await this.held();
+          if (held) return held;
+        }
         const was = this.model;
         await page.keyboard.press('Control+z');
         await this.saved({
@@ -1098,11 +1104,14 @@ export class Session {
     }
   }
 
-  /** No formula box or window has the keyboard: else a key step is not this step's to take. */
-  private async guard() {
+  /**
+   * Why Ctrl+Z is not the text's to take, if it is not: a box has the keyboard (a picture's LaTeX,
+   * opened by Enter on the picture a Delete before it selected; a formula's), and the keys are
+   * the box's. As the steps that type say (`type`, `key`, `burst`, `insert`): skipped, in words.
+   */
+  private async held() {
     const seen = await caretSeen(this.page);
-    if (seen.box)
-      throw new Broken('step', `the box "${seen.box}" has the keyboard where the text should`);
+    return seen.box ? `the box "${seen.box}" has the keyboard` : undefined;
   }
 
   /** The caret from what is drawn, or `fallback`. */
