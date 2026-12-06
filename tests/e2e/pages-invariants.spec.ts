@@ -49,12 +49,10 @@ type Seeded = { seed: number; fixme?: string };
 const CI: Seeded[] = [
   { seed: 2 },
   { seed: 104 },
+  // Red at 5a577e7 for INV-1 (the [t] table the PDF floats to the top of page 1 hid
+  // "1 Introduction"); fixed in packages/layout/src/settled.ts (`between`).
+  { seed: 1 },
   // Red on main at 5a577e7, each for a finding of this suite with its reproduction in PR #481.
-  {
-    seed: 1,
-    fixme:
-      'INV-1: the [t] table the PDF floats to the top of page 1 hides "1 Introduction" (G1-F26 did not cover it)',
-  },
   {
     seed: 6,
     fixme:
