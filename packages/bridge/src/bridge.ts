@@ -640,9 +640,39 @@ export class Bridge {
     return end >= toSrc(this.model, state.doc, state.selection.to, -1) ? end : null;
   }
 
-  /** Whether a float (a figure, a table) is put after the caret's paragraph (see floatCommand). */
+  /**
+   * Where what needs lines of its own goes when the place `i` of the source is in a heading
+   * (`\\section{Method}`): after the heading, and after a `\\label` that follows it on the same
+   * or the next line, which is the heading's. Null if `i` is not in a heading. Put at the caret
+   * it was inside the braces of `\\section{...}`, and a table there stops the build (G1-INV).
+   */
+  private afterHeading(i: number): number | null {
+    const { blocks, src } = this.model.parsed;
+    const b = blocks.findLast((x) => x.start <= i);
+    if (b?.body.kind !== 'heading' || i > b.start + b.body.text.length) return null;
+    const end = b.start + b.body.text.length;
+    const label = /^[ \t]*\n?[ \t]*\\label\{[^{}]*\}/.exec(src.slice(end));
+    return end + (label ? label[0].length : 0);
+  }
+
+  /**
+   * Where a block (a figure, a table) asked for at the caret goes instead of the caret's own
+   * place: after the caret's paragraph, or after the heading the caret is in. Null where it goes
+   * at the caret.
+   */
+  private blockEnd(state: EditorState): number | null {
+    return (
+      this.paragraphEnd(state) ??
+      this.afterHeading(toSrc(this.model, state.doc, state.selection.to, -1))
+    );
+  }
+
+  /**
+   * Whether a float (a figure, a table) is put after the caret's paragraph or heading (see
+   * floatCommand).
+   */
   floatsAfter(state: EditorState): boolean {
-    return this.paragraphEnd(state) !== null;
+    return this.blockEnd(state) !== null;
   }
 
   /**
@@ -695,11 +725,12 @@ export class Bridge {
   /**
    * Build the command that inserts a float (a figure or a table) for the caret at `state`. In an
    * ordinary paragraph it goes after the paragraph's last character, in blank lines on both sides
-   * (as a heading is), so that it does not split the sentence from what follows it. Anywhere
-   * else it is put where the caret is, as insertCommand does.
+   * (as a heading is), so that it does not split the sentence from what follows it. In a heading
+   * it goes after the heading (`afterHeading`), never inside its braces. Anywhere else it is put
+   * where the caret is, as insertCommand does.
    */
   floatCommand(state: EditorState, latex: string): Command | null {
-    const end = this.paragraphEnd(state);
+    const end = this.blockEnd(state);
     if (end === null) return this.insertCommand(state, latex);
     const c = this.insertCommand(state, '', end);
     return c && { ...c, replacement: this.paddedFloat(c, latex) };
@@ -869,6 +900,19 @@ export class Bridge {
     const at = span.from;
     const body = latex.trim();
     if (!formulaText(body) || HALF.test(body)) return 'spills';
+    // A display asked for with the caret in a heading: on lines of its own after the heading, as
+    // a float is, never inside `\\section{...}` (G1-INV). The command names that place instead.
+    const below = /^(\\\[|\$\$|\\begin\{)/.test(body) ? this.afterHeading(at) : null;
+    if (below !== null) {
+      const moved: Command = {
+        ...c,
+        key: crypto.randomUUID(),
+        from: Y.createRelativePositionFromTypeIndex(this.ytext, below, -1),
+        to: Y.createRelativePositionFromTypeIndex(this.ytext, below),
+        expected: '',
+      };
+      return { ...moved, replacement: this.paddedFloat(moved, body) };
+    }
     // A stand-in of the same shape, to find out where the formula would sit.
     // (A display of more than one line goes in as `align`, G1-F25: its stand-in is an `align`.)
     const env = /^\\begin\{(equation|align)\}/.exec(body)?.[1];

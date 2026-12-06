@@ -3515,6 +3515,72 @@ test('a float after a paragraph is refused if the text around its place was dele
   expect(r2.src).toBe('One.\n\nThree.\n');
 });
 
+// G1-INV (INV-6): with the caret in a heading, what needs lines of its own goes after the
+// heading, and after the `\\label` that is the heading's. It went in at the caret, inside the braces
+// of `\\section{...}`, and the build stopped ("Incomplete \\iffalse").
+describe('a float asked for with the caret in a heading', () => {
+  const inHeading = (src: string, off: number) => {
+    const r = replica(src);
+    const h = textblocks(r).find((t) => !t.para)!;
+    r.select(h.start + off);
+    expect(r.bridge.floatsAfter(r.state)).toBe(true);
+    const c = r.bridge.floatCommand(r.state, `\n${FLOAT}\n`)!;
+    expect(r.bridge.applyCommand(c)).toBe('applied');
+    r.check();
+    expect(r.src).not.toMatch(/\n{3}/);
+    return r.src;
+  };
+
+  test('goes after the heading and its label, at every place of the heading', () => {
+    const src = 'One.\n\n\\section{Method}\n\\label{sec:method}\n\nEach answer.\n';
+    for (const off of [0, 3, 'Method'.length])
+      expect(inHeading(src, off), `offset ${off}`).toBe(
+        `One.\n\n\\section{Method}\n\\label{sec:method}\n\n${FLOAT}\n\nEach answer.\n`,
+      );
+  });
+
+  test('goes after a heading with no label, a label on its line, and a heading the file ends in', () => {
+    expect(inHeading('One.\n\n\\section{Method}\n\nEach answer.\n', 2)).toBe(
+      `One.\n\n\\section{Method}\n\n${FLOAT}\n\nEach answer.\n`,
+    );
+    expect(inHeading('\\subsection{Method}\\label{m}\nEach answer.\n', 2)).toBe(
+      `\\subsection{Method}\\label{m}\n\n${FLOAT}\n\nEach answer.\n`,
+    );
+    expect(inHeading('One.\n\n\\section{Method}', 6)).toBe(
+      `One.\n\n\\section{Method}\n\n${FLOAT}\n\n`,
+    );
+  });
+
+  test("a label after a blank line is not the heading's: the float goes before it", () => {
+    expect(inHeading('\\section{Method}\n\n\\label{later}\nText.\n', 2)).toBe(
+      `\\section{Method}\n\n${FLOAT}\n\n\\label{later}\nText.\n`,
+    );
+  });
+
+  test('a display equation goes after the heading too; a formula in the line stays in it', () => {
+    const src = 'One.\n\n\\section{Method}\n\\label{sec:method}\n\nEach answer.\n';
+    const display = '\\begin{equation}\n  a = b\n\\end{equation}';
+    for (const latex of [`\n${display}\n`, '\n\\[\n  a = b\n\\]\n']) {
+      const r = replica(src);
+      r.select(textblocks(r).find((t) => !t.para)!.start + 3);
+      const f = r.bridge.formulaCommand(r.bridge.insertCommand(r.state, '')!, latex);
+      expect(typeof f).toBe('object');
+      if (typeof f === 'string') continue;
+      expect(r.bridge.applyCommand(f)).toBe('applied');
+      r.check();
+      expect(r.src).toBe(
+        `One.\n\n\\section{Method}\n\\label{sec:method}\n\n${latex.trim()}\n\nEach answer.\n`,
+      );
+    }
+    const r = replica(src);
+    r.select(textblocks(r).find((t) => !t.para)!.start + 3);
+    const f = r.bridge.formulaCommand(r.bridge.insertCommand(r.state, '')!, '$a_1$');
+    if (typeof f === 'string') throw new Error(f);
+    expect(r.bridge.applyCommand(f)).toBe('applied');
+    expect(r.src).toContain('\\section{Met$a_1$hod}');
+  });
+});
+
 describe('TeX accents in the visual view', () => {
   const insertAt = (src: string, off: number, text: string) => {
     const r = replica(src);

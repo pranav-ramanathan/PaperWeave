@@ -1181,12 +1181,16 @@ export function createVisual(opts: {
       const before = moves;
       // Guarded as typed text is, against the text as the earlier commands left it.
       let sent = latex;
+      // A display asked for in a heading goes after the heading (bridge `formulaCommand`): the
+      // command that says where, when it is not the caret's.
+      let below: Command | null = null;
       const result = await inOrder(async () => {
         const key = crypto.randomUUID();
         if (formula) {
           const f = bridge.formulaCommand({ ...c, key }, latex);
           if (typeof f === 'string') return f;
           sent = f.replacement;
+          if (f.to !== c.to) below = f;
           return opts.run(f);
         }
         if (footnote) {
@@ -1208,18 +1212,22 @@ export function createVisual(opts: {
       // The caret goes just after what was inserted, so that typing carries on from there
       // rather than over a selection that now reaches across it. The place was named by the
       // character after it, which is now the character after the insertion.
-      const at = Y.createAbsolutePositionFromRelativePosition(c.to, opts.ytext.doc!)?.index;
+      const apart = padded || below !== null;
+      const at = Y.createAbsolutePositionFromRelativePosition(
+        (below ?? c).to,
+        opts.ytext.doc!,
+      )?.index;
       // Text that begins with a space (what is left of a paragraph that a heading split) starts
       // after it, not before: the space is between two blocks, and a caret there is read as the
       // end of the block before.
       let after = at;
-      if (skipSpace && after != null) {
+      if ((skipSpace || below) && after != null) {
         const text = opts.ytext.toString();
         while (after < text.length && /\s/.test(text[after])) after++;
       }
       // `after` is past what was inserted, guard after it included; the caret goes before that.
       // A float goes after the whole paragraph: the caret is where the next one starts.
-      if (after != null && !padded) after -= caretIn ? sent.length - lead - caretIn(latex) : trail;
+      if (after != null && !apart) after -= caretIn ? sent.length - lead - caretIn(latex) : trail;
       if (moves !== before)
         resume = null; // the person has gone elsewhere meanwhile
       else if (result !== 'conflict' && result !== 'spills' && after != null) {
