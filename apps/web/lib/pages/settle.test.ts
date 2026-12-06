@@ -17,6 +17,7 @@ import {
   QUIET_MS,
   type Pin,
   pinnedLines,
+  provedOf,
   type SettleDeps,
   settler,
   tooWide,
@@ -579,6 +580,30 @@ describe('the settler', () => {
       expect(r.pins.has('Alpha'), order.join(', ')).toBe(true);
       r.s.stop();
     }
+  });
+});
+
+describe('what a build proves (G1-INV)', () => {
+  test('every block the map proves, with the text block it was carried to', async () => {
+    const r = rig();
+    r.answer('b1', 200, MAP);
+    heardBuilds(heard(build('b1')));
+    await r.run(300);
+    expect(r.s.proved()).toEqual([
+      { node: 'Alpha', lines: 3, page: 1, from: MAP.blocks[0].from },
+      { node: 'Next', lines: 1, page: 1, from: MAP.blocks[1].from },
+    ]);
+    r.s.stop();
+  });
+
+  test('a block the map proves that the text no longer has is carried to none', () => {
+    const now = here(SRC.replace('Next para', 'Next long para'));
+    expect(provedOf(MAP, carry(MAP.blocks, now, 'main.tex'), 'main.tex')).toEqual([
+      { node: 'Alpha', lines: 3, page: 1, from: MAP.blocks[0].from },
+      { node: null, lines: 1, page: 1, from: MAP.blocks[1].from },
+    ]);
+    // Another file's blocks are not this view's to show.
+    expect(provedOf(MAP, [], 'other.tex')).toEqual([]);
   });
 });
 

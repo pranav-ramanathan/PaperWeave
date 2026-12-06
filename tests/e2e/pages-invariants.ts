@@ -1258,7 +1258,20 @@ export class Session {
       if (key === 'Enter') {
         // (In a heading, Enter opens a paragraph above it at its start, and elsewhere in it may do
         // nothing: not modelled to the byte.)
-        if (c !== null && !now.selectedNode && now.tag === 'p') {
+        if (
+          c !== null &&
+          !now.selectedNode &&
+          now.tag === 'p' &&
+          (!now.before.trim() || !now.after.trim())
+        ) {
+          // At a paragraph's start or end, Enter opens a paragraph before or after it, which is
+          // not in the paper until something is typed in it: the file is as it was.
+          await this.saved(
+            { exact: [m] },
+            'Enter at the start or end of a paragraph opens a paragraph and leaves the file as it is',
+          );
+          this.caret = null;
+        } else if (c !== null && !now.selectedNode && now.tag === 'p') {
           await this.saved(
             { exact: [m.slice(0, c) + '\n\n' + m.slice(c)] },
             'Enter splits the paragraph at the caret',
@@ -1840,6 +1853,15 @@ export class Session {
     const side = await pageSide(this.page);
     const m = measure(this.pdfs.get(build)!, side);
     problems.push(...differences(m));
+    if (m.found < m.exact) {
+      // Which: the paragraphs of the PDF that no drawn block was matched to, by their first line.
+      const pdf = this.pdfs.get(build)!;
+      const match = matchBlocks(pdf.blocks, side.blocks);
+      const lost = pdf.blocks.filter((_, b) => match[b]! < 0).map((b) => b.lines[0]!);
+      problems.push(
+        `not found: ${lost.map((l) => `“${l.text.slice(0, 50)}” (page ${l.page})`).join(', ')}`,
+      );
+    }
     if ((m.dyMax ?? 0) > TOLERANCE_PT || (m.dxMax ?? 0) > TOLERANCE_PT)
       problems.push(`the furthest: ${worstLine(this.pdfs.get(build)!, side)}`);
     const under = covered(await drawn(this.page));

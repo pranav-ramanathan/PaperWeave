@@ -16,6 +16,14 @@
 // 5. No placeholder is shown (a hard block standing as its LaTeX).
 // 6. Nothing is drawn older than the build: no macro the text has redefined since the page was
 //    made, no citation shown by its key, no `--` or ``` `` ``` where the PDF has – and “.
+// 7. Every paragraph the build proves is on the page as the build made it (G1-INV, `provenWords`):
+//    3 to 6 each name one way a block can differ; this is the claim itself, held against the line
+//    map as the fidelity measure holds the screen against the PDF (scripts/pages/fidelity.ts). Each
+//    block the map proves is found on the page as text (or is in a picture of the PDF's own), is
+//    set on as many rows as TeX made lines of it, none wider than its room as drawn (the browser
+//    wraps such a line onto a row more), and every row is on the PDF's page, within `TOLERANCE_PT`
+//    of where the build put its baseline. From the layout's numbers: nothing is read from the
+//    screen, and nothing is worked out while the text is ahead of the PDF (as while typing).
 //
 // Where 1 or 2 fail the status says where the build is ("Your text is ahead of the PDF.",
 // "Building…", "The last build failed."). Where 3 to 6 fail it says "Approximate", how many
@@ -187,6 +195,68 @@ export function placeWords(pdf: number | null, here: number, off: number | null)
   const pt = Math.max(1, Math.round(Math.abs(off)));
   return `is drawn ${pt} pt ${off > 0 ? 'lower' : 'higher'} on the page than in the PDF`;
 }
+
+/** Within this, a row is where the PDF has its line (DESIGN 5; scripts/pages/fidelity.ts). */
+export const TOLERANCE_PT = 0.5;
+
+/**
+ * A paragraph or list item the build proves (an `exact` block of its line map), as the page sets
+ * it: what `provenWords` holds against the build.
+ */
+export type Proven = {
+  /** The lines TeX made of it. */
+  lines: number;
+  /**
+   * The rows the page sets it on, and whether they end where TeX's lines do (a build's pin);
+   * null: it is not on the page as a text block the build's lines could be carried to.
+   */
+  set: { rows: number; pinned: boolean } | null;
+  /** A row of it is wider than its room as drawn: the browser wraps it onto a row more. */
+  over: boolean;
+  /** A formula of it is open in its field, which is drawn in the formula's place. */
+  open: boolean;
+  /**
+   * Its rows against where the build put them: how many are on another page than the PDF's, and
+   * of the others, the one furthest from the PDF's baseline (points below it; 0: none is off).
+   */
+  elsewhere: number;
+  off: number;
+};
+
+/**
+ * What differs between a paragraph the build proves and the page's setting of it, in words (the
+ * status names the paragraph before them), or null where nothing does: the page then has it line
+ * for line where the PDF has it. One reason, the first of: not on the page; not on TeX's line
+ * ends; on more or fewer rows than TeX's lines; a line that wraps onto a row more (said of the
+ * open formula, where that is why); a row on another page; a row off its baseline by more than
+ * `TOLERANCE_PT`.
+ */
+export function provenWords(p: Proven): string | null {
+  const count = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
+  if (!p.set) return `is in the PDF on ${count(p.lines)} and is not set as text here`;
+  if (!p.set.pinned) return 'may break its lines differently: it is not set on the PDF’s line ends';
+  if (p.set.rows !== p.lines) return `is set on ${count(p.set.rows)}, the PDF has ${p.lines}`;
+  if (p.over)
+    return p.open
+      ? OPEN_OVER
+      : 'has a line too wide for the column as drawn: it runs onto a line the PDF does not have';
+  if (p.elsewhere) return `has ${count(p.elsewhere)} on another page than in the PDF`;
+  if (Math.abs(p.off) > TOLERANCE_PT)
+    return `has a line drawn ${Math.abs(p.off).toFixed(1)} pt ${p.off > 0 ? 'lower' : 'higher'} on the page than in the PDF`;
+  return null;
+}
+
+/**
+ * What the status says of a paragraph with a formula open in its field (G1-INV). The field shows
+ * the formula's LaTeX and is wider than the formula; the line it is on is TeX's still, so its
+ * word spaces are squeezed (G1-F27 counts such a line; here it is named by its cause), and where
+ * that is not room enough the browser wraps it onto a row TeX did not make. Said only while the
+ * line is drawn so: a field that fits its line changes no line, and nothing is said of it.
+ */
+export const OPEN_SQUEEZED =
+  'has a formula open for editing: its line is drawn tighter than in the PDF while the box is open';
+export const OPEN_OVER =
+  'has a formula open for editing: its line is too wide for the column while the box is open, and runs onto a line the PDF does not have';
 
 /** A part of the page as the list says it: "Page 2: a theorem is not drawn in Pages yet." */
 export function partWords(u: Unlike): string {

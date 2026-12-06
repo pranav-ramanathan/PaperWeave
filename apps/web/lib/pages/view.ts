@@ -142,6 +142,12 @@ type Part = {
   pinned: boolean;
   /** It has a pin, but TeX's lines are too wide for the face drawn (settle.ts `tooWide`). */
   wide?: boolean;
+  /**
+   * It is on its pin's lines, and one of them is wider than its room as drawn even with its
+   * spaces shrunk by all they may be (a formula of it is open in its field): the browser wraps
+   * that line onto a row TeX did not make.
+   */
+  over?: boolean;
   /** Its lines are an estimate (far.ts): it is far from the screen and not broken yet. */
   rough?: boolean;
 };
@@ -279,6 +285,7 @@ type Cached = {
   pin?: Pin;
   pinned: boolean;
   wide?: boolean;
+  over?: boolean;
   rough?: boolean;
 };
 
@@ -469,6 +476,7 @@ function partOf(
       width,
       pinned: had.pinned,
       wide: had.wide,
+      over: had.over,
     };
   const caret = typing !== null && typing.node === node;
   // Far from the screen and not broken for this setting: the lines it had stand for now, or an
@@ -502,6 +510,7 @@ function partOf(
   // On TeX's lines, where a build pinned the block (settle.ts); marked if that moved a line end.
   let pinned = false;
   let wide = false;
+  let wraps = false;
   // Only the face is judged, on the text as the build saw it (G1-F18): a block typed in since
   // keeps its pin until it is built again (settle.ts), and where an atom is drawn otherwise than
   // the PDF printed it (its key, its LaTeX), its line runs on past the column for now. While an
@@ -527,6 +536,7 @@ function partOf(
       if (ctx.wide.has(node)) [lines, wide] = [null, true];
     }
     pinned = !!lines;
+    wraps = pinned && over;
     if (lines && had && !had.rough && !sameEnds(had.lines, lines)) ctx.moved.add(node);
   }
   if (!lines) {
@@ -554,8 +564,8 @@ function partOf(
     lines = broken.lines;
     if (caret) ctx.frozen = broken.frozen ? node : null;
   } else if (caret && ctx.frozen) ctx.frozen = node;
-  ctx.texts.set(node, { key, para, lines, pin, pinned, wide });
-  return { node, pos, para, lines, width, pinned, wide };
+  ctx.texts.set(node, { key, para, lines, pin, pinned, wide, over: wraps });
+  return { node, pos, para, lines, width, pinned, wide, over: wraps };
 }
 
 /** Whether a feature says a block is drawn otherwise than the PDF has it (an atom by its key). */
@@ -1396,6 +1406,13 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           squeezed: laid.parts.some(
             (part) => squeezedLine(part.para, part.lines, ctx.measure) >= 0,
           ),
+          parts: laid.parts.map((part) => ({
+            node: part.node,
+            rows: part.lines.length,
+            pinned: part.pinned,
+            over: !!part.over,
+          })),
+          open: () => laid.parts.some((part) => !!ctx.opened?.(part.pos)),
           unindented:
             laid.flush &&
             laid.node.type.name === 'paragraph' &&

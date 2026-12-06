@@ -13,7 +13,7 @@
 // A failing session is shrunk to a short reproduction (INVARIANTS_SHRINK fresh papers at most:
 // 4 in CI, 30 otherwise), and the seed and the steps are printed. Runs only where the web server
 // was started with PAGES=1 (README.md, "Test slots").
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { type ChildProcess, spawn } from 'node:child_process';
 import {
   generate,
@@ -22,8 +22,10 @@ import {
   paperOf,
   printed,
   runSteps,
+  Session,
   shrink,
   type Step,
+  VIEW,
 } from './pages-invariants';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -65,10 +67,43 @@ const CI: Seeded[] = [
     fixme:
       'INV-5: after Escape from a picture, the caret is drawn at the end of the next paragraph but an insert goes in at its start',
   },
+  // Red on main at 25f7fb6 for INV-7, which is fixed (the measure did not find a short paragraph
+  // with a formula in it that the page drew on the PDF's own line: scripts/pages/fidelity.ts).
+  { seed: 10 },
+];
+
+/**
+ * The reproductions of findings that are fixed, each as it was shrunk (PR #481), run in CI mode
+ * with the seeds. `only`: another invariant breaks first in the session, so it looks for the one.
+ */
+type Fixed = { name: string; paper: Paper; only?: Invariant; steps: Step[] };
+const FIXED: Fixed[] = [
   {
-    seed: 10,
-    fixme:
-      'INV-7: "Matches the PDF" while a paragraph the PDF has is not found on the page (after Enter, Enter)',
+    // Failed on main at 25f7fb6: "Matches the PDF", but 1 of the PDF's 10 proven paragraphs are
+    // not found on the page.
+    name: 'INV-7: a short paragraph with a formula, drawn on the PDF’s line, is found there',
+    paper: 'inline',
+    only: 'matches',
+    steps: [
+      { k: 'click', anchor: 'Osprey' },
+      { k: 'picture', env: 'figure', then: 'Enter-Escape' },
+      { k: 'type', chunk: 'integral', delay: 50 },
+      { k: 'key', key: 'Enter', n: 1 },
+      { k: 'key', key: 'Enter', n: 1 },
+      { k: 'click', anchor: 'Heron' },
+    ],
+  },
+  {
+    // Failed on main at 5a577e7 ("Matches the PDF" with the paragraph on one more line than
+    // TeX made); since G1-F27 (#476) counts a squeezed line, the status has said "Approximate".
+    name: 'INV-8: a formula open in its box with a draft that is not valid LaTeX is not "Matches"',
+    paper: 'inline',
+    steps: [
+      { k: 'click', anchor: 'Osprey' },
+      { k: 'formula', anchor: 'Wren' },
+      { k: 'formulaEdit', how: 'break' },
+      { k: 'rest' },
+    ],
   },
 ];
 
@@ -78,7 +113,7 @@ const replay = process.env.INVARIANTS_REPLAY;
 /** INVARIANTS_GO_ON=1: after a broken invariant, go on with the file as saved, to find more. */
 const goOn = process.env.INVARIANTS_GO_ON === '1';
 /** INVARIANTS_ONLY=matches (say): look for that invariant alone, and shrink to it. */
-const only = process.env.INVARIANTS_ONLY as Invariant | undefined;
+const sought = process.env.INVARIANTS_ONLY as Invariant | undefined;
 const tries =
   process.env.INVARIANTS_SHRINK !== undefined
     ? Number(process.env.INVARIANTS_SHRINK)
@@ -92,6 +127,7 @@ async function session(
   seed: number,
   paper: Paper,
   steps: Step[],
+  only = sought,
 ) {
   const name = `pages-inv-${seed}`;
   const out = await runSteps(browser, name, paper, steps, goOn, only);
@@ -146,7 +182,7 @@ if (replay) {
       test.setTimeout(60 * 60_000);
       await session(browser, seed, paperOf(seed), generate(seed, lengthOf(seed)));
     });
-else
+else {
   for (const { seed, fixme } of CI)
     test(`seed ${seed}: ${lengthOf(seed)} steps, every invariant after every step`, async ({
       browser,
@@ -155,3 +191,74 @@ else
       test.setTimeout(20 * 60_000);
       await session(browser, seed, paperOf(seed), generate(seed, lengthOf(seed)));
     });
+
+  FIXED.forEach(({ name, paper, only, steps }, i) =>
+    test(`fixed: ${name}`, async ({ browser }) => {
+      test.setTimeout(10 * 60_000);
+      await session(browser, 2000 + i, paper, steps, only);
+    }),
+  );
+
+  // INV-8 as the status says it: while a formula's box is open and the line it is on is drawn
+  // otherwise than TeX made it (the field is wider than the formula), the page is "Approximate"
+  // and the list names the paragraph by the open box; once the box is left the page matches
+  // again, and the fidelity measure agrees each time.
+  test('fixed: INV-8: an open formula box that changes its line is "Approximate", named by the box, and "Matches" again once it is left', async ({
+    browser,
+  }) => {
+    test.setTimeout(10 * 60_000);
+    const s = await Session.open(browser, 'pages-inv-open', 'inline');
+    try {
+      const page = s.page;
+      const status = page.locator(`${VIEW} .pg-status`);
+      /** What "Show which" lists, read without taking the keyboard from the box. */
+      const listed = () =>
+        page.evaluate(() => {
+          const which = document.querySelector<HTMLButtonElement>('.pg-which');
+          if (!which || which.hidden) return [];
+          const open = which.getAttribute('aria-expanded') === 'true';
+          if (!open) which.click();
+          const out = [...document.querySelectorAll('.pg-unlike li')].map(
+            (li) => li.textContent ?? '',
+          );
+          if (!open) which.click();
+          return out;
+        });
+      await s.step({ k: 'rest' });
+      await expect(status).toHaveText('Matches the PDF');
+      await s.step({ k: 'click', anchor: 'Osprey' });
+      await s.step({ k: 'formula', anchor: 'Wren' });
+      const field = page.getByRole('textbox', { name: 'LaTeX of formula' });
+      await expect(field).toBeFocused();
+      await expect(status).toHaveText(
+        'Approximate: 1 part of this page isn’t drawn as in the PDF yet.',
+      );
+      await expect
+        .poll(listed)
+        .toEqual([
+          expect.stringMatching(
+            /^Page 1: the paragraph “Each answer was written…” has a formula open for editing: its line is (drawn tighter than in the PDF while the box is open|too wide for the column while the box is open, and runs onto a line the PDF does not have)\.$/,
+          ),
+        ]);
+      // The same with a draft that is not valid LaTeX in the box.
+      await s.step({ k: 'formulaEdit', how: 'break' });
+      await expect(field).toBeFocused();
+      await expect(status).toHaveText(
+        'Approximate: 1 part of this page isn’t drawn as in the PDF yet.',
+      );
+      expect(await listed()).toEqual([expect.stringContaining('has a formula open for editing')]);
+      // Put right and left: the paragraph is on TeX's lines again, and the page says so.
+      await page.keyboard.press('End');
+      await page.keyboard.type('}', { delay: 80 });
+      await expect(field).toHaveValue('\\sqrt{n}');
+      await page.keyboard.press('Escape');
+      await expect(field).toBeHidden();
+      await expect(status).toHaveText('Matches the PDF');
+      expect(await s.honest('the formula box is left'), 'the measure agrees').toBe(
+        'Matches the PDF',
+      );
+    } finally {
+      await s.close();
+    }
+  });
+}

@@ -134,12 +134,24 @@ function likeness(a: string, b: string) {
   return both / Math.max(ga.size, gb.size);
 }
 
-/** For each PDF block, the drawn block that is it (in order), or -1 where none is alike enough. */
+/**
+ * For each PDF block, the drawn block that is it (in order), or -1 where none is alike enough.
+ *
+ * Alike enough is, first, more than half of their 4-grams shared. That is cheap, and right for a
+ * paragraph of some length; but one character that differs spoils four 4-grams, so a short block
+ * with a formula in it shares half of them or fewer with itself as drawn (the PDF's text of
+ * "with a = ∫ g₁ ok" has no ∫: 4 of 8 shared), and was said not to be on the page while it was
+ * drawn on the PDF's own line (G1-INV, INV-7). So a block still without a match is given the
+ * drawn block that stands where it should (after the match of the PDF block before it, before
+ * that of the one after) and is the same text but for a few characters: aligned character by
+ * character (`align`), no more than `UNALIGNED` are left over on either side, and more than half
+ * are aligned. Its lines are then compared as any block's are (`compareBlock`).
+ */
 export function matchBlocks(pdf: PdfBlock[], drawn: DrawnBlock[]): number[] {
   const texts = drawn.map((b) => canon(b.lines.map((l) => l.text).join('')));
+  const wanted = pdf.map((b) => canon(b.lines.map((l) => l.text).join('')));
   const used = new Set<number>();
-  return pdf.map((block) => {
-    const t = canon(block.lines.map((l) => l.text).join(''));
+  const match = wanted.map((t) => {
     let best = -1;
     let score = 0.5;
     texts.forEach((d, i) => {
@@ -150,6 +162,27 @@ export function matchBlocks(pdf: PdfBlock[], drawn: DrawnBlock[]): number[] {
     if (best >= 0) used.add(best);
     return best;
   });
+  match.forEach((m, b) => {
+    if (m >= 0) return;
+    let lo = -1;
+    for (let k = b - 1; k >= 0 && lo < 0; k--) lo = match[k];
+    let hi = texts.length;
+    for (let k = b + 1; k < match.length && hi === texts.length; k++)
+      if (match[k] >= 0) hi = match[k];
+    const t = [...wanted[b]];
+    for (let i = lo + 1; i < hi; i++) {
+      if (used.has(i)) continue;
+      const d = [...texts[i]];
+      if (Math.abs(d.length - t.length) > UNALIGNED) continue;
+      const same = align(t, d).reduce((n, to) => n + (to >= 0 ? 1 : 0), 0);
+      const over = Math.max(t.length, d.length) - same;
+      if (over > UNALIGNED || same <= over) continue;
+      match[b] = i;
+      used.add(i);
+      break;
+    }
+  });
+  return match;
 }
 
 /** How one PDF block's lines are drawn: per PDF line, the drawn line that reproduces it, or -1. */

@@ -107,6 +107,14 @@ export type Placed = {
   squeezed?: boolean;
   /** The build indented its first line and the page draws it flush (G1-F27). */
   unindented?: boolean;
+  /**
+   * Its text blocks (a paragraph is one, a list one per item): the rows each is set on, whether
+   * they are a build's pinned lines, and whether one of those is wider than its room as drawn
+   * and wraps onto a row more (G1-INV: the status holds each against what the build proves).
+   */
+  parts: readonly { node: PMNode; rows: number; pinned: boolean; over: boolean }[];
+  /** Whether a formula of it is open in its field now (asked of the screen: only where it matters). */
+  open(): boolean;
   /** Its rows are where the build set them (the paginator's `Place.fixed`). */
   fixed: boolean;
   /** The build said where it goes (`Block.at`): a box's place too (a picture, G1-F8). */
