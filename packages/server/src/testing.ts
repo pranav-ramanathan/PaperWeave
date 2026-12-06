@@ -18,16 +18,64 @@ export const TEST_ENV = {
   ...process.env,
 } as Record<string, string>;
 
+/** The environment variable in which a test run names its template database. */
+const TEMPLATE = 'PAPERWEAVE_TEST_TEMPLATE';
+
+const adminPool = () => new pg.Pool({ connectionString: TEST_ENV.DATABASE_URL, max: 1 });
+const urlOf = (database: string) => {
+  const url = new URL(TEST_ENV.DATABASE_URL);
+  url.pathname = '/' + database;
+  return url.href;
+};
+
+/**
+ * A migrated database for `testDb` to copy, made once for a whole test run (vitest.config.ts runs
+ * this before any test file). Returns what drops it again.
+ *
+ * Every test file used to migrate its own database: 46 transactions of DDL, which is 0.5 to 0.9
+ * seconds of the database's time on a quiet machine, in a `beforeAll` that has ten. When the
+ * database was short of processor (four test files at once, beside TeX builds and the grammar
+ * checker) that took ten times as long, and the hook timed out. A copy of a migrated database is
+ * a tenth of the work.
+ */
+export async function testTemplate() {
+  const name = `test_template_${randomBytes(6).toString('hex')}`;
+  const db = adminPool();
+  try {
+    await db.query(`create database ${name}`);
+    const pool = connect(urlOf(name));
+    try {
+      await migrate(pool);
+    } finally {
+      await pool.end();
+    }
+    // A database cannot be copied while anyone is connected to it. Nobody can be, now: a copy
+    // never waits for somebody who looked inside.
+    await db.query(`alter database ${name} allow_connections false`);
+  } catch (err) {
+    await db.query(`drop database if exists ${name}`).catch(() => {});
+    await db.end();
+    throw err;
+  }
+  process.env[TEMPLATE] = name;
+  return async () => {
+    delete process.env[TEMPLATE];
+    await db.query(`drop database if exists ${name}`);
+    await db.end();
+  };
+}
+
 /** A fresh, migrated database that is dropped again by `close`. */
 export async function testDb() {
   const name = `test_${randomBytes(6).toString('hex')}`;
-  const admin = new pg.Pool({ connectionString: TEST_ENV.DATABASE_URL, max: 1 });
-  await admin.query(`create database ${name}`);
-  const url = new URL(TEST_ENV.DATABASE_URL);
-  url.pathname = '/' + name;
+  const admin = adminPool();
+  // A copy of the run's template. Without one (a run that did not make it), migrated here.
+  const template = process.env[TEMPLATE];
+  await admin.query(`create database ${name}${template ? ` template ${template}` : ''}`);
+  const url = urlOf(name);
   // Made the way the services make theirs, so that it too survives a connection being lost.
-  const pool = connect(url.href);
-  await migrate(pool);
+  const pool = connect(url);
+  if (!template) await migrate(pool);
   const links: { email: string; url: string; token: string }[] = [];
   const auth = createAuth(pool, async (link) => void links.push(link), TEST_ENV);
   return {
@@ -60,7 +108,7 @@ export async function testDb() {
       if (!session) throw new Error('sign-in did not produce a session');
       return { id: session.user.id, email: session.user.email, cookie };
     },
-    url: url.href,
+    url,
     async close() {
       await pool.end();
       // The pool's sockets may still be closing: wait for them rather than cutting them off.
