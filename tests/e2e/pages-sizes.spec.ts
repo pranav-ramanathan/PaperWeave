@@ -82,7 +82,7 @@ async function open(
   browser: Parameters<typeof person>[0],
   who: string,
   files: Files,
-  before?: (page: Page) => Promise<void>,
+  before?: (page: Page) => Promise<unknown>,
 ) {
   const { page, email } = await person(browser, who);
   await before?.(page);
