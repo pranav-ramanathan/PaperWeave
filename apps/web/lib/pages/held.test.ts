@@ -56,6 +56,18 @@ describe('held edits', () => {
     );
   });
 
+  test('an edit still being typed in an open box applies on leaving: never "not saved" (G1-F29)', () => {
+    const s = setup();
+    const editing = { ...s.edit, what: 'table', conflict: false, editing: 'Table 1' };
+    expect(notSavedWords([editing])).toBe('Editing Table 1; changes apply when you leave the box.');
+    expect(chipWords([editing])).toBe('');
+    // Beside an edit that was refused, only the refused one is said.
+    expect(notSavedWords([editing, s.edit])).toBe(
+      '1 edit not saved: conflict. Someone else changed this formula before your edit arrived.',
+    );
+    expect(chipWords([editing, s.edit])).toBe('1 edit not saved: conflict');
+  });
+
   test('Use mine, from memory: the person’s version goes in over what is there now', async () => {
     const s = setup();
     const key = {};
