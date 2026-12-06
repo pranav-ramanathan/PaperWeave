@@ -1,3 +1,6 @@
+/* A Node script run with `node`, outside the app's build: Node's own globals. */
+/* global require, module, process, fetch, setTimeout */
+/* eslint-disable @typescript-eslint/no-require-imports */
 // Shared helpers for the end-user test of the local PaperWeave instance (http://localhost:3200).
 // require('playwright') resolves from any directory here; run scripts with: node <script>.cjs
 const { chromium } = require('playwright');
