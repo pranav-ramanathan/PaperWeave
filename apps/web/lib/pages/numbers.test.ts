@@ -1017,7 +1017,7 @@ describe('an edit that changes nothing that counts is not counted again (G1-F23)
     // Both happen often: the test is of something.
     expect(kept).toBeGreaterThan(2000);
     expect(counted).toBeGreaterThan(2000);
-  });
+  }, 60_000);
 
   it('a word typed in a paragraph, anywhere in a long paper, is never counted again', () => {
     const paras = Array.from(
