@@ -36,7 +36,7 @@ const urlOf = (database: string) => {
  * half a second to a second of the database's work when it has the machine to itself, in a hook
  * that has ten. On a runner where the database was held up for a while (short of processor, or
  * waiting for the disk) that took more than the ten, and the file failed before its first test.
- * A copy is a fifth of the work, and one statement.
+ * A copy is one statement and about a third of that work.
  */
 export async function testTemplate() {
   const name = `test_template_${randomBytes(6).toString('hex')}`;
