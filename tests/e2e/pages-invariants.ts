@@ -1661,12 +1661,22 @@ export class Session {
       )
       .toBe('failed');
     this.lastBuild = last?.id ?? '';
-    await expect(this.page.locator(STATUS)).toHaveText('The last build failed.', {
+    await expect(this.page.locator(STATUS)).toHaveText(this.failedWords(), {
       timeout: 60_000,
     });
     await expect(this.page.locator(VIEW)).toHaveAttribute('data-pending', 'false', {
       timeout: 30_000,
     });
+  }
+
+  /**
+   * What the status says of the build the stray brace broke: its first error, TeX's, at the line
+   * the brace is on in the text as it is now (G1-F31: a failed build names its first error).
+   */
+  failedWords() {
+    const at = this.model.indexOf(`${this.strayAfter}}`) + this.strayAfter.length;
+    const line = this.model.slice(0, at).split('\n').length;
+    return `The last build failed: Too many }'s (main.tex, line ${line}).`;
   }
 
   async fixBuild() {
@@ -1819,7 +1829,7 @@ export class Session {
     if (!words.startsWith('Matches the PDF')) {
       if (atRest && this.stray !== null)
         await expect(this.page.locator(STATUS), 'a failed build is said').toHaveText(
-          'The last build failed.',
+          this.failedWords(),
         );
       return words;
     }
