@@ -259,6 +259,8 @@ type OpenState = {
   still: HTMLElement;
   /** The LaTeX `still` was drawn for. */
   stillFor: string | null;
+  /** A button of the callout is being pressed: the field losing the keyboard to it is not left. */
+  pressed: boolean;
 };
 
 /**
@@ -734,7 +736,16 @@ export function createMaths(env: MathEnv): Maths {
         multiline: this.display,
         readOnly: !can,
         onInput: () => this.typed(),
-        onExit: (how, to) => void this.leave(how, to),
+        onExit: (how) => {
+          // A press on one of this formula's own buttons (Use mine, Drop mine, Fix it here) takes
+          // the keyboard from the field: not a leaving. The button says what becomes of the draft.
+          // Taken for one, the refusal was said again under the pointer, in more words than the note
+          // had, the buttons moved down a line between the press and its release, and the click was
+          // lost: "Drop mine" pressed with the keyboard in the field did nothing
+          // (pages-conflict.spec.ts on CI).
+          if (how === 'blur' && this.open?.pressed) return this.open.mini.stay();
+          void this.leave(how);
+        },
       });
       const preview = document.createElement('div');
       preview.className = 'pw-m-pre';
@@ -752,6 +763,26 @@ export function createMaths(env: MathEnv): Maths {
         if (!o || o.parked || o.busy || !env.held?.holds(this)) return;
         if (e.relatedTarget instanceof Node && this.dom.contains(e.relatedTarget)) return;
         this.park(o);
+      });
+      // A press on the callout. The page is one editable text, and a press on a button in it
+      // gives the keyboard to the text, not to the button: the field is not left by it
+      // (`leave`). Once the press is over and its button has done its work, a formula that is
+      // still open without the keyboard in its field is parked: the keyboard is in the text,
+      // and no key typed there goes to the formula.
+      note.addEventListener('mousedown', () => {
+        const o = this.open;
+        if (!o || o.pressed) return;
+        o.pressed = true;
+        const over = () => {
+          document.removeEventListener('mouseup', over, true);
+          // After the click that follows the release.
+          setTimeout(() => {
+            o.pressed = false;
+            if (this.dead || this.open !== o || o.parked || o.busy) return;
+            if (document.activeElement !== o.mini.dom && env.held?.holds(this)) this.park(o);
+          });
+        };
+        document.addEventListener('mouseup', over, true);
       });
       const still = document.createElement(this.display ? 'div' : 'span');
       still.className = 'pw-m-still';
@@ -782,6 +813,7 @@ export function createMaths(env: MathEnv): Maths {
         parked: false,
         still,
         stillFor: null,
+        pressed: false,
       };
       opened.add(this);
       const o = this.open;
@@ -1110,7 +1142,7 @@ export function createMaths(env: MathEnv): Maths {
     }
 
     /** Leave: put what was typed in place of the formula (if it changed), then draw it again. */
-    async leave(how: MiniExit, to?: EventTarget | null) {
+    async leave(how: MiniExit) {
       const o = this.open;
       if (!o || o.busy || this.dead) return;
       const next = draftOf(o);
@@ -1138,12 +1170,12 @@ export function createMaths(env: MathEnv): Maths {
           o.conflict = problem === CHANGED;
           this.hold(o, next, o.conflict, true);
           o.mini.stay();
-          // The keyboard has gone elsewhere (not to this formula's own buttons): no key comes
-          // back. The draft is kept beside the formula, which is drawn as the paper has it.
-          if (how === 'blur' && !(to instanceof Node && this.dom.contains(to))) return this.park(o);
+          // The keyboard has gone elsewhere: no key comes back. The draft is kept beside the
+          // formula, which is drawn as the paper has it.
+          if (how === 'blur') return this.park(o);
           this.fit();
           this.size();
-          if (how !== 'blur') o.mini.focus('end');
+          o.mini.focus('end');
           return;
         }
       }

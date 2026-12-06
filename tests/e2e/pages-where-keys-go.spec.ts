@@ -216,7 +216,7 @@ const VACCINE = [
   '',
 ].join('\n');
 
-for (const leaving of ['a click', 'Escape, then a click'] as const) {
+for (const leaving of ['a click', 'Escape, then a click', 'a click, and then dropped'] as const) {
   test(`a formula left broken by ${leaving} takes none of the keys typed elsewhere`, async ({
     browser,
   }) => {
@@ -243,7 +243,7 @@ for (const leaving of ['a click', 'Escape, then a click'] as const) {
     await expect(field(page)).toHaveValue('\\bar{x = 0.7');
     await expect(page.locator(`${INLINE} .pw-m-note`)).toContainText('Not valid LaTeX yet');
 
-    if (leaving !== 'a click') {
+    if (leaving === 'Escape, then a click') {
       // Escape: refused, the draft stays in the box, with the reason.
       await page.keyboard.press('Escape');
       await expect(page.locator(`${INLINE} .pw-m-note`)).toContainText('Not saved');
@@ -275,6 +275,24 @@ for (const leaving of ['a click', 'Escape, then a click'] as const) {
 
     // A Backspace too goes where the caret is.
     for (let i = 0; i < ' plainly see'.length; i++) await page.keyboard.press('Backspace');
+    // The page has them all (with what it said, and where the keyboard and the caret are, should
+    // it not).
+    await expect
+      .poll(() =>
+        page.evaluate(
+          ([galley, said]) => {
+            const sel = getSelection();
+            return {
+              text: document.querySelector(`${galley} p`)!.textContent!.slice(0, 24),
+              said: document.querySelector(said)?.textContent ?? '',
+              keyboard: document.activeElement?.className ?? '',
+              caret: `${sel?.anchorNode?.nodeName}:${sel?.anchorOffset}:${(sel?.anchorNode?.textContent ?? '').slice(0, 16)}`,
+            };
+          },
+          [GALLEY, SAID] as const,
+        ),
+      )
+      .toMatchObject({ text: 'Overall, weWe surveyed 4' });
 
     await savedIs(
       page,
@@ -285,11 +303,32 @@ for (const leaving of ['a click', 'Escape, then a click'] as const) {
     await expect(status(page)).toContainText('1 edit not saved');
 
     // Fix it here, or a click on the formula: the box again, with the draft that was kept.
-    if (leaving === 'a click')
+    if (leaving !== 'Escape, then a click')
       await page.locator(VIEW).getByRole('button', { name: 'Fix it here' }).first().click();
     else await page.locator(`${INLINE} .pw-m-still .katex`).click();
     await expect(field(page)).toBeFocused();
     await expect(field(page)).toHaveValue('\\bar{x = 0.7');
+    if (leaving === 'a click, and then dropped') {
+      // Drop mine, pressed with the keyboard in the box. The press takes the keyboard from the
+      // box to the button: nothing under the pointer changes before the button comes up (the
+      // note said its refusal again there, in more words, and the buttons moved down a line
+      // from under the pointer on a narrower face: the click was lost).
+      const lead = page.locator(`${INLINE} .pw-m-lead`);
+      const said = await lead.textContent();
+      const drop = page
+        .locator(`${INLINE} .pw-m-callout`)
+        .getByRole('button', { name: 'Drop mine' });
+      const box = (await drop.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      expect(await lead.textContent(), 'the note is as it was while the button is down').toBe(said);
+      await page.mouse.up();
+      await expect(field(page)).toHaveCount(0);
+      await expect(page.locator(`${INLINE} .pw-m-note`)).toHaveCount(0);
+      await typingSaved(page);
+      expect(await exported(page)).toBe(before.replace(METHOD, `Overall, we${METHOD}`));
+      return;
+    }
     // Put right and left: now it is saved, and nothing is held.
     await page.keyboard.press('End');
     for (let i = 0; i < ' = 0.7'.length; i++) await page.keyboard.press('ArrowLeft');
