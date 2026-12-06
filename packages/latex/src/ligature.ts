@@ -19,9 +19,9 @@ const SHOWN: Record<string, string> = {
  * Whether the file loads a T1 font encoding (`\usepackage[T1]{fontenc}`), in which code 34 is a
  * straight `"`. Only the preamble can say so; a file without one is read as the default, OT1.
  */
-export const straightQuote = (src: string): boolean =>
-  src.includes('T1') &&
-  /^[^%\n]*\\usepackage\s*\[[^\]]*\bT1\b[^\]]*\]\s*\{[^}]*\bfontenc\b/m.test(src);
+export const straightQuote = (src: string): boolean => src.includes('T1') && T1_FONTENC.test(src);
+/** The line that loads T1: `parse.ts` reasons from its shape about which edits can change the answer. */
+export const T1_FONTENC = /^[^%\n]*\\usepackage\s*\[[^\]]*\bT1\b[^\]]*\]\s*\{[^}]*\bfontenc\b/m;
 
 /** What `\symbol{34}` and a bare `"` print: a right double quote, or a straight one in T1. */
 export const quoteShown = (straight: boolean) => (straight ? '"' : SHOWN['"']);

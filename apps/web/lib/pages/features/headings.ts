@@ -4,8 +4,9 @@
 // breaker measures it (`layout.lead`: the heading's first line is that much narrower), so the
 // heading's lines end where the PDF's do.
 //
-// Numbers are counted from the text (P19) a moment after it changes, and taken from the build
-// where the build is of this very text. A heading that is added or removed renumbers the ones
+// Numbers are counted from the text (P19) a moment after it changes (counted.ts: not again after
+// a key that changes nothing that counts), and taken from the build where the build is of this
+// very text. A heading that is added or removed renumbers the ones
 // after it at the next layout.
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
@@ -21,7 +22,8 @@ import {
   headingNumbers,
   structureOf,
 } from '../nodes/heading';
-import { type Numbered, provisional } from '../numbers';
+import { countedOf } from '../counted';
+import type { Numbered } from '../numbers';
 
 /**
  * The sectioning each set of the build's numbers arrived to, per text: kept past the view that
@@ -70,7 +72,7 @@ export const headings: PagesFeature = {
         : null;
     };
     const count = () => {
-      numbered = provisional({ [FILE]: ytext.toString() }, FILE, numbers().labels);
+      numbered = countedOf(ytext, FILE, numbers().labels);
       list = headingNumbers(numbered, fromBuild());
     };
 
@@ -125,10 +127,9 @@ export const headings: PagesFeature = {
     /** The sectioning the build's numbers belong to: the text, as it is when they arrive. */
     const takeBuild = () => {
       const n = numbers();
+      // Read once for these numbers and this text (`arrivedTo`), from the one count (counted.ts).
       built = arrivedTo(n, ytext, () =>
-        n.known && !n.stale
-          ? structureOf(provisional({ [FILE]: ytext.toString() }, FILE, n.labels))
-          : null,
+        n.known && !n.stale ? structureOf(countedOf(ytext, FILE, n.labels)) : null,
       );
     };
     takeBuild();

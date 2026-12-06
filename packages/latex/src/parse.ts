@@ -2,7 +2,7 @@
 // exactly one block, so a wrong parse can change what is displayed but never what is stored.
 
 import { accented, LIGATURES } from './bib.ts';
-import { ligatures as ligaturesIn, quoteShown, straightQuote } from './ligature.ts';
+import { ligatures as ligaturesIn, quoteShown, straightQuote, T1_FONTENC } from './ligature.ts';
 import { CITES, MULTICITES, REFS } from './labels.ts';
 import { QUIET_BARE } from './quiet.ts';
 
@@ -194,10 +194,89 @@ export function parse(
     i = d + DOC.length;
     blocks.push({ start: 0, body: { kind: 'raw', text: src.slice(0, i), label: 'preamble' } });
   }
-  parseInto(blocks, src, i, transparent, !!options.ligatures, () => false);
-  return options.ligatures
+  const out: Parsed = options.ligatures
     ? { src, blocks, transparent, ligatures: true }
     : { src, blocks, transparent };
+  parseInto(
+    blocks,
+    src,
+    i,
+    transparent,
+    !!options.ligatures,
+    () => false,
+    () => quoteOf(out).straight,
+  );
+  return out;
+}
+
+/**
+ * Whether a bare `"` is straight in a text (`straightQuote`: the file loads the T1 encoding), and
+ * what an edit must leave alone for that to stay so. `straightQuote` reads the whole file, and a
+ * reparse asked it on every key (two scans of a 540 kB paper that has "T1" in a table).
+ *
+ * - `straight`: `[from, to)` is a place the rule matches. The match reads those characters, the
+ *   one before (it starts a line) and the one after (the word ends): while an edit touches none of
+ *   them, the rule still matches there.
+ * - not `straight`: a match starts on the line of a `\usepackage`, and from that word it is
+ *   `[`, text with no `]`, `]`, `{`, text with no `}`, `fontenc`. So it cannot end after the first
+ *   `}` that follows that `{`, and none of this reads past it: `to` is the last such place of any
+ *   `\usepackage` in the text (the end of the text for one whose bracket or brace never closes,
+ *   which an edit anywhere after it could close). An edit after `to` that writes no
+ *   `\usepackage` can make no match: one would have to reach the edit from a `\usepackage`
+ *   before it.
+ */
+type Quote = { straight: boolean; from: number; to: number };
+const quotes = new WeakMap<Parsed, Quote>();
+const PACKAGE = '\\usepackage';
+
+function quoteIn(src: string): Quote {
+  if (straightQuote(src)) {
+    const m = T1_FONTENC.exec(src)!;
+    return { straight: true, from: m.index, to: m.index + m[0].length };
+  }
+  let to = -1;
+  for (let u = src.indexOf(PACKAGE); u >= 0 && to < src.length; u = src.indexOf(PACKAGE, u + 1)) {
+    let i = u + PACKAGE.length;
+    while (/\s/.test(src[i] ?? '')) i++;
+    let end = i;
+    if (src[i] === '[') {
+      const close = src.indexOf(']', i);
+      if (close < 0) end = src.length;
+      else {
+        i = close + 1;
+        while (/\s/.test(src[i] ?? '')) i++;
+        end = i;
+        if (src[i] === '{') {
+          const brace = src.indexOf('}', i);
+          end = brace < 0 ? src.length : brace;
+        }
+      }
+    }
+    to = Math.max(to, end);
+  }
+  return { straight: false, from: 0, to };
+}
+
+function quoteOf(parsed: Parsed): Quote {
+  let q = quotes.get(parsed);
+  if (!q) quotes.set(parsed, (q = quoteIn(parsed.src)));
+  return q;
+}
+
+/**
+ * The quote rule of a text made from `prev`'s by replacing `[p, end)` with `put` characters, if
+ * the edit cannot have changed it; null where it has to be read again.
+ */
+function quoteAfter(prev: Parsed, src: string, p: number, end: number, put: number): Quote | null {
+  const q = quoteOf(prev);
+  const delta = put - (end - p);
+  if (q.straight) {
+    if (end < q.from) return { straight: true, from: q.from + delta, to: q.to + delta };
+    return p > q.to + 1 ? q : null;
+  }
+  if (p <= q.to + 1) return null;
+  const near = src.slice(Math.max(0, p - PACKAGE.length), p + put + PACKAGE.length);
+  return near.includes(PACKAGE) ? null : q;
 }
 
 /** A file the visual editor shows as one untouchable block, such as a file of definitions. */
@@ -232,13 +311,36 @@ export function reparse(prev: Parsed, src: string, known?: Unchanged): Parsed {
   let s = Math.max(0, Math.min(known?.tail ?? 0, max - p));
   while (s < max - p && old.charCodeAt(old.length - 1 - s) === src.charCodeAt(src.length - 1 - s))
     s++;
-  // The preamble is the one block decided by text before it, so re-decide it from scratch.
+  // The preamble is the one block decided by text before it: where it ends is where the first
+  // `\begin{document}` is. An edit that could have made or unmade one, or moved the first, is
+  // read from scratch; so is an edit inside the preamble, which is one block whatever is typed.
   const near = (t: string) => t.slice(Math.max(0, p - 20), t.length - s + 20).includes('document}');
-  if (near(old) || near(src)) return parse(src, prev.transparent, { ligatures: prev.ligatures });
-
+  const full = () => parse(src, prev.transparent, { ligatures: prev.ligatures });
+  if (near(old) || near(src)) return full();
   const ob = prev.blocks;
-  let k = ob.findIndex((b) => b.start + b.body.text.length > p);
-  if (k < 0) k = ob.length;
+  const head = ob.length > 0 && ob[0].body.kind === 'raw' && ob[0].body.label === 'preamble';
+  if (head && p < ob[0].body.text.length) return full();
+  /**
+   * The first block a restart may be: the one after the preamble, which is as it was (the edit is
+   * past it, and made no `\begin{document}`). Parsing went on from the preamble's end the first
+   * time, so parsing on from there again is what a parse of the whole text does. Before, a key in
+   * the abstract or the first section backed up into the preamble and parsed the whole paper
+   * again (14 ms of a key on a 540 kB paper, in each editor).
+   */
+  const first = head ? 1 : 0;
+
+  /** The first block that ends after `at`, or how many there are (blocks are in order). */
+  const endsAfter = (at: number) => {
+    let lo = 0;
+    let hi = ob.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (ob[mid].start + ob[mid].body.text.length > at) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
+  };
+  let k = endsAfter(p);
   // A block's end can depend on the first token of what follows it, so back up past that reach.
   k = Math.max(0, k - 3);
   // Inline math that is unclosed or has braces that never balance is decided by scanning ahead
@@ -256,30 +358,73 @@ export function reparse(prev: Parsed, src: string, known?: Unchanged): Parsed {
   HARD.lastIndex = reach;
   for (let h = HARD.exec(old); h && h.index + h[0].length <= cut; h = HARD.exec(old))
     reach = h.index;
-  const kb = ob.findIndex((b) => b.start + b.body.text.length > reach);
-  if (kb >= 0) k = Math.min(k, kb);
+  k = Math.min(k, endsAfter(reach));
   // A frozen block was decided by scanning to the end of the file, so any edit can change it.
-  const err = ob.findIndex((b) => b.body.kind === 'error');
+  const err = errorIn(prev);
   if (err >= 0) k = Math.min(k, err);
-  if (k === 0 || (k === 1 && ob[0].body.kind === 'raw' && ob[0].body.label === 'preamble'))
-    return parse(src, prev.transparent, { ligatures: prev.ligatures });
+  k = Math.max(k, first);
 
   const delta = src.length - old.length;
   const oldEnd = old.length - s;
   const blocks = ob.slice(0, k);
   let m = k;
-  parseInto(blocks, src, ob[k].start, prev.transparent, !!prev.ligatures, (at) => {
-    const q = at - delta;
-    if (q <= oldEnd) return false;
-    while (m < ob.length && ob[m].start < q) m++;
-    if (m >= ob.length || ob[m].start !== q) return false;
-    for (let j = m; j < ob.length; j++)
-      blocks.push({ start: ob[j].start + delta, body: ob[j].body });
-    return true;
-  });
-  return prev.ligatures
+  const out: Parsed = prev.ligatures
     ? { src, blocks, transparent: prev.transparent, ligatures: true }
     : { src, blocks, transparent: prev.transparent };
+  if (prev.ligatures) {
+    // How a bare `"` reads is the one thing every block takes from the whole text. Where the
+    // edit changed it (it wrote the T1 line, or broke it), every block is read again.
+    const quote = quoteAfter(prev, src, p, oldEnd, src.length - s - p) ?? quoteIn(src);
+    if (quote.straight !== quoteOf(prev).straight) return full();
+    quotes.set(out, quote);
+  }
+  // Every block before the restart ends at or before it, so the restart is where the old text
+  // had a block boundary: the start of block `k`, or the end of the text.
+  const from = k < ob.length ? ob[k].start : old.length;
+  /** Where the old blocks took over again: their index in the new list, and in the old. */
+  let joined: { at: number; old: number } | null = null;
+  parseInto(
+    blocks,
+    src,
+    from,
+    prev.transparent,
+    !!prev.ligatures,
+    (at) => {
+      const q = at - delta;
+      if (q <= oldEnd) return false;
+      while (m < ob.length && ob[m].start < q) m++;
+      if (m >= ob.length || ob[m].start !== q) return false;
+      joined = { at: blocks.length, old: m };
+      for (let j = m; j < ob.length; j++)
+        blocks.push({ start: ob[j].start + delta, body: ob[j].body });
+      return true;
+    },
+    () => quoteOf(out).straight,
+  );
+  // The first frozen block of the new list, from the old one's: the blocks before the restart
+  // have none (the restart is at or before the old one's), so it is among those parsed now, or
+  // it is the old one, further along.
+  const met = joined as { at: number; old: number } | null;
+  let frozen = -1;
+  for (let j = k; j < (met ? met.at : blocks.length) && frozen < 0; j++)
+    if (blocks[j].body.kind === 'error') frozen = j;
+  if (frozen < 0 && met && err >= met.old) frozen = err - met.old + met.at;
+  errors.set(out, frozen);
+  return out;
+}
+
+/**
+ * The first frozen block of a parse (-1: none). A reparse works it out from the parse before
+ * (above); only a parse of the whole text is searched, once.
+ */
+const errors = new WeakMap<Parsed, number>();
+function errorIn(parsed: Parsed): number {
+  let at = errors.get(parsed);
+  if (at === undefined) {
+    at = parsed.blocks.findIndex((b) => b.body.kind === 'error');
+    errors.set(parsed, at);
+  }
+  return at;
 }
 
 function parseInto(
@@ -290,9 +435,10 @@ function parseInto(
   ligatures: boolean,
   /** Called at each block boundary; returning true means the caller finished the list itself. */
   done: (at: number) => boolean,
+  /** Whether a bare `"` is straight (T1): asked the first time one is met. */
+  quote: () => boolean,
 ) {
   const n = src.length;
-  /** Whether a bare `"` is straight (T1), read from the file the first time one is met. */
   let straight: boolean | undefined;
 
   /** End of the control sequence starting at the backslash at i. */
@@ -1030,7 +1176,7 @@ function parseInto(
           continue;
         } else if (name === 'symbol' && src.startsWith('{34}', j)) {
           push('esc', i, j + 4, {
-            ch: ligatures ? quoteShown((straight ??= straightQuote(src))) : '"',
+            ch: ligatures ? quoteShown((straight ??= quote())) : '"',
           });
           i = j + 4;
           continue;
@@ -1116,7 +1262,7 @@ function parseInto(
         // but not in a typewriter face, which has none.
         if (!ligatures || marks.includes('texttt')) push('text', i, j);
         else
-          for (const [s, e, ch] of ligaturesIn(src, i, j, (straight ??= straightQuote(src))))
+          for (const [s, e, ch] of ligaturesIn(src, i, j, (straight ??= quote())))
             if (ch) push('esc', s, e, { ch });
             else push('text', s, e);
         i = j;

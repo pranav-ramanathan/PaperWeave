@@ -4,6 +4,7 @@ import type { LineMap } from '@paperweave/latex';
 import { describe, expect, test, vi } from 'vitest';
 import type { Bibliography } from '../bibliography';
 import type { Numbers } from '../numbers';
+import { drawnAgain } from './features/cites';
 import { citeKeys, citeShown } from './nodes/cite';
 import { oneCommand } from './nodes/command';
 import { commandKind, commandShown, isCommandNode } from './nodes/rawcmd';
@@ -354,5 +355,24 @@ describe('the feed', () => {
     r.feed.stop();
     await settled();
     expect(r.told).toEqual([]);
+  });
+});
+
+// G1-F23 breaks again only the blocks whose atoms a build changed; G1-F18 sets a block on TeX's
+// lines or its own depending also on whether its atoms are drawn as the PDF printed them.
+describe('which atoms a build changed, for the blocks that hold them', () => {
+  test('another width, or drawn as printed where it was drawn by its key: broken again', () => {
+    const again = drawnAgain();
+    const mark = {};
+    expect(again(mark, 6, () => true)).toBe(true);
+    // The next build says the same: nothing to break.
+    expect(again(mark, 6, () => true)).toBe(false);
+    // A footnote's mark counted "1" and printed "1": as wide, no longer drawn by its key.
+    expect(again(mark, 6, () => false)).toBe(true);
+    expect(again(mark, 6, () => false)).toBe(false);
+    expect(again(mark, 7, () => false)).toBe(true);
+    // Each atom on its own, and one with no width is always broken again.
+    expect(again({}, 7, () => false)).toBe(true);
+    expect(again(mark, undefined, () => false)).toBe(true);
   });
 });

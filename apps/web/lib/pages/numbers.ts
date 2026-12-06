@@ -199,6 +199,13 @@ const AFTER_THEOREM = /\s*(?:\[([^\]]*)\])?\s*\{(?:[^{}]|\{[^{}]*\})*\}\s*(?:\[(
 const ROW_PARTS =
   /\\(?:(?<flag>notag|nonumber)(?![A-Za-z@])|tag\*?\s*\{(?<tag>[^{}]*)\}|label\s*\{(?<key>[^{}]*)\})/g;
 
+/** Where a display ends: found as these very characters, wherever they stand. */
+const CLOSES = new RegExp(String.raw`\\end\{(?:${[...ROWS, ...WHOLE].join('|')})\}`, 'g');
+/** Where text that is not read at all begins and ends (`uncomment`), as the characters they are. */
+const VERBATIM = /\\(?:begin|end)\{(?:verbatim\*?|Verbatim\*?|lstlisting|minted)\}/g;
+/** What a display's rows are cut by: a `\\\\` that is in no environment inside it. */
+const NESTING = /\\(begin|end)\s*\{[^{}]*\}|\\\\/g;
+
 /**
  * The rows of a display environment opening at `from` (after its `\begin`): `[rows, end]`, or
  * null for an environment that is not a numbered display. `align`-like ones split at `\\` outside
@@ -218,7 +225,7 @@ function displayRows(
   const cuts: number[] = [];
   if (rowwise) {
     let depth = 0;
-    for (const m of body.matchAll(/\\(begin|end)\s*\{[^{}]*\}|\\\\/g)) {
+    for (const m of body.matchAll(NESTING)) {
       if (m[1] === 'begin') depth++;
       else if (m[1] === 'end') depth--;
       else if (depth === 0) cuts.push(m.index);
@@ -256,9 +263,14 @@ function find(files: Files, name: string): string | undefined {
  * the commands that change counters. `\input`, `\include` and `\subfile` are followed where the
  * file is in `files`, at the place they stand.
  */
-export function scan(files: Files, root: string): { events: Event[]; documentClass?: string } {
+export function scan(
+  files: Files,
+  root: string,
+): { events: Event[]; documentClass?: string; reach: number } {
   const events: Event[] = [];
   let documentClass: string | undefined;
+  /** How far into the root file what follows a `\\newtheorem` was read (see `unmoved`). */
+  let reach = -1;
   const open: string[] = [];
   const walk = (file: string) => {
     if (open.includes(file) || open.length > 24) return;
@@ -295,6 +307,10 @@ export function scan(files: Files, root: string): { events: Event[]; documentCla
       else if (g.thname !== undefined) {
         AFTER_THEOREM.lastIndex = at + m[0].length;
         const after = AFTER_THEOREM.exec(text);
+        // Read to its end, or to the character that stopped it, past the spaces before that.
+        let read = after ? at + m[0].length + after[0].length : at + m[0].length;
+        while (/\s/.test(text[read] ?? '')) read++;
+        if (file === root) reach = Math.max(reach, read);
         events.push({
           ...here,
           t: 'newtheorem',
@@ -323,7 +339,7 @@ export function scan(files: Files, root: string): { events: Event[]; documentCla
     open.pop();
   };
   if (root in files) walk(root);
-  return { events, documentClass };
+  return { events, documentClass, reach };
 }
 
 /** What a theorem-like environment counts with, from `\newtheorem`. */
@@ -531,7 +547,7 @@ export function provisional(
   root: string,
   built: Record<string, { number: string }> = {},
 ): Numbered {
-  const { events, documentClass } = scan(files, root);
+  const { events, documentClass, reach } = scan(files, root);
   const first = schemeFor(documentClass);
   const truth = Object.fromEntries(Object.entries(built).map(([k, v]) => [k, v.number]));
   let best = count(events, first);
@@ -542,7 +558,126 @@ export function provisional(
     const s = agreement(trial, truth);
     if (s > score) [best, score] = [trial, s];
   }
-  return { ...best, documentClass };
+  const out = { ...best, documentClass };
+  reaches.set(out, reach);
+  return out;
+}
+
+/** For each count: how far into the root file a `\\newtheorem` was read (`scan`). */
+const reaches = new WeakMap<Numbered, number>();
+
+/** What an edit of plain words never holds: what starts, ends or hides something that counts. */
+const STRUCTURAL = /[\\{}%[\]]/;
+/** A command that counts reads at most this many braces (`TOKEN`: the longest has six). */
+const BRACES = 6;
+/** How far from an edit its braces are looked for before giving up (characters). */
+const FAR = 1 << 16;
+const COMMENT = /((?:^|[^\\])(?:\\\\)*)%.*$/gm;
+
+/**
+ * Whether an edit left everything that counts as it was, so that the numbers of the text before
+ * are the numbers of the text now (`moved` puts them at their new places). True only where that
+ * is certain; false means "count again", which is always right. `known`: how far from each end
+ * the two texts are known to be the same (`unchangedOf` in the bridge), `numbered`: the count of
+ * the text before, of one file (its root).
+ *
+ * Counting read the whole paper again a moment after every key (9 ms a key on a 540 kB paper).
+ * Most keys are words typed in a paragraph, and those change no number:
+ *
+ * - What was taken out and put in holds no `\\`, brace, `%` or bracket. So no command, group or
+ *   comment begins or ends in it, and every command that counts starts where it did.
+ * - A command that counts reads its name, spaces, and at most six braces with what is between
+ *   them (`TOKEN`). So one that reads a changed character starts after the sixth brace before the
+ *   edit and is read by the sixth brace after it: the lines that hold those braces are scanned
+ *   in both texts, and must give the same commands, written the same. (A scan of a stretch finds
+ *   what a scan of the whole text finds in it, or more, and what it finds more can only make the
+ *   two differ.) What a display's rows read (`\\tag`, `\\nonumber`, `\\label`, and the
+ *   environments inside it, by any name, and its `\\end` as the characters they are) is compared
+ *   with them, and so is where verbatim text begins and ends.
+ * - Three things read further, and each is ruled out: what follows a `\\newtheorem` (the edit must
+ *   be after all of it, `reaches`); the last row of a display, which counts only if it is not
+ *   blank (no edit just before the `\\end` of one); and a row that starts where the edit is
+ *   (after a `\\\\` or a display's `\\begin`), whose place would not move with what follows.
+ */
+export function unmoved(
+  numbered: Numbered,
+  old: string,
+  now: string,
+  known?: { same: number; tail: number },
+): { at: number; end: number; delta: number } | null {
+  const max = Math.min(old.length, now.length);
+  let p = Math.max(0, Math.min(known?.same ?? 0, max));
+  while (p < max && old.charCodeAt(p) === now.charCodeAt(p)) p++;
+  let s = Math.max(0, Math.min(known?.tail ?? 0, max - p));
+  while (s < max - p && old.charCodeAt(old.length - 1 - s) === now.charCodeAt(now.length - 1 - s))
+    s++;
+  const end = old.length - s;
+  const delta = now.length - old.length;
+  const edit = { at: p, end, delta };
+  if (STRUCTURAL.test(old.slice(p, end)) || STRUCTURAL.test(now.slice(p, end + delta))) return null;
+  const reach = reaches.get(numbered);
+  if (reach === undefined || p <= reach + 1) return null;
+  // A row of a display that starts at the edit.
+  if (old.startsWith('\\\\', p - 2) || old[p - 1] === '}') return null;
+  const brace = (c: string) => c === '{' || c === '}';
+  let from = p;
+  for (let n = 0; from > 0 && n < BRACES;) {
+    from--;
+    if (brace(old[from])) n++;
+    if (p - from > FAR) return null;
+  }
+  from = old.lastIndexOf('\n', from - 1) + 1;
+  let to = end;
+  for (let n = 0; to < old.length && n < BRACES; to++) {
+    if (brace(old[to])) n++;
+    if (to - end > FAR) return null;
+  }
+  const eol = old.indexOf('\n', to);
+  to = eol < 0 ? old.length : eol;
+  const blank = (text: string) =>
+    text.replace(COMMENT, (all, before: string) => before + ' '.repeat(all.length - before.length));
+  // The last row of a display: blank or not decides whether it is numbered. So the edit is not
+  // in what stands just before the `\\end` of one: the next command after it, comments apart,
+  // is found (in whole lines, further on if these have none).
+  let live = blank(old.slice(from, to));
+  let next = live.indexOf('\\', end - from);
+  while (next < 0 && to < old.length) {
+    if (to - end > FAR) return null;
+    const line = old.indexOf('\n', to + 1024);
+    to = line < 0 ? old.length : line;
+    live = blank(old.slice(from, to));
+    next = live.indexOf('\\', end - from);
+  }
+  const closes = next < 0 ? null : /^\\end\s*\{([A-Za-z@]+)\}/.exec(live.slice(next, next + 40));
+  if (closes && ROWS.has(closes[1]!)) return null;
+  const commands = (text: string, place: (at: number) => number) => {
+    const out: string[] = [];
+    for (const re of [TOKEN, ROW_PARTS, NESTING, CLOSES, VERBATIM])
+      for (const m of text.matchAll(re)) out.push(`${place(from + m.index)} ${m[0]}`);
+    return out;
+  };
+  const before = commands(live, (at) => (at >= end ? at + delta : at));
+  const after = commands(blank(now.slice(from, to + delta)), (at) => at);
+  if (before.length !== after.length || before.some((c, i) => c !== after[i])) return null;
+  return edit;
+}
+
+/**
+ * `numbered` after an edit that changed nothing that counts (`unmoved`): the same numbers, each at
+ * its place in the text as it is now. The same object where nothing comes after the edit.
+ */
+export function moved(
+  numbered: Numbered,
+  edit: { at: number; end: number; delta: number },
+): Numbered {
+  if (!edit.delta || !numbered.items.some((i) => i.at >= edit.end)) return numbered;
+  const out = {
+    ...numbered,
+    items: numbered.items.map((i) => (i.at >= edit.end ? { ...i, at: i.at + edit.delta } : i)),
+  };
+  const reach = reaches.get(numbered);
+  if (reach !== undefined) reaches.set(out, reach);
+  return out;
 }
 
 /** The item a command made, by where it stands. */

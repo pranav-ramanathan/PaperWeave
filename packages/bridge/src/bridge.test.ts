@@ -1,13 +1,14 @@
 import { atomProblem, floatParts } from '../../latex/src/floats.ts';
 import { fragment, rng, soup } from '../../latex/src/testutil.ts';
 import { Fragment, Slice } from '@tiptap/pm/model';
-import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { describe, expect, test } from 'vitest';
 import * as Y from 'yjs';
 import { fixtures, replica, shown, textblocks, visualOp, type Replica } from './harness.ts';
 import { contained, DEFAULT_TRANSPARENT, parse } from '@paperweave/latex';
 import { Bridge, type Command, unchangedOf } from './bridge.ts';
-import { fromSrc, toSrc } from './project.ts';
+import { fromSrc, model, projector, toSrc } from './project.ts';
+import { textOf } from './text.ts';
 import { formulaText, needs, pasteable } from './clipboard.ts';
 import { schema } from './schema.ts';
 import { getTextBetween, getTextSerializersFromSchema } from '@tiptap/core';
@@ -4415,3 +4416,85 @@ test('a span of blocks (a theorem: its \\begin, its body, its \\end) is replaced
   expect(r.bridge.spanOf(3, 9)).toBeNull();
   expect(r.bridge.spanCommand(4, 3, 'x')).toBeNull();
 });
+
+test('a bridge at rest draws what one that follows every change draws, and reads one shared text (G1-F23)', () => {
+  // The hidden visual editor while Pages shows: two bridges on one text, the page's (TeX's
+  // ligatures drawn) and the hidden one's, which rests. Edits go in through the page's bridge and
+  // through the text itself (the source editor, a co-author), near the preamble as often as not,
+  // which is where a reparse used to start from the top. Whenever the resting one is asked for
+  // its model, or its turn comes, it must be exactly a fresh parse and projection of the text.
+  const base = fixtures['article-basic/main.tex'];
+  const project = projector(schema);
+  const top = base.indexOf('\\begin{document}') + '\\begin{document}'.length;
+  for (let seed = 0; seed < Math.ceil(N / 50); seed++) {
+    const r = rng(90_000 + seed);
+    const page = replica(base, undefined, { ligatures: true });
+    const hidden = new Bridge(page.ytext, schema);
+    let state = EditorState.create({ schema, doc: hidden.doc() });
+    hidden.attach({ getState: () => state, dispatch: (tr) => void (state = state.apply(tr)) });
+    let due: (() => void) | null = null;
+    let runs = 0;
+    hidden.rest((run) => {
+      due = run;
+      runs++;
+    });
+    const fresh = () => {
+      const src = page.src;
+      expect(textOf(page.ytext)).toBe(src);
+      expect(hidden.model.parsed.src).toBe(src);
+      const full = parse(src);
+      expect(JSON.stringify(hidden.model.parsed.blocks)).toBe(JSON.stringify(full.blocks));
+      expect(state.doc.eq(project(model(full, hidden.model.phantom)))).toBe(true);
+    };
+    try {
+      let changes = 0;
+      for (let step = 0; step < 20; step++) {
+        const roll = r.int(10);
+        if (roll < 5) {
+          // Typed in the page.
+          const tbs = textblocks(page);
+          const tb = tbs[r.int(3) ? r.int(Math.min(3, tbs.length)) : r.int(tbs.length)];
+          // Nothing to type in: the text is one frozen block just now.
+          if (!tb) continue;
+          if (
+            page.dispatch(
+              page.state.tr.insertText(r.int(4) ? 'q' : '"', tb.start + r.int(tb.size + 1)),
+            )
+          )
+            changes++;
+        } else if (roll < 8) {
+          // Written into the text: just after the preamble, or anywhere.
+          const at = Math.min(
+            page.src.length,
+            r.int(3) ? top + r.int(400) : r.int(page.src.length + 1),
+          );
+          page.ydoc.transact(() => {
+            if (r.int(3) === 0) page.ytext.delete(at, Math.min(r.int(6), page.src.length - at));
+            page.ytext.insert(at, r.int(2) ? fragment(r) : 'w');
+          });
+          changes++;
+        } else if (roll < 9) {
+          // Its turn comes (the frame is over).
+          const run = due as (() => void) | null;
+          due = null;
+          run?.();
+          fresh();
+        } else fresh(); // asked before its turn: it catches up first
+        page.check();
+      }
+      fresh();
+      // It was asked to draw once for each stretch of changes, not once for each change.
+      expect(runs).toBeLessThanOrEqual(changes);
+      // Back to following every change, it is up to date at once.
+      page.ydoc.transact(() => page.ytext.insert(top, '\n\nMore.\n\n'));
+      hidden.rest(null);
+      expect(state.doc.eq(project(model(parse(page.src), null)))).toBe(true);
+      page.ydoc.transact(() => page.ytext.insert(top, 'x'));
+      expect(hidden['current'].parsed.src).toBe(page.src);
+    } catch (err) {
+      throw new Error(`seed ${seed}: ${(err as Error).message}`, { cause: err });
+    } finally {
+      hidden.destroy();
+    }
+  }
+}, 120_000);

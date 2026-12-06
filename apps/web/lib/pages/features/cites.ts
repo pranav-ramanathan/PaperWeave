@@ -11,6 +11,7 @@
 //
 // G1-F8: and a footnote's mark (nodes/footmark.ts), from what the hard feature reads of the PDF at
 // the footnote's text.
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { bibliography, onBibliography } from '../../bibliography';
 import { numbers, onNumbers } from '../../numbers';
 import type { PagesFeature } from '../feature';
@@ -23,6 +24,25 @@ import { refKind } from '../nodes/ref';
 import { isFootnote } from '../regions';
 import { printedFeed } from '../printedfeed';
 import { textBlocks } from './settle';
+
+/**
+ * Whether a block holding an atom is to be broken again now that a build has said what the atom
+ * shows: where it is another width than when its blocks were last broken, or is now (or no
+ * longer) drawn otherwise than the PDF printed it (`otherwise`: by its key or its LaTeX). Both
+ * set the block's lines: the second decides whether TeX's lines are judged against the face
+ * drawn (view.ts `partOf`, G1-F18), and a footnote's mark counted "1" and printed "1" is as wide.
+ * An atom with no width known is always broken again.
+ */
+export function drawnAgain() {
+  const drawnAt = new WeakMap<object, string>();
+  return (atom: object, width: number | undefined, otherwise: () => boolean): boolean => {
+    if (width === undefined) return true;
+    const drawn = `${width}|${otherwise()}`;
+    if (drawnAt.get(atom) === drawn) return false;
+    drawnAt.set(atom, drawn);
+    return true;
+  };
+}
 
 export const cites: PagesFeature = {
   name: 'cites',
@@ -66,6 +86,13 @@ export const cites: PagesFeature = {
       kinds,
     );
 
+    const again = drawnAgain();
+    /** Whether an atom is drawn as its key or its LaTeX (`unlike`): not as the PDF printed it. */
+    const drawnOtherwise = (node: PMNode) => {
+      const kind = kinds.find((k) => k.type === node.type.name && (!k.draws || k.draws(node)));
+      const how = kind?.shown(node.attrs.src as string, node).how;
+      return how === 'key' || how === 'unknown' || how === 'source';
+    };
     /** What an atom shows has changed: draw them again, and break the blocks that hold them. */
     let scheduled = false;
     const changed = () => {
@@ -86,6 +113,13 @@ export const cites: PagesFeature = {
             !isFootnote(node)
           )
             return;
+          // Only where what it shows is another width, or is now (or no longer) as the PDF
+          // printed it: a build of the same paper a few words on says again what the last one
+          // said of nearly every atom, and breaking every paragraph that holds one again (and
+          // sizing every box again, in hundreds of steps each a walk of the paper) was most of
+          // the work between keys on a long paper (G1-F23).
+          const size = atoms.widths[node.type.name] ?? atoms.sharedWidths[node.type.name];
+          if (!again(node, size?.(node), () => drawnOtherwise(node))) return;
           env.forget(doc.resolve(pos).parent);
           any = true;
         });
