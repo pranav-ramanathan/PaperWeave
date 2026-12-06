@@ -302,6 +302,10 @@ function rig(src0 = SRC) {
   const pins = new Map<string, Pin>();
   const applied: { build: string; pinned: string[]; unpinned: string[] }[] = [];
   const builts: string[][] = [];
+  /** The blocks the view knows the build saw, as its layout reads them (features/settle.ts). */
+  const known = new Set<string>();
+  /** Blocks of the view a map does not have (a heading, a picture): the build saw them too. */
+  const boxes: string[] = [];
   const answers = new Map<string, { status: number; body?: unknown }>();
   const asked: string[] = [];
   let timers: { at: number; fn: () => void }[] = [];
@@ -345,7 +349,12 @@ function rig(src0 = SRC) {
         }
         applied.push({ build: b, pinned, unpinned });
       },
-      built: (blocks) => void builts.push([...blocks]),
+      built(blocks) {
+        builts.push([...blocks]);
+        const had = known.size;
+        for (const node of [...blocks, ...boxes]) known.add(node);
+        return known.size > had;
+      },
     },
     deps,
   );
@@ -389,6 +398,8 @@ function rig(src0 = SRC) {
       lastKey = t;
     },
     setBusy: (on: boolean) => void (busy = on),
+    /** The view has a block no map has (a picture, say). */
+    box: (name: string) => void boxes.push(name),
     run,
     /** What the status says, for a page with nothing else unlike the PDF (honest.ts). */
     status: () =>
@@ -606,6 +617,38 @@ describe('where the build set the lines (G1-F1)', () => {
     r.answer('b3', 200, lower);
     heardBuilds(heard(build('b3')));
     await r.run();
+    expect(r.applied).toHaveLength(2);
+    r.s.stop();
+  });
+
+  test('a map that pins nothing new has the page laid out again for what it says the build saw', async () => {
+    // The pictures' rectangles and the map arrive in either order. The layout sets a picture
+    // where the build put it once the settler has said the build saw it (`built`); with the
+    // layout made again only for new pins, a map that pinned nothing new and came after the
+    // rectangles left the pictures where the flow had put them, and the lines after them on
+    // other pages than the PDF's (pages-fidelity's "lines on their page": 17 of 18 in one run
+    // of four, the map held to its rectangles).
+    const r = rig();
+    r.box('Title');
+    const rects = { ...MAP, blocks: [] };
+    r.answer('b1', 200, rects);
+    heardBuilds(heard(build('b1')));
+    await r.run();
+    expect(r.builts).toEqual([[]]);
+    expect(r.applied).toEqual([{ build: 'b1', pinned: [], unpinned: [] }]);
+    expect(r.s.settled()).toBe('b1');
+    // The next build says nothing new: nothing is laid out again.
+    r.answer('b2', 200, rects);
+    heardBuilds(heard(build('b2')));
+    await r.run();
+    expect(r.s.settled()).toBe('b2');
+    expect(r.applied).toHaveLength(1);
+    // A block new since (edited: a new node) that the next build saw: laid out again for it.
+    r.box('Table');
+    r.answer('b3', 200, rects);
+    heardBuilds(heard(build('b3')));
+    await r.run();
+    expect(r.applied.at(-1)).toEqual({ build: 'b3', pinned: [], unpinned: [] });
     expect(r.applied).toHaveLength(2);
     r.s.stop();
   });

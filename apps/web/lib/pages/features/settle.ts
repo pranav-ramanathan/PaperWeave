@@ -72,12 +72,20 @@ export const settle: PagesFeature = {
           lastKey: env.lastKey,
           pins: env.pins,
           // What the build saw as it is now: the text blocks its map has, and every other block
-          // of the document (headings, displays, pictures), which a map does not have.
+          // of the document (headings, displays, pictures), which a map does not have. Says
+          // whether any of them is new to the layout, which is then made again (`apply`).
           built(blocks) {
-            for (const node of blocks) env.built.add(node);
+            let grew = false;
+            const add = (node: PMNode) => {
+              if (env.built.has(node)) return;
+              env.built.add(node);
+              grew = true;
+            };
+            for (const node of blocks) add(node);
             view.state.doc.forEach((node) => {
-              if (node.type.name !== 'paragraph' && node.type.name !== 'list') env.built.add(node);
+              if (node.type.name !== 'paragraph' && node.type.name !== 'list') add(node);
             });
+            return grew;
           },
           apply(changes) {
             // The eye is kept still: what it is on is put back at the same height in the window.
