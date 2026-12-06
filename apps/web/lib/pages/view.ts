@@ -54,6 +54,7 @@ import {
   type Parts,
   roleOf,
 } from './feature';
+import { namedBySource } from './erase';
 import { FEATURES } from './features';
 import { nearOf, roughLines, watchFar } from './far';
 import {
@@ -1414,6 +1415,13 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       }
       return null;
     },
+    atomSaid(node, pos) {
+      for (const atom of parts.atom) {
+        const said = atom(node, pos);
+        if (said) return said;
+      }
+      return { name: namedBySource(node), hidden: !!unprintedOf(node) };
+    },
     caughtUp: (build) => parts.caughtUp.every((up) => up(build)),
     forget: (node) => void ctx.texts.delete(node),
     relayout: (why) => layAgain(why === 'rebreak' ? { rebreak: true } : { settle: true }),
@@ -1886,8 +1894,18 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     return openAt($h.before(1));
   };
 
+  /**
+   * A picture (a block of LaTeX) is selected: there is no caret, and no place for a tool to act
+   * at. Typed keys are refused there, with words (nodes/hardview.ts); a tool is too, as with no
+   * place chosen (G1-INV: a footnote asked for on a selected figure went in at the start of the
+   * paragraph after it, or between two pictures, where no caret was drawn).
+   */
+  const onBlock = () => {
+    const { selection } = view.state;
+    return selection instanceof NodeSelection && selection.node.type.name === 'raw_block';
+  };
   /** Where the toolbar's tools act, now (`held`). */
-  const heldNow = () => (inNew() ? 'new' : placeNow());
+  const heldNow = () => (inNew() ? 'new' : onBlock() ? null : placeNow());
   /**
    * Where the keyboard left the text from, kept as it went (tools.ts): the toolbar's tools act
    * there. Not when it goes into a field of the text's own (a formula's LaTeX, opened in place);
@@ -1896,7 +1914,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   let left: Held | 'new' | null = null;
   const keep = () => {
     const at = heldNow();
-    left = at === 'new' ? at : hold(source.ytext, at);
+    left = at === 'new' || !at ? at : hold(source.ytext, at);
   };
   /** The place just after what ends at `pos` (an open formula, a picture) is where the tools act. */
   const keepAt = (pos: number) => {
