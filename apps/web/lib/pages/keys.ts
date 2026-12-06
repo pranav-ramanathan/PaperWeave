@@ -171,8 +171,13 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
   /** Scroll the view so that the caret's line is in the upper third of what it shows. */
   const lineToUpperThird = (view: EditorView) => {
     const scroller = scrollerOf(view.dom);
-    const { top, bottom } = band(scroller);
-    const want = top + (bottom - top) / 5;
+    // A fifth of the way down the scroller's box, and never under the bars stuck over its top.
+    const { top } = band(scroller);
+    const box =
+      scroller === document.scrollingElement || scroller === document.documentElement
+        ? { top: 0, bottom: window.innerHeight }
+        : scroller.getBoundingClientRect();
+    const want = Math.max(top + f.lineH, box.top + (box.bottom - box.top) / 5);
     // Sheets far from the view are laid out on an estimate until they are drawn (content-
     // visibility): after a long scroll the line is not where it was measured. Measure again.
     for (let i = 0; i < 4; i++) {
@@ -266,31 +271,35 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
     const shown = sight(scroller);
     const pages = Math.ceil(L.slices() / f.cols);
     const pageOf = (r: Row) => target(L.shown(r.b, r.row).slice, f).page;
+    // At the edge of the text already: that is the end of the paper, and nothing moves.
+    const edge = Selection.findFrom(doc.resolve(dir > 0 ? doc.content.size : 0), -dir, true);
+    if (edge && edge.head === selection.head) return stop(view, dir, shift);
     // Where the caret is drawn in the window, before the view moves.
     const caret = view.coordsAtPos(selection.head);
     const was = scroller.scrollTop;
     scrollBy(scroller, dir * Math.max(f.lineH, 0.9 * (shown.bottom - shown.top)));
-    if (Math.abs(scroller.scrollTop - was) < 1) {
-      // No further that way: to the edge of the text.
-      const edge = Selection.findFrom(doc.resolve(dir > 0 ? doc.content.size : 0), -dir, true);
+    /** No further that way: to the edge of the text, and the end is said. */
+    const toEdge = () => {
       if (!edge) return false;
-      if (edge.head === selection.head) return stop(view, dir, shift);
       goal = null;
       go(view, edge.head, shift);
       say(dir > 0 ? 'End of paper' : 'Start of paper');
       return true;
-    }
+    };
+    if (Math.abs(scroller.scrollTop - was) < 1) return toEdge();
     // The place now drawn where the caret was, as a browser finds it: under the same point, or
-    // the nearest text below it (past the room between two sheets, or a picture), else above.
+    // the nearest text to it, below or above (past the room between two sheets, or a picture).
     const at = (top: number) => {
+      if (top < shown.top || top > shown.bottom) return null;
       const hit = view.posAtCoords({ left: caret.left, top });
       return hit && doc.resolve(hit.pos).parent.inlineContent ? hit.pos : null;
     };
     const y = (caret.top + caret.bottom) / 2;
     let pos: number | null = null;
-    for (let t = y; pos === null && t < shown.bottom; t += f.lineH / 2) pos = at(t);
-    for (let t = y; pos === null && t > shown.top; t -= f.lineH / 2) pos = at(t);
-    if (pos === null) return stop(view, dir, shift);
+    for (let d = 0; pos === null && d < shown.bottom - shown.top; d += f.lineH / 2)
+      pos = at(y + d) ?? at(y - d);
+    // Nothing past the caret's place that way (the text ends on the screen): its edge.
+    if (pos === null || (dir > 0 ? pos <= selection.head : pos >= selection.head)) return toEdge();
     const to = L.rowAt(pos);
     goal = { x, at: pos };
     go(view, pos, shift, false);

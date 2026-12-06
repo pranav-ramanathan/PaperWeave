@@ -593,6 +593,29 @@ test('the outline moves Pages: the heading a third of the way down, the caret at
   }
 });
 
+/**
+ * In Source, the editor has scrolled to the place a jump asked for, and is still: it was at its top
+ * (each jump here goes below the first screen), and its scroll has not changed over two frames.
+ * CodeMirror scrolls in its next measure, a frame after the jump, and again if the lines it
+ * brings in are taller than it guessed: read before then, the line was still below the editor
+ * (CI, #480: shares of 1.5 to 1.9 in 3 of 5 runs).
+ */
+const sourceStill = (page: Page) =>
+  expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const scroller = document.querySelector<HTMLElement>('.editor .cm-scroller')!;
+          const frame = () => new Promise((done) => requestAnimationFrame(done));
+          const was = scroller.scrollTop;
+          await frame();
+          await frame();
+          return was > 0 && scroller.scrollTop === was;
+        }),
+      { message: 'the editor has scrolled to the place and is still' },
+    )
+    .toBe(true);
+
 /** In Source: where a line of the file is drawn in the editor's scroller, as a share of it. */
 const sourceShare = (page: Page, text: string) =>
   page.evaluate((text) => {
@@ -615,7 +638,7 @@ test("in Source, the outline and an error's link put their line a third of the w
   for (const title of ['Results', 'Method']) {
     await scroller.evaluate((s) => s.scrollTo({ top: 0, behavior: 'instant' }));
     await outline(page, title).click();
-    await expect.poll(() => sourceShare(page, `\\section{${title}}`)).not.toBeNull();
+    await sourceStill(page);
     const share = (await sourceShare(page, `\\section{${title}}`))!;
     console.log(`pages-onscreen source outline ${title}: ${JSON.stringify({ share })}`);
     expect(share).toBeGreaterThan(0.15);
@@ -627,9 +650,9 @@ test("in Source, the outline and an error's link put their line a third of the w
   await expect(place).toBeVisible({ timeout: 120_000 });
   await scroller.evaluate((s) => s.scrollTo({ top: 0, behavior: 'instant' }));
   await place.click();
+  await sourceStill(page);
   const errorLine =
     'We train with a learning rate of $3 \\times 10^{-4}$ for 40 epochs. \\nosuchmacro';
-  await expect.poll(() => sourceShare(page, errorLine)).not.toBeNull();
   const share = (await sourceShare(page, errorLine))!;
   console.log(`pages-onscreen source error link: ${JSON.stringify({ share })}`);
   expect(share).toBeGreaterThan(0.15);
