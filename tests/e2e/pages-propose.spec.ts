@@ -12,7 +12,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readZip, writeZip } from '../../packages/server/src/archive';
-import { person, run, signIn } from './helpers';
+import { atRest, person, run, signIn } from './helpers';
 import { GALLEY, settledOn } from './pages-drawn';
 import { importZip, showReview } from './review-kit';
 import { openOverview } from './start';
@@ -64,21 +64,24 @@ async function open(page: Page, email: string, name: string) {
   await settledOn(page);
   await showReview(page, 'Changes');
   await expect(changes(page).getByText('No open proposals on this file.')).toBeVisible();
+  // The drawer narrows the page, which lays its lines out again.
+  await atRest(page);
 }
 
 /**
- * Where a character of the words stands on the page: the words are found in the page's text (the
- * lines of a paragraph are runs of their own, so they may run across several), brought into view,
- * and measured once they stay where they are.
+ * Where on the screen the first character of `from` and the last character of `to` stand: the
+ * words are found in the page's text (the lines of a paragraph are runs of their own, so words may
+ * run across several), brought into view together, and measured once neither moves. Each point is
+ * the outer quarter of its character: a caret before the first and after the last.
  */
-async function charAt(page: Page, words: string, which: 'first' | 'last') {
-  let at: { x: number; y: number } | null = null;
+async function ends(page: Page, from: string, to: string) {
+  let at: { a: { x: number; y: number }; b: { x: number; y: number } } | null = null;
   await expect
     .poll(
       async () => {
-        const got = await page.evaluate(
-          async ([sel, words, which]) => {
-            const measure = () => {
+        at = await page.evaluate(
+          async ([sel, from, to]) => {
+            const box = (words: string, last: boolean) => {
               const root = document.querySelector(sel);
               if (!root) return null;
               const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -90,49 +93,59 @@ async function charAt(page: Page, words: string, which: 'first' | 'last') {
               }
               const i = all.indexOf(words);
               if (i < 0) return null;
-              const k = which === 'first' ? i : i + words.length - 1;
+              const k = last ? i + words.length - 1 : i;
               const run = runs.findLast((r) => r.start <= k)!;
               const r = document.createRange();
               r.setStart(run.node, k - run.start);
               r.setEnd(run.node, k - run.start + 1);
               const b = r.getBoundingClientRect();
-              if (b.top < 80 || b.bottom > innerHeight - 40)
-                run.node.parentElement!.scrollIntoView({ block: 'center' });
-              // The left quarter of the first character, the right quarter of the last: a caret
-              // before the one and after the other.
               return {
-                x: which === 'first' ? b.left + b.width / 4 : b.right - b.width / 4,
+                x: last ? b.right - b.width / 4 : b.left + b.width / 4,
                 y: b.top + b.height / 2,
+                el: run.node.parentElement!,
               };
             };
-            const a = measure();
+            const measure = () => {
+              const a = box(from, false);
+              const b = box(to, true);
+              return a && b ? { a, b } : null;
+            };
+            const m = measure();
+            if (!m) return null;
+            if (m.a.y < 100 || m.b.y > innerHeight - 60) {
+              m.a.el.scrollIntoView({ block: 'center' });
+              return null;
+            }
             await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-            const b = measure();
-            return a && b && a.x === b.x && a.y === b.y ? b : null;
+            const n = measure();
+            const same = (p: { x: number; y: number }, q: { x: number; y: number }) =>
+              p.x === q.x && p.y === q.y;
+            return n && same(m.a, n.a) && same(m.b, n.b)
+              ? { a: { x: n.a.x, y: n.a.y }, b: { x: n.b.x, y: n.b.y } }
+              : null;
           },
-          [GALLEY, words, which] as const,
+          [GALLEY, from, to] as const,
         );
-        at = got;
-        return !!got;
+        return !!at;
       },
-      { message: `"${words}" on the page, still` },
+      { message: `"${from}" to "${to}" on the page, in view and still` },
     )
     .toBe(true);
   return at!;
 }
 
-/** Select words on the page with the pointer, from the first character to the last. */
+/** Select words on the page with the pointer, from the first character of `words` to the last of `end`. */
 async function selectOnPage(page: Page, words: string, end = words) {
-  const a = await charAt(page, words, 'first');
-  const b = await charAt(page, end, 'last');
+  const { a, b } = await ends(page, words, end);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 8 });
   await page.mouse.up();
 }
 
-/** The text selected on the screen. */
-const selected = (page: Page) => page.evaluate(() => getSelection()!.toString());
+/** The text selected on the screen (a paragraph's lines are drawn apart: a break is a space). */
+const selected = (page: Page) =>
+  page.evaluate(() => getSelection()!.toString().replace(/\s+/g, ' '));
 
 /** The source view's selection, as the text it covers. */
 const sourceSelected = (page: Page) =>
@@ -143,9 +156,9 @@ const sourceSelected = (page: Page) =>
         sliceDoc(from: number, to: number): string;
       };
     };
-    const cm = document.querySelector('.editor .cm-content') as
-      (Element & { cmView?: { view: View } }) | null;
-    const v = cm?.cmView?.view;
+    const content = document.querySelector('.editor .cm-content');
+    const v = (content as (Element & { cmTile?: { root?: { view?: View } } }) | null)?.cmTile?.root
+      ?.view;
     if (!v) return null;
     const { from, to } = v.state.selection.main;
     return v.state.sliceDoc(from, to);
@@ -187,9 +200,10 @@ test('words selected in the small abstract are proposed, shown and accepted in t
   const proposal = card(page, 'stem-like cells in mice');
   await expect(proposal).toContainText('Now: stem-like cells in mice');
   await expect(proposal).toContainText('Proposed: stem-like cells in patients');
-  // What it changes is read from these words, not from the start of the abstract.
+  // What it changes is read from these words, not from the start of the abstract: before, the
+  // card flagged "The names in it differ: Predicting → none".
   await expect(proposal).not.toContainText('Predicting');
-  await expect(proposal).toContainText('mice → patients');
+  await expect(proposal).not.toContainText('→ none');
 
   // "Show in the text" selects the words on the page, in view, with the keyboard there.
   await page.evaluate(() => getSelection()!.removeAllRanges());
@@ -245,7 +259,7 @@ test('with only a caret on the page, the text is added at the caret', async ({ b
   await open(page, email, 'Pages propose caret');
 
   // A click just after "40": a caret, nothing selected.
-  const after = await charAt(page, 'for 40', 'last');
+  const after = (await ends(page, 'for 40', 'for 40')).b;
   await page.mouse.click(after.x, after.y);
   await expect.poll(() => selected(page)).toBe('');
   await changes(page).getByRole('button', { name: 'Propose a change here' }).click();

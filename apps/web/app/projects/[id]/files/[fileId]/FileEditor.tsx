@@ -1996,9 +1996,10 @@ export default function FileEditor(props: {
       // visual editor behind the page is only the bridge to the text: its caret stood where the
       // file's text arrived, the start of the abstract, and a proposal made on words selected on
       // the page was anchored there.
-      const onPage = pagesOn && modeNow.current === 'visual' ? pagesHandle.current.stretch() : null;
-      if (onPage && 'refused' in onPage) return onPage;
-      if (pagesOn && modeNow.current === 'visual' && !onPage) return null;
+      const inPagesNow = pagesOn && modeNow.current === 'visual';
+      const got = inPagesNow ? pagesHandle.current.stretch() : null;
+      if (inPagesNow && (!got || 'refused' in got)) return got;
+      const onPage = got && !('refused' in got) ? got : null;
       const inVisual = !onPage && visual && modeNow.current === 'visual';
       if (inVisual) visual.catchUp();
       const sel = inVisual ? visual.editor.state.selection : view.state.selection.main;
@@ -2400,7 +2401,6 @@ export default function FileEditor(props: {
   // The restore a note is about: the one that took this file out, or the one made under it.
   const about = left ? (left.why === 'restore' ? left.restore : null) : restore;
   const changes = about && restoreChanges(projectId, about);
-  // The review lists: in the workspace's drawer, or beside the text on a page without one.
   /** "Edit in Source", for a selection on the page that a review cannot anchor at (G1-F30). */
   const toSource = () => {
     rememberView('source');
@@ -2408,6 +2408,7 @@ export default function FileEditor(props: {
     setFindOpen(null);
     if (modeNow.current !== 'source') switchTo.current('source');
   };
+  // The review lists: in the workspace's drawer, or beside the text on a page without one.
   const review = (
     <ReviewPanel>
       <Proposals
