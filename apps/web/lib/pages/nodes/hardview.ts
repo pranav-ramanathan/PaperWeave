@@ -155,6 +155,7 @@ const CSS = `
 .pg-hard-wrap .pg-hard-source{margin:0;font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;white-space:pre-wrap;overflow:hidden;color:#2f4f7f;word-spacing:0}
 .pg-hard-wrap .pg-hard-line[role=progressbar]{position:absolute;left:0;right:0;bottom:0}
 .pg-hard-wrap .pg-hard-line:not([role=progressbar]){font:400 .8em/var(--pg-line) var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c;margin:0}
+.pg-hard-wrap .pg-hard-body:not(:empty)+.pg-hard-line:not([role=progressbar]):not(:empty){position:absolute;left:0;bottom:0;padding:0 .4em 0 0;background:rgb(255 255 255/.92)}
 .pg-hard-wrap .pg-hard-log{color:#8a1c1c;text-decoration:underline}
 .pg-hard-hint{font:400 .8em/var(--pg-line) var(--pw-font-sans,system-ui),sans-serif;color:#555;height:var(--pg-line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pg-galley .pg-hard-wrap.ProseMirror-selectednode .pg-hard{outline:2px solid #146ee0;outline-offset:1px}
@@ -357,12 +358,17 @@ export function createHard(env: HardEnv): Hards {
   };
 
   // ---- sizes ---------------------------------------------------------------------------------
-  /** The picture's height as the PDF has it (and the line under one that did not compile). */
+  /**
+   * The picture's height as the PDF has it. One that did not compile is no taller (G1-F26): its
+   * line ("This did not compile") is drawn over the foot of the old picture, in its box. With a
+   * line of room of its own, the block was taller than the room the build gave it, and after a
+   * failed build the blocks after it were laid out again from there, over the pictures that
+   * stayed where the build had put them.
+   */
   const pictureH = (node: PMNode) => {
-    const state = stateOf(node);
     const pieces = piecesOf(node);
-    if (state === 'source' || !pieces) return 0;
-    return q(pieces.reduce((sum, r) => sum + r.h * PX, 0) + (state === 'failed' ? env.lineH : 0));
+    if (stateOf(node) === 'source' || !pieces) return 0;
+    return q(pieces.reduce((sum, r) => sum + r.h * PX, 0));
   };
   /** The rows the open field takes: its lines, and where a long one wraps, the rows it wraps to. */
   const draftRows = (v: HardView) =>
