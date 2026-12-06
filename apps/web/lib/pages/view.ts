@@ -423,7 +423,8 @@ function partOf(
   hold: Hold | null,
   typing: Typing | null,
   tag = tagOf(node),
-  exact = true,
+  /** Whether it is broken now if it has to be broken (asked only then). */
+  exact: () => boolean = () => true,
 ): Omit<Part, 'row'> {
   const key = `${set.width}|${set.indent}|${set.justify}|${set.space?.width}|${set.space?.shrink}|${ctx.policy}|${ctx.version}|${tag}`;
   const width = set.width;
@@ -434,7 +435,7 @@ function partOf(
   const caret = typing !== null && typing.node === node;
   // Far from the screen and not broken for this setting: the lines it had stand for now, or an
   // estimate (far.ts). It is broken in a later step, or once it comes near.
-  if (!exact && !caret && !hold) {
+  if (!caret && !hold && !exact()) {
     if (had)
       return { node, pos, para: had.para, lines: had.lines, width, pinned: false, rough: true };
     const guess = readPara(
@@ -551,7 +552,16 @@ function lay(
   // before `upTo` after all is broken in a second pass (below).
   const horizon = upTo;
   const measured = (through: number) => {
-    const until = budget > 0 ? performance.now() + budget : 0;
+    // The step's time, counted from the first block that has something to break or to size: the
+    // walk to it over blocks that are done takes none of it. Counted from the first block of the
+    // paper, a step on a long paper spent its time getting to where the work was, did a block or
+    // two, and hundreds of steps (each a walk of the paper) followed every build (G1-F23).
+    let until = 0;
+    const inTime = () => {
+      if (budget <= 0) return false;
+      if (!until) until = performance.now() + budget;
+      return performance.now() < until;
+    };
     const blocks: Laid[] = [];
     const units: Block[] = [];
     let prev: Laid | null = null;
@@ -560,10 +570,9 @@ function lay(
       const name = node.type.name;
       const role = roleOf(ctx.parts, node);
       const bi = blocks.length;
-      const exact =
-        bi <= through ||
-        Math.floor(height / f.colH) < horizon ||
-        (until > 0 && performance.now() < until);
+      const close = bi <= through || Math.floor(height / f.colH) < horizon;
+      /** Whether this block is broken (or sized) now: asked only if it has to be. */
+      const exact = () => close || inTime();
       // Printed nothing: no room, no glue, and not between the blocks around it. It stays in the
       // document (a box of no height), and the next block is set as if it were not there.
       if (role?.kind === 'unprinted') {
@@ -650,7 +659,7 @@ function lay(
         let rough = false;
         if (role?.kind === 'box') h = role.height;
         else if (!sized) h = boxRows(node, ctx) * f.lineH;
-        else if (exact) {
+        else if (close || (had?.v !== v && inTime())) {
           h = sized(node);
           ctx.boxH.set(node, { v, h });
         } else if (had?.v === v) h = had.h;
