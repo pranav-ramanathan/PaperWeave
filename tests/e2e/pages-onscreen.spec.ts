@@ -241,8 +241,23 @@ const where = (page: Page) =>
     };
   }, GALLEY);
 
+/**
+ * Bring the paragraph with `words` to the middle of the screen, and wait for the page to be at rest
+ * there: a page scrolled to is laid out again a frame later (far.ts), and its lines can move.
+ * Pressed before that, a press measured on a word could land beside it (as pages-pictures clicks
+ * a picture: scrolled to, at rest, then pressed). Seen once in 5 in CI, #480.
+ */
+async function toWords(page: Page, words: string) {
+  await page.locator(GALLEY).evaluate((g, words) => {
+    const p = [...g.querySelectorAll('p, h2, li')].find((x) => x.textContent?.includes(words));
+    p?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, words);
+  await atRest(page);
+}
+
 /** A click just after `word`, with the text's keyboard and the caret there. */
 async function clickAfter(page: Page, word: string) {
+  await toWords(page, word);
   const at = await pointAfter(page, GALLEY, word);
   await page.mouse.click(at.x, at.y);
   await expect.poll(async () => (await where(page)).before.endsWith(word)).toBe(true);
@@ -324,6 +339,7 @@ for (const breaker of ['tex', 'first-fit'] as const)
     const was = (await page.locator(ROOT).getAttribute('data-settled')) ?? '';
     // A click after the words, and typing at once, as the reviewer did; the caret's place in the
     // window from the first frame after the click on.
+    await toWords(page, 'reaches 0.87');
     const at = await pointAfter(page, GALLEY, 'reaches 0.87');
     await page.mouse.click(at.x, at.y);
     const stop = await watchCaret(page);

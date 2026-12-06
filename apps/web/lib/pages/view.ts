@@ -87,7 +87,7 @@ import {
   type SettledFrom,
   sliceOf,
 } from './anchors';
-import { reveal, scrollBy, scrollerOf, sight } from './eye';
+import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
 import { unprintedOf } from './pageone';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
@@ -1832,11 +1832,29 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       done = true;
       fn();
     };
-    if (trs.some((t) => t.docChanged && !t.getMeta('projection'))) {
-      if (!view.hasFocus()) return null;
+    // A key typed, or a step of the pages out of sight being laid out (far.ts, many a second on a
+    // long paper after an edit): from the layout alone. Read from the screen, each step forced a
+    // layout of the whole view before and after it, and bringing the 27 other pages of a 30-page
+    // paper up to date after an edit took 1319 ms, not 400 (pages.perf, P16).
+    const typed = trs.some((t) => t.docChanged && !t.getMeta('projection'));
+    const far = trs.some((t) => {
+      const told = t.getMeta(layoutKey) as Told | undefined;
+      return !!told && 'flush' in told;
+    });
+    if (typed || far) {
       const top = (l: Layout, r: { b: number; row: number }) =>
         rowBox(l.placement.blocks[r.b], r.row, l.blocks[r.b].lh, f).y;
-      const r = rowAt(before, was.selection.head);
+      // The caret's line while the text has the keyboard and it is in sight (a key's always is);
+      // else the first line in sight, from the band last read off the screen (`inSight`).
+      const band = inSight ?? readSight();
+      let r: { b: number; row: number } | null = null;
+      if (view.hasFocus()) {
+        const c = rowAt(before, was.selection.head);
+        const y = top(before, c);
+        if (typed || !band || (y + before.blocks[c.b].lh > band.top && y < band.bottom)) r = c;
+      }
+      if (!r && !typed && band) r = firstInSight(before, band);
+      if (!r) return null;
       const at = lineOfRow(before.blocks[r.b], r.row);
       const first = at ? at.part.pos + at.part.lines[at.li].from : before.blocks[r.b].start;
       const y0 = top(before, r);
@@ -1873,6 +1891,38 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       if (y1 != null && Math.abs(y1 - y0) > 0.5) scrollBy(scrollerOf(view.dom), y1 - y0);
     });
   };
+  /**
+   * The band of the galley in sight (from its top, in CSS pixels), as last read off the screen: at
+   * every scroll, when the screen is laid out anyway. Read from it, a key or a step of the far
+   * pages forces no layout (`keepEye`).
+   */
+  let inSight: { top: number; bottom: number } | null = null;
+  const readSight = () => {
+    if (view.isDestroyed) return null;
+    const s = sight(scrollerOf(view.dom));
+    const o = view.dom.getBoundingClientRect().top;
+    inSight = { top: s.top - o, bottom: s.bottom - o };
+    return inSight;
+  };
+  /** The first row of a layout whose top is in the band `band` (galley pixels). */
+  const firstInSight = (l: Layout, band: { top: number; bottom: number }) => {
+    for (let b = 0; b < l.blocks.length; b++) {
+      const p = l.placement.blocks[b];
+      const { rows, lh } = l.blocks[b];
+      if (p.apart || rowBox(p, rows - 1, lh, f).y < band.top) continue;
+      for (let row = 0; row < rows; row++) {
+        const y = rowBox(p, row, lh, f).y;
+        if (y >= band.top && y < band.bottom) return { b, row };
+      }
+    }
+    return null;
+  };
+  // Read again after a scroll, when it is next needed.
+  const scrolled = () => void (inSight = null);
+  document.addEventListener('scroll', scrolled, { capture: true, passive: true });
+  addEventListener('resize', scrolled);
+  addEventListener(SCROLLED, scrolled);
+
   /**
    * What keeps the eye still through the change being drawn now (`keepEye`). A change drawn while
    * another is (a feature's view dispatching as it is updated) has its own, and the outer one is
@@ -2176,6 +2226,9 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       return stretchOf(bridge.model, view.state.doc, from, to);
     },
     destroy() {
+      document.removeEventListener('scroll', scrolled, { capture: true });
+      removeEventListener('resize', scrolled);
+      removeEventListener(SCROLLED, scrolled);
       root.removeEventListener('blur', leave, true);
       keepAfter = null;
       undo.removeTrackedOrigin(bridge);

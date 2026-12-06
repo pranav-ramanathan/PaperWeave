@@ -48,7 +48,12 @@ export function scrollBy(scroller: HTMLElement, top: number, left = 0) {
   if (!top && !left) return;
   const box = scroller === document.documentElement ? window : scroller;
   box.scrollBy({ top, left, behavior: 'instant' });
+  // Said at once: the browser's own `scroll` comes a frame later, and what was in sight is not.
+  dispatchEvent(new Event(SCROLLED));
 }
+
+/** Said on the window as soon as `scrollBy` has scrolled. */
+export const SCROLLED = 'pw-scrolled';
 
 /** Room kept between a revealed line and the edge of what is shown. */
 const MARGIN = 8;
