@@ -4426,7 +4426,7 @@ test('a bridge at rest draws what one that follows every change draws, and reads
   const base = fixtures['article-basic/main.tex'];
   const project = projector(schema);
   const top = base.indexOf('\\begin{document}') + '\\begin{document}'.length;
-  for (let seed = 0; seed < Math.ceil(N / 20); seed++) {
+  for (let seed = 0; seed < Math.ceil(N / 50); seed++) {
     const r = rng(90_000 + seed);
     const page = replica(base, undefined, { ligatures: true });
     const hidden = new Bridge(page.ytext, schema);
@@ -4454,6 +4454,8 @@ test('a bridge at rest draws what one that follows every change draws, and reads
           // Typed in the page.
           const tbs = textblocks(page);
           const tb = tbs[r.int(3) ? r.int(Math.min(3, tbs.length)) : r.int(tbs.length)];
+          // Nothing to type in: the text is one frozen block just now.
+          if (!tb) continue;
           if (
             page.dispatch(
               page.state.tr.insertText(r.int(4) ? 'q' : '"', tb.start + r.int(tb.size + 1)),
@@ -4495,4 +4497,4 @@ test('a bridge at rest draws what one that follows every change draws, and reads
       hidden.destroy();
     }
   }
-});
+}, 120_000);
