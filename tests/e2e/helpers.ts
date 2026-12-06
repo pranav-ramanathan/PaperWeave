@@ -390,24 +390,30 @@ async function logHoldsEditor(page: Page, timeout = 15_000) {
  * answer that took longer than the rest of the wait (the file store slow, or not answering)
  * left that as the last word: the test failed showing text that looked as if keys had been
  * lost, while the page and the database had every one (G1-F24, G1-F25).
+ *
+ * `within` is the time for all three together, the same the export alone had: each layer has
+ * what the ones before it left.
  */
 export async function savedBytes(
   page: Page,
   want: string,
   exported: () => Promise<string>,
-  message = 'the saved file',
+  { within, message = 'the saved file' }: { within: number; message?: string },
 ) {
+  const until = Date.now() + within;
+  // Never 0, which would be no limit at all.
+  const left = () => Math.max(1, until - Date.now());
   await expect
     .poll(() => editorText(page), {
       message: `${message}: the page's editor holds it (a difference here is in the page: a key lost, or put elsewhere)`,
-      timeout: 20_000,
+      timeout: left(),
     })
     .toBe(want);
-  await logHoldsEditor(page, 30_000);
+  await logHoldsEditor(page, left());
   await expect
     .poll(exported, {
       message: `${message}: the export gives it (the page and the database already hold it)`,
-      timeout: 20_000,
+      timeout: left(),
     })
     .toBe(want);
 }

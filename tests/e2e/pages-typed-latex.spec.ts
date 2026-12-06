@@ -147,7 +147,7 @@ async function clickAfterWord(page: Page, word: string) {
 
 /** The file is saved as `want`: the paper's export gives it, and the editor says it is saved. */
 async function savedAs(page: Page, want: string) {
-  await savedBytes(page, want, () => exported(page));
+  await savedBytes(page, want, () => exported(page), { within: 15_000 });
   await expect(page.locator('.editor-bar > [role="status"][data-state]')).toHaveText(
     'All edits saved.',
     { timeout: 15_000 },

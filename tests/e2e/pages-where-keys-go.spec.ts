@@ -42,7 +42,7 @@ async function exported(page: Page): Promise<string> {
  * status, which rightly says "1 edit not saved" while a draft is held.
  */
 const savedIs = (page: Page, text: string, message: string) =>
-  savedBytes(page, text, () => exported(page), message);
+  savedBytes(page, text, () => exported(page), { within: 20_000, message });
 
 type B = { id: string; status: string; stale: boolean };
 const builds = async (page: Page) =>
