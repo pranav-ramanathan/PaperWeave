@@ -732,7 +732,9 @@ export function lineDecorations(
       const end = line.hyphen && para ? wordEnd(para.text, line.to) : line.to;
       const rest = para ? para.text.slice(line.to, end) : '';
       if (end > line.to)
-        out.push(Decoration.inline(pos + line.to, pos + end, { 'aria-hidden': 'true' }));
+        out.push(
+          Decoration.inline(pos + line.to, pos + end, { class: 'pg-tail', 'aria-hidden': 'true' }),
+        );
       // Where the line may wrap after the spaces it ends in, the browser wraps there itself.
       if (!(soft && line.trail && !line.hyphen && jump === null))
         out.push(
