@@ -504,10 +504,14 @@ function unlikeOf(
       if (!w) {
         // Not carried to a text block of the page (carry.ts says when): the block at its place
         // in the file, if nothing is said of it yet (one that is not on TeX's lines is, above).
+        // Not a difference where it is in a picture of the PDF's own: the text of a theorem or
+        // a float is a paragraph to the line map, and on the page it takes no room of its own
+        // (`unprinted`, under the picture that covers it) or is the picture itself.
         const b = blockAt(env, pr.from, at);
         const words = provenWords({ ...NOT_SET, lines: pr.lines });
         if (b === null) lost.push({ pos: null, page: pr.page, what: `a paragraph ${words}` });
-        else if (!said.has(b)) tell(b, `${noun(b)} ${words}`);
+        else if (!said.has(b) && placed[b]!.lh > 0 && !isHard(placed[b]!.node))
+          tell(b, `${noun(b)} ${words}`);
         continue;
       }
       if (said.has(w.b)) continue;
