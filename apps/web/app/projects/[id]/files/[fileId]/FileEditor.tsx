@@ -512,6 +512,8 @@ export default function FileEditor(props: {
    * person chooses (lib/pages/held.ts). While there is one the status never says "saved".
    */
   const [heldList, setHeldList] = useState<readonly Held[]>([]);
+  // The held edits with a choice to make: not one still being typed in an open box (G1-F29).
+  const heldShown = heldList.filter((h) => !h.editing);
   const heldNow = useRef<{ board: HeldEdits | null; list: readonly Held[] }>({
     board: null,
     list: [],
@@ -2496,28 +2498,31 @@ export default function FileEditor(props: {
           restore={restore}
           held={heldList}
         />
-        {heldList.length > 0 && !sync.refused && (
+        {heldShown.length > 0 && !sync.refused && (
           <span role="group" aria-label="Your edit that is not saved">
             <button
               type="button"
-              aria-disabled={heldList[0]!.invalid ? true : undefined}
-              title={heldList[0]!.invalid ?? undefined}
+              aria-disabled={heldShown[0]!.invalid ? true : undefined}
+              title={heldShown[0]!.invalid ?? undefined}
               onClick={() => {
-                if (!heldList[0]!.invalid) void heldNow.current.board?.mine(heldList[0]!.key);
+                if (!heldShown[0]!.invalid) void heldNow.current.board?.mine(heldShown[0]!.key);
               }}
             >
               Use mine
             </button>
-            {heldList[0]!.invalid && (
-              <button type="button" onClick={() => heldNow.current.board?.fix(heldList[0]!.key)}>
+            {heldShown[0]!.invalid && (
+              <button type="button" onClick={() => heldNow.current.board?.fix(heldShown[0]!.key)}>
                 Fix it here
               </button>
             )}
-            <button type="button" onClick={() => heldNow.current.board?.theirs(heldList[0]!.key)}>
-              {heldList[0]!.conflict ? 'Use theirs' : 'Drop mine'}
+            <button type="button" onClick={() => heldNow.current.board?.theirs(heldShown[0]!.key)}>
+              {heldShown[0]!.conflict ? 'Use theirs' : 'Drop mine'}
             </button>
             {mode !== 'source' && (
-              <button type="button" onClick={() => heldNow.current.board?.source(heldList[0]!.key)}>
+              <button
+                type="button"
+                onClick={() => heldNow.current.board?.source(heldShown[0]!.key)}
+              >
                 Open in Source
               </button>
             )}
@@ -2848,7 +2853,13 @@ function SaveStatus({
       role="status"
       aria-live="polite"
       data-state={sync.connected ? 'online' : 'offline'}
-      data-held={held.length ? (held.some((e) => e.conflict) ? 'conflict' : 'edit') : undefined}
+      data-held={
+        held.some((e) => !e.editing)
+          ? held.some((e) => e.conflict)
+            ? 'conflict'
+            : 'edit'
+          : undefined
+      }
     >
       {status}
     </span>

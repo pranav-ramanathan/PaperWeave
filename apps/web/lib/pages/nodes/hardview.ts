@@ -23,7 +23,12 @@
 // - Enter opens the LaTeX with the caret at its start, brought fully into view, its long lines
 //   wrapped; the arrows stay in it; Escape closes it and gives the keyboard to the next stop after
 //   the block, even where the edit made the block again as something else; an edit saved says so.
-//   While the field holds an edit, or one was refused, it is held (held.ts): "1 edit not saved".
+//   While the field holds an edit, it is held (held.ts) as one that applies on leaving ("Editing
+//   Table 1; changes apply when you leave the box", G1-F29); one refused is "1 edit not saved".
+// - It is "changed by someone else" only when the block's source is no longer the source it was
+//   opened with, while it is open and not being left: the box's own edit going in is not one
+//   (G1-F29). A bare `%` that hides the rest of its line is flagged as it is typed (percent.ts),
+//   and Ctrl+. writes `\%` there.
 // - New LaTeX stands alone if it does without the comments it ends in (regions.ts).
 // - No picture is drawn over a line of text: where the text before one runs into it, it is set
 //   lower (`guard`), and the status says by how much.
@@ -73,6 +78,7 @@ import type { Row } from '../keys';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import { unprintedOf } from '../pageone';
 import { PdfDocs } from '../pdfdoc';
+import { percentWords, strayPercent } from '../percent';
 import { footMark, isFootnote, regionsOf, withoutTrailingComments } from '../regions';
 import { type Frame, q } from '../sheets';
 import {
@@ -667,14 +673,19 @@ export function createHard(env: HardEnv): Hards {
       this.node = node;
       if (this.open) {
         // A co-author changed this very block while it is open. Nothing typed here is touched;
-        // leaving will find the text changed and refuse to overwrite it.
+        // leaving will find the text changed and refuse to overwrite it. Its source against the
+        // source it was opened with, never its picture or the build (G1-F29). Not while the box
+        // is being left (`busy`): what changes it then is the box's own edit going in. A
+        // co-author's change that comes first, the server refuses the edit over (`commit`).
         readDoc(this.view.state.doc);
         const text = theoremOf(node)?.text ?? node.attrs.src;
-        if (text !== this.open.base && !this.open.changed) {
+        if (text !== this.open.base && !this.open.changed && !this.open.busy) {
           this.open.changed = true;
           this.note(
             'This block was changed by someone else while it was open. What you type is not applied over it.',
           );
+          // An edit typed in it is now one that cannot go in as it is: the status says so.
+          if (env.held?.holds(this)) this.hold(this.open, true, true);
         }
         if (was !== node) queueMicrotask(() => !this.dead && this.size());
       }
@@ -808,6 +819,11 @@ export function createHard(env: HardEnv): Hards {
       note.className = 'pg-hard-note';
       note.setAttribute('role', 'status');
       note.hidden = true;
+      // Ctrl+. (Cmd+. on a Mac) puts right the bare `%` the box flags (G1-F29).
+      mini.dom.addEventListener('keydown', (e) => {
+        if (e.key !== '.' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+        if (this.fixPercent()) e.preventDefault();
+      });
       this.open = {
         mini,
         base,
@@ -858,7 +874,8 @@ export function createHard(env: HardEnv): Hards {
         rows = Math.max(rows, Math.round(field.scrollHeight / env.lineH));
       }
       field.style.height = `${rows * env.lineH}px`;
-      o.note.textContent = o.problem ?? '';
+      // A status: said when what it says changes, not at every key that leaves it as it was.
+      if (o.note.textContent !== (o.problem ?? '')) o.note.textContent = o.problem ?? '';
       o.note.hidden = !o.problem;
       const changed = rows !== o.rows;
       o.rows = rows;
@@ -879,15 +896,38 @@ export function createHard(env: HardEnv): Hards {
       // Typing again after a refusal: the refusal was about the text it was.
       if (o.problem !== null && !o.changed) o.problem = null;
       o.refused = false;
+      // A bare `%` that hides the rest of its line is said in the box as it is typed (G1-F29).
+      const pct = o.problem === null ? strayPercent(o.mini.value()) : null;
+      if (pct) o.problem = percentWords(pct);
       this.fit();
       this.size();
-      // While the field holds an edit, it is not in the paper, and the status says so (G1-F16).
+      // While the field holds an edit, it is not in the paper, and the status says so (G1-F16):
+      // as an edit that applies when the box is left, not as one that failed (G1-F29).
       if (o.mini.value() === o.base) env.held?.release(this);
-      else if (!env.held?.holds(this)) this.hold(o, false, true);
+      else if (!env.held?.holds(this)) this.hold(o, false, true, true);
+    }
+
+    /** Ctrl+. in the box: the bare `%` it flags is written `\%`, as typed (undo takes it back). */
+    private fixPercent() {
+      const o = this.open;
+      const pct = o && strayPercent(o.mini.value());
+      if (!o || !pct) return false;
+      const field = o.mini.dom;
+      const [a, b] = [field.selectionStart, field.selectionEnd];
+      field.setSelectionRange(pct.at, pct.at + 1);
+      // As if typed: the field's own undo has it, and `input` is heard (`typed`).
+      if (!document.execCommand('insertText', false, '\\%')) {
+        field.setRangeText('\\%');
+        this.typed();
+      }
+      const shift = (n: number) => (n > pct.at ? n + 1 : n);
+      field.setSelectionRange(shift(a), shift(b));
+      env.say?.('Written \\% for a percent sign.');
+      return true;
     }
 
     /** Hold the field's edit (held.ts) until it is in the paper or dropped. */
-    private hold(o: OpenState, conflict: boolean, shown: boolean) {
+    private hold(o: OpenState, conflict: boolean, shown: boolean, editing = false) {
       if (!env.held || !env.editable()) return;
       const draft = o.mini.value();
       const c = shown ? this.commandFor(draft) : null;
@@ -899,6 +939,7 @@ export function createHard(env: HardEnv): Hards {
           conflict,
           from: c?.from ?? null,
           to: c?.to ?? null,
+          editing: editing ? refName(this.printed()) : null,
         },
         shown ? { mine: () => this.useMine(), theirs: () => this.close('blur') } : null,
       );

@@ -39,7 +39,7 @@ export function opens(node: PMNode, theorems: ReadonlySet<string>): string | nul
 }
 
 /** Where a comment starts in one line of LaTeX (a `%` not escaped by a backslash), or -1. */
-function commentAt(line: string): number {
+export function commentAt(line: string): number {
   for (let i = 0; i < line.length; i++) {
     if (line[i] === '\\') i++;
     else if (line[i] === '%') return i;
