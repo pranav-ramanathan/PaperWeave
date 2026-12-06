@@ -4,7 +4,7 @@
 // `\textbackslash{}…`, and the person was told nothing. Now:
 //
 // - a space or `{` after a known command completes it: `\emph{` starts an emphasis (`}` ends it),
-//   `\cite{` and `\ref{` open their window, `\alpha` is an inline formula, the paper's own text
+//   `\cite{key}` and `\ref{label}` are typed on and made at their `}` (G1-F24), `\alpha` is an inline formula, the paper's own text
 //   macro (`\method`) is the command as the page draws it, never `$\method$`;
 // - `~` is a tie (saved as `~`, drawn as a non-breaking space), `\textasciitilde` a tilde;
 // - a command chosen right after Enter goes in the new paragraph;
@@ -233,19 +233,19 @@ test('typed straight on, a text command completes at its space or brace and noth
   await savedAs(page, want);
   await expect(page.locator(`${GALLEY} strong`)).toHaveText('bold');
 
-  // \cite{ opens the citation window, and the command lands at the caret.
+  // \cite{key} is typed on, and is the citation at its `}`. No window opens in the sentence
+  // (G1-F24: it took the key, the brace and the words after it into its search box).
   await clickAfterWord(page, 'Plover');
-  await page.keyboard.type(' see \\cite{');
-  await pickCitation(page);
-  await page.keyboard.type(' ok');
+  await page.keyboard.type(' see \\cite{knuth1984} ok');
+  await expect(cite(page)).toBeHidden();
   want = change(want, about('Plover'), after('Plover', ' see \\cite{knuth1984} ok'));
   await savedAs(page, want);
+  await expect(page.locator(`${GALLEY} .pw-cite`)).toHaveCount(1);
 
-  // \ref{ the same, with the reference window.
+  // \ref{label} the same.
   await clickAfterWord(page, 'Wren');
-  await page.keyboard.type(' in \\ref{');
-  await pickReference(page);
-  await page.keyboard.type(' ok');
+  await page.keyboard.type(' in \\ref{sec:intro} ok');
+  await expect(reference(page)).toBeHidden();
   want = change(want, about('Wren'), after('Wren', ' in \\ref{sec:intro} ok'));
   await savedAs(page, want);
 
@@ -347,10 +347,12 @@ test('a command chosen after Enter goes in the new paragraph', async ({ browser 
   await open(page, email, 'Pages latex typing enter');
   let want = await exported(page);
 
-  // Enter, then `\ref{` straight away: the window opens, and the reference is in the new paragraph.
+  // Enter, then `\ref` and the list's Enter straight away: the window opens, and the reference
+  // is in the new paragraph.
   await clickAfterWord(page, 'shell.');
   await page.keyboard.press('Enter');
-  await page.keyboard.type('\\ref{');
+  await page.keyboard.type('\\ref');
+  await page.keyboard.press('Enter');
   await pickReference(page);
   await page.keyboard.type(' ok');
   want = change(want, CODE, (p) => `${p}\n\n\\ref{sec:intro} ok`);
@@ -367,7 +369,8 @@ test('a command chosen after Enter goes in the new paragraph', async ({ browser 
   await savedAs(page, want);
   // And the window cancelled keeps the new paragraph and its caret.
   await page.keyboard.press('Enter');
-  await page.keyboard.type('\\ref{');
+  await page.keyboard.type('\\ref');
+  await page.keyboard.press('Enter');
   await expect(reference(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(reference(page)).toBeHidden();

@@ -4271,6 +4271,47 @@ describe('typed text made LaTeX (replaceTyped, G1-F10)', () => {
     expect(r.src).toBe('See. \\method{}\n');
     r.check();
   });
+
+  // G1-F24: the page pairs `$…$` and a command's braces on the keys typed, and makes the whole
+  // of what was typed between them.
+  test('all that was typed from `$` to `$` is one formula, commands and all', () => {
+    for (const tex of ['x \\le y', 'a = \\int g', '\\E_t[\\norm{Z}^2] \\le \\Var(Z)']) {
+      const { r, start, end } = typeIn('See.\n', ` $${tex}$`);
+      const from = start + 'See. '.length;
+      expect(r.src, tex).toContain('\\$');
+      expect(r.bridge.replaceTyped(r.state, from, end, `$${tex}$`), tex).toBe(true);
+      expect(r.src, tex).toBe(`See. $${tex}$\n`);
+      expect(r.state.doc.nodeAt(from)?.type.name).toBe('math_inline');
+      r.check();
+    }
+  });
+
+  test('a command typed with its arguments is that command, as typed', () => {
+    for (const typed of [
+      '\\cite{knuth1984}',
+      '\\citep{knuth1984,chaum1981}',
+      '\\ref{sec:intro}',
+      '\\EnKF{}',
+      '\\footnote{a note}',
+    ]) {
+      const { r, start, end } = typeIn('See.\n', ` ${typed}`);
+      const from = start + 'See. '.length;
+      expect(r.src, typed).toContain('\\textbackslash{}');
+      expect(r.bridge.replaceTyped(r.state, from, end, typed), typed).toBe(true);
+      expect(r.src, typed).toBe(`See. ${typed}\n`);
+      r.check();
+    }
+  });
+
+  test('an environment opened in the text is refused, and the text stays as it was', () => {
+    const { r, start, end } = typeIn('See.\n', ' \\begin{itemize}');
+    const src = r.src;
+    expect(r.bridge.replaceTyped(r.state, start + 'See. '.length, end, '\\begin{itemize}')).toBe(
+      false,
+    );
+    expect(r.src).toBe(src);
+    r.check();
+  });
 });
 
 describe('typed LaTeX is not escaped silently (G1-F20)', () => {

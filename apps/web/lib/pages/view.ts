@@ -100,8 +100,14 @@ export type PagesSource = {
   undo: Y.UndoManager;
   /** Environments the paper declares as theorems: prose, as in the visual view. */
   prose?: string[];
-  /** Say something in the editor's status line. */
-  say?(message: string): void;
+  /**
+   * Say something in the editor's status line. With `note`, it stays until the next thing is
+   * said or `unsay` takes it away (not until the text changes), beside a button that undoes what
+   * it is about (G1-F24: what was kept as text).
+   */
+  say?(message: string, note?: { label: string; undo(): void }): void;
+  /** Take `message` away, if it is what is shown. */
+  unsay?(message: string): void;
   /** The file's path in the paper, as a build's line map names it (settle.ts). */
   path?: string;
   /** Carry out a structural edit on the server (a formula's new LaTeX, P25). */
@@ -114,8 +120,9 @@ export type PagesSource = {
    * The person asked for a tool of the editor's toolbar by its shortcut (tools.ts, G1-F6), or by a
    * command typed in the text (`\cite{`, G1-F20). `over`: the typed letters, as two places in the
    * file's text, which the tool's insert takes in place; the caret stays where it is.
+   * `cancelled` is called if the tool's window is closed with nothing inserted.
    */
-  tool?(what: PagesTool, over?: { anchor: number; head: number }): void;
+  tool?(what: PagesTool, over?: { anchor: number; head: number }, cancelled?: () => void): void;
 };
 
 /** A text block of a block: a paragraph or heading is one, a list one per item. */
