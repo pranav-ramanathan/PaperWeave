@@ -78,12 +78,53 @@ export async function cutRevision(
   } = {},
 ): Promise<{ id: string; number: number }> {
   const { within, ...rest } = opts;
-  const ready = await putEdited(pool, store, projectId);
-  const made = await transaction(pool, async (db) => {
-    const made = await cut(db, store, userId, projectId, { ...rest, ready });
-    await within?.(db);
-    return made;
-  });
+  let ready = await putEdited(pool, store, projectId);
+  let made: { id: string; number: number } | undefined;
+  // A file edited between its text being stored and the hold is not stored again inside the
+  // hold: the hold is let go, the text stored, and the cut tried again. While someone types,
+  // nearly every cut meets such an edit, and stored inside the hold their typing (and everyone
+  // else's on the paper) waited for the store's answer: seconds when the store was slow, in
+  // which the editor said "Saving your edits…" and an export gave the text of the moment the
+  // hold began. Someone typing without a pause could put this off for ever, so the last try
+  // stores inside the hold, as every cut once did, but waits for the store no longer than
+  // HOLD_MS: a store that slow has the cut fail (`unavailable`, to be asked for again), not
+  // the typing wait.
+  const brief: BlobStore = {
+    ...store,
+    put: (bytes) => {
+      const stored = store.put(bytes);
+      // Left to finish by itself if the hold ends first: storing the same bytes twice is harmless.
+      stored.catch(() => undefined);
+      let timer: ReturnType<typeof setTimeout>;
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(
+              new AppError('unavailable', 'The file store did not answer. Try again in a moment.'),
+            ),
+          HOLD_MS,
+        );
+      });
+      return Promise.race([stored, late]).finally(() => clearTimeout(timer));
+    },
+  };
+  for (let tries = 0; !made; tries++) {
+    const last = tries === CUT_TRIES;
+    try {
+      made = await transaction(pool, async (db) => {
+        const made = await cut(db, last ? brief : store, userId, projectId, {
+          ...rest,
+          ready,
+          editedSince: last ? 'store' : 'leave',
+        });
+        await within?.(db);
+        return made;
+      });
+    } catch (err) {
+      if (!(err instanceof EditedSince)) throw err;
+      ready = await putEdited(pool, store, projectId, ready);
+    }
+  }
   // Counted once the paper is free again: the files are not held while their text is compared.
   // A cut never fails for it: what is not counted here is counted when asked for.
   await countRevisions(pool, store, projectId, [made.id]).catch(() => undefined);
@@ -92,6 +133,14 @@ export async function cutRevision(
 
 /** What a file's text was stored as, and the place in its log that was the text of. */
 export type Ready = Map<string, { seq: string; digest: string; size: number }>;
+
+/** How often a cut lets go of the paper to store text edited since, before it stores it held. */
+const CUT_TRIES = 3;
+/** The longest a cut waits for the store while it holds the paper, and typing waits for it. */
+const HOLD_MS = 1000;
+
+/** A cut found a file edited since its text was stored, and was asked to leave it (`cut`). */
+class EditedSince extends Error {}
 
 /**
  * Store every edited file's text as it is now, ahead of a cut and without holding anything.
@@ -103,14 +152,20 @@ export async function putEdited(
   pool: pg.Pool,
   store: BlobStore,
   projectId: string,
+  /** What was stored a moment ago: a file not edited since is not read or stored again. */
+  had?: Ready,
 ): Promise<Ready> {
   // Each file's place in its log is read before its log is. An edit landing between the two
   // leaves a place that is already out of date, which the cut sees and does not trust.
-  const { rows } = await pool.query(
-    `select id, digest, eol, bom, head_seq from files
-     where project_id = $1 and eol is not null and head_seq > 1`,
-    [projectId],
-  );
+  const edited = (
+    await pool.query(
+      `select id, digest, eol, bom, head_seq from files
+       where project_id = $1 and eol is not null and head_seq > 1`,
+      [projectId],
+    )
+  ).rows;
+  const kept = (f: { id: string; head_seq: string }) => had?.get(f.id)?.seq === String(f.head_seq);
+  const rows = edited.filter((f) => !kept(f));
   // The logs of all of them come in one statement, and the store is sent sixteen at a time. The
   // database and the store may be far away: one file after another, each is a wait of its own.
   const logs = await readLogs(
@@ -120,6 +175,7 @@ export async function putEdited(
   const bytes = rows.map((f) => bytesOfLog(f, logs.get(f.id) ?? []));
   const digests = await mapLimit(bytes, READS, (b) => store.put(b));
   const ready: Ready = new Map();
+  for (const f of edited) if (kept(f)) ready.set(f.id, had!.get(f.id)!);
   rows.forEach((f, i) =>
     ready.set(f.id, { seq: String(f.head_seq), digest: digests[i], size: bytes[i].length }),
   );
@@ -139,6 +195,12 @@ export async function cut(
     /** For a merge: the revision of the other paper that was merged in. */
     mergedFrom?: string;
     ready?: Ready;
+    /**
+     * A file edited since `ready` was made: 'store' (the default) stores its text now, with the
+     * paper held; 'leave' throws `EditedSince` instead, for a caller that lets go of the paper,
+     * stores the text and comes back (`cutRevision`).
+     */
+    editedSince?: 'store' | 'leave';
   } = {},
 ): Promise<{ id: string; number: number }> {
   const kind = opts.kind ?? 'auto';
@@ -171,6 +233,7 @@ export async function cut(
       // Stored already, unless it has been edited since.
       let had = opts.ready?.get(f.id);
       if (had?.seq !== String(f.head_seq)) {
+        if (opts.editedSince === 'leave') throw new EditedSince();
         const bytes = await currentBytes(db, store, f);
         had = { seq: String(f.head_seq), digest: await store.put(bytes), size: bytes.length };
       }

@@ -93,6 +93,7 @@ import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
 import type { HeldEdits } from './held';
 import { altTool, type Held, hold, type PagesTool, TOOL_KEYS, whereHeld } from './tools';
+import { type Refused, refusedWords, type SourceRange, stretchOf } from './stretch';
 import { MINI_CLASS } from './mini-editor';
 
 /** The file the view shows, and the person's history of it. */
@@ -1280,6 +1281,12 @@ export type Mounted = {
    * Enter and empty, which is not in the file yet; null if no place was ever chosen.
    */
   held(): { anchor: number; head: number } | 'gone' | 'new' | null;
+  /**
+   * The stretch of the file's text a comment or a proposal made now is about (stretch.ts, G1-F30):
+   * the selection where the tools act (`held`), as the exact source range under it, or why it has
+   * none. Null if no place was ever chosen; refused if the text it stood by has gone since.
+   */
+  stretch(): SourceRange | Refused | null;
   destroy(): void;
 };
 
@@ -2014,6 +2021,14 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     held() {
       if (view.hasFocus()) return heldNow();
       return left === 'new' ? left : left && whereHeld(source.ytext, left);
+    },
+    stretch() {
+      const at = this.held();
+      if (at === null) return null;
+      if (at === 'gone') return { refused: refusedWords.gone };
+      if (at === 'new') return { refused: refusedWords.new };
+      const { from, to } = view.state.selection;
+      return stretchOf(bridge.model, view.state.doc, from, to);
     },
     destroy() {
       root.removeEventListener('blur', leave, true);

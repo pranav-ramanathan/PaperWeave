@@ -41,6 +41,22 @@ const UPLOAD_KEY = /^tmp\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/;
 
 const ANSWER_MS = 10_000;
 const BYTES_PER_MS = 100;
+/** How often an answer that is the store's own trouble is asked for again, and the first wait. */
+const RETRIES = 10;
+const RETRY_MS = 50;
+/** A wait that ends early, with the signal's reason, when the signal is aborted. */
+const pause = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const stopped = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', stopped);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', stopped, { once: true });
+  });
 /** The longest a body of unknown length (chunked) may take. */
 const UNKNOWN_LENGTH_MS = 10 * 60_000;
 
@@ -102,9 +118,30 @@ export function blobStore(env: Record<string, string | undefined> = process.env)
         ms,
       ).unref();
     const first = allow(ANSWER_MS + sending / BYTES_PER_MS);
-    const res = await s3
-      .fetch(address, { ...init, signal: stop.signal })
-      .finally(() => clearTimeout(first));
+    // Signed by the library and sent here, by fetch itself with the signal. Sent by the library
+    // (its `fetch`), the signal went into a request object that the library makes and lets go
+    // of at once, and fetch follows a signal through such an object only while the object is
+    // still in memory. With a body to send it usually was not by the time the limit came: the
+    // abort went nowhere, and the caller waited for fetch's own limit, five minutes. So the
+    // library's retries are made here too: an answer that is the store's own trouble (a 5xx, or
+    // a 429) is asked for again, a little later each time, for as long as the limit allows.
+    let res: Response;
+    try {
+      for (let tries = 0; ; tries++) {
+        const signed = await s3.sign(address, init);
+        res = await fetch(signed.url, {
+          method: signed.method,
+          headers: signed.headers,
+          body: init.body,
+          signal: stop.signal,
+        });
+        if ((res.status < 500 && res.status !== 429) || tries === RETRIES) break;
+        await res.body?.cancel();
+        await pause(Math.random() * RETRY_MS * 2 ** tries, stop.signal);
+      }
+    } finally {
+      clearTimeout(first);
+    }
     // A HEAD has no body to wait for.
     if (init.method !== 'HEAD') {
       const length = res.headers.get('content-length');

@@ -347,6 +347,18 @@ async function savedText(fileId: string) {
  * that was right.
  */
 export async function typingSaved(page: Page) {
+  await logHoldsEditor(page);
+  // The save status in the editor's bar: Pages has statuses of its own under it (its status chip,
+  // and a note on the paper's look, "Approximate layout: …", shown or not as the look arrives).
+  const status = page
+    .getByRole('region', { name: /^Editor for/ })
+    .locator('.editor-bar')
+    .getByRole('status');
+  await expect(status).toHaveText('All edits saved.', { timeout: 15_000 });
+}
+
+/** The database holds exactly the text the page's editor holds (see `typingSaved`). */
+async function logHoldsEditor(page: Page, timeout = 15_000) {
   const fileId = /\/files\/([0-9a-f-]{36})(?:[/?#]|$)/.exec(page.url())?.[1];
   if (!fileId) throw new Error(`${page.url()} is not a file's page`);
   // A loaded machine (several test slots at once) can take more than the default 5 s to confirm.
@@ -356,16 +368,78 @@ export async function typingSaved(page: Page) {
         const here = await editorText(page);
         return here !== null && here === (await savedText(fileId));
       },
-      { message: 'the database holds the text the editor holds', timeout: 15_000 },
+      { message: 'the database holds the text the editor holds', timeout },
     )
     .toBe(true);
-  // The save status in the editor's bar: Pages has statuses of its own under it (its status chip,
-  // and a note on the paper's look, "Approximate layout: …", shown or not as the look arrives).
-  const status = page
-    .getByRole('region', { name: /^Editor for/ })
-    .locator('.editor-bar')
-    .getByRole('status');
-  await expect(status).toHaveText('All edits saved.', { timeout: 15_000 });
+}
+
+/**
+ * The file is saved as `want`, asked of one layer after another, so that a failure says which
+ * one is behind and a slow machine cannot look like a lost key (nor a lost key like a slow
+ * machine):
+ *
+ * 1. the page's editor holds `want`. A difference here is the page's own: a key that did not
+ *    arrive, or went somewhere else. Nothing about the server is asked yet.
+ * 2. the database's log holds what the editor holds. Until it does the edits are on their way,
+ *    and the editor says "Saving your edits…": the sync server takes one edit at a time, and on a
+ *    loaded machine it was 2 to 6 s behind the last of forty keys.
+ * 3. the paper's export (`exported`) gives `want`: the bytes a person would download.
+ *
+ * The export alone was asked before, from the last key on, for 15 or 20 s. On a loaded machine
+ * its first answer was the text of a moment before the last keys were saved, and one later
+ * answer that took longer than the rest of the wait (the file store slow, or not answering)
+ * left that as the last word: the test failed showing text that looked as if keys had been
+ * lost, while the page and the database had every one (G1-F24, G1-F25).
+ *
+ * `within` is the time for all three together, the same the export alone had: each layer has
+ * what the ones before it left.
+ */
+export async function savedBytes(
+  page: Page,
+  want: string,
+  exported: () => Promise<string>,
+  { within, message = 'the saved file' }: { within: number; message?: string },
+) {
+  const until = Date.now() + within;
+  // Never 0, which would be no limit at all.
+  const left = () => Math.max(1, until - Date.now());
+  await expect
+    .poll(() => editorText(page), {
+      message: `${message}: the page's editor holds it (a difference here is in the page: a key lost, or put elsewhere)`,
+      timeout: left(),
+    })
+    .toBe(want);
+  await logHoldsEditor(page, left());
+  await expect
+    .poll(exported, {
+      message: `${message}: the export gives it (the page and the database already hold it)`,
+      timeout: left(),
+    })
+    .toBe(want);
+}
+
+/**
+ * Send keys (`send`), and have the page receive `n` key presses: counted by a listener the page
+ * runs before any of its own, so that a key the browser's driver did not deliver (or delivered
+ * to another page) fails here, as the driver's, and never further on as text the app lost.
+ */
+export async function keysArrive(page: Page, n: number, send: () => Promise<void>) {
+  const count = () =>
+    page.evaluate(() => {
+      const w = window as unknown as { __keysDown?: number };
+      if (w.__keysDown === undefined) {
+        w.__keysDown = 0;
+        addEventListener('keydown', (e) => void (e.isTrusted && w.__keysDown!++), true);
+      }
+      return w.__keysDown;
+    });
+  const before = await count();
+  await send();
+  await expect
+    .poll(async () => (await count()) - before, {
+      message: `the page received the ${n} keys the test sent`,
+    })
+    .toBe(n);
 }
 
 /** Double-click a word in an editor, as a person would to select it. */
