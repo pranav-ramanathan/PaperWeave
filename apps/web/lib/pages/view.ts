@@ -1862,7 +1862,15 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // loses the keyboard, and a `focusout` from it never came up here. The place then kept was
       // the one from the time before, and a table asked for with a formula open in the
       // Conclusion went in after the footnote put in the Introduction: G1-F25.)
-      keepAt(view.state.selection.to);
+      // After a formula or a command in the line, that is. A block's LaTeX (a picture's, the
+      // setup's) has no such place in the text: no place is kept, and a tool asked for then
+      // says to put the caret in the text first, never acting at a place kept earlier.
+      const { selection } = view.state;
+      const beside =
+        selection instanceof NodeSelection &&
+        (selection.node.isInline || selection.node.type.name === 'math_block');
+      if (beside) keepAt(selection.to);
+      else left = null;
       return;
     }
     // The selection as the screen has it. The browser says where Shift+Arrow moved it in a task

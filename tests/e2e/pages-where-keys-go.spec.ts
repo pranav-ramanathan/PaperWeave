@@ -276,8 +276,10 @@ for (const leaving of ['a click', 'Escape, then a click'] as const) {
     // And it stays so: the status still says the draft is not saved.
     await expect(status(page)).toContainText('1 edit not saved');
 
-    // Fix it here: the box again, with the draft that was kept.
-    await page.locator(VIEW).getByRole('button', { name: 'Fix it here' }).first().click();
+    // Fix it here, or a click on the formula: the box again, with the draft that was kept.
+    if (leaving === 'a click')
+      await page.locator(VIEW).getByRole('button', { name: 'Fix it here' }).first().click();
+    else await page.locator(`${INLINE} .pw-m-still .katex`).click();
     await expect(field(page)).toBeFocused();
     await expect(field(page)).toHaveValue('\\bar{x = 0.7');
     // Put right and left: now it is saved, and nothing is held.
