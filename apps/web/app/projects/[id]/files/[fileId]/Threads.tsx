@@ -22,6 +22,32 @@ import {
 export type Member = { userId: string; email: string };
 /** A stretch of the file as the editor holds it: its two ends, and the words between them. */
 export type Stretch = { from: string; to: string; words: string };
+/** A selection that has no exact stretch of the file (on the page, over a formula), and why. */
+export type Refused = { refused: string };
+
+/**
+ * Why the selection cannot be commented on or changed from here, with a way to do it in Source
+ * (G1-F30). Nothing is anchored anywhere else.
+ */
+export function RefusedNote(props: { refused: string; toSource?: () => void; onGo(): void }) {
+  return (
+    <p className="note" role="status">
+      {props.refused}{' '}
+      {props.toSource && (
+        <button
+          type="button"
+          className={cardButton()}
+          onClick={() => {
+            props.onGo();
+            props.toSource?.();
+          }}
+        >
+          Edit in Source
+        </button>
+      )}
+    </p>
+  );
+}
 
 const day = (iso: string) => iso.slice(0, 10);
 const short = (text: string, n = 120) => (text.length > n ? `${text.slice(0, n)}…` : text);
@@ -143,8 +169,10 @@ export default function Threads(props: {
   canComment: boolean;
   /** The other people on the paper, who can be mentioned. */
   members: Member[];
-  /** The stretch selected in the editor now, or null if nothing is. */
-  selection(): Stretch | null;
+  /** The stretch selected in the editor now, or null if nothing is; refused, why it cannot be. */
+  selection(): Stretch | Refused | null;
+  /** Show Source, for a selection refused here (G1-F30). */
+  toSource?: () => void;
   /** Select a stretch in the editor. False if it is no longer there. */
   show(from: string, to: string): Promise<boolean>;
   /** Where a stretch stands in the editor's text now, or null if nothing is there. */
@@ -156,6 +184,15 @@ export default function Threads(props: {
   const [threads, setThreads] = useState<Thread[] | null>(null);
   const [starting, setStarting] = useState<Stretch | null>(null);
   const [note, setNote] = useState('');
+  /** Why the selection a comment was asked for cannot have one (G1-F30). */
+  const [refused, setRefused] = useState<string | null>(null);
+  /** Open the form on a selection, or say why not. */
+  const begin = (picked: Stretch | Refused | null) => {
+    const no = picked && 'refused' in picked ? picked.refused : null;
+    setRefused(no);
+    setStarting(no ? null : (picked as Stretch | null));
+    setNote(picked ? '' : 'Select the text the comment is about first.');
+  };
   /** The threads this person has a reply written to and not yet sent. */
   const [drafts, setDrafts] = useState<string[]>([]);
   /** The threads whose reply form is open: closed behind a Reply button until asked for. */
@@ -332,12 +369,11 @@ export default function Threads(props: {
   useReviewRequest((req) => {
     if (req.action !== 'comment' || !canComment) return;
     const given = req.selection;
-    const picked =
+    begin(
       given && given.fileId === fileId && given.words
         ? { from: given.from, to: given.to, words: given.words }
-        : props.selection();
-    setStarting(picked);
-    setNote(picked ? '' : 'Select the text the comment is about first.');
+        : props.selection(),
+    );
   });
   const held = (t: Thread) =>
     t.status === 'resolved' && (drafts.includes(t.id) || editing?.thread === t.id);
@@ -567,14 +603,13 @@ export default function Threads(props: {
           type="button"
           className={cardButton('secondary')}
           ref={opener}
-          onClick={() => {
-            const picked = props.selection();
-            setStarting(picked);
-            setNote(picked ? '' : 'Select the text the comment is about first.');
-          }}
+          onClick={() => begin(props.selection())}
         >
           Comment on the selected text
         </button>
+      )}
+      {refused && !starting && (
+        <RefusedNote refused={refused} toSource={props.toSource} onGo={() => setRefused(null)} />
       )}
       {starting && (
         <>

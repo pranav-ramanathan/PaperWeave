@@ -25,6 +25,7 @@ import {
   stylesFromLook,
 } from './styles';
 import { type Mounted, mountPages, type PagesSource } from './view';
+import type { Refused, SourceRange } from './stretch';
 
 /** Whether a field (a formula's or a hard block's LaTeX) is open in the view under `host`. */
 const fieldOpen = (host: HTMLElement) => !!host.querySelector(`.${MINI_CLASS}`);
@@ -238,6 +239,10 @@ export type PagesHandle = {
   read: () => PagesPlace | null;
   held: () => PagesPlace | 'gone' | 'new' | null;
   land: (at: PagesPlace | null) => void;
+  /** What a comment or a proposal made now is about (`Mounted.stretch`, G1-F30). */
+  stretch: () => SourceRange | Refused | null;
+  /** Select a stretch of the file's text on the page, scrolled to, with the keyboard (G1-F30). */
+  select: (from: number, to: number) => void;
 };
 
 /**
@@ -462,7 +467,13 @@ export function PagesView({
     setDrawn(undefined);
     mounted.current = null;
     if (handle?.current)
-      Object.assign(handle.current, { read: () => null, held: () => null, land: () => {} });
+      Object.assign(handle.current, {
+        read: () => null,
+        held: () => null,
+        land: () => {},
+        stretch: () => null,
+        select: () => {},
+      });
   };
 
   useEffect(() => {
@@ -525,6 +536,8 @@ export function PagesView({
           at.read = () => m.place();
           at.held = () => m.held();
           at.land = (p) => (p ? m.land(p.anchor, p.head) : m.view.focus());
+          at.stretch = () => m.stretch();
+          at.select = (from, to) => m.select(from, to);
         }
         // The toggle's place; or else, where this view replaces one drawn in another look (the
         // paper's own look arrives after the class's), the caret where it was in that one, with the

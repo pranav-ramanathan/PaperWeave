@@ -19,7 +19,7 @@ import {
   useReviewRequest,
   useReviewShown,
 } from '../../../../../components/review-card';
-import type { Stretch } from './Threads';
+import { type Refused, RefusedNote, type Stretch } from './Threads';
 
 const day = (iso: string) => iso.slice(0, 10);
 const short = (text: string, n = 40) => (text.length > n ? `${text.slice(0, n)}…` : text);
@@ -122,8 +122,13 @@ export default function Proposals(props: {
   canReview: boolean;
   /** This person owns the paper, and can turn AI Review on in Settings. */
   isOwner?: boolean;
-  /** The stretch selected in the editor now; with nothing selected, the place of the caret. */
-  selection(): Stretch | null;
+  /**
+   * The stretch selected in the editor now; with nothing selected, the place of the caret; refused,
+   * why there is none (in Pages, a selection over a formula: G1-F30).
+   */
+  selection(): Stretch | Refused | null;
+  /** Show Source, for a selection refused here (G1-F30). */
+  toSource?: () => void;
   show(from: string, to: string): Promise<boolean>;
   /** Where a stretch stands in the editor's text now, or null if nothing is there. */
   standing(from: string, to: string): Stretch | null;
@@ -136,6 +141,15 @@ export default function Proposals(props: {
   const asking = useRef(false);
   const [proposals, setProposals] = useState<Proposal[] | null>(null);
   const [starting, setStarting] = useState<Stretch | null>(null);
+  /** Why the place a proposal was asked for cannot have one (G1-F30). */
+  const [refused, setRefused] = useState<string | null>(null);
+  /** Open the form on a selection or a place, or say why not. */
+  const begin = (picked: Stretch | Refused | null) => {
+    const no = picked && 'refused' in picked ? picked.refused : null;
+    setRefused(no);
+    setStarting(no ? null : (picked as Stretch | null));
+    setNote(picked ? '' : 'Put the caret in the text, or select some of it, first.');
+  };
   const [revising, setRevising] = useState<string | null>(null);
   // What the proposal said when "Change the proposal" was pressed, to tell whether someone else
   // has changed it since.
@@ -301,6 +315,7 @@ export default function Proposals(props: {
     // aria-disabled, not disabled, so the button keeps the keyboard while it is busy.
     if (asking.current) return;
     const picked = props.selection();
+    if (picked && 'refused' in picked) return setNote(picked.refused);
     if (!picked?.words) return setNote('Select the passage to review first.');
     asking.current = true;
     setReviewing(true);
@@ -340,12 +355,11 @@ export default function Proposals(props: {
   useReviewRequest((req) => {
     if (req.action === 'propose' && canPropose) {
       const given = req.selection;
-      const picked =
+      begin(
         given && given.fileId === fileId
           ? { from: given.from, to: given.to, words: given.words }
-          : props.selection();
-      setStarting(picked);
-      setNote(picked ? '' : 'Put the caret in the text, or select some of it, first.');
+          : props.selection(),
+      );
     } else if (req.action === 'review' && canPropose && canReview) {
       setStarting(null);
       if (req.prompt) setInstruction(req.prompt.slice(0, 500));
@@ -578,14 +592,13 @@ export default function Proposals(props: {
           type="button"
           className={cardButton('secondary')}
           ref={opener}
-          onClick={() => {
-            const picked = props.selection();
-            setStarting(picked);
-            setNote(picked ? '' : 'Put the caret in the text, or select some of it, first.');
-          }}
+          onClick={() => begin(props.selection())}
         >
           Propose a change here
         </button>
+      )}
+      {refused && !starting && (
+        <RefusedNote refused={refused} toSource={props.toSource} onGo={() => setRefused(null)} />
       )}
       {canPropose && canReview && !starting && (
         <form

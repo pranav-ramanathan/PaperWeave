@@ -83,6 +83,7 @@ import {
 } from '../../../../../lib/pages';
 import { type Held, type HeldEdits, heldEdits, notSavedWords } from '../../../../../lib/pages/held';
 import { findIn, piecesOf } from '../../../../../lib/pages/shown';
+import type { Refused } from '../../../../../lib/pages/stretch';
 import { PagesPdfButton } from '../../../../../components/pages-pdf';
 import { setTyping } from '../../../../../lib/typing';
 import { type Unsaved, unsavedFlag } from '../../../../../lib/unsaved';
@@ -524,6 +525,8 @@ export default function FileEditor(props: {
     read: () => null,
     held: () => null,
     land: () => {},
+    stretch: () => null,
+    select: () => {},
   });
   /** The file is shut, as the editors are while it has not arrived. */
   const [locked, setLockedState] = useState(true);
@@ -538,8 +541,16 @@ export default function FileEditor(props: {
   const jump = useRef<(line: number, share?: number, word?: string) => number>((line) => line);
   /** The line the caret is on, and how far along it. */
   const placeNow = useRef<() => { line: number; share: number }>(() => ({ line: 1, share: 0 }));
-  /** The selected stretch as two places that move with the text, and how to select one again. */
-  const stretch = useRef<(orCaret?: boolean) => Stretch | null>(() => null);
+  /**
+   * The selected stretch as two places that move with the text, and how to select one again. In
+   * Pages, a selection that has no exact stretch of the text is refused, with why (G1-F30).
+   */
+  const stretch = useRef<(orCaret?: boolean) => Stretch | Refused | null>(() => null);
+  /** The stretch, for those that only take one: a refused selection is none. */
+  const stretchOnly = (orCaret?: boolean) => {
+    const s = stretch.current(orCaret);
+    return s && 'refused' in s ? null : s;
+  };
   const showStretch = useRef<(from: string, to: string) => boolean>(() => false);
   /** Whether this connection has the file's text yet, and who is waiting for that (see `show`). */
   const synced = useRef({ yes: false, waiting: [] as (() => void)[] });
@@ -1981,12 +1992,22 @@ export default function FileEditor(props: {
       return used;
     };
     stretch.current = (orCaret = false) => {
-      const inVisual = visual && modeNow.current === 'visual';
+      // In Pages, the page's own selection, where the toolbar's tools act too (G1-F30). The
+      // visual editor behind the page is only the bridge to the text: its caret stood where the
+      // file's text arrived, the start of the abstract, and a proposal made on words selected on
+      // the page was anchored there.
+      const inPagesNow = pagesOn && modeNow.current === 'visual';
+      const got = inPagesNow ? pagesHandle.current.stretch() : null;
+      if (inPagesNow && (!got || 'refused' in got)) return got;
+      const onPage = got && !('refused' in got) ? got : null;
+      const inVisual = !onPage && visual && modeNow.current === 'visual';
       if (inVisual) visual.catchUp();
       const sel = inVisual ? visual.editor.state.selection : view.state.selection.main;
-      const [from, to] = inVisual
-        ? [visual.toSource(sel.from, 1), visual.toSource(sel.to, -1)]
-        : [sel.from, sel.to];
+      const [from, to] = onPage
+        ? [onPage.from, onPage.to]
+        : inVisual
+          ? [visual.toSource(sel.from, 1), visual.toSource(sel.to, -1)]
+          : [sel.from, sel.to];
       // With nothing selected there is only a place: enough for proposing to add text there.
       if (to < from || (to === from && !orCaret)) return null;
       // The start holds on to the character after it and the end to the one before it, so text
@@ -2078,7 +2099,9 @@ export default function FileEditor(props: {
     showStretch.current = (a, b) => {
       const [from, to] = [whereIs(a), whereIs(b)];
       if (from < 0 || to < from) return false;
-      if (visual && modeNow.current === 'visual') visual.select(from, to);
+      // In Pages, on the page: the visual editor behind it is not seen (G1-F30).
+      if (pagesOn && modeNow.current === 'visual') pagesHandle.current.select(from, to);
+      else if (visual && modeNow.current === 'visual') visual.select(from, to);
       else {
         view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true });
         view.focus();
@@ -2347,7 +2370,7 @@ export default function FileEditor(props: {
         fileId,
         path,
         selection: (require = false) => {
-          const s = stretch.current(!require);
+          const s = stretchOnly(!require);
           return s ? { fileId, path, ...s } : null;
         },
         show: (from, to) => {
@@ -2378,6 +2401,13 @@ export default function FileEditor(props: {
   // The restore a note is about: the one that took this file out, or the one made under it.
   const about = left ? (left.why === 'restore' ? left.restore : null) : restore;
   const changes = about && restoreChanges(projectId, about);
+  /** "Edit in Source", for a selection on the page that a review cannot anchor at (G1-F30). */
+  const toSource = () => {
+    rememberView('source');
+    setSelRect(null);
+    setFindOpen(null);
+    if (modeNow.current !== 'source') switchTo.current('source');
+  };
   // The review lists: in the workspace's drawer, or beside the text on a page without one.
   const review = (
     <ReviewPanel>
@@ -2389,6 +2419,7 @@ export default function FileEditor(props: {
         canReview={props.canReview}
         isOwner={props.role === 'owner'}
         selection={() => stretch.current(true)}
+        toSource={toSource}
         show={show}
         standing={(from, to) => standing.current(from, to)}
         onProposals={(list) => {
@@ -2402,6 +2433,7 @@ export default function FileEditor(props: {
         canComment={props.canComment}
         members={props.members}
         selection={() => stretch.current()}
+        toSource={toSource}
         standing={(from, to) => standing.current(from, to)}
         onThreads={(list) => {
           threadsNow.current = list;
@@ -2744,7 +2776,7 @@ export default function FileEditor(props: {
         <SelectionMenu
           rect={selRect}
           getSelection={() => {
-            const s = stretch.current();
+            const s = stretchOnly();
             return s ? { fileId, path, ...s } : null;
           }}
           canComment={props.canComment}
