@@ -2,7 +2,7 @@
 
 <!-- Written by tests/e2e/pages-fidelity.spec.ts (scripts/pages/fidelity.ts). Do not edit by hand. -->
 
-Measured 2026-12-05. What the page Pages draws, against the PDF the build made of the same text,
+Measured 2026-12-06. What the page Pages draws, against the PDF the build made of the same text,
 per fixture and per line-breaking policy (`tex`: total fit with hyphenation; `first-fit`: as a
 browser breaks), before the build's line map is applied ("live": the page as its own breaker set
 it, as it is while typing) and after ("settled": blocks the build saw unchanged pinned to TeX's

@@ -658,6 +658,8 @@ export default function FileEditor(props: {
       : async (...a: A) => {
           const result = await apply(...a);
           const visual = live.current?.visual;
+          // It went in: the command typed for it (G1-F24) is not given back.
+          if (result === 'applied' || result === 'duplicate') typedAsk.current = null;
           if (result === 'conflict')
             setNote(
               `The text there changed before the ${name.toLowerCase()} went in. Nothing was inserted: try again.`,
@@ -665,7 +667,6 @@ export default function FileEditor(props: {
           else if ((result === 'applied' || result === 'duplicate') && visual) {
             const { from, to } = visual.editor.state.selection;
             landing.current = { anchor: visual.toSource(from, -1), head: visual.toSource(to, -1) };
-            typedAsk.current = null;
             setNote(`${name} inserted.`);
           }
           return result;
