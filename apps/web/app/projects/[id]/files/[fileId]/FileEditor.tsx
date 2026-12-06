@@ -1864,9 +1864,15 @@ export default function FileEditor(props: {
       publishWordCount(n);
       setWordCount(n);
     };
+    // The file's own arrival is not typing, and is not waited after: the outline and the count are
+    // drawn in the task the text arrives in. Where the files' panel stands above the text (a
+    // narrow window), an outline filled in 400 ms later moved the paper down by its height
+    // (71 px for a new article) under the pointer, and a press aimed at a paragraph just then
+    // landed on the block above it.
     const schedule = () => {
       if (counting) clearTimeout(counting);
-      counting = setTimeout(publish, 400);
+      if (arrived) counting = setTimeout(publish, 400);
+      else flushSync(publish);
     };
     text.observe(schedule);
     // A change of the text, anyone's, once the file has arrived (its arrival is not a change):
