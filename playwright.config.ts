@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statfsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -39,6 +39,20 @@ const services = {
 
 /** The tag of a test that asserts a time: it runs in the `timing` project, alone (below). */
 const TIMING = /@timing/;
+
+/**
+ * Whether /dev/shm can hold the browser's shared memory: a memory filesystem of a gigabyte or
+ * more (a runner's is 8 GB; a container's default is 64 MB, which is why Playwright does not use
+ * it). See the `timing` project.
+ */
+function roomyShm() {
+  try {
+    const shm = statfsSync('/dev/shm');
+    return shm.bsize * shm.bavail >= 2 ** 30;
+  } catch {
+    return false;
+  }
+}
 
 // Specs that run in a step of their own, never in the e2e project's shards.
 const apart = [/mail-down\.spec\.ts$/, ...(pdfEdit ? [] : [/pdf-edit\.spec\.ts$/])];
@@ -116,6 +130,17 @@ export default defineConfig({
       testIgnore: apart,
       grep: TIMING,
       workers: 1,
+      // The browser's shared memory in /dev/shm, as a person's Chrome has it. Playwright starts
+      // Chrome with --disable-dev-shm-usage, which puts every shared-memory buffer in a deleted
+      // file under /tmp. Each answer to a `fetch` comes to the page through one, and the page's
+      // main thread frees it. On a runner /tmp is ext4 mounted with `discard`: freeing the file
+      // sends the disk a TRIM for its blocks and waits for it, 20 to 170 ms in which the thread
+      // is asleep in the kernel (its stack there, each time: ext4_evict_inode, ext4_truncate,
+      // blkdev_issue_discard, submit_bio_wait). That was the long task with "no script" and no
+      // rendering in the timed windows: 14 in 512 windows, and none in 308 with /dev/shm (PR #470).
+      ...(roomyShm()
+        ? { use: { launchOptions: { ignoreDefaultArgs: ['--disable-dev-shm-usage'] } } }
+        : {}),
       ...(process.env.E2E_SHARD ? { testMatch: shardSpecs(process.env.E2E_SHARD) } : {}),
     },
     // Pauses the one mail container for everyone, so it runs when nothing else is running.
