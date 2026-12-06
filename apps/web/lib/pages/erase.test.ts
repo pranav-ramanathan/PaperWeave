@@ -1,0 +1,215 @@
+// Backspace and Delete next to an atom (erase.ts): one rule for a formula, a footnote, a
+// citation and a picture. The first press selects and says so, the second deletes and says so;
+// what the page does not show is never deleted by a key. (G1-INV: one Backspace at the start of
+// the paragraph after a table deleted the table, and one just after a footnote deleted the
+// footnote, with nothing said.)
+//
+// There is no DOM in these tests: the editor is its state, with the selection the screen would
+// have (none: the editor's own is taken).
+import { schema } from '@paperweave/bridge';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
+import { expect, test } from 'vitest';
+import { type AtomSaid, atomBeside, eraseKey, erasePlugin, namedBySource } from './erase';
+
+const n = schema.nodes;
+const p = (...content: (PMNode | string)[]) =>
+  n.paragraph.create(
+    null,
+    content.map((c) => (typeof c === 'string' ? schema.text(c) : c)),
+  );
+const TABLE = '\\begin{table}[t]\n  \\caption{Counts.}\n\\end{table}';
+const table = () => n.raw_block.create({ src: TABLE });
+const label = () => n.raw_block.create({ src: '\\label{sec:method}' });
+const footnote = () => n.raw_inline.create({ src: '\\footnote{note}' });
+const formula = () => n.math_inline.create({ src: '$x^2$' });
+const cite = () => n.cite.create({ src: '\\cite{knuth1984}' });
+
+/** Where top-level block `i` starts. */
+const startOf = (doc: PMNode, i: number) => {
+  let at = 0;
+  for (let k = 0; k < i; k++) at += doc.child(k).nodeSize;
+  return at;
+};
+
+/** An editor that is its state, and what the page said. */
+function editor(doc: PMNode, caret: number, said: (node: PMNode) => AtomSaid = named) {
+  const heard: string[] = [];
+  const view = {
+    state: EditorState.create({ doc, selection: TextSelection.create(doc, caret) }),
+    dom: { ownerDocument: { getSelection: () => null } },
+    dispatch(tr: Parameters<EditorView['dispatch']>[0]) {
+      this.state = this.state.apply(tr);
+    },
+  };
+  const press = (key: 'Backspace' | 'Delete') => {
+    let prevented = false;
+    const event = { key, preventDefault: () => void (prevented = true) };
+    const taken = eraseKey(view as unknown as EditorView, event as unknown as KeyboardEvent, {
+      editable: () => true,
+      say: (m) => void heard.push(m),
+      atom: said,
+    });
+    expect(prevented, "a key that is taken is not the browser's too").toBe(taken);
+    return taken;
+  };
+  return { view, heard, press };
+}
+const named = (node: PMNode): AtomSaid => ({
+  name: node.type.name === 'raw_block' ? 'Table 1' : namedBySource(node),
+});
+
+test('beside an atom in the line: just after it for Backspace, just before it for Delete', () => {
+  const doc = n.doc.create(null, [p('at Swift', footnote(), ' kept ', formula(), ' and')]);
+  const after = 1 + 'at Swift'.length + 1;
+  expect(atomBeside(doc, after, true)).toBe(after - 1);
+  expect(atomBeside(doc, after - 1, false)).toBe(after - 1);
+  // Not from the other side, and not from a letter away.
+  expect(atomBeside(doc, after, false)).toBeNull();
+  expect(atomBeside(doc, after - 1, true)).toBeNull();
+  expect(atomBeside(doc, after + 2, true)).toBeNull();
+  const math = after + ' kept '.length;
+  expect(atomBeside(doc, math + 1, true)).toBe(math);
+  expect(atomBeside(doc, math, false)).toBe(math);
+});
+
+test('beside a block: the first place of the paragraph after it, the last of the one before', () => {
+  const doc = n.doc.create(null, [p('Before it.'), table(), p('After it.'), p('Last.')]);
+  const at = startOf(doc, 1);
+  expect(atomBeside(doc, startOf(doc, 2) + 1, true)).toBe(at);
+  expect(atomBeside(doc, at - 1, false)).toBe(at);
+  // Inside the paragraphs, and between two paragraphs (a join, the editor's own), nothing.
+  expect(atomBeside(doc, startOf(doc, 2) + 3, true)).toBeNull();
+  expect(atomBeside(doc, startOf(doc, 2) + 1, false)).toBeNull();
+  expect(atomBeside(doc, startOf(doc, 3) + 1, true)).toBeNull();
+  expect(atomBeside(doc, startOf(doc, 3) - 1, false)).toBeNull();
+});
+
+test('beside a block from a list: its first item for Backspace, its last for Delete', () => {
+  const item = (text: string) => n.list_item.create(null, schema.text(text));
+  const doc = n.doc.create(null, [
+    table(),
+    n.list.create(null, [item('One'), item('Two')]),
+    table(),
+  ]);
+  const list = startOf(doc, 1);
+  expect(atomBeside(doc, list + 2, true)).toBe(0);
+  expect(
+    atomBeside(doc, list + 2 + 'One'.length + 2, true),
+    'the second item joins the first',
+  ).toBeNull();
+  expect(atomBeside(doc, startOf(doc, 2) - 2, false)).toBe(startOf(doc, 2));
+});
+
+test("an empty paragraph is the editor's own to remove: no atom is taken", () => {
+  const doc = n.doc.create(null, [table(), n.paragraph.create(), table()]);
+  expect(atomBeside(doc, startOf(doc, 1) + 1, true)).toBeNull();
+  expect(atomBeside(doc, startOf(doc, 1) + 1, false)).toBeNull();
+});
+
+test('the first Backspace after a picture selects it and says so; the second deletes it and says so', () => {
+  const doc = n.doc.create(null, [p('Before it.'), table(), p('After it.')]);
+  const e = editor(doc, startOf(doc, 2) + 1);
+  expect(e.press('Backspace')).toBe(true);
+  expect(e.view.state.doc.eq(doc), 'one Backspace deletes nothing').toBe(true);
+  const sel = e.view.state.selection;
+  expect(sel instanceof NodeSelection && sel.from).toBe(startOf(doc, 1));
+  expect(e.heard).toEqual(['Table 1 selected; Backspace again to delete it.']);
+  expect(e.press('Backspace')).toBe(true);
+  expect(e.view.state.doc.childCount).toBe(2);
+  expect(e.view.state.doc.textContent).toBe('Before it.After it.');
+  expect(e.heard[1]).toBe('Table 1 deleted. Undo brings it back.');
+});
+
+test('Delete before a picture, a footnote, a formula and a citation: the same rule', () => {
+  const doc = n.doc.create(null, [p('Before it.'), table(), p('After it.')]);
+  const d = editor(doc, startOf(doc, 1) - 1);
+  expect(d.press('Delete')).toBe(true);
+  expect(d.view.state.doc.eq(doc)).toBe(true);
+  expect(d.heard).toEqual(['Table 1 selected; Delete again to delete it.']);
+
+  for (const [atom, name] of [
+    [footnote(), 'Footnote \\footnote{note}'],
+    [formula(), 'Command $x^2$'],
+    [cite(), 'Citation \\cite{knuth1984}'],
+  ] as const) {
+    const line = n.doc.create(null, [p('at Swift', atom, ' kept')]);
+    const at = 1 + 'at Swift'.length;
+    const back = editor(line, at + 1);
+    expect(back.press('Backspace')).toBe(true);
+    expect(back.view.state.doc.eq(line), `${name}: one Backspace deletes nothing`).toBe(true);
+    expect(back.heard).toEqual([`${name} selected; Backspace again to delete it.`]);
+    expect(back.press('Backspace')).toBe(true);
+    expect(back.view.state.doc.textContent).toBe('at Swift kept');
+    expect(back.heard[1]).toBe(`${name} deleted. Undo brings it back.`);
+    const fore = editor(line, at);
+    expect(fore.press('Delete')).toBe(true);
+    expect(fore.view.state.doc.eq(line)).toBe(true);
+    expect(fore.heard).toEqual([`${name} selected; Delete again to delete it.`]);
+  }
+});
+
+test('what the page does not show is not selected and not deleted: the key is refused, in words', () => {
+  const doc = n.doc.create(null, [
+    n.heading.create({ level: 1 }, schema.text('Method')),
+    label(),
+    p('Each answer.'),
+  ]);
+  const e = editor(doc, startOf(doc, 2) + 1, (node) => ({
+    name: String(node.attrs.src),
+    hidden: true,
+  }));
+  expect(e.press('Backspace')).toBe(true);
+  expect(e.press('Backspace')).toBe(true);
+  expect(e.view.state.doc.eq(doc), 'the label is still there').toBe(true);
+  expect(e.view.state.selection instanceof TextSelection).toBe(true);
+  expect(e.heard[0]).toBe(
+    'Backspace here would delete \\label{sec:method}, which the page does not show: nothing was deleted. Edit it in Source.',
+  );
+});
+
+test('a picture of more than one block (a theorem) is not deleted by a key', () => {
+  const doc = n.doc.create(null, [p('Before it.'), table(), p('After it.')]);
+  const e = editor(doc, startOf(doc, 2) + 1, () => ({ name: 'Theorem 1', more: true }));
+  expect(e.press('Backspace')).toBe(true);
+  expect(e.heard).toEqual(['Theorem 1 selected; Backspace again to delete it.']);
+  expect(e.press('Backspace')).toBe(true);
+  expect(e.view.state.doc.eq(doc)).toBe(true);
+  expect(e.heard[1]).toMatch(/^Theorem 1 is not deleted with Backspace: nothing was deleted\./);
+});
+
+test("a key in the text, at a join of two paragraphs, or with text selected is the editor's", () => {
+  const doc = n.doc.create(null, [p('One here.'), p('Two here.'), table()]);
+  expect(editor(doc, 4).press('Backspace')).toBe(false);
+  expect(editor(doc, startOf(doc, 1) + 1).press('Backspace')).toBe(false);
+  expect(editor(doc, startOf(doc, 1) - 1).press('Delete')).toBe(false);
+  const e = editor(doc, 2);
+  e.view.state = e.view.state.apply(
+    e.view.state.tr.setSelection(TextSelection.create(doc, 2, startOf(doc, 2) - 1)),
+  );
+  expect(e.press('Backspace')).toBe(false);
+  expect(e.heard).toEqual([]);
+});
+
+test('with Shift or Ctrl held the rule is the same: the editor binds those keys to the same join', () => {
+  const doc = n.doc.create(null, [p('Before it.'), table(), p('After it.')]);
+  for (const held of [{ shiftKey: true }, { ctrlKey: true }, { altKey: true }, {}]) {
+    const e = editor(doc, startOf(doc, 2) + 1);
+    const heard: string[] = [];
+    const plugin = erasePlugin({
+      editable: () => true,
+      say: (m) => void heard.push(m),
+      atom: named,
+    });
+    const event = { key: 'Backspace', preventDefault() {}, ...held };
+    const taken = plugin.props.handleKeyDown!.call(
+      plugin,
+      e.view as unknown as EditorView,
+      event as unknown as KeyboardEvent,
+    );
+    expect(taken, JSON.stringify(held)).toBe(true);
+    expect(e.view.state.doc.eq(doc)).toBe(true);
+    expect(heard).toEqual(['Table 1 selected; Backspace again to delete it.']);
+  }
+});

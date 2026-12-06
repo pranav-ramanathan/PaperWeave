@@ -1,0 +1,165 @@
+// Pages: Backspace and Delete next to an atom (G1-F25, G1-INV). One rule for every atom the page
+// draws as one thing: a formula, a footnote's mark, a citation, a reference, a command, a picture
+// (a table, a figure, a display, any block of LaTeX).
+//
+// A key never deletes a whole atom that was not selected, and never without saying so:
+//
+// - With the caret beside an atom, the first press selects it and says "… selected; Backspace
+//   again to delete it." Nothing is deleted. Beside means just after it (Backspace) or just before
+//   it (Delete) in the line, or at the first (last) place of a block whose block before (after) is
+//   an atom. The editor's own keys deleted it there at once, and whole: to it an atom is one
+//   character, and a block that cannot be joined to the paragraph is removed (prosemirror-commands
+//   `joinBackward`, `joinForward`: "If the node before is an atom, delete it"). A table went with
+//   one Backspace at the start of the paragraph after it, with nothing said.
+// - With an atom selected (by that press, a click, an arrow), the press deletes it and says
+//   "… deleted. Undo brings it back."
+// - An atom the page does not show (a `\label` under a heading, the preamble; what a theorem's
+//   picture covers) is not selected, since a selection nobody can see is no warning: the key is
+//   refused, and the page says what it would have deleted.
+// - A picture of more than one block (a theorem: its `\begin`, its body, its `\end`) is not
+//   deleted by a key: the selection is its first block only, and deleting that alone leaves an
+//   environment that does not close.
+//
+// The same with Shift, Ctrl or Alt held (delete a word, delete to the line's start): beside an
+// atom those are the editor's same keys, and nothing of a word is there to delete.
+//
+// In an empty paragraph the editor's own key stands: it removes the paragraph and selects the
+// atom, deleting nothing of it.
+//
+// The features say how their atoms are named (`MountedFeature.atom`); what none names is named by
+// its LaTeX.
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
+
+/** What a feature says of an atom it draws, for the keys that would delete it. */
+export type AtomSaid = {
+  /** Its name as the page says it: "Table 1", "Formula x^2", "Footnote \footnote{…}". */
+  name: string;
+  /** The page shows nothing of it: it is never selected, and a key beside it is refused. */
+  hidden?: boolean;
+  /** It is more than the one block selected (a theorem): a key does not delete it. */
+  more?: boolean;
+};
+
+export type EraseEnv = {
+  /** A person who may change the paper. */
+  editable(): boolean;
+  say?(message: string): void;
+  /** How the atom at `pos` is named, and whether a key may select or delete it. */
+  atom(node: PMNode, pos: number): AtomSaid;
+};
+
+/** At most `n` characters of an atom's LaTeX, on one line. */
+export const cut = (src: string, n = 48) => {
+  const t = src.replace(/\s+/g, ' ').trim();
+  return t.length > n ? `${t.slice(0, n - 1)}…` : t;
+};
+
+/** An atom named by its LaTeX: what is said of one no feature names. */
+export function namedBySource(node: PMNode): string {
+  const src = String(node.attrs.src ?? '');
+  const kind: Record<string, string> = { cite: 'Citation', ref: 'Reference' };
+  const what =
+    kind[node.type.name] ??
+    (/^\\footnote(?![a-zA-Z])/.test(src) ? 'Footnote' : node.isBlock ? 'Block' : 'Command');
+  return `${what} ${cut(src)}`;
+}
+
+/**
+ * Where the atom starts that Backspace (`back`) or Delete would take whole with the caret at
+ * `at`: the atom just before (after) the caret in its line, or, from the first (last) place of a
+ * text block that is not empty, the block before (after) it when that is an atom. Null where the
+ * key deletes a character, joins two text blocks, or has nothing to do.
+ */
+export function atomBeside(doc: PMNode, at: number, back: boolean): number | null {
+  const $at = doc.resolve(at);
+  if (!$at.parent.isTextblock) return null;
+  if ($at.textOffset === 0) {
+    const beside = back ? $at.nodeBefore : $at.nodeAfter;
+    if (beside && !beside.isText && beside.isAtom) return back ? at - beside.nodeSize : at;
+  }
+  const size = $at.parent.content.size;
+  if (!size || $at.parentOffset !== (back ? 0 : size)) return null;
+  // The block before (after) the caret's, as the editor's own join finds it: up through the
+  // blocks the caret's is the first (last) of.
+  for (let d = $at.depth - 1; d >= 0; d--) {
+    const parent = $at.node(d);
+    const i = $at.index(d) + (back ? -1 : 1);
+    if (i >= 0 && i < parent.childCount) {
+      const next = parent.child(i);
+      if (!next.isAtom || next.isInline) return null;
+      return back ? $at.before(d + 1) - next.nodeSize : $at.after(d + 1);
+    }
+    if (parent.type.spec.isolating) return null;
+  }
+  return null;
+}
+
+/** The caret as the screen has it: a key hard on the heels of another finds the editor behind. */
+function caretOf(view: EditorView): number | null {
+  const sel = view.dom.ownerDocument.getSelection();
+  if (!sel?.anchorNode || !sel.isCollapsed || !view.dom.contains(sel.anchorNode)) return null;
+  try {
+    return view.posAtDOM(sel.anchorNode, sel.anchorOffset);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Backspace or Delete, pressed with no modifier: taken where it would delete an atom whole (see
+ * the head of this file), and said. False where the key is the editor's.
+ */
+export function eraseKey(view: EditorView, event: KeyboardEvent, env: EraseEnv): boolean {
+  if (!env.editable()) return false;
+  const { selection, doc } = view.state;
+  const { key } = event;
+  if (selection instanceof NodeSelection) {
+    if (!selection.node.isAtom) return false;
+    const said = env.atom(selection.node, selection.from);
+    event.preventDefault();
+    if (said.more) {
+      env.say?.(
+        `${said.name} is not deleted with ${key}: nothing was deleted. Press Enter to edit its LaTeX, or delete it in Source.`,
+      );
+      return true;
+    }
+    // Selected (by the press before, a click, an arrow): deleted now, and said.
+    view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
+    // Said only if it went (the bridge may refuse a change).
+    if (view.state.doc !== doc) env.say?.(`${said.name} deleted. Undo brings it back.`);
+    return true;
+  }
+  if (!selection.empty) return false;
+  const pos = atomBeside(doc, caretOf(view) ?? selection.head, key === 'Backspace');
+  if (pos === null) return false;
+  const node = doc.nodeAt(pos)!;
+  const said = env.atom(node, pos);
+  event.preventDefault();
+  if (said.hidden || !NodeSelection.isSelectable(node)) {
+    env.say?.(
+      `${key} here would delete ${said.name}, which the page does not show: nothing was deleted. Edit it in Source.`,
+    );
+    return true;
+  }
+  view.dispatch(view.state.tr.setSelection(NodeSelection.create(doc, pos)).scrollIntoView());
+  env.say?.(`${said.name} selected; ${key} again to delete it.`);
+  return true;
+}
+
+/** The plugin: the rule above, before the editor's own keys. */
+export function erasePlugin(env: EraseEnv): Plugin {
+  return new Plugin({
+    key: new PluginKey('pagesErase'),
+    props: {
+      handleKeyDown(view, event) {
+        if (view.composing) return false;
+        if (event.key !== 'Backspace' && event.key !== 'Delete') return false;
+        // With Shift, Ctrl or Alt too (a word back, a line back): the editor's keys for those end
+        // in the same join, and took the atom whole as the bare key did.
+        return eraseKey(view, event, env);
+      },
+    },
+  });
+}

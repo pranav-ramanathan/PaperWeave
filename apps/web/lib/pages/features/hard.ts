@@ -55,6 +55,7 @@ export const hard: PagesFeature = {
       },
       applied: h.applied,
       unlike: h.unlike,
+      atom: h.atom,
       caughtUp: h.caughtUp,
       destroy: h.destroy,
     };
