@@ -306,6 +306,10 @@ function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
     // drawn wider than the PDF has it, and the words run together.
     if (p.text && p.squeezed && !p.changed)
       tell(b, `${noun(b)} has a line whose word spaces are squeezed below half a space`);
+    // A paragraph the PDF indents (its first line's first character, from the line map) that the
+    // page sets flush: the PDF starts a paragraph there and the page goes on with the one before.
+    if (p.unindented && !p.changed)
+      tell(b, `${noun(b)} is indented in the PDF and drawn flush here`);
     // A box a feature sets for itself (the abstract's heading) is that feature's drawing; a
     // picture the build placed says for itself where it is not as the build drew it (G1-F16).
     const own = p.role === 'box' && !p.anchored ? null : env.unlike(p.node);

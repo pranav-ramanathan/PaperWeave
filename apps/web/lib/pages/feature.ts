@@ -99,6 +99,8 @@ export type Placed = {
   wide?: boolean;
   /** A line of it is drawn with word spaces below the least (lines.ts `MIN_SPACE`, G1-F27). */
   squeezed?: boolean;
+  /** The build indented its first line and the page draws it flush (G1-F27). */
+  unindented?: boolean;
   /** Its rows are where the build set them (the paginator's `Place.fixed`). */
   fixed: boolean;
   /** The build said where it goes (`Block.at`): a box's place too (a picture, G1-F8). */

@@ -240,7 +240,9 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
       for (const c of carried)
         want.set(c.node, {
           ends: c.ends,
-          lines: c.block.lines.map(({ page, x, y, width }) => ({ page, x, y, width })),
+          lines: c.block.lines.map(({ page, x, y, width, lead }) =>
+            lead === undefined ? { page, x, y, width } : { page, x, y, width, lead },
+          ),
         });
       // Blocks pinned before that this map does not pin are let go (they are live again), all
       // but the one held back, which keeps what it has.
@@ -335,7 +337,8 @@ const sameLines = (a: { lines?: BuiltLine[] }, b: { lines?: BuiltLine[] }) =>
       l.page === b.lines![i].page &&
       l.x === b.lines![i].x &&
       l.y === b.lines![i].y &&
-      l.width === b.lines![i].width,
+      l.width === b.lines![i].width &&
+      l.lead === b.lines![i].lead,
   );
 
 /** A map this page can read: version 1, with blocks. Anything else is treated as none. */

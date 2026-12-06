@@ -424,7 +424,14 @@ test('emphasis: the correction counts where a line goes on, and is drawn there o
 test('squeezedLine: a line whose word spaces are drawn below half a space is found (G1-F27)', async () => {
   const { squeezedLine, MIN_SPACE } = await import('./lines');
   const p = para('aaa bbb ccc ddd');
-  const line = (space: number): Line => ({ from: 0, to: 15, trail: 0, hyphen: false, space, natural: 0 });
+  const line = (space: number): Line => ({
+    from: 0,
+    to: 15,
+    trail: 0,
+    hyphen: false,
+    space,
+    natural: 0,
+  });
   // The face's space is 3 px: half of it may be given up, no more.
   expect(MIN_SPACE).toBe(0.5);
   expect(squeezedLine(p, [line(0), line(-1.5)], measure)).toBe(-1);

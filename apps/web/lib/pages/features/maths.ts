@@ -113,7 +113,8 @@ export const maths: PagesFeature = {
         inlineWidth: { math_inline: m.width },
         newParagraph(node) {
           if (!doc) return false;
-          if (starts?.doc !== doc) starts = { doc, nodes: paragraphsAfterDisplays(env.bridge, doc) };
+          if (starts?.doc !== doc)
+            starts = { doc, nodes: paragraphsAfterDisplays(env.bridge, doc) };
           return starts.nodes.has(node);
         },
       },

@@ -77,7 +77,15 @@ import {
   POLICY_NAMES,
   setBreakPolicy,
 } from './policy';
-import { NO_TEXT, pxOf, type Settled, settledFor, type SettledFrom, sliceOf } from './anchors';
+import {
+  indentedInPdf,
+  NO_TEXT,
+  pxOf,
+  type Settled,
+  settledFor,
+  type SettledFrom,
+  sliceOf,
+} from './anchors';
 import { unprintedOf } from './pageone';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
@@ -1344,7 +1352,15 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           text: laid.kind === 'text',
           pinned: laid.parts.length > 0 && laid.parts.every((part) => part.pinned),
           wide: laid.parts.some((part) => part.wide),
-          squeezed: laid.parts.some((part) => squeezedLine(part.para, part.lines, ctx.measure) >= 0),
+          squeezed: laid.parts.some(
+            (part) => squeezedLine(part.para, part.lines, ctx.measure) >= 0,
+          ),
+          unindented:
+            laid.flush &&
+            laid.node.type.name === 'paragraph' &&
+            !!laid.parts[0]?.pinned &&
+            !roleOf(parts, laid.node) &&
+            indentedInPdf(ctx.pins.get(laid.node), f),
           fixed: l.placement.pag.places[b]?.fixed !== undefined,
           anchored: !!laid.settled.at,
           built: laid.settled.at ?? null,

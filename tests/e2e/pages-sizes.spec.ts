@@ -103,7 +103,9 @@ async function said(page: Page) {
   let parts = '';
   if (await which.isVisible()) {
     if ((await which.getAttribute('aria-expanded')) !== 'true') await which.click();
-    parts = await page.locator(`${VIEW} .pg-unlike`).evaluate((ul) => (ul as HTMLElement).innerText);
+    parts = await page
+      .locator(`${VIEW} .pg-unlike`)
+      .evaluate((ul) => (ul as HTMLElement).innerText);
   }
   console.log(`pages status: ${JSON.stringify({ status, parts })}`);
   return { status, parts };
@@ -136,19 +138,19 @@ const sizes = (page: Page): Promise<Sizes> =>
         textPx: px(block),
       };
     });
-    const displays = [...root.querySelectorAll('.pw-m-d:not(.pw-open) .katex-display > .katex')].map(
-      (k) => ({
-        text: (k.querySelector('.katex-html') as HTMLElement).innerText
-          .replace(/\s+/g, '')
-          .slice(0, 30),
-        ratio: px(k) / body,
-        // The formula's own boxes, without its number.
-        width: [...k.querySelectorAll('.katex-html .base')].reduce(
-          (w, b) => w + b.getBoundingClientRect().width,
-          0,
-        ),
-      }),
-    );
+    const displays = [
+      ...root.querySelectorAll('.pw-m-d:not(.pw-open) .katex-display > .katex'),
+    ].map((k) => ({
+      text: (k.querySelector('.katex-html') as HTMLElement).innerText
+        .replace(/\s+/g, '')
+        .slice(0, 30),
+      ratio: px(k) / body,
+      // The formula's own boxes, without its number.
+      width: [...k.querySelectorAll('.katex-html .base')].reduce(
+        (w, b) => w + b.getBoundingClientRect().width,
+        0,
+      ),
+    }));
     const ctx = document.createElement('canvas').getContext('2d')!;
     const spaces = [...root.querySelectorAll<HTMLElement>('.pg-l')]
       .filter((l) => l.style.wordSpacing && l.closest('.pg-b')?.hasAttribute('data-pinned'))
@@ -253,7 +255,7 @@ test('a macro drawn in another face or size than the PDF’s turns “Matches”
       '\\begin{document}',
       '\\section{Introduction}',
       'We present \\sys, a messaging system, and \\wardbig{} beside it, in a paragraph long enough to',
-      'run over two lines of the page, so that its lines are the PDF\'s own and set on them.',
+      "run over two lines of the page, so that its lines are the PDF's own and set on them.",
       '\\end{document}',
       '',
     ].join('\n');
@@ -307,6 +309,30 @@ test('a paragraph after a display that the PDF indents is drawn indented; one th
   expect(indents[0]).toBeGreaterThan(10);
   expect(indents[1]).toBeLessThan(1);
   expect((await said(page)).status).toBe('Matches the PDF');
+});
+
+test('a paragraph the PDF indents and the page draws flush turns “Matches” into “Approximate”, and says which', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  // `\\indent` after a display: TeX goes on with the display's paragraph but puts an indent box
+  // first. The page reads it as the sentence going on, and draws it flush.
+  const main = [
+    '\\documentclass[11pt]{article}',
+    '\\begin{document}',
+    '\\section{Method}',
+    'We fitted it again:',
+    '\\begin{equation}',
+    '  q = 2',
+    '\\end{equation}',
+    '\\indent where $q$ is a constant, and the rest of this sentence goes on for a while.',
+    '\\end{document}',
+    '',
+  ].join('\n');
+  const page = await open(browser, 'sizes-indent-other', [{ path: 'main.tex', text: main }]);
+  const { status, parts } = await said(page);
+  expect(status).toMatch(/^Approximate: 1 part/);
+  expect(parts).toMatch(/is indented in the PDF and drawn flush here/);
 });
 
 test('Reading layout: \\sys is one unbroken word with no fixed width, and maths sits on the baseline', async ({

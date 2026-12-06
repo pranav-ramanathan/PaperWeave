@@ -20,6 +20,9 @@ describe('macroFace', () => {
     expect(macroFace('\\sys{}', ward)).toEqual({ family: 'sans' });
     expect(macroFace('\\method{}', ward)).toEqual({ shape: 'caps' });
     expect(macroFace('\\deep', ward)).toEqual({ family: 'sans' });
+    // With its arguments put in.
+    expect(macroFace('\\todo{write out the hybrids}', ward)).toEqual({ weight: 'bold' });
+    expect(macroFace('\\todo', ward)).toBeNull();
   });
 
   test('font commands written in the text, nested', () => {
@@ -44,7 +47,6 @@ describe('macroFace', () => {
     expect(macroFace('\\big', ward)).toBeNull();
     expect(macroFace('{\\fontfamily{pzc}\\selectfont Ward}')).toBeNull();
     expect(macroFace('\\unknown')).toBeNull();
-    expect(macroFace('\\todo{x}', ward)).toBeNull();
     expect(macroFace('\\loop', ward)).toBeNull();
     expect(macroFace('\\textsf{Ward} and more\\textbf{x}')).toBeNull();
   });

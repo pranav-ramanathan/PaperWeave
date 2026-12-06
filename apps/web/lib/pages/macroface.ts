@@ -91,7 +91,7 @@ export function macroFace(
     // Declarations first, then what they set.
     let inner = t.slice(1, -1).trim();
     let face: MacroFace = {};
-    for (let m = /^\\([a-zA-Z]+)\s*/.exec(inner); m && DECLARED[m[1]!]; ) {
+    for (let m = /^\\([a-zA-Z]+)\s*/.exec(inner); m && DECLARED[m[1]!];) {
       face = merge(face, DECLARED[m[1]!]!);
       inner = inner.slice(m[0].length);
       m = /^\\([a-zA-Z]+)\s*/.exec(inner);
@@ -113,10 +113,25 @@ export function macroFace(
     return inner && merge(set, inner);
   }
   const body = macros[`\\${name}`];
-  // A paper's macro of no arguments, written alone: its body, read the same way.
-  if (body !== undefined && !/#\d/.test(body) && !after.replace(/^\{\}/, '').trim())
-    return macroFace(body, macros, depth + 1);
-  return null;
+  if (body === undefined) return null;
+  // A paper's macro, written alone with its arguments in braces: its body with them put in,
+  // read the same way.
+  const params = Math.max(0, ...[...body.matchAll(/#(\d)/g)].map((p) => Number(p[1])));
+  const args: string[] = [];
+  let rest = after;
+  for (let i = 0; i < params; i++) {
+    rest = rest.trimStart();
+    const end = rest.startsWith('{') ? groupEnd(rest, 0) : -1;
+    if (end < 0) return null;
+    args.push(rest.slice(1, end - 1));
+    rest = rest.slice(end);
+  }
+  if (rest.replace(/^\{\}/, '').trim()) return null;
+  return macroFace(
+    body.replace(/#(\d)/g, (_, k: string) => args[Number(k) - 1] ?? ''),
+    macros,
+    depth + 1,
+  );
 }
 
 /** The classes a face is drawn with on the page (nodes/command.ts's style sheet). */

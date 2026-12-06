@@ -56,7 +56,10 @@ export const cites: PagesFeature = {
       citeKind(printed, bibliography),
       refKind(printed, numbers),
       // In the face the paper's definitions name (G1-F27: `\sys` = `\textsf{Ward}` in sans).
-      commandKind(() => feed?.runs() ?? new Map(), () => source.macros?.()),
+      commandKind(
+        () => feed?.runs() ?? new Map(),
+        () => source.macros?.(),
+      ),
       footmarkKind(env.bridge, () => {
         // Asked while the editor is being made too (its first layout): then there is none yet.
         try {
