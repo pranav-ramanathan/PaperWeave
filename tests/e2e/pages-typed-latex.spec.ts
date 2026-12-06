@@ -18,7 +18,7 @@
 // slots").
 import { expect, type Page, test } from '@playwright/test';
 import { readZip } from '../../packages/server/src/archive';
-import { person, pointAfter, run } from './helpers';
+import { keysArrive, person, pointAfter, run, savedBytes } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -147,7 +147,7 @@ async function clickAfterWord(page: Page, word: string) {
 
 /** The file is saved as `want`: the paper's export gives it, and the editor says it is saved. */
 async function savedAs(page: Page, want: string) {
-  await expect.poll(() => exported(page), { timeout: 15_000 }).toBe(want);
+  await savedBytes(page, want, () => exported(page), { within: 15_000 });
   await expect(page.locator('.editor-bar > [role="status"][data-state]')).toHaveText(
     'All edits saved.',
     { timeout: 15_000 },
@@ -224,7 +224,7 @@ for (const delay of [50, 300]) {
     const typeAt = async (text: string) => {
       const bird = birds.shift()!;
       await clickAfterWord(page, bird);
-      await page.keyboard.type(text, { delay });
+      await keysArrive(page, text.length, () => page.keyboard.type(text, { delay }));
       return bird;
     };
     /** The rows typed, and each saved as it should be. */

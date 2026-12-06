@@ -59,15 +59,18 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 
-async function paper() {
+async function paper(shared = true) {
   const zip = await writeZip([
     { path: 'main.tex', bytes: Buffer.from(MAIN) },
     { path: 'body.tex', bytes: Buffer.from(BODY) },
     { path: 'fig.png', bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]) },
   ]);
   const [project] = await importZip(t.pool, store, owner.id, zip, 'Revisions');
-  const { token } = await invite(t.pool, owner.id, project.id, viewer.email, 'viewer');
-  await acceptInvitation(t.pool, viewer.id, token);
+  // One person can send only so many invitations in an hour: a test that needs no viewer asks for none.
+  if (shared) {
+    const { token } = await invite(t.pool, owner.id, project.id, viewer.email, 'viewer');
+    await acceptInvitation(t.pool, viewer.id, token);
+  }
   const files = Object.fromEntries(
     (await listFiles(t.pool, owner.id, project.id)).map((f) => [f.path, f.id]),
   );
@@ -97,6 +100,129 @@ const code = (p: Promise<unknown>) =>
     () => 'ok',
     (e) => e.code ?? `unexpected: ${e.message}`,
   );
+
+/** Type at the start of a file as an editor does: each call is one edit appended to its log. */
+async function typist(file: string) {
+  const doc = new Y.Doc();
+  for (const u of await loadUpdates(t.pool, store, file)) Y.applyUpdate(doc, u);
+  return (words: string) => {
+    let update!: Uint8Array;
+    const hear = (u: Uint8Array) => void (update = u);
+    doc.on('update', hear);
+    doc.getText(TEXT).insert(0, words);
+    doc.off('update', hear);
+    return appendUpdate(t.pool, file, owner.id, update);
+  };
+}
+
+// A cut holds every file of the paper while it reads them, and typing waits for that hold. It
+// stored the files' text first, without the hold, but a file edited between that and the hold
+// was stored again inside it: while someone typed, that is every cut, and their typing (and
+// everyone's) then waited for the store, for as long as the store took. On a machine whose store
+// was slow, the editor said "Saving your edits…" for 15 s and more, and the export asked for
+// meanwhile gave the text of the moment the hold began.
+test('typing during a cut is saved while the cut waits for the store', async () => {
+  const p = await paper(false);
+  const type = await typist(p.main);
+  await type('% one\n');
+  let puts = 0;
+  let letThrough!: () => void;
+  const waiting = new Promise<void>((r) => (letThrough = r));
+  let reached!: () => void;
+  const second = new Promise<void>((r) => (reached = r));
+  // The store, slow from its second answer on: the first is the text stored ahead of the hold,
+  // and an edit lands just after it, so the cut finds the file edited in between.
+  const slow = {
+    ...store,
+    async put(bytes: Uint8Array) {
+      const n = ++puts;
+      if (n === 1) {
+        const digest = await store.put(bytes);
+        await type('% two\n');
+        return digest;
+      }
+      if (n === 2) {
+        reached();
+        await waiting;
+      }
+      return store.put(bytes);
+    },
+  };
+  const cutting = cutRevision(t.pool, slow, owner.id, p.id);
+  await second;
+  // The store has not answered. What is typed now is saved all the same, well within a second.
+  const typed = await Promise.race([
+    type('% three\n').then(() => 'saved'),
+    new Promise((r) => setTimeout(() => r('held back by the cut'), 2000)),
+  ]);
+  letThrough();
+  const made = await cutting;
+  expect(typed).toBe('saved');
+  // And the revision is one moment of the paper: everything typed before it was cut.
+  const { zip } = await exportRevision(t.pool, store, owner.id, p.id, made.id);
+  expect((await files(zip))['main.tex']).toBe('% three\n% two\n% one\n' + MAIN);
+});
+
+// Someone typing without a pause cannot keep a cut from ever being made: after three tries the
+// text edited in between is stored with the paper held, as it always was.
+test('a cut is made even when every try finds the text edited again', async () => {
+  const p = await paper(false);
+  const type = await typist(p.main);
+  await type('% 0\n');
+  let puts = 0;
+  let last: Promise<unknown> | undefined;
+  const busy = {
+    ...store,
+    async put(bytes: Uint8Array) {
+      const digest = await store.put(bytes);
+      // An edit after every answer of the store's: before the paper is held again, on the first
+      // four. The fifth is stored with the paper held, and an edit made then waits for the cut,
+      // which is waiting for this answer: it is not waited for here.
+      if (++puts < 5) await type(`% ${puts}\n`);
+      else last = type(`% ${puts}\n`);
+      return digest;
+    },
+  };
+  const made = await cutRevision(t.pool, busy, owner.id, p.id);
+  await last;
+  // Stored once ahead, once for each of three tries, and once with the paper held.
+  expect(puts).toBe(5);
+  const { zip } = await exportRevision(t.pool, store, owner.id, p.id, made.id);
+  expect((await files(zip))['main.tex']).toBe('% 4\n% 3\n% 2\n% 1\n% 0\n' + MAIN);
+});
+
+// And a store that is slow on that last try does not hold the typing either: the cut waits a
+// second for it at most while it holds the paper, and then fails, to be asked for again.
+test('a cut that holds the paper gives up on a slow store after a second, and typing goes on', async () => {
+  const p = await paper(false);
+  const type = await typist(p.main);
+  await type('% 0\n');
+  let puts = 0;
+  let held: { began: number; typed: Promise<number> } | undefined;
+  const stuck = {
+    ...store,
+    async put(bytes: Uint8Array) {
+      const digest = await store.put(bytes);
+      if (++puts < 5) await type(`% ${puts}\n`);
+      else {
+        // Stored with the paper held: this answer does not come for ten seconds.
+        held = { began: Date.now(), typed: type(`% ${puts}\n`).then(() => Date.now()) };
+        await new Promise((r) => setTimeout(r, 10_000));
+      }
+      return digest;
+    },
+  };
+  await expect(cutRevision(t.pool, stuck, owner.id, p.id)).rejects.toMatchObject({
+    code: 'unavailable',
+  });
+  expect(held).toBeDefined();
+  // What was typed while the paper was held was saved a second or so later, not ten.
+  expect((await held!.typed) - held!.began).toBeLessThan(4000);
+  // Nothing of the cut is left: the next one, with the store answering, is made.
+  const made = await cutRevision(t.pool, store, owner.id, p.id);
+  const { zip } = await exportRevision(t.pool, store, owner.id, p.id, made.id);
+  expect((await files(zip))['main.tex']).toBe('% 5\n% 4\n% 3\n% 2\n% 1\n% 0\n' + MAIN);
+});
 
 test('revisions are cut when something changed, numbered in order, and can be named', async () => {
   const p = await paper();
