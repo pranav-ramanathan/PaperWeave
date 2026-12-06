@@ -101,6 +101,11 @@ export type Placed = {
   fixed: boolean;
   /** The build said where it goes (`Block.at`): a box's place too (a picture, G1-F8). */
   anchored: boolean;
+  /** Where the build set each of its rows (null: none; a row it did not prove), for the status
+   * to say on which page the PDF has it and how far from there it is drawn (G1-F22). */
+  built: readonly ({ slice: number; top: number } | null)[] | null;
+  /** The build set it out of reading order, and it is drawn there (a float; `Place.apart`). */
+  apart: boolean;
   /** It is not as the settled build saw it: edited, or new. */
   changed: boolean;
   /** How a feature has it set, where not as its type says (`BlockRole`). */

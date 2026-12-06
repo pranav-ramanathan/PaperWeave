@@ -10,7 +10,8 @@
 //    with no estimated lines left.
 // 3. Every block is placed from that build: a paragraph or list on its pinned lines where the
 //    line map put them, any other block (a heading, a display) unchanged since the build and set
-//    between them, a hard block as the build's picture of it.
+//    between them, a hard block as the build's picture of it. And every block is on the page the
+//    PDF has it on (`pagesInPdf`, G1-F22): a heading or a display too.
 // 4. No two blocks' boxes overlap (`overlaps`, from the layout's rows: no DOM is read).
 // 5. No placeholder is shown (a hard block standing as its LaTeX).
 // 6. Nothing is drawn older than the build: no macro the text has redefined since the page was
@@ -116,6 +117,58 @@ export function overlaps(rows: Iterable<Row>): [number, number][] {
       lowest.set(r.slice, { bottom, height: r.height, block: r.block });
   }
   return [...found.values()];
+}
+
+/**
+ * What the layout knows of where the build set a block: the page of its first and of its last row
+ * (null: the build did not say), whether it is a heading, and whether it is left out of what the
+ * blocks around it are told by (it prints nothing, it has changed since the build, or it is a float,
+ * which the build sets out of reading order).
+ */
+export type BuiltOn = {
+  first: number | null;
+  last: number | null;
+  heading: boolean;
+  aside: boolean;
+};
+
+/**
+ * The page the PDF has each block on, or null where that cannot be told (G1-F22: the list says of
+ * a heading or a display, too, that the PDF has it on another page). A block the build set says
+ * itself: the page of its first row. A heading is on the page of the next block the build set (TeX
+ * never parts them). Any other block is on the page of the blocks the build set around it, if the
+ * one before ends and the one after starts on the same page.
+ */
+export function pagesInPdf(blocks: readonly BuiltOn[]): (number | null)[] {
+  const n = blocks.length;
+  const after: (number | null)[] = new Array(n).fill(null);
+  for (let b = n - 1, page: number | null = null; b >= 0; b--) {
+    after[b] = page;
+    if (!blocks[b]!.aside && blocks[b]!.first !== null) page = blocks[b]!.first;
+  }
+  const out: (number | null)[] = [];
+  let before: number | null = null;
+  for (let b = 0; b < n; b++) {
+    const { first, last, heading, aside } = blocks[b]!;
+    if (first !== null) out.push(first);
+    else if (heading) out.push(after[b]!);
+    else out.push(before !== null && before === after[b] ? before : null);
+    if (!aside && last !== null) before = last;
+  }
+  return out;
+}
+
+/**
+ * What differs in where a block is, in words that say it (G1-F22: "is on page 2 in the PDF, page 1
+ * here", never "is not where the PDF has it"), or null where nothing does. `pdf` and `here` are
+ * the pages; `off` is how far below the PDF's place its first row is drawn, in points, where the
+ * build said the place and the block is not set there (null: it is, or the build did not say).
+ */
+export function placeWords(pdf: number | null, here: number, off: number | null): string | null {
+  if (pdf !== null && pdf !== here) return `is on page ${pdf} in the PDF, page ${here} here`;
+  if (off === null) return null;
+  const pt = Math.max(1, Math.round(Math.abs(off)));
+  return `is drawn ${pt} pt ${off > 0 ? 'lower' : 'higher'} on the page than in the PDF`;
 }
 
 /** A part of the page as the list says it: "Page 2: a theorem is not drawn in Pages yet." */

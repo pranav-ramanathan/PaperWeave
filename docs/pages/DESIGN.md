@@ -388,6 +388,11 @@ builder only as far as the settled pages cannot supply:
 - **Vertical glue.** Settled columns use the real baseline of every line from the line map, so
   they are an exact copy. Live columns space paragraphs and headings by the look's values and,
   if the class is `\flushbottom` (IEEEtran is), stretch the gaps between blocks to fill.
+  Settled pages break where the build's do (G1-F22). What the map does not prove (a heading, a
+  display) is set in the room the build left between the blocks it does prove: a display the page
+  draws taller than TeX's is fitted into that room and never pushes a proven line off its page. A
+  heading stays with its paragraph through a `\label`. A float is drawn once, where the build put
+  it, out of reading order, and the text is set as if it were not among it.
 - **Incremental.** Everything before the first changed block is kept. After it, the paginator
   runs forward and stops as soon as a column ends on the same block and line as before (a float
   or the end of a section usually absorbs the change within a page or two).

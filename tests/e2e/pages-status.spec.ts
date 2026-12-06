@@ -7,9 +7,8 @@
 //
 // - (a) A paper with theorem environments, built and settled: each is the PDF's picture of it
 //   (G1-F8), and the list does not name them; nothing says "Appears after the next build".
-// - (b) A title made longer in Source, built and settled: blocks are not where the PDF has them
-//   (since G1-F8 they are laid out below what needs more room, never drawn over it), and the
-//   status says so.
+// - (b) A title made longer in Source, built and settled: the blocks after it are where the new
+//   PDF has them (since G1-F22 the pages break where the build's do), and the status says so.
 // - (c) article-basic, settled, as the fixture is (its `--` and quotes too): "Matches".
 // - (d) Reloaded with no edit: Pages' status and Source's agree, and the status is a status.
 // - (e) An edit the page refuses: not "ahead", and the refusal is on screen and read out.
@@ -190,7 +189,7 @@ test('(a) a paper with theorem environments, built and settled, shows them as th
   await expect(page.locator(GALLEY)).not.toContainText('\\begin{');
 });
 
-test('(b) a title made longer in Source moves blocks off the PDF’s places: not "Matches the PDF"', async ({
+test('(b) a title made longer in Source, built and settled: the page follows the PDF and says "Matches the PDF"', async ({
   browser,
 }) => {
   test.setTimeout(420_000);
@@ -213,12 +212,20 @@ test('(b) a title made longer in Source moves blocks off the PDF’s places: not
   await expect(page.locator(VIEW)).toBeVisible();
   await settled(page, b0);
   const { status, parts } = await said(page);
-  expect(status).not.toBe(MATCHES);
-  // Since G1-F8 the blocks are not drawn over each other: the rows the build set under a block that
-  // needs more room are laid out below it instead (packages/layout/src/settled.ts), and the status
-  // says they are not where the PDF has them.
-  expect(parts.join('\n')).toMatch(/is not where the PDF has it/);
+  // The PhD student's page said "Matches the PDF" here over text drawn on text (G1-F7); since
+  // G1-F8 nothing was drawn over anything, but the blocks after the title were laid out again, off
+  // the build's places, and the status said so. Since G1-F22 the pages break where the build's do,
+  // whatever moved them: every block is where the new PDF has it, and the status may say so.
+  // (pages-pagebreaks.spec.ts checks the places against the PDF itself, and the list's words.)
   expect(parts.join('\n')).not.toMatch(/is drawn over/);
+  expect(parts.join('\n')).not.toMatch(/is not where the PDF has it/);
+  expect(parts).toEqual([]);
+  expect(status).toBe(MATCHES);
+  // And it is the new PDF the page is drawn from: the title's picture is the longer title.
+  await expect(page.locator(`${GALLEY} [data-crop="maketitle"] canvas`)).toHaveAttribute(
+    'aria-label',
+    /with Three Writers/,
+  );
 });
 
 test('(c) a clean article-basic, settled, says "Matches the PDF"', async ({ browser }) => {
