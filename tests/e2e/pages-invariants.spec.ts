@@ -16,6 +16,7 @@
 import { test } from '@playwright/test';
 import {
   generate,
+  type Invariant,
   type Paper,
   paperOf,
   printed,
@@ -39,6 +40,8 @@ const from = Number(process.env.INVARIANTS_SEED) || 1;
 const replay = process.env.INVARIANTS_REPLAY;
 /** INVARIANTS_GO_ON=1: after a broken invariant, go on with the file as saved, to find more. */
 const goOn = process.env.INVARIANTS_GO_ON === '1';
+/** INVARIANTS_ONLY=matches (say): look for that invariant alone, and shrink to it. */
+const only = process.env.INVARIANTS_ONLY as Invariant | undefined;
 const tries =
   process.env.INVARIANTS_SHRINK !== undefined
     ? Number(process.env.INVARIANTS_SHRINK)
@@ -54,7 +57,7 @@ async function session(
   steps: Step[],
 ) {
   const name = `pages-inv-${seed}`;
-  const out = await runSteps(browser, name, paper, steps, goOn);
+  const out = await runSteps(browser, name, paper, steps, goOn, only);
   const log = out.log
     .map(
       (d, i) =>
@@ -77,6 +80,7 @@ async function session(
     out.invariant,
     tries,
     (l) => console.log(`seed ${seed}: ${l}`),
+    only,
   );
   const report = [
     `${out.message}`,
@@ -89,17 +93,17 @@ async function session(
   throw new Error(report);
 }
 
-if (replay)
-  test('replay', async ({ browser }) => {
-    test.setTimeout(60 * 60_000);
-    await session(
-      browser,
-      0,
-      (process.env.INVARIANTS_PAPER ?? 'inline') as Paper,
-      JSON.parse(replay) as Step[],
-    );
-  });
-else if (long)
+if (replay) {
+  // One printed session, or several ([[…], […]]), each a test of its own.
+  const parsed = JSON.parse(replay) as Step[] | Step[][];
+  const sessions = Array.isArray(parsed[0]) ? (parsed as Step[][]) : [parsed as Step[]];
+  sessions.forEach((steps, i) =>
+    test(`replay ${i + 1}`, async ({ browser }) => {
+      test.setTimeout(60 * 60_000);
+      await session(browser, i, (process.env.INVARIANTS_PAPER ?? 'inline') as Paper, steps);
+    }),
+  );
+} else if (long)
   for (let seed = from; seed < from + long; seed++)
     test(`seed ${seed}`, async ({ browser }) => {
       test.setTimeout(60 * 60_000);

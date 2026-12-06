@@ -393,7 +393,8 @@ type Expect =
   | { region: [number, number]; counts: Record<string, number>; why: string; maxDelete?: number };
 
 /** A failed invariant: which, and what was seen. */
-export type Invariant = 'saved file' | 'covered' | 'matches' | 'caret' | 'one key' | 'step';
+export type Invariant =
+  'saved file' | 'covered' | 'matches' | 'caret' | 'one key' | 'build' | 'step';
 export class Broken extends Error {
   readonly invariant: Invariant;
   constructor(invariant: Invariant, message: string) {
@@ -508,13 +509,23 @@ const caretSeen = (page: Page) =>
         before: '',
         after: '',
         block: '',
+        tag: '',
       };
     const node = sel.focusNode!;
     const block = (node instanceof Element ? node : node.parentElement)!.closest(
       'p, h2, h3, h4, li',
     );
     if (!block)
-      return { inText, collapsed: true, box, selectedNode, before: '', after: '', block: '' };
+      return {
+        inText,
+        collapsed: true,
+        box,
+        selectedNode,
+        before: '',
+        after: '',
+        block: '',
+        tag: '',
+      };
     const skip = (n: Node) =>
       !!n.parentElement?.closest('.pg-hy, .katex-mathml, [aria-hidden="true"]');
     let before = '';
@@ -550,6 +561,7 @@ const caretSeen = (page: Page) =>
       before: clean(before),
       after: clean(after),
       block: clean(before + after),
+      tag: block.tagName.toLowerCase(),
     };
   }, GALLEY);
 type Seen = Awaited<ReturnType<typeof caretSeen>>;
@@ -884,6 +896,21 @@ export class Session {
       .toBe('built');
     await atRest(this.page);
     await this.page.evaluate(() => document.fonts.ready.then(() => null));
+    // Nothing but the co-author's stray brace makes the build fail: what the page wrote is LaTeX.
+    const b = (await builds(this.page)).latest;
+    if (b?.status === 'failed' && this.stray === null) {
+      const log = await (
+        await this.page.request.get(`/projects/${projectOf(this.page)}/builds/${b.id}/log`)
+      ).text();
+      const error = log.split('\n').findIndex((l) => l.startsWith('!'));
+      throw new Broken(
+        'build',
+        `the build of the saved file failed, and nothing the person did should make it fail:\n${log
+          .split('\n')
+          .slice(Math.max(0, error), error + 4)
+          .join('\n')}`,
+      );
+    }
     // The status has caught up with the build (its pictures, look and printed text too).
     await expect(this.page.locator(STATUS))
       .not.toHaveText(/^(Building…)?$/, { timeout: 90_000 })
@@ -1109,7 +1136,9 @@ export class Session {
       const m = this.model;
       await this.page.keyboard.press(key);
       if (key === 'Enter') {
-        if (c !== null && !now.selectedNode) {
+        // (In a heading, Enter opens a paragraph above it at its start, and elsewhere in it may do
+        // nothing: not modelled to the byte.)
+        if (c !== null && !now.selectedNode && now.tag === 'p') {
           await this.saved(
             { exact: [m.slice(0, c) + '\n\n' + m.slice(c)] },
             'Enter splits the paragraph at the caret',
@@ -1273,10 +1302,14 @@ export class Session {
     if (then !== 'none') {
       if (then === 'Enter-Escape') {
         await this.page.keyboard.press('Enter');
-        await expect(this.page.getByRole('textbox', { name: /^LaTeX of / })).toBeFocused();
+        await expect(
+          this.page.getByRole('textbox', { name: /^LaTeX of (Table|Figure)/ }),
+        ).toBeFocused();
       }
       await this.page.keyboard.press('Escape');
-      await expect(this.page.getByRole('textbox', { name: /^LaTeX of / })).toHaveCount(0);
+      await expect(
+        this.page.getByRole('textbox', { name: /^LaTeX of (Table|Figure)/ }),
+      ).toHaveCount(0);
       // Escape gives the keyboard back to the text (G1-F16, G1-F17).
       await expect
         .poll(async () => (await caretSeen(this.page)).inText, {
@@ -1421,7 +1454,8 @@ export class Session {
     this.caret = null;
     this.formula = null;
     // The page was opened again: the caret is put back after the word last clicked.
-    if (this.lastAnchor) await this.click(this.lastAnchor);
+    for (const anchor of [this.lastAnchor, ...ANCHORS])
+      if (anchor && !(await this.click(anchor))) break;
     await showSource(b.page);
     await expect(b.page.locator(SOURCE)).toContainText('Gannet');
     this.coauthor = { page: b.page, context: b.page.context() };
@@ -1736,6 +1770,8 @@ export async function runSteps(
   paper: Paper,
   steps: Step[],
   goOn = false,
+  /** Look only for this invariant: others broken on the way are gone on from. */
+  only?: Invariant,
 ): Promise<Outcome> {
   const s = await Session.open(browser, name, paper);
   const found: Found[] = [];
@@ -1749,6 +1785,10 @@ export async function runSteps(
             ? err
             : new Broken('step', (err as Error).message.split('\n').slice(0, 12).join('\n'));
         if (s.log.length === i) s.log.push({ step: steps[i]!, said: describe(steps[i]!) });
+        if (only && e.invariant !== only) {
+          await s.resync();
+          continue;
+        }
         await s.page
           .screenshot({ path: `test-results/invariants-${name}-${found.length}.png` })
           .catch(() => {});
@@ -1779,13 +1819,14 @@ export async function shrink(
   invariant: Invariant,
   tries: number,
   say: (line: string) => void,
+  only?: Invariant,
 ): Promise<{ steps: Step[]; message: string }> {
   let best: Step[];
   let message: string;
   let n = 2;
   let attempt = 0;
   // First, the session as it failed, again: a failure it does not repeat is said, not shrunk.
-  const again = await runSteps(browser, `${name}-s0`, paper, steps);
+  const again = await runSteps(browser, `${name}-s0`, paper, steps, false, only);
   say(`shrink try 0: the ${steps.length} steps again: ${again.ok ? 'passes' : again.invariant}`);
   if (again.ok || again.invariant !== invariant)
     return { steps, message: 'not repeated when the same steps were run again on a fresh paper' };
@@ -1802,7 +1843,7 @@ export async function shrink(
       ];
       if (candidate.length >= best.length) continue;
       attempt++;
-      const out = await runSteps(browser, `${name}-s${attempt}`, paper, candidate);
+      const out = await runSteps(browser, `${name}-s${attempt}`, paper, candidate, false, only);
       say(`shrink try ${attempt}: ${candidate.length} steps: ${out.ok ? 'passes' : out.invariant}`);
       if (!out.ok && out.invariant === invariant) {
         // Steps that were skipped did nothing: they are not part of the reproduction.
