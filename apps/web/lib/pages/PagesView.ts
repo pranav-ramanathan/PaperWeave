@@ -164,8 +164,17 @@ function makeBar() {
   // screen until the text changes or the next thing is said.
   said.setAttribute('aria-live', 'polite');
   said.setAttribute('aria-atomic', 'true');
-  bar.append(said);
-  return { bar, said };
+  // The Undo of a notice that stays (what was kept as text, G1-F24): beside it, not in it, so
+  // that the notice is read as its words.
+  const undo = document.createElement('button');
+  undo.type = 'button';
+  undo.className = 'pg-said-undo';
+  undo.textContent = 'Undo';
+  undo.hidden = true;
+  // Pressing it must not take the caret out of the text.
+  undo.addEventListener('mousedown', (e) => e.preventDefault());
+  bar.append(said, undo);
+  return { bar, said, undo };
 }
 
 /**
@@ -365,27 +374,49 @@ export function PagesView({
   }, [learned, shown]);
 
   // The bar above the pages and the box the sheets scroll sideways in: made once for the frame.
-  const parts = useRef<{ bar: HTMLElement; said: HTMLElement; scroll: HTMLElement } | null>(null);
+  const parts = useRef<{
+    bar: HTMLElement;
+    said: HTMLElement;
+    undo: HTMLButtonElement;
+    scroll: HTMLElement;
+    /** The notice shown stays when the text changes (it has an Undo). */
+    stays: boolean;
+  } | null>(null);
   const partsOf = (host: HTMLElement) => {
     if (!parts.current) {
-      const { bar, said } = makeBar();
+      const { bar, said, undo } = makeBar();
       const scroll = document.createElement('div');
       scroll.className = 'pages-scroll';
-      parts.current = { bar, said, scroll };
+      parts.current = { bar, said, undo, scroll, stays: false };
     }
     const p = parts.current;
     if (p.bar.parentElement !== host) host.append(p.bar, p.scroll);
     return p;
   };
   // What the view says goes in the bar, which stays on screen (G1-F7), not in the toolbar above,
-  // which scrolls away with the pages. Cleared when the text changes.
+  // which scrolls away with the pages. Cleared when the text changes, unless it is a notice with
+  // an Undo (what was kept as text, G1-F24): that one stays until the next thing is said, or the
+  // one who said it takes it away. Before, "Typed as text: \\foo" was gone at the next key.
   const said = useMemo(
     () =>
       source && {
         ...source,
-        say(message: string) {
-          const el = parts.current?.said;
-          if (el && el.textContent !== message) el.textContent = message;
+        say(message: string, note?: { label: string; undo(): void }) {
+          const p = parts.current;
+          if (!p) return;
+          if (p.said.textContent !== message) p.said.textContent = message;
+          p.stays = !!note && !!message;
+          p.undo.hidden = !p.stays;
+          p.undo.onclick = note ? () => note.undo() : null;
+          if (note) p.undo.setAttribute('aria-label', note.label);
+        },
+        unsay(message: string) {
+          const p = parts.current;
+          if (!p || p.said.textContent !== message) return;
+          p.said.textContent = '';
+          p.stays = false;
+          p.undo.hidden = true;
+          p.undo.onclick = null;
         },
       },
     [source],
@@ -393,6 +424,7 @@ export function PagesView({
   useEffect(() => {
     if (!source) return;
     const clear = () => {
+      if (parts.current?.stays) return;
       const el = parts.current?.said;
       if (el?.textContent) el.textContent = '';
     };

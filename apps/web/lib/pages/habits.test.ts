@@ -1,9 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import {
+  argsOf,
+  asTyped,
   ATOM,
   commandBefore,
   commandList,
+  dollarOpen,
   formulaBefore,
+  groupsTyped,
+  keyBefore,
+  keyList,
   knownCommand,
   paperCommands,
 } from './habits';
@@ -108,5 +114,67 @@ describe('commandList: what the page offers', () => {
     expect(one('ref')).toEqual({ kind: 'tool', tool: 'reference' });
     expect(one('footnote')).toEqual({ kind: 'tool', tool: 'footnote' });
     expect(one('section')).toEqual({ kind: 'tool', tool: 'heading' });
+  });
+});
+
+// G1-F24: typed LaTeX is paired on the keys typed.
+describe('LaTeX being typed', () => {
+  test('a typed $ is open while what follows reads as a formula being typed', () => {
+    expect(dollarOpen('$')).toBe(true);
+    expect(dollarOpen('$x \\le y')).toBe(true);
+    expect(dollarOpen('$\\E_t[\\norm{Z}^2] \\le \\Var(Z)')).toBe(true);
+    // A dollar sign and a space is a price, an atom between is no formula, and a second `$` is
+    // another one's opening.
+    expect(dollarOpen('$ 5')).toBe(false);
+    expect(dollarOpen(`$x ${ATOM} y`)).toBe(false);
+    expect(dollarOpen('$5 to $8')).toBe(false);
+    expect(dollarOpen('x')).toBe(false);
+  });
+
+  test('reads the arguments typed after a command', () => {
+    expect(groupsTyped('{')).toEqual({ closed: 0, open: true, over: false });
+    expect(groupsTyped('{knuth1984')).toEqual({ closed: 0, open: true, over: false });
+    expect(groupsTyped('{knuth1984}')).toEqual({ closed: 1, open: false, over: false });
+    expect(groupsTyped('{}')).toEqual({ closed: 1, open: false, over: false });
+    expect(groupsTyped('{a_{1}}{')).toEqual({ closed: 1, open: true, over: false });
+    expect(groupsTyped('{a_{1}}{b}')).toEqual({ closed: 2, open: false, over: false });
+    expect(groupsTyped('{a} b')).toEqual({ closed: 1, open: false, over: true });
+    // An escaped brace is a character.
+    expect(groupsTyped('{a\\}')).toEqual({ closed: 0, open: true, over: false });
+    expect(groupsTyped('{a\\{}')).toEqual({ closed: 1, open: false, over: false });
+  });
+
+  test('how many arguments a command takes: at least the one a typed { opens', () => {
+    const paper = paperCommands(
+      '\\newcommand{\\EnKF}{EnKF}\n\\newcommand{\\norm}[1]{\\lVert #1\\rVert}\n\\newcommand{\\E}{\\mathbb{E}}',
+    );
+    expect(argsOf(knownCommand('EnKF', paper)!)).toBe(1);
+    expect(argsOf(knownCommand('norm', paper)!)).toBe(1);
+    expect(argsOf(knownCommand('E', paper)!)).toBe(1);
+    expect(argsOf(knownCommand('frac', paper)!)).toBe(2);
+    expect(argsOf(knownCommand('mathcal', paper)!)).toBe(1);
+    expect(argsOf(knownCommand('cite', paper)!)).toBe(1);
+  });
+
+  test('typed words are the LaTeX they are: a tie is written ~', () => {
+    expect(asTyped('a b \\le c')).toBe('a~b \\le c');
+  });
+
+  test('the key being typed, and the keys offered for it', () => {
+    expect(keyBefore('')).toEqual({ at: 0, letters: '' });
+    expect(keyBefore('kn')).toEqual({ at: 0, letters: 'kn' });
+    expect(keyBefore('knuth1984, ch')).toEqual({ at: 11, letters: 'ch' });
+    expect(keyBefore('a b')).toBeNull();
+    expect(keyBefore('a\\b')).toBeNull();
+    const keys = { knuth1984: 'Knuth. The TeXbook', lamport1994: 'Lamport', aknuth: 'x' };
+    expect(keyList('kn', keys).map((k) => k.name)).toEqual(['knuth1984', 'aknuth']);
+    expect(keyList('', keys).map((k) => k.name)).toEqual(['aknuth', 'knuth1984', 'lamport1994']);
+    expect(keyList('zz', keys)).toEqual([]);
+    expect(keyList('kn', keys)[0]).toEqual({
+      name: 'knuth1984',
+      detail: 'Knuth. The TeXbook',
+      text: true,
+      choice: { kind: 'key' },
+    });
   });
 });
