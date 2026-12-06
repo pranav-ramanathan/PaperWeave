@@ -19,8 +19,8 @@ import {
 const measure: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 3 : 7), 0);
 const para = (text: string): Para => ({ text, runs: [{ from: 0, to: text.length, font: 'f' }] });
 const set: Setting = { width: 420, indent: 21, justify: true };
-/** The most a space is shrunk: half of one (3 px). */
-const LEAST = -1.5 + 1e-9;
+/** The most a space is shrunk: three quarters of one (3 px; `SHRINK`, G1-F18). */
+const LEAST = -2.25 + 1e-9;
 
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -312,9 +312,10 @@ test('first fit: a line is measured whole about once, not once a word', () => {
 test('tex: the word space is TeX’s glue from the setting, not the face’s space character', () => {
   // A stand-in face (the app's serif before the paper's look is known): its space is narrow,
   // 1.5 px beside letters of 7 px. Breaking with that as the glue leaves a paragraph too little
-  // stretch and shrink for TeX's tolerance, and the last pass keeps overfull lines, drawn past
-  // the column. With TeX's own glue for the body (a third of an em, as Computer Modern's), the
-  // same words fit, every line but the last filled to the column.
+  // stretch and shrink for TeX's tolerance, and the last pass keeps overfull lines, which are
+  // never drawn (G1-F18): TeX's lines at any looseness are, and no line is past the column.
+  // With TeX's own glue for the body (a third of an em, as Computer Modern's), TeX's lines fit,
+  // every line but the last filled to the column.
   const narrow: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 1.5 : 7), 0);
   const em = 13;
   const glue = { width: em / 3, stretch: em / 6, shrink: em / 9, extra: em / 9 };
@@ -333,7 +334,7 @@ test('tex: the word space is TeX’s glue from the setting, not the face’s spa
     overfullFace += past(set);
     overfullTex += past({ ...set, space: glue });
   }
-  expect(overfullFace).toBeGreaterThan(0);
+  expect(overfullFace).toBe(0);
   expect(overfullTex).toBe(0);
 });
 

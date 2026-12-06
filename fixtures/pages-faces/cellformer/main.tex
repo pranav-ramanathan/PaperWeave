@@ -1,0 +1,72 @@
+% Pages faces fixture (G1-F18): pi-reviewer's paper from the second G1 persona run, trimmed.
+% \model{} prints CELLFORMER in small capitals.
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\newcommand{\model}{\textsc{CellFormer}}
+\title{Predicting Drug Response from Single-Cell Profiles}
+\author{S. Student \and I. Solheim}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Predicting how tumour cells respond to a drug remains difficult because bulk
+measurements average away rare resistant populations. We present \model{}, a
+transformer trained on 1.2 million single-cell expression profiles. On held-out
+patients, \model{} reaches an AUROC of 0.87, compared with 0.79 for the best
+baseline. Our results suggest that resistance is associated with a small
+population of stem-like cells in mice.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Drug resistance is the main cause of treatment failure in solid tumours~\cite{holohan2013}.
+Single-cell sequencing makes rare resistant states visible, but most predictive
+models still use bulk profiles~\cite{iorio2016}. We ask whether a model trained on
+single cells can predict response for patients it has never seen.
+
+Our contributions are:
+\begin{itemize}
+  \item a model, \model{}, that scores each cell and pools the scores per patient;
+  \item an evaluation on 214 patients across 6 tumour types (Section~\ref{sec:results});
+  \item an analysis of which cell states drive the prediction.
+\end{itemize}
+
+\section{Results}
+\label{sec:results}
+
+Table~\ref{tab:auroc} reports the area under the ROC curve on held-out patients.
+\model{} reaches 0.87, which is higher than every baseline, and the gain is
+largest for lung tumours, where the AUROC rises from 0.74 to 0.85.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{lrr}
+    \toprule
+    Model & AUROC & 95\% CI \\
+    \midrule
+    Bulk ridge & 0.71 & 0.66--0.76 \\
+    Bulk MLP & 0.79 & 0.75--0.83 \\
+    \model{} & 0.87 & 0.84--0.90 \\
+    \bottomrule
+  \end{tabular}
+  \caption{AUROC on 214 held-out patients.}
+  \label{tab:auroc}
+\end{table}
+
+Removing the stem-like population lowers the AUROC to 0.80, which suggests that
+these cells carry most of the signal. We did not test this in human tissue.
+
+\section{Discussion}
+
+The model does not explain why stem-like cells resist treatment. Future work
+should test the effect in patient-derived organoids.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}

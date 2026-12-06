@@ -14,7 +14,10 @@
 // not told by the PDF's text layer (pdf.js says only serif, sans-serif or monospace), so a macro
 // that prints those (`\textsc{Weave}`) is drawn in the body face, as plain text: the characters
 // are TeX's, the weight and the capitals are not. (`\lstinline` is set in the body's face by the
-// listings package's default style, and so is drawn in it.)
+// listings package's default style, and so is drawn in it.) Where the PDF tells how wide it set
+// them (printed.ts `Run.em`), they are one box that wide (G1-F18, command.ts), so that the
+// paragraph breaks where TeX's did: CELLFORMER in small capitals is wider than CellFormer is.
+
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { Run } from '../printed';
 import { isCommand } from '../printed';
@@ -29,7 +32,10 @@ export const isCommandNode = (node: PMNode) =>
 /** What a command shows: what the build printed, or its LaTeX until one has. */
 export function commandShown(src: string, runs: ReadonlyMap<string, Run>): Shown {
   const run = runs.get(src);
-  if (run) return { text: run.text, how: 'build', says: src, mono: run.mono };
+  if (run)
+    return run.em === undefined
+      ? { text: run.text, how: 'build', says: src, mono: run.mono }
+      : { text: run.text, how: 'build', says: src, mono: run.mono, em: run.em };
   return { text: src, how: 'source', says: src };
 }
 

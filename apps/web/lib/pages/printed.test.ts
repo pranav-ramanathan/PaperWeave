@@ -11,9 +11,10 @@ import { isCommand, type PageText, pagesNeeded, printedAtoms, printedRuns } from
 const pt = (n: number) => Math.round(n * 65781.76);
 const at = (x: number, y: number) => `${pt(x)},${pt(y)}`;
 const HEIGHT = 792;
-type Word = { t: string; line: number; mono?: boolean };
+/** A word: its text, source line, whether fixed-pitch, and how much wider than 5 pt a letter it is set. */
+type Word = { t: string; line: number; mono?: boolean; wide?: number };
 type TLine = { y: number; box: number; words: Word[] };
-const w = (t: string, line: number, mono = false): Word => ({ t, line, mono });
+const w = (t: string, line: number, mono = false, wide?: number): Word => ({ t, line, mono, wide });
 
 /** A page of the PDF as the build wrote it: words are items, with the spaces pdf.js puts in. */
 function built(src: string, lines: TLine[]): { map: LineMap; pages: PageText[] } {
@@ -33,7 +34,7 @@ function built(src: string, lines: TLine[]): { map: LineMap; pages: PageText[] }
     let x = 72;
     line.words.forEach((word, i) => {
       const str = i < line.words.length - 1 ? `${word.t} ` : word.t;
-      const width = 5 * str.length;
+      const width = 5 * str.length * (word.wide ?? 1);
       sync.push(`x1,${word.line}:${at(x, line.y)}`, `g1,${word.line}:${at(x + width, line.y)}`);
       items.push({
         str,
@@ -315,7 +316,25 @@ describe('printedRuns: inline commands that are not citations', () => {
 
   test('a user macro: what the PDF has where it stands', () => {
     const got = one(SRC1, words1([w('Weave', 1)]));
-    expect([...got]).toEqual([['\\method{}', { text: 'Weave', mono: false }]]);
+    expect([...got]).toEqual([['\\method{}', { text: 'Weave', mono: false, em: 2.5 }]]);
+  });
+
+  test('the width the PDF gave it, in ems of its size, where its first and last glyph start and end an item (G1-F18)', () => {
+    // An item of its own (TeX changed fonts there, as \textsc does): "Weave" is 25 pt of the
+    // item "Weave " at 10 pt, 2.5 em; set 1.4 times as wide (small capitals), 3.5 em.
+    expect(one(SRC1, words1([w('Weave', 1, false, 1.4)])).get('\\method{}')).toEqual({
+      text: 'Weave',
+      mono: false,
+      em: 3.5,
+    });
+    // In one item with the word after it (the same font): where it ends in the item is not known.
+    const src = 'Alpha beta gamma we call it \\method{} and then delta epsilon zeta.\n';
+    const merged = [
+      ...['Alpha', 'beta', 'gamma', 'we', 'call', 'it'].map((t) => w(t, 1)),
+      w('Weave and', 1),
+      ...['then', 'delta', 'epsilon', 'zeta.'].map((t) => w(t, 1)),
+    ];
+    expect(one(src, merged).get('\\method{}')).toEqual({ text: 'Weave', mono: false });
   });
 
   test('printedAtoms says the same text, for the places that only want the text', () => {
@@ -344,12 +363,12 @@ describe('printedRuns: inline commands that are not citations', () => {
       w('epsilon', 1),
       w('zeta.', 1),
     ]);
-    expect([...got]).toEqual([['\\code{push(q, x)}', { text: 'push(q, x)', mono: true }]]);
+    expect([...got]).toEqual([['\\code{push(q, x)}', { text: 'push(q, x)', mono: true, em: 5 }]]);
   });
 
   test('a run only partly fixed-pitch is in the body face', () => {
     const got = one(SRC1, words1([w('We', 1, true), w('ave', 1)]));
-    expect(got.get('\\method{}')).toEqual({ text: 'We ave', mono: false });
+    expect(got.get('\\method{}')).toEqual({ text: 'We ave', mono: false, em: 3 });
   });
 
   test('a command at the end of its block is read to the end of the last line', () => {
@@ -418,6 +437,40 @@ describe('printedRuns: inline commands that are not citations', () => {
     ]);
     const diff = built(twice, lines('Other'));
     expect(printedRuns(diff.map, diff.pages, here(twice), 'main.tex').size).toBe(0);
+  });
+
+  test('printed twice at widths 3% apart or more, the text is said and the width is not (G1-F18)', () => {
+    const twice =
+      'Alpha beta gamma we call \\method{} then delta.\n\nNext beta gamma we call \\method{} then iota.\n';
+    const lines = (wide: number): TLine[] => [
+      {
+        y: 100,
+        box: 3,
+        words: [
+          ...['Alpha', 'beta', 'gamma', 'we', 'call'].map((t) => w(t, 1)),
+          w('Weave', 1),
+        ].concat(['then', 'delta.'].map((t) => w(t, 1))),
+      },
+      {
+        y: 124,
+        box: 5,
+        words: [
+          ...['Next', 'beta', 'gamma', 'we', 'call'].map((t) => w(t, 3)),
+          w('Weave', 3, false, wide),
+        ].concat(['then', 'iota.'].map((t) => w(t, 3))),
+      },
+    ];
+    const near = built(twice, lines(1.02));
+    expect(printedRuns(near.map, near.pages, here(twice), 'main.tex').get('\\method{}')).toEqual({
+      text: 'Weave',
+      mono: false,
+      em: 2.5,
+    });
+    const far = built(twice, lines(1.04));
+    expect(printedRuns(far.map, far.pages, here(twice), 'main.tex').get('\\method{}')).toEqual({
+      text: 'Weave',
+      mono: false,
+    });
   });
 
   test('a command next to a formula or another command is not told apart', () => {

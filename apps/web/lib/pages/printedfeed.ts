@@ -123,7 +123,8 @@ export function printedFeed(
     asking = null;
     done = build;
     const next = new Map([...printed, ...got]);
-    const same = (a: Run | undefined, b: Run) => !!a && a.text === b.text && a.mono === b.mono;
+    const same = (a: Run | undefined, b: Run) =>
+      !!a && a.text === b.text && a.mono === b.mono && a.em === b.em;
     const changed =
       next.size !== printed.size || [...next].some(([k, v]) => !same(printed.get(k), v));
     printed = next;

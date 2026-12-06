@@ -104,6 +104,39 @@ test('faceOf reads weight, slant and small capitals by shape', () => {
   expect(faceOf('TeXGyreHeros-Regular').family).toContain('Heros');
 });
 
+test('T1 papers: CM-Super and the EC fonts are Latin Modern, by the same shapes as Computer Modern', () => {
+  // `\usepackage[T1]{fontenc}` without lmodern: pdfTeX sets the EC fonts (`ecrm1095`) in
+  // CM-Super's Type 1 files, whose names the PDF has (`SFRM1095`). G1-F18: drawn in the app's
+  // serif, said to be a stand-in, before.
+  const lm = faceOf('CMR10');
+  for (const name of ['ABCDEF+SFRM1095', 'SFRM1000', 'ECRM1095'])
+    expect(faceOf(name), name).toEqual(lm);
+  expect(faceOf('SFBX1440')).toEqual(faceOf('CMBX12'));
+  expect(faceOf('SFTI1095')).toEqual(faceOf('CMTI10'));
+  expect(faceOf('SFSL1095')).toMatchObject({ style: 'italic', weight: 400, exact: true });
+  expect(faceOf('SFBI1095')).toMatchObject({ style: 'italic', weight: 700, exact: true });
+  expect(faceOf('SFCC1095')).toEqual(faceOf('CMCSC10'));
+  expect(faceOf('SFTT1095')).toEqual(faceOf('CMTT10'));
+  expect(faceOf('SFIT1095')).toMatchObject({ mono: true, style: 'italic', exact: true });
+  expect(faceOf('SFSS1095')).toEqual(faceOf('CMSS10'));
+  expect(faceOf('SFSX1095')).toMatchObject({ weight: 700, exact: true });
+  // The whole look of a T1 paper: exact, so the page says nothing of stand-ins.
+  const t1 = {
+    ...article.look,
+    body: { ...article.look.body, font: 'YYDQAJ+SFRM1095' },
+    headings: {
+      ...article.look.headings,
+      section: { ...article.look.headings.section!, font: 'AOHNIC+SFBX1440' },
+      subsection: { ...article.look.headings.subsection!, font: 'VWUHPM+SFBX1200' },
+    },
+  };
+  const s = stylesFromLook({ look: t1, report: article.report });
+  expect(s.body.face.family).toBe(stylesFromLook({ look: article.look }).body.face.family);
+  expect(s.approximate).toBe(false);
+  // A name that only starts like one is not taken for it.
+  expect(faceOf('SFRMOTHER').exact).toBe(false);
+});
+
 test('the variables the style sheet reads', () => {
   const v = styleVariables(stylesFromLook({ look: article.look, report: article.report }));
   for (const k of [
