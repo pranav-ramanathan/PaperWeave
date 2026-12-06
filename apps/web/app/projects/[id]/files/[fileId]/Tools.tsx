@@ -16,6 +16,7 @@ import {
 import { Button } from '../../../../../components/ui/button';
 import { numbers } from '../../../../../lib/numbers';
 import { tooLongText, TooLong } from '../../../../../lib/mathlimit';
+import { displayed, manyLines } from '../../../../../lib/aligned';
 import { renderMath } from '../../../../../lib/visual';
 
 type Apply = (latex: string) => Promise<CommandResult | 'spills' | { problem: string }>;
@@ -111,6 +112,8 @@ export type FormulaRequest = {
   apply: Apply;
   /** Set for an inline atom that is not a formula (a citation, say): no preview, and edits that spill are refused. */
   what?: string;
+  /** Whether the paper loads amsmath, where that can be told (lib/aligned.ts): `align` needs it. */
+  amsmath?: boolean | null;
 };
 
 export function FormulaBox(props: {
@@ -143,8 +146,13 @@ export function FormulaBox(props: {
     place === 'inline'
       ? `$${draft.trim()}$`
       : place === 'display'
-        ? `\\begin{equation}\n  ${draft.trim()}\n\\end{equation}`
+        ? displayed(draft)
         : draft;
+  // More than one line (a `\\` or an `&` of its own): `equation` would not build with it, and
+  // it goes in as `align` (G1-F25). Not where the paper does not load amsmath: said, not inserted.
+  const aligned = place === 'display' && manyLines(draft);
+  const NO_AMSMATH =
+    'This has more than one line, which needs the amsmath package, and this paper does not load it. Add \\usepackage{amsmath} to the setup, then insert it; or write it on one line.';
   useEffect(() => {
     if (!request || request.what || !preview.current) return;
     try {
@@ -162,6 +170,7 @@ export function FormulaBox(props: {
   }, [request, latex, macros]);
   const apply = async () => {
     if (!request || busy) return;
+    if (aligned && request.amsmath === false) return setProblem(NO_AMSMATH);
     setBusy(true);
     try {
       // A formula on its own line needs its own lines in the source too.
@@ -241,6 +250,12 @@ export function FormulaBox(props: {
           role="group"
           aria-label="As it will look"
         />
+      )}
+      {aligned && (
+        <p className="note" role="status">
+          More than one line ({'\\\\'} or &amp;): it goes in as <code>align</code>, with a number on
+          each line.
+        </p>
       )}
       {!request?.what && undrawable && draft.trim() && (
         <p className="note">

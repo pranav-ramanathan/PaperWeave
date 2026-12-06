@@ -86,6 +86,11 @@ export type MathEnv = {
   version(): number;
   /** The formula at this place changed size: the text block it is in is broken again. */
   resize(pos: number): void;
+  /**
+   * A formula was left by a click outside the text (the toolbar) and is closed or parked now:
+   * `pos` is just after it, where what the toolbar inserts goes (G1-F25).
+   */
+  left?(pos: number): void;
 };
 
 export type Maths = {
@@ -847,6 +852,13 @@ export function createMaths(env: MathEnv): Maths {
       this.unselect();
       this.fit();
       this.size();
+      this.leftAt();
+    }
+
+    /** Tell the view where this formula ends now: the toolbar's tools act there (`left`). */
+    private leftAt() {
+      const pos = this.getPos();
+      if (pos !== undefined && !this.view.isDestroyed) env.left?.(pos + this.node.nodeSize);
     }
 
     /** The editor's selection off this formula, to the text after it, if it is this formula. */
@@ -1220,7 +1232,7 @@ export function createMaths(env: MathEnv): Maths {
       const pos = this.getPos();
       if (pos === undefined || this.view.isDestroyed) return;
       const { doc } = this.view.state;
-      if (how === 'blur') return;
+      if (how === 'blur') return this.leftAt();
       // The caret goes beside the formula, on the side it left by, and the keyboard back to the text.
       const side = how === 'before' ? pos : pos + this.node.nodeSize;
       const sel = Selection.near(
@@ -1268,12 +1280,67 @@ export function createMaths(env: MathEnv): Maths {
   };
   /** An arrow key or Enter was just pressed: a formula selected by it opens. */
   let armed: { dir: 'start' | 'end'; at: number } | null = null;
+
+  /** A formula as it is named when it is selected or deleted: its LaTeX, cut short. */
+  const named = (node: PMNode) => {
+    const inside = delimited(node.attrs.src as string).inside.replace(/\s+/g, ' ').trim();
+    const what = node.type.name === 'math_block' ? 'Equation' : 'Formula';
+    return `${what} ${inside.length > 48 ? `${inside.slice(0, 47)}…` : inside}`;
+  };
+  /**
+   * Backspace or Delete beside a formula (G1-F25). The first press selects the formula and says
+   * so; the second deletes it, and says that. One press used to delete all of it, with nothing
+   * said: the editor takes a formula for one character.
+   */
+  const erase = (view: EditorView, event: KeyboardEvent) => {
+    if (!env.editable()) return false;
+    const { selection, doc } = view.state;
+    const back = event.key === 'Backspace';
+    if (selection instanceof NodeSelection) {
+      if (!selection.node.type.name.startsWith('math_')) return false;
+      // Selected (by the press before, or a click): deleted now, and said.
+      event.preventDefault();
+      const name = named(selection.node);
+      view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
+      // Said only if it went (the bridge may refuse a change).
+      if (view.state.doc !== doc) env.say?.(`${name} deleted. Undo brings it back.`);
+      return true;
+    }
+    if (!selection.empty) return false;
+    const at = caretOf(view) ?? selection.head;
+    const $at = doc.resolve(at);
+    let pos = -1;
+    const beside = back ? $at.nodeBefore : $at.nodeAfter;
+    if (beside?.type.name === 'math_inline' && $at.textOffset === 0)
+      pos = back ? at - beside.nodeSize : at;
+    else if ($at.depth === 1 && $at.parent.isTextblock && $at.parent.content.size) {
+      // At a paragraph's first or last place, with a display just before or after it.
+      const i = $at.index(0);
+      if (back && $at.parentOffset === 0 && i > 0 && doc.child(i - 1).type.name === 'math_block')
+        pos = $at.before(1) - doc.child(i - 1).nodeSize;
+      else if (
+        !back &&
+        $at.parentOffset === $at.parent.content.size &&
+        i + 1 < doc.childCount &&
+        doc.child(i + 1).type.name === 'math_block'
+      )
+        pos = $at.after(1);
+    }
+    if (pos < 0) return false;
+    event.preventDefault();
+    armed = null;
+    const formula = doc.nodeAt(pos)!;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(doc, pos)).scrollIntoView());
+    env.say?.(`${named(formula)} selected; ${event.key} again to delete it.`);
+    return true;
+  };
   const plugin = new Plugin({
     key,
     props: {
       handleKeyDown(view, event) {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || view.composing)
           return false;
+        if (event.key === 'Backspace' || event.key === 'Delete') return erase(view, event);
         const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
         const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
         if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {

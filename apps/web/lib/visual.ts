@@ -362,6 +362,12 @@ export function createVisual(opts: {
    * browser, handing focus back, may put it at the start of the text.
    */
   let resume: { from: number; to: number; acted: number } | null = null;
+  /**
+   * Where the last insert put the caret, as a place in the source text (`inserted`). This
+   * editor's own caret is then the nearest place it can stand, which after a block is in the
+   * next text, past any block that is not text; Pages can stand right after the block (G1-F25).
+   */
+  let insertedAt: number | null = null;
   /** Goes up when the person presses the mouse or a key in the text. */
   let acted = 0;
   /** Goes up each time the person moves the caret or changes the text themselves. */
@@ -1219,6 +1225,7 @@ export function createVisual(opts: {
       else if (result !== 'conflict' && result !== 'spills' && after != null) {
         const caret = fromSrc(bridge.model, editor.state.doc, after);
         selectAt(caret);
+        insertedAt = after;
         const { from, to } = editor.state.selection;
         resume = { from, to, acted };
       }
@@ -2111,6 +2118,15 @@ export function createVisual(opts: {
     },
     /** Where a place in the visual document is in the source text. */
     toSource: (pos: number, side: -1 | 1) => toSrc(bridge.model, editor.state.doc, pos, side),
+    /**
+     * Where the last insert put the caret, as a place in the source text, or null if none did
+     * since this was last asked.
+     */
+    inserted() {
+      const at = insertedAt;
+      insertedAt = null;
+      return at;
+    },
     /** Select, in the visual document, the stretch between two places in the source text. */
     select(from: number, to: number) {
       const at = (off: number) => fromSrc(bridge.model, editor.state.doc, off);

@@ -150,8 +150,52 @@ const aroundCaret = (page: Page) =>
     return { before: before.toString(), after: after.toString() };
   });
 
-/** What the page's live region last said. */
-const announced = (page: Page) => page.locator(`${VIEW} [data-testid="pages-said"]`);
+/** What the page last said to the person (read out, and shown in the bar over the pages). */
+const SAID = `${VIEW} .pg-said`;
+
+/** Put the caret `back` characters before the end of `words`, by a click at their end and Left. */
+async function caretBefore(page: Page, words: string, back: number, then: RegExp) {
+  const at = await pointAfter(page, GALLEY, words);
+  await page.mouse.click(at.x, at.y);
+  await expect(page.locator(GALLEY)).toBeFocused();
+  for (let i = 0; i < back; i++) await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await aroundCaret(page))?.after).toMatch(then);
+}
+
+/** A tool of the editor's toolbar, pressed with the mouse. */
+const tool = (page: Page, name: string) =>
+  page
+    .getByRole('toolbar', { name: 'Editor tools' })
+    .getByRole('button', { name, exact: true })
+    .click();
+
+/** The pictures of the build are painted: `n` of them at least. */
+const painted = (page: Page, n: number) =>
+  expect
+    .poll(
+      () =>
+        page
+          .locator(`${GALLEY} .pg-hard-wrap[data-state="fresh"] canvas`)
+          .evaluateAll(
+            (cs) =>
+              cs.filter((c) => (c as HTMLCanvasElement).width > 0 && c.getAttribute('aria-label'))
+                .length,
+          ),
+      { message: 'every picture is painted', timeout: 60_000 },
+    )
+    .toBeGreaterThanOrEqual(n);
+
+/** The paper's newest build has succeeded, for the text as it is. */
+const builds_ = (page: Page) =>
+  expect
+    .poll(
+      async () => {
+        const b = (await builds(page)).latest;
+        return b && !b.stale ? b.status : 'waiting';
+      },
+      { message: 'the paper builds as it is saved', timeout: 180_000, intervals: [500] },
+    )
+    .toBe('succeeded');
 
 // The formula sits in the middle of its paragraph, on the second line: what is typed at the
 // paragraph's start breaks that line again, and the formula's box is drawn again with it. That
@@ -248,3 +292,281 @@ for (const leaving of ['a click', 'Escape, then a click'] as const) {
     await expect(page.locator(VIEW)).not.toContainText('Fix it here');
   });
 }
+
+const OBSERVED =
+  'The observation is $Y_t = H X_t + \\eta_t$ at each step, and the state follows a linear model.';
+const FIX = 'We now fix the gain used below.';
+const FILTER = [
+  '\\documentclass{article}',
+  '\\usepackage{amsmath,amsthm}',
+  '\\newtheorem{definition}{Definition}[section]',
+  '\\begin{document}',
+  '\\section{Filtering}',
+  OBSERVED,
+  '',
+  FIX,
+  '',
+  '\\begin{definition}',
+  'The gain is the matrix $K$ that minimises the error.',
+  '\\end{definition}',
+  '',
+  'Closing words stay put.',
+  '\\end{document}',
+  '',
+].join('\n');
+
+test('Backspace or Delete beside a formula selects it and says so; the second press deletes it', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const { page, email } = await person(browser, 'pages-keys-erase');
+  await open(page, email, 'Filtering', FILTER, 'Closing words');
+  const before = await exported(page);
+  expect(before).toContain(OBSERVED);
+  const formula = page.locator(INLINE).first();
+  const NAME = 'Formula Y_t = H X_t + \\eta_t';
+
+  // The caret just after the formula, and one Backspace: selected and said, nothing deleted.
+  await caretBefore(page, 'at each', ' at each'.length, /^ at each step/);
+  await page.keyboard.press('Backspace');
+  await expect(page.locator(SAID)).toHaveText(`${NAME} selected; Backspace again to delete it.`);
+  await expect(formula).toHaveClass(/ProseMirror-selectednode/);
+  await expect(formula).toHaveCSS('outline-style', 'solid');
+  await expect(field(page)).toHaveCount(0);
+  await typingSaved(page);
+  expect(await exported(page), 'one Backspace deletes nothing').toBe(before);
+
+  // An arrow moves on, and the formula is still there. From the other side, Delete does the same.
+  await caretBefore(page, 'observation is', 0, /^ .* at each step/);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await aroundCaret(page))?.before).toBe('The observation is ');
+  await page.keyboard.press('Delete');
+  await expect(page.locator(SAID)).toHaveText(`${NAME} selected; Delete again to delete it.`);
+  await expect(formula).toHaveClass(/ProseMirror-selectednode/);
+  await typingSaved(page);
+  expect(await exported(page), 'one Delete deletes nothing').toBe(before);
+
+  // The second press deletes it, and says so.
+  await page.keyboard.press('Delete');
+  await expect(page.locator(SAID)).toHaveText(`${NAME} deleted. Undo brings it back.`);
+  await expect(page.locator(INLINE)).toHaveCount(1);
+  const gone = before.replace(OBSERVED, OBSERVED.replace('$Y_t = H X_t + \\eta_t$', ''));
+  await savedIs(page, gone, 'the second press deleted the formula, and only it');
+  // What is typed next goes where the formula was.
+  await page.keyboard.type('noisy');
+  await savedIs(
+    page,
+    before.replace(OBSERVED, OBSERVED.replace('$Y_t = H X_t + \\eta_t$', 'noisy')),
+    'typing goes on where the formula was',
+  );
+});
+
+test('after a numbered display is inserted, the next sentence is a paragraph right after it; two lines go in as align', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-keys-display');
+  await open(page, email, 'Filtering', FILTER, 'Closing words');
+  await painted(page, 1);
+  const before = await exported(page);
+
+  // At the end of the paragraph before Definition 1.1: a numbered display.
+  await caretBefore(page, 'used below.', 0, /^$/);
+  await tool(page, 'Equation');
+  const box = page.getByRole('dialog', { name: 'Insert an equation' });
+  await box.getByLabel('On a line of its own, numbered').check();
+  await box.getByLabel('LaTeX').fill('K = P H^\\top S^{-1}');
+  await box.getByRole('button', { name: 'Insert' }).click();
+  await expect(box).toBeHidden();
+  await expect(page.locator(GALLEY)).toBeFocused();
+  // The next sentence, typed straight on.
+  await page.keyboard.type('This is the gain.', { delay: 40 });
+  const DISPLAY = '\\begin{equation}\n  K = P H^\\top S^{-1}\n\\end{equation}';
+  const one = before.replace(`${FIX}\n`, `${FIX}\n${DISPLAY}\n\nThis is the gain.\n\n`);
+  await savedIs(page, one, 'the sentence is a paragraph between the display and the definition');
+
+  // Two lines, with & and \\: the window says it goes in as align, and it does.
+  await caretBefore(page, 'stay put.', 0, /^$/);
+  await tool(page, 'Equation');
+  await box.getByLabel('On a line of its own, numbered').check();
+  await box.getByLabel('LaTeX').fill('a &= b + c \\\\\n  &= d');
+  await expect(box.getByRole('status')).toContainText('it goes in as align');
+  await box.getByRole('button', { name: 'Insert' }).click();
+  await expect(box).toBeHidden();
+  await page.keyboard.type('Both lines are numbered.', { delay: 40 });
+  const ALIGN = '\\begin{align}\n  a &= b + c \\\\\n  &= d\n\\end{align}';
+  const two = one.replace(
+    'Closing words stay put.\n',
+    `Closing words stay put.\n${ALIGN}\n\nBoth lines are numbered.\n\n`,
+  );
+  await savedIs(page, two, 'the two lines went in as align, and the sentence after them');
+  // It builds, and nothing of the page's own is shown as the paper's.
+  await builds_(page);
+  await expect(page.locator(GALLEY)).not.toContainText('pw-own');
+});
+
+const HOLDS = 'This claim is the one the paper holds.';
+const RECALL = 'Recall that $n = 412$ families took part in the survey.';
+const SURVEY = [
+  '\\documentclass{article}',
+  '\\begin{document}',
+  '\\section{Introduction}',
+  HOLDS,
+  '',
+  '\\section{Conclusion}',
+  RECALL,
+  '',
+  'Closing words stay put.',
+  '\\end{document}',
+  '',
+].join('\n');
+
+test('a table asked for while a formula is open goes in after that formula, not where the last insert went', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const { page, email } = await person(browser, 'pages-keys-stale');
+  await open(page, email, 'Survey', SURVEY, 'Closing words');
+  const before = await exported(page);
+
+  // A footnote in the Introduction.
+  await caretBefore(page, 'paper holds', 0, /^\.$/);
+  await tool(page, 'Footnote');
+  const note = page.getByRole('dialog', { name: 'Insert a footnote' });
+  await note.getByLabel('Text').fill('As argued before.');
+  await note.getByRole('button', { name: 'Insert' }).click();
+  await expect(note).toBeHidden();
+  const noted = before.replace(HOLDS, HOLDS.replace('holds', 'holds\\footnote{As argued before.}'));
+  await savedIs(page, noted, 'the footnote is in the Introduction');
+
+  // In the Conclusion, a click on the formula opens it; End; then Table.
+  await page.locator(INLINE).first().click();
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toHaveValue('n = 412');
+  await page.keyboard.press('End');
+  await tool(page, 'Table');
+  const table = page.getByRole('dialog', { name: 'Insert a table' });
+  await table.getByLabel('Caption').fill('Stale test.');
+  await table.getByRole('button', { name: 'Insert' }).click();
+  await expect(table).toBeHidden();
+  await expect(page.locator(GALLEY)).toBeFocused();
+  await page.keyboard.type('Table 1 gives the numbers.', { delay: 40 });
+
+  const text = await expect
+    .poll(() => exported(page), { timeout: 20_000 })
+    .toContain('Table 1 gives the numbers.')
+    .then(() => exported(page));
+  const [intro, rest] = text.split('\\section{Conclusion}');
+  expect(intro, 'the Introduction has the footnote and nothing else').toBe(
+    noted.split('\\section{Conclusion}')[0],
+  );
+  // After the paragraph the formula is in: the table, then the sentence, then what was there.
+  expect(rest).toMatch(
+    /^\nRecall that \$n = 412\$ families took part in the survey\.\n\n\\begin\{table\}[\s\S]*\\caption\{Stale test\.\}[\s\S]*\\end\{table\}\n\nTable 1 gives the numbers\.\n\nClosing words stay put\.\n\\end\{document\}\n$/,
+  );
+});
+
+const LEMMAS = [
+  '\\documentclass{article}',
+  '\\usepackage{amsthm}',
+  '\\newtheorem{lemma}{Lemma}',
+  '\\begin{document}',
+  '\\section{Results}',
+  'Opening words come first.',
+  '',
+  '\\begin{lemma}',
+  'Every bounded sequence has a limit point.',
+  '\\end{lemma}',
+  '',
+  '\\begin{proof}',
+  'Halve the interval again and again.',
+  '\\end{proof}',
+  '',
+  '\\begin{lemma}',
+  'The gain is bounded.',
+  '\\end{lemma}',
+  '',
+  'Closing words stay put.',
+  '\\end{document}',
+  '',
+].join('\n');
+
+test('after Escape from a proof’s LaTeX, a key typed on the next picture is not lost in silence, and typing goes on in the text', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-keys-picture');
+  await open(page, email, 'Lemmas', LEMMAS, 'Closing words');
+  await painted(page, 3);
+  const before = await exported(page);
+  const selected = () =>
+    page
+      .locator(`${GALLEY} .pg-hard-wrap.ProseMirror-selectednode`)
+      .evaluateAll((els) => els.map((e) => /^\w+( \d+)?/.exec(e.getAttribute('aria-label') ?? '')?.[0]));
+
+  // The proof: a click selects it, Enter opens its LaTeX, Escape leaves it.
+  const proof = page.locator(`${GALLEY} .pg-hard-wrap[data-crop="proof"] canvas`).first();
+  const at = (await proof.boundingBox())!;
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await expect.poll(selected).toEqual(['Proof']);
+  await page.keyboard.press('Enter');
+  const mini = page.locator(`${GALLEY} .pw-mini`);
+  await expect(mini).toBeFocused();
+  await expect(mini).toHaveValue(/^\\begin\{proof\}/);
+  await page.keyboard.press('Escape');
+  await expect(mini).toHaveCount(0);
+  await expect(page.locator(GALLEY)).toBeFocused();
+
+  // The keyboard is on the next stop, Lemma 2's picture, and that is said.
+  await expect.poll(selected).toEqual(['Lemma 2']);
+  await expect(page.locator(SAID)).toContainText('Lemma 2');
+  // Keys typed there are not typed, and the page says so, and how a picture is edited.
+  await page.keyboard.type('Kx', { delay: 40 });
+  await expect(page.locator(SAID)).toHaveText(
+    'Pictures are edited with Enter: press Enter to edit Lemma 2. Nothing was typed.',
+  );
+  await expect.poll(selected).toEqual(['Lemma 2']);
+  // On into the text: what is typed there is typed.
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async () => (await aroundCaret(page))?.after).toBe('Closing words stay put.');
+  await page.keyboard.type('Cx. ', { delay: 40 });
+  await savedIs(
+    page,
+    before.replace('Closing words stay put.', 'Cx. Closing words stay put.'),
+    'only what was typed in the text is in the file',
+  );
+});
+
+test('after Escape from the Equation window, with a refused formula waiting, typing goes where the caret was clicked', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const { page, email } = await person(browser, 'pages-keys-dialog');
+  await open(page, email, 'Vaccine uptake', VACCINE, 'Distance to the clinic');
+  const before = await exported(page);
+
+  // A formula left with LaTeX that is refused.
+  await page.locator(INLINE).first().click();
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.type('{');
+  await page.keyboard.press('Escape');
+  await expect(page.locator(`${INLINE} .pw-m-note`)).toContainText('Not saved');
+
+  // A click in the prose, the Equation window, and Escape.
+  await caretBefore(page, 'more than distrust', 0, /^ did\.$/);
+  await tool(page, 'Equation');
+  const box = page.getByRole('dialog', { name: 'Insert an equation' });
+  await expect(box.getByLabel('LaTeX')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(box).toBeHidden();
+  await expect(page.locator(GALLEY)).toBeFocused();
+  await page.keyboard.type(' After eq.', { delay: 40 });
+  await savedIs(
+    page,
+    before.replace('more than distrust did.', 'more than distrust After eq. did.'),
+    'the words are where the caret was clicked, and the formula is as it was',
+  );
+  await expect(status(page)).toContainText('1 edit not saved');
+  await expect(page.locator(`${INLINE} .katex`).first()).toBeVisible();
+});
