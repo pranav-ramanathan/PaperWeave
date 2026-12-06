@@ -102,10 +102,15 @@ test('beside a block from a list: its first item for Backspace, its last for Del
   expect(atomBeside(doc, startOf(doc, 2) - 2, false)).toBe(startOf(doc, 2));
 });
 
-test("an empty paragraph is the editor's own to remove: no atom is taken", () => {
+test('from an empty paragraph too (the one opened after a table just put in): selected and said', () => {
   const doc = n.doc.create(null, [table(), n.paragraph.create(), table()]);
-  expect(atomBeside(doc, startOf(doc, 1) + 1, true)).toBeNull();
-  expect(atomBeside(doc, startOf(doc, 1) + 1, false)).toBeNull();
+  const at = startOf(doc, 1) + 1;
+  expect(atomBeside(doc, at, true)).toBe(0);
+  expect(atomBeside(doc, at, false)).toBe(startOf(doc, 2));
+  const e = editor(doc, at);
+  expect(e.press('Backspace')).toBe(true);
+  expect(e.view.state.doc.child(0).eq(doc.child(0)), 'the table is still there').toBe(true);
+  expect(e.heard).toEqual(['Table 1 selected; Backspace again to delete it.']);
 });
 
 test('the first Backspace after a picture selects it and says so; the second deletes it and says so', () => {
