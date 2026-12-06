@@ -555,4 +555,79 @@ describe('settled pages break where the build’s do (G1-F22)', () => {
     expect(pag.places[3].set).toBe(30);
     expect(pag.places[4].fixed).toBeUndefined();
   });
+
+  // G1-F26. The PhD student's paper: a table and a figure, both set by TeX at the head of page 2,
+  // one under the other, and the text after them laid out by the page builder (a block before
+  // it had no room where the build had it; or, after a failed build, a block had changed).
+  const stacked = (tableH: number): Block[] => [
+    text('a', 8, { at: rows(0, 0, 8) }),
+    { id: 'table', kind: 'box', height: tableH, at: [{ slice: 1, top: 0 }] },
+    { id: 'figure', kind: 'box', height: 40, at: [{ slice: 1, top: 22 }] },
+    text('b', 2, { at: rows(0, 80, 2) }),
+    text('c', 2, { changed: true }),
+    text('d', 1, { at: rows(1, 85, 1) }),
+  ];
+  /** Every two blocks whose rooms overlap on a slice, by their ids. */
+  const overlapping = (pag: Pagination, blocks: readonly Block[]) => {
+    const rooms = blocks.map((b, i) => {
+      const s = pag.places[i].slice;
+      const top = pag.tops[i] - pag.slices[s].top;
+      const h = b.kind === 'box' ? b.height! : b.lines! * RULES.leading;
+      return { id: b.id, s, top, bottom: top + h, split: pag.places[i].splits.length > 0 };
+    });
+    return rooms.flatMap((a, i) =>
+      rooms
+        .slice(i + 1)
+        .filter((b) => !a.split && !b.split && a.s === b.s && a.top < b.bottom && b.top < a.bottom)
+        .map((b) => `${a.id} and ${b.id}`),
+    );
+  };
+
+  test('the page builder lays the text out below every float stacked at the head of a page', () => {
+    // The column on page 2 starts below the figure, not in the 2 px between the table and the
+    // figure: with only that much room, the page builder put nothing on page 2 at all, and the
+    // text went to page 3 (the floats alone on their page).
+    const blocks = stacked(20);
+    expect(floatsOf(blocks)).toEqual([false, true, true, false, false, false]);
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(pag, blocks)).toEqual([
+      'a@0/0',
+      'table@1/0',
+      'figure@1/22',
+      'b@0/80',
+      'c@1/62',
+      'd@1/82',
+    ]);
+    expect(overlapping(pag, blocks)).toEqual([]);
+    expect(pag.slices).toHaveLength(2);
+  });
+
+  test('a float taller than the room the build gave it: the text is still below the float after it', () => {
+    // The table is taller than its rectangle (a line under it, its LaTeX open): its room runs
+    // into the figure's. The column started at the table's foot, inside the figure's room, and
+    // the page builder was given the whole page from there: the text was laid out through the
+    // figure ("3 Results" and the paragraphs after it under the bar chart).
+    const blocks = stacked(30);
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(pag, blocks).slice(4)).toEqual(['c@1/62', 'd@1/82']);
+    expect(overlapping(pag, blocks)).toEqual(['table and figure']);
+  });
+
+  test('text laid out down to a float in the middle of a page goes on below it', () => {
+    // "b" is where the build set it, on page 2 down to 30. "c" has changed. The figure, written
+    // before them, was set by the build at 35: half a line under "b", where no row fits. The
+    // column ended there, and "c" went to page 3 with most of page 2 empty.
+    const figure: Block = { id: 'figure', kind: 'box', height: 30, at: [{ slice: 1, top: 35 }] };
+    const blocks = [
+      text('a', 10, { at: rows(0, 0, 10) }),
+      figure,
+      text('b', 3, { at: rows(1, 0, 3) }),
+      text('c', 2, { changed: true, space: 4 }),
+      text('d', 1, { at: rows(1, 20, 1) }),
+    ];
+    expect(floatsOf(blocks)).toEqual([false, true, false, false, false]);
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'figure@1/35', 'b@1/0', 'c@1/69', 'd@1/89']);
+    expect(overlapping(pag, blocks)).toEqual([]);
+  });
 });

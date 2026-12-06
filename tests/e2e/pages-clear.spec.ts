@@ -113,6 +113,10 @@ const paragraph = (page: Page, words: string) =>
 /** The page has checked what it draws since it last changed, and found no line hidden. */
 async function checked(page: Page, when: string) {
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  // (A scroll is heard before the next frame is drawn: the page then says it has not looked.)
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(0)))),
+  );
   await expect(page.locator(ROOT), `${when}: the page’s own check has run`).toHaveAttribute(
     'data-cover',
     '0',
@@ -171,9 +175,11 @@ test('a co-author’s change re-lays the paragraph with its word spaces, and the
     const said = rows.map((t) => t.text.trim()).join(' ');
     for (const words of ['the area under the ROC curve', 'the AUROC rises from 0.74 to 0.85.'])
       expect(said, `${when}: the rows read with their spaces`).toContain(words);
-    const last = rows.find((t) => t.text.includes('0.74 to 0.85'))!;
-    expect(last, `${when}: the line with 0.74 is a row of the page`).toBeTruthy();
-    expect(last.seen, `${when}: the line with 0.74 is seen`).toBe(true);
+    const line = rows.find((t) => t.text.includes('0.74'))!;
+    expect(line, `${when}: the line with 0.74 is a row of the page`).toBeTruthy();
+    expect(line.seen, `${when}: the line with 0.74 is seen`).toBe(true);
+    const last = rows.find((t) => t.text.includes('0.85.'))!;
+    expect(last.seen, `${when}: the paragraph’s last line is seen`).toBe(true);
     const table = things.find((t) => t.kind === 'picture' && t.env === 'table')!;
     expect(table.seen, `${when}: the table is seen`).toBe(true);
     expect(table.sheet).toBe(last.sheet);
@@ -216,6 +222,11 @@ test('after a failed build nothing overlaps, and everything is where it was', as
   /** Page 2 in the window, with its table and figure: what is drawn there. */
   const look = async (when: string) => {
     await atRest(page);
+    // Both pictures are drawn (a page opened again draws them once it has read the build).
+    for (const env of ['table', 'figure'])
+      await expect(
+        page.locator(`${GALLEY} > [data-crop="${env}"] canvas.pg-hard-crop`).first(),
+      ).toBeAttached({ timeout: 60_000 });
     await table.evaluate((c) => c.scrollIntoView({ block: 'start' }));
     await page.mouse.wheel(0, -120);
     await expect(table).toBeInViewport({ ratio: 1 });
@@ -272,7 +283,9 @@ test('after a failed build nothing overlaps, and everything is where it was', as
     await expect(link).toBeVisible({ timeout: 60_000 });
     const things = await look(when);
     await expect(page.locator(STATUS)).toHaveText('The last build failed.');
-    const place = (t: Drawn) => `${t.kind} p${t.sheet} ${t.text.slice(0, 40)}`;
+    // (By its first letters: a footnote's mark and a picture's name from the PDF come later.)
+    const place = (t: Drawn) =>
+      `${t.kind} p${t.sheet} ${t.env ?? t.text.replace(/[^\p{L} ]/gu, '').slice(0, 24)}`;
     expect(things.map(place), `${when}: what is drawn, in order`).toEqual(before.map(place));
     things.forEach((t, i) =>
       expect(

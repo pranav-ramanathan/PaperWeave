@@ -76,30 +76,29 @@ export async function settledPaper(
  */
 export async function settledOn(page: Page, after = ''): Promise<Built> {
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 60_000 });
+  // The latest build, of the text as it is, and its line map: a build made while a co-author was
+  // still typing is followed by another, and has no map of its own.
   let build = '';
-  await expect
-    .poll(
-      async () => {
-        const b = (await builds(page)).latest;
-        if (b?.status === 'succeeded' && !b.stale && b.id !== after) build = b.id;
-        return build ? 'succeeded' : (b?.status ?? 'waiting');
-      },
-      { message: 'the paper has built', timeout: 180_000, intervals: [500] },
-    )
-    .toBe('succeeded');
-  const base = `/projects/${projectOf(page)}/builds/${build}`;
   let map: Built['map'] | null = null;
   await expect
     .poll(
       async () => {
+        const b = (await builds(page)).latest;
+        if (b?.status !== 'succeeded' || b.stale || b.id === after) return b?.status ?? 'waiting';
         await mapBuilds();
-        const res = await page.request.get(`${base}/lines`);
-        if (res.status() === 200) map = (await res.json()) as Built['map'];
-        return res.status();
+        const res = await page.request.get(`/projects/${projectOf(page)}/builds/${b.id}/lines`);
+        if (res.status() !== 200) return `no line map yet (${res.status()})`;
+        [build, map] = [b.id, (await res.json()) as Built['map']];
+        return 'mapped';
       },
-      { message: 'the build has a line map', timeout: 60_000, intervals: [500] },
+      {
+        message: 'the paper has built, and the build has a line map',
+        timeout: 240_000,
+        intervals: [500],
+      },
     )
-    .toBe(200);
+    .toBe('mapped');
+  const base = `/projects/${projectOf(page)}/builds/${build}`;
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 90_000 });
   await expect(page.locator(ROOT)).toHaveAttribute('data-printed', build, { timeout: 60_000 });
   await atRest(page);

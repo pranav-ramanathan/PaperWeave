@@ -285,6 +285,12 @@
 .pg-status:empty {
   visibility: hidden;
 }
+/* A line of text the reader cannot see (covered.ts, G1-F26): in red, never "Approximate". */
+.pg-status[data-state='covered'] {
+  border-color: #8a1c1c;
+  background: #fdecec;
+  color: #8a1c1c;
+}
 .pg-which {
   min-height: 1.5rem;
   padding: 0.125rem 0.625rem;
