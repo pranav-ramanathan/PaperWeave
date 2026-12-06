@@ -417,7 +417,8 @@ test(
 );
 
 // ---- measuring only (never merged): which key is long on CI, and is there CPU behind it ----
-import { mkdirSync, writeFileSync as wf } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync as rf, writeFileSync as wf } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 type Ev = {
@@ -477,7 +478,12 @@ function analyse(buf: Buffer, k: number[][]) {
     .map((e) => `@${Math.round((e.ts - t0) / 1000)}ms ${e.name} cpu ${ms(e.tdur)} wall ${ms(e.dur)} heap ${Math.round((e.args?.usedHeapSizeBefore ?? 0) / 1e6)}>${Math.round((e.args?.usedHeapSizeAfter ?? 0) / 1e6)}MB`);
   const top = [...keys].sort((a, b) => b.cpu - a.cpu).slice(0, 5).map((x) => `key ${x.i}: cpu ${x.cpu} wall ${x.wall}`);
   const topWall = [...keys].sort((a, b) => b.wall - a.wall).slice(0, 5).map((x) => `key ${x.i}: wall ${x.wall} cpu ${x.cpu}`);
-  return { keys: keys.length, cpuMedian: q(0.5), cpuP95: q(0.95), cpuMax: cpus[cpus.length - 1], top, topWall, long, gcs };
+  const pid = Number(main.split(':')[0]);
+  const stalls = tasks
+    .filter((t) => t.dur - (t.tdur ?? 0) > 20_000)
+    .filter((t, i, a) => !a.some((o) => o !== t && o.ts <= t.ts && t.ts + t.dur <= o.ts + o.dur))
+    .map((t) => ({ at: Math.round((t.ts - t0) / 1000), key: keyTask.get(t)?.i ?? -1, ts: t.ts, end: t.ts + t.dur, wall: ms(t.dur), cpu: ms(t.tdur), pid }));
+  return { stalls, keys: keys.length, cpuMedian: q(0.5), cpuP95: q(0.95), cpuMax: cpus[cpus.length - 1], top, topWall, long, gcs };
 }
 
 for (let rep = 1; rep <= (Number(process.env.M_REPS) || 1); rep++)
@@ -520,6 +526,8 @@ for (let rep = 1; rep <= (Number(process.env.M_REPS) || 1); rep++)
       await inItsLook(page);
       await page.evaluate(() => ((window as unknown as { __k: unknown[] }).__k.length = 0));
       if (rate > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+      const schedFile = `${OUT}/${rep}-${policy}.sched.json`;
+      const sampler = spawn(process.execPath, [process.env.M_SCHED ?? 'tests/e2e/measure-sched.mjs', schedFile], { stdio: 'inherit' });
       await browser.startTracing(page, {
         categories: ['toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'disabled-by-default-v8.gc'],
       });
@@ -536,6 +544,52 @@ for (let rep = 1; rep <= (Number(process.env.M_REPS) || 1); rep++)
       if (rate > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
       const k = await page.evaluate(() => (window as unknown as { __k: number[][] }).__k);
       const a = analyse(buf, k);
+      sampler.kill('SIGTERM');
+      await new Promise((done) => sampler.on('exit', done));
+      const sched = JSON.parse(rf(schedFile, 'utf8')) as {
+        samples: [number, ...unknown[]][];
+        hogs: [number, Record<string, [string, number]>][];
+      };
+      for (const st of a.stalls) {
+        // The samples around the task: the last before it and the first after it.
+        const i0 = Math.max(0, sched.samples.findIndex((x) => x[0] >= st.ts) - 1);
+        let i1 = sched.samples.findIndex((x) => x[0] >= st.end);
+        if (i1 < 0) i1 = sched.samples.length - 1;
+        const s0 = sched.samples[i0];
+        const s1 = sched.samples[i1];
+        const of = (row: unknown[]) => (row.slice(1, -1) as number[][]).find((x) => x[0] === st.pid);
+        const [c0, c1] = [of(s0), of(s1)];
+        const [m0, m1] = [s0[s0.length - 1] as number[], s1[s1.length - 1] as number[]];
+        let gap = 0;
+        for (let i = i0 + 1; i <= i1; i++) gap = Math.max(gap, sched.samples[i][0] - sched.samples[i - 1][0]);
+        const h0 = [...sched.hogs].reverse().find((h) => h[0] <= st.ts) ?? sched.hogs[0];
+        const h1 = sched.hogs.find((h) => h[0] >= st.end) ?? sched.hogs[sched.hogs.length - 1];
+        const used = Object.entries(h1[1])
+          .map(([p, [comm, ticks]]) => [comm, p, ticks - (h0[1][p]?.[1] ?? 0)] as const)
+          .filter((x) => x[2] > 0)
+          .sort((x, y) => y[2] - x[2])
+          .slice(0, 6)
+          .map(([comm, p, d]) => `${comm}(${p}${Number(p) === st.pid ? ', the page' : ''}) ${d * 10}ms`);
+        console.log(
+          `STALL ${JSON.stringify({
+            rep,
+            policy,
+            at: st.at,
+            key: st.key,
+            wall: st.wall,
+            cpu: st.cpu,
+            sampledMs: Math.round((s1[0] - s0[0]) / 100) / 10,
+            // The kernel's account of the page's main thread over the samples around the task.
+            onCpuMs: c0 && c1 ? Math.round((c1[1] - c0[1]) / 1e5) / 10 : null,
+            waitingForCpuMs: c0 && c1 ? Math.round((c1[2] - c0[2]) / 1e5) / 10 : null,
+            // The machine, in ticks of 10 ms summed over its CPUs: busy, idle, steal.
+            machine: { busy: m1[0] + m1[1] + m1[2] + m1[5] + m1[6] - (m0[0] + m0[1] + m0[2] + m0[5] + m0[6]), idle: m1[3] - m0[3], iowait: m1[4] - m0[4], steal: m1[7] - m0[7] },
+            samplerMaxGapMs: Math.round(gap / 100) / 10,
+            hogsOverMs: Math.round((h1[0] - h0[0]) / 1000),
+            hogs: used,
+          })}`,
+        );
+      }
       console.log(`MEASURE ${JSON.stringify({ rep, policy, rate, prof, row: r, ...a })}`);
       if (process.env.M_KEEP === '1' || a.long.length) {
         wf(`${OUT}/${rep}-${policy}.trace.json.gz`, gzipSync(buf));

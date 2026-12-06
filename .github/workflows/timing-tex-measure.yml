@@ -16,12 +16,18 @@ jobs:
       fail-fast: false
       matrix:
         side: [main, f23]
-        rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
         exclude:
+          - { side: f23, rep: 5 }
+          - { side: f23, rep: 6 }
           - { side: f23, rep: 7 }
           - { side: f23, rep: 8 }
           - { side: f23, rep: 9 }
           - { side: f23, rep: 10 }
+          - { side: f23, rep: 11 }
+          - { side: f23, rep: 12 }
+          - { side: f23, rep: 13 }
+          - { side: f23, rep: 14 }
     steps:
       - uses: actions/checkout@v4
       - if: matrix.side == 'f23'
@@ -39,13 +45,14 @@ jobs:
       - run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - run: pnpm exec playwright install --with-deps chromium
       - uses: ./.github/actions/tex-image
+      - run: cat /proc/1/schedstat; cat /proc/pressure/cpu || true
       - run: nproc; cat /proc/cpuinfo | grep "model name" | sort | uniq -c
       - run: pnpm e2e --project=e2e tests/e2e/measure-timingtex.spec.ts --grep @measure || true
         env:
           PAGES: 1
           PW_SOURCEMAPS: 1
           M_REPS: 3
-          M_PROFILE: ${{ matrix.rep <= 2 && '1' || '0' }}
+          M_PROFILE: ${{ matrix.rep == 1 && '1' || '0' }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
