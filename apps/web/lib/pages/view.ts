@@ -83,6 +83,7 @@ import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
 import type { HeldEdits } from './held';
 import { altTool, type Held, hold, type PagesTool, TOOL_KEYS, whereHeld } from './tools';
+import { MINI_CLASS } from './mini-editor';
 
 /** The file the view shows, and the person's history of it. */
 export type PagesSource = {
@@ -521,13 +522,22 @@ function partOf(
   if (!lines) {
     // In the caret's block, the lines above the caret stay as they are (DESIGN 4.2).
     const frozen = caret && typing.was.key === key ? frozenOf(typing, para) : undefined;
+    // A line too wide as drawn is kept only where the width is not the face's: an atom drawn
+    // otherwise than the PDF prints it (its key, its LaTeX), or one open in a field. Never
+    // because the block changed since the build (G1-F26): a co-author's change makes the block
+    // anew, not `built`, and its first line was then kept as TeX's breaker left it, wider than
+    // the column even with its spaces shrunk by all they may be. It was drawn with no room
+    // between its words, the browser wrapped it onto a row the layout had not counted, and the
+    // paragraph's last row was cut off by its box, in the place of the picture after it.
+    let other: boolean | undefined;
+    const unlike = () => (other ??= unlikeOf(ctx, node));
     const broken = breakText(para, set, ctx.measure, {
       policy: ctx.policy,
       frozen,
-      overfull: () => !judged() || (open() && !ctx.loose.has(node)),
+      overfull: () => unlike() || (open() && !ctx.loose.has(node)),
     });
-    // Asked only where it fell back, or had: `overfull` above has asked `judged` already then.
-    if ((broken.loose || ctx.loose.has(node)) && judged() && !open()) {
+    // Asked only where it fell back, or had: `overfull` above has asked `unlike` already then.
+    if ((broken.loose || ctx.loose.has(node)) && !unlike() && !open()) {
       if (broken.loose) ctx.loose.add(node);
       else ctx.loose.delete(node);
     }
@@ -756,9 +766,15 @@ function lay(
       else if (prev.kind === 'heading') space = headOf(f, prev.node.attrs.level).below;
       else if (loose(laid) || loose(prev)) space = q(f.lineH / 2);
       // Room something drawn after the block before it takes (a callout, G1-F19).
-      if (prev) space += glueAfterOf(ctx.parts, prev.node);
+      const glue = prev ? glueAfterOf(ctx.parts, prev.node) : 0;
+      space += glue;
       height += space + laid.rows * laid.lh;
-      const { at, changed } = laid.settled;
+      const { at } = laid.settled;
+      // With that room above it, the block is not where the build set it: it is set from the
+      // block before, as one that changed is. On a page settled on a build it was kept at the
+      // build's place, and the callout was drawn over it: the paragraph after a formula left
+      // with a refused edit could not be read or clicked (G1-F25).
+      const changed = laid.settled.changed || glue > 0;
       units.push(
         unitOf(
           node,
@@ -873,8 +889,15 @@ function drawn(
 
 /**
  * How a box is settled: as `settledOf` says, and where its feature says the build put it (`at`,
- * G1-F8) while it is as the build saw it, so that it takes the PDF's room there. The same object
- * while nothing it is made from changed (the paginator's blocks stay the same objects, `unitOf`).
+ * G1-F8), so that it takes the PDF's room there. The same object while nothing it is made from
+ * changed (the paginator's blocks stay the same objects, `unitOf`).
+ *
+ * A box edited since the build that still shows the build's picture of it (its feature gives its
+ * place: the old picture, marked as being redrawn, or as not compiled) keeps that place and is
+ * not `changed` (G1-F26): until a build says otherwise it is where it was, and so is everything
+ * after it. Before, the edit took its place from it: a float was laid out where it is written,
+ * every block after it moved, and the page opened again (where the layout takes every box for
+ * built) drew them all back, so one failed build had two layouts.
  */
 function boxSettled(
   ctx: Ctx,
@@ -882,12 +905,13 @@ function boxSettled(
   said: Settled,
   at: { page: number; x: number; y: number } | undefined,
 ): Settled {
-  if (!at || said.changed) return said;
+  if (!at) return said;
   const had = ctx.boxAt.get(node);
   if (had && had.said === said && had.page === at.page && had.x === at.x && had.y === at.y)
     return had.out;
   const out: Settled = {
     ...said,
+    changed: false,
     at: [{ slice: sliceOf({ ...at, width: 0 }, ctx.f), top: q(pxOf(at.y) - ctx.f.y) }],
   };
   ctx.boxAt.set(node, { said, ...at, out });
@@ -914,8 +938,11 @@ function decorateFar(laid: Laid, p: Placement['blocks'][number], f: Frame): Deco
  */
 const placeOf = (p: Placement['blocks'][number], f: Frame) =>
   p.apart
-    ? // A float: out of the flow, where the build set it (slices.ts `Placed.apart`).
-      `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${f.colW}px;height:${p.height}px;padding-top:0`
+    ? // A float: out of the flow, where the build set it (slices.ts `Placed.apart`). Above the
+      // boxes of the blocks in the flow (G1-F26): the first block set below a float at the head
+      // of a page has the float's room as its padding, and its box was over the float, so a
+      // click on the table, or on its "This did not compile", went to the equation below it.
+      `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${f.colW}px;height:${p.height}px;padding-top:0;z-index:1`
     : p.pad < 0
       ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
       : `height:${p.height}px;padding-top:${p.pad}px`;
@@ -1366,7 +1393,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     caughtUp: (build) => parts.caughtUp.every((up) => up(build)),
     forget: (node) => void ctx.texts.delete(node),
     relayout: (why) => layAgain(why === 'rebreak' ? { rebreak: true } : { settle: true }),
+    toolsAfter: (pos) => keepAfter?.(pos),
   };
+  /** Set once the view is made (`keepAfter`, below). */
+  let keepAfter: ((pos: number) => void) | null = null;
   const parts = mountFeatures(FEATURES, env);
 
   // The faces are read once the features have set the look.
@@ -1836,15 +1866,40 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const heldNow = () => (inNew() ? 'new' : placeNow());
   /**
    * Where the keyboard left the text from, kept as it went (tools.ts): the toolbar's tools act
-   * there. Not when it goes into a field of the text's own (a formula's LaTeX, opened in place).
+   * there. Not when it goes into a field of the text's own (a formula's LaTeX, opened in place);
+   * when it leaves such a field for the toolbar, they act just after the field's construct.
    */
   let left: Held | 'new' | null = null;
   const keep = () => {
     const at = heldNow();
     left = at === 'new' ? at : hold(source.ytext, at);
   };
+  /** The place just after what ends at `pos` (an open formula, a picture) is where the tools act. */
+  const keepAt = (pos: number) => {
+    const at = toSrc(bridge.model, view.state.doc, pos, -1);
+    left = hold(source.ytext, { anchor: at, head: at });
+  };
   const leave = (e: FocusEvent) => {
     if (e.relatedTarget instanceof Node && root.contains(e.relatedTarget)) return;
+    if (e.target instanceof Element && e.target.classList.contains(MINI_CLASS)) {
+      // The keyboard leaves a field of the text's own for somewhere outside the page: the
+      // formula (or picture) it is the LaTeX of is what the editor has selected, and the tools
+      // act just after it. Read from the editor, not the screen: the screen's selection is the
+      // field's. (This listens to `blur` on its way down: the field goes off the page as it
+      // loses the keyboard, and a `focusout` from it never came up here. The place then kept was
+      // the one from the time before, and a table asked for with a formula open in the
+      // Conclusion went in after the footnote put in the Introduction: G1-F25.)
+      // After a formula or a command in the line, that is. A block's LaTeX (a picture's, the
+      // setup's) has no such place in the text: no place is kept, and a tool asked for then
+      // says to put the caret in the text first, never acting at a place kept earlier.
+      const { selection } = view.state;
+      const beside =
+        selection instanceof NodeSelection &&
+        (selection.node.isInline || selection.node.type.name === 'math_block');
+      if (beside) keepAt(selection.to);
+      else left = null;
+      return;
+    }
     // The selection as the screen has it. The browser says where Shift+Arrow moved it in a task
     // of its own (`selectionchange`), and Shift+Tab pressed straight after can take the keyboard
     // away first; the editor, no longer focused, then ignores that word. The selection kept was
@@ -1853,7 +1908,14 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     catchUp(view);
     keep();
   };
-  root.addEventListener('focusout', leave);
+  root.addEventListener('blur', leave, true);
+  // A formula that was left for the toolbar and has just been written: its text is new, and the
+  // place kept as the keyboard left (tied to its old text) is gone with the old.
+  keepAfter = (pos) => {
+    const active = document.activeElement;
+    if (view.isDestroyed || (active && root.contains(active))) return;
+    keepAt(pos);
+  };
 
   return {
     view,
@@ -1876,6 +1938,33 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       if (!view.hasFocus()) keep();
     },
     land(anchor, head) {
+      const { blocks, phantom } = bridge.model;
+      if (anchor === head && !phantom) {
+        // In the blank lines just after a block that is not text (a display just put in at a
+        // paragraph's end, a figure, a table): a new paragraph right there, whatever comes after
+        // it. `select` puts the caret in the nearest text, and after a display that a picture
+        // follows that is past the picture: the sentence typed after a display went in after
+        // the Definition below it (G1-F25). The place is read off the file's blocks: the
+        // document has no place between two blocks for a caret to be asked about.
+        const { doc } = view.state;
+        let i = -1;
+        while (i + 1 < blocks.length) {
+          const b = blocks[i + 1];
+          if (b.start + b.body.text.length > head) break;
+          i++;
+        }
+        const next = blocks[i + 1];
+        const node = i >= 0 && i < doc.childCount ? doc.child(i) : null;
+        const between =
+          !next || head < next.start || (i + 1 < doc.childCount && !doc.child(i + 1).isTextblock);
+        if (node && !node.isTextblock && !unprintedOf(node) && between) {
+          let pos = 0;
+          for (let k = 0; k <= i; k++) pos += doc.child(k).nodeSize;
+          view.focus();
+          openAt(pos);
+          return;
+        }
+      }
       this.select(anchor, head);
       const { selection } = view.state;
       if (selection.empty && afterBlock(selection.$head)) openAt(selection.$head.before(1));
@@ -1885,7 +1974,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       return left === 'new' ? left : left && whereHeld(source.ytext, left);
     },
     destroy() {
-      root.removeEventListener('focusout', leave);
+      root.removeEventListener('blur', leave, true);
+      keepAfter = null;
       undo.removeTrackedOrigin(bridge);
       bridge.destroy();
       view.destroy();

@@ -86,6 +86,12 @@ export type FeatureEnv = {
    * `settle` after the pins changed.
    */
   relayout(why: 'rebreak' | 'settle'): void;
+  /**
+   * A field of the text's own (a formula's LaTeX) was left for somewhere outside the text, and
+   * is closed now: the toolbar's tools act just after the construct that ends at `pos`, unless
+   * the text has the keyboard again (G1-F25, tools.ts).
+   */
+  toolsAfter(pos: number): void;
 };
 
 /** How a block of the layout is placed: what the status reads of it (honest.ts). */

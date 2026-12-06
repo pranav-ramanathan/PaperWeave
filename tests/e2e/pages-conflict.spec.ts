@@ -410,10 +410,18 @@ test('the box holds what is inside the $: they cannot be deleted, and a reload k
   await expect(callout(a).getByRole('button', { name: 'Use mine' })).toBeDisabled();
   expect(await fileText(b)).toContain('rate of $y$ for 40');
 
-  // Reload: the held draft is not lost; it is there to choose about (the box is open with it).
+  // Reload: the held draft is not lost; it is there to choose about, beside the formula. The
+  // formula is drawn as the paper has it, and no box is open in the text for a key to go into
+  // (G1-F25: before, the box was open with it, and took the keys typed elsewhere). The chip
+  // brings the box back, with the draft.
   await a.reload();
   await expect(a.locator(GALLEY)).toContainText('Closing words', { timeout: 30_000 });
   await expect(chip(a)).toBeVisible();
+  await expect(callout(a).locator('[data-side="mine"] code')).toHaveText('a $ b');
+  await expect(a.locator(`${INLINE} .pw-m-still .katex`)).toHaveCount(1);
+  await expect(field(a)).toHaveCount(0);
+  await chip(a).click();
+  await expect(field(a)).toBeFocused();
   await expect(field(a)).toHaveValue('a $ b');
   await expect(callout(a)).toBeVisible();
   await expect(callout(a).getByRole('button', { name: 'Use mine' })).toBeDisabled();

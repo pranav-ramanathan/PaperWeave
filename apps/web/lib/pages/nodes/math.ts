@@ -26,6 +26,15 @@
 // buttons (Use mine is disabled, with the reason, for a draft that is invalid; Fix it here goes
 // back to the field). The page's chip, and Pages drawn again after a trip to Source, reopen it.
 //
+// Once the keyboard has left a formula, no key goes back into it (G1-F25). A formula left (a
+// click elsewhere) with an edit that is refused is parked: it is drawn as the paper has it, in
+// the text as it is saved, and the draft is kept beside it, in the callout under it, with no
+// field on the page for a key to go into. The editor's selection is the formula only while its
+// field has the keyboard: a formula opened again by the page itself (its line broken again while
+// the person types elsewhere) once took the selection with it, and the next key replaced the
+// formula with what was typed. Fix it here, the chip, a click on the formula or an arrow into it
+// bring the field back with the draft.
+//
 // How it sits in the layout: the layout (view.ts) asks `width` (inline) and `height` (display) for
 // the size of a formula as drawn, and the formula tells the view when its size changes (opened,
 // typed in, left) so that the paragraph is broken again. The size of a closed formula is measured
@@ -77,6 +86,11 @@ export type MathEnv = {
   version(): number;
   /** The formula at this place changed size: the text block it is in is broken again. */
   resize(pos: number): void;
+  /**
+   * A formula was left by a click outside the text (the toolbar) and is closed or parked now:
+   * `pos` is just after it, where what the toolbar inserts goes (G1-F25).
+   */
+  left?(pos: number): void;
 };
 
 export type Maths = {
@@ -178,6 +192,10 @@ const CSS = `
 .pw-m-i .pw-m-note{position:absolute;left:0;top:calc(100% + 3px);z-index:6;box-sizing:border-box;width:max-content;max-width:min(300px,var(--pw-m-room,300px));background:#fff;border:1px solid #c58b8b;border-radius:3px;padding:2px 6px}
 .pw-m-d .pw-m-note{display:block;overflow:clip;padding:0 ${PAD}px}
 .pw-m.pw-held .pw-mini{background:#fdf0ef;box-shadow:0 0 0 1.5px #b3261e}
+.pw-m .pw-mini[hidden],.pw-m-still[hidden]{display:none}
+.pw-m-still{border-radius:2px;box-shadow:0 0 0 1.5px #b3261e;cursor:pointer}
+.pw-m-still.pw-raw{font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;color:#555;white-space:pre}
+.pw-m-d .pw-m-still{display:flex;align-items:center;justify-content:center;overflow:clip}
 .pw-m-lead{margin:0}
 .pw-m-lead:empty{display:none}
 .pw-m-i .pw-m-note.pw-m-wide{width:min(34rem,var(--pw-m-room,34rem));max-width:none;border-color:#b26a00;background:#fffaf0;color:#3d2a00}
@@ -232,6 +250,17 @@ type OpenState = {
   noteRows: number;
   /** Rows of the page an inline formula's callout takes after its paragraph (`glueAfter`). */
   reserved: number;
+  /**
+   * Left with an edit that was refused (G1-F25): the field is off the page, the formula is drawn
+   * as the paper has it (`still`), and the draft is kept in the callout until the person chooses.
+   */
+  parked: boolean;
+  /** The formula as the paper has it, drawn where the field was while it is parked. */
+  still: HTMLElement;
+  /** The LaTeX `still` was drawn for. */
+  stillFor: string | null;
+  /** A button of the callout is being pressed: the field losing the keyboard to it is not left. */
+  pressed: boolean;
 };
 
 /**
@@ -307,15 +336,21 @@ export function createMaths(env: MathEnv): Maths {
 
   const live = new Set<MathView>();
   const byDom = new WeakMap<Node, MathView>();
-  /** The formula that is open (one at a time: opening another leaves the first). */
+  /** The formula whose field has the keyboard (one at a time: opening another leaves the first). */
   let current: MathView | null = null;
+  /** Every formula with a field or a parked draft: the one that is open, and those parked. */
+  const opened = new Set<MathView>();
+  const openFor = (node: PMNode) => {
+    for (const mv of opened) if (mv.node === node && mv.open) return mv.open;
+    return null;
+  };
 
   // The chip on the page, and the edit held for a formula Pages has drawn again, open it.
   const detachHeld = env.held?.attach((h) => {
     const at = env.held!.placeOf(h.key)?.a;
     if (at == null) return false;
     for (const mv of live) {
-      if (mv.open || mv.index() !== at) continue;
+      if (mv.index() !== at) continue;
       mv.adopt(h, true);
       return true;
     }
@@ -397,8 +432,9 @@ export function createMaths(env: MathEnv): Maths {
     );
 
   const width = (node: PMNode) => {
-    if (current && current.node === node && current.open)
-      return fieldWidth(current.open.mini.value());
+    // A parked formula is drawn as the paper has it: as wide as one that is closed.
+    const o = openFor(node);
+    if (o && !o.parked) return fieldWidth(o.mini.value());
     const src: string = node.attrs.src;
     return Math.ceil(
       sized('w', src, () => {
@@ -409,8 +445,8 @@ export function createMaths(env: MathEnv): Maths {
   };
   const height = (node: PMNode) => {
     const src: string = node.attrs.src;
-    if (current && current.node === node && current.open) {
-      const o = current.open;
+    const o = openFor(node);
+    if (o && !o.parked) {
       // Under the source: its rendering, or a line for what is wrong with it.
       const below =
         o.error === null && o.problem === null && !o.callout ? previewRows(draftOf(o)) : o.noteRows;
@@ -420,15 +456,15 @@ export function createMaths(env: MathEnv): Maths {
       sized('h', src, () => displayH(src, measure(src, true))),
       env.lineH,
     );
-    return rows * env.lineH;
+    // Parked: the display as the paper has it, and the callout under it.
+    return (rows + (o ? o.noteRows : 0)) * env.lineH;
   };
 
   const measureAll = (nodes: readonly PMNode[]) => {
-    const open = current?.open ? current.node : null;
     const srcs = [
       ...new Set(
         nodes
-          .filter((n) => n !== open && n.type.name === 'math_block')
+          .filter((n) => n.type.name === 'math_block' && !(openFor(n) && !openFor(n)!.parked))
           .map((n) => n.attrs.src as string)
           .filter((src) => !sized.has('h', src)),
       ),
@@ -523,27 +559,10 @@ export function createMaths(env: MathEnv): Maths {
      */
     adopt(h: Held, focus: boolean) {
       if (this.dead || !env.held) return;
-      if (this.open) return void this.open.mini.focus('end');
-      this.openAt('end', focus);
-      const o = this.open as OpenState | null;
-      if (!o) return;
-      const src: string = this.node.attrs.src;
-      // The draft was typed over `was`; if the paper reads otherwise now, it is a conflict.
-      o.base = h.was ?? src;
-      o.mini.set(delimited(h.draft).inside);
-      o.changed = o.base !== src;
-      o.conflict = h.conflict || o.changed;
-      o.refused = true;
-      o.problem = o.conflict
-        ? CHANGED
-        : `Not saved. ${h.invalid ?? 'Your version is kept here until you choose.'}`;
-      env.held.release(h.key);
-      this.fit();
-      this.hold(o, h.draft, o.conflict, true);
-      this.fit();
-      this.size();
-      if (!focus) return;
-      this.dom.scrollIntoView({ block: 'center', inline: 'nearest' });
+      if (this.open) return void (focus && this.fix());
+      this.openAt('end', focus, h);
+      if (focus && !this.dead && this.open)
+        this.dom.scrollIntoView({ block: 'center', inline: 'nearest' });
     }
 
     /** The formula drawn (once it has been near the screen). */
@@ -561,6 +580,16 @@ export function createMaths(env: MathEnv): Maths {
       dom.classList.add('pw-m', this.display ? 'pw-m-d' : 'pw-m-i');
       dom.replaceChildren();
       dom.removeAttribute('title');
+      const how = this.drawSaved(dom);
+      // Read through KaTeX's MathML: a group named "formula" (an equation, for a numbered display).
+      dom.setAttribute('role', 'group');
+      dom.setAttribute('aria-label', this.display ? 'equation' : 'formula');
+      if (how === 'raw') dom.title = src;
+    }
+
+    /** The formula as the paper has it, with its number, drawn into `into`. */
+    private drawSaved(into: HTMLElement): 'ok' | 'raw' {
+      const src: string = this.node.attrs.src;
       let numberOf: ((label: string) => string | undefined) | undefined;
       let text = src;
       if (this.display) {
@@ -580,13 +609,18 @@ export function createMaths(env: MathEnv): Maths {
           const base = numberOf;
           numberOf = (label) => (label === 'pw-own' ? own : base(label));
         }
-        dom.classList.toggle('pw-stale', n.known && n.stale);
+        this.dom.classList.toggle('pw-stale', n.known && n.stale);
       }
-      const how = draw(dom, text, numberOf);
-      // Read through KaTeX's MathML: a group named "formula" (an equation, for a numbered display).
-      dom.setAttribute('role', 'group');
-      dom.setAttribute('aria-label', this.display ? 'equation' : 'formula');
-      if (how === 'raw') dom.title = src;
+      const how = draw(into, text, numberOf);
+      if (text !== src) {
+        // The label that carries an unlabelled equation's number is this file's own: where the
+        // formula is shown as its LaTeX, it is the paper's LaTeX, which has no such label
+        // (G1-F25: a tester read `\label{pw-own}` on the page). And what the status asks about
+        // (`raw`) is the paper's LaTeX too.
+        if (how === 'raw') into.textContent = src;
+        drawnAs.set(src, how);
+      }
+      return how;
     }
 
     private numberOfEquation(src: string, counts: Numbered): string | null {
@@ -603,7 +637,11 @@ export function createMaths(env: MathEnv): Maths {
 
     /** Draw the numbers again (the text moved on). */
     refresh() {
-      if (this.display && !this.open) this.show();
+      if (!this.display) return;
+      if (!this.open) return this.show();
+      if (!this.open.parked) return;
+      this.open.stillFor = null;
+      this.fit();
     }
 
     update(node: PMNode) {
@@ -633,6 +671,8 @@ export function createMaths(env: MathEnv): Maths {
             );
           }
         }
+        // Parked: what is drawn is the paper's, which may just have changed.
+        if (o.parked && src !== was.attrs.src) this.fit();
         // The layout was made for the node that was; ask for it again for this one.
         if (was !== node) this.later(() => this.size());
       } else if (node.attrs.src !== was.attrs.src) this.show();
@@ -646,7 +686,11 @@ export function createMaths(env: MathEnv): Maths {
       this.dom.classList.remove('ProseMirror-selectednode');
     }
     stopEvent(event: Event) {
-      return !!this.open && event.target instanceof Node && this.dom.contains(event.target);
+      const o = this.open;
+      if (!o || !(event.target instanceof Node)) return false;
+      // Parked: only the callout is this view's own; a press on the formula is the editor's,
+      // which opens it again (`pressOpens`).
+      return (o.parked ? o.note : this.dom).contains(event.target);
     }
     ignoreMutation() {
       return true;
@@ -663,6 +707,7 @@ export function createMaths(env: MathEnv): Maths {
       live.delete(this);
       this.offNumbers?.();
       if (current === this) current = null;
+      opened.delete(this);
       this.open?.mini.destroy();
     }
 
@@ -676,11 +721,12 @@ export function createMaths(env: MathEnv): Maths {
     }
 
     /** Open into LaTeX, with the caret at one end (and the keyboard in the field, unless not). */
-    openAt(at: 'start' | 'end', focus = true) {
-      if (this.open || this.dead) return;
+    openAt(at: 'start' | 'end', focus = true, held?: Held) {
+      if (this.dead) return;
+      // Parked: the field again, with the draft that was kept.
+      if (this.open) return void (this.open.parked && focus && this.fix(at));
       const pos = this.getPos();
       if (pos === undefined) return;
-      if (current && current !== this) void current.leave('blur');
       const base: string = this.node.attrs.src;
       const can = env.editable() && !!env.run;
       const parts = delimited(base);
@@ -690,7 +736,16 @@ export function createMaths(env: MathEnv): Maths {
         multiline: this.display,
         readOnly: !can,
         onInput: () => this.typed(),
-        onExit: (how) => void this.leave(how),
+        onExit: (how) => {
+          // A press on one of this formula's own buttons (Use mine, Drop mine, Fix it here) takes
+          // the keyboard from the field: not a leaving. The button says what becomes of the draft.
+          // Taken for one, the refusal was said again under the pointer, in more words than the note
+          // had, the buttons moved down a line between the press and its release, and the click was
+          // lost: "Drop mine" pressed with the keyboard in the field did nothing
+          // (pages-conflict.spec.ts on CI).
+          if (how === 'blur' && this.open?.pressed) return this.open.mini.stay();
+          void this.leave(how);
+        },
       });
       const preview = document.createElement('div');
       preview.className = 'pw-m-pre';
@@ -702,6 +757,36 @@ export function createMaths(env: MathEnv): Maths {
       lead.className = 'pw-m-lead';
       lead.setAttribute('role', 'status');
       note.append(lead);
+      // The keyboard gone from the callout's buttons to somewhere else: left, as from the field.
+      note.addEventListener('focusout', (e) => {
+        const o = this.open;
+        if (!o || o.parked || o.busy || !env.held?.holds(this)) return;
+        if (e.relatedTarget instanceof Node && this.dom.contains(e.relatedTarget)) return;
+        this.park(o);
+      });
+      // A press on the callout. The page is one editable text, and a press on a button in it
+      // gives the keyboard to the text, not to the button: the field is not left by it
+      // (`leave`). Once the press is over and its button has done its work, a formula that is
+      // still open without the keyboard in its field is parked: the keyboard is in the text,
+      // and no key typed there goes to the formula.
+      note.addEventListener('mousedown', () => {
+        const o = this.open;
+        if (!o || o.pressed) return;
+        o.pressed = true;
+        const over = () => {
+          document.removeEventListener('mouseup', over, true);
+          // After the click that follows the release.
+          setTimeout(() => {
+            o.pressed = false;
+            if (this.dead || this.open !== o || o.parked || o.busy) return;
+            if (document.activeElement !== o.mini.dom && env.held?.holds(this)) this.park(o);
+          });
+        };
+        document.addEventListener('mouseup', over, true);
+      });
+      const still = document.createElement(this.display ? 'div' : 'span');
+      still.className = 'pw-m-still';
+      still.hidden = true;
       const place = env.bridge.atomCommand(this.view.state, pos, base);
       this.open = {
         mini,
@@ -725,24 +810,109 @@ export function createMaths(env: MathEnv): Maths {
         to: place?.to ?? null,
         noteRows: 1,
         reserved: 0,
+        parked: false,
+        still,
+        stillFor: null,
+        pressed: false,
       };
-      current = byDom.get(this.dom) ?? null;
+      opened.add(this);
+      const o = this.open;
+      if (held && env.held) {
+        // With a held edit's draft (`adopt`). All of it is in place before the page is asked to
+        // lay the formula out again: that can draw the formula's line again and this view with
+        // it, and a view that went with the draft not yet in its field dropped the draft.
+        // The draft was typed over `was`; if the paper reads otherwise now, it is a conflict.
+        o.base = held.was ?? base;
+        o.mini.set(delimited(held.draft).inside);
+        o.changed = o.base !== base;
+        o.conflict = held.conflict || o.changed;
+        o.refused = true;
+        o.problem = o.conflict
+          ? CHANGED
+          : `Not saved. ${held.invalid ?? 'Your version is kept here until you choose.'}`;
+        // Opened by the page, not the person (drawn again with an edit held for it): parked.
+        // The keyboard and the selection stay where they are, and no field is there for a key.
+        o.parked = !focus;
+        env.held.release(held.key);
+        this.hold(o, held.draft, o.conflict, true);
+      }
       const dom = this.dom;
       dom.classList.add('pw-open');
-      dom.replaceChildren(mini.dom, preview, note);
+      dom.replaceChildren(still, mini.dom, preview, note);
       dom.removeAttribute('role');
       dom.removeAttribute('aria-label');
       this.fit();
-      // The selection is the formula itself, so that the editor knows where the caret is.
-      if (!(
-        this.view.state.selection instanceof NodeSelection && this.view.state.selection.from === pos
-      ))
-        this.view.dispatch(
-          this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)),
-        );
+      if (held) this.fit();
+      // Without the keyboard: nothing of the person's is moved, and a selection that is still
+      // this formula is taken off it.
+      if (!focus) {
+        this.unselect();
+        return this.resized(o);
+      }
+      this.take();
       env.say?.(`Editing LaTeX of ${this.display ? 'equation' : 'formula'}.`);
       this.size();
-      if (focus) mini.focus(at);
+      mini.focus(at);
+    }
+
+    /**
+     * This formula's field is the one with the keyboard: another's is left, and the editor's
+     * selection is the formula itself, so that the editor knows where the caret is. Only for a
+     * field the keyboard goes into: a selected formula is replaced by the next key typed in the
+     * text.
+     */
+    private take() {
+      if (current && current !== this && !current.open?.parked) void current.leave('blur');
+      current = byDom.get(this.dom) ?? null;
+      const pos = this.getPos();
+      if (pos === undefined || this.view.isDestroyed) return;
+      const { selection, doc, tr } = this.view.state;
+      if (!(selection instanceof NodeSelection && selection.from === pos))
+        this.view.dispatch(tr.setSelection(NodeSelection.create(doc, pos)));
+    }
+
+    /**
+     * Park the formula (G1-F25): left with an edit that is not in the paper. The field goes off
+     * the page and the formula is drawn as the paper has it; the draft stays in the callout. If
+     * the editor's selection is still the formula (the keyboard went to a button, not into the
+     * text), the caret goes after it: what is typed next must not replace it.
+     */
+    private park(o: OpenState) {
+      if (o.parked) return;
+      o.parked = true;
+      if (current === this) current = null;
+      this.unselect();
+      this.fit();
+      this.resized(o);
+      this.leftAt();
+    }
+
+    /**
+     * Tell the view the size changed, and put the note where the formula is once the page is
+     * laid out again. The note is placed from where the formula stands (`placeNote`), and a
+     * formula that goes from its field to its drawing (or back) is narrower: its line is broken
+     * again and it moves. Placed only before that, the callout was left where the field had
+     * been, out of the column (pages-coedit.spec.ts on CI, G1-F25).
+     */
+    private resized(o: OpenState) {
+      this.size();
+      if (!this.dead && this.open === o && !o.note.hidden) this.placeNote(o);
+    }
+
+    /** Tell the view where this formula ends now: the toolbar's tools act there (`left`). */
+    private leftAt() {
+      const pos = this.getPos();
+      if (pos !== undefined && !this.view.isDestroyed) env.left?.(pos + this.node.nodeSize);
+    }
+
+    /** The editor's selection off this formula, to the text after it, if it is this formula. */
+    private unselect() {
+      const pos = this.getPos();
+      if (pos === undefined || this.view.isDestroyed) return;
+      const { selection, doc, tr } = this.view.state;
+      if (!(selection instanceof NodeSelection) || selection.from !== pos) return;
+      const after = Selection.near(doc.resolve(pos + this.node.nodeSize), 1);
+      this.view.dispatch(tr.setSelection(after));
     }
 
     /** The field, its rendering and the room it takes, for the draft as it stands. */
@@ -752,6 +922,18 @@ export function createMaths(env: MathEnv): Maths {
       const field = o.mini.dom;
       if (this.display) field.style.height = `${openRows(o.mini.value()) * env.lineH}px`;
       else field.style.width = `${fieldWidth(o.mini.value())}px`;
+      // Parked: the formula as the paper has it stands where the field was.
+      field.hidden = o.parked;
+      o.still.hidden = !o.parked;
+      const src: string = this.node.attrs.src;
+      if (o.parked && o.stillFor !== src) {
+        o.stillFor = src;
+        o.still.replaceChildren();
+        this.drawSaved(o.still);
+        o.still.setAttribute('role', 'group');
+        o.still.setAttribute('aria-label', this.display ? 'equation' : 'formula');
+        if (this.display) o.still.style.height = `${height(this.node) - o.noteRows * env.lineH}px`;
+      }
       // The rendering of the draft; its problem, in words, when it cannot be drawn.
       if (o.drawn !== draft || o.preview.childElementCount === 0) {
         o.drawn = draft;
@@ -776,7 +958,8 @@ export function createMaths(env: MathEnv): Maths {
       o.note.classList.toggle('pw-m-wide', choice);
       o.note.hidden = !say && !choice;
       // A display has one line under its source: the rendering, or what is wrong.
-      o.preview.hidden = o.error !== null || (this.display && (o.problem !== null || choice));
+      o.preview.hidden =
+        o.parked || o.error !== null || (this.display && (o.problem !== null || choice));
       this.dom.classList.toggle('pw-held', o.refused || choice);
       if (say || choice) this.placeNote(o);
       else this.reserve(o, 0);
@@ -887,8 +1070,18 @@ export function createMaths(env: MathEnv): Maths {
     }
 
     /** Fix it here: the keyboard in the field, with the draft in it. */
-    fix() {
-      this.open?.mini.focus('end');
+    fix(at: 'start' | 'end' = 'end') {
+      const o = this.open;
+      if (!o) return;
+      if (o.parked) {
+        o.parked = false;
+        o.stillFor = null;
+        this.fit();
+        this.resized(o);
+      }
+      this.take();
+      o.mini.stay();
+      o.mini.focus(at);
       this.dom.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
 
@@ -977,9 +1170,12 @@ export function createMaths(env: MathEnv): Maths {
           o.conflict = problem === CHANGED;
           this.hold(o, next, o.conflict, true);
           o.mini.stay();
+          // The keyboard has gone elsewhere: no key comes back. The draft is kept beside the
+          // formula, which is drawn as the paper has it.
+          if (how === 'blur') return this.park(o);
           this.fit();
           this.size();
-          if (how !== 'blur') o.mini.focus('end');
+          o.mini.focus('end');
           return;
         }
       }
@@ -1072,13 +1268,14 @@ export function createMaths(env: MathEnv): Maths {
       env.held?.release(this);
       o.mini.destroy();
       this.open = null;
+      opened.delete(this);
       if (current === this) current = null;
       this.show();
       this.size();
       const pos = this.getPos();
       if (pos === undefined || this.view.isDestroyed) return;
       const { doc } = this.view.state;
-      if (how === 'blur') return;
+      if (how === 'blur') return this.leftAt();
       // The caret goes beside the formula, on the side it left by, and the keyboard back to the text.
       const side = how === 'before' ? pos : pos + this.node.nodeSize;
       const sel = Selection.near(
@@ -1120,18 +1317,75 @@ export function createMaths(env: MathEnv): Maths {
   ) => {
     if (!node.type.name.startsWith('math_') || event.button !== 0) return false;
     const mv = byDom.get(view.nodeDOM(nodePos) as Node);
-    if (!mv || mv.open) return false;
+    if (!mv || (mv.open && !mv.open.parked)) return false;
     mv.openAt('end');
     return true;
   };
   /** An arrow key or Enter was just pressed: a formula selected by it opens. */
   let armed: { dir: 'start' | 'end'; at: number } | null = null;
+
+  /** A formula as it is named when it is selected or deleted: its LaTeX, cut short. */
+  const named = (node: PMNode) => {
+    const inside = delimited(node.attrs.src as string)
+      .inside.replace(/\s+/g, ' ')
+      .trim();
+    const what = node.type.name === 'math_block' ? 'Equation' : 'Formula';
+    return `${what} ${inside.length > 48 ? `${inside.slice(0, 47)}…` : inside}`;
+  };
+  /**
+   * Backspace or Delete beside a formula (G1-F25). The first press selects the formula and says
+   * so; the second deletes it, and says that. One press used to delete all of it, with nothing
+   * said: the editor takes a formula for one character.
+   */
+  const erase = (view: EditorView, event: KeyboardEvent) => {
+    if (!env.editable()) return false;
+    const { selection, doc } = view.state;
+    const back = event.key === 'Backspace';
+    if (selection instanceof NodeSelection) {
+      if (!selection.node.type.name.startsWith('math_')) return false;
+      // Selected (by the press before, or a click): deleted now, and said.
+      event.preventDefault();
+      const name = named(selection.node);
+      view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
+      // Said only if it went (the bridge may refuse a change).
+      if (view.state.doc !== doc) env.say?.(`${name} deleted. Undo brings it back.`);
+      return true;
+    }
+    if (!selection.empty) return false;
+    const at = caretOf(view) ?? selection.head;
+    const $at = doc.resolve(at);
+    let pos = -1;
+    const beside = back ? $at.nodeBefore : $at.nodeAfter;
+    if (beside?.type.name === 'math_inline' && $at.textOffset === 0)
+      pos = back ? at - beside.nodeSize : at;
+    else if ($at.depth === 1 && $at.parent.isTextblock && $at.parent.content.size) {
+      // At a paragraph's first or last place, with a display just before or after it.
+      const i = $at.index(0);
+      if (back && $at.parentOffset === 0 && i > 0 && doc.child(i - 1).type.name === 'math_block')
+        pos = $at.before(1) - doc.child(i - 1).nodeSize;
+      else if (
+        !back &&
+        $at.parentOffset === $at.parent.content.size &&
+        i + 1 < doc.childCount &&
+        doc.child(i + 1).type.name === 'math_block'
+      )
+        pos = $at.after(1);
+    }
+    if (pos < 0) return false;
+    event.preventDefault();
+    armed = null;
+    const formula = doc.nodeAt(pos)!;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(doc, pos)).scrollIntoView());
+    env.say?.(`${named(formula)} selected; ${event.key} again to delete it.`);
+    return true;
+  };
   const plugin = new Plugin({
     key,
     props: {
       handleKeyDown(view, event) {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || view.composing)
           return false;
+        if (event.key === 'Backspace' || event.key === 'Delete') return erase(view, event);
         const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
         const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
         if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
@@ -1209,14 +1463,17 @@ export function createMaths(env: MathEnv): Maths {
     height,
     measureAll,
     glueAfter(node) {
-      const open = current?.open;
-      if (!current || !open || !open.reserved || current.isDisplay()) return 0;
-      let inside = false;
-      node.descendants((n) => {
-        if (n === current!.node) inside = true;
-        return !inside;
-      });
-      return inside ? open.reserved * env.lineH : 0;
+      let rows = 0;
+      for (const mv of opened) {
+        if (!mv.open?.reserved || mv.isDisplay()) continue;
+        let inside = false;
+        node.descendants((n) => {
+          if (n === mv.node) inside = true;
+          return !inside;
+        });
+        if (inside) rows += mv.open.reserved;
+      }
+      return rows * env.lineH;
     },
     measured: (node) => sized.has('h', node.attrs.src as string),
     raw: (src) => drawnAs.get(src) === 'raw',
