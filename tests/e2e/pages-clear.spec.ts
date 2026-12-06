@@ -23,8 +23,10 @@
 //   table's LaTeX changed), the table's picture and its "This did not compile" link are the
 //   reader's to click, and the status says the build failed and names no hidden line;
 // - the page's own check has run each time (`data-cover`: how many lines it found hidden, 0),
-//   and the status is not in the state that names a hidden line (`data-state="covered"`, red;
-//   what it says then is unit-tested: apps/web/lib/pages/covered.test.ts, honest.test.ts).
+//   and the status is not in the state that names a hidden line (`data-state="covered"`, red).
+//   That state is shown too: with the paragraph's box made a row too short from outside, the
+//   status names the row cut off, in red, until the box is the layout's again (the words and
+//   the cases are unit-tested: apps/web/lib/pages/covered.test.ts).
 //
 // Waits are on what the page says it is doing (`data-settled`, `data-pending`, `data-cover`,
 // `atRest`), never on a clock. Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
@@ -163,6 +165,16 @@ test('a co-author’s change re-lays the paragraph with its word spaces, and the
     await checked(a, when);
     const things = await clear(a, when);
     const now = (await paragraph(a, 'reaches 0.87'))!;
+    // (Said, so that a run's log shows how this machine set the paragraph.)
+    console.log(
+      `pages-clear ${when}: ${JSON.stringify({
+        tightest: +now.tightest.toFixed(3),
+        below: +now.below.toFixed(1),
+        rows: things
+          .filter((t) => t.kind === 'row' && now.text.includes(t.text.trim()) && t.text.trim())
+          .map((t) => `${t.top.toFixed(1)} ${t.seen ? 'seen' : 'NOT SEEN'}: ${t.text.trim()}`),
+      })}`,
+    );
     expect(now.text, `${when}: the paragraph’s words`).toContain(WORDS);
     expect(now.text).toContain(LAST);
     expect(
@@ -204,9 +216,46 @@ test('a co-author’s change re-lays the paragraph with its word spaces, and the
   // And once the build of the change has landed and the page is settled on it.
   const next = await settledOn(a, build);
   expect(next.build).not.toBe(build);
-  await check('after the build of the change');
+  const built = await check('after the build of the change');
   await expect(a.locator(STATUS)).toHaveText(/^(Matches the PDF|Approximate: )/);
+  const calm = await a.locator(STATUS).evaluate((e) => getComputedStyle(e).color);
   expect((await builds(a)).latest?.status).toBe('succeeded');
+
+  // The page's own check, shown to work: the paragraph's box is held a row shorter than its
+  // text by a style rule of the test's (what the layout did before; laying the block out
+  // afresh does not help), so its last row is cut off. The status names that row, in red, and
+  // not as a part of "Approximate"; once the box is the layout's again, it says so no more.
+  // (A rule, not the element's own style: the editor puts back what is changed in its DOM.)
+  await results.evaluate((p) => {
+    const nth = [...p.parentElement!.children].indexOf(p) + 1;
+    const short = parseFloat(p.style.height) - parseFloat(getComputedStyle(p).lineHeight);
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      `.pg-galley:not(.pg-probe) > :nth-child(${nth}) { height: ${short}px !important }`,
+    );
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    (window as unknown as { __short: CSSStyleSheet }).__short = sheet;
+  });
+  await a.mouse.wheel(0, 1);
+  await expect(a.locator(STATUS)).toHaveAttribute('data-state', 'covered', { timeout: 30_000 });
+  // (By its first five words, as the page prints them: the paragraph's last row on this build.)
+  const words = built.last.text.trim().split(/\s+/);
+  await expect(a.locator(STATUS)).toHaveText(
+    `A line is hidden on page ${built.last.sheet}: “${words.slice(0, 5).join(' ')}${words.length > 5 ? '…' : ''}”. Reload the page to see it.`,
+  );
+  await expect(a.locator(ROOT)).toHaveAttribute('data-cover', '1');
+  await expect(a.locator(STATUS)).toHaveCSS('color', 'rgb(138, 28, 28)');
+  await expect(a.locator(`${VIEW} .pg-which`)).toBeHidden();
+  await a.evaluate(() => {
+    const { __short } = window as unknown as { __short: CSSStyleSheet };
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sh) => sh !== __short);
+  });
+  await a.mouse.wheel(0, -1);
+  // Seen again: it is unsaid. (How many parts are approximate may differ now: the table was set
+  // clear of the row while it ran into it, and stays so until the layout is next made.)
+  await expect(a.locator(ROOT)).toHaveAttribute('data-cover', '0', { timeout: 30_000 });
+  await expect(a.locator(STATUS)).toHaveText(/^(Matches the PDF|Approximate: )/);
+  await expect(a.locator(STATUS)).toHaveCSS('color', calm);
 });
 
 test('after a failed build nothing overlaps, and everything is where it was', async ({

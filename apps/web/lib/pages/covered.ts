@@ -16,7 +16,7 @@
 //
 // It runs after every change to what is drawn (features/settle.ts: a transaction of anyone's, a
 // build heard, the window scrolled), in every state of the build, once the keys have stopped. A
-// block found so is laid out afresh once; a row still hidden then is named by the status, in red,
+// block found so is laid out afresh once; a row that stays hidden is named by the status, in red,
 // whatever else it would have said (honest.ts `pageStatus`). Never counted as "Approximate".
 //
 // `hiddenRows` is pure (numbers in, rows out); `measure` reads the screen for it.

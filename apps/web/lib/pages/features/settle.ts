@@ -14,8 +14,9 @@
 // And that no line of text is hidden (G1-F26, covered.ts): what is drawn in the window is read
 // from the screen after every change to it (anyone's transaction, a build heard, a scroll), in
 // every state of the build, once the keys have stopped. A block with a hidden row is laid out
-// afresh once; a row still hidden is named by the status, in red (`data-state="covered"`). The
-// root says how many were found when it last looked (`data-cover`; absent while it has not).
+// afresh once; a row still hidden a second and a half later is named by the status, in red
+// (`data-state="covered"`), until it is seen again. The root says how many were found when it
+// last looked (`data-cover`; absent while it has not, or is not sure yet).
 import type { Bridge } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
@@ -136,6 +137,8 @@ export const settle: PagesFeature = {
         let quiet = 0;
         /** Blocks laid out afresh already for a hidden row: once each. */
         const tried = new WeakSet<PMNode>();
+        /** When rows were first found hidden and not yet said (0: none are). */
+        let suspect = 0;
         const seeAll = () => {
           if (!unlooked) return;
           // Not between keys: the screen is read once the person has stopped (a key's own task
@@ -158,9 +161,27 @@ export const settle: PagesFeature = {
             env.relayout('rebreak');
             return;
           }
+          // Said only of a row that stays hidden: while the page is still being made (a face
+          // not loaded yet, a macro's printed width on its way) a line can wrap for a moment, and
+          // what puts that right is not always a transaction. Looked at again until it is told.
+          if (!found.length) suspect = 0;
+          else {
+            suspect ||= performance.now();
+            const left = HELD - (performance.now() - suspect);
+            if (left > 0) {
+              clearTimeout(quiet);
+              quiet = window.setTimeout(later, left);
+              return;
+            }
+          }
           unlooked = false;
           hidden = found.map(({ page, text, pos }) => ({ page, text, pos }));
           root.dataset.cover = String(hidden.length);
+          // And while one is said to be hidden, looked at again: it is unsaid once it is seen.
+          if (hidden.length) {
+            clearTimeout(quiet);
+            quiet = window.setTimeout(() => (touched(), later()), HELD);
+          }
         };
         touched = () => {
           unlooked = true;
@@ -220,6 +241,8 @@ export const settle: PagesFeature = {
 
 /** How long after a key the screen is read for hidden lines, in milliseconds. */
 const STILL = 600;
+/** How long a row has to stay hidden before the status says so, in milliseconds. */
+const HELD = 1500;
 
 /**
  * The rows of text in the window that the reader cannot see (covered.ts), each with its block's
