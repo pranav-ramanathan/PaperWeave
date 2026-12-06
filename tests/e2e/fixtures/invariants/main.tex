@@ -1,0 +1,74 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath}
+
+\begin{document}
+
+\section{Introduction}
+\label{sec:intro}
+
+We visited every clinic in the district twice, six weeks apart, and asked each parent in the
+waiting room the same twelve questions about distance, cost and trust; the first round began at
+Kestrel and the second ended there after the rains had closed the northern road for a month.
+
+For those families the expected uptake is $\bar{x} = 0.7$ Heron reported, which is lower than
+the national figure by a wide margin and lower than any figure reported for the neighbouring
+districts in the same two seasons, although the interdisciplinary team expected otherwise.
+
+Nurses suggested outreach days in the villages, reminder messages in the local language and
+reimbursing transport for parents who live far away; the clinic at Plover tried all three of
+them in the second season and kept the records that the following table summarises.
+
+\begin{table}[t]
+  \centering
+  \caption{Parents and uptake by distance band.}
+  \label{tab:counts}
+  \begin{tabular}{lll}
+    \hline
+    Distance to clinic & Parents & Uptake \\
+    \hline
+    Under 5 km & 210 & 82 \\
+    5 km or more & 202 & 59 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Method}
+\label{sec:method}
+
+Each answer was written down on paper and typed up the same evening, and the error of a mean
+over $n$ answers falls as $\sqrt{n}$ Wren noted, so that the characterisation of each clinic
+rests on enough answers to compare it with its neighbours without overstating the difference.
+
+We fitted a logistic model of the chance of a second dose against distance:
+\begin{equation}
+  \label{eq:logit}
+  \log \frac{p}{1 - p} = \beta_0 + \beta_1 d
+\end{equation}
+where $d$ is the distance to the clinic in kilometres, as the survey at Osprey measured it.
+
+\begin{figure}[t]
+  \centering
+  \rule{0.8\linewidth}{4cm}
+  \caption{Uptake against distance to the clinic.}
+  \label{fig:uptake}
+\end{figure}
+
+The second visit asked only whether the child had come back for the second dose, and if not,
+why not; the clinic at Swift kept its own list of the children who were due, and we copied the
+dates from it by hand, checking each one against the register that the nurses kept.
+
+\section{Results}
+\label{sec:results}
+
+Of the parents we asked, most had completed the schedule, and the uptake fell steadily with
+distance in every district we visited; the steepest fall was at Tern, where a single bus a day
+served the villages and the fare for a return trip cost half a day of wages for most families.
+
+Distance, not distrust, was the main barrier, as earlier work on rural access also found
+\cite{knuth1984}; the outreach days at Gannet brought the uptake of the second dose within a
+few points of the uptake in town, which suggests that the barrier can be lowered at little cost.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}
