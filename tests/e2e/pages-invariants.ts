@@ -393,6 +393,12 @@ const ESCAPES = [
   '\\textasciitilde{}',
 ];
 
+/**
+ * What undo may bring back: LaTeX the page had made a formula or a command of is given back as
+ * the text typed, escaped (G1-F24: undo after a typed formula gives back the text as typed).
+ */
+const UNDONE: Record<string, number> = Object.fromEntries(ESCAPES.map((e) => [e, Infinity]));
+
 const count = (text: string, s: string) => (s ? text.split(s).length - 1 : 0);
 
 // ------------------------------------------------------------------ The model
@@ -870,6 +876,8 @@ export class Session {
   /** The build of the last good page, before the stray brace. */
   lastBuild = '';
   n = 0;
+  /** The paper as imported. */
+  imported = '';
   pool = connect(DATABASE);
   lastAnchor = '';
   lastPress: { x: number; y: number } | null = null;
@@ -906,6 +914,7 @@ export class Session {
     await expect(page.locator(GALLEY)).toContainText('Gannet', { timeout: 60_000 });
     await s.rest();
     s.model = await exported(page);
+    s.imported = s.model;
     expect(s.model, 'the paper is imported as it is').toBe(PAPERS[paper]);
     return s;
   }
@@ -941,11 +950,23 @@ export class Session {
         await this.page.request.get(`/projects/${projectOf(this.page)}/builds/${b.id}/log`)
       ).text();
       const error = log.split('\n').findIndex((l) => l.startsWith('!'));
+      // The line TeX names (`l.74`, or "after line 74"), to show the saved file there.
+      const line = Number(
+        /(?:^l\.|line )(\d+)/m.exec(log.split('\n').slice(error).join('\n'))?.[1] ?? 0,
+      );
       throw new Broken(
         'build',
         `the build of the saved file failed, and nothing the person did should make it fail:\n${log
           .split('\n')
           .slice(Math.max(0, error), error + 4)
+          .join('\n')}\nThe saved file there:\n${this.model
+          .split('\n')
+          .slice(Math.max(0, line - 6), line + 1)
+          .map((l, i) => `${String(Math.max(1, line - 5) + i).padStart(4)}  ${l}`)
+          .join('\n')}\nThe lines the session wrote or changed:\n${this.model
+          .split('\n')
+          .map((l, i) => `${String(i + 1).padStart(4)}  ${l}`)
+          .filter((l) => !this.imported.split('\n').includes(l.slice(6)))
           .join('\n')}`,
       );
     }
@@ -1011,7 +1032,11 @@ export class Session {
         if (!this.touched) return 'nothing has changed yet';
         await this.guard();
         await page.keyboard.press('Control+z');
-        await this.saved({ region: around2(this.model, this.touched), counts: {}, why: 'undo' });
+        await this.saved({
+          region: around2(this.model, this.touched),
+          counts: UNDONE,
+          why: 'undo',
+        });
         this.caret = await this.caretNow(null);
         return;
       }
@@ -1020,7 +1045,11 @@ export class Session {
         await this.guard();
         const was = this.model;
         await page.keyboard.press('Control+z');
-        await this.saved({ region: around2(this.model, this.touched), counts: {}, why: 'undo' });
+        await this.saved({
+          region: around2(this.model, this.touched),
+          counts: UNDONE,
+          why: 'undo',
+        });
         await page.keyboard.press('Control+Shift+z');
         await this.saved({ exact: [was] }, 'redo after undo gives back the file as it was');
         this.caret = await this.caretNow(null);
@@ -1200,7 +1229,7 @@ export class Session {
     // The page shows what was kept, just before the caret.
     const now = await caretSeen(this.page);
     const norm = (t: string) => t.replace(/\s+/g, ' ').trimEnd();
-    if (!norm(now.before).endsWith(norm(kept).slice(-12)))
+    if (!norm(now.before).endsWith(norm(kept).trim().slice(-12)))
       throw new Broken(
         'page',
         `after a burst the page shows "…${now.before.slice(-30)}|" before the caret; the model has "…${kept.slice(-12)}" there`,
@@ -1539,6 +1568,18 @@ export class Session {
       this.formula = null;
       this.caret = await this.caretNow(null);
     }
+    // A table never goes inside something left open: the block before it closes every brace it
+    // opens (a table put in with the caret in a heading went inside `\section{…}`, and the build failed).
+    const at = this.model.indexOf(text);
+    const [from] = blockOf(this.model, Math.max(0, at - (isBlock ? 3 : 0)));
+    const head = this.model
+      .slice(from, isBlock ? Math.max(from, at - 2) : at)
+      .replace(/\$[^$]*\$/g, '');
+    if (isBlock && !valid(head))
+      throw new Broken(
+        'saved file',
+        `the ${what} went in inside an open brace: “${head.slice(-60)}” before it`,
+      );
   }
 
   // -------------------------------------------------------------- The co-author

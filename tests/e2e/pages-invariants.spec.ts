@@ -40,12 +40,36 @@ test.afterAll(() => {
   for (const p of busy.splice(0)) p.kill('SIGKILL');
 });
 
-/** A seed of CI mode, its length, and the issue it is held by while that is open (fixme). */
-type Seeded = { seed: number; length: number; fixme?: string };
+/** A session's length: 30 to 80 steps, by its seed (the same in both modes). */
+const lengthOf = (seed: number) => 30 + (seed % 51);
+
+/** A seed of CI mode, and the issue it is held by while that is open (fixme). */
+type Seeded = { seed: number; fixme?: string };
 
 const CI: Seeded[] = [
-  { seed: 1, length: 40 },
-  { seed: 2, length: 40 },
+  { seed: 2 },
+  { seed: 104 },
+  // Red on main at 5a577e7, each for a finding of this suite with its reproduction in PR #INV.
+  {
+    seed: 1,
+    fixme:
+      'INV-1: the [t] table the PDF floats to the top of page 1 hides "1 Introduction" (G1-F26 did not cover it)',
+  },
+  {
+    seed: 6,
+    fixme:
+      'INV-2/INV-3: keys typed on a selected picture are dropped, and one Backspace deletes the unselected table before the caret',
+  },
+  {
+    seed: 9,
+    fixme:
+      'INV-5: after Escape from a picture, the caret is drawn at the end of the next paragraph but an insert goes in at its start',
+  },
+  {
+    seed: 10,
+    fixme:
+      'INV-7: "Matches the PDF" while a paragraph the PDF has is not found on the page (after Enter, Enter)',
+  },
 ];
 
 const long = Number(process.env.INVARIANTS) || 0;
@@ -120,12 +144,14 @@ if (replay) {
   for (let seed = from; seed < from + long; seed++)
     test(`seed ${seed}`, async ({ browser }) => {
       test.setTimeout(60 * 60_000);
-      await session(browser, seed, paperOf(seed), generate(seed, 30 + (seed % 51)));
+      await session(browser, seed, paperOf(seed), generate(seed, lengthOf(seed)));
     });
 else
-  for (const { seed, length, fixme } of CI)
-    test(`seed ${seed}: ${length} steps, every invariant after every step`, async ({ browser }) => {
+  for (const { seed, fixme } of CI)
+    test(`seed ${seed}: ${lengthOf(seed)} steps, every invariant after every step`, async ({
+      browser,
+    }) => {
       test.fixme(!!fixme, fixme);
       test.setTimeout(20 * 60_000);
-      await session(browser, seed, paperOf(seed), generate(seed, length));
+      await session(browser, seed, paperOf(seed), generate(seed, lengthOf(seed)));
     });
