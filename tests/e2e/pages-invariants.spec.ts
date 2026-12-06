@@ -65,10 +65,12 @@ const CI: Seeded[] = [
     seed: 9,
     fixme: 'INV-1: the [t] table the PDF floats to the top of page 1 hides "1 Introduction"',
   },
+  // Seed 10 found INV-7, which is fixed (its reproduction runs in FIXED below). It goes on to
+  // step 24 now, where one of two other findings breaks it (the coordinator's wording, PR #486).
   {
     seed: 10,
     fixme:
-      'INV-7: "Matches the PDF" while a paragraph the PDF has is not found on the page (after Enter, Enter)',
+      'INV-1: the [t] table the PDF floats to the top of page 1 hides "1 Introduction" (#488); INV-10: after Insert Equation from the toolbar the keyboard stays on the button, so the next keys go nowhere',
   },
 ];
 
