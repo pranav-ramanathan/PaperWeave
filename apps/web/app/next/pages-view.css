@@ -471,6 +471,8 @@
   margin-top: 0.25rem;
   transform: translateX(-50%);
   box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
+  /* Words only, over the page: a press there is a press on the page under them. */
+  pointer-events: none;
 }
 /* What the view said fades after a few seconds (PagesView, G1-F28): it covered a line of the
    paper for as long as it stood. Its words stay in the live region, and in its place in the bar. */

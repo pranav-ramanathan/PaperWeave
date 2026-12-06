@@ -60,9 +60,16 @@ type Rect = { top: number; bottom: number; left: number; right: number };
  * nearest out, as the browser's own `scrollIntoView` does, but measured against each box's scroll
  * padding: the bars that stay on screen over the text cover none of it. `third`: its top a third
  * of the way down what the nearest box that scrolls up and down shows (a jump to a place, not a
- * step to it).
+ * step to it). `partly`: a box (a picture selected whole) that is in sight in part already is
+ * left where it is: it was just pressed there, or arrived at, and moving it moved the page under
+ * the pointer.
  */
-export function reveal(from: Element, rect: Rect, how: 'nearest' | 'third' = 'nearest') {
+export function reveal(
+  from: Element,
+  rect: Rect,
+  how: 'nearest' | 'third' = 'nearest',
+  partly = false,
+) {
   let r = { ...rect };
   let vertical = false;
   const boxes: HTMLElement[] = [];
@@ -82,6 +89,7 @@ export function reveal(from: Element, rect: Rect, how: 'nearest' | 'third' = 'ne
     let dy = 0;
     if (canY) {
       if (how === 'third' && !vertical) dy = r.top - (s.top + (s.bottom - s.top) / 3);
+      else if (partly && r.bottom > s.top + MARGIN && r.top < s.bottom - MARGIN) dy = 0;
       else if (r.bottom - r.top > s.bottom - s.top - 2 * MARGIN || r.top < s.top + MARGIN)
         dy = r.top - (s.top + MARGIN);
       else if (r.bottom > s.bottom - MARGIN) dy = r.bottom - (s.bottom - MARGIN);

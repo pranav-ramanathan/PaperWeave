@@ -71,6 +71,8 @@ export type KeyLayout = {
   slices(): number;
   /** Block `b`'s node and where it starts. */
   block(b: number): { start: number; node: PMNode };
+  /** Lay out now what the view has just been scrolled to (it is drawn on an estimate until). */
+  sync?(): void;
 };
 
 /** The first and last place a caret can be on a text row. */
@@ -110,6 +112,9 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
   // Up, Down, Page Up and Page Down keep to one distance from the column's edge while they follow
   // each other: `at` is where the last of them left the caret.
   let goal: { x: number; at: number } | null = null;
+  // The last Page Up or Down: which way, where it left the caret, where from and at what height
+  // in the window, and the text it was in (`screen`).
+  let back: { dir: 1 | -1; at: number; from: number; y: number; doc: PMNode } | null = null;
 
   /** The galley's top left corner, in the window. */
   const origin = (view: EditorView) => view.dom.getBoundingClientRect();
@@ -265,6 +270,25 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
    */
   const screen = (view: EditorView, dir: 1 | -1, shift: boolean) => {
     const { selection, doc } = view.state;
+    // Straight back the other way: the view and the caret go back to where they were, so that
+    // Page Up takes back what Page Down did, whatever the caret was moved past.
+    // (Put back at the height it was drawn at, in case a page laid out since moved it.)
+    if (back && back.dir === -dir && back.at === selection.head && back.doc === doc) {
+      const { from, y } = back;
+      back = null;
+      const pageAt = (pos: number) => {
+        const r = L.rowAt(pos);
+        return target(L.shown(r.b, r.row).slice, f).page;
+      };
+      const leaving = pageAt(selection.head);
+      goal = null;
+      go(view, from, shift, false);
+      scrollBy(scrollerOf(view.dom), view.coordsAtPos(from).top - y);
+      const now = pageAt(from);
+      if (now !== leaving) say(`Page ${now + 1} of ${Math.ceil(L.slices() / f.cols)}`);
+      return true;
+    }
+    back = null;
     const here = caretRow(view);
     const x = caretX(view, here, selection.head);
     const scroller = scrollerOf(view.dom);
@@ -277,6 +301,7 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
     // Where the caret is drawn in the window, before the view moves.
     const caret = view.coordsAtPos(selection.head);
     const was = scroller.scrollTop;
+    const from = selection.head;
     scrollBy(scroller, dir * Math.max(f.lineH, 0.9 * (shown.bottom - shown.top)));
     /** No further that way: to the edge of the text, and the end is said. */
     const toEdge = () => {
@@ -287,22 +312,28 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
       return true;
     };
     if (Math.abs(scroller.scrollTop - was) < 1) return toEdge();
+    // The lines now in view are looked for where they are drawn: a page far from the screen was
+    // drawn on an estimate, and laid out only once scrolled to (far.ts), a frame later.
+    L.sync?.();
     // The place now drawn where the caret was, as a browser finds it: under the same point, or
-    // the nearest text to it, below or above (past the room between two sheets, or a picture).
+    // the first text past it the way the page went (past the room between two sheets, a picture,
+    // the space round a heading), or else the nearest the other way.
     const at = (top: number) => {
       if (top < shown.top || top > shown.bottom) return null;
       const hit = view.posAtCoords({ left: caret.left, top });
       return hit && doc.resolve(hit.pos).parent.inlineContent ? hit.pos : null;
     };
     const y = (caret.top + caret.bottom) / 2;
+    const span = shown.bottom - shown.top;
     let pos: number | null = null;
-    for (let d = 0; pos === null && d < shown.bottom - shown.top; d += f.lineH / 2)
-      pos = at(y + d) ?? at(y - d);
+    for (let d = 0; pos === null && d < span; d += f.lineH / 2) pos = at(y + dir * d);
+    for (let d = 0; pos === null && d < span; d += f.lineH / 2) pos = at(y - dir * d);
     // Nothing past the caret's place that way (the text ends on the screen): its edge.
     if (pos === null || (dir > 0 ? pos <= selection.head : pos >= selection.head)) return toEdge();
     const to = L.rowAt(pos);
     goal = { x, at: pos };
     go(view, pos, shift, false);
+    back = { dir, at: pos, from, y: caret.top, doc };
     const page = pageOf(to);
     if (page !== pageOf(here)) say(`Page ${page + 1} of ${pages}`);
     return true;

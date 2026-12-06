@@ -33,7 +33,8 @@ export function keepStuck(host: HTMLElement, bar: HTMLElement): () => void {
     // A box stuck in the pane sticks inside its padding: each top is measured from there.
     const inset = below > 0 && pane ? Number.parseFloat(getComputedStyle(pane).paddingTop) : 0;
     if (pane) VARS.forEach((name, i) => pane.style.setProperty(name, `${stuck[i] - inset}px`));
-    const room = below + bar.offsetHeight + Number.parseFloat(getComputedStyle(bar).marginBottom);
+    // (The bar's own margin below it is not covered: the text shows there.)
+    const room = below + bar.offsetHeight;
     // The box that scrolls the pages up and down: the pane while its head is stuck in it, else
     // the window.
     const scroller = pane && below > 0 ? pane : page;

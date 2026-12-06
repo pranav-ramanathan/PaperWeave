@@ -686,11 +686,36 @@ test('Page Down and Page Up move one screen and say the page when it changes', a
           const b = el.getBoundingClientRect();
           if (getComputedStyle(el).position === 'sticky' && b.top <= top + 1) top = b.bottom;
         }
-        const sight = Math.min(innerHeight, pane.getBoundingClientRect().bottom) - top;
+        const bottom = Math.min(innerHeight, pane.getBoundingClientRect().bottom);
+        const sight = bottom - top;
+        const caretAt = () => {
+          const range = getSelection()!.getRangeAt(0).cloneRange();
+          range.collapse(false);
+          const r = range.getClientRects()[0];
+          return r ? (r.top + r.bottom) / 2 : NaN;
+        };
+        const y = caretAt();
+        // Half a line: a line at the caret's height is at it, whichever way its middle is.
+        const r2 = 10;
         const was = pane.scrollTop;
         const text = document.querySelector(galley)!;
         text.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-        return { sight, moved: Math.abs(pane.scrollTop - was) };
+        // How far the caret's new line is from the height the caret was at, and how far the
+        // first line of text in sight at that height or past it, the way the page went, is:
+        // where the caret was there may be none (the room between two sheets, a picture).
+        const dir = key === 'PageDown' ? 1 : -1;
+        const lines = [...document.querySelectorAll<HTMLElement>('.pg-galley [data-line]')]
+          .map((el) => el.getBoundingClientRect())
+          .filter((r) => r.height > 0 && r.top >= top && r.bottom <= bottom)
+          .map((r) => (r.top + r.bottom) / 2 - y)
+          .filter((d) => dir * d >= -r2);
+        const nearest = Math.min(...lines.map((d) => Math.abs(d)));
+        return {
+          sight,
+          moved: Math.abs(pane.scrollTop - was),
+          off: Math.abs(caretAt() - y),
+          nearest,
+        };
       },
       [GALLEY, key] as const,
     );
@@ -698,32 +723,48 @@ test('Page Down and Page Up move one screen and say the page when it changes', a
   const press = async (key: 'PageDown' | 'PageUp') => {
     const before = await onScreen(page);
     await page.locator(SAID).evaluate((el) => void (el.textContent = ''));
-    const { sight, moved } = await pressed(key);
+    const { sight, moved, off, nearest } = await pressed(key);
     await caretInSight(page, `after ${key}`);
     const after = await onScreen(page);
     const said = (await page.locator(SAID).textContent()) ?? '';
     const caretMoved = Math.abs(after.caret!.top - before.caret!.top);
-    console.log(`pages-onscreen ${key}: ${JSON.stringify({ sight, moved, caretMoved, said })}`);
+    console.log(
+      `pages-onscreen ${key}: ${JSON.stringify({ sight, moved, off, nearest, caretMoved, said })}`,
+    );
     // About one screen, never more: what was at the screen's foot is still in sight.
     expect(moved, `${key} moves no more than a screen`).toBeLessThanOrEqual(sight);
-    return { caretMoved, sight, moved, said };
+    return { caretMoved, sight, moved, off, nearest, said };
   };
-  // From the title on, a screen at a time: the caret stays about where it was on the screen
-  // (the room between two sheets is not text: it goes to the line after it), and the new page is
-  // said when it comes.
+  // From the title on, a screen at a time: the caret goes to the first line drawn at the height it
+  // was at or past it (where it was may be the room between two sheets, or a picture: then the
+  // text after it), and the new page is said when it comes.
+  /**
+   * The caret went to the first line drawn at the height it was at or past it, the way the page
+   * went (to half a line): no line of text was passed over between.
+   */
+  const kept = (p: { off: number; nearest: number }) =>
+    expect(p.off, 'the caret is on the first line at or past where it was').toBeLessThanOrEqual(
+      p.nearest + 10,
+    );
+  let last = await onScreen(page);
   let down = await press('PageDown');
   expect(down.moved).toBeGreaterThan(down.sight * 0.8);
-  expect(down.caretMoved).toBeLessThan(down.sight / 4);
+  kept(down);
   for (let presses = 1; down.said !== `Page 2 of ${pages}`; presses++) {
     expect(presses, 'Page Down reaches page 2, and says so').toBeLessThan(4);
+    last = await onScreen(page);
     down = await press('PageDown');
     expect(down.moved).toBeGreaterThan(down.sight * 0.8);
-    expect(down.caretMoved).toBeLessThan(down.sight / 4);
+    kept(down);
   }
-  // And back up: page 1 is said when it comes.
+  // And back up: Page Up takes back what Page Down did, the caret where it was on the screen, and
+  // page 1 is said when it comes.
   let up = await press('PageUp');
+  const back = await onScreen(page);
+  expect(Math.abs(back.caret!.top - last.caret!.top), 'Page Up comes back').toBeLessThan(3);
   for (let presses = 1; up.said !== `Page 1 of ${pages}`; presses++) {
     expect(presses, 'Page Up reaches page 1, and says so').toBeLessThan(4);
     up = await press('PageUp');
+    kept(up);
   }
 });

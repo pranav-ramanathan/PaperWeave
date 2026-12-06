@@ -1169,16 +1169,21 @@ function revealCaret(view: EditorView, how: 'nearest' | 'third' = 'nearest') {
   if (view.isDestroyed) return;
   const { selection } = view.state;
   let rect: { top: number; bottom: number; left: number; right: number } | null = null;
+  let box = false;
   if (selection instanceof NodeSelection) {
     const dom = view.nodeDOM(selection.from);
-    if (dom instanceof HTMLElement) rect = dom.getBoundingClientRect();
+    if (dom instanceof HTMLElement) {
+      rect = dom.getBoundingClientRect();
+      box = true;
+    }
   }
   try {
     rect ??= view.coordsAtPos(selection.head);
   } catch {
     return;
   }
-  reveal(view.dom, rect, how);
+  // A box in sight in part stays put: a press on it, or an arrow to it, never moves the page.
+  reveal(view.dom, rect, how, box && how === 'nearest');
 }
 
 /**
@@ -1344,6 +1349,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const near0 = nearOf(root, f);
   const first = nearOf(root, f, 0);
   let near = () => near0;
+  /** Bring what is in view up to date now (far.ts `now`), once the view has a watcher. */
+  let farNow = () => {};
   // A press in the text, whose caret the editor may not have heard of at the next key.
   let pressed = false;
   // When a key was last pressed in the text: settling holds the caret's block back after one.
@@ -1441,6 +1448,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         };
       },
       rough: () => now().rough >= 0,
+      sync: () => farNow(),
     },
     unlike(node) {
       for (const unlike of parts.unlike) {
@@ -1589,6 +1597,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       let fontsDue: 'all' | 'maths' | null = null;
       let fontsFrame = 0;
       near = far.near;
+      farNow = far.now;
       far.later();
       // A press that is not on a line's own text (a margin, after a short line, below a column's
       // last line): the browser would look for the nearest text in the galley as it is laid out,
