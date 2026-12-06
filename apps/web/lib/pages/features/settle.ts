@@ -10,12 +10,20 @@
 // every block of the layout: placed from the build, overlapping none, drawn as the build drew it
 // (each feature says where what it draws is not: `unlike`). It is looked at again, once a frame at
 // most, whenever the layout changes, the builds are heard, the look changes or the text does.
+//
+// And that no line of text is hidden (G1-F26, covered.ts): what is drawn in the window is read
+// from the screen after every change to it (anyone's transaction, a build heard, a scroll), in
+// every state of the build, once the keys have stopped. A block with a hidden row is laid out
+// afresh once; a row still hidden a second and a half later is named by the status, in red
+// (`data-state="covered"`), until it is seen again. The root says how many were found when it
+// last looked (`data-cover`; absent while it has not, or is not sure yet).
 import type { Bridge } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { builds, onPdf, pdfNow } from '../../pdfstate';
 import type { Here } from '../carry';
+import { type BlockSeen, type Hidden, hiddenRows, measure } from '../covered';
 import type { FeatureEnv, PagesFeature } from '../feature';
 import {
   lookNow,
@@ -57,6 +65,8 @@ export const settle: PagesFeature = {
     let frame = 0;
     /** Look at the page again, in the next frame (once, whatever asked). */
     let later = () => {};
+    /** What is drawn may have changed: look for hidden lines again (`seeAll`). */
+    let touched = () => {};
     return {
       // Once the editor has the file's text: the text it read first is not a change.
       start(view) {
@@ -116,8 +126,79 @@ export const settle: PagesFeature = {
           const last = builds()?.lastGood;
           const newest = last?.status === 'succeeded' && last.hasPdf ? last.id : '';
           if (root.dataset.newest !== newest) root.dataset.newest = newest;
-          status?.show(facts(env, settledOf()));
+          seeAll();
+          status?.show({ ...facts(env, settledOf()), hidden });
         };
+        // ---- No line hidden (covered.ts) ----
+        /** The lines found hidden when the page was last looked at. */
+        let hidden: Hidden[] = [];
+        /** What is drawn has changed since it was looked at. */
+        let unlooked = true;
+        let quiet = 0;
+        /** Blocks laid out afresh already for a hidden row: once each. */
+        const tried = new WeakSet<PMNode>();
+        /** When rows were first found hidden and not yet said (0: none are). */
+        let suspect = 0;
+        const seeAll = () => {
+          if (!unlooked) return;
+          // Not between keys: the screen is read once the person has stopped (a key's own task
+          // and frame read nothing of it), and not while an input method composes.
+          const wait = STILL - (performance.now() - env.lastKey());
+          if (wait > 0 || view.composing) {
+            clearTimeout(quiet);
+            quiet = window.setTimeout(later, Math.max(wait, 50));
+            return;
+          }
+          const found = root.hasAttribute('data-reading') ? [] : hiddenNow(env, view);
+          const fresh = found.filter((h) => !tried.has(h.node));
+          if (fresh.length) {
+            // Laid out afresh, once: its lines are broken again, and it is looked at again.
+            for (const { node } of fresh) {
+              tried.add(node);
+              env.forget(node);
+              node.forEach((child) => env.forget(child));
+            }
+            env.relayout('rebreak');
+            return;
+          }
+          // Said only of a row that stays hidden: while the page is still being made (a face
+          // not loaded yet, a macro's printed width on its way) a line can wrap for a moment, and
+          // what puts that right is not always a transaction. Looked at again until it is told.
+          if (!found.length) suspect = 0;
+          else {
+            suspect ||= performance.now();
+            const left = HELD - (performance.now() - suspect);
+            if (left > 0) {
+              clearTimeout(quiet);
+              quiet = window.setTimeout(later, left);
+              return;
+            }
+          }
+          unlooked = false;
+          hidden = found.map(({ page, text, pos }) => ({ page, text, pos }));
+          root.dataset.cover = String(hidden.length);
+          // And while one is said to be hidden, looked at again: it is unsaid once it is seen.
+          if (hidden.length) {
+            clearTimeout(quiet);
+            quiet = window.setTimeout(() => (touched(), later()), HELD);
+          }
+        };
+        touched = () => {
+          unlooked = true;
+          if (root.dataset.cover !== undefined) delete root.dataset.cover;
+        };
+        // A scroll brings other blocks into the window: looked at once it has stopped. (Heard
+        // on the document, in capture: whichever box scrolls the pages.)
+        const scrolled = () => {
+          touched();
+          clearTimeout(quiet);
+          quiet = window.setTimeout(later, 150);
+        };
+        document.addEventListener('scroll', scrolled, { passive: true, capture: true });
+        offs.push(
+          () => document.removeEventListener('scroll', scrolled, { capture: true }),
+          () => clearTimeout(quiet),
+        );
         later = () => {
           if (frame) return;
           frame = requestAnimationFrame(() => {
@@ -135,14 +216,15 @@ export const settle: PagesFeature = {
           subtree: true,
         });
         offs.push(
-          onPdf(() => later()),
-          onLook(() => later()),
+          onPdf(() => (touched(), later())),
+          onLook(() => (touched(), later())),
           () => reading.disconnect(),
         );
         look();
       },
-      // Every transaction: the layout may have changed.
+      // Every transaction: the layout may have changed, and what is drawn.
       applied() {
+        touched();
         later();
       },
       destroy() {
@@ -154,6 +236,51 @@ export const settle: PagesFeature = {
     };
   },
 };
+
+// ------------------------------------------------------------------ No line hidden
+
+/** How long after a key the screen is read for hidden lines, in milliseconds. */
+const STILL = 600;
+/** How long a row has to stay hidden before the status says so, in milliseconds. */
+const HELD = 1500;
+
+/**
+ * The rows of text in the window that the reader cannot see (covered.ts), each with its block's
+ * node, the page it is on and where its block starts. The layout says which blocks are near the
+ * window (numbers only); those are read from the screen.
+ */
+function hiddenNow(env: FeatureEnv, view: EditorView): (Hidden & { node: PMNode })[] {
+  const L = env.layout;
+  const f = env.frame;
+  const box = env.root.getBoundingClientRect();
+  // The root may be drawn smaller than it is laid out (a narrow window): its own measure.
+  const scale = env.root.offsetHeight > 0 ? box.height / env.root.offsetHeight : 1;
+  const galley = view.dom as HTMLElement;
+  const seen: BlockSeen<number>[] = [];
+  const n = L.count();
+  for (let b = 0; b < n; b++) {
+    const rows = L.rows(b);
+    const first = L.shown(b, 0);
+    const last = rows > 1 ? L.shown(b, rows - 1) : first;
+    const top = box.top + Math.min(first.y, last.y) * scale;
+    const bottom = box.top + (Math.max(first.y, last.y) + last.h) * scale;
+    // A window's height to spare each way: a block may be drawn off where the layout has it.
+    if (bottom < -innerHeight || top > 2 * innerHeight) continue;
+    const el = view.nodeDOM(L.block(b).start);
+    if (!(el instanceof HTMLElement) || !galley.contains(el)) continue;
+    const block = measure(b, el, galley);
+    if (block) seen.push(block);
+  }
+  return hiddenRows(seen).map((h) => {
+    const { start, node } = L.block(h.id);
+    return {
+      node,
+      pos: start,
+      page: Math.floor(L.shown(h.id, 0).slice / f.cols) + 1,
+      text: h.text,
+    };
+  });
+}
 
 // ------------------------------------------------------------------ The facts
 
@@ -418,6 +545,8 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
       if (line.textContent !== words) line.textContent = words;
       line.dataset.state = state;
       line.dataset.pdf = f.pdf;
+      // A hidden line is said at once, not when the reader next pauses: it is an alert.
+      line.setAttribute('aria-live', state === 'covered' ? 'assertive' : 'polite');
       parts = state === 'approximate' ? f.unlike : [];
       which.hidden = parts.length === 0;
       if (!parts.length) {

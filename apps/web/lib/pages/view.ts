@@ -530,13 +530,22 @@ function partOf(
   if (!lines) {
     // In the caret's block, the lines above the caret stay as they are (DESIGN 4.2).
     const frozen = caret && typing.was.key === key ? frozenOf(typing, para) : undefined;
+    // A line too wide as drawn is kept only where the width is not the face's: an atom drawn
+    // otherwise than the PDF prints it (its key, its LaTeX), or one open in a field. Never
+    // because the block changed since the build (G1-F26): a co-author's change makes the block
+    // anew, not `built`, and its first line was then kept as TeX's breaker left it, wider than
+    // the column even with its spaces shrunk by all they may be. It was drawn with no room
+    // between its words, the browser wrapped it onto a row the layout had not counted, and the
+    // paragraph's last row was cut off by its box, in the place of the picture after it.
+    let other: boolean | undefined;
+    const unlike = () => (other ??= unlikeOf(ctx, node));
     const broken = breakText(para, set, ctx.measure, {
       policy: ctx.policy,
       frozen,
-      overfull: () => !judged() || (open() && !ctx.loose.has(node)),
+      overfull: () => unlike() || (open() && !ctx.loose.has(node)),
     });
-    // Asked only where it fell back, or had: `overfull` above has asked `judged` already then.
-    if ((broken.loose || ctx.loose.has(node)) && judged() && !open()) {
+    // Asked only where it fell back, or had: `overfull` above has asked `unlike` already then.
+    if ((broken.loose || ctx.loose.has(node)) && !unlike() && !open()) {
       if (broken.loose) ctx.loose.add(node);
       else ctx.loose.delete(node);
     }
@@ -888,8 +897,15 @@ function drawn(
 
 /**
  * How a box is settled: as `settledOf` says, and where its feature says the build put it (`at`,
- * G1-F8) while it is as the build saw it, so that it takes the PDF's room there. The same object
- * while nothing it is made from changed (the paginator's blocks stay the same objects, `unitOf`).
+ * G1-F8), so that it takes the PDF's room there. The same object while nothing it is made from
+ * changed (the paginator's blocks stay the same objects, `unitOf`).
+ *
+ * A box edited since the build that still shows the build's picture of it (its feature gives its
+ * place: the old picture, marked as being redrawn, or as not compiled) keeps that place and is
+ * not `changed` (G1-F26): until a build says otherwise it is where it was, and so is everything
+ * after it. Before, the edit took its place from it: a float was laid out where it is written,
+ * every block after it moved, and the page opened again (where the layout takes every box for
+ * built) drew them all back, so one failed build had two layouts.
  */
 function boxSettled(
   ctx: Ctx,
@@ -897,12 +913,13 @@ function boxSettled(
   said: Settled,
   at: { page: number; x: number; y: number } | undefined,
 ): Settled {
-  if (!at || said.changed) return said;
+  if (!at) return said;
   const had = ctx.boxAt.get(node);
   if (had && had.said === said && had.page === at.page && had.x === at.x && had.y === at.y)
     return had.out;
   const out: Settled = {
     ...said,
+    changed: false,
     at: [{ slice: sliceOf({ ...at, width: 0 }, ctx.f), top: q(pxOf(at.y) - ctx.f.y) }],
   };
   ctx.boxAt.set(node, { said, ...at, out });
@@ -929,8 +946,11 @@ function decorateFar(laid: Laid, p: Placement['blocks'][number], f: Frame): Deco
  */
 const placeOf = (p: Placement['blocks'][number], f: Frame) =>
   p.apart
-    ? // A float: out of the flow, where the build set it (slices.ts `Placed.apart`).
-      `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${f.colW}px;height:${p.height}px;padding-top:0`
+    ? // A float: out of the flow, where the build set it (slices.ts `Placed.apart`). Above the
+      // boxes of the blocks in the flow (G1-F26): the first block set below a float at the head
+      // of a page has the float's room as its padding, and its box was over the float, so a
+      // click on the table, or on its "This did not compile", went to the equation below it.
+      `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${f.colW}px;height:${p.height}px;padding-top:0;z-index:1`
     : p.pad < 0
       ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
       : `height:${p.height}px;padding-top:${p.pad}px`;
