@@ -147,13 +147,19 @@ export type SettleHost<T> = {
   lastKey(): number;
   /** The pins in force now, by block. */
   pins: { get(node: T): Pin | undefined };
-  /** Pin these blocks and unpin those (`undefined`) in one frame, keeping the eye still. */
+  /**
+   * Pin these blocks and unpin those (`undefined`) in one frame, keeping the eye still. With no
+   * change of pins it is called only when `built` said the layout reads something new: the page
+   * is laid out again all the same.
+   */
   apply(changes: Map<T, Pin | undefined>, build: string): void;
   /**
    * The text blocks the build saw as they are now, proven or not: told before `apply`, at every
-   * settle on a map.
+   * settle on a map. True when that changes what the layout reads (a block is now known to be as
+   * the build saw it, so it is set where the build set it): the page is then laid out again, even
+   * if the map pins nothing new.
    */
-  built?(blocks: Set<T>): void;
+  built?(blocks: Set<T>): boolean | void;
   /** The page is settled on this build now (whether or not anything changed). */
   settledOn?(build: string): void;
 };
@@ -218,13 +224,14 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     waiting = null;
     const changes = new Map<T, Pin | undefined>();
     let held = false;
+    let told = false;
     if (m) {
       const blocks = host.here();
       const carried = carry<T>(m.blocks, blocks, host.path());
       const caret = host.caret();
       const holding =
         caret !== null && (host.busy() || deps.now() - host.lastKey() < HOLD_MS) ? caret : null;
-      host.built?.(asBuilt(m.blocks, blocks, host.path()));
+      told = host.built?.(asBuilt(m.blocks, blocks, host.path())) === true;
       const want = new Map<T, { ends: End[]; lines: BuiltLine[] }>();
       for (const c of carried)
         want.set(c.node, {
@@ -246,7 +253,12 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
         } else if (had) changes.set(node, undefined);
       }
     }
-    if (changes.size) host.apply(changes, build);
+    // What the build saw is read by the layout as the pins are (a picture is set where the build
+    // put it once it is known to be as the build saw it): the page is laid out again for it too.
+    // Laid out only for new pins, a map that pinned nothing new left the page as the layout before
+    // it had it: its pictures where the build put them if their rectangles came after the map,
+    // and where the galley's flow put them if they came before (a line on another page, then).
+    if (changes.size || told) host.apply(changes, build);
     settled = build;
     map = m;
     host.settledOn?.(build);
