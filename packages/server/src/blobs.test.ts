@@ -1,8 +1,14 @@
 import { createServer as http } from 'node:http';
 import { createServer as tcp, type Server } from 'node:net';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import type { AddressInfo } from 'node:net';
 import { afterEach, expect, test, vi } from 'vitest';
 import { blobStore, sha256 } from './blobs.ts';
+
+/** Collect, now, the memory nothing refers to (the engine's own `gc`). */
+setFlagsFromString('--expose-gc');
+const collect = runInNewContext('gc') as () => void;
 
 const servers: Server[] = [];
 afterEach(() => {
@@ -88,6 +94,46 @@ test('a store that accepts and never answers is given up on after 10 seconds', a
   });
   await vi.advanceTimersByTimeAsync(10_001);
   await asked;
+});
+
+// The limit was an abort signal handed to the signing library, which makes a request object of
+// its own for it and lets go of that object once the request is sent. The platform's fetch
+// follows a signal through such an object only while the object lives: once the collector had
+// taken it (soon, on a busy server), the abort went nowhere and the caller waited for fetch's
+// own limit, five minutes. An export of a paper then hung for 300 s after the store had stopped
+// answering for a moment, and so did whatever else was waiting for the store.
+test('a store that takes a file and never answers is given up on after 10 seconds', async () => {
+  // It answers for the bucket, takes the file's bytes, and says nothing more.
+  const port = await listen(
+    http((req, res) => {
+      req.resume();
+      if (req.url === '/b') res.end();
+    }) as unknown as Server,
+  );
+  const s = store(port);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  // Several, one after another: whether the abort was lost depended on when memory was collected.
+  for (let n = 0; n < 6; n++) {
+    let answer = 'not given up on';
+    const asked = s.put(new Uint8Array(4000).fill(n)).then(
+      () => (answer = 'stored'),
+      (err) => (answer = err.code),
+    );
+    // The bucket is answered for and the file is on its way (real time); then the clock passes
+    // 10 s, and the request is given a real second to end.
+    const turns = async (ms: number) => {
+      for (const t = Date.now(); Date.now() - t < ms;) await new Promise((r) => setImmediate(r));
+    };
+    await turns(50);
+    // What a busy server does within ten seconds: memory nothing refers to is collected.
+    collect();
+    await turns(10);
+    await vi.advanceTimersByTimeAsync(10_100);
+    for (const t = Date.now(); answer === 'not given up on' && Date.now() - t < 1000;)
+      await turns(10);
+    expect(answer).toBe('unavailable');
+    await asked;
+  }
 });
 
 test('a body of unknown length that keeps coming is not cut off after 10 seconds', async () => {

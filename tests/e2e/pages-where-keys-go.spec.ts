@@ -16,7 +16,7 @@ import { lineMapNext } from '../../apps/workers/src/linemap';
 import { readZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { atRest, person, pointAfter, run, typingSaved } from './helpers';
+import { atRest, keysArrive, person, pointAfter, run, savedBytes, typingSaved } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -37,12 +37,12 @@ async function exported(page: Page): Promise<string> {
 }
 
 /**
- * The saved file is `text`: asked of the paper's export until it is (what is typed is saved a
- * moment after the last key). Not of the editor's status, which rightly says "1 edit not saved"
- * while a draft is held.
+ * The saved file is `text`: the page's editor holds it, then the database, then the paper's
+ * export (`savedBytes`: a failure says which of them is behind). Not asked of the editor's
+ * status, which rightly says "1 edit not saved" while a draft is held.
  */
 const savedIs = (page: Page, text: string, message: string) =>
-  expect.poll(() => exported(page), { message, timeout: 20_000 }).toBe(text);
+  savedBytes(page, text, () => exported(page), message);
 
 type B = { id: string; status: string; stale: boolean };
 const builds = async (page: Page) =>
@@ -267,14 +267,18 @@ for (const leaving of ['a click', 'Escape, then a click', 'a click, and then dro
     expect(inside, 'the callout is inside the column').toBe(true);
 
     // Typed at a person's pace: every key lands at the click.
-    await page.keyboard.type('Overall, we plainly see', { delay: 90 });
+    await keysArrive(page, 'Overall, we plainly see'.length, () =>
+      page.keyboard.type('Overall, we plainly see', { delay: 90 }),
+    );
     await expect(page.locator(GALLEY)).toContainText('Overall, we plainly seeWe surveyed');
     // The formula is drawn as it is saved, and the draft is beside it, not in the text.
     await expect(page.locator(`${INLINE} .katex`)).toHaveCount(1);
     await expect(field(page)).toHaveCount(0);
 
     // A Backspace too goes where the caret is.
-    for (let i = 0; i < ' plainly see'.length; i++) await page.keyboard.press('Backspace');
+    await keysArrive(page, ' plainly see'.length, async () => {
+      for (let i = 0; i < ' plainly see'.length; i++) await page.keyboard.press('Backspace');
+    });
     // The page has them all (with what it said, and where the keyboard and the caret are, should
     // it not).
     await expect
