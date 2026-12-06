@@ -25,7 +25,13 @@ import { atRest, person, run, signIn } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
-test.use({ viewport: { width: 1280, height: 900 } });
+test.use({
+  viewport: { width: 1280, height: 900 },
+  // Glyphs hinted, as CI's browser draws them: a hinted face (KaTeX's) is set at a whole pixel
+  // size with each advance rounded, and `\sys` in KaTeX's sans was 34 px where it is 33.2 px.
+  // Drawn so here too, the page is checked as it is drawn there.
+  launchOptions: { args: ['--font-render-hinting=full'] },
+});
 
 const VIEW = '[data-testid="pages-view"]';
 const ROOT = `${VIEW} .pg-root`;

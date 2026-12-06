@@ -168,7 +168,10 @@ const CSS = `
 .pw-c-probe em,.pw-c-probe i{font-style:italic}
 .pw-c-probe strong{font-weight:700}
 .pw-c-probe code{font-family:var(--pw-font-mono),monospace}
-.pw-c{position:relative;white-space:nowrap;word-spacing:0!important;letter-spacing:0;text-indent:0}
+/* Unhinted, at the size asked (G1-F27): a hinted face (KaTeX's sans) is otherwise set at a whole
+   pixel size with each advance rounded where the browser hints glyphs, as CI's does. Ward in
+   sans was 34 px for its 33.2, and squeezed to scaleX(0.952) to the PDF's width. */
+.pw-c{position:relative;white-space:nowrap;word-spacing:0!important;letter-spacing:0;text-indent:0;text-rendering:geometricPrecision}
 .pw-c-key,.pw-c-unknown{color:${MUTED}}
 .pg-galley .pw-c.pw-c-mono{font-family:var(--pw-font-mono),monospace;font-style:normal}
 .pw-c.pw-c-sup{font-size:.7em;position:relative;top:-.45em}

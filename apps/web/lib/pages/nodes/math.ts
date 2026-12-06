@@ -158,7 +158,9 @@ const CSS = `
 /* At the size of the text around it, as TeX sets maths (G1-F27): KaTeX's own 1.21em is for a web
    page's body face beside Computer Modern; the page's text is TeX's face at TeX's size. In the
    abstract (set small) it is the abstract's size. */
-.pw-m .katex{font-size:1em}
+/* And unhinted: KaTeX's faces are hinted, and where the browser hints glyphs they are set at a
+   whole pixel size with each advance rounded, not at TeX's size. */
+.pw-m .katex{font-size:1em;text-rendering:geometricPrecision}
 .pw-m-i{display:inline-block;height:var(--pg-line);line-height:var(--pg-line);vertical-align:top;white-space:nowrap;text-indent:0}
 .pg-abs .pw-m-i{height:var(--pg-abstract-line,var(--pg-line));line-height:var(--pg-abstract-line,var(--pg-line))}
 /* Reading layout: the text's own lines, of the window's width; a formula sits on their baseline. */
