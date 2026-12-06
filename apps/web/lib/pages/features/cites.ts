@@ -133,10 +133,15 @@ export const cites: PagesFeature = {
     const offs = [onBibliography(changed), onNumbers(changed), onFootnotes(env.bridge, changed)];
     // A command drawn in sans is drawn in KaTeX's copy of Computer Modern's (G1-F27), which the
     // galley's text does not use: once it arrives, what was measured in its stand-in is measured
-    // again (a box the PDF's width keeps its width; its letters are fitted to it anew).
+    // again (a box the PDF's width keeps its width; its letters are fitted to it anew; one with
+    // no width from the PDF is as wide as it is drawn, and its block is broken again).
     const arrived = (event: Event) => {
       const faces = (event as FontFaceSetLoadEvent).fontfaces ?? [];
-      if (faces.some((f) => /katex_sansserif/i.test(f.family))) atoms.facesArrived();
+      if (!faces.some((f) => /katex_sansserif/i.test(f.family))) return;
+      atoms.facesArrived();
+      // A command the PDF gave no width is as wide as it is drawn: its block is broken again
+      // (once the editor is there: before, the first layout measures it).
+      if (feed) changed();
     };
     document.fonts?.addEventListener('loadingdone', arrived);
     offs.push(() => document.fonts?.removeEventListener('loadingdone', arrived));
