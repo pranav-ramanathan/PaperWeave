@@ -15,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        side: [main, quiet, shm, both]
-        rep: [1, 2, 3, 4, 5, 6, 7]
+        side: [quiet, both]
+        rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     steps:
       - uses: actions/checkout@v4
       - if: matrix.side == 'f23'
@@ -40,7 +40,8 @@ jobs:
         env:
           PAGES: 1
           PW_SOURCEMAPS: 1
-          M_REPS: 3
+          M_REPS: 8
+          M_SUDO: 1
           M_QUIET: ${{ (matrix.side == 'quiet' || matrix.side == 'both') && '1' || '0' }}
           PW_SHM: ${{ (matrix.side == 'shm' || matrix.side == 'both') && '1' || '0' }}
       - if: always()

@@ -547,7 +547,8 @@ for (let rep = 1; rep <= (Number(process.env.M_REPS) || 1); rep++)
       await page.evaluate(() => ((window as unknown as { __k: unknown[] }).__k.length = 0));
       if (rate > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate });
       const schedFile = `${OUT}/${rep}-${policy}.sched.json`;
-      const sampler = spawn(process.execPath, [process.env.M_SCHED ?? 'tests/e2e/measure-sched.mjs', schedFile], { stdio: 'inherit' });
+      const sudo = process.env.M_SUDO === '1';
+      const sampler = spawn(sudo ? 'sudo' : process.execPath, [...(sudo ? ['-n', process.execPath] : []), process.env.M_SCHED ?? 'tests/e2e/measure-sched.mjs', schedFile], { stdio: 'inherit' });
       await browser.startTracing(page, {
         categories: ['toplevel', 'mojom', 'ipc', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'disabled-by-default-v8.gc'],
       });
@@ -566,11 +567,13 @@ for (let rep = 1; rep <= (Number(process.env.M_REPS) || 1); rep++)
       if (rate > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
       const k = await page.evaluate(() => (window as unknown as { __k: number[][] }).__k);
       const a = analyse(buf, k);
-      sampler.kill('SIGTERM');
+      wf(`${schedFile}.stop`, '');
+      if (!sudo) sampler.kill('SIGTERM');
       await new Promise((done) => sampler.on('exit', done));
       const sched = JSON.parse(rf(schedFile, 'utf8')) as {
         samples: [number, ...unknown[]][];
         hogs: [number, Record<string, [string, number]>][];
+        stacks: [number, number, string][];
       };
       for (const st of a.stalls) {
         // The samples around the task: the last before it and the first after it.
@@ -606,6 +609,11 @@ for (let rep = 1; rep <= (Number(process.env.M_REPS) || 1); rep++)
             waitingForCpuMs: c0 && c1 ? Math.round((c1[2] - c0[2]) / 1e5) / 10 : null,
             // The machine, in ticks of 10 ms summed over its CPUs: busy, idle, steal.
             machine: { busy: m1[0] + m1[1] + m1[2] + m1[5] + m1[6] - (m0[0] + m0[1] + m0[2] + m0[5] + m0[6]), idle: m1[3] - m0[3], iowait: m1[4] - m0[4], steal: m1[7] - m0[7] },
+            // The kernel's stack of the page's main thread, each time it changed, from just before the task.
+            kernel: [
+              ...sched.stacks.filter((x) => x[1] === st.pid && x[0] < st.ts).slice(-1),
+              ...sched.stacks.filter((x) => x[1] === st.pid && x[0] >= st.ts && x[0] <= st.end),
+            ].slice(0, 6).map((x) => `@${Math.round((x[0] - st.ts) / 100) / 10}ms ${x[2]}`),
             majorFaults: c0 && c1 ? c1[4] - c0[4] : null,
             minorFaults: c0 && c1 ? c1[3] - c0[3] : null,
             dirtyKb: (h0 as unknown as unknown[])[2],
