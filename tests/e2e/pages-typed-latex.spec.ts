@@ -33,7 +33,7 @@ const FORMULAS = `${GALLEY} .pw-m-i`;
 const BIRDS = (
   'Kestrel Heron Plover Wren Osprey Swift Tern Gannet Petrel Dunlin Curlew Godwit Avocet ' +
   'Lapwing Redshank Whimbrel Bittern Garganey Smew Scoter Fulmar Shearwater Skua Guillemot ' +
-  'Razorbill Puffin Chough'
+  'Razorbill Puffin Chough Dipper Wheatear Stonechat'
 ).split(' ');
 const about = (bird: string) => `${bird} is noted at the site on every visit.`;
 
@@ -200,6 +200,9 @@ const HABITS: Row[] = [
   { typed: ' by \\EnKF{} runs', formulas: 0 },
   { typed: ' in \\mathcal{F} done', saved: ' in $\\mathcal{F}$ done', formulas: 1 },
   { typed: ' in \\mathcal F} done', saved: ' in $\\mathcal{F}$ done', formulas: 1 },
+  { typed: ' is \\frac{a_{1}}{b} of it', saved: ' is $\\frac{a_{1}}{b}$ of it', formulas: 1 },
+  { typed: ' is \\frac a}{b} of it', saved: ' is $\\frac{a}{b}$ of it', formulas: 1 },
+  { typed: ' has\\footnote{a note} ok', formulas: 0 },
 ];
 
 /** `\cite{key}` and `\ref{label}` typed with their closing brace: the command as typed. */

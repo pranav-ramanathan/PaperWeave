@@ -103,6 +103,11 @@ type Pending = {
   seen: string;
   /** A command was typed in it, and the page said that it stays as typed. */
   told: boolean;
+  /**
+   * The braces the page put after the caret for a command's arguments (`\\mathcal` and a space:
+   * `{}`), which are still there: one typed where it stands goes over it.
+   */
+  auto: string;
 };
 
 /** The text of the block before the caret, atoms as `ATOM`; null where there is no caret to read. */
@@ -184,10 +189,9 @@ export const habits: PagesFeature = {
     };
 
     /**
-     * The field a command with arguments just opened into: the caret goes between its first
-     * braces, a brace typed where the same brace stands goes over it, and the `}` over the last
-     * one leaves the field, as it ends the command in LaTeX (G1-F24: `\mathcal` and a space left
-     * the caret after `{}`, and "F}" typed next made `\mathcal{}F}`, which is not valid).
+     * The field a command with arguments chosen from the list just opened into: the caret goes
+     * between its first braces, and a brace typed where the same brace stands goes over it
+     * (G1-F24: the caret was after `{}`, and "F}" typed next made `\mathcal{}F}`, not valid).
      */
     const fill = () => {
       const field = document.activeElement;
@@ -201,10 +205,6 @@ export const habits: PagesFeature = {
         if (a !== b || (e.key !== '{' && e.key !== '}') || value[a] !== e.key) return;
         e.preventDefault();
         field.setSelectionRange(a + 1, a + 1);
-        if (e.key === '}' && a + 1 === value.length)
-          field.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
-          );
       };
       field.addEventListener('keydown', over);
       field.addEventListener('blur', () => field.removeEventListener('keydown', over), {
@@ -310,9 +310,29 @@ export const habits: PagesFeature = {
     };
 
     /** LaTeX starts being typed at the end of `prefix` (the block's text before it). */
-    const begin = (prefix: string, opener: string, item: Command | null) => {
-      pending = { prefix, opener, item, seen: opener, told: false };
+    const begin = (prefix: string, opener: string, item: Command | null, auto = '') => {
+      pending = { prefix, opener, item, seen: opener, told: false, auto };
       keysAway = false;
+    };
+
+    /** How much of the braces the page put after the caret still stands there. */
+    const ahead = (state: EditorState, auto: string) => {
+      const { $head } = state.selection;
+      const at = $head.parentOffset;
+      const end = Math.min(at + auto.length, $head.parent.content.size);
+      return auto && $head.parent.textBetween(at, end, undefined, ATOM) === auto ? auto.length : 0;
+    };
+
+    /** The caret goes over the brace the page put after it: the one just typed. */
+    const over = (view: EditorView, was: Pending) => {
+      was.auto = was.auto.slice(1);
+      making = true;
+      view.dispatch(
+        view.state.tr.setSelection(
+          TextSelection.create(view.state.doc, view.state.selection.head + 1),
+        ),
+      );
+      making = false;
     };
 
     /** The pending LaTeX was left open: say so if a command in it was kept as typed. */
@@ -335,7 +355,8 @@ export const habits: PagesFeature = {
       const item = was?.item;
       pending = null;
       if (!was || !item) return;
-      const to = view.state.selection.head;
+      // With the braces the page put after the caret for arguments not typed.
+      const to = view.state.selection.head + ahead(view.state, was.auto);
       const words = asTyped(view.state.doc.textBetween(at, to, undefined, ATOM));
       const formula = item.choice.kind === 'formula';
       making = true;
@@ -350,20 +371,22 @@ export const habits: PagesFeature = {
         say(formula ? `Formula made from $${words}$` : `Command \\${item.name} inserted`);
         return;
       }
-      const cite = item.choice.tool === 'citation';
-      const keys = words
-        .slice(words.indexOf('{') + 1, -1)
-        .split(',')
-        .map((k) => k.trim())
-        .filter(Boolean);
-      const known = cite ? bibliography() : numbers();
-      const have: Record<string, unknown> = cite ? bibliography().entries : numbers().labels;
-      const missing = known.known ? keys.filter((k) => !(k in have)) : [];
+      if (item.choice.tool !== 'citation') {
+        say(`${item.choice.tool === 'footnote' ? 'Footnote' : 'Reference'} ${words} inserted`);
+        return;
+      }
+      // A key the bibliography has not is still the citation typed (drawn "[?]"), and said.
+      const bib = bibliography();
+      const missing = bib.known
+        ? words
+            .slice(words.indexOf('{') + 1, -1)
+            .split(',')
+            .map((k) => k.trim())
+            .filter((k) => k && !(k in bib.entries))
+        : [];
       say(
-        `${cite ? 'Citation' : 'Reference'} ${words} inserted` +
-          (missing.length
-            ? `. ${missing.join(', ')}: not in the ${cite ? 'bibliography' : "paper's labels"} yet`
-            : ''),
+        `Citation ${words} inserted` +
+          (missing.length ? `. ${missing.join(', ')}: not in the bibliography yet` : ''),
       );
     };
 
@@ -429,16 +452,26 @@ export const habits: PagesFeature = {
         if (text === '~') return tilde(view, from);
         if (text !== '}') return false;
         const then = groupsTyped(p.rest.slice(was.opener.length - 1) + '}');
-        if (then.open || then.closed < need) return false;
-        const state = view.state;
-        making = true;
-        view.dispatch(state.tr.insertText('}', from, to));
-        making = false;
-        if (view.state.doc !== state.doc) finish(view, p.at);
+        const last = !then.open && then.closed >= need;
+        // Over the `}` the page put there, or typed as any key is.
+        if (!then.open && was.auto[0] === '}' && ahead(view.state, was.auto)) over(view, was);
+        else if (!last) return false;
+        else {
+          const state = view.state;
+          making = true;
+          view.dispatch(state.tr.insertText('}', from, to));
+          making = false;
+          if (view.state.doc === state.doc) return true; // refused by the bridge
+        }
+        if (last) finish(view, p.at);
         return true;
       }
       // Between two arguments: `{` opens the next one, anything else ends the command here.
-      if (text === '{') return false;
+      if (text === '{') {
+        if (was.auto[0] !== '{' || !ahead(view.state, was.auto)) return false;
+        over(view, was);
+        return true;
+      }
       finish(view, p.at);
       const head = view.state.selection.head;
       if (!typed(view, head, head, text)) type(view, text, head);
@@ -659,9 +692,9 @@ export const habits: PagesFeature = {
       }
       if (choice.kind === 'key') return false;
       const latex = choice.kind === 'formula' ? `$${choice.tex}$` : choice.tex;
-      // A space after a command with no argument stays, after what is made; after one with
-      // arguments it asked for them, and the field opens on the first (a `{` is typed on:
-      // `afterWord`).
+      // A space after a command with no argument stays, after what is made. One with arguments
+      // is here when chosen from the list, and its field opens on the first of them (typed
+      // straight on, its arguments are typed on in the text: `afterWord`).
       const end = to + (spaced ? 1 : 0);
       if (spaced) type(view, ' ', to);
       making = true;
@@ -746,10 +779,29 @@ export const habits: PagesFeature = {
         begin(read.text.slice(0, c.at), `\\${c.letters}{`, known);
         return false;
       }
+      if (known && text === ' ' && opens(known)) {
+        // A space after a command that takes arguments asks for them: their braces are put in
+        // the text, the caret in the first, and they are typed on as after a `{` (before, the
+        // command's field opened with the caret after `{}`, and "F}" made `\\mathcal{}F}`).
+        const braces = '{}'.repeat(argsOf(known));
+        const state = view.state;
+        making = true;
+        view.dispatch(state.tr.insertText(braces, head));
+        if (view.state.doc !== state.doc)
+          view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, head + 1)));
+        making = false;
+        if (view.state.doc !== state.doc)
+          begin(read.text.slice(0, c.at), `\\${c.letters}{`, known, braces.slice(1));
+        return true;
+      }
       if (known) return complete(view, known, at, head, text as ' ' | '{');
       keep(view, at, head, text);
       return true;
     };
+
+    /** A command that takes arguments: its field opens, or its braces are typed on. */
+    const opens = ({ choice }: Command) =>
+      (choice.kind === 'formula' || choice.kind === 'command') && choice.open;
 
     /**
      * `\\begin{name}` typed in the text is kept as text (an environment is made with the
@@ -794,7 +846,8 @@ export const habits: PagesFeature = {
     const typedOn = ({ choice }: Command) =>
       choice.kind === 'formula' ||
       choice.kind === 'command' ||
-      (choice.kind === 'tool' && (choice.tool === 'citation' || choice.tool === 'reference'));
+      (choice.kind === 'tool' &&
+        (choice.tool === 'citation' || choice.tool === 'reference' || choice.tool === 'footnote'));
 
     const typed = (view: EditorView, from: number, to: number, text: string): boolean => {
       if (from !== to || view.composing || !env.editable() || text.length !== 1) return false;
@@ -813,7 +866,7 @@ export const habits: PagesFeature = {
     const keys = (state: EditorState) => {
       const p = active(state);
       const tool = pending?.item?.choice.kind === 'tool' ? pending.item.choice.tool : null;
-      if (!p || !tool || keysAway) return null;
+      if (!p || (tool !== 'citation' && tool !== 'reference') || keysAway) return null;
       const open = p.rest.lastIndexOf('{') + 1;
       const k = keyBefore(p.rest.slice(open));
       if (!k) return null;
