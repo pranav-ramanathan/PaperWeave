@@ -242,9 +242,9 @@ test.describe('tables and figures without false alarms (G1-F29)', () => {
     await page.keyboard.press('Enter');
     // While the box holds the edit, it applies on leaving: no "not saved" alarm. (Soft: what
     // leaving says is looked at too, whatever this says.)
-    await expect.soft(saveStatus(page)).toHaveText(
-      'Editing Table 1; changes apply when you leave the box.',
-    );
+    await expect
+      .soft(saveStatus(page))
+      .toHaveText('Editing Table 1; changes apply when you leave the box.');
     await page.keyboard.press('Escape');
     await expect(page.locator(MINI)).toHaveCount(0);
     let want = WITH_FIGURE.replace(END_TABULAR, `${ROW}\n${END_TABULAR}`);
