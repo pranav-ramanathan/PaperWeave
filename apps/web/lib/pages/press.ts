@@ -31,7 +31,9 @@ const CAPTURE = { capture: true };
  * the press is over (`over`), each kind once.
  *
  * The press is over `DOUBLE_MS` after the pointer came up, or at once when the person does
- * something else (a key that is not a modifier's, the wheel), and always: the pointer cancelled,
+ * something else: a key that is not a modifier's, the wheel, a press somewhere else, or the
+ * keyboard given to something (a box of LaTeX that the press opened: the room made for it is laid
+ * out at once). And always: the pointer cancelled,
  * its capture lost, a menu opened on it, the window left, a move with no button down, or nothing
  * heard of the pointer for `PRESS_MS`. While it is dragged it is heard of, and the layout waits
  * for the drag to end.
@@ -62,6 +64,8 @@ export function pressOf<Told extends object>(root: HTMLElement, over: (tolds: To
     timer = win.setTimeout(end, ms);
   };
   const pressed = (event: PointerEvent) => {
+    // A press somewhere else (a tool of the toolbar): no second press on the text is to come.
+    if (!root.contains(event.target as Node | null)) return other();
     if (!event.isPrimary || event.button !== 0) return;
     down = true;
     hold(PRESS_MS);
@@ -79,7 +83,13 @@ export function pressOf<Told extends object>(root: HTMLElement, over: (tolds: To
   const cancelled = () => void (on() && end());
   /** Something else done with no pointer down: no second press is waited for. */
   const other = () => void (!down && on() && end());
-  root.addEventListener('pointerdown', pressed, CAPTURE);
+  /** A key: unless it is a modifier's (Shift, held for the next press). */
+  const key = (event: KeyboardEvent) => {
+    if (!['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(event.key)) other();
+  };
+  win.addEventListener('pointerdown', pressed, CAPTURE);
+  win.addEventListener('keydown', key, CAPTURE);
+  win.addEventListener('focusin', other, CAPTURE);
   root.addEventListener('wheel', other, { ...CAPTURE, passive: true });
   root.addEventListener('contextmenu', cancelled, CAPTURE);
   win.addEventListener('pointermove', moved, CAPTURE);
@@ -97,15 +107,13 @@ export function pressOf<Told extends object>(root: HTMLElement, over: (tolds: To
     },
     /** Whether a layout is waiting for the press to be over. */
     waiting: () => on() && due.size > 0,
-    /** A key pressed in the text: unless it is a modifier's (Shift, for the next press). */
-    key(event: KeyboardEvent) {
-      if (!['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(event.key)) other();
-    },
     destroy() {
       win.clearTimeout(timer);
       until = -Infinity;
       due.clear();
-      root.removeEventListener('pointerdown', pressed, CAPTURE);
+      win.removeEventListener('pointerdown', pressed, CAPTURE);
+      win.removeEventListener('keydown', key, CAPTURE);
+      win.removeEventListener('focusin', other, CAPTURE);
       root.removeEventListener('wheel', other, CAPTURE);
       root.removeEventListener('contextmenu', cancelled, CAPTURE);
       win.removeEventListener('pointermove', moved, CAPTURE);

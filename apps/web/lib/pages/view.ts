@@ -1360,12 +1360,14 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     if (view.isDestroyed) return;
     for (const told of tolds) layAgain(told);
     // The block the caret left with the press, its first lines still as they were typed.
-    if (ctx.frozen && ctx.frozen !== view.state.selection.$head.parent) {
+    if (frozenLeft()) {
       if (!view.composing) readScreen(view);
       view.dispatch(view.state.tr);
     }
     afterPress();
   });
+  /** The caret has left the block it was typing in, which is not broken whole again yet. */
+  const frozenLeft = () => !!ctx.frozen && ctx.frozen !== view.state.selection.$head.parent;
   /** The pages out of sight are gone on with after a press (far.ts), once the view has them. */
   let afterPress = () => {};
   const env: FeatureEnv = {
@@ -1546,11 +1548,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     },
     props: {
       decorations: (state) => layoutKey.getState(state)!.decos,
-      handleKeyDown: (view, event) => (
-        press.key(event),
-        (lastKey = performance.now()),
-        keyDown(view, event)
-      ),
+      handleKeyDown: (view, event) => ((lastKey = performance.now()), keyDown(view, event)),
       handleKeyPress: (view, event) => firstLetter(view, event),
     },
     view: (view) => {
@@ -1578,7 +1576,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         rough: () => layoutKey.getState(view.state)!.rough >= 0,
         flush: (upTo, budget) => layAgain({ flush: upTo, budget }),
         busy: () => view.composing || fontsDue !== null || press.on(),
-        held: () => press.waiting(),
+        held: () => press.waiting() || (press.on() && frozenLeft()),
         lastKey: () => lastKey,
       });
       afterPress = far.later;

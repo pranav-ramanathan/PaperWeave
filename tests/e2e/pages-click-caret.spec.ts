@@ -270,16 +270,26 @@ test('a build that settles while the pointer is down does not move the line unde
   await page.mouse.down();
   // The build settles, the pointer still down: it sets the paragraph on one line. The page is
   // laid out for it (the paragraph below is back up a line), or says that it is still to be.
+  // A hand that holds a button down is not still: the pointer moves a pixel to and fro meanwhile
+  // (a pointer not heard of for a second and a half is taken to have been let go, press.ts).
+  let n = 0;
+  const held = () => page.mouse.move(at.x + (n++ % 2), at.y);
   through();
   await expect
-    .poll(() => settledOn(page), { message: 'settled on the new build', timeout: 60_000 })
+    .poll(async () => (await held(), settledOn(page)), {
+      message: 'settled on the new build',
+      timeout: 60_000,
+      intervals: [200],
+    })
     .not.toBeNull();
   await expect
     .poll(
-      async () =>
+      async () => (
+        await held(),
         (await page.locator(VIEW).getAttribute('data-pending')) === 'true' ||
-        Math.abs((await topOf(page, 'Heron'))! - below) < 1,
-      { message: 'the build’s lines are drawn, or are waiting to be' },
+          Math.abs((await topOf(page, 'Heron'))! - below) < 1
+      ),
+      { message: 'the build’s lines are drawn, or are waiting to be', intervals: [200] },
     )
     .toBe(true);
   expect(await under(page, at), 'the line pressed on is still under the pointer').toContain(

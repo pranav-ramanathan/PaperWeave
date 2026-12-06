@@ -14,20 +14,31 @@ function pages() {
     setTimeout: (f: () => void, ms: number) => setTimeout(f, ms),
     clearTimeout: (id: number) => clearTimeout(id),
   });
-  const root = Object.assign(new EventTarget(), { ownerDocument: { defaultView: win } });
+  const inside = {};
+  const root = Object.assign(new EventTarget(), {
+    ownerDocument: { defaultView: win },
+    contains: (node: unknown) => node === inside,
+  });
   const over: Told[][] = [];
   const press = pressOf<Told>(root as unknown as HTMLElement, (tolds) => void over.push(tolds));
   const send = (to: EventTarget, type: string, more: object = {}) =>
     to.dispatchEvent(Object.assign(new Event(type), { isPrimary: true, button: 0, ...more }));
+  /** A pointer event's target is read-only on a real event: a stand-in for one. */
+  const pointerdown = (target: unknown, more: object = {}) => {
+    const event = Object.assign(new Event('pointerdown'), { isPrimary: true, button: 0, ...more });
+    Object.defineProperty(event, 'target', { value: target });
+    win.dispatchEvent(event);
+  };
   return {
     press,
     over,
-    down: () => send(root, 'pointerdown'),
+    down: (more: object = {}) => pointerdown(inside, more),
+    elsewhere: () => pointerdown({}),
     up: () => send(win, 'pointerup'),
     move: (buttons: number) => send(win, 'pointermove', { buttons }),
     send: (type: string, on: 'root' | 'win' = 'win', more: object = {}) =>
       send(on === 'root' ? root : win, type, more),
-    key: (key: string) => press.key({ key } as KeyboardEvent),
+    key: (key: string) => send(win, 'keydown', { key }),
   };
 }
 
@@ -96,19 +107,23 @@ test('a drag keeps the layout waiting for as long as the pointer is heard of', (
   expect(p.over).toEqual([[]]);
 });
 
-test('a key or the wheel after the pointer is up ends it at once; a modifier does not', () => {
-  for (const other of ['key', 'wheel'] as const) {
+test('something else done after the pointer is up ends it at once; a modifier key does not', () => {
+  const others: [string, (p: ReturnType<typeof pages>) => void][] = [
+    ['a key', (p) => p.key('a')],
+    ['the wheel', (p) => p.send('wheel', 'root')],
+    ['the keyboard given to a box', (p) => p.send('focusin')],
+    ['a press somewhere else', (p) => p.elsewhere()],
+  ];
+  for (const [what, other] of others) {
     const p = pages();
     p.down();
-    // With the pointer down, neither ends it.
-    if (other === 'key') p.key('a');
-    else p.send('wheel', 'root');
-    expect(p.press.on()).toBe(true);
+    // With the pointer down, none of them ends it (a press somewhere else is not tried).
+    if (what !== 'a press somewhere else') other(p);
+    expect(p.press.on(), what).toBe(true);
     p.up();
     p.key('Shift');
-    expect(p.press.on()).toBe(true);
-    if (other === 'key') p.key('a');
-    else p.send('wheel', 'root');
+    expect(p.press.on(), what).toBe(true);
+    other(p);
     expect(p.press.on()).toBe(false);
     expect(p.over).toEqual([[]]);
     // Once only: the timer of the press is gone with it.
@@ -139,8 +154,8 @@ test('the press always ends', () => {
 
 test('another button, or another finger, is no press on the text; nor is one on a view that is gone', () => {
   const p = pages();
-  p.send('pointerdown', 'root', { button: 2 });
-  p.send('pointerdown', 'root', { isPrimary: false });
+  p.down({ button: 2 });
+  p.down({ isPrimary: false });
   expect(p.press.on()).toBe(false);
   p.press.destroy();
   p.down();
