@@ -20,6 +20,9 @@
 //   deleted by a key: the selection is its first block only, and deleting that alone leaves an
 //   environment that does not close.
 //
+// The same with Shift, Ctrl or Alt held (delete a word, delete to the line's start): beside an
+// atom those are the editor's same keys, and nothing of a word is there to delete.
+//
 // In an empty paragraph the editor's own key stands: it removes the paragraph and selects the
 // atom, deleting nothing of it.
 //
@@ -151,9 +154,10 @@ export function erasePlugin(env: EraseEnv): Plugin {
     key: new PluginKey('pagesErase'),
     props: {
       handleKeyDown(view, event) {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || view.composing)
-          return false;
+        if (view.composing) return false;
         if (event.key !== 'Backspace' && event.key !== 'Delete') return false;
+        // With Shift, Ctrl or Alt too (a word back, a line back): the editor's keys for those end
+        // in the same join, and took the atom whole as the bare key did.
         return eraseKey(view, event, env);
       },
     },

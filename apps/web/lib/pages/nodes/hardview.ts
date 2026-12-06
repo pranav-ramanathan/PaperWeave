@@ -1188,6 +1188,8 @@ export function createHard(env: HardEnv): Hards {
    * the page says how to edit it. From the text, an arrow at the edge of its block goes onto the
    * picture next to it.
    */
+  /** Keys that only hold a modifier down. */
+  const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph']);
   /** The keys typed on the selected picture and refused, not yet taken back by Backspace. */
   let refused: { hv: HardView; keys: number } | null = null;
   const keyDown = (view: EditorView, event: KeyboardEvent) => {
@@ -1228,7 +1230,7 @@ export function createHard(env: HardEnv): Hards {
         );
         return true;
       }
-      if (event.key === 'Backspace' && !event.shiftKey && refused?.hv === hv && refused.keys > 0) {
+      if (event.key === 'Backspace' && refused?.hv === hv && refused.keys > 0) {
         // Taking back a key that was refused (G1-INV): there is nothing of it to delete, and the
         // picture is not what the person means to. A word typed onto a selected figure and
         // taken back with as many Backspaces deleted the figure, the table before it and the
@@ -1240,6 +1242,8 @@ export function createHard(env: HardEnv): Hards {
         );
         return true;
       }
+      // Shift going down for a capital is part of the typing, not another key.
+      if (MODIFIERS.has(event.key)) return false;
       // Any other key (Backspace or Delete on the picture itself: erase.ts) starts afresh.
       refused = null;
       return false;

@@ -11,7 +11,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { expect, test } from 'vitest';
-import { type AtomSaid, atomBeside, eraseKey, namedBySource } from './erase';
+import { type AtomSaid, atomBeside, eraseKey, erasePlugin, namedBySource } from './erase';
 
 const n = schema.nodes;
 const p = (...content: (PMNode | string)[]) =>
@@ -190,4 +190,26 @@ test("a key in the text, at a join of two paragraphs, or with text selected is t
   );
   expect(e.press('Backspace')).toBe(false);
   expect(e.heard).toEqual([]);
+});
+
+test('with Shift or Ctrl held the rule is the same: the editor binds those keys to the same join', () => {
+  const doc = n.doc.create(null, [p('Before it.'), table(), p('After it.')]);
+  for (const held of [{ shiftKey: true }, { ctrlKey: true }, { altKey: true }, {}]) {
+    const e = editor(doc, startOf(doc, 2) + 1);
+    const heard: string[] = [];
+    const plugin = erasePlugin({
+      editable: () => true,
+      say: (m) => void heard.push(m),
+      atom: named,
+    });
+    const event = { key: 'Backspace', preventDefault() {}, ...held };
+    const taken = plugin.props.handleKeyDown!.call(
+      plugin,
+      e.view as unknown as EditorView,
+      event as unknown as KeyboardEvent,
+    );
+    expect(taken, JSON.stringify(held)).toBe(true);
+    expect(e.view.state.doc.eq(doc)).toBe(true);
+    expect(heard).toEqual(['Table 1 selected; Backspace again to delete it.']);
+  }
 });
