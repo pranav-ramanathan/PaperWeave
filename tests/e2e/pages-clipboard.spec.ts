@@ -203,8 +203,15 @@ test('an outside HTML paste stays escaped words, and a paste of one paragraph of
 }) => {
   test.setTimeout(420_000);
   const page = await open(browser, 'pages-clipboard-outside');
-  await clickAfterWord(page, 'Alpha one');
+  await clickAfterWord(page, 'Method');
   await page.locator(GALLEY).evaluate((galley) => {
+    // Move the browser caret and paste in the same task, before selectionchange reaches the editor.
+    const word = 'Alpha one';
+    const walker = document.createTreeWalker(galley, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node && !node.textContent?.includes(word)) node = walker.nextNode();
+    if (!node) throw new Error(`"${word}" is missing from the page`);
+    getSelection()!.collapse(node, node.textContent!.indexOf(word) + word.length);
     const data = new DataTransfer();
     data.setData(
       'text/html',

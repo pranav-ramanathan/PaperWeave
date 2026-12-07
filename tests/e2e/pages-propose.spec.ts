@@ -12,7 +12,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readZip, writeZip } from '../../packages/server/src/archive';
-import { atRest, person, run, signIn } from './helpers';
+import { atRest, clickAfter, person, run, signIn } from './helpers';
 import { GALLEY, settledOn } from './pages-drawn';
 import { importZip, showReview } from './review-kit';
 import { openOverview } from './start';
@@ -294,7 +294,10 @@ test('a selection over a formula is refused in words, with Source offered, and n
   // A comment on it is refused the same way.
   await showReview(page, 'All');
   const comments = page.getByRole('region', { name: 'Comments' });
+  // Start the next selection outside the old range so Chromium cannot drag it.
+  await clickAfter(page, GALLEY, 'Each patient');
   await selectOnPage(page, 'rate of ', ' for 40');
+  await expect.poll(() => selected(page)).toMatch(/^rate of .+ for 40$/s);
   await comments.getByRole('button', { name: 'Comment on the selected text' }).click();
   await expect(
     comments.getByRole('status').filter({ hasText: 'takes in a formula' }),

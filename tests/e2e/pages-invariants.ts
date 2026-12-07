@@ -1639,6 +1639,12 @@ export class Session {
     const inFormula = seen.box === 'LaTeX of formula';
     if (seen.box && !inFormula) return `the box "${seen.box}" has the keyboard`;
     if (!seen.inText && !inFormula && !seen.selectedNode) return 'the keyboard is not in the text';
+    const selectedCitation =
+      what === 'Citation' && seen.selectedNode
+        ? await page
+            .locator(`${GALLEY} .pw-cite.ProseMirror-selectednode`)
+            .evaluateAll((nodes) => (nodes.length === 1 ? nodes[0]!.getAttribute('title') : null))
+        : null;
     const title = {
       Equation: 'Insert an equation',
       Citation: 'Insert a citation',
@@ -1728,6 +1734,16 @@ export class Session {
     }
     await expect(box).toBeHidden({ timeout: 10_000 });
     const m = this.model;
+    // An insert over a selected citation replaces it. Choosing that same citation keeps its bytes.
+    if (selectedCitation === text) {
+      await expect(page.locator(NOTE)).toHaveText('Citation inserted.');
+      await this.saved(
+        { exact: [m] },
+        'replacing the selected citation with itself changes nothing',
+      );
+      this.caret = await this.caretNow(null);
+      return;
+    }
     const c = this.caret && 'at' in this.caret && !f && !seen.selectedNode ? this.caret.at : null;
     if (c !== null) {
       if (isBlock) {
@@ -2098,7 +2114,7 @@ function valid(latex: string) {
 }
 
 /** The table the Table window inserts with the caption "Tally zqN." (Tools.tsx FloatBox). */
-const TABLE = (n: number) =>
+export const TABLE = (n: number) =>
   [
     '\\begin{table}[t]',
     '  \\centering',

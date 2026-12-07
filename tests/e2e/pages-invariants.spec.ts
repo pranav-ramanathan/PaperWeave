@@ -25,6 +25,7 @@ import {
   Session,
   shrink,
   type Step,
+  TABLE,
   VIEW,
 } from './pages-invariants';
 import { GALLEY } from './pages-drawn';
@@ -414,6 +415,30 @@ else {
     }
   });
 
+  test('fixed: choosing the selected citation again preserves the saved file', async ({
+    browser,
+  }) => {
+    const s = await Session.open(browser, 'pages-inv-citation-selection', 'inline');
+    try {
+      await s.step({ k: 'click', anchor: 'found' });
+      await s.step({ k: 'key', key: 'Delete', n: 2 });
+      const cite = s.page.locator(`${GALLEY} .pw-cite.ProseMirror-selectednode`);
+      await expect(cite).toHaveAttribute('title', '\\cite{knuth1984}');
+      const before = s.model;
+
+      await s.step({ k: 'insert', what: 'Citation', via: 'shortcut' });
+      await expect(cite).toHaveCount(0);
+      expect(s.model).toBe(before);
+      await s.page.keyboard.type(' more');
+      await s.saved(
+        { exact: [before.replace('\\cite{knuth1984};', '\\cite{knuth1984} more;')] },
+        'the next keys go immediately after the replaced citation',
+      );
+    } finally {
+      await s.close();
+    }
+  });
+
   // INV-6 for the other insert that needs lines of its own: a display equation asked for with
   // the caret in a heading goes after the heading (and the `\\label` that is the heading's), the
   // caret after it in a paragraph of its own, and the paper still builds.
@@ -550,6 +575,67 @@ else {
       await s.saved(
         { exact: [model.replace('$\\bar{x} = 0.7$ Heron', '$\\bar{x} = 0.8$ Heron')] },
         'only the formula beside Heron changes',
+      );
+    } finally {
+      await s.close();
+    }
+  });
+
+  test('INV-10: toolbar Equation returns focus after a table and two Deletes', async ({
+    browser,
+  }) => {
+    test.setTimeout(10 * 60_000);
+    const s = await Session.open(browser, 'pages-inv-equation-focus', 'inline');
+    try {
+      const { page } = s;
+      const toolbar = page.getByRole('toolbar', { name: 'Editor tools' });
+      const equation = toolbar.getByRole('button', { name: 'Equation', exact: true });
+      const box = page.getByRole('dialog', { name: 'Insert an equation' });
+      expect(await s.click('Swift')).toBeUndefined();
+      await page.keyboard.press('ControlOrMeta+Alt+t');
+      const table = page.getByRole('dialog', { name: 'Insert a table' });
+      await expect(table).toBeVisible();
+      await table.getByLabel('Caption').fill('Tally zq1.');
+      await table.getByRole('button', { name: 'Insert' }).click();
+      await expect(table).toBeHidden();
+      await expect(page.locator(GALLEY)).toBeFocused();
+      const before = s.model.split('\n\n\\section{Results}');
+      expect(before).toHaveLength(2);
+      const throughTable = `${before[0]}\n\n${TABLE(1)}`;
+      const afterTable = `\n\n\\section{Results}${before[1]}`;
+      const withTable = throughTable + afterTable;
+      await s.saved({ exact: [withTable] }, 'Table goes after the Swift paragraph');
+      await page.keyboard.press('Delete');
+      await page.keyboard.press('Delete');
+      await s.saved({ exact: [withTable] }, 'Delete at the empty paragraph leaves the file intact');
+
+      await equation.click();
+      await expect(toolbar.locator('.note')).toHaveText(
+        'The new paragraph is not in the paper until something is typed in it. Type in it first, then try again.',
+      );
+      await expect(box).toBeHidden();
+      expect(
+        await page.locator(GALLEY).evaluate((galley) => {
+          const active = document.activeElement;
+          return active === galley ? 'Pages text' : active?.textContent?.trim();
+        }),
+      ).toBe('Pages text');
+      await page.keyboard.type('Fresh words');
+      const paragraph = `${throughTable}\n\nFresh words`;
+      await s.saved(
+        { exact: [paragraph + afterTable] },
+        'typing opens a paragraph after the table',
+      );
+
+      await equation.click();
+      await expect(box.getByLabel('In the line')).toBeChecked();
+      await box.getByLabel('LaTeX').fill('x^2');
+      await box.getByRole('button', { name: 'Insert' }).click();
+      await expect(box).toBeHidden();
+      await page.keyboard.type(' kept.');
+      await s.saved(
+        { exact: [`${paragraph}$x^2$ kept.${afterTable}`] },
+        'the equation and the next keystrokes are saved where the caret was',
       );
     } finally {
       await s.close();
