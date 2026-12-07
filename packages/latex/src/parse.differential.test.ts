@@ -22,6 +22,9 @@ const TOKENS = [
   ...['word', 'two words', 'x', 'a=b', '|', '!', '"'],
   // A footnote's note is read with the same look-aheads (P27).
   ...['\\footnote{', '\\footnote[2]{', '\\footnote'],
+  // A float's caption and a simple table's cells are read with them too (P29a).
+  ...['\\begin{figure}', '\\end{figure}', '\\begin{table}', '\\end{table}', '\\caption{'],
+  ...['\\begin{tabular}{ll}', '\\end{tabular}', '&', ' & ', '\\hline', '\\multicolumn{2}{c}{'],
 ];
 const tokens = (r: Rng, n: number) =>
   Array.from({ length: n }, () => r.pick(TOKENS)).join(r.int(3) === 0 ? ' ' : '');
