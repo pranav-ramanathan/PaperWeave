@@ -55,6 +55,13 @@ export type HardProps = {
   text?: (piece: Rect) => Promise<string>;
   /** A replacement picture of a different height has taken the old one's place. */
   onHeightChange?: () => void;
+  /** The current build's pixels are ready to swap in. */
+  painted?: () => void;
+  /**
+   * Each build's pixels go into fresh canvases, swapped in once all are drawn: for a crop whose
+   * text labels change with the build (an ICML title). Other crops repaint in place.
+   */
+  swapPerBuild?: boolean;
   /** How it is opened, which describes it (default "Enter to edit the LaTeX."). */
   how?: string;
 };
@@ -146,6 +153,7 @@ export type Hard = {
   el: HTMLElement;
   state(): CropState;
   height(): number;
+  ready(): boolean;
   update(props: HardProps): void;
   destroy(): void;
 };
@@ -176,6 +184,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   let sourceEl: HTMLPreElement | null = null;
   let broken = false;
   let current: CropState = 'source';
+  let paintedBuild: string | null = null;
 
   const paintCanvas = (c: HTMLCanvasElement, b: ImageBitmap) => {
     c.width = b.width;
@@ -187,6 +196,24 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     pieces.map((r) => `${r.page}:${r.w}x${r.h}:${props.offset?.(r) ?? 0}`).join(',') +
     `@${props.pxPerPt}`;
 
+  /**
+   * Named by what the PDF says there, once it is read (the picture may come first). Again for
+   * each build, as a canvas repainted in place shows the new build's words.
+   */
+  function name(c: HTMLCanvasElement, r: Rect) {
+    const build = props.build ?? '';
+    if (c.dataset.namedFor === build) return;
+    c.dataset.namedFor = build;
+    props.text?.(r).then(
+      (said) => {
+        if (!said.trim() || c.dataset.namedFor !== build) return;
+        c.setAttribute('aria-label', said);
+        c.dataset.named = 'pdf';
+      },
+      () => {},
+    );
+  }
+
   /** Canvases for the pieces, sized as the build gave them and empty. */
   function makeCanvases(pieces: readonly Rect[]) {
     const p = props;
@@ -196,15 +223,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
       c.setAttribute('aria-label', p.name || pictureName(p.env, p.source));
       c.setAttribute('aria-describedby', how.id);
       c.dataset.named = 'source';
-      // Named by what the PDF says there, once it is read (the picture may come first).
-      p.text?.(r).then(
-        (said) => {
-          if (!said.trim()) return;
-          c.setAttribute('aria-label', said);
-          c.dataset.named = 'pdf';
-        },
-        () => {},
-      );
+      name(c, r);
       // No pixels until a picture is painted (a canvas starts at 300 by 150).
       c.width = c.height = 0;
       c.style.display = 'block';
@@ -272,11 +291,13 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     }
     note();
     const pieces = p.pieces;
-    const shape = shapeOf(pieces);
+    // Text labels belong to a build even if its crop kept the same dimensions.
+    const shape = (p.swapPerBuild ? (p.build ?? '') + ':' : '') + shapeOf(pieces);
     const height = pieces.reduce((sum, r) => sum + r.h * p.pxPerPt, 0);
     const same = canvases.length > 0 && shape === shown;
     let target = canvases;
-    if (!same) {
+    if (same) canvases.forEach((c, i) => name(c, pieces[i]!));
+    else {
       target = makeCanvases(pieces);
       // Nothing on show yet: the empty boxes hold the place. Otherwise the old picture stays
       // until every piece of the new one is ready, and they are swapped in together.
@@ -316,6 +337,10 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
         paintCanvas(c, b);
         if (--waiting === 0) {
           adopt();
+          if (paintedBuild !== build) {
+            paintedBuild = build;
+            p.painted?.();
+          }
           if (broken) {
             broken = false;
             note();
@@ -345,6 +370,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     el: root,
     state: () => current,
     height: () => shownHeight,
+    ready: () => paintedBuild !== null && paintedBuild === props.build,
     update(next) {
       const rebuilt = next.build !== props.build || next.pieces !== props.pieces;
       props = next;

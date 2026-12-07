@@ -77,12 +77,13 @@ import type { HeldEdits } from '../held';
 import { OVERLAP_SHARE } from '../honest';
 import type { Row } from '../keys';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
-import { unprintedOf } from '../pageone';
+import { isFootnoteText, unprintedOf } from '../pageone';
 import { PdfDocs } from '../pdfdoc';
 import { percentWords, strayPercent } from '../percent';
 import { footMark, isFootnote, regionsOf, withoutTrailingComments } from '../regions';
 import { readScreen } from '../selection';
 import { type Frame, q } from '../sheets';
+import { titleOf } from './title';
 import {
   drawHard,
   type Hard,
@@ -171,6 +172,10 @@ const CSS = `
 .pg-galley .pg-hard-wrap.ProseMirror-selectednode .pg-hard{outline:2px solid #146ee0;outline-offset:1px}
 .pg-galley .pg-hard-wrap.pg-hard-open.ProseMirror-selectednode .pg-hard{outline:none}
 .pg-hard-wrap .pw-mini{box-sizing:border-box;display:block;width:100%;margin:0;padding:0 4px;border:0;border-radius:2px;resize:none;overflow:hidden auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#14325c;background:#e8effa;box-shadow:0 0 0 1.5px #2f6fd0;font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;word-spacing:0;text-indent:0}
+.pg-hard-title-open .pg-hard{visibility:hidden}
+.pg-hard-wrap .pg-title-field{position:absolute;top:0;left:0;text-align:center;font-family:inherit;font-size:1.65em;font-weight:700;line-height:1.2;color:inherit;background:transparent;box-shadow:none}
+.pg-hard-title-open .pg-hard-note{position:absolute;bottom:0;width:100%}
+.pg-hard-wrap .pg-title-text{height:auto;text-align:center;font-family:inherit;font-size:1.65em;font-weight:700;line-height:1.2;color:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
 .pg-hard-note{font:400 .8em/var(--pg-line) var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c;height:var(--pg-line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pg-b:has(.pg-hard-open){content-visibility:visible}
 .pg-galley .pg-covered{display:none!important}
@@ -292,8 +297,9 @@ export function createHard(env: HardEnv): Hards {
       if (!mine) {
         mine = [];
         const list = mine;
+        if (isFootnoteText(block)) list.push({ node: block, pos: 0 });
         block.descendants((node, pos) => {
-          if (isFootnote(node)) list.push({ node, pos: pos + 1 });
+          if (isFootnote(node) || isFootnoteText(node)) list.push({ node, pos: pos + 1 });
         });
         footOf.set(block, mine);
       }
@@ -344,7 +350,7 @@ export function createHard(env: HardEnv): Hards {
     const blocks: HardBlock[] = nodes.map((node, i) => ({
       file: env.path,
       from: at[i]!,
-      env: isFootnote(node) ? 'footnote' : envOfNode(node),
+      env: isFootnoteText(node) ? 'footnotetext' : isFootnote(node) ? 'footnote' : envOfNode(node),
       hash: hashOf(node),
     }));
     const pieces = rects ? matchRects(blocks, rects) : nodes.map(() => null);
@@ -393,12 +399,20 @@ export function createHard(env: HardEnv): Hards {
     Math.max(v.open!.mini.value().split('\n').length, v.open!.rows);
   const height = (node: PMNode) => {
     if (!isHard(node)) return env.rows(node) * env.lineH;
-    if (open && open.node === node && open.open)
+    if (open && open.node === node && open.open) {
+      if (open.open.title)
+        return clearOf(node) + Math.max(pictureH(node), (draftRows(open) + 1) * env.lineH);
       return (
         clearOf(node) +
           pictureH(node) +
           (draftRows(open) + (open.open.problem ? 1 : 0)) * env.lineH || env.lineH
       );
+    }
+    const titleHeight =
+      envOfNode(node) === 'twocolumn'
+        ? ([...live].find((v) => v.node === node)?.titleHeight() ?? 0)
+        : 0;
+    if (titleHeight) return clearOf(node) + Math.max(pictureH(node), titleHeight);
     if (stateOf(node) === 'source') return (env.rows(node) + 1) * env.lineH;
     return clearOf(node) + pictureH(node) || env.lineH;
   };
@@ -409,7 +423,7 @@ export function createHard(env: HardEnv): Hards {
     const pieces = piecesOf(node);
     if (!pieces || stateOf(node) === 'source') return undefined;
     // A picture in pieces (across a page) is set as the layout can: one box goes on one page.
-    const one = pieces.length === 1 && !(open && open.node === node);
+    const one = pieces.length === 1 && !(open && open.node === node && !open.open?.title);
     const r = pieces[0]!;
     const span = one && envOfNode(node) === 'twocolumn' && env.frame.cols > 1 ? env.frame.cols : 1;
     return {
@@ -470,6 +484,7 @@ export function createHard(env: HardEnv): Hards {
       });
       if (!pieces || state === 'source' || !b) continue;
       keep.add(node);
+      const marked = isFootnote(node);
       const r = pieces[0]!;
       const doc = (docs.open(b.build, b.pdf), docs.doc(b.build) ?? null);
       doc?.catch(() => {});
@@ -483,17 +498,19 @@ export function createHard(env: HardEnv): Hards {
         logUrl: b.log ?? null,
         pxPerPt: PX,
         near: true,
-        env: 'footnote',
-        name: `Footnote: ${String(node.attrs.src).replace(/^\\footnote(?:\[[^\]]*\])?\{|\}$/g, '')}`,
+        env: r.env,
+        name: marked
+          ? `Footnote: ${String(node.attrs.src).replace(/^\\footnote(?:\[[^\]]*\])?\{|\}$/g, '')}`
+          : 'Printed notice',
         text: (piece: Rect) => (doc ? crops.text(b.build, doc, piece) : Promise.resolve('')),
-        how: 'Select its mark in the text, then Enter to edit the LaTeX.',
+        how: marked ? 'Select its mark in the text, then Enter to edit the LaTeX.' : '',
       };
       let v = footViews.get(node);
       if (v) v.update(props);
       else {
         v = drawHard(crops, props);
         v.el.classList.add('pg-foot');
-        v.el.dataset.crop = 'footnote';
+        v.el.dataset.crop = r.env;
         footViews.set(node, v);
         feetLayer.append(v.el);
       }
@@ -506,7 +523,7 @@ export function createHard(env: HardEnv): Hards {
       const take = q(f.y + f.colH - r.y * PX + env.lineH / 2);
       if (take > 0) next.set(slice, Math.max(next.get(slice) ?? 0, take));
       // What its mark is, as the PDF prints it, for the mark in the text.
-      if (doc)
+      if (doc && marked)
         void crops.text(b.build, doc, r).then(
           (text) => {
             marks.set(node.attrs.src, { mark: footMark(text), text });
@@ -522,13 +539,14 @@ export function createHard(env: HardEnv): Hards {
       }
     const same = next.size === room.size && [...next].every(([k, v]) => room.get(k) === v);
     room = next;
-    if (!keep.size) setFootnotes(env.bridge, new Map());
+    if (![...keep].some(isFootnote)) setFootnotes(env.bridge, new Map());
     if (!same) queueMicrotask(() => env.resize());
   }
 
   // ---- the node view -------------------------------------------------------------------------
   type OpenState = {
     mini: Mini;
+    title: ReturnType<typeof titleOf>;
     /** The block's LaTeX as it was when opened: what the command must find. */
     base: string;
     note: HTMLElement;
@@ -616,6 +634,14 @@ export function createHard(env: HardEnv): Hards {
       return this.getPos();
     }
 
+    title() {
+      return envOfNode(this.node) === 'twocolumn' ? titleOf(this.node.attrs.src) : null;
+    }
+
+    titleHeight() {
+      return this.hint.classList.contains('pg-title-text') ? this.hint.offsetHeight : 0;
+    }
+
     private props() {
       const b = now();
       const src: string = this.node.attrs.src;
@@ -640,6 +666,11 @@ export function createHard(env: HardEnv): Hards {
             shownHeights.set(this.node, this.drawing.height());
             this.size();
           }),
+        swapPerBuild: envOfNode(this.node) === 'twocolumn',
+        painted:
+          envOfNode(this.node) === 'twocolumn'
+            ? () => queueMicrotask(() => !this.dead && this.draw())
+            : undefined,
         // A picture sits where its rectangle sat on the page: a centred figure stays centred.
         offset: (r: Rect) =>
           Math.max(0, Math.min(env.colW - r.w * PX, Math.round(r.x * PX - env.x0))),
@@ -684,15 +715,26 @@ export function createHard(env: HardEnv): Hards {
       this.dom.dataset.state = state;
       this.dom.dataset.crop = envOfNode(this.node);
       this.dom.setAttribute('aria-label', this.spoken());
-      const never = state === 'source' && !this.open;
-      this.hint.hidden = !never;
+      // The source already contains the new title while the PDF still has the previous one.
+      const title = (state === 'fresh' && this.drawing.ready()) || this.open ? null : this.title();
+      const never = state === 'source' && !this.open && !title;
+      this.hint.hidden = !never && !title;
+      this.hint.classList.toggle('pg-title-text', !!title);
+      if (title) {
+        this.hint.setAttribute('role', 'heading');
+        this.hint.setAttribute('aria-level', '1');
+      } else {
+        this.hint.removeAttribute('role');
+        this.hint.removeAttribute('aria-level');
+      }
       // The latest build read the text as it is and has no picture of it: none will come.
-      const words = !never ? '' : drawnNowhere() ? NOT_DRAWN : NEXT_BUILD;
+      const words = title?.text ?? (!never ? '' : drawnNowhere() ? NOT_DRAWN : NEXT_BUILD);
       if (this.hint.textContent !== words) this.hint.textContent = words;
-      this.drawing.el.hidden = !!this.open && state === 'source';
+      this.drawing.el.hidden = !!title || (!!this.open && state === 'source');
       // Lower than the build put it, by as much as the text before it would be under it.
       const clear = clearOf(this.node);
       this.drawing.el.style.marginTop = clear ? `${clear}px` : '';
+      this.hint.style.marginTop = title && clear ? `${clear}px` : '';
     }
 
     update(node: PMNode) {
@@ -729,7 +771,7 @@ export function createHard(env: HardEnv): Hards {
       this.dom.setAttribute('aria-label', this.spoken());
       if (arrived === this.node || this.open || this.dom.dataset.state === 'source') return;
       arrived = this.node;
-      env.say?.(`${this.spoken()}${ARRIVED}`);
+      env.say?.(this.title() ? 'Paper title. Enter to edit it.' : `${this.spoken()}${ARRIVED}`);
     }
     deselectNode() {
       this.dom.classList.remove('ProseMirror-selectednode');
@@ -748,7 +790,8 @@ export function createHard(env: HardEnv): Hards {
       if (open === this) open = null;
       const o = this.open;
       // An edit still in the field when its block goes (a co-author deleted it) is kept, not lost.
-      if (o && !o.busy && o.mini.value() !== o.base) this.hold(o, o.changed, false);
+      if (o && !o.busy && o.mini.value() !== (o.title?.text ?? o.base))
+        this.hold(o, o.changed, false);
       else if (!o?.busy) env.held?.release(this);
       o?.mini.destroy();
       this.drawing.destroy();
@@ -761,7 +804,8 @@ export function createHard(env: HardEnv): Hards {
     /** The box its picture is drawn in, on the screen; null where nothing is drawn. */
     drawn(): DOMRect | null {
       if (!this.dom.isConnected) return null;
-      const r = this.drawing.el.getBoundingClientRect();
+      const shown = this.hint.classList.contains('pg-title-text') ? this.hint : this.drawing.el;
+      const r = shown.getBoundingClientRect();
       return r.width > 0 && r.height > 0 ? r : null;
     }
 
@@ -811,6 +855,9 @@ export function createHard(env: HardEnv): Hards {
     private commandFor(latex: string): Command | null {
       const pos = this.getPos();
       if (pos === undefined || this.view.isDestroyed) return null;
+      const title = this.open?.title;
+      if (title)
+        return env.bridge.atomCommand(this.view.state, pos, title.replacement(latex), title);
       readDoc(this.view.state.doc);
       const theorem = theoremOf(this.node);
       return theorem
@@ -831,12 +878,13 @@ export function createHard(env: HardEnv): Hards {
       // A theorem opens into all of its LaTeX, from its \begin to its \end.
       readDoc(this.view.state.doc);
       const base: string = theoremOf(this.node)?.text ?? this.node.attrs.src;
+      const title = this.title();
       const can = env.editable() && !!env.run;
       const named = refName(this.printed());
       const label = labelOf(base);
       const mini = miniEditor({
-        label: `LaTeX of ${named}`,
-        value: base,
+        label: title ? 'Paper title' : `LaTeX of ${named}`,
+        value: title?.text ?? base,
         multiline: true,
         readOnly: !can,
         // The arrows move in the LaTeX and never leave it: Escape does (G1-F16).
@@ -855,6 +903,7 @@ export function createHard(env: HardEnv): Hards {
       });
       this.open = {
         mini,
+        title,
         base,
         note,
         problem: null,
@@ -865,6 +914,10 @@ export function createHard(env: HardEnv): Hards {
       };
       open = byDom.get(this.dom) ?? null;
       this.dom.classList.add('pg-hard-open');
+      if (title) {
+        this.dom.classList.add('pg-hard-title-open');
+        mini.dom.classList.add('pg-title-field');
+      }
       this.dom.append(mini.dom, note);
       this.fit();
       this.draw();
@@ -875,9 +928,11 @@ export function createHard(env: HardEnv): Hards {
         this.view.dispatch(
           this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)),
         );
-      env.say?.(
-        `Editing LaTeX of ${named} (${envOf(base) || 'block'}${label ? `, label ${label}` : ''}).`,
-      );
+      if (title) env.say?.('Editing the paper title.');
+      else
+        env.say?.(
+          `Editing LaTeX of ${named} (${envOf(base) || 'block'}${label ? `, label ${label}` : ''}).`,
+        );
       this.size();
       mini.focus(at);
       // In the page now: its long lines wrapped, as many rows as they take.
@@ -900,7 +955,8 @@ export function createHard(env: HardEnv): Hards {
       let rows = o.mini.value().split('\n').length;
       if (field.isConnected) {
         field.style.height = '0px';
-        rows = Math.max(rows, Math.round(field.scrollHeight / env.lineH));
+        const measured = field.scrollHeight / env.lineH;
+        rows = Math.max(rows, o.title ? Math.ceil(measured) : Math.round(measured));
       }
       field.style.height = `${rows * env.lineH}px`;
       // A status: said when what it says changes, not at every key that leaves it as it was.
@@ -926,13 +982,13 @@ export function createHard(env: HardEnv): Hards {
       if (o.problem !== null && !o.changed) o.problem = null;
       o.refused = false;
       // A bare `%` that hides the rest of its line is said in the box as it is typed (G1-F29).
-      const pct = o.problem === null ? strayPercent(o.mini.value()) : null;
+      const pct = o.problem === null && !o.title ? strayPercent(o.mini.value()) : null;
       if (pct) o.problem = percentWords(pct);
       this.fit();
       this.size();
       // While the field holds an edit, it is not in the paper, and the status says so (G1-F16):
       // as an edit that applies when the box is left, not as one that failed (G1-F29).
-      if (o.mini.value() === o.base) env.held?.release(this);
+      if (o.mini.value() === (o.title?.text ?? o.base)) env.held?.release(this);
       else if (!env.held?.holds(this)) this.hold(o, false, true, true);
     }
 
@@ -940,7 +996,7 @@ export function createHard(env: HardEnv): Hards {
     private fixPercent() {
       const o = this.open;
       const pct = o && strayPercent(o.mini.value());
-      if (!o || !pct) return false;
+      if (!o || o.title || !pct) return false;
       const field = o.mini.dom;
       const [a, b] = [field.selectionStart, field.selectionEnd];
       field.setSelectionRange(pct.at, pct.at + 1);
@@ -963,7 +1019,7 @@ export function createHard(env: HardEnv): Hards {
       env.held.hold(
         this,
         {
-          what: whatOf(envOfNode(this.node)),
+          what: o.title ? 'title' : whatOf(envOfNode(this.node)),
           draft,
           conflict,
           from: c?.from ?? null,
@@ -979,6 +1035,11 @@ export function createHard(env: HardEnv): Hards {
       const o = this.open;
       if (!o || o.busy) return;
       readDoc(this.view.state.doc);
+      if (o.title) {
+        const title = this.title();
+        if (!title) return this.note('The title field has changed. Copy your edit before closing.');
+        o.title = title;
+      }
       o.base = theoremOf(this.node)?.text ?? this.node.attrs.src;
       o.changed = false;
       o.problem = null;
@@ -993,8 +1054,8 @@ export function createHard(env: HardEnv): Hards {
       const next = o.mini.value();
       // A second Escape after a refusal drops what was typed.
       const dropping = how === 'escape' && o.refused;
-      if (next === o.base || dropping) return this.close(how);
-      const printed = this.printed();
+      if (next === (o.title?.text ?? o.base) || dropping) return this.close(how);
+      const printed = o.title ? 'Title' : this.printed();
       o.busy = true;
       // Where the keyboard goes back to, followed through the edit (`applied`).
       const end = this.after();
@@ -1049,7 +1110,8 @@ export function createHard(env: HardEnv): Hards {
       // `contained`, checked against how the text around it is read; that check reads inline
       // atoms and displays. This command names the block's own bytes and nothing else, and the
       // server refuses it if they are not what was seen.)
-      if (!text || !pasteable(text))
+      if (o.title && !next.trim()) return 'Enter a title.';
+      if (!o.title && (!text || !pasteable(text)))
         return 'This cannot stand alone: a brace or an environment that does not close. Fix it here, press Escape again to drop it, or edit it in the source.';
       if (name && !(envOf(text) === name && text.endsWith(`\\end{${name}}`)))
         return `Keep the block's own \\begin{${name}} and \\end{${name}}. Edit around it in the source.`;
@@ -1057,7 +1119,7 @@ export function createHard(env: HardEnv): Hards {
       if (!c) return 'That block cannot be edited here. Edit it in the source.';
       // A comment it ends in runs to the end of the line: the text after the block must start on
       // a line of its own, or the comment would take it too.
-      if (withoutTrailingComments(next) !== next.trimEnd() && !lineEndsAt(c))
+      if (!o.title && withoutTrailingComments(next) !== next.trimEnd() && !lineEndsAt(c))
         return 'A comment at its end would hide the text after it on the same line. Edit it in the source.';
       const made: Command = { ...c, key: crypto.randomUUID() };
       try {
@@ -1075,7 +1137,7 @@ export function createHard(env: HardEnv): Hards {
       o.mini.destroy();
       o.note.remove();
       this.open = null;
-      this.dom.classList.remove('pg-hard-open');
+      this.dom.classList.remove('pg-hard-open', 'pg-hard-title-open');
       if (open === this) open = null;
       this.draw();
       this.size();
@@ -1316,7 +1378,10 @@ export function createHard(env: HardEnv): Hards {
     const sel = view.state.selection;
     // A second press on what a press selected opens it (not one the keyboard is on: a click on
     // the picture Escape left the keyboard on selects it, as any first click does).
-    if (sel instanceof NodeSelection && sel.from === pos && (pressedOn === sel || p.twice)) {
+    if (
+      hv.title() ||
+      (sel instanceof NodeSelection && sel.from === pos && (pressedOn === sel || p.twice))
+    ) {
       hv.openAt('start');
       return true;
     }

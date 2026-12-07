@@ -107,7 +107,7 @@ async function downloaded(page: Page) {
 /** Lets one undo step end before the next begins (the history groups what comes within 500 ms). */
 const pause = (page: Page) => page.waitForTimeout(700);
 
-test('edit both columns below a full-width title and export the exact source', async ({
+test('edit a full-width title and both columns, then export the exact source', async ({
   browser,
 }) => {
   const body = Array.from(
@@ -116,12 +116,14 @@ test('edit both columns below a full-width title and export the exact source', a
   );
   const main = [
     '\\documentclass[twocolumn]{article}',
+    '\\newcommand{\\icmltitle}[1]{{\\centering \\LARGE #1\\par}}',
     '\\begin{document}',
     '\\twocolumn[',
-    '{\\centering \\LARGE Two columns on a page\\par}',
+    '\\icmltitle{Two columns on a page}',
     '',
     '\\vskip 12pt',
     ']',
+    '\\footnotetext{A generated notice at the foot of the first page.}',
     ...body.flatMap((p) => ['', p]),
     '\\end{document}',
     '',
@@ -142,6 +144,9 @@ test('edit both columns below a full-width title and export the exact source', a
       }),
     )
     .toBe(true);
+  const notice = page.locator(`${VIEW} .pg-feet [data-crop="footnotetext"]`);
+  await expect(notice.getByRole('img', { name: /A generated notice/ })).toBeAttached();
+  await expect(page.locator(GALLEY)).not.toContainText('footnotetext');
 
   // The new text must land on each side of the same sheet, below the title.
   const left = 'Marker10';
@@ -170,8 +175,25 @@ test('edit both columns below a full-width title and export the exact source', a
     await page.keyboard.type(insert);
   }
   await typingSaved(page);
+  await title.locator('canvas').click();
+  const field = title.getByRole('textbox', { name: 'Paper title' });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('Two columns on a page');
+  const buildLines = '**/builds/*/lines';
+  await page.route(buildLines, (route) => route.fulfill({ status: 202, json: { pending: true } }));
+  await field.fill('Title & body');
+  await field.press('Tab');
+  await expect(field).toHaveCount(0);
+  await expect(title.getByRole('heading', { name: 'Title & body' })).toBeVisible();
+  await page.unroute(buildLines);
+  await title.scrollIntoViewIfNeeded();
+  await expect(title).toHaveAttribute('data-state', 'fresh', { timeout: 60_000 });
+  await expect(title.getByRole('heading', { name: 'Title & body' })).toHaveCount(0);
+  await expect(title.locator('canvas')).toBeVisible();
+  await typingSaved(page);
   expect((await downloaded(page)).toString()).toBe(
     main
+      .replace('Two columns on a page', 'Title \\& body')
       .replace(`${left} opens`, `${left}-left opens`)
       .replace(`${right} opens`, `${right}-right opens`),
   );

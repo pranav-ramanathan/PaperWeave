@@ -7,12 +7,19 @@
 //   page. They stay in the document and the bridge, byte for byte.
 // - The abstract: its `\begin{abstract}` is the heading the build printed ("Abstract"); the
 //   paragraphs up to its `\end{abstract}` are set in the look's abstract style (P18).
+import { printsFootnoteText } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { BlockRole, TextStyle } from './feature';
 
 /** Which blocks take no room, by what they are. */
 export type Unprinted =
-  'preamble' | 'label' | 'comment' | 'bibliographystyle' | 'end-document' | 'end-abstract';
+  | 'preamble'
+  | 'label'
+  | 'comment'
+  | 'bibliographystyle'
+  | 'end-document'
+  | 'end-abstract'
+  | 'footnotetext';
 
 const raw = (node: PMNode) => node.type.name === 'raw_block';
 
@@ -25,6 +32,7 @@ const isEndAbstract = (node: PMNode) =>
 /** What a raw block is, if it is one of the blocks that print nothing. */
 export function unprintedOf(node: PMNode): Unprinted | null {
   if (!raw(node)) return null;
+  if (isFootnoteText(node)) return 'footnotetext';
   switch (node.attrs.label) {
     case 'preamble':
       return 'preamble';
@@ -48,6 +56,12 @@ export const isInlineComment = (node: PMNode) =>
   node.type.name === 'raw_inline' &&
   typeof node.attrs.src === 'string' &&
   node.attrs.src[0] === '%';
+
+/** A footnote drawn at the foot of the page, without a mark in the body. */
+export const isFootnoteText = (node: PMNode) =>
+  (raw(node) || node.type.name === 'raw_inline') && printsFootnoteText(node.attrs.src ?? '');
+
+export const hiddenInline = (node: PMNode) => isInlineComment(node) || isFootnoteText(node);
 
 /** The kinds that get a mark in the margin (the others have nothing to say). */
 export const marked = (k: Unprinted) =>

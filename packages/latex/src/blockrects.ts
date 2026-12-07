@@ -31,6 +31,7 @@ import { declaredTheorems } from './envs.ts';
 import { includes } from './graph.ts';
 import { blockHash } from './linemap.ts';
 import { type Block, DEFAULT_TRANSPARENT, parse, textblocks, THEOREM_LIKE } from './parse.ts';
+import { printsFootnoteText } from './quiet.ts';
 import type { SyncBox, SyncTeX } from './synctex.ts';
 
 /**
@@ -186,10 +187,16 @@ function hardBlocks(sync: SyncTeX, texts: Record<string, string>): Hard[] {
           const atom = p.k === 'atom' ? b.body.text.slice(p.s, p.e) : '';
           if (p.type === 'raw' && /^\\footnote(?![a-zA-Z])/.test(atom))
             add(b.start + p.s, b.start + p.e, 'footnote', atom, true);
+          else if (p.type === 'raw' && printsFootnoteText(atom))
+            add(b.start + p.s, b.start + p.e, 'footnotetext', atom, true);
         }
       if (b.body.kind !== 'raw') return;
       const { label } = b.body;
       const text = b.body.text.trimEnd();
+      if (printsFootnoteText(text)) {
+        add(b.start, b.start + text.length, 'footnotetext', text, true);
+        return;
+      }
       // A theorem the parser reads through: its \begin line, the blocks of its body, its \end.
       if (theorems.has(label) && DEFAULT_TRANSPARENT.has(label) && text.startsWith('\\begin{')) {
         const end = endOf(blocks, i, label);

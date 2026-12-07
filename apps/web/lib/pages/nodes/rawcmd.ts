@@ -21,6 +21,7 @@
 
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { commandFace } from '../macroface';
+import { isFootnoteText } from '../pageone';
 import type { Run } from '../printed';
 import { isCommand } from '../printed';
 import { type Kind, type Shown, oneAtom } from './command';
@@ -28,6 +29,7 @@ import { type Kind, type Shown, oneAtom } from './command';
 /** Whether this raw atom is one the page draws as what it printed. */
 export const isCommandNode = (node: PMNode) =>
   node.type.name === 'raw_inline' &&
+  !isFootnoteText(node) &&
   typeof node.attrs.src === 'string' &&
   isCommand(node.attrs.src);
 

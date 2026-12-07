@@ -19,6 +19,7 @@ import type { EditorView, NodeView } from '@tiptap/pm/view';
 import type { SharedNodeView } from '../feature';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import {
+  hiddenInline,
   isBeginAbstract,
   isInlineComment,
   marked,
@@ -327,7 +328,7 @@ export function createUnprinted(env: UnprintedEnv): Unprinteds {
   };
 
   const rawInline = (node: PMNode): NodeView | undefined => {
-    if (!isInlineComment(node)) return undefined;
+    if (!hiddenInline(node)) return undefined;
     const dom = document.createElement('span');
     dom.className = 'pw-atom pw-raw_inline pg-nil-inline';
     dom.setAttribute('aria-hidden', 'true');
@@ -335,7 +336,7 @@ export function createUnprinted(env: UnprintedEnv): Unprinteds {
     return {
       dom,
       update(next: PMNode) {
-        if (next.type !== now.type || !isInlineComment(next)) return false;
+        if (next.type !== now.type || !hiddenInline(next)) return false;
         now = next;
         return true;
       },
