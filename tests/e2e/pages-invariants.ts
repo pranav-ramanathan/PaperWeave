@@ -2098,7 +2098,7 @@ function valid(latex: string) {
 }
 
 /** The table the Table window inserts with the caption "Tally zqN." (Tools.tsx FloatBox). */
-const TABLE = (n: number) =>
+export const TABLE = (n: number) =>
   [
     '\\begin{table}[t]',
     '  \\centering',

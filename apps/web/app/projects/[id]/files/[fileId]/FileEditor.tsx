@@ -648,6 +648,8 @@ export default function FileEditor(props: {
       setNote(
         'The new paragraph is not in the paper until something is typed in it. Type in it first, then try again.',
       );
+      // This refusal opens no window to return focus from. Keep the empty paragraph's caret.
+      pagesHandle.current.land(null);
       return false;
     }
     if (!held || !visual) {
