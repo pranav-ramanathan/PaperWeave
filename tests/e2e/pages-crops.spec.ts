@@ -18,8 +18,18 @@ import { lineMapNext } from '../../apps/workers/src/linemap';
 import { writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
+import { GALLEY, ROOT, settledPaper } from './pages-drawn';
 import { fixtureZip } from './pages-fixture';
-import { clickAfter, ORIGIN, person, run, showSource, signIn, typingSaved } from './helpers';
+import {
+  atRest,
+  clickAfter,
+  ORIGIN,
+  person,
+  run,
+  showSource,
+  signIn,
+  typingSaved,
+} from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -369,6 +379,79 @@ test('both figures are shown at their size; an edit keeps the old picture until 
   expect(never.map((s) => s.state)).toEqual(['source', 'source']);
   expect(never[0]!.source).toContain('\\begin{figure}');
   expect(never[0]!.canvases).toHaveLength(0);
+});
+
+/** A promise and its resolve, without ES2024's `Promise.withResolvers`. */
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+test('a taller old figure stays whole until its shorter replacement is drawn', async ({
+  browser,
+}) => {
+  const main = String.raw`\documentclass{article}
+\begin{document}
+The figure shows the sample.
+
+\begin{figure}[h]
+\centering
+\rule{60pt}{90pt}
+\caption{The entire sample.}
+\end{figure}
+
+The text below the figure stays visible.
+\end{document}
+`;
+  const { page, build } = await settledPaper(browser, {
+    name: 'crop-shrinks',
+    files: [{ path: 'main.tex', text: main }],
+  });
+  const block = page.locator(`${GALLEY} > [data-crop="figure"]`);
+  const geometry = () =>
+    block.evaluate((el) => {
+      const canvas = el.querySelector('canvas')!.getBoundingClientRect();
+      return {
+        height: canvas.height,
+        spaceBelow: el.getBoundingClientRect().bottom - canvas.bottom,
+      };
+    });
+  const before = await geometry();
+  const release = deferred();
+  const requested = deferred();
+  await page.route('**/builds/*/pdf', async (route) => {
+    if (!new URL(route.request().url()).pathname.endsWith(`/${build}/pdf`)) {
+      requested.resolve();
+      await release.promise;
+    }
+    await route.continue();
+  });
+  try {
+    await showSource(page);
+    await clickAfter(page, '.editor .source .cm-content', '90pt');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
+    await page.keyboard.type('30pt');
+    await typingSaved(page);
+    await page.getByRole('button', { name: 'Pages', exact: true }).click();
+    const next = await rectsOfNext(page, projectOf(page), build);
+    await requested.promise;
+    await expect(page.locator(ROOT)).toHaveAttribute('data-settled', next.build);
+    await expect(block).toHaveAttribute('data-state', 'fresh');
+    await atRest(page);
+
+    const waiting = await geometry();
+    expect(waiting.height).toBe(before.height);
+    expect(
+      waiting.spaceBelow,
+      'the old crop fits while the new PDF is held',
+    ).toBeGreaterThanOrEqual(-0.1);
+    release.resolve();
+    await expect.poll(async () => (await geometry()).height).toBeLessThan(before.height);
+    await expect.poll(async () => Math.abs((await geometry()).spaceBelow)).toBeLessThan(1);
+  } finally {
+    release.resolve();
+  }
 });
 
 test('15 crops of a 30-page paper: drawn, within the cache and the bitmap budget, freed when far', async ({
