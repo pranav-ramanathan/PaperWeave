@@ -13,9 +13,10 @@ import type { BuildNow, Rect } from './crops';
 /** The build the pictures are cut from. */
 export type HardBuild = {
   build: string;
-  /** Where its PDF is read from, and its log. */
+  /** Where its PDF is read from, its log, and the bibliography it read (its .bbl; 404 if none). */
   pdf: string;
   log: string;
+  bbl: string;
   rects: Rect[];
   /** How the newest build stands: running, done, or failed. */
   now: BuildNow;
@@ -98,6 +99,7 @@ export function hardFeed(o: { url: string; fetch?: typeof fetch }): HardFeed {
       build: lastGood.id,
       pdf: `${o.url}/${lastGood.id}/pdf`,
       log: `${o.url}/${lastGood.id}/log`,
+      bbl: `${o.url}/${lastGood.id}/bbl`,
       rects: body.rects ?? [],
       now,
     });

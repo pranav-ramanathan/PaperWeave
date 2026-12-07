@@ -851,18 +851,30 @@ export default function FileEditor(props: {
     }
     hadWindow.current = windowOpen;
   }, [windowOpen, mode]);
-  // What the bibliography holds, so that citations can say what they cite. Read when the page
-  // opens, and again after a citation window closes (an entry may have been added meanwhile).
+  // What the bibliography holds, so that citations can say what they cite and the reference list
+  // can open an entry's record. Read when the page opens, and again after a citation window
+  // closes (an entry may have been added meanwhile).
   useEffect(() => {
     if (!props.visual || citing) return;
     let stop = false;
     void fetch(`/projects/${projectId}/citations`)
       .then((res) => (res.ok ? res.json() : null))
-      .then((found: { entries: { key: string; description: string }[] } | null) => {
-        if (stop || !found) return;
-        const entries = Object.fromEntries(found.entries.map((e) => [e.key, e.description]));
-        setBibliography({ entries, known: true });
-      })
+      .then(
+        (
+          found: {
+            entries: { key: string; description: string; fileId: string; line: number }[];
+          } | null,
+        ) => {
+          if (stop || !found) return;
+          const entries = Object.fromEntries(found.entries.map((e) => [e.key, e.description]));
+          // Where each record is, for the reference list's entries to open it; of a key in two
+          // .bib files, the first (`citationReport` reports the other as a duplicate).
+          const places: Record<string, { fileId: string; line: number }> = {};
+          for (const e of found.entries)
+            if (!Object.hasOwn(places, e.key)) places[e.key] = { fileId: e.fileId, line: e.line };
+          setBibliography({ entries, known: true, places });
+        },
+      )
       .catch(() => {});
     return () => void (stop = true);
   }, [projectId, props.visual, citing]);

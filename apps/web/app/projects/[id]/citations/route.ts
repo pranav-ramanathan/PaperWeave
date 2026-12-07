@@ -1,5 +1,5 @@
 // The paper's bibliography entries and the citation command it uses, for the editor: to say
-// what a citation is, to flag one with no entry, and to choose one to insert.
+// what a citation is, to flag one with no entry, to choose one to insert, and to open its record.
 import { AppError, citationReport, withScope } from '@paperweave/server';
 import { blobs, currentUser, db } from '../../../../lib/server';
 
@@ -10,7 +10,15 @@ async function read(_request: Request, { params }: { params: Promise<{ id: strin
     const { entries, command } = await citationReport(db(), blobs(), user.id, (await params).id);
     return Response.json(
       {
-        entries: entries.map(({ key, description, path }) => ({ key, description, path })),
+        // Where each entry's record is (its file and line), for a reference list's entries to
+        // open it (Pages, P52).
+        entries: entries.map(({ key, description, path, fileId, line }) => ({
+          key,
+          description,
+          path,
+          fileId,
+          line,
+        })),
         command,
       },
       { headers: { 'cache-control': 'no-store' } },

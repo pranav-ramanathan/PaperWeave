@@ -1,4 +1,5 @@
-// One output of a build: the PDF or the log.
+// One output of a build: the PDF, the log, or the bibliography it read (its .bbl, which Pages
+// reads for the keys of the reference list in their printed order).
 import {
   AppError,
   buildOutputDigest,
@@ -8,10 +9,14 @@ import {
 } from '@paperweave/server';
 import { currentUser, db, sendBlob } from '../../../../../../lib/server';
 
-// Vercel stops the function after this many seconds. Reading one PDF or log from the store.
+// Vercel stops the function after this many seconds. Reading one output from the store.
 export const maxDuration = 60;
 
-const TYPES = { pdf: 'application/pdf', log: 'text/plain; charset=utf-8' } as const;
+const TYPES = {
+  pdf: 'application/pdf',
+  log: 'text/plain; charset=utf-8',
+  bbl: 'text/plain; charset=utf-8',
+} as const;
 
 export async function GET(
   request: Request,
