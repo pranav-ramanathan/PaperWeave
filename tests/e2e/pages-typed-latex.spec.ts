@@ -246,7 +246,7 @@ for (const delay of [50, 300]) {
       const bird = await typeAt(' has $x \\le y$');
       const made = change(want, about(bird), after(bird, ' has $x \\le y$'));
       await savedAs(page, made);
-      await page.keyboard.press('Control+Z');
+      await page.keyboard.press('ControlOrMeta+Z');
       want = change(want, about(bird), after(bird, ' has \\$x \\textbackslash{}le y\\$'));
       await savedAs(page, want);
     });

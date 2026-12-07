@@ -533,7 +533,7 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
       { path: 'main.tex', text: THEOREMS },
     ]);
     await clickText(page, 'Let the signal');
-    await page.keyboard.press('Control+Home');
+    await page.keyboard.press('ControlOrMeta+Home');
     let at = await where(page);
     at = await press(page, 'ArrowUp', at);
     // Down from the title to the end of the paper.
@@ -620,7 +620,7 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     f = await field(page);
     expect([f.focused, f.start]).toEqual([true, f.value.length]);
     // "Ensemble size & 40" becomes 41: the sixth line, seventeen characters in.
-    await page.keyboard.press('Control+Home');
+    await page.keyboard.press('ControlOrMeta+Home');
     for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Home');
     for (let i = 0; i < 'Ensemble size & 4'.length; i++) await page.keyboard.press('ArrowRight');
@@ -647,7 +647,7 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     await select(page, 'proof');
     await page.keyboard.press('Enter');
     await expect(page.locator(MINI)).toBeFocused();
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.type(' % edited in pages');
     await page.keyboard.press('Escape');
     await expect(page.locator(MINI)).toHaveCount(0);
@@ -674,7 +674,7 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     }
     await page.keyboard.press('Enter');
     await expect(page.locator(MINI)).toBeFocused();
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.type('{');
     await page.keyboard.press('Escape');
     await expect(page.locator(`${GALLEY} .pg-hard-note`)).toHaveText(/cannot stand alone/);
@@ -717,7 +717,7 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     await select(page, 'bibliography');
     await page.keyboard.press('Enter');
     await expect(page.locator(MINI)).toBeFocused();
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.type(' % refs.bib');
     await page.keyboard.press('Escape');
     await expect(page.locator(GALLEY)).toBeFocused();

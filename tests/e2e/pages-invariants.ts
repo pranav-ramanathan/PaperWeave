@@ -148,9 +148,9 @@ export function describe(s: Step): string {
     case 'insert':
       return `${s.cancel ? 'open and cancel' : 'insert'} ${s.what} from the ${s.via}${s.cancel ? ` (${s.cancel})` : ''}`;
     case 'undo':
-      return 'undo (Ctrl+Z)';
+      return 'undo (Mod+Z)';
     case 'undoRedo':
-      return 'undo, then redo (Ctrl+Z, Ctrl+Shift+Z)';
+      return 'undo, then redo (Mod+Z, Mod+Shift+Z)';
     case 'coauthor':
       return `co-author in Source types " zqN co" after "${s.anchor}"`;
     case 'breakBuild':
@@ -1051,7 +1051,7 @@ export class Session {
       case 'undo': {
         if (!this.touched) return 'nothing has changed yet';
         await this.guard();
-        await page.keyboard.press('Control+z');
+        await page.keyboard.press('ControlOrMeta+z');
         await this.saved({
           region: around2(this.model, this.touched),
           counts: UNDONE,
@@ -1064,13 +1064,13 @@ export class Session {
         if (!this.touched) return 'nothing has changed yet';
         await this.guard();
         const was = this.model;
-        await page.keyboard.press('Control+z');
+        await page.keyboard.press('ControlOrMeta+z');
         await this.saved({
           region: around2(this.model, this.touched),
           counts: UNDONE,
           why: 'undo',
         });
-        await page.keyboard.press('Control+Shift+z');
+        await page.keyboard.press('ControlOrMeta+Shift+z');
         await this.saved({ exact: [was] }, 'redo after undo gives back the file as it was');
         this.caret = await this.caretNow(null);
         return;
@@ -1552,10 +1552,10 @@ export class Session {
       Footnote: 'Insert a footnote',
     }[what];
     const keys = {
-      Equation: ['Control+Shift+E', 'Alt+='],
-      Citation: ['Control+Alt+K', 'Alt+c'],
-      Table: ['Control+Alt+T'],
-      Footnote: ['Control+Alt+F'],
+      Equation: ['ControlOrMeta+Shift+E', 'Alt+='],
+      Citation: ['ControlOrMeta+Alt+K', 'Alt+c'],
+      Table: ['ControlOrMeta+Alt+T'],
+      Footnote: ['ControlOrMeta+Alt+F'],
     }[what];
     if (via === 'toolbar') {
       const button = page
