@@ -38,7 +38,7 @@ test('Mod+Shift+L swaps Pages and Source with the caret in the same word', async
   await page.keyboard.press('ArrowLeft');
 
   // To Source: the caret is in that word, the PDF pane is beside the code.
-  await page.keyboard.press('Control+Shift+L');
+  await page.keyboard.press('ControlOrMeta+Shift+L');
   const code = page.locator('.editor .cm-content');
   await expect(code).toBeVisible();
   await expect(pagesView).toHaveCount(0);
@@ -50,7 +50,7 @@ test('Mod+Shift+L swaps Pages and Source with the caret in the same word', async
   expect(box!.x + box!.width).toBeLessThanOrEqual(pdf!.x);
 
   // And back: full width, no PDF pane, the caret in the same word.
-  await page.keyboard.press('Control+Shift+L');
+  await page.keyboard.press('ControlOrMeta+Shift+L');
   await expect(pagesView).toBeVisible();
   await expect(pdfPane).toBeHidden();
   await expect(handle).toBeHidden();
@@ -113,9 +113,9 @@ test('the caret the toggle carried stays when the paper’s own look arrives', a
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('Control+Shift+L');
+  await page.keyboard.press('ControlOrMeta+Shift+L');
   await expect(page.locator('.editor .cm-content')).toBeFocused();
-  await page.keyboard.press('Control+Shift+L');
+  await page.keyboard.press('ControlOrMeta+Shift+L');
   await expect(galley).toBeFocused();
   await expect.poll(() => inWord(page)).toBe('zyzzyva');
 

@@ -370,7 +370,7 @@ test.describe('tables and figures without false alarms (G1-F29)', () => {
     // A comment of its own (a whole line, or after the row's end) is not a percent sign.
     await page.keyboard.press('Enter');
     // One key puts it right: the % becomes \%, the note goes, and the caret stays where it was.
-    await page.keyboard.press('Control+.');
+    await page.keyboard.press('ControlOrMeta+.');
     await expect(page.locator(MINI)).toHaveValue(/5 & 82\\% & 61 \\\\\n {2}\\end\{tabular\}/);
     await expect(page.locator(NOTE)).toBeHidden();
     await page.keyboard.type('% a comment of mine');
