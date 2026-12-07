@@ -880,6 +880,47 @@ describe('nested lists and item labels (P28)', () => {
     }
   });
 
+  test('random nested lists parse losslessly, and reparse as a full parse does', () => {
+    const envs = ['itemize', 'enumerate', 'description'];
+    const bits = [
+      ...['\\begin{itemize}', '\\end{itemize}', '\\begin{enumerate}[(a)]', '\\end{enumerate}'],
+      ...['\\item ', '\\item[x] ', '\\item [y]', '[', ']', ' word', '\n', '\n  ', '\n\n'],
+      ...['%c\n', '{', '}', '\\emph{', '$x$'],
+    ];
+    /** A list nested up to three deep, with labels, options and indentation of all kinds. */
+    const tree = (r: ReturnType<typeof rng>, depth: number): string => {
+      const env = r.pick(envs);
+      const pad = (k: number) => '\n' + ' '.repeat(r.int(2) * 2 * k);
+      let out = `\\begin{${env}}${r.int(4) ? '' : '[noitemsep]'}`;
+      for (let k = 1 + r.int(3); k > 0; k--) {
+        out += `${pad(depth + 1)}\\item${r.int(3) ? ' ' : '[L] '}${r.int(5) ? 'word two' : ''}`;
+        if (depth < 3 && !r.int(3)) out += pad(depth + 1) + tree(r, depth + 1);
+      }
+      return `${out}${pad(depth)}\\end{${env}}`;
+    };
+    let deep = 0;
+    for (let seed = 0; seed < Math.ceil(N / 10); seed++) {
+      const r = rng(5000 + seed);
+      let src = `${tree(r, 0)}\n`;
+      let inc = parse(src);
+      assertLossless(inc);
+      if (inc.blocks[0].body.kind === 'list' && inc.blocks[0].body.items.some((it) => it.depth))
+        deep++;
+      for (let step = 0; step < 10; step++) {
+        const at = r.int(src.length + 1);
+        src = src.slice(0, at) + r.pick(bits) + src.slice(at + r.int(3));
+        inc = reparse(inc, src);
+        const full = parse(src);
+        assertLossless(full);
+        expect(JSON.stringify(inc.blocks), `seed ${seed} step ${step}`).toBe(
+          JSON.stringify(full.blocks),
+        );
+      }
+    }
+    // The nested lists were read as items, not left raw.
+    expect(deep).toBeGreaterThan(N / 50);
+  });
+
   test('typing in a nested item or its label reparses to what a full parse gives', () => {
     const src =
       '\\begin{itemize}\n  \\item[x] One\n  \\begin{itemize}\n    \\item Two\n  \\end{itemize}\n  \\item Three\n\\end{itemize}\n';

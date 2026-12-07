@@ -3,6 +3,7 @@
 // `\item[label]` keeps its bytes through every edit in its item.
 import { TextSelection } from '@tiptap/pm/state';
 import { describe, expect, test } from 'vitest';
+import { rng } from '../../latex/src/testutil.ts';
 import { fixtures, replica, textblocks, type Replica } from './harness.ts';
 import { nestItem } from './translate.ts';
 
@@ -166,6 +167,54 @@ describe('Tab and Shift+Tab on a list item (P28)', () => {
     }
     expect(moved).toBeGreaterThan(5);
   });
+});
+
+test('random Tab and Shift+Tab on random nested lists: each is taken whole or not at all', () => {
+  const envs = ['itemize', 'enumerate', 'description'];
+  const tree = (r: ReturnType<typeof rng>, depth: number): string => {
+    const env = r.pick(envs);
+    const pad = (k: number) => '\n' + ' '.repeat(r.int(2) * 2 * k);
+    let out = `\\begin{${env}}${r.int(4) ? '' : '[noitemsep]'}`;
+    for (let k = 1 + r.int(3); k > 0; k--) {
+      out += `${pad(depth + 1)}\\item${r.int(3) ? ' ' : '[L] '}w${r.int(100)}`;
+      if (depth < 3 && !r.int(3)) out += pad(depth + 1) + tree(r, depth + 1);
+    }
+    return `${out}${pad(depth)}\\end{${env}}`;
+  };
+  let taken = 0;
+  for (let seed = 0; seed < 300; seed++) {
+    const r = rng(seed);
+    const rep = replica(`Text.\n\n${tree(r, 0)}\n\nMore.\n`);
+    for (let step = 0; step < 12; step++) {
+      const its = textblocks(rep).filter((t) => !t.para);
+      if (!its.length) break;
+      rep.select(r.pick(its).start);
+      const tr = nestItem(rep.state, r.int(2) ? 1 : -1);
+      if (!tr) continue;
+      const before = rep.src;
+      const want = (() => {
+        const out: number[] = [];
+        tr.doc.descendants((n) => void (n.type.name === 'list_item' && out.push(n.attrs.depth)));
+        return out;
+      })();
+      const ok = rep.dispatch(tr);
+      try {
+        rep.check();
+        // Taken: the items are at the depths asked for, with their words as they were.
+        if (ok) taken++;
+        if (ok) expect(depths(rep)).toEqual(want);
+        else expect(rep.src).toBe(before);
+        expect(rep.src.replace(/\\(begin|end)\{\w+\}(\[noitemsep\])?|\s/g, '')).toBe(
+          before.replace(/\\(begin|end)\{\w+\}(\[noitemsep\])?|\s/g, ''),
+        );
+      } catch (err) {
+        throw new Error(`seed ${seed} step ${step}: ${(err as Error).message}\n${before}`, {
+          cause: err,
+        });
+      }
+    }
+  }
+  expect(taken).toBeGreaterThan(300);
 });
 
 describe('edits that would split a nested list are refused (P28)', () => {
