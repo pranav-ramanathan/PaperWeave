@@ -188,3 +188,41 @@ test('every window closed gives the caret back where it was, while a build lands
     .poll(() => exported(page), { timeout: 15_000 })
     .toBe(MAIN.replace('Swift is', 'Swift too is'));
 });
+
+test('Escape from a toolbar dialog gives the next key back to Pages before the close event', async ({
+  browser,
+}) => {
+  const { page, email } = await person(browser, 'pages-toolbar-cancel');
+  await signInWithPaper(page, email, `Pages toolbar cancel ${run}`, [
+    { path: 'main.tex', text: MAIN },
+  ]);
+  await expect(page.locator(GALLEY)).toBeVisible();
+  await atRest(page);
+  const at = await pointAfter(page, GALLEY, 'Swift');
+  await page.mouse.click(at.x, at.y);
+
+  const toolbar = page.getByRole('toolbar', { name: 'Editor tools' });
+  let before = 'Swift';
+  for (const [tool, name, text] of [
+    ['Footnote', 'Insert a footnote', ' new'],
+    ['Citation', 'Insert a citation', ' text'],
+  ]) {
+    await expect.poll(() => where(page)).toMatchObject({ focused: true, before, collapsed: true });
+    await toolbar.getByRole('button', { name: tool, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name });
+    await expect(dialog).toBeVisible();
+    // A busy browser can give the keyboard back before it delivers the native close event.
+    await dialog.evaluate((el) => {
+      el.addEventListener('close', (e) => e.stopImmediatePropagation(), {
+        capture: true,
+        once: true,
+      });
+    });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    expect(await where(page)).toMatchObject({ focused: true, before, collapsed: true });
+    await page.keyboard.type(text);
+    before += text;
+    await expect.poll(() => exported(page)).toBe(MAIN.replace('Swift is', `${before} is`));
+  }
+});

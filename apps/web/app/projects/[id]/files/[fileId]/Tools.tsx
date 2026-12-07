@@ -61,11 +61,22 @@ function Window(props: {
   id: string;
   title: ReactNode;
   onSubmit(): void;
+  onCancel(): void;
   onClose(): void;
   children: ReactNode;
 }) {
   return (
-    <dialog ref={props.box} className="tool" aria-labelledby={props.id} onClose={props.onClose}>
+    <dialog
+      ref={props.box}
+      className="tool"
+      aria-labelledby={props.id}
+      onCancel={(e) => {
+        // Close through the request so the editor restores the caret in the same render.
+        e.preventDefault();
+        props.onCancel();
+      }}
+      onClose={props.onClose}
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -199,6 +210,7 @@ export function FormulaBox(props: {
             : 'Edit formula'
       }
       onSubmit={() => void apply()}
+      onCancel={onDone}
       onClose={onDone}
     >
       {request?.place && (
@@ -445,6 +457,7 @@ export function FloatBox(props: {
       id="float-title"
       title={figure ? 'Insert a figure' : 'Insert a table'}
       onSubmit={() => void insert()}
+      onCancel={() => onDone(request)}
       onClose={() => !box.current?.open && onDone(shown.current)}
     >
       {figure ? (
@@ -583,6 +596,7 @@ export function HeadingBox(props: {
       id="heading-title"
       title="Insert a heading"
       onSubmit={() => void insert()}
+      onCancel={() => onDone(request)}
       // A close event can arrive after the window was asked for again (a key pressed just after
       // Escape): it is about the window that went, so it ends that request and not the new one.
       onClose={() => !box.current?.open && onDone(shown.current)}
@@ -670,6 +684,7 @@ export function FootnoteBox(props: {
       id="footnote-title"
       title="Insert a footnote"
       onSubmit={() => void insert()}
+      onCancel={() => onDone(request)}
       onClose={() => !box.current?.open && onDone(shown.current)}
     >
       <label>
@@ -765,6 +780,7 @@ function Picker(props: {
       id={props.id}
       title={props.title}
       onSubmit={() => void insert()}
+      onCancel={onDone}
       onClose={onDone}
     >
       <label>
