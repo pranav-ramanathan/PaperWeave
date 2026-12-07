@@ -318,9 +318,9 @@ async function press(page: Page, key: string, from: Where): Promise<Where> {
   return now;
 }
 
-/** The picture of `env` (its first canvas). */
+/** The picture of `env` (its first canvas; the reference list is drawn as its text, P52). */
 const picture = (page: Page, env: string) =>
-  page.locator(`${GALLEY} .pg-hard-wrap[data-crop="${env}"] canvas`).first();
+  page.locator(`${GALLEY} .pg-hard-wrap[data-crop="${env}"] :is(canvas, .pg-bib)`).first();
 
 /** Click a picture at `frac` of its height (in the middle across), scrolled into view first. */
 async function clickPicture(page: Page, env: string, frac = 0.5) {

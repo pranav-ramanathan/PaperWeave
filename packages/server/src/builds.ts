@@ -306,7 +306,7 @@ export async function buildOutput(
   userId: string,
   projectId: string,
   buildId: string,
-  what: 'pdf' | 'log' | 'synctex',
+  what: 'pdf' | 'log' | 'synctex' | 'bbl',
 ): Promise<Uint8Array> {
   const bytes = await store.get(await buildOutputDigest(db, userId, projectId, buildId, what));
   if (!bytes) throw new AppError('not_found', 'No such build output.');
@@ -319,10 +319,11 @@ export async function buildOutputDigest(
   userId: string,
   projectId: string,
   buildId: string,
-  what: 'pdf' | 'log' | 'synctex',
+  what: 'pdf' | 'log' | 'synctex' | 'bbl',
 ): Promise<string> {
-  // `what` names a column, so it must be one of these three and nothing else.
-  if (!['pdf', 'log', 'synctex'].includes(what))
+  // `what` names a column, so it must be one of these four and nothing else. The .bbl is the
+  // bibliography the build read (kept only then, builder.ts): the entries in their printed order.
+  if (!['pdf', 'log', 'synctex', 'bbl'].includes(what))
     throw new AppError('not_found', 'No such build output.');
   await authorize(db, userId, id(projectId), 'project.read');
   const { rows } = await db.query(

@@ -5,6 +5,8 @@ export type Bibliography = {
   entries: Record<string, string>;
   /** False until it has been read: until then no citation is called missing. */
   known: boolean;
+  /** Where each key's record is: its file (a .bib, or the .bbl a paper came with) and line. */
+  places?: Record<string, { fileId: string; line: number }>;
 };
 
 let current: Bibliography = { entries: {}, known: false };

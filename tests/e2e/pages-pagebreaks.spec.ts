@@ -210,8 +210,12 @@ for (const paper of PAPERS)
       .evaluateAll((els) =>
         els.map((e) => ({
           env: (e as HTMLElement).dataset.crop!,
-          canvases: e.querySelectorAll('canvas.pg-hard-crop').length,
-          label: e.querySelector('canvas.pg-hard-crop')?.getAttribute('aria-label') ?? '',
+          // A picture is its canvas; the reference list is drawn as the PDF's text instead (P52).
+          canvases: e.querySelectorAll('canvas.pg-hard-crop, .pg-bib').length,
+          label:
+            e.querySelector('canvas.pg-hard-crop')?.getAttribute('aria-label') ??
+            e.querySelector<HTMLElement>('.pg-bib')?.dataset.said ??
+            '',
         })),
       );
     expect(

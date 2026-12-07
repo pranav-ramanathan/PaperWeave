@@ -24,3 +24,8 @@ test('the log is served as UTF-8, because that is what TeX echoes of the sources
   expect((await get('log')).headers.get('content-type')).toBe('text/plain; charset=utf-8');
   expect((await get('pdf')).headers.get('content-type')).toBe('application/pdf');
 });
+
+test('the bibliography a build read is served as text; other names are not outputs', async () => {
+  expect((await get('bbl')).headers.get('content-type')).toBe('text/plain; charset=utf-8');
+  expect((await get('aux')).status).toBe(404);
+});
