@@ -1018,10 +1018,16 @@ function decorate(
   laid.parts.forEach((part, i) => {
     // A list item after the first starts where its row goes by the margin above it.
     const jump = i > 0 ? jumpAt(p, part.row) : null;
-    if (jump !== null)
+    const rightItem =
+      split &&
+      f.cols > 1 &&
+      laid.node.type.name === 'list' &&
+      target(sliceOfRow(p, part.row).slice, f).col > 0;
+    if (jump !== null || rightItem)
       out.push(
         Decoration.node(part.pos - 1, part.pos - 1 + part.node.nodeSize, {
-          style: `margin-top:${jump}px`,
+          ...(jump === null ? {} : { style: `margin-top:${jump}px` }),
+          ...(rightItem ? { class: 'pg-list-right' } : {}),
         }),
       );
     out.push(

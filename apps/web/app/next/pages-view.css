@@ -253,6 +253,20 @@
   height: 0;
   pointer-events: none;
 }
+/* A split list's item box starts at the left edge, but its marker belongs beside its first row. */
+.pg-root:not([data-reading]) .pg-list-right {
+  position: relative;
+  list-style-type: none;
+}
+.pg-root:not([data-reading]) .pg-list-right::before {
+  content: '•' / '';
+  position: absolute;
+  top: 0;
+  right: calc(100% - var(--pg-c1) + 0.4em);
+}
+.pg-root:not([data-reading]) ol > .pg-list-right::before {
+  content: counter(list-item) '.' / '';
+}
 /* The box of a split block can cover text in the other column. Only its own lines take clicks. */
 .pg-root:not([data-reading]) .pg-multicolumn {
   pointer-events: none;
