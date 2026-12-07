@@ -199,7 +199,8 @@ export const envOf = (src: string) =>
 export const isHard = (node: PMNode) =>
   node.type.name === 'raw_block' &&
   (/^\s*\\begin\s*\{(?!document\})/.test(node.attrs.src) ||
-    /^\s*\\(?:maketitle|bibliography|printbibliography)(?![a-zA-Z])/.test(node.attrs.src));
+    /^\s*\\(?:maketitle|bibliography|printbibliography)(?![a-zA-Z])/.test(node.attrs.src) ||
+    /^\s*\\twocolumn\s*\[/.test(node.attrs.src));
 
 const CHANGED =
   'That text changed before the edit arrived. Your version is kept here; press Escape again to drop it.';
@@ -410,10 +411,12 @@ export function createHard(env: HardEnv): Hards {
     // A picture in pieces (across a page) is set as the layout can: one box goes on one page.
     const one = pieces.length === 1 && !(open && open.node === node);
     const r = pieces[0]!;
+    const span = one && envOfNode(node) === 'twocolumn' && env.frame.cols > 1 ? env.frame.cols : 1;
     return {
       kind: 'box',
       height: height(node),
       preserveHeight: true,
+      ...(span > 1 ? { span } : {}),
       ...(one ? { at: { page: r.page, x: r.x, y: r.y } } : {}),
     };
   };

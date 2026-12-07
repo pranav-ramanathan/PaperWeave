@@ -39,6 +39,8 @@ export type Block = {
   height?: number;
   /** The painted box needs its full height even between rows pinned to the PDF. */
   preserveHeight?: boolean;
+  /** Columns a box proven by a build spans, starting at its anchor. */
+  span?: number;
   /** The glue above the block. It is in the galley, but dropped at the top of a page. */
   space?: number;
   /** How far that glue may stretch (TeX's `plus`). Only used to judge breaks. */
@@ -110,6 +112,8 @@ export type Pagination = {
   tops: number[];
   /** One per slice: where it starts. Kept for the next incremental run. */
   columns: ColumnStart[];
+  /** Where a slice starts below a title spanning columns, in pixels from its usual top. */
+  columnHeads?: number[];
   blocks: readonly Block[];
   rules: Rules;
   shape: Shape;

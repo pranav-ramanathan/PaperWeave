@@ -90,6 +90,22 @@ function paper(n: number, seed: number, f: Frame): Block[] {
 
 const rules = { leading: ARTICLE.lineH, club: 150, widow: 150 };
 
+test('a paragraph split into the second column starts below the spanning title', () => {
+  const f = { ...ARTICLE, cols: 2, colH: 10 * ARTICLE.lineH };
+  const room = 4 * f.lineH;
+  const blocks: Block[] = [
+    { id: 'title', kind: 'box', height: room, span: 2, at: [{ slice: 0, top: 0 }] },
+    { id: 'prose', kind: 'text', lines: 10, changed: true },
+  ];
+  const { blocks: placed } = place(blocks, rules, f);
+  const prose = placed[1];
+  const split = prose.splits[0];
+  expect(split.slice).toBe(1);
+  expect(rowBox(prose, split.row, f.lineH, f).y).toBeCloseTo(target(1, f).y + room);
+  const previous = rowBox(prose, split.row - 1, f.lineH, f).y;
+  expect(previous + f.lineH + split.jump).toBeCloseTo(target(1, f).y + room);
+});
+
 test('every slice starts a whole number of columns down the galley', () => {
   const f = ARTICLE;
   for (const seed of [1, 2, 3, 4, 5]) {

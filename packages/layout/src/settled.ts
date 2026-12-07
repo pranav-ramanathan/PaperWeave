@@ -109,7 +109,10 @@ export function floatsOf(blocks: readonly Block[], anchors = blocks.map(anchorsO
     const at = anchors[b];
     if (!at) continue;
     const a = at[0]!;
-    if (isBox(blocks[b]) && ((last && before(a, last)) || (next[b] && before(next[b]!, a)))) {
+    if (
+      isBox(blocks[b]) &&
+      ((blocks[b].span ?? 1) > 1 || (last && before(a, last)) || (next[b] && before(next[b]!, a)))
+    ) {
       out[b] = true;
       continue;
     }
@@ -143,12 +146,17 @@ export function paginateSettled(
   // the page builder is not among them any more).
   type Room = { b: number; slice: number; top: number; bottom: number };
   const apart = floatsOf(blocks, anchors);
-  const roomOf = (b: number): Room => {
+  const spanning = apart.map((is, b) => is && (blocks[b].span ?? 1) > 1);
+  const reserve = (rooms: Room[], b: number) => {
     const a = anchors[b]![0]!;
-    return { b, slice: a.slice, top: a.top, bottom: a.top + rowHeight(blocks[b], rules) };
+    const bottom = a.top + rowHeight(blocks[b], rules);
+    const end = a.slice + (blocks[b].span ?? 1);
+    // A column under the title starts below it, including when the PDF leaves room above it.
+    const top = spanning[b] ? Math.min(0, a.top) : a.top;
+    for (let slice = a.slice; slice < end; slice++) rooms.push({ b, slice, top, bottom });
   };
   const floats: Room[] = [];
-  apart.forEach((is, b) => is && floats.push(roomOf(b)));
+  apart.forEach((is, b) => is && reserve(floats, b));
   let done: Room[] = [];
   /** Where slice `s` is clear of the floats that start above `limit` on it: below them. */
   const headOf = (among: readonly Room[], s: number, limit: number) =>
@@ -246,8 +254,18 @@ export function paginateSettled(
   /** Set a float where the build set it, apart: the walk is where it was. */
   const float = (b: number) => {
     places[b] = { slice: anchors[b]![0]!.slice, splits: [], fixed: 0, apart: true };
-    done.push(roomOf(b));
+    reserve(done, b);
   };
+  // A spanning title keeps its PDF room even when the text around it has to flow.
+  spanning.forEach((is, b) => {
+    if (is) float(b);
+  });
+  const columnHeads: number[] = [];
+  for (const room of done)
+    columnHeads[room.slice] = Math.max(columnHeads[room.slice] ?? 0, room.bottom);
+  const flowing = columnHeads.length
+    ? blocks.map((block, b) => (spanning[b] ? { ...block, height: 0, space: 0 } : block))
+    : blocks;
   /** Whether a slice starting with row `line` of block `b` starts where the build's did. */
   const inStep = (b: number, line: number, s: number) => {
     const at = anchors[b];
@@ -264,7 +282,7 @@ export function paginateSettled(
    * at the slice's head, and ends above one further down).
    */
   const flow = (b: number, line: number): [number, number] | null => {
-    done = done.filter((f) => f.b < b);
+    done = done.filter((f) => spanning[f.b] || f.b < b);
     for (;;) {
       if (b >= n) return null;
       open(k, b, line);
@@ -279,8 +297,9 @@ export function paginateSettled(
         [y, empty, below, used] = [clear, false, true, clear];
         foot = footOf(done, k, used);
       }
-      const next = buildColumn(blocks, b, line, foot, rules, used);
+      const next = buildColumn(flowing, b, line, foot, rules, used);
       for (let i = b; i <= next.block && i < n; i++) {
+        if (spanning[i]) continue;
         const from = i === b ? line : 0;
         const to = i === next.block ? next.line : rowsOf(blocks[i]);
         for (let r = from; r < to; r++) stack(i, r);
@@ -476,7 +495,7 @@ export function paginateSettled(
   while (b < n) {
     // A float is where the build set it, whatever the walk is doing around it.
     if (apart[b] && line === 0) {
-      float(b);
+      if (!spanning[b]) float(b);
       b++;
       continue;
     }
@@ -508,7 +527,7 @@ export function paginateSettled(
   for (const f of done)
     while (columns.length <= f.slice) columns.push({ block: n, line: 0, seen: n });
   if (!columns.length) columns.push({ block: 0, line: 0, seen: n });
-  return finish(blocks, rules, shape, columns, places);
+  return finish(blocks, rules, shape, columns, places, columnHeads);
 }
 
 /**
@@ -524,6 +543,7 @@ function finish(
   shape: Shape,
   columns: ColumnStart[],
   places: Place[],
+  columnHeads: number[],
 ): Pagination {
   const n = blocks.length;
   const tops: number[] = new Array(n).fill(0);
@@ -533,7 +553,7 @@ function finish(
   columns.forEach((c, k) => {
     heads.push(head);
     const next = columns[k + 1] ?? { block: n, line: 0 };
-    let y = 0;
+    let y = columnHeads[k] ?? 0;
     let empty = true;
     for (
       let b = c.block, line = c.line;
@@ -570,6 +590,7 @@ function finish(
     places,
     tops,
     columns,
+    ...(columnHeads.length ? { columnHeads } : {}),
     blocks,
     rules,
     shape,

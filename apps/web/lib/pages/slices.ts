@@ -67,7 +67,7 @@ export function offset(k: number, f: Frame) {
 }
 
 /** Where a split block's lines from `row` on are shown: in `slice`, after a jump in the flow. */
-export type Split = { row: number; slice: number; jump: number };
+export type Split = { row: number; slice: number; jump: number; head?: number };
 
 /** A block's place in the galley. */
 export type Placed = {
@@ -94,6 +94,8 @@ export type Placed = {
    * galley: `top` is where the galley was when it came, and the block after it goes on from there.
    */
   apart?: true;
+  /** Columns an out-of-flow picture covers. */
+  span?: number;
 };
 
 export type Placement = {
@@ -128,7 +130,16 @@ export function place(
     if (apart) {
       // A float: where the build set it, out of the galley's flow (`Placed.apart`).
       const shown = [target(k, f).y + block.at![0]!.top];
-      out[b] = { slice: k, top: g, pad: 0, height: block.height!, splits: [], shown, apart: true };
+      out[b] = {
+        slice: k,
+        top: g,
+        pad: 0,
+        height: block.height!,
+        splits: [],
+        shown,
+        apart: true,
+        span: block.span,
+      };
       continue;
     }
     if (fixed !== undefined) {
@@ -143,7 +154,11 @@ export function place(
     // is dropped there, as TeX drops it; a box taller than a column can leave the galley below the
     // head, and it then starts where it is); or below the block before it, its glue between.
     const first =
-      set !== undefined ? k * H + set : starts ? Math.max(g, k * H) : g + (block.space ?? 0);
+      set !== undefined
+        ? k * H + set
+        : starts
+          ? Math.max(g, k * H + (pag.columnHeads?.[k] ?? 0))
+          : g + (block.space ?? 0);
     // Less than nothing where the room a build left is less than the glue.
     const pad = first - g;
     const lh = block.lineHeight ?? rules.leading;
@@ -155,10 +170,11 @@ export function place(
     const placed: Split[] = splits.map((row, i) => {
       const j = k + i; // the slice the lines before `row` are in
       const used = top + pad + row * lh + extra - j * H;
-      extra += H - used;
-      const jump = target(j + 1, f).y - (shownTop + pad + row * lh + jumped);
+      const head = pag.columnHeads?.[j + 1] ?? 0;
+      extra += H - used + head;
+      const jump = target(j + 1, f).y + head - (shownTop + pad + row * lh + jumped);
       jumped += jump;
-      return { row, slice: j + 1, jump };
+      return { row, slice: j + 1, jump, head };
     });
     const height = pad + rows + extra;
     out[b] = { slice: k, top, pad, height, splits: placed };
@@ -186,7 +202,8 @@ function placeSet(block: Block, pag: Pagination, b: number, g: number, rules: Ru
   const first =
     fixed === 0
       ? target(k, f).y + at[0]!.top
-      : shownTop + (starts ? Math.max(0, k * H - g) : (block.space ?? 0));
+      : shownTop +
+        (starts ? Math.max(0, k * H + (pag.columnHeads?.[k] ?? 0) - g) : (block.space ?? 0));
   const shown = [first];
   const jumps: (number | undefined)[] = [undefined];
   const placed: Split[] = [];
@@ -198,7 +215,11 @@ function placeSet(block: Block, pag: Pagination, b: number, g: number, rules: Ru
     const was = shown[row - 1] + step;
     // Where the build set it; a row it did not prove under the row before, or at its slice's head.
     const a = row >= fixed! ? at[row] : null;
-    const want = a ? target(next, f).y + a.top : next !== slice ? target(next, f).y : was;
+    const want = a
+      ? target(next, f).y + a.top
+      : next !== slice
+        ? target(next, f).y + (pag.columnHeads?.[next] ?? 0)
+        : was;
     if (next !== slice) placed.push({ row, slice: next, jump: want - was });
     // A row of the part the build set always has its jump, if only of nothing: its line ends in a
     // block of its own, never where the browser would wrap.
@@ -227,12 +248,14 @@ export const jumpAt = (p: Placed, row: number) =>
 export function sliceOfRow(p: Placed, row: number) {
   let slice = p.slice;
   let base = 0;
+  let head = 0;
   for (const s of p.splits) {
     if (row < s.row) break;
     slice = s.slice;
     base = s.row;
+    head = s.head ?? 0;
   }
-  return { slice, base };
+  return { slice, base, head };
 }
 
 /**
@@ -240,11 +263,13 @@ export function sliceOfRow(p: Placed, row: number) {
  * (a box has one row, its whole height).
  */
 export function rowBox(p: Placed, row: number, lh: number, f: Frame) {
-  const { slice, base } = sliceOfRow(p, row);
+  const { slice, base, head } = sliceOfRow(p, row);
   const to = target(slice, f);
   if (p.shown) return { slice, x: to.x, y: p.shown[row], col: to.col };
   const y =
-    slice === p.slice ? p.top + p.pad + row * lh + offset(p.slice, f).y : to.y + (row - base) * lh;
+    slice === p.slice
+      ? p.top + p.pad + row * lh + offset(p.slice, f).y
+      : to.y + head + (row - base) * lh;
   return { slice, x: to.x, y, col: to.col };
 }
 

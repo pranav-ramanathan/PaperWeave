@@ -45,6 +45,42 @@ describe('paginateSettled', () => {
     expect(paginateSettled(blocks, RULES, SHAPE)).toEqual(plain);
   });
 
+  test('a full-width title leaves room in both columns', () => {
+    const title = {
+      id: 'title',
+      kind: 'box',
+      height: 30,
+      at: rows(0, 0, 1),
+      span: 2,
+    } satisfies Block;
+    const blocks = [
+      title,
+      text('left', 7, { at: rows(0, 30, 7) }),
+      text('right', 2),
+      text('right anchor', 1, { at: rows(1, 55, 1) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(pag.places[0].apart).toBe(true);
+    expect(where(pag, blocks)).toEqual([
+      'title@0/0',
+      'left@0/30',
+      'right@1/35',
+      'right anchor@1/55',
+    ]);
+  });
+
+  test('a full-width title keeps its room when text must flow before the first known line', () => {
+    const blocks: Block[] = [
+      { id: 'preamble', kind: 'box', height: 0, changed: true },
+      { id: 'title', kind: 'box', height: 40, span: 2, at: [{ slice: 0, top: 20 }] },
+      text('left', 4),
+      text('right', 2),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(pag.places[1].apart).toBe(true);
+    expect(where(pag, blocks).slice(1)).toEqual(['title@0/20', 'left@0/60', 'right@1/60']);
+  });
+
   test('proven rows are where the build set them, the glue and line heights aside', () => {
     // TeX's lines are 9.5 apart, not the look's 10, and the build put "b" lower than the glue
     // would: the rows are the build's all the same.
