@@ -19,6 +19,7 @@ import {
   approximately,
   BUILDING,
   FAILED,
+  failedWords,
   MATCHES,
   NOT_BUILT,
   overlaps,
@@ -74,6 +75,27 @@ describe('the status', () => {
     expect(said({ pdf: 'ahead' }).words).toBe(AHEAD);
     // Ahead says ahead whatever the page shows.
     expect(said({ pdf: 'ahead', unlike: [{ pos: 1, page: 1, what: 'x' }] }).words).toBe(AHEAD);
+  });
+
+  test('a failed build names its first error, and where, in its own words (G1-F31)', () => {
+    expect(
+      said({
+        pdf: 'failed',
+        error: { message: 'Too many }’s.', file: 'main.tex', line: 71 },
+      }),
+    ).toEqual({
+      state: 'failed',
+      words: 'The last build failed: Too many }’s (main.tex, line 71).',
+    });
+    expect(
+      said({ pdf: 'failed', error: { message: 'The build service could not run.' } }).words,
+    ).toBe('The last build failed: The build service could not run.');
+    expect(failedWords({ message: 'File `x.sty’ not found', file: 'main.tex' })).toBe(
+      'The last build failed: File `x.sty’ not found (main.tex).',
+    );
+    // A build that said no error is said to have failed, as before.
+    expect(failedWords(null)).toBe(FAILED);
+    expect(failedWords({ message: '' })).toBe(FAILED);
   });
 
   test('the latest build read the text, but the page is not settled on it yet: not "Matches"', () => {

@@ -17,7 +17,7 @@
 // afresh once; a row still hidden a second and a half later is named by the status, in red
 // (`data-state="covered"`), until it is seen again. The root says how many were found when it
 // last looked (`data-cover`; absent while it has not, or is not sure yet).
-import type { Bridge } from '@paperweave/bridge';
+import { type Bridge, fromSrc } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
@@ -377,6 +377,9 @@ export function facts(env: FeatureEnv, settled: string | null): PageFacts {
   const latest = builds()?.latest?.id ?? null;
   const reading = env.root.hasAttribute('data-reading');
   const base: PageFacts = { pdf, latest, settled, caughtUp: false, reading, unlike: [] };
+  // A failed build's first error, as Source's diagnostics list it first (G1-F31).
+  if (pdf === 'failed')
+    base.error = builds()?.latest?.diagnostics.find((d) => d.severity === 'error');
   if (pdf !== 'current' || !latest || settled !== latest) return base;
   // The look, the pictures and the printed text are this build's, and nothing is laid out on an
   // estimate (far.ts brings the pages far from the screen up to date between keys).
@@ -527,6 +530,28 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
   });
   // The list goes after the button whatever order they were found in.
   which.after(list);
+  // A failed build's first error, where it is in this file: a way to its line on the page
+  // (G1-F31). The line is the build's, of the text it read.
+  const error = find('pg-error', () => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pg-error';
+    b.hidden = true;
+    return b;
+  });
+  let errorLine = 0;
+  const toError = () => {
+    if (!errorLine || view.isDestroyed) return;
+    const pos = lineStart(env, view, errorLine);
+    const node = view.state.doc.nodeAt(pos);
+    // A box (the LaTeX the build stopped in, a picture) is selected whole; text gets the caret.
+    if (node?.isAtom && node.isBlock) return goTo(view, pos);
+    view.focus();
+    view.dispatch(
+      view.state.tr.setSelection(Selection.near(view.state.doc.resolve(pos))).scrollIntoView(),
+    );
+  };
+  error.addEventListener('click', toError);
   let parts: readonly Unlike[] = [];
   let listed = '';
   const draw = () => {
@@ -564,6 +589,10 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
       line.dataset.pdf = f.pdf;
       // A hidden line is said at once, not when the reader next pauses: it is an alert.
       line.setAttribute('aria-live', state === 'covered' ? 'assertive' : 'polite');
+      const here = state === 'failed' && f.error?.line && f.error.file === env.source.path;
+      errorLine = here ? f.error!.line! : 0;
+      error.hidden = !errorLine;
+      if (errorLine) error.textContent = `Show line ${errorLine}`;
       parts = state === 'approximate' ? f.unlike : [];
       which.hidden = parts.length === 0;
       if (!parts.length) {
@@ -571,15 +600,36 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
         which.textContent = 'Show which';
       }
       draw();
-      pageSays({ state, words });
+      // In the reading layout the overlay still answers for the pages (G1-F31): what the status
+      // would say with them drawn. The layout is the same; only its sheets are not shown.
+      pageSays({
+        state,
+        words,
+        pages: state === 'reading' ? pageStatus({ ...f, reading: false }).words : words,
+      });
     },
     destroy() {
       which.removeEventListener('click', toggle);
+      error.removeEventListener('click', toError);
       pageSays(null);
       // A bar of the view's own goes with it; one kept from view to view keeps what it says.
       if (own) bar.remove();
     },
   };
+}
+
+/** Where line `n` (1-based) of the file's text starts on the page, as a document position. */
+function lineStart(env: FeatureEnv, view: EditorView, n: number): number {
+  const text = env.source.ytext.toString();
+  let at = 0;
+  for (let i = 1; i < n; i++) {
+    const nl = text.indexOf('\n', at);
+    if (nl < 0) break;
+    at = nl + 1;
+  }
+  // Past its indentation: the first thing written on it.
+  while (text[at] === ' ' || text[at] === '\t') at++;
+  return fromSrc(env.bridge.model, view.state.doc, at);
 }
 
 /** Put the caret on a part of the page the list names, and bring it into view. */

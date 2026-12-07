@@ -410,3 +410,48 @@ test('as laid out (the reading layout), the browser moves the caret inside the t
   expect(down(laid(P2 + 5, false), 'End')).toBe(false);
   expect(down(laid(P2 + 5, false), 'ArrowDown', { mod: true, alt: true })).toBe(false);
 });
+
+test('End on a line that ends inside a word goes to the end of the word, on the next line (G1-F31)', () => {
+  // "about dura-" "bility. We" "go on": TeX hyphenated "durability" at the first line's end.
+  const text = 'about durability. We go on';
+  const lines: Line[] = [
+    { from: 0, to: 10, trail: 0, hyphen: true, space: 0, natural: 100 },
+    { from: 10, to: 21, trail: 1, hyphen: false, space: 0, natural: 100 },
+    { from: 21, to: 26, trail: 0, hyphen: false, space: 0, natural: 50 },
+  ];
+  const one = schema.node('doc', null, [schema.node('paragraph', null, [schema.text(text)])]);
+  const H: KeyLayout = {
+    ...L,
+    count: () => 1,
+    rows: () => 3,
+    rowAt: (pos) => ({ b: 0, row: lines.findLastIndex((l) => l.from <= pos - 1) }),
+    line: (_, row) => ({ pos: 1, li: row, lines }),
+    shown: (_, row) => ({ slice: 0, x: target(0, f).x, y: 40 + 10 * row, h: 10 }),
+    block: () => ({ start: 0, node: one.child(0) as PMNode }),
+  };
+  const keys = pagesKeys(H);
+  const at = (pos: number, anchor = pos) => {
+    let state = EditorState.create({ doc: one, selection: TextSelection.create(one, anchor, pos) });
+    return {
+      get state() {
+        return state;
+      },
+      composing: false,
+      dispatch: (tr: Parameters<EditorView['dispatch']>[0]) => (state = state.apply(tr)),
+      dom: { ownerDocument: { getSelection: () => null } },
+    } as unknown as EditorView;
+  };
+  // From "ab|out": after "durability.", where the next sentence would go, not after "dura".
+  const view = at(1 + 2);
+  expect(keys.down(view, key('End'))).toBe(true);
+  expect(sel(view)).toEqual({ anchor: 1 + 17, head: 1 + 17 });
+  expect(one.textBetween(1, 1 + 17)).toBe('about durability.');
+  // With Shift, the selection runs to the same place.
+  const shifted = at(1 + 2);
+  expect(keys.down(shifted, key('End', { shift: true }))).toBe(true);
+  expect(sel(shifted)).toEqual({ anchor: 1 + 2, head: 1 + 17 });
+  // A line that ends after a space is as it was: End stops before the space.
+  const second = at(1 + 12);
+  expect(keys.down(second, key('End'))).toBe(true);
+  expect(sel(second).head).toBe(1 + 20);
+});

@@ -14,7 +14,8 @@
 // - Mod+Alt+Up and Down: the head of the page before or after (Up goes to the head of this page
 //   first, if the caret is not there yet).
 // - Home and End: the first and last place of the line as shown. End stops before the spaces the
-//   line ends in: behind them is the next line's first place, drawn there.
+//   line ends in: behind them is the next line's first place, drawn there. On a line that ends
+//   inside a word (a hyphen TeX put there), End goes to the end of the word, on the next line.
 // - Mod+Home and Mod+End: the first and last place of the text, as in the visual view.
 // - At either end of the paper the four vertical keys stop: the caret goes to the first or last
 //   place of the text, and "Start of paper" or "End of paper" is said (G1-F12). A box beyond the
@@ -41,7 +42,7 @@
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import type { Line } from './lines';
+import { ATOM, type Line, wordEnd } from './lines';
 import { unprintedOf } from './pageone';
 import { target } from './slices';
 import type { Frame } from './sheets';
@@ -337,10 +338,17 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
     const at = L.line(r.b, r.row);
     if (!at) return false;
     const line = at.lines[at.li];
-    // A paragraph's last line ends at the paragraph's end, and a line that ends inside a word has
-    // no place of its own at its end: the browser's End is right there.
-    if (end && (at.li === at.lines.length - 1 || line.hyphen)) return false;
+    // A paragraph's last line ends at the paragraph's end: the browser's End is right there.
+    if (end && at.li === at.lines.length - 1) return false;
     goal = null;
+    // A line that ends inside a word (its hyphen is the style sheet's) ends, for End, where the
+    // word does, on the line below (G1-F31): the browser's End put the caret after "dura", and
+    // what was typed went into "durability".
+    if (end && line.hyphen) {
+      const block = view.state.doc.resolve(at.pos).parent;
+      const text = block.textBetween(0, block.content.size, undefined, ATOM);
+      return go(view, at.pos + wordEnd(text, line.to), shift);
+    }
     return go(view, end ? at.pos + line.to - line.trail : at.pos + line.from, shift);
   };
 

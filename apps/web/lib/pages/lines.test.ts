@@ -13,6 +13,7 @@ import {
   type Setting,
   slackOf,
   widthOf,
+  wordEnd,
 } from './lines';
 
 // A font where every character is 7 px wide and a space 3 px: widths are easy to check.
@@ -438,4 +439,11 @@ test('squeezedLine: a line whose word spaces are drawn below half a space is fou
   expect(squeezedLine(p, [line(0), line(-1.6)], measure)).toBe(1);
   // The testers' line: `word-spacing: -3.162px` on a space of 4.2 px.
   expect(squeezedLine(p, [line(-3.162 * (3 / 4.2))], measure)).toBe(0);
+});
+
+test('a word ends where the spaces or an atom do, its punctuation in it (G1-F31)', () => {
+  expect(wordEnd('about durability. We', 10)).toBe(17);
+  expect(wordEnd('wages\ufffc. Then', 2)).toBe(5);
+  expect(wordEnd('the end', 5)).toBe(7);
+  expect(wordEnd('no\u00a0break', 0)).toBe(2);
 });
