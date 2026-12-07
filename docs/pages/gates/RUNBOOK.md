@@ -18,8 +18,6 @@ their own bar and personas.
    and no typed text saved or shown somewhere other than where the user put it without saying so.
 4. **The machine is quiet.**
    - No other agent runs browser tests.
-   - At least 10 GB of disk is free (`df -h /`). The object store stops accepting writes below
-     about 1% free.
    - `docker ps` shows postgres, the object store, mail and the grammar service as healthy.
 
 ## Set up the instance

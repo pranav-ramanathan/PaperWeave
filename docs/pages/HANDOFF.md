@@ -1,6 +1,6 @@
 # PaperWeave Pages: hand-off
 
-_6 December 2026. This copy in the repo is the one an agent starts from. The same text, with images
+_7 December 2026. This copy in the repo is the one an agent starts from. The same text, with images
 in place, is in the Pages Hand-off doc._
 
 Pages is the editable view that looks like the compiled PDF. All of milestone 1 is built behind the
@@ -86,25 +86,36 @@ from the third persona run, on the one-column papers M1 covers.
 
 ## In flight
 
-The five paused PRs (#487, #484, #488, #486, #480) and #490–#493 are merged. The G1 fixes made
-after them are in four PRs off `main`, split by theme. Each merges only when its required checks
-pass on its own head and no test was loosened (`AGENT-RULES.md`). They touch some of the same test
-files, so whichever merges later may need `main` merged in.
+_7 December, evening. The owner handed Pages to one coordinating agent and asked for M1–M4 to be
+built end to end, with the gates (G1 run 4, G2, G3, G4) run at the end, once everything is in._
 
-| Item                                                                                                | What it fixes                                                                                                                                                                                                                     | State                                                                                                              |
-| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| [#497](https://github.com/pranav-ramanathan/PaperWeave/pull/497) G1 test driver and keys            | End and Home on macOS lines and spike lines, the first PDF glyph in the fidelity measure, the invariant replay's caret after pictures, clicks and double-clicks on frozen LaTeX, the look redraw while typing                     | CI running. Test-driver changes in `pages-invariants.ts` and `pages-fidelity.ts`: review that no tolerance widened |
-| [#494](https://github.com/pranav-ramanathan/PaperWeave/pull/494) G1 formulas (INV-FIX-D)            | `$…$` typed in `\emph{…}` and an unknown `\foo` kept through undo (INV-9); the first key after an inline formula closes, or after a click beside a selected picture; room for the live formula callout                            | CI running                                                                                                         |
-| [#495](https://github.com/pranav-ramanathan/PaperWeave/pull/495) G1 pictures and crops              | Arrow keys honour the clicked caret beside a picture; Escape from a figure leaves a writable caret; a taller old figure stays whole until its shorter replacement is drawn (`preserveHeight` in `packages/layout/src/settled.ts`) | Merged (dc1528e)                                                                                                   |
-| [#496](https://github.com/pranav-ramanathan/PaperWeave/pull/496) G1 toolbar and dialogs (INV-FIX-E) | INV-10: focus returns after a refused toolbar insert; Figure/Table requests reopen; paste goes to the browser caret; typing after a cancelled citation; replacing a selected citation                                             | Merged (c0115b7)                                                                                                   |
-| Seed 10 `fixme`                                                                                     | Seed 10 needs INV-10 (toolbar PR) and the picture-arrow fix (pictures PR)                                                                                                                                                         | Lift the `fixme` in G1-INV-RECHECK, after both merge                                                               |
-| CHARTS (queued)                                                                                     | A random failure on `main`: `charts.sandbox` and `submit.sandbox` time out at 61 s ("Cannot read properties of null (reading 'getTime')")                                                                                         | Diagnostic logging only, on local branch `caveman/g1-charts-diagnostics`; no cause yet                             |
+**How work runs now (owner, 7 December):**
 
-**Local branches not on GitHub (7 December).** About 40 worktrees under `.claude/worktrees/` in
-the coordinator's checkout hold probes, superseded integration branches and work outside G1's
-scope (ICML two-column and title editing, `claim-study-population`, layout directives). None is
-pushed. They are kept until the owner decides whether to delete them; nothing in G1 depends on
-them.
+- Every PR gets auto-merge as soon as it is opened. It lands when the required checks are green.
+- Failures of checks that are not required (`pages-perf`, `timing`, `repeat`, `slow`, `tex-image`)
+  do not hold a PR.
+- **Tests stay lean:** before a push, an agent runs lint, typecheck and only the specs its change
+  touches; CI runs the rest. Each feature still comes with a test that fails before it.
+- At most 4 open PRs, 2 agents and 3 browser runs at once.
+
+All G1 fix PRs are merged (#480, #484, #486–#488, #494–#497), and so are the owner's ICML two-column
+drafts (#498–#501) and #502.
+
+| Item                                 | What                                                                                     | State                                       |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------- |
+| G1-INV-RECHECK (`pages/inv-recheck`) | Seed 10's `fixme` lifted (INV-10 fixed by #496, picture arrows by #495); `INVARIANTS=30` | This PR                                     |
+| CHARTS (`pages/charts`)              | `charts.sandbox`/`submit.sandbox` time out at 61 s ("reading 'getTime'")                 | Agent root-causing                          |
+| P28 (`pages/p28-lists`)              | Nested lists and `\item[label]` as pieces; Tab and Shift+Tab nest                        | Agent building; first of the parse.ts chain |
+
+**Known on `main`:**
+
+- `pages-perf` showed `longTaskMaxMs` 60 > 50 while p95 passed. The cause was the hidden-line check
+  (`covered.ts`, `elementsFromPoint`) re-running after transactions on far pages, plus a settle
+  landing in the timed window. It was fixed in #502; `pages-perf` is green on 929830c.
+- **A random failure:** the Page Down test in `tests/e2e/pages-onscreen.spec.ts` (about line 704)
+  sometimes fails. No cause yet; it is a candidate for a root-cause fix when it next appears.
+- **The `repeat` job proposal** (making it required) waits for the owner. CI settings are not
+  changed without the owner's yes.
 
 ## How any agent runs a gate
 
