@@ -3,9 +3,10 @@
 //
 // "The PDF prints 'in cities [2]'. The page keeps drawing a grey 'larson2014', even after a reload
 // and with 'The PDF is up to date'." Her paper, as she had it (tests/e2e/fixtures/phd-student):
-// `\cite{larson2014}` stands in a paragraph with a footnote, which the line map cannot prove, so
+// `\cite{larson2014}` stands in a paragraph with a footnote, which the line map could not prove, so
 // the PDF was never read there. Now the build's .aux gives each key its label, and the page draws
-// it in the brackets the PDF printed a proven citation in.
+// it in the brackets the PDF printed a proven citation in. Since LINEMAP-FOOTNOTE the map proves
+// her paragraph too, and the citation is read from the PDF there as any proven one is.
 //
 // The page's ask for the line map waits until the spec lets it through, so that the page is seen
 // before the build's word and after it; the spec runs the worker's line-map job itself, as
@@ -111,14 +112,16 @@ test("a citation in a paragraph with a footnote is drawn as the PDF prints it, f
   await expect(larson).not.toHaveCSS('color', MUTED);
   // The status no longer says of her paragraph that a citation is shown by its key.
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
-  // Her paragraph is still listed (the line map cannot prove it), so "Show which" is shown once
-  // the status has what the page takes from the build (the pictures come on their own clock,
-  // hardfeed.ts): read it at rest, not while it still says "Building…".
+  // Her paragraph is not listed (LINEMAP-FOOTNOTE: the line map proves it, on its own lines; on
+  // main it was listed, not proven). Another of hers is, so "Show which" is shown once the status
+  // has what the page takes from the build (the pictures come on their own clock, hardfeed.ts):
+  // read it at rest, not while it still says "Building…".
   await atRest(page);
   const which = page.getByRole('button', { name: 'Show which' });
   await expect(which).toBeVisible();
   if ((await which.getAttribute('aria-expanded')) !== 'true') await which.click();
   const list = page.locator(`${VIEW} .pg-unlike`);
-  await expect(list).toContainText('Rural parents travel far');
+  await expect(list).toContainText('Nurses said parents');
+  await expect(list).not.toContainText('Rural parents travel far');
   await expect(list).not.toContainText('shown by its key');
 });

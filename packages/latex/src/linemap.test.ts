@@ -266,6 +266,79 @@ describe('formulas, citations and other atoms', () => {
   });
 });
 
+describe('footnotes (LINEMAP-FOOTNOTE)', () => {
+  // TeX reads a footnote's words on the paragraph's own source line and sets them at the foot of
+  // the page: SyncTeX names the note's line with the paragraph's line, as phd-student's PDF does.
+  const SRC =
+    'Rural parents travel far to a\nclinic, half a day of wages\\footnote{Based on the wage.}. Few\nasked why.\n\n';
+  const BODY: Line[] = [
+    { y: 100, box: 4, words: [w('Rural', 1), w('parents', 1), w('travel', 1), w('far', 1)] },
+    {
+      y: 112,
+      box: 4,
+      words: [w('to', 1), w('a', 1), w('clinic,', 2), w('half', 2), w('a', 2), w('day', 2)],
+    },
+    { y: 124, box: 4, words: [w('of', 2), w('wages', 2), w('2', 2, 3), w('.', 2), w('Few', 2)] },
+    { y: 136, box: 4, words: [w('asked', 3), w('why.', 4)] },
+  ];
+  /** The note at the foot: its mark raised, then its words, all named by the source's line 2. */
+  const foot = (mark: string, ...words: string[]): Line => ({
+    y: 700,
+    box: 2,
+    words: [w(mark, 2, 3), ...words.map((t) => w(t, 2))],
+  });
+
+  test("the note's line at the foot is not the paragraph's: its own lines are proven", () => {
+    const result = map(SRC, [...BODY, foot('2', 'Based', 'on', 'the', 'wage.')]);
+    const [block] = result.blocks;
+    expect(block).toMatchObject({ confidence: 'exact' });
+    expect(block.why).toBeUndefined();
+    expect(block.lines.map((l) => l.y)).toEqual([100, 112, 124, 136]);
+    expect(block.lines[2]).toMatchObject({
+      to: end(SRC, 'wages\\footnote{Based on the wage.}. Few'),
+      how: 'text',
+    });
+    expect(block.lines[3]).toMatchObject({ to: SRC.indexOf('\n\n'), next: null, how: 'end' });
+  });
+
+  test('a note at the foot that begins with another mark is not proven to be this one', () => {
+    const result = map(SRC, [...BODY, foot('3', 'Based', 'on', 'the', 'wage.')]);
+    expect(result.blocks[0]).toMatchObject({
+      confidence: 'partial',
+      why: 'a footnote’s mark is not proven',
+      lines: [],
+    });
+  });
+
+  test("a line at the foot that is not the note's text stays, and the block is not proven", () => {
+    const result = map(SRC, [...BODY, foot('2', 'Based', 'on', 'a', 'wage.')]);
+    expect(result.blocks[0]).toMatchObject({
+      confidence: 'partial',
+      why: 'end of the block is not on its last line',
+      lines: [],
+    });
+  });
+
+  test("a footnote before the paragraph's last full stop: the stop is not read from the note", () => {
+    // The note ends with a full stop too; the paragraph's own ends its last line.
+    const src = 'What the rest of the paper\nholds\\footnote{A pilot ran.}.\n\n';
+    const result = map(src, [
+      { y: 100, box: 3, words: [w('What', 1), w('the', 1), w('rest', 1), w('of', 1)] },
+      {
+        y: 112,
+        box: 3,
+        words: [w('the', 1), w('paper', 1), w('holds', 2), w('1', 2, 3), w('.', 2)],
+      },
+      { y: 700, box: 2, words: [w('1', 2, 3), w('A', 2), w('pilot', 2), w('ran.', 2)] },
+    ]);
+    expect(result.blocks[0].confidence).toBe('exact');
+    expect(result.blocks[0].lines.map((l) => [l.y, l.how])).toEqual([
+      [100, 'text'],
+      [112, 'end'],
+    ]);
+  });
+});
+
 test('a superscript, a box of its own inside the line, does not make a line of its own', () => {
   const SRC = 'Alpha beta$^{2}$ gamma delta\nepsilon zeta.\n\n';
   const result = map(SRC, [

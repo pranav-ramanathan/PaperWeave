@@ -205,7 +205,7 @@ export const cites: PagesFeature = {
         });
       },
       // An atom drawn as its key or its LaTeX is not what the PDF printed there (G1-F7).
-      unlike(node) {
+      unlike(node, width) {
         let said: string | null = null;
         node.descendants((child) => {
           if (said) return false;
@@ -214,6 +214,10 @@ export const cites: PagesFeature = {
           );
           if (!kind) return true;
           const { how } = kind.shown(child.attrs.src as string);
+          // A footnote's mark by its key is the number the paper counts for it (footmark.ts), the
+          // digits `article` prints: as wide as the PDF's, so a line too wide around it is the
+          // face's (LINEMAP-FOOTNOTE pins footnoted paragraphs).
+          if (width && how === 'key' && kind.noun === 'footnote') return false;
           if (how === 'key' || how === 'unknown')
             said = `a ${kind.noun} is shown by its key, not as the PDF prints it`;
           else if (how === 'source') said = `a ${kind.noun} is shown as its LaTeX`;
