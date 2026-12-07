@@ -13,7 +13,7 @@
 // A failing session is shrunk to a short reproduction (INVARIANTS_SHRINK fresh papers at most:
 // 4 in CI, 30 otherwise), and the seed and the steps are printed. Runs only where the web server
 // was started with PAGES=1 (README.md, "Test slots").
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { type ChildProcess, spawn } from 'node:child_process';
 import {
   generate,
@@ -22,8 +22,10 @@ import {
   paperOf,
   printed,
   runSteps,
+  Session,
   shrink,
   type Step,
+  VIEW,
 } from './pages-invariants';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -55,20 +57,145 @@ const CI: Seeded[] = [
     fixme:
       'INV-1: the [t] table the PDF floats to the top of page 1 hides "1 Introduction" (G1-F26 did not cover it)',
   },
-  {
-    seed: 6,
-    fixme:
-      'INV-2/INV-3: keys typed on a selected picture are dropped, and one Backspace deletes the unselected table before the caret',
-  },
+  // Red on main at 0d590ca for INV-2/INV-3, which are fixed.
+  { seed: 6 },
+  // Seed 9 found INV-5, which is fixed (its reproduction runs in FIXED below). The seed is on the
+  // `top` paper, where INV-1 breaks at the first step: it is held by INV-1 now, as seed 1 is.
   {
     seed: 9,
-    fixme:
-      'INV-5: after Escape from a picture, the caret is drawn at the end of the next paragraph but an insert goes in at its start',
+    fixme: 'INV-1: the [t] table the PDF floats to the top of page 1 hides "1 Introduction"',
   },
   {
     seed: 10,
     fixme:
       'INV-7: "Matches the PDF" while a paragraph the PDF has is not found on the page (after Enter, Enter)',
+  },
+];
+
+/**
+ * The reproductions of findings that are fixed, each as it was shrunk (PR #481), run in CI mode
+ * with the seeds: each failed on main at 0d590ca. `only`: on the `top` paper INV-1 (seed 1's
+ * fixme) breaks first, so the session looks for the one invariant.
+ */
+type Fixed = { name: string; paper: Paper; only?: Invariant; steps: Step[] };
+const FIXED: Fixed[] = [
+  {
+    name: 'INV-2: Backspace at the start of the paragraph after a figure selects it, and deletes nothing',
+    paper: 'inline',
+    steps: [
+      { k: 'click', anchor: 'Gannet' },
+      { k: 'picture', env: 'figure', then: 'Enter-Escape' },
+      { k: 'key', key: 'Backspace', n: 1 },
+    ],
+  },
+  {
+    name: 'INV-2: a second Backspace there deletes the figure and says so, and a third selects the table',
+    paper: 'inline',
+    steps: [
+      { k: 'click', anchor: 'Gannet' },
+      { k: 'picture', env: 'figure', then: 'Enter-Escape' },
+      { k: 'key', key: 'Backspace', n: 3 },
+    ],
+  },
+  {
+    name: 'INV-2: Delete at the end of the paragraph before a table selects it, then deletes it',
+    paper: 'inline',
+    steps: [
+      { k: 'click', anchor: 'families.' },
+      { k: 'key', key: 'Delete', n: 2 },
+    ],
+  },
+  {
+    // Found by the long run on this branch (seed 29): the editor's own key removed the empty
+    // paragraph and selected the table with nothing said, and the next press deleted it.
+    name: 'INV-2: Backspace in the paragraph opened after a table just put in selects the table, and says so',
+    paper: 'inline',
+    steps: [
+      { k: 'click', anchor: 'Plover' },
+      { k: 'insert', what: 'Table', via: 'toolbar' },
+      { k: 'key', key: 'Backspace', n: 2 },
+    ],
+  },
+  {
+    name: 'INV-3: keys typed after Enter, Escape on a table that a figure follows are refused in words',
+    paper: 'inline',
+    steps: [
+      { k: 'click', anchor: 'Gannet' },
+      { k: 'picture', env: 'table', then: 'Enter-Escape' },
+      { k: 'type', chunk: 'prose', delay: 120 },
+    ],
+  },
+  {
+    name: 'INV-3: keys typed after Escape on a selected figure are refused in words',
+    paper: 'inline',
+    steps: [
+      { k: 'click', anchor: 'Osprey' },
+      { k: 'picture', env: 'figure', then: 'Escape' },
+      { k: 'type', chunk: 'prose', delay: 50 },
+    ],
+  },
+  {
+    name: 'INV-3 with INV-2 (seed 6): a burst of keys and Backspaces on a selected figure changes nothing',
+    paper: 'inline',
+    steps: [
+      { k: 'click', anchor: 'Osprey' },
+      { k: 'picture', env: 'figure', then: 'none' },
+      { k: 'burst', typed: 7, back: 7, delay: 20 },
+    ],
+  },
+  {
+    name: 'INV-4: Backspace just after a footnote selects it, and deletes nothing',
+    paper: 'inline',
+    steps: [
+      { k: 'click', anchor: 'Swift' },
+      { k: 'insert', what: 'Footnote', via: 'shortcut' },
+      { k: 'key', key: 'Backspace', n: 1 },
+    ],
+  },
+  {
+    name: 'INV-4: a second Backspace deletes the footnote and says so',
+    paper: 'inline',
+    steps: [
+      { k: 'click', anchor: 'Swift' },
+      { k: 'insert', what: 'Footnote', via: 'shortcut' },
+      { k: 'key', key: 'Backspace', n: 2 },
+    ],
+  },
+  {
+    name: 'INV-5 (seed 9): a footnote asked for on a selected figure is refused, and a citation after Enter, Escape goes in at the caret',
+    paper: 'top',
+    only: 'saved file',
+    steps: [
+      { k: 'click', anchor: 'Heron' },
+      { k: 'burst', typed: 6, back: 6, delay: 20 },
+      { k: 'picture', env: 'figure', then: 'none' },
+      { k: 'insert', what: 'Footnote', via: 'shortcut' },
+      { k: 'picture', env: 'figure', then: 'Enter-Escape' },
+      { k: 'insert', what: 'Citation', via: 'shortcut' },
+    ],
+  },
+  {
+    name: 'INV-6: a table asked for with the caret in a heading goes after the heading',
+    paper: 'top',
+    only: 'saved file',
+    steps: [
+      { k: 'click', anchor: 'Plover' },
+      { k: 'picture', env: 'table', then: 'Enter-Escape' },
+      { k: 'type', chunk: 'prose', delay: 50 },
+      { k: 'insert', what: 'Table', via: 'toolbar' },
+    ],
+  },
+  {
+    name: 'INV-6: and the paper still builds',
+    paper: 'top',
+    only: 'build',
+    steps: [
+      { k: 'click', anchor: 'Plover' },
+      { k: 'picture', env: 'table', then: 'Enter-Escape' },
+      { k: 'type', chunk: 'prose', delay: 50 },
+      { k: 'insert', what: 'Table', via: 'toolbar' },
+      { k: 'rest' },
+    ],
   },
 ];
 
@@ -78,7 +205,7 @@ const replay = process.env.INVARIANTS_REPLAY;
 /** INVARIANTS_GO_ON=1: after a broken invariant, go on with the file as saved, to find more. */
 const goOn = process.env.INVARIANTS_GO_ON === '1';
 /** INVARIANTS_ONLY=matches (say): look for that invariant alone, and shrink to it. */
-const only = process.env.INVARIANTS_ONLY as Invariant | undefined;
+const sought = process.env.INVARIANTS_ONLY as Invariant | undefined;
 const tries =
   process.env.INVARIANTS_SHRINK !== undefined
     ? Number(process.env.INVARIANTS_SHRINK)
@@ -92,6 +219,7 @@ async function session(
   seed: number,
   paper: Paper,
   steps: Step[],
+  only = sought,
 ) {
   const name = `pages-inv-${seed}`;
   const out = await runSteps(browser, name, paper, steps, goOn, only);
@@ -146,7 +274,7 @@ if (replay) {
       test.setTimeout(60 * 60_000);
       await session(browser, seed, paperOf(seed), generate(seed, lengthOf(seed)));
     });
-else
+else {
   for (const { seed, fixme } of CI)
     test(`seed ${seed}: ${lengthOf(seed)} steps, every invariant after every step`, async ({
       browser,
@@ -155,3 +283,138 @@ else
       test.setTimeout(20 * 60_000);
       await session(browser, seed, paperOf(seed), generate(seed, lengthOf(seed)));
     });
+
+  FIXED.forEach(({ name, paper, only, steps }, i) =>
+    test(`fixed: ${name}`, async ({ browser }) => {
+      test.setTimeout(10 * 60_000);
+      await session(browser, 1000 + i, paper, steps, only);
+    }),
+  );
+
+  // INV-5 as it was found had a footnote at the start of the paragraph after the figure, put
+  // there by an insert on the selected figure, which is refused now. Here the footnote is put
+  // there with the caret, so that the place is still tested: after Enter, Escape on the figure
+  // the caret is at the paragraph's start, before the footnote's mark, on the screen and in the
+  // editor, and a citation goes in right there. (The suite read the caret from the screen as at
+  // the paragraph's end: beside a mark with no text to read it counted every word as before the
+  // caret. That reading is fixed in pages-invariants.ts `caretSeen`.)
+  test('fixed: INV-5: after Enter, Escape on a picture the caret drawn, the keys and an insert are at one place', async ({
+    browser,
+  }) => {
+    test.setTimeout(10 * 60_000);
+    const s = await Session.open(browser, 'pages-inv-caret', 'inline');
+    try {
+      await s.step({ k: 'click', anchor: 'Gannet' });
+      await s.step({ k: 'picture', env: 'figure', then: 'Enter-Escape' });
+      // The caret is at the start of "Distance, not distrust…": the footnote goes in there.
+      await s.step({ k: 'insert', what: 'Footnote', via: 'shortcut' });
+      const start = s.model.indexOf('\\footnote{note zq1}Distance, not distrust');
+      expect(
+        start,
+        'the footnote is at the start of the paragraph after the figure',
+      ).toBeGreaterThan(0);
+      await s.step({ k: 'picture', env: 'figure', then: 'Enter-Escape' });
+      // On the screen: nothing of the paragraph is before the caret, not even the footnote's mark.
+      const drawn = await s.page.evaluate((view) => {
+        const sel = getSelection()!;
+        const galley = document.querySelector(`${view} .pg-galley:not(.pg-probe)`)!;
+        const node = sel.focusNode!;
+        const block = (node instanceof Element ? node : node.parentElement)!.closest('p')!;
+        const before = document.createRange();
+        before.setStart(block, 0);
+        before.setEnd(node, sel.focusOffset);
+        const mark = block.querySelector('.pw-raw_inline')!;
+        const marked = document.createRange();
+        marked.selectNode(mark);
+        return {
+          inText: document.activeElement === galley && sel.isCollapsed,
+          paragraph: block.textContent!.slice(0, 24),
+          before: before.toString(),
+          // 1: the mark is after the caret's place.
+          markBeforeEnd: before.comparePoint(mark, 0),
+        };
+      }, VIEW);
+      expect(drawn.inText, 'the keyboard is in the text, with a caret').toBe(true);
+      expect(drawn.paragraph).toContain('Distance, not distrust');
+      expect(drawn.before, 'the text of the paragraph before the drawn caret').toBe('');
+      expect(drawn.markBeforeEnd, "the footnote's mark is after the drawn caret").toBe(1);
+      // A citation from Alt+C goes in there: before the footnote, at the paragraph's start.
+      await s.page.keyboard.press('Alt+c');
+      const box = s.page.getByRole('dialog', { name: 'Insert a citation' });
+      await box.getByLabel(/^Find an entry/).fill('knuth');
+      await expect(box.getByRole('option')).toHaveText([/^knuth1984: /]);
+      await s.page.keyboard.press('Enter');
+      await expect(box).toBeHidden({ timeout: 10_000 });
+      const m = s.model;
+      await s.saved(
+        { exact: [`${m.slice(0, start)}\\cite{knuth1984}${m.slice(start)}`] },
+        'the citation goes in where the caret is drawn, at the start of the paragraph',
+      );
+      // And what is typed next goes in just after it, where the caret is drawn now.
+      await s.page.keyboard.type('Zq', { delay: 50 });
+      await s.saved(
+        { exact: [`${m.slice(0, start)}\\cite{knuth1984}Zq${m.slice(start)}`] },
+        'typed text goes in after the citation',
+      );
+    } finally {
+      await s.close();
+    }
+  });
+
+  // INV-6 for the other insert that needs lines of its own: a display equation asked for with
+  // the caret in a heading goes after the heading (and the `\\label` that is the heading's), the
+  // caret after it in a paragraph of its own, and the paper still builds.
+  test('fixed: INV-6: a display equation asked for with the caret in a heading goes after the heading', async ({
+    browser,
+  }) => {
+    test.setTimeout(10 * 60_000);
+    const s = await Session.open(browser, 'pages-inv-display', 'inline');
+    try {
+      const page = s.page;
+      const heading = page.locator(`${VIEW} .pg-galley:not(.pg-probe) h2`, { hasText: 'Method' });
+      await heading.scrollIntoViewIfNeeded();
+      const box = (await heading.boundingBox())!;
+      // A press in the heading's last word: the caret is inside "Method".
+      await page.mouse.click(box.x + box.width - 12, box.y + box.height / 2);
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const n = getSelection()?.focusNode;
+            return (n instanceof Element ? n : n?.parentElement)?.closest('h2')?.textContent;
+          }),
+        )
+        .toContain('Method');
+      await page
+        .getByRole('toolbar', { name: 'Editor tools' })
+        .getByRole('button', { name: 'Equation', exact: true })
+        .click();
+      const ask = page.getByRole('dialog', { name: 'Insert an equation' });
+      await ask.getByLabel('On a line of its own, numbered').check();
+      await ask.getByLabel('LaTeX').fill('a = b');
+      await ask.getByRole('button', { name: 'Insert' }).click();
+      await expect(ask).toBeHidden({ timeout: 10_000 });
+      const m = s.model;
+      const at = m.indexOf('\\label{sec:method}') + '\\label{sec:method}'.length;
+      const display = '\\begin{equation}\n  a = b\n\\end{equation}';
+      const want = `${m.slice(0, at)}\n\n${display}${m.slice(at)}`;
+      expect(want).toContain(`\\section{Method}\n\\label{sec:method}\n\n${display}\n\nEach answer`);
+      await s.saved({ exact: [want] }, 'the display goes in after the heading and its label');
+      // The caret is after it, in a paragraph of its own: what is typed next starts one there.
+      await page.keyboard.type('Zq then', { delay: 50 });
+      const end = at + 2 + display.length;
+      await s.saved(
+        {
+          exact: [
+            `${want.slice(0, end)}\n\nZq then${want.slice(end)}`,
+            `${want.slice(0, end)}\n\nZq then\n${want.slice(end)}`,
+          ],
+        },
+        'typed text starts a paragraph after the display',
+      );
+      // Built and settled: the build succeeds (the `rest` step checks it).
+      await s.step({ k: 'rest' });
+    } finally {
+      await s.close();
+    }
+  });
+}

@@ -114,6 +114,8 @@ export type Maths = {
   measured(node: PMNode): boolean;
   /** Whether a formula's LaTeX was last drawn as its LaTeX: the renderer could not draw it. */
   raw(src: string): boolean;
+  /** A formula as it is named when a key selects or deletes it (erase.ts): its LaTeX, cut short. */
+  named(node: PMNode): string;
   destroy(): void;
 };
 
@@ -1358,60 +1360,18 @@ export function createMaths(env: MathEnv): Maths {
     const what = node.type.name === 'math_block' ? 'Equation' : 'Formula';
     return `${what} ${inside.length > 48 ? `${inside.slice(0, 47)}…` : inside}`;
   };
-  /**
-   * Backspace or Delete beside a formula (G1-F25). The first press selects the formula and says
-   * so; the second deletes it, and says that. One press used to delete all of it, with nothing
-   * said: the editor takes a formula for one character.
-   */
-  const erase = (view: EditorView, event: KeyboardEvent) => {
-    if (!env.editable()) return false;
-    const { selection, doc } = view.state;
-    const back = event.key === 'Backspace';
-    if (selection instanceof NodeSelection) {
-      if (!selection.node.type.name.startsWith('math_')) return false;
-      // Selected (by the press before, or a click): deleted now, and said.
-      event.preventDefault();
-      const name = named(selection.node);
-      view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
-      // Said only if it went (the bridge may refuse a change).
-      if (view.state.doc !== doc) env.say?.(`${name} deleted. Undo brings it back.`);
-      return true;
-    }
-    if (!selection.empty) return false;
-    const at = caretOf(view) ?? selection.head;
-    const $at = doc.resolve(at);
-    let pos = -1;
-    const beside = back ? $at.nodeBefore : $at.nodeAfter;
-    if (beside?.type.name === 'math_inline' && $at.textOffset === 0)
-      pos = back ? at - beside.nodeSize : at;
-    else if ($at.depth === 1 && $at.parent.isTextblock && $at.parent.content.size) {
-      // At a paragraph's first or last place, with a display just before or after it.
-      const i = $at.index(0);
-      if (back && $at.parentOffset === 0 && i > 0 && doc.child(i - 1).type.name === 'math_block')
-        pos = $at.before(1) - doc.child(i - 1).nodeSize;
-      else if (
-        !back &&
-        $at.parentOffset === $at.parent.content.size &&
-        i + 1 < doc.childCount &&
-        doc.child(i + 1).type.name === 'math_block'
-      )
-        pos = $at.after(1);
-    }
-    if (pos < 0) return false;
-    event.preventDefault();
-    armed = null;
-    const formula = doc.nodeAt(pos)!;
-    view.dispatch(view.state.tr.setSelection(NodeSelection.create(doc, pos)).scrollIntoView());
-    env.say?.(`${named(formula)} selected; ${event.key} again to delete it.`);
-    return true;
-  };
   const plugin = new Plugin({
     key,
     props: {
       handleKeyDown(view, event) {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || view.composing)
           return false;
-        if (event.key === 'Backspace' || event.key === 'Delete') return erase(view, event);
+        // Backspace and Delete beside a formula select it first (erase.ts, one rule for every
+        // atom): a formula selected by them is not one arrowed into, and stays closed.
+        if (event.key === 'Backspace' || event.key === 'Delete') {
+          armed = null;
+          return false;
+        }
         const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
         const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
         if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
@@ -1505,6 +1465,7 @@ export function createMaths(env: MathEnv): Maths {
     },
     measured: (node) => sized.has('h', node.attrs.src as string),
     raw: (src) => drawnAs.get(src) === 'raw',
+    named,
     destroy() {
       detachHeld?.();
       clearTimeout(renumber);
