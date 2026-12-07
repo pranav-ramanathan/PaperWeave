@@ -378,9 +378,9 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
     const at = L.line(r.b, r.row);
     if (!at) return false;
     const line = at.lines[at.li];
-    // A paragraph's last line ends at the paragraph's end: the browser's End is right there.
-    if (end && at.li === at.lines.length - 1) return false;
     goal = null;
+    // Native End can leave the caret in place on macOS. Use the paragraph's end explicitly.
+    if (end && at.li === at.lines.length - 1) return go(view, at.pos + line.to, shift);
     // A line that ends inside a word (its hyphen is the style sheet's) ends, for End, where the
     // word does, on the line below (G1-F31): the browser's End put the caret after "dura", and
     // what was typed went into "durability".

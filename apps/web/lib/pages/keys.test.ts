@@ -348,8 +348,9 @@ test('Home and End go to the ends of the line as shown; End stops before the spa
   const first = viewAt(P0 + 3);
   expect(keys.down(first, key('End', { shift: true }))).toBe(true);
   expect(sel(first)).toEqual({ anchor: P0 + 3, head: P0 + 9 });
-  // A paragraph's last line ends where the paragraph does: the browser's End.
-  expect(keys.down(viewAt(P0 + 23), key('End'))).toBe(false);
+  const last = viewAt(P0 + 23);
+  expect(keys.down(last, key('End'))).toBe(true);
+  expect(sel(last)).toEqual({ anchor: P0 + 29, head: P0 + 29 });
   // A box selected: the browser's.
   expect(keys.down(viewAt(BOX, BOX, true), key('Home'))).toBe(false);
 });
