@@ -120,6 +120,8 @@ for (const [start, name] of [
       const width = (right!.left + right!.width - left!.left) / PT;
       expect((await crop.boundingBox())!.width).toBeCloseTo(width, 0);
       expect((await crop.locator('canvas').boundingBox())!.width).toBeCloseTo(width, 0);
+      await expect(view.getByText('\\title{Title of the Paper}', { exact: true })).toBeHidden();
+      await expect(view.getByText(/\\author\{\\IEEEauthorblockN\{First Author\}/)).toBeHidden();
     }
 
     // The page beside the PDF's raster.

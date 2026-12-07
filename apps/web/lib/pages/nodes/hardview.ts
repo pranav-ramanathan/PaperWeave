@@ -294,6 +294,19 @@ export function createHard(env: HardEnv): Hards {
       theorems.set(begin, t);
       for (let i = r.first + 1; i <= r.last; i++) covers.set(doc.child(i), begin);
     }
+    // Consecutive title declarations are read into the picture that \maketitle prints.
+    const declarations: PMNode[] = [];
+    for (let i = 0; i < doc.childCount; i++) {
+      const node = doc.child(i);
+      if (node.type.name !== 'raw_block') break;
+      const label = node.attrs.label;
+      if (label === 'maketitle') {
+        for (const field of declarations) covers.set(field, node);
+        break;
+      }
+      if (label === 'title' || label === 'author' || label === 'date') declarations.push(node);
+      else declarations.length = 0;
+    }
     // (A footnote in a theorem too: its text at the foot is not in the theorem's picture.)
     feet = [];
     doc.forEach((block, start) => {
@@ -1462,7 +1475,13 @@ export function createHard(env: HardEnv): Hards {
       const by = covers.get(doc.child(i));
       if (!by || !covered(doc.child(i))) return null;
       const t = theoremOf(by);
-      if (!t) return null;
+      if (!t) {
+        let at: number | undefined;
+        doc.forEach((node, pos) => {
+          if (node === by && at === undefined) at = pos;
+        });
+        return at === undefined ? null : state.tr.setSelection(NodeSelection.create(doc, at));
+      }
       const from = startOf(doc, t.first);
       const to = startOf(doc, t.last) + doc.child(t.last).nodeSize;
       const had = old.selection;
