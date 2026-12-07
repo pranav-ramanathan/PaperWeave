@@ -109,6 +109,23 @@ describe('paginateSettled', () => {
     ]);
   });
 
+  test('a PDF crop keeps its height when a pinned row leaves too little room', () => {
+    const picture: Block = { id: 'picture', kind: 'box', height: 30, preserveHeight: true };
+    const blocks = [
+      text('a', 2, { at: rows(0, 0, 2) }),
+      picture,
+      text('b', 2, { at: rows(0, 45, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'picture@0/20', 'b@0/50']);
+    expect(pag.places[1].room).toBeUndefined();
+
+    const withGlue = [blocks[0], { ...picture, space: 8 }, text('b', 2, { at: rows(0, 53, 2) })];
+    const fitted = paginateSettled(withGlue, RULES, SHAPE);
+    expect(where(fitted, withGlue)).toEqual(['a@0/0', 'picture@0/23', 'b@0/53']);
+    expect(fitted.places[1].room).toBeUndefined();
+  });
+
   test('text before a picture is never under it either (G1-F16)', () => {
     // A picture TeX floated above the end of the paragraph that comes before it in the source
     // (the build set the picture at 20, the paragraph's last rows at 50 to 70): the picture is

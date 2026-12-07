@@ -145,7 +145,15 @@ export const clipboard: PagesFeature = {
         new Plugin({
           key,
           props: {
-            handleDOMEvents: { copy, cut: copy },
+            handleDOMEvents: {
+              copy,
+              cut: copy,
+              paste(view) {
+                // ProseMirror reads the insertion context before it calls handlePaste.
+                if (env.editable() && !view.composing) readScreen(view);
+                return false;
+              },
+            },
             handlePaste: (view, event) => paste(view, event),
           },
         }),

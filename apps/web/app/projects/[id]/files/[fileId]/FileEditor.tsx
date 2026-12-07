@@ -648,6 +648,8 @@ export default function FileEditor(props: {
       setNote(
         'The new paragraph is not in the paper until something is typed in it. Type in it first, then try again.',
       );
+      // This refusal opens no window to return focus from. Keep the empty paragraph's caret.
+      pagesHandle.current.land(null);
       return false;
     }
     if (!held || !visual) {
@@ -2758,7 +2760,11 @@ export default function FileEditor(props: {
         <FormulaBox request={formula} macros={macros.current} onDone={() => setFormula(null)} />
         <ReferencePicker request={picker} projectId={projectId} onDone={() => setPicker(null)} />
         <CitationPicker request={citing} projectId={projectId} onDone={() => setCiting(null)} />
-        <FloatBox request={float} projectId={projectId} onDone={() => setFloat(null)} />
+        <FloatBox
+          request={float}
+          projectId={projectId}
+          onDone={(was) => setFloat((now) => (now === was ? null : now))}
+        />
         <HeadingBox
           request={heading}
           onDone={(was) => setHeading((now) => (now === was ? null : now))}

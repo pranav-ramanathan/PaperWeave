@@ -704,9 +704,13 @@ export const habits: PagesFeature = {
         note(view, at, to, TYPED_AS_TEXT(word));
         return;
       }
+      const { selection } = view.state;
+      // The dialog can give focus back before this callback. Preserve the mapped caret if the
+      // writer has already typed past the command.
+      const stillAtCommand = selection.empty && selection.head >= at && selection.head <= to;
       making = true;
       const done = make(view, at, to, `${word}{}`);
-      if (done) after(view, at);
+      if (done && stillAtCommand) after(view, at);
       making = false;
       if (done) say(`${word}{} kept as typed, with no key yet. Enter on it to give it one`);
       else note(view, at, to, TYPED_AS_TEXT(word));
