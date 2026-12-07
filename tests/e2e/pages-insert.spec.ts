@@ -424,6 +424,38 @@ for (const way of ['mouse', 'keyboard'] as const)
     await expect(said(page)).toHaveText('Equation inserted.');
   });
 
+test('a Table shortcut just after closing Figure opens its own dialog', async ({ browser }) => {
+  const { page, email } = await person(browser, 'pages-float-reopen');
+  await open(page, email, 'Pages float reopen');
+  await clickAfterWord(page, 'Petrel');
+  await page.keyboard.press('ControlOrMeta+Alt+g');
+  const figure = page.getByRole('dialog', { name: 'Insert a figure' });
+  await expect(figure).toBeVisible();
+  await figure.evaluate((node, selector) => {
+    // The close event is queued. Deliver the shortcut before the old request can receive it.
+    (node as HTMLDialogElement).close();
+    const mac = navigator.platform.includes('Mac');
+    document.querySelector(selector)!.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 't',
+        code: 'KeyT',
+        altKey: true,
+        ctrlKey: !mac,
+        metaKey: mac,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }, GALLEY);
+  const table = page.getByRole('dialog', { name: 'Insert a table' });
+  await expect(table).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(table).toBeHidden();
+  await expect(page.locator(GALLEY)).toBeFocused();
+  await expect.poll(async () => (await beforeCaret(page))?.text.endsWith('Petrel')).toBe(true);
+  await savedAs(page, MAIN);
+});
+
 test('the shortcuts the toolbar advertises work on the page, at the caret', async ({ browser }) => {
   test.setTimeout(360_000);
   const { page, email } = await person(browser, 'pages-insert-keys');
