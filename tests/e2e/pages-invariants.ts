@@ -27,7 +27,7 @@ import { expect, type Browser, type BrowserContext, type Page } from '@playwrigh
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lineMapNext, pdfText } from '../../apps/workers/src/linemap';
-import type { LineMap, LineMapPage } from '../../packages/latex/src/linemap.ts';
+import type { LineMap } from '../../packages/latex/src/linemap.ts';
 import { readZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
@@ -39,6 +39,7 @@ import {
   measure,
   type Measures,
   type Pdf,
+  readPdfLine,
   TOLERANCE_PT,
 } from '../../scripts/pages/fidelity';
 import { atRest, person, pointAfter, run, showSource } from './helpers';
@@ -677,27 +678,6 @@ function blockSeen(text: string, seen: Seen): [number, number] | null {
 
 // ------------------------------------------------------------------ The fidelity measure
 
-/** The text pdf.js reads on a line of the PDF (as pages-fidelity.spec.ts reads it). */
-function lineText(p: LineMapPage, line: { x: number; y: number; width: number }) {
-  const h = p.view[3];
-  const items = p.items
-    .filter((it) => it.str.trim())
-    .filter((it) => {
-      const y = h - it.transform[5];
-      const x = it.transform[4];
-      return Math.abs(y - line.y) < 4.5 && x >= line.x - 3 && x <= line.x + line.width + 3;
-    })
-    .sort((a, b) => a.transform[4] - b.transform[4]);
-  let text = '';
-  let right = -Infinity;
-  for (const it of items) {
-    if (it.transform[4] - right > 1) text += ' ';
-    text += it.str;
-    right = it.transform[4] + it.width;
-  }
-  return { text: text.trim(), x: items[0]?.transform[4] ?? line.x };
-}
-
 /** The PDF's side of the measure: the `exact` blocks of a build's line map, with their text. */
 async function pdfSide(page: Page, build: string): Promise<Pdf> {
   const base = `/projects/${projectOf(page)}/builds/${build}`;
@@ -709,10 +689,7 @@ async function pdfSide(page: Page, build: string): Promise<Pdf> {
     blocks: map.blocks
       .filter((b) => b.confidence === 'exact' && b.lines.length)
       .map((b) => ({
-        lines: b.lines.map((l) => {
-          const t = lineText(pages[l.page - 1]!, l);
-          return { text: t.text, page: l.page, x: t.x, y: l.y };
-        }),
+        lines: b.lines.map((l) => readPdfLine(pages[l.page - 1]!, l)),
       })),
   };
 }

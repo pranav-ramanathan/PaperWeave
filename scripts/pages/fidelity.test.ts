@@ -10,8 +10,32 @@ import {
   measure,
   type Pdf,
   type PdfBlock,
+  readPdfLine,
   report,
 } from './fidelity';
+
+it('uses the first glyph in the line map when a formula starts above the text band', () => {
+  const page = {
+    view: [0, 0, 612, 792],
+    items: [
+      { str: '∑', transform: [11, 0, 0, 11, 125.8, 294.8], width: 11.5, height: 11 },
+      { str: 'k=0', transform: [8, 0, 0, 8, 137.3, 283.39], width: 15, height: 8 },
+    ],
+  };
+  const line = {
+    page: 2,
+    x: 125.8,
+    y: 505.39,
+    width: 358.66,
+    lead: 0,
+    to: 24,
+    next: null,
+    hyphen: false,
+    how: 'end' as const,
+  };
+  expect(readPdfLine(page, line)).toEqual({ text: 'k=0', page: 2, x: 125.8, y: 505.39 });
+  expect(readPdfLine(page, { ...line, lead: undefined }).x).toBe(137.3);
+});
 
 const pdfBlock = (lines: string[], page = 1, y0 = 100): PdfBlock => ({
   lines: lines.map((text, i) => ({ text, page, x: 72, y: y0 + 12 * i })),

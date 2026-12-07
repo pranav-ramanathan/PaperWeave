@@ -27,7 +27,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { lineMapNext, pdfText } from '../../apps/workers/src/linemap';
-import type { LineMap, LineMapPage } from '../../packages/latex/src/linemap.ts';
+import type { LineMap } from '../../packages/latex/src/linemap.ts';
 import { writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
@@ -36,6 +36,7 @@ import {
   measure,
   type NotYet,
   type Pdf,
+  readPdfLine,
   type PdfBlock,
   report,
   type Row,
@@ -219,27 +220,6 @@ async function mapOf(page: Page, build: string) {
   return (await (await page.request.get(url)).json()) as LineMap;
 }
 
-/** The text pdf.js reads on a line of the PDF: the items on its baseline, inside its box. */
-function lineText(p: LineMapPage, line: { x: number; y: number; width: number }) {
-  const h = p.view[3];
-  const items = p.items
-    .filter((it) => it.str.trim())
-    .filter((it) => {
-      const y = h - it.transform[5];
-      const x = it.transform[4];
-      return Math.abs(y - line.y) < 4.5 && x >= line.x - 3 && x <= line.x + line.width + 3;
-    })
-    .sort((a, b) => a.transform[4] - b.transform[4]);
-  let text = '';
-  let right = -Infinity;
-  for (const it of items) {
-    if (it.transform[4] - right > 1) text += ' ';
-    text += it.str;
-    right = it.transform[4] + it.width;
-  }
-  return { text: text.trim(), x: items[0]?.transform[4] ?? line.x };
-}
-
 /** The PDF's side: its `exact` blocks, each line with its text, page, baseline and left edge. */
 async function pdfOf(page: Page, build: string, map: LineMap): Promise<Pdf> {
   const bytes = await (
@@ -249,10 +229,7 @@ async function pdfOf(page: Page, build: string, map: LineMap): Promise<Pdf> {
   const blocks: PdfBlock[] = map.blocks
     .filter((b) => b.confidence === 'exact' && b.lines.length)
     .map((b) => ({
-      lines: b.lines.map((l) => {
-        const t = lineText(pages[l.page - 1], l);
-        return { text: t.text, page: l.page, x: t.x, y: l.y };
-      }),
+      lines: b.lines.map((l) => readPdfLine(pages[l.page - 1]!, l)),
     }));
   return { pages: pages.length, blocks, mapBlocks: map.blocks.length };
 }
