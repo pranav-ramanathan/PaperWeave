@@ -187,28 +187,38 @@ jobs:
       # What this run tests (.github/actions/changes).
       - id: changes
         uses: ./.github/actions/changes
-      - if: steps.changes.outputs.e2e == 'none'
+      # Pages specs run with their switch enabled in the dedicated Pages jobs.
+      # Keep the required shard checks green without starting six idle stacks.
+      - id: shards
+        env:
+          SPECS: ${{ steps.changes.outputs.e2e }}
         run: |
-          echo "skipped: no relevant changes (nothing this pull request changes is tested in the browser)" | tee -a "$GITHUB_STEP_SUMMARY"
-      - if: steps.changes.outputs.e2e != 'none'
+          for spec in ${SPECS:-all}; do
+            case "$spec" in
+              none|tests/e2e/pages-*.spec.ts|tests/e2e/pages.spec.ts|tests/e2e/pages.perf.spec.ts) ;;
+              *) echo 'run=true' >> "$GITHUB_OUTPUT"; exit 0 ;;
+            esac
+          done
+          echo 'No general browser specs selected.' >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.shards.outputs.run == 'true'
         uses: pnpm/action-setup@v4
-      - if: steps.changes.outputs.e2e != 'none'
+      - if: steps.shards.outputs.run == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-      - if: steps.changes.outputs.e2e != 'none'
+      - if: steps.shards.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
-      - if: steps.changes.outputs.e2e != 'none'
+      - if: steps.shards.outputs.run == 'true'
         run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.changes.outputs.e2e != 'none'
+      - if: steps.shards.outputs.run == 'true'
         run: pnpm exec playwright install --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - if: steps.changes.outputs.e2e != 'none'
+      - if: steps.shards.outputs.run == 'true'
         uses: ./.github/actions/tex-image
       # Every spec, or only those the pull request's changes need (.github/test-areas.yml), each
       # shard taking its share of them.
-      - if: steps.changes.outputs.e2e != 'none'
+      - if: steps.shards.outputs.run == 'true'
         run: pnpm e2e --project=e2e --pass-with-no-tests ${{ steps.changes.outputs.e2e != 'all' && steps.changes.outputs.e2e || '' }}
         env:
           E2E_SHARD: ${{ matrix.shard }}/6
@@ -220,18 +230,18 @@ jobs:
       # Editing in the PDF is off in the run above: with it on, the build worker makes an edit map
       # (a second, marked build) after every build, and other tests' builds wait behind it. Its
       # spec runs here, against servers started with it on. Shard 1 only.
-      - if: (steps.changes.outputs.e2e != 'none') && (steps.changes.outputs.e2e == 'all' && matrix.shard == 1)
+      - if: steps.changes.outputs.e2e == 'all' && matrix.shard == 1
         run: pnpm e2e --project=e2e tests/e2e/pdf-edit.spec.ts
         env:
           PAPERWEAVE_PDF_EDIT: 1
           E2E_WORKERS: 2
-      - if: (steps.changes.outputs.e2e != 'none') && (steps.changes.outputs.e2e == 'all' && matrix.shard == 3)
+      - if: steps.changes.outputs.e2e == 'all' && matrix.shard == 3
         run: pnpm e2e --project=mail-down --no-deps
       # Versions are on by default (T45), and the suite above runs that way. These three specs
       # also have tests for a server with VERSIONS=0 (that nothing of versions shows), which only
       # run against such a server. Shard 2 only (E2E_SHARD_ALSO gives it less to run first), and
       # the three take about a minute. (Until T52 the browser-classic job ran the whole suite with VERSIONS=0.)
-      - if: (steps.changes.outputs.e2e != 'none') && (steps.changes.outputs.e2e == 'all' && matrix.shard == 2)
+      - if: steps.changes.outputs.e2e == 'all' && matrix.shard == 2
         run: pnpm e2e --project=e2e tests/e2e/versions.spec.ts tests/e2e/merge.spec.ts tests/e2e/history-versions.spec.ts
         env:
           VERSIONS: 0
@@ -433,8 +443,14 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts
+        # Both cadences cover the same inputs. Run the slow cadence on main, nightly,
+        # manual and ci:full runs. Changes to its spec also exercise it in repeat.
+        run: |
+          args=()
+          if [[ "$ORDINARY_PR" == true ]]; then args+=(--grep-invert=@extended); fi
+          pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts "${args[@]}"
         env:
+          ORDINARY_PR: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
           PAGES: 1
           E2E_WORKERS: 2
       - if: always()
@@ -445,7 +461,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The key-to-paint rows of pages.spec.ts and pages-typing.spec.ts (@timing): the `timing` project
+  # The key-to-paint rows of pages-typing.spec.ts (@timing): the `timing` project
   # in playwright.config.ts, one test at a time, alone on its runner, with the same ceilings
   # (DESIGN 5: p95 and the longest task within 50 ms). Not a required check, like pages-perf: the
   # longest task is wall time on a shared runner, and a stall of the runner reads as one long key
@@ -496,7 +512,7 @@ jobs:
   # each needs come from .github/scripts/test-areas.py --repeat: the Pages specs with PAGES=1, the
   # others in the e2e project, and pdf-edit, mail-down and the VERSIONS=0 tests in the runs the
   # browser parts give them. Timing tests are left out: pages.perf.spec.ts (pages-perf runs it
-  # alone), and the key-to-paint tests of pages.spec.ts and pages-typing.spec.ts, by their tag
+  # alone), and the key-to-paint tests of pages-typing.spec.ts, by their tag
   # @timing (the `timing` project, which runs them one at a time) or, until they have it, by name.
   # Beside two other workers they would time the other workers. A pull request that changes no
   # spec, and a run that is not a pull request's, pass at once. Not a required check.

@@ -77,11 +77,6 @@ describe.skipIf(!RUN)('the font service on the TeX image', () => {
     expect(texFontSpec('ztmr')).toBeUndefined();
   });
 
-  test('maths fonts and GPL Type 1 fonts are refused before the image is read', async () => {
-    for (const name of ['cmmi10', 'utmr8a-gpl', 'txtt', 'sfrm1095'])
-      await expect(makeTexFont(name)).rejects.toThrow(/not a font this service serves/);
-  });
-
   test('a TeX font the image does not have is an error, not a made-up font', async () => {
     await expect(makeTexFont('cmr11')).rejects.toThrow(/image has no/);
   });

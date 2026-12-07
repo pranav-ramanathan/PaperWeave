@@ -213,7 +213,9 @@ const KEYS: Row[] = [
 ];
 
 for (const delay of [50, 300]) {
-  test(`typed LaTeX saves the bytes typed, at ${delay} ms a key`, async ({ browser }) => {
+  const title = `typed LaTeX saves the bytes typed, at ${delay} ms a key`;
+  const tag = delay === 300 ? ['@extended'] : [];
+  test(title, { tag }, async ({ browser }) => {
     test.setTimeout(900_000);
     const { page, email } = await person(browser, `pages-typed-latex-${delay}`);
     await open(page, email, `Pages typed latex ${delay}`);

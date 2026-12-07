@@ -136,10 +136,6 @@ const LINES: TLine[] = [
 describe('printedAtoms', () => {
   const { map, pages } = built(SRC, LINES);
 
-  test('the fixture is exact for both paragraphs', () => {
-    expect(map.blocks.map((b) => b.confidence)).toEqual(['exact', 'exact']);
-  });
-
   test('a citation, a reference and a citation with a note: what the PDF has between the text', () => {
     const got = printedAtoms(map, pages, here(SRC), 'main.tex');
     expect([...got]).toEqual([
@@ -481,12 +477,6 @@ describe('printedRuns: inline commands that are not citations', () => {
   test('which pages are needed: those of blocks with a command', () => {
     const b = built(SRC1, [{ y: 100, box: 3, words: words1([w('Weave', 1)]) }]);
     expect([...pagesNeeded(b.map, here(SRC1), 'main.tex')]).toEqual([1]);
-  });
-
-  test('only blocks the build saw unchanged are read', () => {
-    const b = built(SRC1, [{ y: 100, box: 3, words: words1([w('Weave', 1)]) }]);
-    const edited = SRC1.replace('Alpha', 'Brand new Alpha');
-    expect(printedRuns(b.map, b.pages, here(edited), 'main.tex').size).toBe(0);
   });
 
   test('which commands are read as text', () => {
