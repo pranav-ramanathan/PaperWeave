@@ -27,6 +27,7 @@ import {
   type Step,
   VIEW,
 } from './pages-invariants';
+import { GALLEY } from './pages-drawn';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
@@ -505,6 +506,28 @@ else {
       await expect(status).toHaveText('Matches the PDF');
       expect(await s.honest('the formula box is left'), 'the measure agrees').toBe(
         'Matches the PDF',
+      );
+    } finally {
+      await s.close();
+    }
+  });
+
+  test('a click after Heron takes the arrow keys from a selected picture', async ({ browser }) => {
+    const s = await Session.open(browser, 'pages-inv-picture-to-formula', 'inline');
+    try {
+      const { page, model } = s;
+      expect(await s.picture('figure', 'none')).toBeUndefined();
+      expect(await s.openFormula('Heron')).toBeUndefined();
+      const field = page.getByRole('textbox', { name: 'LaTeX of formula' });
+      await expect(field).toHaveValue('\\bar{x} = 0.7');
+      await s.saved({ exact: [model] }, 'moving from the picture into the formula saves no edits');
+      await field.fill('\\bar{x} = 0.8');
+      await field.press('Escape');
+      await expect(field).toBeHidden();
+      await expect(page.locator(GALLEY)).toBeFocused();
+      await s.saved(
+        { exact: [model.replace('$\\bar{x} = 0.7$ Heron', '$\\bar{x} = 0.8$ Heron')] },
+        'only the formula beside Heron changes',
       );
     } finally {
       await s.close();

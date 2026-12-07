@@ -1201,6 +1201,10 @@ export function createHard(env: HardEnv): Hards {
         : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
           ? -1
           : 0;
+    const move = dir && plain && !event.shiftKey;
+    // A click into text can move the DOM caret before the editor hears of it. Read it
+    // before routing an arrow from the picture that was selected before the click.
+    if (move) readScreen(view);
     const hv = selectedView(view);
     if (hv) {
       if (hv.open || !plain) return false;
@@ -1210,7 +1214,7 @@ export function createHard(env: HardEnv): Hards {
         hv.openAt('start');
         return true;
       }
-      if (dir && !event.shiftKey) {
+      if (move) {
         event.preventDefault();
         refused = null;
         const { doc } = view.state;
@@ -1249,8 +1253,7 @@ export function createHard(env: HardEnv): Hards {
       return false;
     }
     refused = null;
-    if (!dir || !plain || event.shiftKey) return false;
-    readScreen(view);
+    if (!move) return false;
     const sel = view.state.selection;
     if (!(sel instanceof TextSelection) || !sel.empty || !atEdge(view, sel, event.key))
       return false;
