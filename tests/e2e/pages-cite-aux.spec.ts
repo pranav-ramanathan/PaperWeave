@@ -16,7 +16,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { lineMapNext } from '../../apps/workers/src/linemap';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { person, run } from './helpers';
+import { atRest, person, run } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -71,13 +71,6 @@ async function mapBuilds() {
   }
 }
 
-/** What the status lists as not drawn as in the PDF ("Show which"), one part a line. */
-async function unlike(page: Page) {
-  const which = page.getByRole('button', { name: 'Show which' });
-  if (await which.isVisible()) await which.click();
-  return page.locator('.pg-unlike').evaluate((ul) => (ul as HTMLElement).innerText);
-}
-
 test("a citation in a paragraph with a footnote is drawn as the PDF prints it, from the build's .aux", async ({
   browser,
 }) => {
@@ -118,7 +111,14 @@ test("a citation in a paragraph with a footnote is drawn as the PDF prints it, f
   await expect(larson).not.toHaveCSS('color', MUTED);
   // The status no longer says of her paragraph that a citation is shown by its key.
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
-  const listed = await unlike(page);
-  expect(listed).toContain('Rural parents travel far');
-  expect(listed).not.toContain('shown by its key');
+  // Her paragraph is still listed (the line map cannot prove it), so "Show which" is shown once
+  // the status has what the page takes from the build (the pictures come on their own clock,
+  // hardfeed.ts): read it at rest, not while it still says "Building…".
+  await atRest(page);
+  const which = page.getByRole('button', { name: 'Show which' });
+  await expect(which).toBeVisible();
+  if ((await which.getAttribute('aria-expanded')) !== 'true') await which.click();
+  const list = page.locator(`${VIEW} .pg-unlike`);
+  await expect(list).toContainText('Rural parents travel far');
+  await expect(list).not.toContainText('shown by its key');
 });
