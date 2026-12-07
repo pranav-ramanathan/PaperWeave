@@ -128,12 +128,15 @@ async function printedLines(page: Page, build: string) {
   const start = runs.find((r) => r.s.startsWith('[1]'))!;
   expect(start, 'the PDF prints the list').toBeTruthy();
   const lines: { y: number; runs: typeof runs }[] = [];
-  for (const r of runs.filter((r) => r.y >= start.y - 1 && r.y < top - 100))
+  for (const r of runs.filter((r) => r.y >= start.y - 1))
     (
       lines.find((l) => Math.abs(l.y - r.y) < 4) ??
       (lines.push({ y: r.y, runs: [] }), lines[lines.length - 1]!)
     ).runs.push(r);
-  return lines.sort((a, b) => a.y - b.y);
+  lines.sort((a, b) => a.y - b.y);
+  // The list ends where the lines stop following each other: the page number is far below.
+  const end = lines.findIndex((l, i) => i > 0 && l.y - lines[i - 1]!.y > 40);
+  return end < 0 ? lines : lines.slice(0, end);
 }
 
 /** What has the keyboard: the text of the entry focused, or what else it is. */
