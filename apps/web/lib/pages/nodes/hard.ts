@@ -53,6 +53,8 @@ export type HardProps = {
   name?: string;
   /** The text the PDF has in a piece, which names it (`Crops.text`). */
   text?: (piece: Rect) => Promise<string>;
+  /** A replacement picture of a different height has taken the old one's place. */
+  onHeightChange?: () => void;
   /** How it is opened, which describes it (default "Enter to edit the LaTeX."). */
   how?: string;
 };
@@ -143,6 +145,7 @@ let made = 0;
 export type Hard = {
   el: HTMLElement;
   state(): CropState;
+  height(): number;
   update(props: HardProps): void;
   destroy(): void;
 };
@@ -168,6 +171,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   let props = first;
   let wanted = 0; // a drawing made for an older request is not painted
   let shown = ''; // the shape of the canvases that are in the page
+  let shownHeight = 0;
   let canvases: HTMLCanvasElement[] = [];
   let sourceEl: HTMLPreElement | null = null;
   let broken = false;
@@ -220,6 +224,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     canvases.forEach((c) => c.remove());
     canvases = [];
     shown = '';
+    shownHeight = 0;
     if (!sourceEl) {
       sourceEl = el('pre', 'pg-hard-source');
       body.append(sourceEl);
@@ -268,6 +273,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     note();
     const pieces = p.pieces;
     const shape = shapeOf(pieces);
+    const height = pieces.reduce((sum, r) => sum + r.h * p.pxPerPt, 0);
     const same = canvases.length > 0 && shape === shown;
     let target = canvases;
     if (!same) {
@@ -279,6 +285,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
         sourceEl = null;
         canvases = target;
         shown = shape;
+        shownHeight = height;
         body.append(...target);
       }
     }
@@ -290,6 +297,9 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
       canvases = target;
       shown = shape;
       body.append(...target);
+      const changed = shownHeight !== height;
+      shownHeight = height;
+      if (changed) p.onHeightChange?.();
     };
     if (!p.build || !p.doc) return adopt();
     if (!p.near) {
@@ -334,6 +344,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   return {
     el: root,
     state: () => current,
+    height: () => shownHeight,
     update(next) {
       const rebuilt = next.build !== props.build || next.pieces !== props.pieces;
       props = next;
