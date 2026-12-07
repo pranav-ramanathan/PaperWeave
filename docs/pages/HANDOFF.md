@@ -84,22 +84,27 @@ from the third persona run, on the one-column papers M1 covers.
 | Source mode with the PDF beside it.                                                       | ![Source mode](handoff/screens/today-source-mode.png)           |
 | The PDF overlay, saying when it was built and that the page matches it.                   | ![PDF overlay](handoff/screens/today-pdf-overlay.png)           |
 
-## In flight at hand-off
+## In flight
 
-Fix work is paused. Every open PR's description has a "State at pause" section: what is fixed,
-what is still red and why, and the next step. A PR merges only when every required check passes
-on its own head, with `main` merged in, and no test was loosened (`AGENT-RULES.md`).
+The five paused PRs (#487, #484, #488, #486, #480) and #490–#493 are merged. The G1 fixes made
+after them are in four PRs off `main`, split by theme. Each merges only when its required checks
+pass on its own head and no test was loosened (`AGENT-RULES.md`). They touch some of the same test
+files, so whichever merges later may need `main` merged in.
 
-| Item                                                                         | What it fixes                                                                                                                                          | State at pause                                                                                                                                                                                                                                                                                                                                                                                     |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [#487](https://github.com/pranav-ramanathan/PaperWeave/pull/487) CLICK-CARET | A click in another paragraph re-broke the paragraph just typed in, so lines moved under the pointer                                                    | WIP at 54d049a: the layout waits during a press. `pages-typing:168` gains a wait on `data-pending` (an existing-spec edit to review). A full local run had one unexplained failure (`pages-caret:222`). CI has not run. #484 waits for it                                                                                                                                                          |
-| [#484](https://github.com/pranav-ramanathan/PaperWeave/pull/484) G1-F31      | End on a hyphenated line, the overlay at 400% and in reading layout, the first build error named, Find over citations and macros                       | Green except main's click bug (`pages-typed-latex:216`). After #487: merge main, push, merge when green                                                                                                                                                                                                                                                                                            |
-| [#488](https://github.com/pranav-ramanathan/PaperWeave/pull/488) INV-1       | A `[t]` table floated to the top of page 1 covered "1 Introduction"                                                                                    | WIP at 4f5acc8: fixed in `packages/layout/src/settled.ts` `between`. Main is merged in and the fixme is off seeds 1 and 9. Seed 1 then failed at step 20 on an `undo` after a picture's LaTeX opened; a driver change for it is not yet run                                                                                                                                                        |
-| [#486](https://github.com/pranav-ramanathan/PaperWeave/pull/486) INV-7/8     | "Matches the PDF" only when every proven paragraph is on the page with the same lines                                                                  | WIP at 915f5ae. INV-7 was the fidelity measure missing a line pdf.js reads without its ∫; INV-8 no longer reproduces since #476. A new rule (`provenWords` in `honest.ts`) checks every proven paragraph. `pagebreaks:145` was a double count, now fixed (25 of 25). The complete local run is not finished                                                                                        |
-| [#480](https://github.com/pranav-ramanathan/PaperWeave/pull/480) G1-F28      | The caret stays on screen after relayouts, co-author edits, Page Up/Down and jumps                                                                     | WIP at eb976d8, not yet green in CI. `onscreen:345` and the perf row are fixed locally (the perf row read 652–661 ms at load 20, against 1379–2817 ms for main measured at the same time; CI on its own decides). `pages-coedit:130` is still red in CI and does not reproduce locally. It is probably the CLICK-CARET family (a double-click while a relayout is pending), so retry it after #487 |
-| INV-FIX-D (queued)                                                           | INV-9: `$…$` typed inside `\emph{…}` is saved escaped. Also, undo just after an unknown `\foo` is kept as text saves `\foo{}` raw, and the build fails | Not started                                                                                                                                                                                                                                                                                                                                                                                        |
-| INV-FIX-E (queued)                                                           | INV-10: after Insert Equation from the toolbar, the keyboard stays on the button and the next keys go nowhere                                          | Not started. Seed 10's fixme names it                                                                                                                                                                                                                                                                                                                                                              |
-| CHARTS (queued)                                                              | A random failure on `main`: `charts.sandbox` and `submit.sandbox` time out at 61 s ("Cannot read properties of null (reading 'getTime')")              | Not started; does not hold the persona run                                                                                                                                                                                                                                                                                                                                                         |
+| Item                                                                                                | What it fixes                                                                                                                                                                                                                     | State                                                                                                              |
+| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [#497](https://github.com/pranav-ramanathan/PaperWeave/pull/497) G1 test driver and keys            | End and Home on macOS lines and spike lines, the first PDF glyph in the fidelity measure, the invariant replay's caret after pictures, clicks and double-clicks on frozen LaTeX, the look redraw while typing                     | CI running. Test-driver changes in `pages-invariants.ts` and `pages-fidelity.ts`: review that no tolerance widened |
+| [#494](https://github.com/pranav-ramanathan/PaperWeave/pull/494) G1 formulas (INV-FIX-D)            | `$…$` typed in `\emph{…}` and an unknown `\foo` kept through undo (INV-9); the first key after an inline formula closes, or after a click beside a selected picture; room for the live formula callout                            | CI running                                                                                                         |
+| [#495](https://github.com/pranav-ramanathan/PaperWeave/pull/495) G1 pictures and crops              | Arrow keys honour the clicked caret beside a picture; Escape from a figure leaves a writable caret; a taller old figure stays whole until its shorter replacement is drawn (`preserveHeight` in `packages/layout/src/settled.ts`) | CI running                                                                                                         |
+| [#496](https://github.com/pranav-ramanathan/PaperWeave/pull/496) G1 toolbar and dialogs (INV-FIX-E) | INV-10: focus returns after a refused toolbar insert; Figure/Table requests reopen; paste goes to the browser caret; typing after a cancelled citation; replacing a selected citation                                             | CI running                                                                                                         |
+| Seed 10 `fixme`                                                                                     | Seed 10 needs INV-10 (toolbar PR) and the picture-arrow fix (pictures PR)                                                                                                                                                         | Lift the `fixme` in G1-INV-RECHECK, after both merge                                                               |
+| CHARTS (queued)                                                                                     | A random failure on `main`: `charts.sandbox` and `submit.sandbox` time out at 61 s ("Cannot read properties of null (reading 'getTime')")                                                                                         | Diagnostic logging only, on local branch `caveman/g1-charts-diagnostics`; no cause yet                             |
+
+**Local branches not on GitHub (7 December).** About 40 worktrees under `.claude/worktrees/` in
+the coordinator's checkout hold probes, superseded integration branches and work outside G1's
+scope (ICML two-column and title editing, `claim-study-population`, layout directives). None is
+pushed. They are kept until the owner decides whether to delete them; nothing in G1 depends on
+them.
 
 ## How any agent runs a gate
 
@@ -149,16 +154,17 @@ are in `tasks/edges.txt`. The original 73-task graph is `tasks/tasks.json` and
 
 A new session finishes G1 first:
 
-1. Merge the hand-off PR (#490).
-2. Finish each open PR from its "State at pause" section. #487 goes before #484. #488's driver
-   change needs a CI-mode run.
-3. Start INV-FIX-D, INV-FIX-E and CHARTS with the frontier reasoning class. Run no more than three
-   browser agents at once.
-4. Run G1-INV-RECHECK: `INVARIANTS=30` on both papers, with no seed left as `fixme`.
-5. Run the fourth persona run by [`gates/RUNBOOK.md`](gates/RUNBOOK.md), and write the call in
+1. Merge the four G1 PRs above as each goes green (`main` merged in, no loosened test).
+2. CHARTS with the frontier reasoning class: the cause in writing before a fix.
+3. Run G1-INV-RECHECK: `INVARIANTS=30` on both papers, with no seed left as `fixme` (seed 10's
+   comes off here).
+4. Run the fourth persona run by [`gates/RUNBOOK.md`](gates/RUNBOOK.md), and write the call in
    `gates/G1.md`. If it finds a new trust blocker, stop and ask the owner.
-6. If G1 passes, M2 follows the critical path. P32, P52, CITE-AUX and LINEMAP-FOOTNOTE can run
+5. If G1 passes, M2 follows the critical path. P32, P52, CITE-AUX and LINEMAP-FOOTNOTE can run
    alongside.
+
+Lesson from 7 December: open a PR as soon as one fix works, and let CI do the checking. Stacking
+fixes on one local branch for hours produced no PR at all.
 
 **Can start now, beside G1** (they touch no Pages product code): REVIEW-SPECS, UI-SHOTS-OFF,
 CLAIMS-SUBJECT and SYNC-COPY.
