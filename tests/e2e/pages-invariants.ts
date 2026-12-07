@@ -1232,6 +1232,21 @@ export class Session {
     await this.page.mouse.click(p.x, p.y);
     this.lastPress = p;
     await this.leftFormula('a click');
+    if (this.stray !== null) {
+      // While the co-author's brace is present, the requested word may be in a frozen block.
+      const selected = this.page
+        .locator(`${GALLEY} .pw-frozen.ProseMirror-selectednode`)
+        .filter({ hasText: anchor });
+      if (await selected.isVisible()) {
+        await expect(this.page.getByRole('button', { name: 'Source', exact: true })).toBeVisible();
+        await this.saved(
+          { exact: [this.model] },
+          'clicking invalid LaTeX leaves its source intact',
+        );
+        this.caret = null;
+        return;
+      }
+    }
     const now = this.model.indexOf(anchor);
     await expect
       .poll(async () => (await caretSeen(this.page)).before.endsWith(anchor), { timeout: 5000 })
@@ -1530,7 +1545,8 @@ export class Session {
   async openFormula(anchor: string) {
     const skip = await this.click(anchor);
     if (skip) return skip;
-    const at = this.caret && 'at' in this.caret ? this.caret.at - anchor.length : -1;
+    if (!this.caret || !('at' in this.caret)) return `"${anchor}" has no text caret`;
+    const at = this.caret.at - anchor.length;
     // Back over the plain text between the formula and the word, then ← into the formula.
     let k = at;
     while (k > 0 && PLAIN.test(this.model[k - 1]!)) k--;
