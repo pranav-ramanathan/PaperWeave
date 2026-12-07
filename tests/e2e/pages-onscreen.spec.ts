@@ -441,7 +441,7 @@ const RETURNS: [string, (page: Page) => Promise<void>][] = [
     'Find',
     async (page) => {
       await toTheTop(page);
-      await page.keyboard.press('Control+F');
+      await page.keyboard.press('ControlOrMeta+F');
       const find = page.getByRole('search', { name: 'Find and replace in the text' });
       await expect(find.getByRole('searchbox', { name: 'Find' })).toBeFocused();
       await page.keyboard.press('Escape');
@@ -452,7 +452,7 @@ const RETURNS: [string, (page: Page) => Promise<void>][] = [
     'a dialog',
     async (page) => {
       await toTheTop(page);
-      await page.keyboard.press('Control+Shift+E');
+      await page.keyboard.press('ControlOrMeta+Shift+E');
       const box = page.getByRole('dialog', { name: 'Insert an equation' });
       await expect(box).toBeVisible();
       await page.keyboard.press('Escape');
@@ -485,7 +485,7 @@ for (const [zoom, viewport] of [
       for (const [what, leave] of RETURNS) {
         // The caret at the end of the text, the paper's last line (page 2).
         await page.locator(GALLEY).focus();
-        await page.keyboard.press('Control+End');
+        await page.keyboard.press('ControlOrMeta+End');
         await expect
           .poll(async () => (await where(page)).before.endsWith('patient-derived organoids.'))
           .toBe(true);
@@ -535,7 +535,7 @@ test('what the page says fades after a few seconds, and its live region keeps th
   test.setTimeout(300_000);
   const page = await open(browser, 'pages-onscreen-said');
   await page.locator(GALLEY).focus();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await page.locator(SAID).evaluate((el) => void (el.textContent = ''));
   const said = page.locator(SAID);
   // Down past the last line (and the bibliography's box) is the end of the paper, and says so.
@@ -707,7 +707,7 @@ test('Page Down and Page Up move one screen and say the page when it changes', a
   test.setTimeout(300_000);
   const page = await open(browser, 'pages-onscreen-pagedown');
   await page.locator(GALLEY).focus();
-  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('ControlOrMeta+Home');
   await expect.poll(async () => (await where(page)).focused).toBe(true);
   const pages = await page.locator(`${VIEW} .pg-sheet`).count();
   expect(pages).toBeGreaterThan(1);
