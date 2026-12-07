@@ -66,6 +66,22 @@ test('a block’s lines are drawn from the left edge of the build’s line boxes
 
 const para = (text: string) => schema.nodes.paragraph!.create(null, schema.text(text));
 
+test('a short centered paragraph starts at the build’s first glyph', () => {
+  const f = ARTICLE;
+  const node = para('Centered words.');
+  const x = f.x / pxOf(1);
+  const line = { page: 1, x, y: 200, width: 358.7, lead: 72.77 };
+  const pins = new WeakMap<PMNode, Pin>([[node, { build: 'b', ends: [], lines: [line] }]]);
+  const set = { f, text: true, baseline: 14, inset: 0, indent: f.indent };
+  const parts = [{ node, lines: [{}], pinned: true }];
+  const state = { pins, built: new WeakSet([node]) };
+  const centered = settledOf(node, parts, state, set);
+  expect(centered.shift! + set.indent).toBeCloseTo(pxOf(line.lead), 2);
+  expect(centered.shift! + centered.width!).toBeCloseTo(pxOf(line.width), 2);
+  line.lead = f.indent / pxOf(1);
+  expect(settledOf(node, parts, state, set).shift).toBe(0);
+});
+
 test('an edit unpins only the block edited; the pages are the build’s up to it and flow from it', () => {
   const f = ARTICLE;
   const baseline = 14;

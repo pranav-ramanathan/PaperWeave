@@ -707,6 +707,7 @@ function lay(
           text: name === 'paragraph',
           baseline: ctx.fonts.baseline(style?.tag ?? 'p'),
           inset: style?.left ?? 0,
+          indent: name === 'paragraph' ? set.indent : undefined,
         });
         laid = {
           node,
@@ -1000,9 +1001,11 @@ function decorate(
   const splitClass = split ? (f.cols > 1 ? ' pg-x pg-multicolumn' : ' pg-x') : '';
   const where = placeOf(p, f);
   // A paragraph's box is TeX's line box too: as wide as its lines (the abstract's is narrower).
-  const { shift, width } = laid.settled;
-  const left = p.shown && shift ? `;left:${target(p.slice, f).x + shift}px` : '';
-  const wide = p.shown && width && laid.node.type.name === 'paragraph' ? `;width:${width}px` : '';
+  const { shift, width, firstLineInset } = laid.settled;
+  // A single line's horizontal position is still known when earlier edits reflow it vertically.
+  const measured = p.shown || firstLineInset;
+  const left = measured && shift ? `;left:${target(p.slice, f).x + shift}px` : '';
+  const wide = measured && width && laid.node.type.name === 'paragraph' ? `;width:${width}px` : '';
   // Every line of it ends in a jump (slices.ts): a line wider on the page than TeX's (a citation
   // drawn as its source) runs on past the column rather than wrap onto the next line's row
   // (`pg-set`, pages-view.css).
