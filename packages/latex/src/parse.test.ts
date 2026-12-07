@@ -1221,10 +1221,12 @@ describe('floats: the caption and the cells of a simple table as pieces (P29a)',
       '\\emph{b} c&d\\\\ \\hline\n\\bottomrule\n\\end{tabular}\n\\end{table}';
     const f = float(src);
     expect(f.caption).toEqual(['pre:"{"', 'text:"Results."', 'post:"}"']);
+    // A cell's words take the spaces after them on their line, as a paragraph's do: an empty
+    // cell is the space before its `\\`.
     expect(f.cells).toEqual([
-      ['Name', '\\textbf{Value}'],
-      ['alpha', ''],
-      ['$x$', '1\\,000'],
+      ['Name ', '\\textbf{Value} '],
+      ['alpha ', ' '],
+      ['$x$ ', '1\\,000 '],
       ['\\emph{b} c', 'd'],
     ]);
     // Each cell's pre and post take no characters: they are where its words start and end.
@@ -1233,9 +1235,9 @@ describe('floats: the caption and the cells of a simple table as pieces (P29a)',
       expect(c[0].s).toBe(c[0].e);
       expect(c[c.length - 1].s).toBe(c[c.length - 1].e);
     }
-    // An empty cell sits between the spaces around it, so text typed in it stays off the `&`.
+    // An empty cell starts after the space after its `&`, so text typed in it stays off the `&`.
     const empty = f.body.cells![1][1];
-    expect(f.body.text.slice(empty[0].s - 1, empty[0].s + 1)).toBe('  ');
+    expect(f.body.text.slice(empty[0].s - 2, empty[0].s + 3)).toBe('&  \\\\');
     expect(f.show(f.body.cells![3][0])).toEqual([
       'pre:""',
       'open:"\\\\emph{"',
@@ -1249,7 +1251,7 @@ describe('floats: the caption and the cells of a simple table as pieces (P29a)',
     expect(
       float('\\begin{table}\\begin{tabularx}{\\linewidth}{lX}a & b\\\\\\end{tabularx}\\end{table}')
         .cells,
-    ).toEqual([['a', 'b']]);
+    ).toEqual([['a ', 'b']]);
     expect(float('\\begin{figure}\\begin{tabular}{c}x\\end{tabular}\\end{figure}').cells).toEqual([
       ['x'],
     ]);
@@ -1311,8 +1313,10 @@ describe('floats: the caption and the cells of a simple table as pieces (P29a)',
         }
         if (body.cells) {
           tables++;
-          expect(body.cells.map((row) => row.map((c) => [c[0].e, c[c.length - 1].s]))).toEqual(
-            f.table!.rows.map((row) => row.map((c) => [c.at, c.end])),
+          // Each cell's words are the cell floatParts reads, with the spaces after them.
+          const words = (c: Piece[]) => body.text.slice(c[0].e, c[c.length - 1].s);
+          expect(body.cells.map((row) => row.map((c) => [c[0].e, words(c).trimEnd()]))).toEqual(
+            f.table!.rows.map((row) => row.map((c) => [c.at, c.text])),
           );
         }
       }

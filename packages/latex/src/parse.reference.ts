@@ -65,8 +65,9 @@ export type Body =
       caption?: Piece[];
       /**
        * A table float whose tabular is a plain grid (P29a): each cell's words as pieces, by row and
-       * column. A cell's `pre` and `post` take no characters: they mark where its text starts and
-       * ends, without the space around it, so that its `&` and `\\` are never part of it.
+       * column. A cell's `pre` and `post` take no characters: they mark where its words start
+       * (after the space before them) and end (after the spaces on their line, not a line break),
+       * so that its `&` and `\\` are never part of it.
        */
       cells?: Piece[][][];
     }
@@ -1070,18 +1071,23 @@ function parseInto(
           pieces.push({ k: 'post', s: end, e: end + 1, marks: [] });
           return pieces;
         }
-        // The space after the cell's words, which `inline` reads as words, is not the cell's.
-        for (let p = pieces[pieces.length - 1]; pieces.length > 1; p = pieces[pieces.length - 1]) {
-          if (p.k !== 'ws' && (p.k !== 'text' || !/^[ \t]*$/.test(src.slice(i + p.s, i + p.e))))
-            break;
-          pieces.pop();
-        }
+        // The cell's words end where `floatParts` says, before the spaces and line breaks
+        // `inline` reads after them. The spaces on the same line are the cell's still, as a
+        // paragraph's last spaces are its own, so that a space typed at its end stays there.
+        const blank = (p: Piece) =>
+          p.k === 'ws' || (p.k === 'text' && /^[ \t]*$/.test(src.slice(i + p.s, i + p.e)));
+        let last = pieces.length - 1;
+        while (last > 0 && blank(pieces[last])) last--;
+        let keep = last + 1;
+        while (keep < pieces.length && pieces[keep].k === 'text') keep++;
         const q = wsEnd(stop);
         const next = src[q] === '&' || src.startsWith('\\\\', q) || src.startsWith('\\end{', q);
         // An `&` in a group or a formula is not the end of the cell, nor any cell's own.
         const amp = pieces.some((p) => p.k === 'atom' && AMP.test(src.slice(i + p.s, i + p.e)));
-        if (pieces[pieces.length - 1].e !== end || !next || amp) return null;
-        pieces.push({ k: 'post', s: end, e: end, marks: [] });
+        if (pieces[last].e !== end || !next || amp) return null;
+        pieces.length = keep;
+        const e = pieces[keep - 1].e;
+        pieces.push({ k: 'post', s: e, e, marks: [] });
         return pieces;
       } catch (err) {
         if (err === ABORT || err instanceof Unbalanced) return null;
