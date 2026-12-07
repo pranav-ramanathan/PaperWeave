@@ -11,9 +11,10 @@
 // The feed asks on a clock of its own, and also at once when the build pane hears of a build with
 // a PDF other than the one shown (`onBuilds`, the word the rest of Pages settles on): the blocks
 // are drawn as their LaTeX, taller, only for as long as the asking takes, not until the next tick.
+// Rectangles not made yet are asked for again as soon as the settler asks for the build's lines.
 import { whileShown } from '../shown';
 import type { BuildNow, Rect } from './crops';
-import { type Heard, onBuilds } from './settle';
+import { GIVE_UP_MS, type Heard, onBuilds, RETRY_MS } from './settle';
 
 /** The build the pictures are cut from. */
 export type HardBuild = {
@@ -41,7 +42,10 @@ export type HardFeed = {
 type BuildRow = { id: string; status: 'queued' | 'succeeded' | 'failed'; hasPdf: boolean };
 type Builds = { latest: BuildRow | null; lastGood: BuildRow | null };
 
-/** How often to ask while a build is running or its rectangles are awaited, and when quiet. */
+/**
+ * How often to ask while a build is running or its rectangles are awaited, and when quiet.
+ * Rectangles answered "not made yet" are asked for every `RETRY_MS` for `GIVE_UP_MS` (settle.ts).
+ */
 export const BUSY_MS = 1500;
 export const QUIET_MS = 5000;
 
@@ -58,6 +62,8 @@ export function hardFeed(o: {
   let wanted: string | null = null;
   const without = new Set<string>();
   let busy = true;
+  /** When the rectangles of `wanted` were first answered "not made yet" (0: they were not). */
+  let pendingSince = 0;
 
   const set = (next: HardBuild) => {
     const a = shown;
@@ -90,6 +96,7 @@ export function hardFeed(o: {
       if (shown) set({ ...shown, now });
       return undefined;
     }
+    if (wanted !== lastGood.id) pendingSince = 0;
     wanted = lastGood.id;
     const lines = await get(`${o.url}/${lastGood.id}/lines`, { cache: 'no-store' }).catch(
       () => null,
@@ -98,9 +105,11 @@ export function hardFeed(o: {
     if (lines?.status === 202) {
       // Not made yet: what is shown stays, until it is.
       busy = true;
+      pendingSince ||= Date.now();
       if (shown) set({ ...shown, now: 'building' });
       return undefined;
     }
+    pendingSince = 0;
     if (!lines?.ok) {
       if (lines?.status === 404) without.add(lastGood.id);
       if (shown) set({ ...shown, now });
@@ -127,7 +136,8 @@ export function hardFeed(o: {
     const good = last?.status === 'succeeded' && last.hasPdf ? last.id : null;
     if (good && good !== shown?.build && !without.has(good)) ask();
   });
-  const stop = whileShown(work, () => (busy ? BUSY_MS : QUIET_MS));
+  const soon = () => pendingSince > 0 && Date.now() - pendingSince < GIVE_UP_MS;
+  const stop = whileShown(work, () => (soon() ? RETRY_MS : busy ? BUSY_MS : QUIET_MS));
   ask = stop.now;
   return {
     current: () => shown,
