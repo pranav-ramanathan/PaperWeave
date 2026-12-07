@@ -50,5 +50,7 @@ export function footmarkKind(bridge: Bridge, doc: () => PMNode | null): Kind {
     accepts: (next) =>
       /^\\footnote(?![a-zA-Z])/.test(next) && oneAtom(next, (type) => type === 'raw', true),
     one: 'one footnote',
+    // Its note, where its words are running text, is typed in (footnote.ts, P27).
+    prose: true,
   };
 }

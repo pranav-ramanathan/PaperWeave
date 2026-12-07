@@ -32,6 +32,7 @@ import type * as Y from 'yjs';
 import type { HeldEdits } from '../held';
 import { faceClasses, type MacroFace } from '../macroface';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
+import { NOTE_CSS, type NoteBox, openNote } from './footnote';
 
 /** What an atom shows, and where that came from. */
 export type Shown = {
@@ -71,6 +72,11 @@ export type Kind = {
   accepts(next: string): boolean;
   /** What the field says it must be: "one citation or reference", "one command". */
   one: string;
+  /**
+   * It opens into its words where the parser reads them as running text, not into its LaTeX: a
+   * footnote's note (P27, footnote.ts).
+   */
+  prose?: boolean;
 };
 
 export type AtomEnv = {
@@ -93,6 +99,11 @@ export type AtomEnv = {
   resize(pos: number): void;
   /** The view's colum width, for the hidden copy. */
   colW: number;
+  /**
+   * The person's one undo history, for the keys of a field that is an editor (a note's). `stop`:
+   * what is typed next is a step of its own, not one with what was typed just before.
+   */
+  undo?: { undo(): void; redo(): void; stop(): void };
 };
 
 export type Atoms = {
@@ -256,7 +267,7 @@ type OpenState = {
 export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const style = document.createElement('style');
   style.nonce = env.nonce;
-  style.textContent = CSS;
+  style.textContent = CSS + NOTE_CSS;
   document.head.append(style);
 
   const probe = document.createElement('div');
@@ -385,6 +396,8 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     dom: HTMLElement;
     node: PMNode;
     open: OpenState | null = null;
+    /** Its note, open for typing (a footnote's, P27). */
+    noteBox: NoteBox | null = null;
     private dead = false;
     private readonly view: EditorView;
     private readonly getPos: () => number | undefined;
@@ -466,6 +479,14 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
         }
         // The layout was made for the node that was; ask for it again for this one.
         if (was !== node) this.later(() => this.size());
+      } else if (this.noteBox) {
+        // Its note is open: what is written in it now is drawn there (each key typed in it comes
+        // back so, and is drawn already; an undo or a co-author's change is not). The mark is
+        // drawn again when the note closes: drawing it now would take the box out of the page.
+        if (node.attrs.src !== was.attrs.src)
+          this.later(() => {
+            if (this.noteBox && !this.noteBox.sync()) this.closeNote('blur');
+          });
       } else if (node.attrs.src !== was.attrs.src) this.show();
       return true;
     }
@@ -477,7 +498,11 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       this.dom.classList.remove('ProseMirror-selectednode');
     }
     stopEvent(event: Event) {
-      return !!this.open && event.target instanceof Node && this.dom.contains(event.target);
+      return (
+        (!!this.open || !!this.noteBox) &&
+        event.target instanceof Node &&
+        this.dom.contains(event.target)
+      );
     }
     ignoreMutation() {
       return true;
@@ -491,6 +516,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       live.delete(this);
       if (current === this) current = null;
       this.open?.mini.destroy();
+      this.noteBox?.destroy();
     }
 
     private later(f: () => void) {
@@ -547,10 +573,11 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
 
     /** Open into the command, with the caret at one end. */
     openAt(at: 'start' | 'end') {
-      if (this.open || this.dead) return;
+      if (this.open || this.noteBox || this.dead) return;
       const pos = this.getPos();
       if (pos === undefined) return;
       if (current && current !== this) void current.leave('blur');
+      if (this.kind.prose && this.openNote(at, pos)) return;
       const base: string = this.node.attrs.src;
       const can = env.editable() && !!env.run;
       const mini = miniEditor({
@@ -609,8 +636,64 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       this.size();
     }
 
+    /**
+     * Open into its note (P27), with the caret at one end: false where it has none (its words are
+     * not running text), and it opens into its LaTeX as before.
+     */
+    private openNote(at: 'start' | 'end', pos: number): boolean {
+      const shown = this.kind.shown(this.node.attrs.src, this.node);
+      const box = openNote({
+        bridge: env.bridge,
+        view: this.view,
+        getPos: this.getPos,
+        mark: shown.text,
+        editable: env.editable,
+        say: env.say,
+        undo: env.undo,
+        onExit: (how) => this.closeNote(how),
+      });
+      if (!box) return false;
+      // What is typed in the note is an undo step of its own: not one with what was typed in the
+      // text just before, nor with what is done after it closes (a mark deleted at once).
+      env.undo?.stop();
+      this.noteBox = box;
+      current = byDom.get(this.dom) ?? null;
+      this.dom.classList.add('pw-fn-open');
+      // Its LaTeX is no tooltip over the words being typed (drawn again on closing).
+      this.dom.removeAttribute('title');
+      this.dom.append(box.dom);
+      box.place();
+      // The selection is the mark itself, so that the editor knows where the caret is.
+      if (!(
+        this.view.state.selection instanceof NodeSelection && this.view.state.selection.from === pos
+      ))
+        this.view.dispatch(
+          this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)),
+        );
+      env.say?.(
+        `Editing footnote ${shown.text}. Escape, Enter or an arrow past its end goes back to the text.`,
+      );
+      box.focus(at);
+      return true;
+    }
+
+    /** Close the note: the mark is drawn again, and the caret goes beside it (`how`). */
+    private closeNote(how: MiniExit) {
+      const box = this.noteBox;
+      if (!box) return;
+      this.noteBox = null;
+      if (current === this) current = null;
+      box.destroy();
+      env.undo?.stop();
+      this.dom.classList.remove('pw-fn-open');
+      this.show();
+      this.size();
+      this.caretBeside(how);
+    }
+
     /** Leave: put what was typed in place of the command (if it changed), then draw it again. */
     async leave(how: MiniExit) {
+      if (this.noteBox) return this.closeNote(how);
       const o = this.open;
       if (!o || o.busy || this.dead) return;
       const next = o.mini.value();
@@ -667,6 +750,11 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       if (current === this) current = null;
       this.show();
       this.size();
+      this.caretBeside(how);
+    }
+
+    /** The caret beside the atom, on the side it was left by, and the keyboard back to the text. */
+    private caretBeside(how: MiniExit) {
       const pos = this.getPos();
       if (pos === undefined || this.view.isDestroyed) return;
       const { doc } = this.view.state;
@@ -729,12 +817,12 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     ),
     sharedWidths: Object.fromEntries(shared.map((type) => [type, width])),
     redraw() {
-      for (const a of live) if (!a.open) a.show();
+      for (const a of live) if (!a.open && !a.noteBox) a.show();
     },
     notAsBuilt,
     facesArrived() {
       sizes.clear();
-      for (const a of live) if (!a.open) a.show();
+      for (const a of live) if (!a.open && !a.noteBox) a.show();
     },
     destroy() {
       for (const a of [...live]) a.destroy();

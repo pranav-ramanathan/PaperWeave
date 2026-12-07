@@ -11,6 +11,7 @@ import {
   parse,
   reparse,
   sourceOnly,
+  type Piece,
   type Unchanged,
 } from '@paperweave/latex';
 import type { Node as PMNode, Schema } from '@tiptap/pm/model';
@@ -18,7 +19,7 @@ import { ReplaceAroundStep, ReplaceStep } from '@tiptap/pm/transform';
 import { type EditorState, Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 import { formulaText, needs, pasteable } from './clipboard.ts';
-import { locate, model, type Model, projector, toSrc } from './project.ts';
+import { locate, model, type Model, noteOf, projector, toSrc } from './project.ts';
 import { textOf } from './text.ts';
 import {
   type Across,
@@ -49,6 +50,12 @@ export type Command = {
   prose?: string[];
 };
 export type CommandResult = 'applied' | 'duplicate' | 'conflict';
+
+/**
+ * A footnote's note, open for typing (P27): its words as a document of their own (one paragraph),
+ * and the model its edits are translated against (`noteOf`).
+ */
+export type Note = { doc: PMNode; model: Model };
 
 export class Bridge {
   /**
@@ -234,6 +241,59 @@ export class Bridge {
       this.leaving = false;
     }
   };
+
+  /**
+   * The note of the footnote whose mark is the atom at `pos` of the visual document (P27), or null
+   * where it is not one whose words are running text. Asked again for every edit: the note is
+   * where the text has it now.
+   */
+  note(state: EditorState, pos: number): Note | null {
+    const m = noteOf(this.model, state.doc, pos);
+    return m && { doc: this.project(m), model: m };
+  }
+
+  /**
+   * Decide whether a transaction of a note's own editor may go ahead (as `filter` does for the
+   * page's): it is translated against the note's model, so that what it writes is a splice of the
+   * note's words. It must leave the note one paragraph (a blank line would end the footnote's
+   * paragraph), and every edit must be inside the note's braces.
+   */
+  noteFilter(note: Note, tr: Transaction, state: EditorState): boolean {
+    if (!tr.docChanged) return true;
+    const step = tr.steps.length === 1 ? tr.steps[0] : null;
+    const plain = step instanceof ReplaceStep && !step.slice.openStart && !step.slice.openEnd;
+    const hint = plain ? { from: step.from, to: step.to, size: step.slice.size } : undefined;
+    const one = tr.doc.childCount === 1 && tr.doc.child(0).type.name === 'paragraph';
+    const t = one ? translate(note.model, state.doc, tr.doc, hint) : null;
+    const { start, body } = note.model.blocks[0];
+    const pieces = (body as { pieces: Piece[] }).pieces;
+    const lo = start + pieces[0].e;
+    const hi = start + pieces[pieces.length - 1].s;
+    const src = this.model.parsed.src;
+    if (
+      !t ||
+      t.edits.some(
+        (e) =>
+          e.from < lo ||
+          e.to > hi ||
+          inPair(src, e.from) ||
+          inPair(src, e.to) ||
+          HALF.test(e.insert),
+      )
+    ) {
+      const quiet = step instanceof ReplaceStep && step.slice.size === 0 && state.selection.empty;
+      if (!quiet) this.onReject();
+      return false;
+    }
+    this.pending.set(tr, t);
+    return true;
+  }
+
+  /** Write an accepted transaction of a note's editor to the shared text (as `applied`). */
+  noteApplied(tr: Transaction) {
+    const t = this.pending.get(tr);
+    if (t?.edits.length) this.splice(t.edits);
+  }
 
   private splice(edits: Edit[]) {
     this.ytext.doc!.transact(() => {

@@ -1,7 +1,7 @@
 // Seeded randomness for tests: a failure prints its seed and replays exactly.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { type Parsed, textblocks } from './parse.ts';
+import { type Parsed, type Piece, textblocks } from './parse.ts';
 
 export const FIXTURES = join(import.meta.dirname, '../../../fixtures');
 
@@ -88,6 +88,21 @@ export function assertNoSplitPair(p: Parsed) {
 }
 
 /** Throws unless every source character belongs to exactly one piece of exactly one block. */
+/** Throws unless a footnote's note (P27) tiles its atom: a `pre`, its words, a `post`. */
+function assertNoteTiles(piece: Piece, at: number) {
+  const note = piece.note;
+  if (!note) return;
+  if (note[0]?.k !== 'pre' || note[note.length - 1].k !== 'post')
+    throw new Error(`note at ${at}+${piece.s} is not pre, words, post`);
+  let q = piece.s;
+  for (const n of note) {
+    if (n.s !== q || n.e < n.s) throw new Error(`note piece gap at ${at}+${q}`);
+    q = n.e;
+    assertNoteTiles(n, at);
+  }
+  if (q !== piece.e) throw new Error(`note ends at ${at}+${q}, its atom at ${at}+${piece.e}`);
+}
+
 export function assertLossless(p: Parsed) {
   assertNoSplitPair(p);
   let at = 0;
@@ -101,6 +116,7 @@ export function assertLossless(p: Parsed) {
       for (const piece of tbs.flat()) {
         if (piece.s !== q || piece.e < piece.s) throw new Error(`piece gap at ${at}+${q}`);
         q = piece.e;
+        assertNoteTiles(piece, at);
       }
       if (q !== b.body.text.length) throw new Error(`pieces end at ${at}+${q}`);
     }

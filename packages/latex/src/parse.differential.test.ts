@@ -20,6 +20,8 @@ const TOKENS = [
   ...['\\emph{', '\\textbf{', '{\\em ', '{\\bf ', '\\section{', '\\section[', '\\subsection*{'],
   ...['\\newcommand{\\x}[', '\\def\\x{', '\\end{document}', '\\label{', '\\foo[', '\\foo{'],
   ...['word', 'two words', 'x', 'a=b', '|', '!', '"'],
+  // A footnote's note is read with the same look-aheads (P27).
+  ...['\\footnote{', '\\footnote[2]{', '\\footnote'],
 ];
 const tokens = (r: Rng, n: number) =>
   Array.from({ length: n }, () => r.pick(TOKENS)).join(r.int(3) === 0 ? ' ' : '');
