@@ -1,7 +1,8 @@
 // Visual edit -> source splices. The bridge never regenerates LaTeX: it works out which source
 // characters an edit touched and replaces exactly those.
-import { commentOpen, escape, TEXT_WORDS, type Piece } from '@paperweave/latex';
+import { commentOpen, escape, type Item, parse, TEXT_WORDS, type Piece } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Transform } from '@tiptap/pm/transform';
 import { locate, markKey, type Model, type Phantom, width } from './project.ts';
 
@@ -258,6 +259,202 @@ function removeBlock(
   };
 }
 
+/** How deep a list may go: LaTeX's itemize and enumerate stop at four levels. */
+const DEEPEST = 3;
+
+/**
+ * Tab (`by` 1) or Shift+Tab (-1) on the list item the selection starts in: the item and the items
+ * under it one level deeper, or one less deep, as a change to the visual document that the bridge
+ * writes as LaTeX (`nestEdit`). Null where the selection is not in a list item, or where the item
+ * has nothing to go under (the first item of a list) or is not nested.
+ */
+export function nestItem(state: EditorState, by: 1 | -1): Transaction | null {
+  const $f = state.selection.$from;
+  if ($f.depth !== 2 || $f.parent.type.name !== 'list_item') return null;
+  const list = $f.node(1);
+  const k = $f.index(1);
+  const d: number = list.child(k).attrs.depth;
+  if (by > 0 ? !k || list.child(k - 1).attrs.depth < d : !d) return null;
+  const tr = state.tr;
+  let pos = $f.before(2);
+  for (let q = k; q < list.childCount && (q === k || list.child(q).attrs.depth > d); q++) {
+    const node = list.child(q);
+    tr.setNodeMarkup(pos, undefined, { ...node.attrs, depth: node.attrs.depth + by });
+    pos += node.nodeSize;
+  }
+  return tr;
+}
+
+/**
+ * The source edits for `nestItem`'s change: item k and the items under it, k to e-1, one level
+ * deeper or less deep. Undefined if the change is not that; null to refuse.
+ *
+ * The items are flat (`Item`); the nested lists are in the gaps between them. A gap holds the
+ * `\end` of each list that closes there, or the `\begin` of the one that opens. Moving k..e-1
+ * changes two gaps and nothing else: the one before k and the one after e-1. Each gains or loses
+ * one `\begin` or one `\end` line, and lines that move go as they were written. The text of
+ * every item, its `\item`, label and indentation stay as they are.
+ */
+function nestEdit(m: Model, before: PMNode, after: PMNode): Translation | null | undefined {
+  if (before.childCount !== after.childCount) return undefined;
+  let i = -1;
+  for (let k = 0; k < before.childCount; k++)
+    if (!before.child(k).eq(after.child(k))) {
+      if (i >= 0) return undefined;
+      i = k;
+    }
+  if (i < 0) return undefined;
+  const was = before.child(i);
+  const now = after.child(i);
+  if (was.type.name !== 'list' || !was.sameMarkup(now)) return undefined;
+  if (was.childCount !== now.childCount) return undefined;
+  const moved: number[] = [];
+  for (let k = 0; k < was.childCount; k++) {
+    const x = was.child(k);
+    const y = now.child(k);
+    if (!x.content.eq(y.content) || x.attrs.env !== y.attrs.env || x.attrs.label !== y.attrs.label)
+      return undefined;
+    if (x.attrs.depth !== y.attrs.depth) moved.push(k);
+  }
+  if (!moved.length) return undefined;
+  const blk = m.blocks[m.phantom && i > m.phantom.index ? i - 1 : i];
+  if (blk?.body.kind !== 'list' || blk.body.items.length !== was.childCount) return null;
+  const { text, items } = blk.body;
+  const k = moved[0];
+  const d = items[k].depth;
+  const by = now.child(k).attrs.depth - d;
+  let e = k + 1;
+  while (e < items.length && items[e].depth > d) e++;
+  if (
+    (by !== 1 && by !== -1) ||
+    moved.length !== e - k ||
+    moved.some((q, j) => q !== k + j || now.child(q).attrs.depth !== items[q].depth + by)
+  )
+    return null;
+
+  const shut = (p: Piece) => /^\\end\{[^{}]*\}/.exec(text.slice(p.s, p.e))?.[0];
+  /** The posts of an item that close a list, in order: the deepest list first. */
+  const ends = (it: Item) => it.pieces.filter((p) => p.k === 'post' && shut(p));
+  const contentEnd = (it: Item) => [...it.pieces].reverse().find((p) => p.k !== 'post')!.e;
+  /** After item q and the `\end` of each list it is in that is deeper than `depth`. */
+  const subEnd = (q: number, depth: number) => {
+    const n = items[q].depth - depth;
+    if (!n) return contentEnd(items[q]);
+    const p = ends(items[q])[n - 1];
+    return p.s + shut(p)!.length;
+  };
+  /** The line of a list's `\end`, as a stretch to take out: from the line break before it. */
+  const endLine = (p: Piece) => {
+    let from = p.s;
+    while (text[from - 1] === ' ' || text[from - 1] === '\t') from--;
+    from = text[from - 1] === '\n' ? from - 1 : p.s;
+    return { from, to: p.s + shut(p)!.length };
+  };
+  /** The spaces that indent the line at p, or '' if something is written before p on it. */
+  const lead = (p: number) => {
+    const line = text.slice(text.lastIndexOf('\n', p - 1) + 1, p);
+    return /^[ \t]*$/.test(line) ? line : '';
+  };
+  /** Where item q's own `\item` is: the last one in its pre before its label. */
+  const itemAt = (q: number) => {
+    const { label, pieces } = items[q];
+    const end = label === undefined ? pieces[0].e : text.lastIndexOf(`[${label}]`, pieces[0].e);
+    return text.lastIndexOf('\\item', end - 1);
+  };
+  const line = (r: { from: number; to: number }) => text.slice(r.from, r.to);
+
+  const edits: Edit[] = [];
+  const X = itemAt(k);
+  if (X < items[k].pieces[0].s) return null;
+  if (by > 0) {
+    // Under the item before at k's level: into the list that item already has, or a new one.
+    if (!k || items[k - 1].depth < d) return null;
+    if (Math.max(...items.slice(k, e).map((it) => it.depth)) >= DEEPEST) return null;
+    let close: string;
+    const c = items[k - 1].depth - d;
+    if (!c) {
+      const ind = lead(X);
+      const env = items[k].env;
+      edits.push({ from: X, to: X, insert: `\\begin{${env}}\n${ind}  ` });
+      close = `\n${ind}\\end{${env}}`;
+    } else {
+      // The item before has a list of its own, closed just before k: k joins it, and its \end
+      // moves to after k's own items.
+      const r = endLine(ends(items[k - 1])[c - 1]);
+      edits.push({ ...r, insert: '' });
+      close = line(r).startsWith('\n') ? line(r) : `\n${line(r)}`;
+    }
+    const y = subEnd(e - 1, d);
+    edits.push({ from: y, to: y, insert: close });
+  } else {
+    if (!d) return null;
+    // The first item of k's list: the item after the last one that is less deep.
+    let first = k;
+    while (items[first - 1].depth >= d) first--;
+    const begin = items[first].pieces[0].s;
+    if (!text.startsWith('\\begin{', begin)) return null;
+    const ind = lead(begin);
+    const env = items[k].env;
+    let open: string;
+    if (first === k) {
+      // k opens its list: the list's \begin goes, with the option on its line.
+      const head = text.slice(begin, X);
+      if (!/^\\begin\{[^{}]*\}(\[[^\n%]*\])?\s*$/.test(head)) return null;
+      edits.push({ from: begin, to: X, insert: '' });
+      open = `\n${ind}${head.trimEnd()}`;
+    } else {
+      // The items before k stay in the list, which now ends before k.
+      const y = subEnd(k - 1, d);
+      edits.push({ from: y, to: y, insert: `\n${ind}\\end{${env}}` });
+      open = `\n${ind}\\begin{${env}}`;
+    }
+    const last = items[e - 1];
+    const n = last.depth - d;
+    const siblings = e < items.length && items[e].depth === d;
+    if (siblings && !n) {
+      // The items after k in its list go on in a list of k's.
+      const y = contentEnd(last);
+      edits.push({ from: y, to: y, insert: open });
+    } else {
+      // The list goes on after k (closed by its own \end), or k's own list does (with the items
+      // after k in it): one \end fewer after k's items.
+      const r = endLine(ends(last)[siblings ? n - 1 : n]);
+      edits.push({ ...r, insert: '' });
+    }
+  }
+  edits.sort((x, y) => x.from - y.from);
+
+  // What the edits give must read as the same items, at the depths asked for.
+  let out = '';
+  let at = 0;
+  for (const ed of edits) {
+    out += text.slice(at, ed.from) + ed.insert;
+    at = ed.to;
+  }
+  out += text.slice(at);
+  const res = parse(out, m.parsed.transparent, { ligatures: m.parsed.ligatures }).blocks;
+  const body = res[0]?.body;
+  const shown = (t: string, it: Item) =>
+    JSON.stringify([
+      it.label,
+      it.pieces.filter((p) => p.k !== 'pre' && p.k !== 'post').map((p) => [p.k, t.slice(p.s, p.e)]),
+    ]);
+  if (
+    res.length !== 1 ||
+    body?.kind !== 'list' ||
+    body.items.length !== items.length ||
+    body.items.some(
+      (it, q) => it.depth !== now.child(q).attrs.depth || shown(out, it) !== shown(text, items[q]),
+    )
+  )
+    return null;
+  const base = blk.start;
+  return {
+    edits: edits.map((ed) => ({ from: ed.from + base, to: ed.to + base, insert: ed.insert })),
+    phantom: m.phantom,
+  };
+}
+
 /** Commands on a line of their own that only make room or break a page: they go with what is around them. */
 const SPACING = new Set([
   ...['vspace', 'vskip', 'smallskip', 'medskip', 'bigskip', 'noindent', 'newpage', 'clearpage'],
@@ -411,6 +608,8 @@ export function translate(
     if (s !== undefined) return s;
   }
   if (!dd) return { edits: [], phantom: m.phantom };
+  const nest = nestEdit(m, before, after);
+  if (nest !== undefined) return nest;
   // Comparing documents cannot tell where "ab" went into "abab". When the editor says exactly
   // where it replaced text, use that, so the splice lands under the caret and nowhere else.
   const $from = hint && before.resolve(hint.from);
@@ -489,9 +688,13 @@ export function translate(
       const spot = above?.eq(after) ? locate(m, before, a) : null;
       if (!spot || spot.block < 0) return null;
       const head = spot.pieces[0];
-      const at = spot.text.lastIndexOf('\\item', head.e - 1);
-      // Only spaces may stand between this \item and its text: a comment there could hold another.
-      if (head.k !== 'pre' || at < head.s || !/^\s*$/.test(spot.text.slice(at + 5, head.e)))
+      const label: string | null = $a.parent.attrs.label;
+      const end = label === null ? head.e : spot.text.lastIndexOf(`[${label}]`, head.e);
+      const at = spot.text.lastIndexOf('\\item', end - 1);
+      // Only spaces, and its label, may stand between this \item and its text: a comment there
+      // could hold another.
+      const rest = spot.text.slice(at + 5, head.e);
+      if (head.k !== 'pre' || at < head.s || !/^\s*$/.test(rest.replace(`[${label}]`, '')))
         return null;
       const lead = spot.text.slice(spot.text.lastIndexOf('\n', at - 1) + 1, at);
       const indent = /^[ \t]*$/.test(lead) ? lead : '';
@@ -500,15 +703,16 @@ export function translate(
         phantom: m.phantom,
       };
     }
-    let split: PMNode | null = null;
-    if (c) {
+    // The new item is a copy of the old one, or, split at its end, a new item with no depth or
+    // label (ProseMirror's splitBlock): the projection of what is written puts them right.
+    let split = false;
+    for (const types of [undefined, [{ type: before.resolve(c || 0).parent.type }]])
       try {
-        split = new Transform(before).split(c).doc;
+        split ||= !!c && new Transform(before).split(c, 1, types).doc.eq(after);
       } catch {
-        split = null;
+        // Not a place a block splits.
       }
-    }
-    if (c && split?.eq(after)) {
+    if (c && split) {
       const $c = before.resolve(c);
       if (!$c.parent.content.size) {
         // Enter in the empty last item of a list of two or more takes that \item away (as
@@ -517,7 +721,14 @@ export function translate(
         // anchor along with the edit. Any other empty item does nothing.
         const list = $c.node(1);
         const last = $c.index(1) === list.childCount - 1;
-        if (!m.phantom && list.type.name === 'list' && last && list.childCount > 1) {
+        // Not out of a nested list: the \item before it is in another list.
+        if (
+          !m.phantom &&
+          list.type.name === 'list' &&
+          last &&
+          list.childCount > 1 &&
+          list.child($c.index(1) - 1).attrs.depth === $c.parent.attrs.depth
+        ) {
           const x = locate(m, before, $c.before(2) - 1);
           const y = locate(m, before, c);
           const blk = m.blocks[$c.index(0)];
@@ -565,10 +776,25 @@ export function translate(
     !$endA.parentOffset &&
     $a.parentOffset === $a.parent.content.size &&
     $a.index(0) === $endA.index(0) &&
-    $a.index(1) + 1 === $endA.index(1)
+    $a.index(1) + 1 === $endA.index(1) &&
+    // Two items of one list: a nested list's \begin or \end is not taken away with an \item.
+    $a.parent.attrs.depth === $endA.parent.attrs.depth
   ) {
     const x = locate(m, before, a)!;
     const y = locate(m, before, endA)!;
+    // After an empty item with no label, an item with one keeps it: the empty \item goes instead.
+    if (
+      !$a.parent.content.size &&
+      $a.parent.attrs.label === null &&
+      $endA.parent.attrs.label !== null
+    ) {
+      const at = x.text.lastIndexOf('\\item', x.pieces[0].e - 1);
+      if (at >= x.pieces[0].s && y.text.startsWith('\\item', y.pieces[0].s))
+        return {
+          edits: [{ from: x.base + at, to: y.base + y.pieces[0].s, insert: '' }],
+          phantom: m.phantom,
+        };
+    }
     const from = x.base + [...x.pieces].reverse().find((p) => p.k !== 'post')!.e;
     const to = y.base + y.pieces[0].e;
     return {
@@ -605,6 +831,13 @@ export function translate(
     $a.index(0) === $endA.index(0) &&
     $a.index(1) !== $endA.index(1)
   ) {
+    // The ends are in one list, and every item between is in it or deeper: whole nested lists
+    // go, and no \begin or \end is left without the other.
+    const d = $a.parent.attrs.depth;
+    const list = $a.node(1);
+    for (let k = $a.index(1); k <= $endA.index(1); k++)
+      if (list.child(k).attrs.depth < d) return null;
+    if ($endA.parent.attrs.depth !== d) return null;
     let text = '';
     let plain = true;
     after.slice(a, endB).content.forEach((n) => {

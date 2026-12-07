@@ -78,7 +78,12 @@ export function projector(schema: Schema): (m: Model) => PMNode {
     else if (body.kind === 'list')
       n = nodes.list.create(
         { ordered: body.ordered },
-        body.items.map((it) => nodes.list_item.create(null, inline(it.pieces, body.text))),
+        body.items.map((it) =>
+          nodes.list_item.create(
+            { depth: it.depth, env: it.env, label: it.label ?? null },
+            inline(it.pieces, body.text),
+          ),
+        ),
       );
     else if (body.kind === 'math') n = nodes.math_block.create({ src: body.text });
     else if (body.kind === 'error')
