@@ -506,40 +506,54 @@ test('a \\textsc macro is drawn in the PDF\u2019s small capitals: each letter as
   const { page } = await open(browser, 'cellformer');
   // Each `\model{}`: each letter's advance as drawn, in the face, size and case of the part it is
   // drawn in, in ems of the atom's size (a canvas: exact, where the layout rounds to 1/64 px).
-  const atoms = await page.locator(`${GALLEY} .pw-c[title="\\\\model{}"]`).evaluateAll((all) => {
-    const ctx = document.createElement('canvas').getContext('2d')!;
-    ctx.fontKerning = 'normal';
-    return all.map((e) => {
-      const size = parseFloat(getComputedStyle(e).fontSize);
-      const letters = e.querySelector<HTMLElement>('.pw-c-fit') ?? (e as HTMLElement);
-      const advances: [string, number][] = [];
-      for (const n of letters.childNodes) {
-        const cs = getComputedStyle(n instanceof HTMLElement ? n : letters);
-        ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-        // A canvas has no `font-synthesis`: where the page makes no small capitals, none here.
-        ctx.fontVariantCaps = (
-          cs.fontSynthesisSmallCaps === 'none' ? 'normal' : cs.fontVariantCaps
-        ) as CanvasFontVariantCaps;
-        for (const c of n.textContent ?? '') {
-          const drawn = cs.textTransform === 'uppercase' ? c.toUpperCase() : c;
-          advances.push([c, ctx.measureText(drawn).width / size]);
+  const atoms = await page
+    .locator(`${GALLEY} .pw-c[title="\\\\model{}"]`)
+    .evaluateAll(async (all) => {
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.fontKerning = 'normal';
+      // A canvas measures in a face only once it is loaded, and does not load it: load each first.
+      const font = (cs: CSSStyleDeclaration) =>
+        `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      await Promise.all(
+        all.flatMap((e) =>
+          [e, ...e.querySelectorAll('*')].map((n) =>
+            document.fonts.load(font(getComputedStyle(n))),
+          ),
+        ),
+      );
+      return all.map((e, i) => {
+        const size = parseFloat(getComputedStyle(e).fontSize);
+        const letters = e.querySelector<HTMLElement>('.pw-c-fit') ?? (e as HTMLElement);
+        const advances: [string, number][] = [];
+        for (const n of letters.childNodes) {
+          const cs = getComputedStyle(n instanceof HTMLElement ? n : letters);
+          ctx.font = font(cs);
+          // A canvas has no `font-synthesis`: where the page makes no small capitals, none here.
+          ctx.fontVariantCaps = (
+            cs.fontSynthesisSmallCaps === 'none' ? 'normal' : cs.fontVariantCaps
+          ) as CanvasFontVariantCaps;
+          for (const c of n.textContent ?? '') {
+            const drawn = cs.textTransform === 'uppercase' ? c.toUpperCase() : c;
+            advances.push([c, ctx.measureText(drawn).width / size]);
+          }
         }
-      }
-      // And the whole, as the page lays it out (to 1/64 px) and as the canvas sets it, with its
-      // kerns: the canvas measures what the page draws.
-      const ls = getComputedStyle(letters);
-      ctx.font = `${ls.fontStyle} ${ls.fontWeight} ${ls.fontSize} ${ls.fontFamily}`;
-      ctx.fontVariantCaps = 'normal';
-      return {
-        text: e.textContent,
-        family: getComputedStyle(letters).fontFamily,
-        advances,
-        squeezed: letters.style.transform,
-        laid: letters.getBoundingClientRect().width,
-        set: ctx.measureText(letters.textContent ?? '').width,
-      };
+        // And the whole, as the page lays it out (to 1/64 px) and as the canvas sets it, with its
+        // kerns: the canvas measures what the page draws.
+        const ls = getComputedStyle(letters);
+        ctx.font = font(ls);
+        ctx.fontVariantCaps = 'normal';
+        return {
+          i,
+          loaded: document.fonts.check(font(ls)),
+          text: e.textContent,
+          family: getComputedStyle(letters).fontFamily,
+          advances,
+          squeezed: letters.style.transform,
+          laid: letters.getBoundingClientRect().width,
+          set: ctx.measureText(letters.textContent ?? '').width,
+        };
+      });
     });
-  });
   expect(atoms.length).toBeGreaterThanOrEqual(4);
   // The paper is 11 pt: CELLFORMER is set at 10.95 pt (10 pt in the abstract): the larger is taken.
   const PT = 10.95;
@@ -548,7 +562,10 @@ test('a \\textsc macro is drawn in the PDF\u2019s small capitals: each letter as
     const off = a.advances
       .map(([c, em]) => ({ c, pt: Number(((em - CMCSC10[c]!) * PT).toFixed(4)) }))
       .filter((x) => Math.abs(x.pt) >= 0.01);
-    expect(off, 'letters not as wide as TeX set them').toEqual([]);
+    expect(
+      off,
+      `letters not as wide as TeX set them: ${JSON.stringify({ ...a, advances: 0 })}`,
+    ).toEqual([]);
     // Its letters are not squeezed or stretched to the PDF's width: they are that wide.
     expect(a.squeezed).toBe('');
     expect(a.family).toMatch(/^"PW Latin Modern Caps"/);
