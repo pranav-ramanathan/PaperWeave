@@ -352,10 +352,11 @@ async function wordsOf(page: Page, main: string) {
   return out;
 }
 
-for (const breaker of ['tex', 'first-fit'] as const)
-  test(`${breaker}: a click after a word of a T1 paper puts what is typed right after that word`, async ({
-    browser,
-  }) => {
+for (const breaker of ['tex', 'first-fit'] as const) {
+  const title = `${breaker}: a click after a word of a T1 paper puts what is typed right after that word`;
+  // Every word, on the default breaker, on every pull request; on the fallback, in the full run.
+  const tag = breaker === 'first-fit' ? ['@extended'] : [];
+  test(title, { tag }, async ({ browser }) => {
     test.setTimeout(600_000);
     const main = mainOf('ward-t1');
     const { page } = await open(browser, 'ward-t1', { breaker });
@@ -406,6 +407,7 @@ for (const breaker of ['tex', 'first-fit'] as const)
     }
     expect(wrongly).toEqual([]);
   });
+}
 
 /**
  * How many lines of the PDF a paragraph drawn as `rows` is: from the line its first row starts

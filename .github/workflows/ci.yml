@@ -443,8 +443,10 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        # Both cadences cover the same inputs. Run the slow cadence on main, nightly,
-        # manual and ci:full runs. Changes to its spec also exercise it in repeat.
+        # @extended: the slow typing cadence, the fidelity report's other fixtures and replayed
+        # sessions, and the every-word click sweep on the fallback breaker. Each has its like in
+        # every run (the fast cadence, the gate's fixture, the sweep on the default breaker). They
+        # run on main, nightly, manual and ci:full runs, and in repeat when their spec changes.
         run: |
           args=()
           if [[ "$ORDINARY_PR" == true ]]; then args+=(--grep-invert=@extended); fi
