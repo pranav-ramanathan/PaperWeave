@@ -269,8 +269,8 @@ test('(d) Find in Pages finds what a macro and a citation print, as the page sho
   // The page shows what they print: "Ward" twice, and the citation's label.
   await expect(sys).toContainText('We call the system Ward, and Ward merges what it hears [2].');
   await page.locator(GALLEY).first().focus();
-  await page.keyboard.press('Control+Home');
-  await page.keyboard.press('Control+F');
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('ControlOrMeta+f');
   const find = page.getByRole('search', { name: 'Find and replace in the text' });
   const box = find.getByRole('searchbox', { name: 'Find' });
   const count = find.locator('span[aria-live="polite"]:not(.note)');
