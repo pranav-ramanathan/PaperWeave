@@ -15,11 +15,40 @@
 //   display, a heading's box).
 //
 // It runs after every change to what is drawn (features/settle.ts: a transaction of anyone's, a
-// build heard, the window scrolled), in every state of the build, once the keys have stopped. A
-// block found so is laid out afresh once; a row that stays hidden is named by the status, in red,
-// whatever else it would have said (honest.ts `pageStatus`). Never counted as "Approximate".
+// build heard, the window scrolled), in every state of the build, once the keys have stopped and
+// no page is behind (`whenToRead`). A block found so is laid out afresh once; a row that stays
+// hidden is named by the status, in red, whatever else it would have said (honest.ts
+// `pageStatus`). Never counted as "Approximate".
 //
 // `hiddenRows` is pure (numbers in, rows out); `measure` reads the screen for it.
+
+/** How long after a key the screen is read for hidden lines, in milliseconds. */
+export const STILL = 600;
+
+/**
+ * When the screen is read for hidden rows: `'now'`, in so many milliseconds, or `'behind'` (not
+ * until the view stops being behind, `data-pending`: it is looked at again then).
+ *
+ * - Not between keys: once the person has stopped (`STILL` after the last key; a key's own task
+ *   and frame read nothing of it), and not while an input method composes.
+ * - Not while a page is behind (far.ts). The pages out of sight are brought up to date a step at a
+ *   time, and every step is a transaction, which may have changed what is drawn: read after each,
+ *   the screen was read 50 to 60 times, each forcing a layout of the view the step had just
+ *   changed (1.6 to 1.8 of the 3 seconds after a key that added a line on a 28-page paper, while
+ *   the far pages were laid out again for the first build). A step changes nothing in the window,
+ *   which is brought up to date in the change itself; what it is laid out to is read once, when it
+ *   is done.
+ */
+export function whenToRead(
+  /** Milliseconds since the last key. */
+  sinceKey: number,
+  composing: boolean,
+  behind: boolean,
+): 'now' | 'behind' | number {
+  const wait = STILL - sinceKey;
+  if (wait > 0 || composing) return Math.max(wait, 50);
+  return behind ? 'behind' : 'now';
+}
 
 /** A row of text as the browser drew it: its box, the start of its text, and what is over it. */
 export type RowSeen = {

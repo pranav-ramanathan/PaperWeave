@@ -43,13 +43,20 @@
 // - the same while typing (after the table in the file, and before it), before any build of the
 //   new text, and again once the page is settled on that build.
 //
+// And when the page's own check reads the screen: once what is drawn is laid out, not after each
+// step that lays out the pages out of sight (far.ts). On a 28-page paper typed into before its
+// first build has come, the build is settled on in the pause after the keys, and the 27 pages
+// after the one typed in are laid out again, a step at a time; read after each step, the check
+// took 1.6 to 1.8 of the 3 seconds that took. Here it says what it found (`data-cover`) only while
+// no page is behind (`data-pending` false), and it has said so once the page is at rest.
+//
 // Waits are on what the page says it is doing (`data-settled`, `data-pending`, `data-cover`,
 // `atRest`), never on a clock. Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
 import { expect, type Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
-import { atRest, clickAfter, person, showSource } from './helpers';
+import { atRest, clickAfter, person, showSource, signIn } from './helpers';
 import {
   type Built,
   builds,
@@ -66,7 +73,9 @@ import {
   unseen,
   VIEW,
 } from './pages-drawn';
+import { fixtureZip } from './pages-fixture';
 import { inviteAndJoin } from './review-kit';
+import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
@@ -555,3 +564,84 @@ for (const paper of FLOATED)
     expect(next.build).not.toBe(first.build);
     await asThePdf(next, 'on the build of what was typed');
   });
+
+test('the page’s own check reads the screen once the pages out of sight are laid out, not after each step', async ({
+  browser,
+}) => {
+  test.setTimeout(600_000);
+  const { page, email } = await person(browser, 'pages-clear-behind');
+  // The build's line map is held until the key that adds a line: the page has heard of the build
+  // (as it does while the first build runs), and settles on it in the pause after the keys.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/projects/*/builds/*/lines', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await importZip(page, await fixtureZip());
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await page.locator(`${VIEW} [data-line]`).first().waitFor();
+  await expect(page.locator('.build').getByRole('status', { includeHidden: true })).toHaveText(
+    'The PDF is up to date.',
+    { timeout: 200_000 },
+  );
+  await expect(page.locator(ROOT)).toHaveAttribute('data-newest', /./, { timeout: 30_000 });
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+  // The paper's look, and every page laid out (the pages out of sight are broken between frames).
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 30_000 });
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 30_000 });
+  await checked(page, 'laid out, before the build');
+  await expect(page.locator(ROOT)).not.toHaveAttribute('data-settled', /./);
+
+  // From here on: each time the page says what it found, whether a page was behind then. (In the
+  // task that says it: an observer's records are taken before anything else can run. Heard on the
+  // view, which stays: its root is made again when the view is drawn again, in the build's look.)
+  await page.evaluate((VIEW) => {
+    const w = window as unknown as {
+      said: { all: number; behind: number };
+      sayer: MutationObserver;
+    };
+    const view = document.querySelector(VIEW)!;
+    w.said = { all: 0, behind: 0 };
+    // (Kept: an observer no one holds may be collected, and then hears nothing.)
+    w.sayer = new MutationObserver((records) => {
+      for (const r of records) {
+        if (!(r.target as Element).hasAttribute('data-cover')) continue;
+        w.said.all++;
+        if (view.getAttribute('data-pending') === 'true') w.said.behind++;
+      }
+    });
+    w.sayer.observe(view, { attributes: true, attributeFilter: ['data-cover'], subtree: true });
+  }, VIEW);
+
+  // Typed into on page 3 until a key adds a line to the paragraph. (Its last line's text is
+  // clicked: before a build the paragraph is split over two slices, and the middle of its box is
+  // blank paper.)
+  const para = page.locator(`${VIEW} p`).nth(20);
+  await para.locator('[data-line]').last().click();
+  await page.keyboard.press('End');
+  const lines = () => para.locator('[data-line]').count();
+  const n = await lines();
+  let added = false;
+  for (let i = 0; i < 400 && !added; i++) {
+    await page.keyboard.press(i % 6 === 5 ? 'Space' : 'x');
+    added = (await lines()) > n;
+  }
+  expect(added, 'a key added a line').toBe(true);
+  await expect(page.locator(ROOT), 'typed before the build came').not.toHaveAttribute(
+    'data-settled',
+    /./,
+  );
+  release();
+
+  // Settled on the build (and on the build of what was typed), every page laid out.
+  await atRest(page);
+  await checked(page, 'settled on the build');
+  const said = await page.evaluate(
+    () => (window as unknown as { said: { all: number; behind: number } }).said,
+  );
+  expect(said.all, 'the page’s own check has said what it found').toBeGreaterThan(0);
+  expect(said.behind, 'read while a page was behind (far.ts `data-pending`)').toBe(0);
+});
