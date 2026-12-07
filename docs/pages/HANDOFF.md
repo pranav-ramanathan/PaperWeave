@@ -99,24 +99,31 @@ built end to end, with the gates (G1 run 4, G2, G3, G4) run at the end, once eve
 - At most 4 open PRs, 2 agents and 3 browser runs at once.
 
 All G1 fix PRs are merged (#480, #484, #486–#488, #494–#497), and so are the owner's ICML two-column
-drafts (#498–#501) and #502.
+drafts (#498–#501) and #502. Since the takeover: #503 (G1-INV-RECHECK, 30 of 30), #504 (QUOTES),
+#506 (F27-INDENT), #507 (P28 nested lists) and #508 (Page Down) are merged.
 
-| Item                                 | What                                                                                                                                                          | State                                       |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| G1-INV-RECHECK (`pages/inv-recheck`) | Seed 10's `fixme` lifted (INV-10 fixed by #496, picture arrows by #495). `INVARIANTS=30`: **30 of 30 passed** (seeds 1–30, both papers, 41.8 min, 7 December) | This PR                                     |
-| CHARTS (`pages/charts`)              | `charts.sandbox`/`submit.sandbox` time out at 61 s ("reading 'getTime'")                                                                                      | Agent root-causing                          |
-| P28 (`pages/p28-lists`)              | Nested lists and `\item[label]` as pieces; Tab and Shift+Tab nest                                                                                             | Agent building; first of the parse.ts chain |
+| Item                          | What                                                                                                                                                                                                                                                                                                      | State                                   |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| CHARTS (#505, `pages/charts`) | `charts.sandbox`/`submit.sandbox` time out at 61 s: `docker load` returns with 0.8–1.5 GB of the TeX image not yet on disk, and each of the first containers waits for it on unmount; on a slow runner the chart drawings hit their 60 s limit. Fix: `sync` after the load in `.github/actions/tex-image` | Waits for the owner's yes (a CI change) |
+| P52 (`pages/p52-bib`)         | The reference list drawn as printed, each entry opening its `.bib` record                                                                                                                                                                                                                                 | Agent building                          |
+| CITE-AUX (`pages/cite-aux`)   | Citation labels from the build's `.aux`, not the line map                                                                                                                                                                                                                                                 | Agent building                          |
 
 **Known on `main`:**
 
 - `pages-perf` showed `longTaskMaxMs` 60 > 50 while p95 passed. The cause was the hidden-line check
   (`covered.ts`, `elementsFromPoint`) re-running after transactions on far pages, plus a settle
-  landing in the timed window. It was fixed in #502; `pages-perf` is green on 929830c.
-- **A random failure:** the Page Down test in `tests/e2e/pages-onscreen.spec.ts` (about line 704)
-  fails about 1 run in 15–20. Its cause is not the keys: the settled page break of its paper
-  differs from run to run with the same build (page 1 ends at "lung tumours, where" in 15 of 20
-  runs, at "for 40 epochs." in 5). The suspect is the table's height kept from an earlier drawing
-  (`shownHeights` in `nodes/hardview.ts`, from #495). Root-cause fix next.
+  landing in the timed window. It was fixed in #502.
+- **The Page Down random failure** (`pages-onscreen.spec.ts`, 1 run in 15–20) is fixed by #508. The
+  cause: `hardfeed.ts` asks for the hard blocks' pictures on its own 1.5–5 s clock, so a page could
+  settle on the PDF while the title, a table and the references were still drawn as their taller
+  LaTeX. When the pictures came, the page break moved. `atRest` now also waits for the status to
+  leave "building". **Follow-up HARDFEED-POKE:** ask for the pictures as soon as a build lands, so
+  a person sees the LaTeX blocks for less than the 0–5 s they do now.
+- **`pages-perf` after P28:** on #507 the "edit on page 3: window" median was 56 ms (passes 24, 152,
+  56, 104, 56) against 32–40 ms on the three `main` commits before it. To check on `main`; if it
+  holds, profile a key in a paper with lists.
+- **The sandbox's 60 s outer limit** includes the Docker setup, so a slow runner spends the
+  build's time before TeX starts. A design question for the owner, raised in #505.
 - **The `repeat` job proposal** (making it required) waits for the owner. CI settings are not
   changed without the owner's yes.
 
@@ -166,16 +173,11 @@ are in `tasks/edges.txt`. The original 73-task graph is `tasks/tasks.json` and
 
 ## What next
 
-A new session finishes G1 first:
-
-1. Merge the four G1 PRs above as each goes green (`main` merged in, no loosened test).
-2. CHARTS with the frontier reasoning class: the cause in writing before a fix.
-3. Run G1-INV-RECHECK: `INVARIANTS=30` on both papers, with no seed left as `fixme` (seed 10's
-   comes off here).
-4. Run the fourth persona run by [`gates/RUNBOOK.md`](gates/RUNBOOK.md), and write the call in
-   `gates/G1.md`. If it finds a new trust blocker, stop and ask the owner.
-5. If G1 passes, M2 follows the critical path. P32, P52, CITE-AUX and LINEMAP-FOOTNOTE can run
-   alongside.
+1. M2 follows the critical path: P27 (footnotes, now that P28 is in), then P29a, P20a, P20 and the
+   G2 suite. P32, P52, CITE-AUX, LINEMAP-FOOTNOTE and the small M2 fixes run alongside.
+2. Then M3 and M4 in task-graph order.
+3. The gates run at the end, once everything is in: G1 run 4, G2, G3, G4, each by
+   [`gates/RUNBOOK.md`](gates/RUNBOOK.md), with the call written in `gates/G<n>.md`.
 
 Lesson from 7 December: open a PR as soon as one fix works, and let CI do the checking. Stacking
 fixes on one local branch for hours produced no PR at all.
