@@ -9,10 +9,14 @@
 // build's word is better than an earlier one's. Citations, references and any other inline command
 // are read the same way (printed.ts); `runs` also says which of them the PDF set in a fixed-pitch
 // face.
+//
+// CITE-AUX: the map carries the label the build's .aux gave each citation key (`cites`, made by
+// the worker, apps/workers linemap.ts), so that a citation in a paragraph the map cannot prove
+// is drawn as the build printed it too (printed.ts `citedByLabel`).
 import type { LineMap } from '@paperweave/latex';
 import { pdfjsLoader } from './pdfdoc';
 import type { Here } from './carry';
-import { type PageText, pagesNeeded, printedRuns, type Run } from './printed';
+import { type LabelledMap, type PageText, pagesNeeded, printedRuns, type Run } from './printed';
 import { type Heard, onBuilds } from './settle';
 
 /** How the feed meets the world: the network, the PDF and the clock, given so tests can drive them. */
@@ -80,7 +84,7 @@ export const browserFeedDeps = (): FeedDeps => ({
   now: () => performance.now(),
 });
 
-const valid = (m: unknown): m is LineMap => {
+const valid = (m: unknown): m is LabelledMap => {
   const x = m as Partial<LineMap> | null;
   return !!x && x.v === 1 && Array.isArray(x.blocks);
 };

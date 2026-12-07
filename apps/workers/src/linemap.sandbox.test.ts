@@ -1,5 +1,6 @@
 // Needs Docker with the TeX image, and for the job the services in infra/compose.yaml.
 // Run: pnpm test:sandbox
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -243,6 +244,75 @@ test.skipIf(sandbox)('a build gets its line map within the time of the design', 
     await t.close();
   }
 });
+
+// CITE-AUX (phd-student 6): her paper, as she had it at her last build. `\cite{larson2014}` stands
+// in a paragraph with a footnote, which the line map cannot prove, and the PDF prints "[2]".
+test.skipIf(sandbox)(
+  "phd-student's paper: the build keeps each key's label from its .aux, the map carries them, and the PDF is what compile() makes",
+  async () => {
+    const dir = join(REPO, 'tests/e2e/fixtures/phd-student');
+    const t = await testDb();
+    const store = blobStore(TEST_ENV);
+    const out = mkdtempSync(join(tmpdir(), 'paperweave-cites-'));
+    try {
+      const owner = await t.signIn('lines-cites@example.org');
+      const zip = await writeZip(
+        Object.entries(files(dir)).map(([path, bytes]) => ({ path, bytes: Buffer.from(bytes) })),
+      );
+      const [project] = await importZip(t.pool, store, owner.id, zip, 'Vaccine uptake');
+      const id = await requestBuild(t.pool, owner.id, project.id);
+      expect(await buildNext(t.pool, store, imageId())).toBe(true);
+      const row = async () =>
+        (
+          await t.pool.query(
+            `select b.status, b.cites, b.labels, b.pdf_digest, b.synctex_digest, b.lines_digest,
+               r.created_at from builds b join revisions r on r.id = b.revision_id where b.id = $1`,
+            [id],
+          )
+        ).rows[0];
+      const built = await row();
+      expect(built.status).toBe('succeeded');
+      // plain sorts the cited entries; lamport1978 is in refs.bib but not cited.
+      expect(built.cites).toEqual({ knuth1984: '1', larson2014: '2' });
+
+      // The map carries them; the paragraph that cites larson2014 is one it cannot prove.
+      vi.stubEnv('PAGES', '1');
+      expect(await lineMapNext(t.pool, store)).toBe(true);
+      const map: BuildMap = JSON.parse(
+        gunzipSync((await store.get((await row()).lines_digest))!).toString(),
+      );
+      expect(map.cites).toEqual({ knuth1984: '1', larson2014: '2' });
+      const src = readFileSync(join(dir, 'main.tex'), 'utf8');
+      const at = src.indexOf('\\cite{larson2014}');
+      const block = map.blocks.find((b) => b.from <= at && at < b.to)!;
+      expect(block.confidence).toBe('partial');
+
+      // Reading the labels is done after TeX, from the .aux text the build already gathered for
+      // `labels`: the PDF and SyncTeX the worker stored are, byte for byte, what compile() makes
+      // of the same files at the same moment.
+      const direct = await compile(
+        dir,
+        'main.tex',
+        out,
+        300,
+        'pdflatex',
+        Math.floor(new Date(built.created_at).getTime() / 1000),
+      );
+      expect(direct.cites).toEqual(built.cites);
+      expect(direct.labels).toEqual(built.labels);
+      const digest = (path: string) =>
+        createHash('sha256')
+          .update(readFileSync(join(out, path)))
+          .digest('hex');
+      expect(digest(direct.pdf!)).toBe(built.pdf_digest);
+      expect(digest(direct.synctex!)).toBe(built.synctex_digest);
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(out, { recursive: true, force: true });
+      await t.close();
+    }
+  },
+);
 
 // Block rectangles (P10): the TikZ and IEEE fixtures and the corpus papers.
 const FIXTURES: (Paper & { columns: number })[] = [

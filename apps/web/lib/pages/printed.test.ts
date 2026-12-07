@@ -497,3 +497,100 @@ describe('printedRuns: inline commands that are not citations', () => {
       expect(isCommand(src), src).toBe(false);
   });
 });
+
+// CITE-AUX (phd-student 6): a citation in a paragraph the line map cannot prove (one with a
+// footnote: "end of the block is not on its last line") was never read, so `\cite{larson2014}`
+// stayed its key while the PDF printed "[2]". The build's .aux gives each key its label
+// (`\bibcite`, carried on the map as `cites`); what the PDF prints around a label is read from a
+// citation the line map did prove, and only where every such citation agrees.
+describe('printedRuns: citation labels from the .aux', () => {
+  // The first paragraph is proven; the second, with its footnote, is not in the PDF's text where
+  // the line map looks (the map marks it partial).
+  const SRC2 = [
+    'Alpha beta gamma delta~\\cite{k} epsilon zeta.',
+    '',
+    'Rural parents travel far\\footnote{A note.} in cities \\cite{l} and more.',
+    '',
+  ].join('\n');
+  // The second paragraph's first line, which the map finds; its end is not on its last line.
+  const line2 = {
+    y: 124,
+    box: 3,
+    words: [w('Rural', 3), w('parents', 3), w('travel', 3), w('far1', 3), w('in', 3)],
+  };
+  const line1 = (cite: string) => ({
+    y: 100,
+    box: 1,
+    words: [
+      w('Alpha', 1),
+      w('beta', 1),
+      w('gamma', 1),
+      w('delta', 1),
+      w(cite, 1),
+      w('epsilon', 1),
+      w('zeta.', 1),
+    ],
+  });
+  const withCites = (src: string, lines: TLine[], cites?: Record<string, string>) => {
+    const b = built(src, [...lines, line2]);
+    return { map: cites ? { ...b.map, cites } : b.map, pages: b.pages };
+  };
+  const said = (src: string, lines: TLine[], cites?: Record<string, string>, text = src) => {
+    const b = withCites(src, lines, cites);
+    return [...printedRuns(b.map, b.pages, here(text), 'main.tex')].map(([k, r]) => [k, r.text]);
+  };
+
+  test('a citation in a paragraph the map cannot prove prints its label as the proven one does', () => {
+    const b = withCites(SRC2, [line1('[1]')], { k: '1', l: '2' });
+    expect(b.map.blocks.map((x) => x.confidence)).toEqual(['exact', 'partial']);
+    expect([...printedRuns(b.map, b.pages, here(SRC2), 'main.tex')]).toEqual([
+      ['\\cite{k}', { text: '[1]', mono: false }],
+      ['\\cite{l}', { text: '[2]', mono: false }],
+    ]);
+    // A map made before labels were carried says what it said before.
+    expect(said(SRC2, [line1('[1]')])).toEqual([['\\cite{k}', '[1]']]);
+  });
+
+  test('labels of any spelling (alpha), in the brackets the PDF uses', () => {
+    expect(said(SRC2, [line1('(Knu84)')], { k: 'Knu84', l: 'Lar14' })).toEqual([
+      ['\\cite{k}', '(Knu84)'],
+      ['\\cite{l}', '(Lar14)'],
+    ]);
+  });
+
+  test('with no proven citation, the .aux says nothing of what is printed around a label', () => {
+    const none = SRC2.replace('~\\cite{k}', '');
+    const lines = [{ ...line1(''), words: line1('').words.filter((x) => x.t) }];
+    expect(said(none, lines, { k: '1', l: '2' })).toEqual([]);
+  });
+
+  test('a proven citation that does not print its label as such: nothing from the .aux', () => {
+    // Its label is not in what it printed (another style, a superscript read elsewhere)...
+    expect(said(SRC2, [line1('[7]')], { k: '1', l: '2' })).toEqual([['\\cite{k}', '[7]']]);
+    // ...or printed with words around it (an author-year style).
+    expect(said(SRC2, [line1('Knuth [1]')], { k: '1', l: '2' })).toEqual([
+      ['\\cite{k}', 'Knuth [1]'],
+    ]);
+  });
+
+  test('two proven citations printed around their labels differently: nothing from the .aux', () => {
+    const two = SRC2.replace('epsilon zeta.', 'epsilon~\\cite{m} zeta.');
+    const words = [...line1('[1]').words.slice(0, 6), w('(3)', 1), w('zeta.', 1)];
+    expect(said(two, [{ ...line1('[1]'), words }], { k: '1', l: '2', m: '3' })).toEqual([
+      ['\\cite{k}', '[1]'],
+      ['\\cite{m}', '(3)'],
+    ]);
+  });
+
+  test('only a citation of one key, with no note, by the command the PDF proved', () => {
+    for (const cite of ['\\cite[p.~3]{l}', '\\cite{l,k}', '\\citep{l}', '\\cite{z}'])
+      expect(said(SRC2.replace('\\cite{l}', cite), [line1('[1]')], { k: '1', l: '2' })).toEqual([
+        ['\\cite{k}', '[1]'],
+      ]);
+  });
+
+  test('a paragraph the build did not see is not read', () => {
+    const edited = SRC2.replace('Rural parents', 'Rural families');
+    expect(said(SRC2, [line1('[1]')], { k: '1', l: '2' }, edited)).toEqual([['\\cite{k}', '[1]']]);
+  });
+});
