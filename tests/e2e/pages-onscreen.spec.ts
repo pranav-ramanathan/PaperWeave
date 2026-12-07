@@ -707,6 +707,14 @@ test('Page Down and Page Up move one screen and say the page when it changes', a
   test.setTimeout(300_000);
   const page = await open(browser, 'pages-onscreen-pagedown');
   page.on('console', (m) => m.text().startsWith('ZZ') && console.log(m.text()));
+  console.log('ZZSTATUS', await page.locator(`${VIEW} .pg-status`).innerText());
+  const which = page.getByRole('button', { name: 'Show which' });
+  if (await which.count()) {
+    await which.first().click();
+    await page.waitForTimeout(300);
+    console.log('ZZWHICH', await page.locator(VIEW).innerText().then((t) => t.split('\n').filter((l) => /Page \d+:/.test(l)).join(' | ')));
+    await page.keyboard.press('Escape');
+  }
   await page.locator(GALLEY).focus();
   await page.keyboard.press('ControlOrMeta+Home');
   await expect.poll(async () => (await where(page)).focused).toBe(true);
