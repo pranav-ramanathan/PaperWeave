@@ -1116,6 +1116,18 @@ export class Session {
     return at === null ? fallback : { at };
   }
 
+  /** A press in damaged LaTeX selects the frozen source block. */
+  private async clickedFrozen(anchor: string): Promise<boolean> {
+    const selected = this.page
+      .locator(`${GALLEY} .pw-frozen.ProseMirror-selectednode`)
+      .filter({ hasText: anchor });
+    if (!(await selected.isVisible())) return false;
+    await expect(this.page.getByRole('button', { name: 'Source', exact: true })).toBeVisible();
+    await this.saved({ exact: [this.model] }, 'clicking invalid LaTeX leaves its source intact');
+    this.caret = null;
+    return true;
+  }
+
   /**
    * A double click on a word: the word pressed on is selected, whatever was typed just before
    * (CLICK-CARET: the first press took the caret out of the paragraph typed in, its lines were
@@ -1172,11 +1184,13 @@ export class Session {
     await page.mouse.up({ clickCount: 2 });
     this.lastPress = p;
     const selected = (await page.evaluate(() => getSelection()!.toString())).trim();
-    if (selected !== anchor)
+    if (selected !== anchor) {
+      if (this.stray !== null && (await this.clickedFrozen(anchor))) return;
       throw new Broken(
         'caret',
         `a double click on "${anchor}" selected ${JSON.stringify(selected.slice(0, 60))}`,
       );
+    }
     return this.click(anchor);
   }
 
@@ -1209,21 +1223,7 @@ export class Session {
     await this.page.mouse.click(p.x, p.y);
     this.lastPress = p;
     await this.leftFormula('a click');
-    if (this.stray !== null) {
-      // While the co-author's brace is present, the requested word may be in a frozen block.
-      const selected = this.page
-        .locator(`${GALLEY} .pw-frozen.ProseMirror-selectednode`)
-        .filter({ hasText: anchor });
-      if (await selected.isVisible()) {
-        await expect(this.page.getByRole('button', { name: 'Source', exact: true })).toBeVisible();
-        await this.saved(
-          { exact: [this.model] },
-          'clicking invalid LaTeX leaves its source intact',
-        );
-        this.caret = null;
-        return;
-      }
-    }
+    if (this.stray !== null && (await this.clickedFrozen(anchor))) return;
     const now = this.model.indexOf(anchor);
     await expect
       .poll(async () => (await caretSeen(this.page)).before.endsWith(anchor), { timeout: 5000 })
