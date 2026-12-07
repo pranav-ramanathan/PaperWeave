@@ -44,6 +44,13 @@ const LIBERTINE = stack('PW Linux Libertine', 'Linux Libertine O', 'Libertinus S
  */
 const CM_SANS = '"KaTeX_SansSerif", "Latin Modern Sans", "CMU Sans Serif", sans-serif';
 export const sansOf = (body: string) => (body === LM ? CM_SANS : HEROS);
+/**
+ * The small capitals a paper's `\textsc` is set in beside its body (F27-SMALLCAPS): Latin
+ * Modern's (cmcsc10, served with TeX's widths) beside Latin Modern; none served beside the others,
+ * whose small capitals are drawn from their capitals (nodes/command.ts).
+ */
+const LM_CAPS = '"PW Latin Modern Caps", "Latin Modern Roman Caps", "LM Roman Caps 10"';
+export const capsOf = (body: string) => (body === LM ? LM_CAPS : null);
 
 /** Family by the start of the PostScript name, after the subset tag and before weight and slant. */
 const FAMILIES: [RegExp, Family][] = [
@@ -264,6 +271,7 @@ export function styleVariables(s: PageStyles): Record<string, string> {
   const v: Record<string, string> = {
     '--pages-font-body': s.body.face.family,
     '--pg-sans': sansOf(s.body.face.family),
+    ...(capsOf(s.body.face.family) ? { '--pg-caps': capsOf(s.body.face.family)! } : {}),
     '--pg-body-weight': String(s.body.face.weight),
     '--pg-body-style': s.body.face.style,
     '--pg-size': px(s.body.size),

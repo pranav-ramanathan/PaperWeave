@@ -29,7 +29,8 @@ test('the standard faces are each a face of its own: one family, weight and styl
     expect(seen.get(key), `${name} and ${seen.get(key)} are both ${key}`).toBeUndefined();
     seen.set(key, name);
   }
-  // Latin Modern's four, its typewriter's two, and Termes's four come first: the class looks'.
+  // Latin Modern's four, its typewriter's two, its small capitals, and Termes's four come first:
+  // the class looks'.
   expect([...seen.keys()].slice(0, STANDARD_TEX_FONTS.first.length)).toEqual([
     'PW Latin Modern 400 normal',
     'PW Latin Modern 700 normal',
@@ -37,6 +38,7 @@ test('the standard faces are each a face of its own: one family, weight and styl
     'PW Latin Modern 700 italic',
     'PW Latin Modern Mono 400 normal',
     'PW Latin Modern Mono 400 italic',
+    'PW Latin Modern Caps 400 normal',
     'PW TeX Gyre Termes 400 normal',
     'PW TeX Gyre Termes 700 normal',
     'PW TeX Gyre Termes 400 italic',

@@ -57,4 +57,15 @@ describe('macroFace', () => {
     expect(faceClasses({})).toEqual([]);
     expect(faceClasses(null)).toEqual([]);
   });
+
+  test('upright small capitals of the serif are drawn in the served ones, where the look has them', () => {
+    // F27-SMALLCAPS: Latin Modern's small capitals (`caps`), not its capitals made smaller.
+    expect(faceClasses({ shape: 'caps' }, true)).toEqual(['pw-c-sc', 'pw-c-csc']);
+    expect(faceClasses({ family: 'serif', shape: 'caps' }, true)).toEqual(['pw-c-sc', 'pw-c-csc']);
+    expect(faceClasses({ shape: 'caps' })).toEqual(['pw-c-sc']);
+    // Bold or sans small capitals are not served: drawn from the capitals, as before.
+    expect(faceClasses({ shape: 'caps', weight: 'bold' }, true)).toEqual(['pw-c-sc', 'pw-c-bf']);
+    expect(faceClasses({ family: 'sans', shape: 'caps' }, true)).toEqual(['pw-c-sf', 'pw-c-sc']);
+    expect(faceClasses({ family: 'sans' }, true)).toEqual(['pw-c-sf']);
+  });
 });

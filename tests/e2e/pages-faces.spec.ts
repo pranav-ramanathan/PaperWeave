@@ -483,6 +483,65 @@ for (const breaker of ['tex', 'first-fit'] as const)
     await expect.poll(() => fileText(page)).toBe(main.slice(0, end) + 'Q' + main.slice(end));
   });
 
+// F27-SMALLCAPS: `\textsc{CellFormer}` was drawn in Latin Modern's roman capitals, its lowercase
+// letters as capitals at 0.82 em: its C and F 8% narrower than the PDF's small capitals (cmcsc10),
+// and its box squeezed its letters out to the PDF's width (scaleX(1.015)). It is drawn in the
+// served small capitals, whose advances are TeX's.
+/** The advance of each letter of CELLFORMER in cmcsc10, in ems (`tftopl cmcsc10.tfm`, CHARWD). */
+const CMCSC10: Record<string, number> = {
+  C: 0.786104,
+  e: 0.5577755,
+  l: 0.513331,
+  F: 0.712494,
+  o: 0.635553,
+  r: 0.602221,
+  m: 0.746664,
+};
+test('a \\textsc macro is drawn in the PDF\u2019s small capitals: each letter as wide as TeX set it, within 0.01 pt', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page } = await open(browser, 'cellformer');
+  // Each `\model{}`: each letter's advance as drawn, in the face, size and case of the part it is
+  // drawn in, in ems of the atom's size (a canvas: exact, where the layout rounds to 1/64 px).
+  const atoms = await page.locator(`${GALLEY} .pw-c[title="\\\\model{}"]`).evaluateAll((all) => {
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    return all.map((e) => {
+      const size = parseFloat(getComputedStyle(e).fontSize);
+      const letters = e.querySelector<HTMLElement>('.pw-c-fit') ?? (e as HTMLElement);
+      const advances: [string, number][] = [];
+      for (const n of letters.childNodes) {
+        const cs = getComputedStyle(n instanceof HTMLElement ? n : letters);
+        ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        ctx.fontVariantCaps = cs.fontVariantCaps as CanvasFontVariantCaps;
+        for (const c of n.textContent ?? '') {
+          const drawn = cs.textTransform === 'uppercase' ? c.toUpperCase() : c;
+          advances.push([c, ctx.measureText(drawn).width / size]);
+        }
+      }
+      return {
+        text: e.textContent,
+        family: getComputedStyle(letters).fontFamily,
+        advances,
+        squeezed: letters.style.transform,
+      };
+    });
+  });
+  expect(atoms.length).toBeGreaterThanOrEqual(4);
+  // The paper is 11 pt: CELLFORMER is set at 10.95 pt (10 pt in the abstract): the larger is taken.
+  const PT = 10.95;
+  for (const a of atoms) {
+    expect(a.text).toBe('CellFormer');
+    const off = a.advances
+      .map(([c, em]) => ({ c, pt: Number(((em - CMCSC10[c]!) * PT).toFixed(4)) }))
+      .filter((x) => Math.abs(x.pt) >= 0.01);
+    expect(off, 'letters not as wide as TeX set them').toEqual([]);
+    // Its letters are not squeezed or stretched to the PDF's width: they are that wide.
+    expect(a.squeezed).toBe('');
+    expect(a.family).toMatch(/^"PW Latin Modern Caps"/);
+  }
+});
+
 test('where TeX’s lines do not fit the face drawn, the paragraph is set on the page’s own lines, whole, and the status says which', async ({
   browser,
 }) => {

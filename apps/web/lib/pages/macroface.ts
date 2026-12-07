@@ -134,13 +134,25 @@ export function macroFace(
   );
 }
 
-/** The classes a face is drawn with on the page (nodes/command.ts's style sheet). */
-export function faceClasses(face: MacroFace | null | undefined): string[] {
+/**
+ * The classes a face is drawn with on the page (nodes/command.ts's style sheet). `caps`: the look
+ * serves its small capitals (Latin Modern's, styles.ts `--pg-caps`), and the text around is in
+ * the body's roman. Then upright small capitals of the serif are drawn in them (`pw-c-csc`,
+ * F27-SMALLCAPS): the PDF's glyphs, at TeX's widths. Others are drawn from the face's capitals.
+ */
+export function faceClasses(face: MacroFace | null | undefined, caps = false): string[] {
   if (!face) return [];
   const out: string[] = [];
   if (face.family === 'sans') out.push('pw-c-sf');
   if (face.family === 'mono') out.push('pw-c-tt');
   if (face.shape === 'caps') out.push('pw-c-sc');
+  if (
+    caps &&
+    face.shape === 'caps' &&
+    (face.family ?? 'serif') === 'serif' &&
+    face.weight !== 'bold'
+  )
+    out.push('pw-c-csc');
   if (face.shape === 'italic') out.push('pw-c-it');
   if (face.shape === 'slanted') out.push('pw-c-sl');
   if (face.weight === 'bold') out.push('pw-c-bf');
