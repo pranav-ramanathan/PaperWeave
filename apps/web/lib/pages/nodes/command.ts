@@ -99,8 +99,11 @@ export type AtomEnv = {
   resize(pos: number): void;
   /** The view's colum width, for the hidden copy. */
   colW: number;
-  /** The person's one undo history, for the keys of a field that is an editor (a note's). */
-  undo?: { undo(): void; redo(): void };
+  /**
+   * The person's one undo history, for the keys of a field that is an editor (a note's). `stop`:
+   * what is typed next is a step of its own, not one with what was typed just before.
+   */
+  undo?: { undo(): void; redo(): void; stop(): void };
 };
 
 export type Atoms = {
@@ -650,6 +653,9 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
         onExit: (how) => this.closeNote(how),
       });
       if (!box) return false;
+      // What is typed in the note is an undo step of its own: not one with what was typed in the
+      // text just before, nor with what is done after it closes (a mark deleted at once).
+      env.undo?.stop();
       this.noteBox = box;
       current = byDom.get(this.dom) ?? null;
       this.dom.classList.add('pw-fn-open');
@@ -676,6 +682,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       this.noteBox = null;
       if (current === this) current = null;
       box.destroy();
+      env.undo?.stop();
       this.dom.classList.remove('pw-fn-open');
       this.show();
       this.size();

@@ -72,7 +72,10 @@ test("a footnote's note is typed in as text, and its mark deleted takes exactly 
 
   // Typed at its end: saved as only the note's bytes, key by key.
   await page.keyboard.type(' Typed 100% here.');
-  const typed = MAIN.replace(NOTE, '\\footnote{Counts are from the morning walk. Typed 100\\% here.}');
+  const typed = MAIN.replace(
+    NOTE,
+    '\\footnote{Counts are from the morning walk. Typed 100\\% here.}',
+  );
   await savedAs(page, typed);
   await expect(note).toHaveText('Counts are from the morning walk. Typed 100% here.');
   // A word deleted in the middle of the note: only its bytes go.

@@ -33,7 +33,11 @@ export const NOTE_CLASS = 'pw-fn-note';
 
 export const NOTE_CSS = `
 .pw-c.pw-fn-open{position:relative}
-.${NOTE_CLASS}{position:absolute;top:calc(100% + .2em);z-index:6;box-sizing:border-box;width:var(--pw-fn-room,320px);padding:3px 6px;background:#fff;border-radius:2px;box-shadow:0 0 0 1.5px #2f6fd0,0 2px 6px rgb(0 0 0 / 18%);white-space:normal;word-spacing:normal!important;letter-spacing:normal;text-indent:0;text-align:left;color:#111;font:400 calc(var(--pg-size) * .8)/1.25 var(--pages-font-body,var(--pw-font-serif)),serif}
+/* A block's own box clips what is drawn below its last line; off while a note in it is open. */
+.pg-b:has(.pw-fn-open){content-visibility:visible}
+/* A block set on the build's lines wraps nowhere (pages-view.css); the note is not one of them. */
+.pg-root .pg-galley .pw-c .${NOTE_CLASS},.pg-root .pg-galley .pw-c .${NOTE_CLASS} *{text-wrap-mode:wrap!important}
+.${NOTE_CLASS}{position:absolute;top:100%;z-index:6;box-sizing:border-box;width:var(--pw-fn-room,320px);padding:3px 6px;background:#fff;border-radius:2px;box-shadow:0 0 0 1.5px #2f6fd0,0 2px 6px rgb(0 0 0 / 18%);white-space:normal;word-spacing:normal!important;letter-spacing:normal;text-indent:0;text-align:left;color:#111;font:400 calc(var(--pg-size) * .8)/1.25 var(--pages-font-body,var(--pw-font-serif)),serif}
 .${NOTE_CLASS} .pw-fn-text{outline:none;white-space:pre-wrap;min-height:1.25em}
 .${NOTE_CLASS} .pw-fn-text p{margin:0;padding:0;text-indent:0;white-space:pre-wrap}
 .${NOTE_CLASS} .pw-fn-text .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.9em;color:#14325c}
@@ -184,8 +188,13 @@ export function openNote(o: NoteOptions): NoteBox | null {
       const mark = dom.parentElement;
       if (!mark || !mark.isConnected) return;
       const col = (mark.closest('.pg-b') ?? o.view.dom).getBoundingClientRect();
+      const at = mark.getBoundingClientRect();
+      // Below the line the mark is raised in (its own box is the raised mark's).
+      const line = mark.parentElement?.closest('.pg-l')?.getBoundingClientRect();
+      const bottom = Math.max(at.bottom, line?.bottom ?? at.bottom);
       dom.style.setProperty('--pw-fn-room', `${Math.floor(col.width)}px`);
-      dom.style.left = `${col.left - mark.getBoundingClientRect().left}px`;
+      dom.style.left = `${col.left - at.left}px`;
+      dom.style.top = `${bottom - at.top + 3}px`;
     },
     destroy() {
       done = true;

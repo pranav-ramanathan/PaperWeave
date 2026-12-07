@@ -84,7 +84,11 @@ export const cites: PagesFeature = {
         source: env.sourceWidth,
         version: env.version,
         colW: f.colW,
-        undo: { undo: () => source.undo.undo(), redo: () => source.undo.redo() },
+        undo: {
+          undo: () => source.undo.undo(),
+          redo: () => source.undo.redo(),
+          stop: () => source.undo.stopCapturing(),
+        },
         resize(pos) {
           env.forget(env.view().state.doc.resolve(pos).parent);
           env.relayout('rebreak');
