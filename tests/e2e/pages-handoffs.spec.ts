@@ -429,6 +429,7 @@ test('an inline formula edited and left by End then Right keeps the keys after i
 }) => {
   test.setTimeout(360_000);
   const page = await open(browser, 'pages-handoffs-formula');
+  const end = process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End';
   let want = MAIN;
   for (const [formula, edited, then] of [
     ['\\tr(Q)', '\\tr(Q^{1/2})', ' only'],
@@ -444,10 +445,10 @@ test('an inline formula edited and left by End then Right keeps the keys after i
     // (The field holds what is inside the dollars, G1-F19.)
     await expect(field).toHaveValue(formula);
     // Just before the closing `)`: End, then back over `)`.
-    await page.keyboard.press('End');
+    await page.keyboard.press(end);
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.type('^{1/2}');
-    await page.keyboard.press('End');
+    await page.keyboard.press(end);
     await page.keyboard.press('ArrowRight');
     await expect(field).toBeHidden();
     await expect.poll(() => where(page)).toMatchObject({ focused: true, selectionInText: true });

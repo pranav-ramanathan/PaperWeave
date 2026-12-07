@@ -26,8 +26,8 @@ export type MiniOptions = {
    */
   arrowsLeave?: boolean;
   onInput(value: string): void;
-  /** The person left. `before` and `after` are by an arrow or Tab; `blur` by a click elsewhere. */
-  onExit(how: MiniExit): void;
+  /** The person left. `key` is present for a keyboard exit. */
+  onExit(how: MiniExit, key?: string): void;
 };
 
 export type Mini = {
@@ -57,10 +57,10 @@ export function miniEditor(o: MiniOptions): Mini {
   dom.setAttribute('aria-label', o.label);
   dom.setAttribute('wrap', o.multiline ? 'soft' : 'off');
   let done = false;
-  const exit = (how: MiniExit) => {
+  const exit = (how: MiniExit, key?: string) => {
     if (done) return;
     done = true;
-    o.onExit(how);
+    o.onExit(how, key);
   };
 
   dom.addEventListener('input', () => o.onInput(dom.value));
@@ -69,18 +69,21 @@ export function miniEditor(o: MiniOptions): Mini {
     const { selectionStart: a, selectionEnd: b, value } = dom;
     const plain = !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey;
     const caret = a === b;
-    const stop = () => (e.preventDefault(), e.stopPropagation());
-    if (e.key === 'Escape') return (stop(), exit('escape'));
+    const keyExit = (how: MiniExit) => {
+      e.preventDefault();
+      e.stopPropagation();
+      exit(how, e.key);
+    };
+    if (e.key === 'Escape') return keyExit('escape');
     if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey)
-      return (stop(), exit(e.shiftKey ? 'before' : 'after'));
-    if (e.key === 'Enter' && (!o.multiline || e.ctrlKey || e.metaKey))
-      return (stop(), exit('after'));
+      return keyExit(e.shiftKey ? 'before' : 'after');
+    if (e.key === 'Enter' && (!o.multiline || e.ctrlKey || e.metaKey)) return keyExit('after');
     if (!plain || !caret || o.arrowsLeave === false) return;
-    if (e.key === 'ArrowLeft' && a === 0) return (stop(), exit('before'));
-    if (e.key === 'ArrowRight' && b === value.length) return (stop(), exit('after'));
+    if (e.key === 'ArrowLeft' && a === 0) return keyExit('before');
+    if (e.key === 'ArrowRight' && b === value.length) return keyExit('after');
     // Up and Down leave from the first and last line (all of an inline field's one line).
-    if (e.key === 'ArrowUp' && !value.slice(0, a).includes('\n')) return (stop(), exit('before'));
-    if (e.key === 'ArrowDown' && !value.slice(b).includes('\n')) return (stop(), exit('after'));
+    if (e.key === 'ArrowUp' && !value.slice(0, a).includes('\n')) return keyExit('before');
+    if (e.key === 'ArrowDown' && !value.slice(b).includes('\n')) return keyExit('after');
   });
   // A click elsewhere. Not the window losing the keyboard: the field is still the focus then.
   dom.addEventListener('blur', () => {

@@ -47,7 +47,7 @@ import {
   fromSrc,
 } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { NodeSelection, Plugin, PluginKey, Selection } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
 import * as Y from 'yjs';
 import { TooLong } from '../../mathlimit';
@@ -349,6 +349,10 @@ export function createMaths(env: MathEnv): Maths {
   const byDom = new WeakMap<Node, MathView>();
   /** The formula whose field has the keyboard (one at a time: opening another leaves the first). */
   let current: MathView | null = null;
+  let handoff: TextSelection | null = null;
+  const clearHandoff = () => {
+    handoff = null;
+  };
   /** Every formula with a field or a parked draft: the one that is open, and those parked. */
   const opened = new Set<MathView>();
   const openFor = (node: PMNode) => {
@@ -752,7 +756,7 @@ export function createMaths(env: MathEnv): Maths {
         multiline: this.display,
         readOnly: !can,
         onInput: () => this.typed(),
-        onExit: (how) => {
+        onExit: (how, key) => {
           // A press on one of this formula's own buttons (Use mine, Drop mine, Fix it here) takes
           // the keyboard from the field: not a leaving. The button says what becomes of the draft.
           // Taken for one, the refusal was said again under the pointer, in more words than the note
@@ -760,7 +764,7 @@ export function createMaths(env: MathEnv): Maths {
           // lost: "Drop mine" pressed with the keyboard in the field did nothing
           // (pages-conflict.spec.ts on CI).
           if (how === 'blur' && this.open?.pressed) return this.open.mini.stay();
-          void this.leave(how);
+          void this.leave(how, !this.display && key === 'ArrowRight');
         },
       });
       const preview = document.createElement('div');
@@ -1170,7 +1174,7 @@ export function createMaths(env: MathEnv): Maths {
     }
 
     /** Leave: put what was typed in place of the formula (if it changed), then draw it again. */
-    async leave(how: MiniExit) {
+    async leave(how: MiniExit, arrowRight = false) {
       const o = this.open;
       if (!o || o.busy || this.dead) return;
       const next = draftOf(o);
@@ -1207,7 +1211,7 @@ export function createMaths(env: MathEnv): Maths {
           return;
         }
       }
-      this.close(how);
+      this.close(how, arrowRight);
     }
 
     /** The new LaTeX as a command; null when it was made, else what is wrong, in words. */
@@ -1290,9 +1294,10 @@ export function createMaths(env: MathEnv): Maths {
       view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
     }
 
-    private close(how: MiniExit) {
+    private close(how: MiniExit, arrowRight = false) {
       const o = this.open;
       if (!o) return;
+      const fromField = arrowRight && o.mini.dom.ownerDocument.activeElement === o.mini.dom;
       env.held?.release(this);
       o.mini.destroy();
       this.open = null;
@@ -1312,6 +1317,8 @@ export function createMaths(env: MathEnv): Maths {
       );
       this.view.focus();
       this.view.dispatch(this.view.state.tr.setSelection(sel).scrollIntoView());
+      if (fromField && sel instanceof TextSelection && sel.empty && sel.head === side)
+        handoff = sel;
     }
   }
 
@@ -1363,6 +1370,46 @@ export function createMaths(env: MathEnv): Maths {
   const plugin = new Plugin({
     key,
     props: {
+      handleDOMEvents: {
+        blur: clearHandoff,
+        pointerdown: clearHandoff,
+        compositionstart: clearHandoff,
+        cut: clearHandoff,
+        paste: clearHandoff,
+        drop: clearHandoff,
+        keydown(_view, event) {
+          if (!handoff || ['Shift', 'Alt', 'Control', 'Meta'].includes(event.key)) return;
+          if (event.ctrlKey || event.metaKey || [...event.key].length !== 1) clearHandoff();
+        },
+        beforeinput(view, event) {
+          const sel = handoff;
+          if (!sel) return false;
+          clearHandoff();
+          const { data } = event;
+          if (
+            event.target !== view.dom ||
+            !event.cancelable ||
+            event.inputType !== 'insertText' ||
+            !data ||
+            /[\r\n]/.test(data) ||
+            event.isComposing ||
+            view.composing ||
+            !view.editable ||
+            !view.hasFocus() ||
+            view.state.selection !== sel ||
+            caretOf(view) !== sel.head
+          )
+            return false;
+          // Chromium can insert at the start of the paragraph after the field closes, even
+          // with both carets beside the formula. Give the first text to the editor at that caret.
+          event.preventDefault();
+          const { head } = sel;
+          const insert = () => view.state.tr.insertText(data, head, head).scrollIntoView();
+          if (!view.someProp('handleTextInput', (input) => input(view, head, head, data, insert)))
+            view.dispatch(insert());
+          return true;
+        },
+      },
       handleKeyDown(view, event) {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || view.composing)
           return false;
