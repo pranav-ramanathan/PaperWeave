@@ -435,13 +435,13 @@ test('the shortcuts the toolbar advertises work on the page, at the caret', asyn
   // insert there is refused, and said, not put somewhere near. Once typed in, it goes in.
   await clickAfterWord(page, 'Bunting');
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Control+Shift+E');
+  await page.keyboard.press('ControlOrMeta+Shift+E');
   await expect(said(page)).toHaveText(
     'The new paragraph is not in the paper until something is typed in it. Type in it first, then try again.',
   );
   await expect(page.getByRole('dialog', { name: 'Insert an equation' })).toBeHidden();
   await page.keyboard.type('Fresh words ');
-  await page.keyboard.press('Control+Shift+E');
+  await page.keyboard.press('ControlOrMeta+Shift+E');
   await insertEquation(page, 'keyboard', 'y');
   await typeOn(page, ' end.');
   expect(want.split(LAST).length).toBe(2);
@@ -450,7 +450,7 @@ test('the shortcuts the toolbar advertises work on the page, at the caret', asyn
 
   // Mod+F: the find bar, with the keyboard in it.
   await clickAfterWord(page, 'Puffin');
-  await page.keyboard.press('Control+F');
+  await page.keyboard.press('ControlOrMeta+F');
   await expect(
     page
       .getByRole('search', { name: 'Find and replace in the text' })
@@ -465,10 +465,10 @@ test('the shortcuts the toolbar advertises work on the page, at the caret', asyn
   // (One press: presses on one place in quick turn are a double and a triple click.)
   await clickAfterWord(page, 'Petrel');
   for (const [keys, name] of [
-    ['Control+Alt+F', 'Insert a footnote'],
-    ['Control+Alt+G', 'Insert a figure'],
-    ['Control+Alt+T', 'Insert a table'],
-    ['Control+Alt+1', 'Insert a heading'],
+    ['ControlOrMeta+Alt+F', 'Insert a footnote'],
+    ['ControlOrMeta+Alt+G', 'Insert a figure'],
+    ['ControlOrMeta+Alt+T', 'Insert a table'],
+    ['ControlOrMeta+Alt+1', 'Insert a heading'],
   ] as const) {
     await page.keyboard.press(keys);
     const box = page.getByRole('dialog', { name });
@@ -489,19 +489,19 @@ test('the shortcuts the toolbar advertises work on the page, at the caret', asyn
   for (let i = 0; i < 'Gannet'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
   await layOutAgain(page);
   await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('Gannet');
-  await page.keyboard.press('Control+B');
+  await page.keyboard.press('ControlOrMeta+B');
   await unheard(page, false);
   want = change(want, 'Gannet', (p) => p.replace('Gannet', '\\textbf{Gannet}'));
   await savedAs(page, want);
   await clickAfterWord(page, 'Tern');
   for (let i = 0; i < 'Tern'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
-  await page.keyboard.press('Control+I');
+  await page.keyboard.press('ControlOrMeta+I');
   want = change(want, 'Tern', (p) => p.replace('Tern', '\\emph{Tern}'));
   await savedAs(page, want);
 
   // Mod+Alt+R: a reference.
   await clickAfterWord(page, 'Swift');
-  await page.keyboard.press('Control+Alt+R');
+  await page.keyboard.press('ControlOrMeta+Alt+R');
   await insertReference(page);
   await typeOn(page, ' five');
   want = change(want, 'Swift', after('Swift', '\\ref{sec:intro} five'));
@@ -521,7 +521,7 @@ test('the shortcuts the toolbar advertises work on the page, at the caret', asyn
 
   // Mod+Alt+K: a citation.
   await clickAfterWord(page, 'Plover');
-  await page.keyboard.press('Control+Alt+K');
+  await page.keyboard.press('ControlOrMeta+Alt+K');
   await insertCitation(page);
   await typeOn(page, ' three');
   want = change(want, 'Plover', after('Plover', '\\cite{knuth1984} three'));
@@ -537,7 +537,7 @@ test('the shortcuts the toolbar advertises work on the page, at the caret', asyn
 
   // Mod+Shift+E: an equation.
   await clickAfterWord(page, 'Kestrel');
-  await page.keyboard.press('Control+Shift+E');
+  await page.keyboard.press('ControlOrMeta+Shift+E');
   await insertEquation(page, 'keyboard', 'a+b');
   await typeOn(page, ' one');
   want = change(want, 'Kestrel', after('Kestrel', '$a+b$ one'));

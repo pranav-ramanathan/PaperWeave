@@ -44,13 +44,13 @@ const MAIN = [
 
 /** Every window an insert opens, by its shortcut. */
 const WINDOWS = [
-  ['Control+Shift+E', 'Insert an equation'],
-  ['Control+Alt+K', 'Insert a citation'],
-  ['Control+Alt+R', 'Insert a reference'],
-  ['Control+Alt+F', 'Insert a footnote'],
-  ['Control+Alt+G', 'Insert a figure'],
-  ['Control+Alt+T', 'Insert a table'],
-  ['Control+Alt+1', 'Insert a heading'],
+  ['ControlOrMeta+Shift+E', 'Insert an equation'],
+  ['ControlOrMeta+Alt+K', 'Insert a citation'],
+  ['ControlOrMeta+Alt+R', 'Insert a reference'],
+  ['ControlOrMeta+Alt+F', 'Insert a footnote'],
+  ['ControlOrMeta+Alt+G', 'Insert a figure'],
+  ['ControlOrMeta+Alt+T', 'Insert a table'],
+  ['ControlOrMeta+Alt+1', 'Insert a heading'],
 ] as const;
 
 const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
@@ -147,7 +147,7 @@ test('every window closed gives the caret back where it was, while a build lands
   // A build of the paper, asked for now, lands while the windows open and close.
   const settled = await page.locator(ROOT).getAttribute('data-settled');
   expect(settled, 'the page is settled on a build').toBeTruthy();
-  await page.keyboard.press('Control+S');
+  await page.keyboard.press('ControlOrMeta+S');
   const landed = async () => {
     const now = await page.locator(ROOT).getAttribute('data-settled');
     return !!now && now !== settled;
