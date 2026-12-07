@@ -3,6 +3,7 @@
 
 import { accented, LIGATURES } from './bib.ts';
 import { ligatures as ligaturesIn, quoteShown, straightQuote } from './ligature.ts';
+import { floatParts } from './floats.ts';
 import { CITES, MULTICITES, REFS } from './labels.ts';
 import { QUIET_BARE } from './quiet.ts';
 
@@ -52,7 +53,24 @@ export type Body =
   | { kind: 'heading'; text: string; level: number; pieces: Piece[] }
   | { kind: 'list'; text: string; ordered: boolean; items: Item[] }
   | { kind: 'math'; text: string }
-  | { kind: 'raw'; text: string; label: string }
+  | {
+      kind: 'raw';
+      text: string;
+      label: string;
+      /**
+       * A figure or table (P29a): its caption's words as pieces, at offsets from the block start,
+       * so that the page can edit them in place. They tile the inside of the caption's braces with
+       * the braces themselves: a `pre` (`{`), the words, a `post` (`}`).
+       */
+      caption?: Piece[];
+      /**
+       * A table float whose tabular is a plain grid (P29a): each cell's words as pieces, by row and
+       * column. A cell's `pre` and `post` take no characters: they mark where its words start
+       * (after the space before them) and end (after the spaces on their line, not a line break),
+       * so that its `&` and `\\` are never part of it.
+       */
+      cells?: Piece[][][];
+    }
   | { kind: 'ws'; text: string }
   | { kind: 'error'; text: string; message: string };
 
@@ -169,6 +187,20 @@ const ENV = /\{([^{}\\%\n]+)\}/y;
 const DOC = '\\begin{document}';
 /** The environments read as lists, at the top and nested in an item. */
 const LISTS: ReadonlySet<string> = new Set(['itemize', 'enumerate', 'description']);
+/** The floats whose caption and table cells are read as words (P29a). */
+const FLOATS: ReadonlySet<string> = new Set(['figure', 'figure*', 'table', 'table*']);
+/**
+ * What makes a table's body more than a grid of cells, beyond what `floatParts` already calls not
+ * simple: a row end with a space after it (`\\[2pt]`) or a `[` or `*` that it would read as
+ * one (it looks past spaces and a line break for them), another way to end a row, or an argument
+ * that is not read as LaTeX.
+ */
+const NOT_GRID =
+  /\\\\\s*\*?\s*\[|\\\\\s+\*|\\(?:tabularnewline|cr|crcr|noalign|omit|span|multispan|verb|lstinline|mintinline)(?![a-zA-Z])/;
+/** An `&` that is not written `\\&`. */
+const AMP = /(?:^|[^\\])(?:\\\\)*&/;
+/** The characters a cell may follow: typing at its start must not run into what is before it. */
+const CELL_AFTER = new Set([' ', '\t', '\n', '&', '}']);
 /** How a tie (~) is shown: a non-breaking space. */
 export const NBSP = String.fromCharCode(0xa0);
 
@@ -619,7 +651,10 @@ function parseInto(
     return { mark: SWITCH[name], end: k };
   };
 
-  /** Parse inline content from i. Returns where it stopped; b0 is the block start. */
+  /**
+   * Parse inline content from i. Returns where it stopped; b0 is the block start. In a table cell
+   * (`cell`, P29a) it also stops at the `&` or `\\\\` that ends the cell.
+   */
   const inline = (
     i: number,
     b0: number,
@@ -627,6 +662,7 @@ function parseInto(
     marks: Mark[],
     out: Piece[],
     list: boolean,
+    cell = false,
   ): number => {
     const push = (k: Piece['k'], s: number, e: number, extra?: Partial<Piece>) =>
       out.push({ k, s: s - b0, e: e - b0, marks, ...extra });
@@ -676,6 +712,7 @@ function parseInto(
         const j = word(i);
         const name = src.slice(i + 1, j);
         if (!isL(name[0])) {
+          if (cell && name === '\\') return i;
           if (ESC_SYM.has(name)) push('esc', i, j, { ch: name });
           else if (name === ',') push('esc', i, j, { ch: THIN });
           // A backslash at the end of a line is the space `\ ` is.
@@ -867,6 +904,7 @@ function parseInto(
         push('esc', i, i + 1, { ch: NBSP });
         i++;
       } else if (c === '&' || c === '#' || c === '^' || c === '_') {
+        if (cell && c === '&') return i;
         push('atom', i, i + 1, { type: 'raw' });
         i++;
       } else {
@@ -1003,6 +1041,91 @@ function parseInto(
     }
   };
 
+  /**
+   * A figure or table (P29a). It is the raw block it always was, over the same text, and it
+   * carries the parts a person edits as words, where `floatParts` finds them: the caption's
+   * (`caption`) and, in a table that is a plain grid, each cell's (`cells`). A part is read as
+   * running text is, and only where that reading ends exactly where `floatParts` says the part
+   * does: anything else in it (a blank line, a display, braces that do not close, a cell that a
+   * formula or a group runs across) leaves that part out. A table with one cell left out has no
+   * cells at all, so the page never shows a grid that is not the table's.
+   */
+  const float = (i: number, close: number, env: string): Body => {
+    const body: Extract<Body, { kind: 'raw' }> = {
+      kind: 'raw',
+      text: src.slice(i, close),
+      label: env,
+    };
+    const f = floatParts(body.text);
+    if (!f) return body;
+    /**
+     * The pieces of the part `[at, end)` (offsets from the block start): a caption's words inside
+     * its braces, which `inline` reads to its closing brace, or a cell's, which it reads to the
+     * `&`, `\\\\` or `\\end` after them. Null if that is not where the reading ends.
+     */
+    const part = (at: number, end: number, cell: boolean): Piece[] | null => {
+      const pieces: Piece[] = [{ k: 'pre', s: cell ? at : at - 1, e: at, marks: [] }];
+      try {
+        const stop = inline(i + at, i, cell ? 0 : 1, [], pieces, false, cell);
+        if (!cell) {
+          if (stop !== i + end) return null;
+          pieces.push({ k: 'post', s: end, e: end + 1, marks: [] });
+          return pieces;
+        }
+        // The cell's words end where `floatParts` says, before the spaces and line breaks
+        // `inline` reads after them. The spaces on the same line are the cell's still, as a
+        // paragraph's last spaces are its own, so that a space typed at its end stays there.
+        const blank = (p: Piece) =>
+          p.k === 'ws' || (p.k === 'text' && /^[ \t]*$/.test(src.slice(i + p.s, i + p.e)));
+        let last = pieces.length - 1;
+        while (last > 0 && blank(pieces[last])) last--;
+        let keep = last + 1;
+        while (keep < pieces.length && pieces[keep].k === 'text') keep++;
+        const q = wsEnd(stop);
+        const next = src[q] === '&' || src.startsWith('\\\\', q) || src.startsWith('\\end{', q);
+        // An `&` in a group or a formula is not the end of the cell, nor any cell's own.
+        const amp = pieces.some((p) => p.k === 'atom' && AMP.test(src.slice(i + p.s, i + p.e)));
+        if (pieces[last].e !== end || !next || amp) return null;
+        pieces.length = keep;
+        const e = pieces[keep - 1].e;
+        pieces.push({ k: 'post', s: e, e, marks: [] });
+        return pieces;
+      } catch (err) {
+        if (err === ABORT || err instanceof Unbalanced) return null;
+        throw err;
+      }
+    };
+    const caption = f.caption ? part(f.caption.at, f.caption.end, false) : null;
+    let cells: Piece[][][] | undefined;
+    const t = f.table;
+    if (
+      t?.simple &&
+      t.rows.length &&
+      !NOT_GRID.test(body.text.slice(t.spec.end, t.lines[t.lines.length - 1].end))
+    ) {
+      cells = [];
+      for (const row of t.rows) {
+        const read: Piece[][] = [];
+        for (const c of row) {
+          const pieces = CELL_AFTER.has(src[i + c.at - 1]) ? part(c.at, c.end, true) : null;
+          // A cell inside the caption's braces, or the caption in a cell, is not a grid's.
+          const cap = f.caption;
+          const apart = !cap || c.end <= cap.at - 1 || c.at >= cap.end + 1;
+          if (!pieces || !apart) break;
+          read.push(pieces);
+        }
+        if (read.length !== row.length) {
+          cells = undefined;
+          break;
+        }
+        cells.push(read);
+      }
+    }
+    if (caption) body.caption = caption;
+    if (cells) body.cells = cells;
+    return body;
+  };
+
   const block = (i: number): Body => {
     const c = src[i];
     if (c === '%') {
@@ -1075,6 +1198,7 @@ function parseInto(
           const l = list(i, end, close, env);
           if (l) return l;
         }
+        if (FLOATS.has(env)) return float(i, close, env);
         return raw(i, close, env);
       }
       const end = envAt(i, 'end');

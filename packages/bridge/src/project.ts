@@ -213,3 +213,34 @@ export function noteOf(m: Model, doc: PMNode, pos: number): Model | null {
   }
   return null;
 }
+
+/** Which part of a float a person types in (P29a): its caption, or a cell of its table. */
+export type FloatPart = 'caption' | { row: number; column: number };
+
+/**
+ * A part of the figure or table that is the block at `pos` (P29a), as a model of its own: one
+ * text block, the part's pieces, at the source offsets of the float's block, as `noteOf` gives a
+ * footnote's note. Its `pre` and `post` keep every edit inside the part: a caption's braces, or a
+ * cell's own words, never its `&` or `\\`. Null where the block at `pos` is no float, or the parser
+ * did not read that part as words (a table that is not a plain grid has no cells).
+ */
+export function partOf(m: Model, doc: PMNode, pos: number, which: FloatPart): Model | null {
+  const node = doc.nodeAt(pos);
+  const $p = doc.resolve(pos);
+  if (!node || node.type.name !== 'raw_block' || $p.depth) return null;
+  const i = $p.index(0);
+  if (m.phantom && i === m.phantom.index) return null;
+  const block = m.blocks[m.phantom && i > m.phantom.index ? i - 1 : i];
+  return block && block.body.text === node.attrs.src ? partAt(m, block.start, which) : null;
+}
+
+/** The part `which` of the float whose block starts at `start` (see `partOf`), or null. */
+export function partAt(m: Model, start: number, which: FloatPart): Model | null {
+  const block = m.blocks.find((b) => b.start === start);
+  const body = block?.body;
+  if (body?.kind !== 'raw') return null;
+  const pieces = which === 'caption' ? body.caption : body.cells?.[which.row]?.[which.column];
+  if (!pieces) return null;
+  const part: Body = { kind: 'para', text: body.text, pieces };
+  return { parsed: m.parsed, blocks: [{ start, body: part }], phantom: null };
+}
