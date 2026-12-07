@@ -48,6 +48,7 @@ import {
 } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
+import type { Mapping } from '@tiptap/pm/transform';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
 import * as Y from 'yjs';
 import { TooLong } from '../../mathlimit';
@@ -109,6 +110,7 @@ export type Maths = {
    * alone costs the page a style and layout of its own (`height` would then find them known).
    */
   measureAll(nodes: readonly PMNode[]): void;
+  begin(doc: PMNode, mapping?: Mapping): void;
   /** Room, in pixels, the open formula's callout takes after the paragraph `node` it is in. */
   glueAfter(node: PMNode): number;
   /** Whether a display formula's height is known for the faces there are now. */
@@ -356,6 +358,7 @@ export function createMaths(env: MathEnv): Maths {
   };
   /** Every formula with a field or a parked draft: the one that is open, and those parked. */
   const opened = new Set<MathView>();
+  const calloutRoom = new Map<PMNode, number>();
   const openFor = (node: PMNode) => {
     for (const mv of opened) if (mv.node === node && mv.open) return mv.open;
     return null;
@@ -524,7 +527,7 @@ export function createMaths(env: MathEnv): Maths {
     private near = false;
 
     private readonly view: EditorView;
-    private readonly getPos: () => number | undefined;
+    readonly getPos: () => number | undefined;
 
     constructor(node: PMNode, view: EditorView, getPos: () => number | undefined) {
       this.view = view;
@@ -1517,19 +1520,24 @@ export function createMaths(env: MathEnv): Maths {
     width,
     height,
     measureAll,
-    glueAfter(node) {
-      let rows = 0;
+    begin(doc, mapping) {
+      calloutRoom.clear();
       for (const mv of opened) {
-        if (!mv.open?.reserved || mv.isDisplay()) continue;
-        let inside = false;
-        node.descendants((n) => {
-          if (n === mv.node) inside = true;
-          return !inside;
-        });
-        if (inside) rows += mv.open.reserved;
+        const rows = mv.open?.reserved;
+        const pos = mv.getPos();
+        if (!rows || mv.isDisplay() || pos === undefined) continue;
+        // An equal formula can retain its node view after the document gets a new node object.
+        // Use its position, rebased through the edit being laid out, to find its block.
+        const mapped = mapping?.mapResult(pos, 1);
+        const at = mapped?.pos ?? pos;
+        if (mapped?.deleted || at > doc.content.size) continue;
+        const place = doc.resolve(at);
+        if (!place.depth || place.nodeAfter?.type.name !== 'math_inline') continue;
+        const block = place.node(1);
+        calloutRoom.set(block, (calloutRoom.get(block) ?? 0) + rows * env.lineH);
       }
-      return rows * env.lineH;
     },
+    glueAfter: (node) => calloutRoom.get(node) ?? 0,
     measured: (node) => sized.has('h', node.attrs.src as string),
     raw: (src) => drawnAs.get(src) === 'raw',
     named,
