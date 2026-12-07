@@ -7,8 +7,13 @@
 //
 // A build's picture is not swapped in before its rectangles are here: until then the pictures
 // of the build before stay, and say so (`now` is 'building'). Reading only; nothing is written.
+//
+// The feed asks on a clock of its own, and also at once when the build pane hears of a build with
+// a PDF other than the one shown (`onBuilds`, the word the rest of Pages settles on): the blocks
+// are drawn as their LaTeX, taller, only for as long as the asking takes, not until the next tick.
 import { whileShown } from '../shown';
 import type { BuildNow, Rect } from './crops';
+import { type Heard, onBuilds } from './settle';
 
 /** The build the pictures are cut from. */
 export type HardBuild = {
@@ -40,7 +45,12 @@ type Builds = { latest: BuildRow | null; lastGood: BuildRow | null };
 export const BUSY_MS = 1500;
 export const QUIET_MS = 5000;
 
-export function hardFeed(o: { url: string; fetch?: typeof fetch }): HardFeed {
+export function hardFeed(o: {
+  url: string;
+  fetch?: typeof fetch;
+  /** Where the builds are heard from; the build pane's, unless a test says otherwise. */
+  builds?: (tell: (h: Heard | null) => void) => () => void;
+}): HardFeed {
   const get: typeof fetch = o.fetch ?? ((...a) => fetch(...a));
   const tell = new Set<() => void>();
   let shown: HardBuild | null = null;
@@ -109,7 +119,16 @@ export function hardFeed(o: { url: string; fetch?: typeof fetch }): HardFeed {
     return undefined;
   }
 
+  // A build with a PDF not shown yet, heard: asked for now, not at the next tick. (What was heard
+  // before the feed started is not: it asks as it starts.)
+  let ask = () => {};
+  const off = (o.builds ?? onBuilds)((h) => {
+    const last = h?.lastGood;
+    const good = last?.status === 'succeeded' && last.hasPdf ? last.id : null;
+    if (good && good !== shown?.build && !without.has(good)) ask();
+  });
   const stop = whileShown(work, () => (busy ? BUSY_MS : QUIET_MS));
+  ask = stop.now;
   return {
     current: () => shown,
     subscribe(t) {
@@ -118,6 +137,7 @@ export function hardFeed(o: { url: string; fetch?: typeof fetch }): HardFeed {
     },
     poke: () => stop.now(),
     stop() {
+      off();
       stop();
       tell.clear();
     },

@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Rect } from './crops';
 import { BUSY_MS, hardFeed, QUIET_MS } from './hardfeed';
+import type { Heard } from './settle';
 
 const rect = (n: number): Rect => ({
   file: 'main.tex',
@@ -127,5 +128,38 @@ test('a build with no rectangles is not asked about again, and nothing is shown 
   await vi.advanceTimersByTimeAsync(QUIET_MS * 3);
   expect(feed.current()).toBeNull();
   expect(s.asked.filter((u) => u.endsWith('/lines'))).toHaveLength(1);
+  feed.stop();
+});
+
+test('a build heard by the build pane is asked for at once, not at the next tick (HARDFEED-POKE)', async () => {
+  const state = {
+    latest: row('b1'),
+    lastGood: row('b1'),
+    lines: { b1: [rect(1)], b2: [rect(2)] } as Record<string, 'pending' | 'none' | Rect[]>,
+  };
+  const s = server(state);
+  // What the build pane hears, told when the test says.
+  let hear: (h: Heard | null) => void = () => {};
+  const heard = (id: string) =>
+    ({ url: '/p/builds', latest: row(id), lastGood: row(id) }) as unknown as Heard;
+  const builds = (tell: typeof hear) => {
+    hear = tell;
+    return () => {};
+  };
+  const feed = hardFeed({ url: '/p/builds', fetch: s.fake, builds });
+  await vi.advanceTimersByTimeAsync(10);
+  expect(feed.current()).toMatchObject({ build: 'b1' });
+  state.latest = row('b2');
+  state.lastGood = row('b2');
+  hear(heard('b2'));
+  // Only as long as the asking takes: no clock has run.
+  await vi.advanceTimersByTimeAsync(0);
+  expect(feed.current()).toMatchObject({ build: 'b2', now: 'done' });
+  expect(s.asked.slice(-2)).toEqual(['/p/builds', '/p/builds/b2/lines']);
+  // Hearing the build shown again asks nothing.
+  const n = s.asked.length;
+  hear(heard('b2'));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(s.asked).toHaveLength(n);
   feed.stop();
 });
