@@ -242,6 +242,7 @@ const where = (page: Page) =>
     }
     return {
       focused: document.activeElement === text,
+      collapsed: sel.isCollapsed,
       tag: block?.tagName.toLowerCase() ?? null,
       block: block?.textContent ?? '',
       before,
@@ -370,7 +371,23 @@ test("a co-author's edit above the caret leaves the caret's line where it was", 
 }) => {
   test.setTimeout(420_000);
   const page = await open(browser, 'pages-onscreen-coauthor');
-  await clickAfter(page, 'reaches 0.87');
+  // Find puts the caret on the Results line even if repagination moves the words during setup.
+  const words = 'reaches 0.87';
+  await page.getByRole('button', { name: 'Find and replace', exact: true }).click();
+  const find = page.getByRole('search', { name: 'Find and replace in the text' });
+  await find.getByRole('searchbox', { name: 'Find' }).fill(words);
+  await expect(find).toContainText('1 of 1');
+  await page.keyboard.press('Escape');
+  await expect(find).toBeHidden();
+  await page.keyboard.press('ArrowRight');
+  await expect
+    .poll(() => where(page))
+    .toMatchObject({
+      focused: true,
+      collapsed: true,
+      before: expect.stringMatching(/reaches 0\.87$/),
+    });
+  await toWords(page, words);
   const lineH = await lineHeight(page, 'reaches 0.87');
   const start = (await onScreen(page)).caret!.top;
   // The co-author: the same paper in another window, in Source, adding to the abstract.

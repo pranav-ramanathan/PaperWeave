@@ -148,16 +148,13 @@ test('an open formula follows a co-author until typed in, and the edit made on i
   await typingSaved(b);
   await typingSaved(a);
 
-  // Opened, closed and pressed again at once: the editor takes the second press for a double
-  // click (the same place, within its time), and that opens the formula as a single press does.
-  await a.locator(INLINE).first().click();
-  await expect(field(a)).toBeFocused();
-  await a.keyboard.press('Escape');
-  await expect(field(a)).toHaveCount(0);
-  await a.locator(INLINE).first().click();
-  await expect(field(a)).toBeFocused();
-  await a.keyboard.press('Escape');
-  await expect(field(a)).toHaveCount(0);
+  // Reopen at once after Escape. The editor can count these presses as a double or triple click.
+  for (let press = 1; press <= 3; press++) {
+    await a.locator(INLINE).first().click();
+    await expect(field(a), `formula reopens on press ${press}`).toBeFocused();
+    await a.keyboard.press('Escape');
+    await expect(field(a)).toHaveCount(0);
+  }
 });
 
 test('a collision with a co-author is held, never saved: Use mine, Use theirs, Open in Source', async ({

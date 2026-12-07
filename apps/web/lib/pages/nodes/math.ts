@@ -1335,7 +1335,7 @@ export function createMaths(env: MathEnv): Maths {
   };
 
   // ---- the plugin: how a formula is opened ---------------------------------------------------
-  /** A press (single or double) on a closed formula opens it, the caret at its end. */
+  /** A press on a closed formula opens it, the caret at its end. */
   const pressOpens = (
     view: EditorView,
     _pos: number,
@@ -1411,6 +1411,8 @@ export function createMaths(env: MathEnv): Maths {
       // is a formula pressed again just after it was closed (left, "Use theirs"): it did nothing,
       // and the person's press went nowhere (G1-F9, pages-coedit:152 on CI). It opens it.
       handleDoubleClickOn: pressOpens,
+      // Escape closes the field without resetting the click count. The next press may be a triple click.
+      handleTripleClickOn: pressOpens,
     },
     view: () => ({
       update(view, prev) {
