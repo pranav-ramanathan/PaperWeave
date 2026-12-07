@@ -5,6 +5,7 @@ import { writeZip } from './archive.ts';
 import { blobStore } from './blobs.ts';
 import { importZip } from './import.ts';
 import { buildLines } from './lines.ts';
+import { migrate } from './migrate.ts';
 import { acceptInvitation, invite } from './projects.ts';
 import { cutRevision } from './revisions.ts';
 import { TEST_ENV, testDb } from './testing.ts';
@@ -93,4 +94,57 @@ test('a map not made yet is pending only while the worker will still make it', a
   const stale = await paper();
   const old = await stale.build('succeeded', null, "now() - interval '2 days'");
   expect(await buildLines(t.pool, store, owner.id, stale.id, old)).toEqual({ state: 'none' });
+});
+
+test('migration 0046 only adds a nullable column to builds: every row and column is as it was', async () => {
+  const p = await paper();
+  const ready = await p.build('succeeded', 'ready', "now() - interval '1 minute'");
+  await t.pool.query(
+    `update builds set labels = '{"sec:a": {"number": "1", "page": "1"}}' where id = $1`,
+    [ready],
+  );
+  const now = async () => ({
+    builds: (
+      await t.pool.query(
+        `select id, status, pdf_digest, lines_state, lines_digest, labels from builds order by id`,
+      )
+    ).rows,
+    columns: (
+      await t.pool.query(
+        `select table_name, column_name, data_type, is_nullable, column_default
+         from information_schema.columns where table_schema = 'public'
+           and not (table_name = 'builds' and column_name = 'cites')
+         order by 1, 2`,
+      )
+    ).rows,
+  });
+  // The database as it was at 0045: no column, 0046 not recorded.
+  await t.pool.query('alter table builds drop column cites');
+  await t.pool.query("delete from schema_migrations where name like '0046%'");
+  const old = await now();
+  expect(old.builds.length).toBeGreaterThan(0);
+  await migrate(t.pool);
+  expect(await now()).toEqual(old);
+  // Null for every build made before it, and nullable: a build without labels stays valid.
+  const added = (
+    await t.pool.query(
+      `select data_type, is_nullable, column_default from information_schema.columns
+       where table_name = 'builds' and column_name = 'cites'`,
+    )
+  ).rows;
+  expect(added).toEqual([{ data_type: 'jsonb', is_nullable: 'YES', column_default: null }]);
+  expect(
+    (await t.pool.query('select count(*)::int n from builds where cites is not null')).rows[0].n,
+  ).toBe(0);
+  // Usable, and running the migrations again changes nothing.
+  await t.pool.query(`update builds set cites = '{"larson2014": "2"}' where id = $1`, [ready]);
+  await migrate(t.pool);
+  expect(
+    (await t.pool.query('select cites from builds where id = $1', [ready])).rows[0].cites,
+  ).toEqual({ larson2014: '2' });
+  // The way back: drop the column, and what was there is as it was.
+  await t.pool.query('alter table builds drop column cites');
+  expect(await now()).toEqual(old);
+  await t.pool.query("delete from schema_migrations where name like '0046%'");
+  await migrate(t.pool);
 });

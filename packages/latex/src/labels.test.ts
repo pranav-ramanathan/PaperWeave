@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { auxLabels, citeIndex, labelIndex } from './labels.ts';
+import { auxCites, auxLabels, citeIndex, labelIndex } from './labels.ts';
 import { fixtureFiles } from './testutil.ts';
 
 const text = (path: string) => Buffer.from(fixtureFiles()[path]).toString();
@@ -57,6 +57,34 @@ test('numbers are read from an .aux file as LaTeX wrote them', () => {
     'eq:commute': { number: '2.1', page: '3' },
     'tab:x': { number: 'tab:x on input line 4', page: '4' },
   });
+});
+
+test('the label each citation key was given, from \\bibcite in the .aux (CITE-AUX)', () => {
+  const aux = [
+    '\\relax',
+    '\\citation{knuth1984}',
+    '\\bibstyle{plain}',
+    '\\bibdata{refs}',
+    '\\bibcite{knuth1984}{1}',
+    '\\bibcite{larson2014}{2}',
+    // alpha: the label is letters and digits.
+    '\\bibcite{lam78}{Lam78}',
+    // Only a label that is plain text: what a macro in it prints is not known here, and natbib
+    // keeps four groups (number, year, authors, ...), which are not what its commands print.
+    '\\bibcite{wrapped}{\\relax 3}',
+    '\\bibcite{nat}{{4}{2014}{{Larson et~al.}}{{}}}',
+    '\\bibcite{}{5}',
+    '\\bibcite{broken}{6',
+    // \\include writes one .aux per file; the build reads them all, and LaTeX keeps the last.
+    '\\bibcite{knuth1984}{1}',
+    '\\newlabel{sec:intro}{{1}{1}}',
+  ].join('\n');
+  expect(auxCites(aux)).toEqual({
+    knuth1984: '1',
+    larson2014: '2',
+    lam78: 'Lam78',
+  });
+  expect(auxCites('')).toEqual({});
 });
 
 test('\\hyperref, \\fref, \\Fref and \\zcref name labels', () => {

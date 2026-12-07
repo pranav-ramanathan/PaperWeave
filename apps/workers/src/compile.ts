@@ -25,6 +25,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   LATEXMK_RULES,
+  auxCites,
   auxLabels,
   bareIn,
   bibEntries,
@@ -65,6 +66,8 @@ export type CompileResult = {
   bbl?: string;
   /** The number and page LaTeX gave each label, when a PDF was produced. */
   labels?: Record<string, { number: string; page: string }>;
+  /** The label each citation key was given (`\bibcite`), when a PDF was produced (CITE-AUX). */
+  cites?: Record<string, string>;
   /**
    * The project paths TeX opened (latexmk's .fls), when a PDF was produced by a TeX run that
    * wrote that file in this build. Absent otherwise: a warm build that ran no TeX may hold the
@@ -1564,6 +1567,8 @@ export async function compile(
       // Not the empty file LATEXMK_RULES' pw_bbl puts where a paper's .bbl is missing.
       bbl: pdf ? keep('.bbl', BBL_BYTES, true) : undefined,
       labels: pdf ? auxLabels(aux) : undefined,
+      // Read from the same .aux text as the labels, after TeX is done: the build is as it was.
+      cites: pdf ? auxCites(aux) : undefined,
       aux: pdf ? aux : undefined,
       prelude: pdf && pre ? parsePrelude(log) : undefined,
     };

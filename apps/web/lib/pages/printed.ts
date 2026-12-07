@@ -15,7 +15,15 @@
 // runs, with one citation or reference in the source between them, is what that command printed.
 // That is true for every package (plain LaTeX, natbib, biblatex, cleveref, hyperref's \autoref),
 // where an .aux file's \bibcite and \newlabel hold the raw material and not the printing. The
-// .aux is the fallback for references only (`refShown`, nodes/ref.ts).
+// .aux is the fallback for references (`refShown`, nodes/ref.ts), and for citations as below.
+//
+// CITE-AUX: a citation in a paragraph the line map cannot prove (one with a footnote) is never
+// read that way. The build's .aux gives each key its label (`\bibcite{key}{2}`; the worker carries
+// them on the map as `cites`), and the PDF says what is printed around a label: a `\cite{key}` it
+// proved printed "[1]" for the label "1". Where every such proven citation prints its label with
+// the same marks before and after it, and nothing else (no letters or digits: not an author's
+// name), a `\cite{key}` of one key in a paragraph the build saw prints its label in those marks.
+// No proven citation, or two that disagree, and the .aux says nothing.
 //
 // The rule above all, as the line map's: a text is said only when it is proven. A run of literal
 // text is found in the PDF's characters as early as it can be and as late as it can be; only a run
@@ -29,7 +37,7 @@
 import { type LineMap, type Piece, quietOf } from '@paperweave/latex';
 // Not in the package's index; the spelling the line map compares the PDF and the source in.
 import { canon } from '../../../../packages/latex/src/linemap.ts';
-import { carry, type Here } from './carry';
+import { asBuilt, carry, type Here } from './carry';
 
 /** A text item of a page as pdf.js gives it: `transform[4]`, `transform[5]` is its origin. */
 export type PageItem = {
@@ -199,10 +207,11 @@ export function printedAtoms(
  * `pages` the PDF's text by page (1-based: `pages[0]` is page 1; a page not given is not read).
  * A citation or reference printed twice with different results keeps the first: the page cannot
  * tell which one a copy of it is. Any other command printed twice with different results is not
- * said at all.
+ * said at all. A citation of one key that no proven run reads prints its label from the .aux
+ * (`citedByLabel`).
  */
 export function printedRuns(
-  map: LineMap,
+  map: LabelledMap,
   pages: readonly (PageText | undefined)[],
   here: readonly Here<unknown>[],
   file?: string | null,
@@ -231,6 +240,58 @@ export function printedRuns(
     out.set(src, { text: run.text, mono: run.mono });
   }
   for (const src of unsure) out.delete(src);
+  for (const [src, run] of citedByLabel(map, here, out, file)) if (!out.has(src)) out.set(src, run);
+  return out;
+}
+
+/** A line map as the worker stores it: with the label of each citation key, from the .aux. */
+export type LabelledMap = LineMap & { cites?: Readonly<Record<string, string>> };
+
+/** `\cite{key}`, of one key and no note: its key. */
+const ONE_CITE = /^\\cite\{\s*([^\s,{}]+)\s*\}$/;
+
+/**
+ * What the citations of one key print in the blocks the build saw, from their labels in the .aux
+ * (`map.cites`) in the marks the PDF printed around a label where the line map proved one
+ * (`proven`, what `printedRuns` read). Empty unless every proven `\cite{key}` whose key has a label
+ * printed exactly that label once, between the same marks.
+ */
+export function citedByLabel(
+  map: LabelledMap,
+  here: readonly Here<unknown>[],
+  proven: ReadonlyMap<string, Run>,
+  file?: string | null,
+): Map<string, Run> {
+  const out = new Map<string, Run>();
+  const labels = map.cites;
+  if (!labels || typeof labels !== 'object') return out;
+  const label = (src: string) => {
+    const key = ONE_CITE.exec(src)?.[1];
+    const l = key !== undefined && Object.hasOwn(labels, key) ? labels[key] : undefined;
+    return typeof l === 'string' && l ? l : undefined;
+  };
+  let marks: [string, string] | null = null;
+  for (const [src, run] of proven) {
+    const l = label(src);
+    if (l === undefined) continue;
+    const at = run.text.indexOf(l);
+    if (at < 0 || run.text.indexOf(l, at + 1) >= 0) return out;
+    const [before, after] = [run.text.slice(0, at), run.text.slice(at + l.length)];
+    if (/[\p{L}\p{N}]/u.test(before + after)) return out;
+    if (marks && (marks[0] !== before || marks[1] !== after)) return out;
+    marks = [before, after];
+  }
+  if (!marks) return out;
+  const seen = asBuilt(map.blocks, here, file);
+  for (const h of here) {
+    if (!seen.has(h.node)) continue;
+    for (const p of h.pieces) {
+      if (p.k !== 'atom' || p.type !== 'cite') continue;
+      const src = h.text.slice(p.s, p.e);
+      const l = label(src);
+      if (l !== undefined) out.set(src, { text: marks[0] + l + marks[1], mono: false });
+    }
+  }
   return out;
 }
 

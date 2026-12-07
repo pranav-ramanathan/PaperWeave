@@ -63,9 +63,11 @@ import {
  * only the files the paper uses could not tell which are unused.
  * '...-uncited-read-madebbl': the .bbl a build read is kept; a cached build has none, so the ZIP
  * of only the files the paper uses would lack the bibliography for a venue that makes none.
+ * '...-madebbl-cites': the label of each citation key is read from the .aux (CITE-AUX); a cached
+ * build has none, so Pages would draw a citation in a paragraph with a footnote by its key.
  */
 const TEX_TEXT =
-  'utf8-biber-eps-glyphs-strings-forcedate-unicode-nullfont-csname-bbl-ended-unclosed-group-bibentry-minted-nobib-merged-opened-bibsaid-uncited-read-madebbl';
+  'utf8-biber-eps-glyphs-strings-forcedate-unicode-nullfont-csname-bbl-ended-unclosed-group-bibentry-minted-nobib-merged-opened-bibsaid-uncited-read-madebbl-cites';
 
 /**
  * Where each paper's last good build leaves what it made (BUILD_WARM_DIR; empty turns it off).
@@ -191,7 +193,7 @@ export function buildNext(
     // started from a built revision, or merged to the same text, shows that PDF without a build.
     const hit = (
       await db.query(
-        `select id, status, diagnostics, pdf_digest, synctex_digest, bbl_digest, log_digest, labels, read from builds
+        `select id, status, diagnostics, pdf_digest, synctex_digest, bbl_digest, log_digest, labels, cites, read from builds
          where project_id in ${familySql('$1')} and cache_key = $2 and status <> 'queued'
            and not coalesce(timed_out, false)
          order by created_at desc limit 1`,
@@ -209,6 +211,7 @@ export function buildNext(
         bbl_digest: hit.bbl_digest,
         log_digest: hit.log_digest,
         labels: hit.labels && JSON.stringify(hit.labels),
+        cites: hit.cites && JSON.stringify(hit.cites),
         read: hit.read && JSON.stringify(hit.read),
       });
       return true;
@@ -262,6 +265,7 @@ export function buildNext(
         bbl_digest: keepBbl ? await put(result.bbl, BBL_BYTES) : null,
         log_digest: await store.put(Buffer.from(result.log, 'utf8')),
         labels: result.labels && JSON.stringify(result.labels),
+        cites: result.cites && JSON.stringify(result.cites),
         read: result.read && JSON.stringify(result.read),
       });
     } catch (err) {

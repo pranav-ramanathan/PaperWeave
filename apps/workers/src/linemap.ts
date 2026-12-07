@@ -3,7 +3,9 @@
 // revision's source files, runs lineMap() of @paperweave/latex, and stores the map gzipped
 // beside the build. No second build: the map needs nothing TeX has not already written down.
 // The same blob carries the block rectangles (DESIGN 4.6, blockRects()): where each block the
-// page view cannot draw sits on the pages, from the same SyncTeX.
+// page view cannot draw sits on the pages, from the same SyncTeX. And the label of each citation
+// key, which the builder read from the build's .aux (`builds.cites`, CITE-AUX): the page draws a
+// citation the map cannot prove with it (apps/web lib/pages/printed.ts `citedByLabel`).
 //
 // Behind PAGES=1, like everything of Pages on the server.
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -48,8 +50,11 @@ export async function pdfText(bytes: Uint8Array): Promise<LineMapPage[]> {
   }
 }
 
-/** What is stored for a build: its line map, and its block rectangles. */
-export type BuildMap = LineMap & { rects: BlockRect[] };
+/**
+ * What is stored for a build: its line map, its block rectangles, and the label of each citation
+ * key from its .aux (absent for a build made before they were read).
+ */
+export type BuildMap = LineMap & { rects: BlockRect[]; cites?: Record<string, string> };
 
 /**
  * The line map of one stored build: its PDF, its SyncTeX (gzipped, as the builder stores it) and
@@ -128,12 +133,20 @@ export async function lineMapNext(pool: pg.Pool, store: BlobStore): Promise<bool
             await finish('skipped');
             return true;
           }
-          // The same revision built again (a cached build): the same map.
+          // The same revision built again (a cached build): the same map. Not one made before
+          // the build's citation labels were read: its blob has none.
           const hit = (
             await db.query(
               `select lines_digest from builds where project_id = $1 and revision_id = $2
-               and pdf_digest = $3 and synctex_digest = $4 and lines_state = 'ready' limit 1`,
-              [job.project_id, job.revision_id, job.pdf_digest, job.synctex_digest],
+               and pdf_digest = $3 and synctex_digest = $4 and lines_state = 'ready'
+               and cites is not distinct from $5::jsonb limit 1`,
+              [
+                job.project_id,
+                job.revision_id,
+                job.pdf_digest,
+                job.synctex_digest,
+                job.cites == null ? null : JSON.stringify(job.cites),
+              ],
             )
           ).rows[0];
           if (hit) {
@@ -141,7 +154,8 @@ export async function lineMapNext(pool: pg.Pool, store: BlobStore): Promise<bool
             return true;
           }
           step = 'map';
-          const map = await mapBuild(db, store, job);
+          const map: BuildMap = await mapBuild(db, store, job);
+          if (job.cites) map.cites = job.cites;
           step = 'store';
           await finish('ready', await store.put(gzipSync(JSON.stringify(map))));
         } catch (err) {
