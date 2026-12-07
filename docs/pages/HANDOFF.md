@@ -100,32 +100,43 @@ built end to end, with the gates (G1 run 4, G2, G3, G4) run at the end, once eve
 
 All G1 fix PRs are merged (#480, #484, #486–#488, #494–#497), and so are the owner's ICML two-column
 drafts (#498–#501) and #502. Since the takeover: #503 (G1-INV-RECHECK, 30 of 30), #504 (QUOTES),
-#506 (F27-INDENT), #507 (P28 nested lists) and #508 (Page Down) are merged.
+#506 (F27-INDENT), #507 (P28 nested lists), #508 (Page Down), #510 (CITE-AUX), #511 (P52 reference
+list), #512 (F24-NORM), #513 (F18-NUMBERS) and #514 (P27 footnotes) are merged.
 
-| Item                          | What                                                                                                                                                                                                                                                                                                      | State                                   |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| CHARTS (#505, `pages/charts`) | `charts.sandbox`/`submit.sandbox` time out at 61 s: `docker load` returns with 0.8–1.5 GB of the TeX image not yet on disk, and each of the first containers waits for it on unmount; on a slow runner the chart drawings hit their 60 s limit. Fix: `sync` after the load in `.github/actions/tex-image` | Waits for the owner's yes (a CI change) |
-| P52 (`pages/p52-bib`)         | The reference list drawn as printed, each entry opening its `.bib` record                                                                                                                                                                                                                                 | Agent building                          |
-| CITE-AUX (`pages/cite-aux`)   | Citation labels from the build's `.aux`, not the line map                                                                                                                                                                                                                                                 | Agent building                          |
+| Item                          | What                                                                                                                                                                                                                                                                                                      | State                                                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| CHARTS (#505, `pages/charts`) | `charts.sandbox`/`submit.sandbox` time out at 61 s: `docker load` returns with 0.8–1.5 GB of the TeX image not yet on disk, and each of the first containers waits for it on unmount; on a slow runner the chart drawings hit their 60 s limit. Fix: `sync` after the load in `.github/actions/tex-image` | Waits for the owner's yes (a CI change)                                                                   |
+| F27-SMALLCAPS (#515)          | `\textsc` drawn in Latin Modern's own small capitals, served as "PW Latin Modern Caps"                                                                                                                                                                                                                    | CI; its test now loads each face before a canvas measures in it (CI measured one atom in a fallback face) |
+| LINEMAP-FOOTNOTE (#516)       | The line map proves paragraphs with footnotes (the note's line at the page foot is no longer taken for the paragraph's last); a footnote mark no longer makes its row 1.5 pt taller                                                                                                                       | CI, auto-merge on                                                                                         |
+| P29a (`pages/p29a-floats`)    | Floats and captions in the parser; caption and cell edits as splices                                                                                                                                                                                                                                      | Agent building                                                                                            |
+| P15c (`pages/p15c-footnotes`) | Footnotes at the foot of the page, one column                                                                                                                                                                                                                                                             | Agent building                                                                                            |
 
 **Known on `main`:**
 
-- `pages-perf` showed `longTaskMaxMs` 60 > 50 while p95 passed. The cause was the hidden-line check
-  (`covered.ts`, `elementsFromPoint`) re-running after transactions on far pages, plus a settle
-  landing in the timed window. It was fixed in #502.
-- **The Page Down random failure** (`pages-onscreen.spec.ts`, 1 run in 15–20) is fixed by #508. The
-  cause: `hardfeed.ts` asks for the hard blocks' pictures on its own 1.5–5 s clock, so a page could
-  settle on the PDF while the title, a table and the references were still drawn as their taller
-  LaTeX. When the pictures came, the page break moved. `atRest` now also waits for the status to
-  leave "building". **Follow-up HARDFEED-POKE:** ask for the pictures as soon as a build lands, so
+- **Follow-up HARDFEED-POKE:** `hardfeed.ts` asks for the hard blocks' pictures on its own 1.5–5 s
+  clock (the Page Down cause, fixed in the tests by #508). Ask for them as soon as a build lands, so
   a person sees the LaTeX blocks for less than the 0–5 s they do now.
-- **`pages-perf` after P28:** on #507 the "edit on page 3: window" median was 56 ms (passes 24, 152,
-  56, 104, 56) against 32–40 ms on the three `main` commits before it. To check on `main`; if it
-  holds, profile a key in a paper with lists.
+- `pages-faces.spec`'s `unlike()` reads "Show which" before the status settles: the race #510 fixed
+  in `pages-cite-aux`. Use `atRest` and wait for the button there too.
+- `files.spec.ts:314` (rename, `summary` click did not open the row) failed once on #515's CI; 20 of
+  20 on `main` and on the branch locally. Watch it.
 - **The sandbox's 60 s outer limit** includes the Docker setup, so a slow runner spends the
   build's time before TeX starts. A design question for the owner, raised in #505.
 - **The `repeat` job proposal** (making it required) waits for the owner. CI settings are not
   changed without the owner's yes.
+
+**Left open by merged work** (each to become a task or go into its milestone's suite):
+
+- **CITE-AUX:** unlabelled section numbers from the `.aux` toc; citations with several keys or a
+  note; natbib and biblatex labels.
+- **P52:** a hand-written `thebibliography` is still a picture; biblatex is untested.
+- **P27:** notes at the page foot (P15c, in flight); formulas and citations in a note are drawn as
+  LaTeX; no bold or italic keys inside a note.
+- **F27-SMALLCAPS:** bold small capitals (`cmbxcsc`) and T1 small-caps widths.
+- **F18:** equation numbers (`nodes/math.ts`) read the build's numbers the same way the headings did;
+  check for the same Source gap.
+
+The orchestrator's running list of smaller follow-ups is in [`handoff/followups.md`](handoff/followups.md).
 
 ## How any agent runs a gate
 
@@ -173,8 +184,9 @@ are in `tasks/edges.txt`. The original 73-task graph is `tasks/tasks.json` and
 
 ## What next
 
-1. M2 follows the critical path: P27 (footnotes, now that P28 is in), then P29a, P20a, P20 and the
-   G2 suite. P32, P52, CITE-AUX, LINEMAP-FOOTNOTE and the small M2 fixes run alongside.
+1. M2 follows the critical path: P29a (in flight), then P20a, P20 and the G2 suite, with P15c (in
+   flight), P32, P29 and P30 alongside, and the small M2 fixes: A11Y-WORDS, F27-FIELD, F27-SQUEEZE,
+   F29-PERCENT, REVIEW-SPECS, UI-SHOTS-OFF, HARDFEED-POKE.
 2. Then M3 and M4 in task-graph order.
 3. The gates run at the end, once everything is in: G1 run 4, G2, G3, G4, each by
    [`gates/RUNBOOK.md`](gates/RUNBOOK.md), with the call written in `gates/G<n>.md`.
