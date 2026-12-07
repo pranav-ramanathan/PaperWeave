@@ -188,7 +188,7 @@ test('the caret stays in the text at either end, and the page says so', async ({
   const text = page.locator(`${GALLEY}`);
   // Into the text, at its end.
   await text.focus();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await expect.poll(() => where(page)).toMatchObject({ focused: true, selectionInText: true });
 
   // Page Down three times, and Down: each is the end of the paper, and the caret has not left.
@@ -205,7 +205,7 @@ test('the caret stays in the text at either end, and the page says so', async ({
   await expect(page.locator(`${GALLEY} p`).last()).toContainText(/QQ\s*$/);
 
   // And the same at the start.
-  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('ControlOrMeta+Home');
   await expect.poll(() => where(page)).toMatchObject({ focused: true, selectionInText: true });
   for (const key of ['PageUp', 'PageUp', 'PageUp']) {
     await pressSays(page, key, 'Start of paper');
@@ -226,9 +226,9 @@ test('Escape from Find gives the keyboard to the text, with the current match se
   const page = await openPages(browser, 'pages-caret-find', paper(2));
   const find = page.getByRole('search', { name: 'Find and replace in the text' });
   await page.locator(`${GALLEY}`).focus();
-  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('ControlOrMeta+Home');
   await expect.poll(() => where(page)).toMatchObject({ focused: true, selectionInText: true });
-  await page.keyboard.press('Control+F');
+  await page.keyboard.press('ControlOrMeta+F');
   const box = find.getByRole('searchbox', { name: 'Find' });
   await expect(box).toBeFocused();
   // "Zebra" is in the abstract only; "Part" is the title of every section. Go to the second.
@@ -290,7 +290,7 @@ test('Down and Up pass over what prints nothing', async ({ browser }) => {
   // The last paragraph, then Down: past the bibliography style and the end of the document
   // there is no more text, and the caret stays in the paragraph.
   await text.locator('p').last().click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await pressSays(page, 'ArrowDown', 'End of paper');
   expect(await where(page)).toMatchObject({ focused: true, selectionInText: true, atom: false });
 });
@@ -304,13 +304,13 @@ test('Mod+Alt+Down and Up say the page, and leave the caret in the upper third',
   expect(pages, 'a paper of several pages').toBeGreaterThanOrEqual(3);
   const text = page.locator(`${GALLEY}`);
   await text.focus();
-  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('ControlOrMeta+Home');
   await expect.poll(() => where(page)).toMatchObject({ focused: true, selectionInText: true });
 
   const height = page.viewportSize()!.height;
   const inUpperThird = (y: number) => y > 0 && y < height / 3;
   for (const n of [2, 3]) {
-    await pressSays(page, 'Control+Alt+ArrowDown', `Page ${n} of ${pages}`);
+    await pressSays(page, 'ControlOrMeta+Alt+ArrowDown', `Page ${n} of ${pages}`);
     // The line is in the upper third of the window (the bar and the toolbar are above it).
     await expect
       .poll(async () => inUpperThird(await caretY(page)), {
@@ -320,8 +320,8 @@ test('Mod+Alt+Down and Up say the page, and leave the caret in the upper third',
   }
   // Up goes to the head of this page first, if the caret is not there yet, and then to the one before.
   await page.keyboard.press('ArrowDown');
-  await pressSays(page, 'Control+Alt+ArrowUp', `Page 3 of ${pages}`);
-  await pressSays(page, 'Control+Alt+ArrowUp', `Page 2 of ${pages}`);
+  await pressSays(page, 'ControlOrMeta+Alt+ArrowUp', `Page 3 of ${pages}`);
+  await pressSays(page, 'ControlOrMeta+Alt+ArrowUp', `Page 2 of ${pages}`);
   await expect
     .poll(async () => inUpperThird(await caretY(page)), {
       message: 'page 2 starts in the upper third of the view',
@@ -339,7 +339,7 @@ test('a box at either end of the text is reached by Up and Down, and stays selec
   const page = await openPages(browser, 'pages-caret-boxes', boxed());
   const text = page.locator(GALLEY);
   await text.focus();
-  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('ControlOrMeta+Home');
   await expect.poll(() => where(page)).toMatchObject({ focused: true, selectionInText: true });
 
   // Up from the first line selects the title box (an atom), as it always did.
@@ -355,7 +355,7 @@ test('a box at either end of the text is reached by Up and Down, and stays selec
   expect(await where(page)).toMatchObject({ focused: true, atom: true });
 
   // The same at the end: Down from the last line selects the table, then says so.
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press('ControlOrMeta+End');
   await expect.poll(() => where(page)).toMatchObject({ selectionInText: true, atom: false });
   await hush(page);
   await page.keyboard.press('ArrowDown');

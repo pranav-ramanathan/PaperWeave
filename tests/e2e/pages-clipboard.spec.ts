@@ -188,7 +188,7 @@ test('cut and paste a sentence keep its commands byte for byte; copy gives the p
   await savedAs(page, moved);
 
   // Pasted into Source, it is the LaTeX.
-  await page.keyboard.press('Control+Shift+L');
+  await page.keyboard.press('ControlOrMeta+Shift+L');
   const code = page.locator('.editor .cm-content');
   await expect(code).toBeVisible();
   const end = await pointAfter(page, '.editor .cm-content', 'Beta two is here.');

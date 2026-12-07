@@ -213,6 +213,9 @@ for (const policy of ['tex', 'first-fit'] as const) {
     await page.evaluate(
       () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
     );
+    // The paragraph is broken again once the press is over, not inside the click (CLICK-CARET:
+    // the lines must not move from under the pointer). Until then the view says it is behind.
+    await expect(page.getByTestId('pages-view')).toHaveAttribute('data-pending', 'false');
     const left = (await linesOf(page, 'Quince'))!.lines.map((l) => l.text);
     await typingSaved(page);
     await page.reload();

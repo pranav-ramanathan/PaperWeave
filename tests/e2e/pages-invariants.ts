@@ -17,8 +17,8 @@
 //    out what it has.
 // 3. "Matches the PDF" is never said while the fidelity suite's measures (scripts/pages/
 //    fidelity.ts) find a difference between the page and the PDF it is settled on.
-// 4. The caret stays put: after a window or a box is closed it is in the text where it was, and
-//    End never leaves it inside a word.
+// 4. The caret stays put: after a window or a box is closed it is in the text where it was, End
+//    never leaves it inside a word, and a double click selects the word pressed on.
 // 5. One key deletes at most one character, or what was selected.
 //
 // A failing session is shrunk (`shrink`): the steps after the failing one are dropped, then
@@ -104,6 +104,7 @@ export type Insert = 'Equation' | 'Citation' | 'Table' | 'Footnote';
 /** One thing a person does. Pure data: a session is a list of these, printed as it is. */
 export type Step =
   | { k: 'click'; anchor: string }
+  | { k: 'double'; anchor: string }
   | { k: 'type'; chunk: Chunk; delay: number }
   | { k: 'key'; key: Key; n: number }
   | { k: 'formula'; anchor: string }
@@ -124,6 +125,8 @@ export function describe(s: Step): string {
   switch (s.k) {
     case 'click':
       return `click just after "${s.anchor}"`;
+    case 'double':
+      return `double-click "${s.anchor}" (it is selected), then click just after it`;
     case 'type':
       return `type ${JSON.stringify(
         typed(s.chunk, 0)
@@ -148,9 +151,9 @@ export function describe(s: Step): string {
     case 'insert':
       return `${s.cancel ? 'open and cancel' : 'insert'} ${s.what} from the ${s.via}${s.cancel ? ` (${s.cancel})` : ''}`;
     case 'undo':
-      return 'undo (Ctrl+Z)';
+      return 'undo (Mod+Z)';
     case 'undoRedo':
-      return 'undo, then redo (Ctrl+Z, Ctrl+Shift+Z)';
+      return 'undo, then redo (Mod+Z, Mod+Shift+Z)';
     case 'coauthor':
       return `co-author in Source types " zqN co" after "${s.anchor}"`;
     case 'breakBuild':
@@ -191,6 +194,9 @@ export function generate(seed: number, length: number): Step[] {
     return Object.keys(w)[0] as T;
   };
   const steps: Step[] = [{ k: 'click', anchor: pick(ANCHORS) }];
+  // Every third click of a session is a double click first (CLICK-CARET): by count, not by a
+  // draw, so that a seed's session is otherwise what it was before there was such a step.
+  let clicks = 0;
   let formula: 'closed' | 'open' | 'edited' | 'broken' = 'closed';
   let broken = false;
   while (steps.length < length) {
@@ -240,7 +246,7 @@ export function generate(seed: number, length: number): Step[] {
     });
     switch (what) {
       case 'click':
-        steps.push({ k: 'click', anchor: pick(ANCHORS) });
+        steps.push({ k: ++clicks % 3 ? 'click' : 'double', anchor: pick(ANCHORS) });
         break;
       case 'type':
         steps.push({
@@ -1034,6 +1040,8 @@ export class Session {
     switch (s.k) {
       case 'click':
         return this.click(s.anchor);
+      case 'double':
+        return this.double(s.anchor);
       case 'type':
         return this.type(s.chunk, s.delay);
       case 'key':
@@ -1051,7 +1059,7 @@ export class Session {
       case 'undo': {
         if (!this.touched) return 'nothing has changed yet';
         await this.guard();
-        await page.keyboard.press('Control+z');
+        await page.keyboard.press('ControlOrMeta+z');
         await this.saved({
           region: around2(this.model, this.touched),
           counts: UNDONE,
@@ -1064,13 +1072,13 @@ export class Session {
         if (!this.touched) return 'nothing has changed yet';
         await this.guard();
         const was = this.model;
-        await page.keyboard.press('Control+z');
+        await page.keyboard.press('ControlOrMeta+z');
         await this.saved({
           region: around2(this.model, this.touched),
           counts: UNDONE,
           why: 'undo',
         });
-        await page.keyboard.press('Control+Shift+z');
+        await page.keyboard.press('ControlOrMeta+Shift+z');
         await this.saved({ exact: [was] }, 'redo after undo gives back the file as it was');
         this.caret = await this.caretNow(null);
         return;
@@ -1110,6 +1118,70 @@ export class Session {
     const seen = await caretSeen(this.page);
     const at = placeOf(this.model, seen);
     return at === null ? fallback : { at };
+  }
+
+  /**
+   * A double click on a word: the word pressed on is selected, whatever was typed just before
+   * (CLICK-CARET: the first press took the caret out of the paragraph typed in, its lines were
+   * broken again inside the click, and the second press selected a word a line below). Then a
+   * click just after it, so that the next step finds a caret, as after `click`.
+   */
+  async double(anchor: string) {
+    const at = this.model.indexOf(anchor);
+    if (at < 0 || this.model.indexOf(anchor, at + 1) >= 0)
+      return `"${anchor}" is not in the text once`;
+    const edge = /[\s.,;:]/;
+    if (
+      !edge.test(this.model[at - 1] ?? '\n') ||
+      !edge.test(this.model[at + anchor.length] ?? '\n')
+    )
+      return `"${anchor}" is not a word of its own`;
+    const page = this.page;
+    const whole = await page.evaluate(
+      ([sel, w]) => {
+        const walker = document.createTreeWalker(
+          document.querySelector(sel!)!,
+          NodeFilter.SHOW_TEXT,
+        );
+        for (let n = walker.nextNode(); n; n = walker.nextNode())
+          if (n.textContent!.includes(w!)) return true;
+        return false;
+      },
+      [GALLEY, anchor],
+    );
+    if (!whole) return `"${anchor}" is drawn in two parts (across a line end)`;
+    const p = await pointAfter(page, GALLEY, anchor, 'middle');
+    // Away from the last press first, as `click` does: a third press on one spot is a triple click.
+    if (this.lastPress && Math.hypot(p.x - this.lastPress.x, p.y - this.lastPress.y) < 10) {
+      const start = await page.evaluate(({ x, y }) => {
+        const block = document.elementFromPoint(x, y)?.closest('p');
+        const first = block && document.createTreeWalker(block, NodeFilter.SHOW_TEXT).nextNode();
+        if (!first) return null;
+        const range = document.createRange();
+        range.setStart(first, 0);
+        range.setEnd(first, 1);
+        const r = range.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, p);
+      if (start) await page.mouse.click(start.x, start.y);
+      await page.mouse.move(p.x, p.y);
+    }
+    await page.mouse.down();
+    await page.mouse.up();
+    // The page has heard of the first press and drawn what it made of it: two frames.
+    await page.evaluate(
+      () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+    );
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+    this.lastPress = p;
+    const selected = (await page.evaluate(() => getSelection()!.toString())).trim();
+    if (selected !== anchor)
+      throw new Broken(
+        'caret',
+        `a double click on "${anchor}" selected ${JSON.stringify(selected.slice(0, 60))}`,
+      );
+    return this.click(anchor);
   }
 
   async click(anchor: string) {
@@ -1552,10 +1624,10 @@ export class Session {
       Footnote: 'Insert a footnote',
     }[what];
     const keys = {
-      Equation: ['Control+Shift+E', 'Alt+='],
-      Citation: ['Control+Alt+K', 'Alt+c'],
-      Table: ['Control+Alt+T'],
-      Footnote: ['Control+Alt+F'],
+      Equation: ['ControlOrMeta+Shift+E', 'Alt+='],
+      Citation: ['ControlOrMeta+Alt+K', 'Alt+c'],
+      Table: ['ControlOrMeta+Alt+T'],
+      Footnote: ['ControlOrMeta+Alt+F'],
     }[what];
     if (via === 'toolbar') {
       const button = page
