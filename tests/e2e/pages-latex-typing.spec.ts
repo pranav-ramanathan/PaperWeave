@@ -8,8 +8,8 @@
 //   macro (`\method`) is the command as the page draws it, never `$\method$`;
 // - `~` is a tie (saved as `~`, drawn as a non-breaking space), `\textasciitilde` a tilde;
 // - a command chosen right after Enter goes in the new paragraph;
-// - what is kept as text says so ("Typed as text: \word. Undo to keep it as a command"), and Undo
-//   gives the command back; every conversion's Undo gives back the text as typed;
+// - a notice names text kept literally and offers to remove it. Keyboard Undo restores the
+//   typed text after a conversion and keeps unknown commands literal;
 // - the `\` list stays a textbox that points at the list and says how many commands it offers and which is first, and in
 //   prose it offers text commands before maths ones.
 //
@@ -204,7 +204,7 @@ async function pickReference(page: Page) {
   await expect(box).toBeHidden();
 }
 
-const TYPED = (word: string) => `Typed as text: ${word}. Undo to keep it as a command`;
+const TYPED = (word: string) => `Typed as text: ${word}. Undo to remove it`;
 
 test('typed straight on, a text command completes at its space or brace and nothing is escaped', async ({
   browser,
@@ -275,7 +275,7 @@ test('typed straight on, a text command completes at its space or brace and noth
   await expect(page.locator(GALLEY)).toContainText('Tern a b and ~ c');
 });
 
-test('every conversion undoes to the text as typed; what is kept as text says so, and undoes to the command', async ({
+test('keyboard undo restores text after conversion and keeps unknown commands literal', async ({
   browser,
 }) => {
   test.setTimeout(420_000);
@@ -304,14 +304,14 @@ test('every conversion undoes to the text as typed; what is kept as text says so
   want = change(want, about('Plover'), after('Plover', ' a\\textasciitilde{}'));
   await savedAs(page, want);
 
-  // What no command was made of is kept as text, said so, and Undo gives the command.
+  // Keyboard Undo removes the delimiter and leaves the escaped command.
   await clickAfterWord(page, 'Wren');
   await page.keyboard.type(' \\foo ');
   await expect(said(page)).toHaveText(TYPED('\\foo'));
   const typedFoo = change(want, about('Wren'), after('Wren', ' \\textbackslash{}foo '));
   await savedAs(page, typedFoo);
   await page.keyboard.press('ControlOrMeta+Z');
-  want = change(want, about('Wren'), after('Wren', ' \\foo{}'));
+  want = change(want, about('Wren'), after('Wren', ' \\textbackslash{}foo'));
   await savedAs(page, want);
 
   // An environment typed in prose is kept as text, with the notice at its brace.

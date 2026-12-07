@@ -5,8 +5,7 @@
 // `$` is typed first, as any key is, and the formula is made of the typed text in a step of its
 // own (the undo history is cut before it and after it): undoing it gives back the text as it was
 // typed, `\$x\$`, as an input rule's undo does. A `$` nothing closes stays text, escaped as it
-// always was. In `\texttt` nothing is made: the text there carries a mark, and the bridge only
-// replaces plain words (`Bridge.replaceTyped`). The view says "Formula made from $…$".
+// always was. In `\texttt` dollars stay literal. The view says "Formula made from $…$".
 //
 // `\` and letters. A backslash typed in the text opens a list of the commands that start with the
 // letters after it (a listbox: arrows move through it, Enter or Tab choose, Escape keeps the text
@@ -30,8 +29,7 @@
 //   text macro is the command as the page draws it, never wrapped in `$…$`.
 // - `~` typed in text is a tie (a non-breaking space), and `\textasciitilde` a tilde.
 //
-// What is kept as text says so: "Typed as text: \word. Undo to keep it as a command", at the
-// character that ended the word (a space, a brace, Escape). Undo gives the command (`keepTyped`).
+// What is kept as text says so at the character that ended the word (a space, a brace, Escape).
 //
 // G1-F24: typed LaTeX saves the bytes typed. What is typed is paired on the keys typed, never on
 // what the page made of them meanwhile:
@@ -47,8 +45,8 @@
 //   threw them away). While a key is typed the paper's keys are listed, as commands are; Enter
 //   takes one, Escape puts the list away and keeps what was typed. A citation whose key the
 //   bibliography has not is still the citation typed, drawn "[?]", and said so.
-// - What is kept as text says so in a notice that stays, with an Undo button that makes the
-//   command of it, until the caret leaves the paragraph (before, the next key cleared it).
+// - What is kept as text says so in a notice that stays until the caret leaves the paragraph.
+//   Its Undo button removes the literal command and leaves surrounding text intact.
 //   `\begin{name}` is named whole. A `$` or an argument left open when the paragraph is left is
 //   said too.
 // - A window opened from the list and cancelled gives back the command (`\cite{}`), never
@@ -85,7 +83,7 @@ const key = new PluginKey('habits');
 let serial = 0;
 
 /** What the page says of a typed `\\word` that was kept as text. */
-const TYPED_AS_TEXT = (word: string) => `Typed as text: ${word}. Undo to keep it as a command`;
+const TYPED_AS_TEXT = (word: string) => `Typed as text: ${word}. Undo to remove it`;
 
 /**
  * LaTeX being typed that nothing is made of until it is closed (G1-F24): a formula from its `$`,
@@ -234,13 +232,13 @@ export const habits: PagesFeature = {
     // ---- the notice that stays ----------------------------------------------------------
     /**
      * Say that the typed words between `from` and `to` were kept as text, in a notice that stays
-     * while the caret is in their paragraph, with an Undo that makes the command of them.
+     * while the caret is in their paragraph, with an Undo that removes those words.
      */
     const note = (view: EditorView, from: number, to: number, message: string) => {
       const word = view.state.doc.textBetween(from, to, undefined, ATOM);
       kept = { from, to, word, message };
       source.say?.(message, {
-        label: `Undo: keep ${word} as a command`,
+        label: `Undo: remove ${word}`,
         undo: () => unkeep(view),
       });
     };
@@ -264,35 +262,19 @@ export const habits: PagesFeature = {
       return { from: $from.start() + best, to: $from.start() + best + kept.word.length };
     };
 
-    /** The notice's Undo: the command, where the words kept as text are. */
+    /** The notice's Undo removes the literal command in its own undo step. */
     const unkeep = (view: EditorView) => {
       const was = kept;
       const at = keptAt(view.state);
-      if (!was) return;
-      const head = view.state.selection.head;
+      if (!was || !at) return;
+      const state = view.state;
+      source.undo.stopCapturing();
       making = true;
-      const done = !!at && make(view, at.from, at.to, was.word);
+      view.dispatch(state.tr.delete(at.from, at.to));
       making = false;
-      if (done && at) {
-        // The caret stays by the words it stood by: after the command if it was after the words.
-        const now = view.state.doc.nodeAt(at.from);
-        const moved = (now?.nodeSize ?? 0) - (at.to - at.from);
-        const to = head >= at.to ? head + moved : Math.min(head, at.from);
-        view.dispatch(
-          view.state.tr.setSelection(
-            Selection.near(
-              view.state.doc.resolve(Math.max(0, Math.min(to, view.state.doc.content.size))),
-              1,
-            ),
-          ),
-        );
-      }
+      source.undo.stopCapturing();
       view.focus();
-      say(
-        done
-          ? `Command ${was.word} kept`
-          : `${was.word} cannot be a command here. Add it in the source.`,
-      );
+      if (view.state.doc !== state.doc) say(`Removed typed text: ${was.word}`);
     };
 
     // ---- LaTeX being typed: a `$` or a `{` open -------------------------------------------
@@ -609,20 +591,12 @@ export const habits: PagesFeature = {
       head: toSrc(bridge.model, view.state.doc, to, -1),
     });
 
-    /**
-     * Keep the typed `\word` between `at` and `to` as the text it is, saying so. One undo gives
-     * the command back (`Bridge.keepTyped`). `then` is typed after, as the same step: the
-     * character that ended the word.
-     */
+    /** Keep the command literal. The delimiter starts a new undo step on the escaped text. */
     const keep = (view: EditorView, at: number, to: number, then = '') => {
-      const word = view.state.doc.textBetween(at, to, undefined, ATOM);
       source.undo.stopCapturing();
-      const done = bridge.keepTyped(view.state, at, to);
-      // The text is the same as it was, and the caret still stands after it.
-      if (done) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, to)));
       if (then) type(view, then, to);
-      if (done) note(view, at, to, TYPED_AS_TEXT(word));
-      else say(`Typed as text: ${word}. A command here has to be made in the source.`);
+      const word = view.state.doc.textBetween(at, to, undefined, ATOM);
+      note(view, at, to, TYPED_AS_TEXT(word));
     };
 
     /** Start a mark where the typed letters (and the key that ended them) were. */

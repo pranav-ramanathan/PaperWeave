@@ -295,7 +295,7 @@ test('a backslash and letters offers the commands: choosing makes the node, Esca
   await expect(list(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(list(page)).toBeHidden();
-  await expect(said(page)).toHaveText('Typed as text: \\alp. Undo to keep it as a command');
+  await expect(said(page)).toHaveText('Typed as text: \\alp. Undo to remove it');
   await page.keyboard.type('ha');
   await expect(list(page)).toBeHidden();
   want = change(want, about('Plover'), after('Plover', ' \\textbackslash{}alpha'));
@@ -360,9 +360,9 @@ test('a backslash nothing was made of stays text, and the page says so once; a n
   await expect(list(page)).toBeHidden();
   await expect(said(page)).toBeEmpty();
   await page.keyboard.type('{');
-  await expect(said(page)).toHaveText('Typed as text: \\textsc. Undo to keep it as a command');
+  await expect(said(page)).toHaveText('Typed as text: \\textsc. Undo to remove it');
   await page.keyboard.type('a} and \\foo ');
-  await expect(said(page)).toHaveText('Typed as text: \\foo. Undo to keep it as a command');
+  await expect(said(page)).toHaveText('Typed as text: \\foo. Undo to remove it');
   want = change(
     want,
     about('Kestrel'),
