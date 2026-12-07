@@ -666,6 +666,7 @@ export function createHard(env: HardEnv): Hards {
             shownHeights.set(this.node, this.drawing.height());
             this.size();
           }),
+        swapPerBuild: envOfNode(this.node) === 'twocolumn',
         painted:
           envOfNode(this.node) === 'twocolumn'
             ? () => queueMicrotask(() => !this.dead && this.draw())

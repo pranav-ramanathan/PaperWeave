@@ -57,6 +57,11 @@ export type HardProps = {
   onHeightChange?: () => void;
   /** The current build's pixels are ready to swap in. */
   painted?: () => void;
+  /**
+   * Each build's pixels go into fresh canvases, swapped in once all are drawn: for a crop whose
+   * text labels change with the build (an ICML title). Other crops repaint in place.
+   */
+  swapPerBuild?: boolean;
   /** How it is opened, which describes it (default "Enter to edit the LaTeX."). */
   how?: string;
 };
@@ -277,7 +282,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     note();
     const pieces = p.pieces;
     // Text labels belong to a build even if its crop kept the same dimensions.
-    const shape = (p.build ?? '') + ':' + shapeOf(pieces);
+    const shape = (p.swapPerBuild ? (p.build ?? '') + ':' : '') + shapeOf(pieces);
     const height = pieces.reduce((sum, r) => sum + r.h * p.pxPerPt, 0);
     const same = canvases.length > 0 && shape === shown;
     let target = canvases;
