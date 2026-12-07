@@ -90,6 +90,7 @@ import {
 import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
 import { unprintedOf } from './pageone';
 import { pressOf } from './press';
+import { readScreen } from './selection';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
@@ -613,7 +614,7 @@ function lay(
   mapped: DecorationSet,
   ctx: Ctx,
   upTo: number,
-  composing: Mapping | null,
+  change: { mapping: Mapping; composing: boolean } | null,
   typing: Typing | null = null,
   budget = 0,
   /** A step between keys (far.ts): nothing changed but how far the decorations are to reach. */
@@ -628,9 +629,10 @@ function lay(
   // line that was dozens of walks over a 180-page paper.
   if (step && before && before.doc === doc && before.rough < 0)
     return drawn(doc, before, before.blocks, before.placement, mapped, ctx, upTo, before.behind);
-  for (const begin of ctx.parts.begin) begin(doc);
+  for (const begin of ctx.parts.begin) begin(doc, change?.mapping);
   // While composing, a text block keeps its line ends, moved with the text (spike finding 8).
   let hold: Hold | null = null;
+  const composing = change?.composing ? change.mapping : null;
   if (composing && before) {
     const old = new Map<number, { lines: Line[]; pos: number }>();
     for (const b of before.blocks)
@@ -1280,25 +1282,6 @@ function keepsBlocks(view: EditorView) {
   };
 }
 
-/**
- * Have the editor read the screen now, as it does when the browser tells it the caret moved.
- * The browser moves the caret itself for an arrow key or a click and says so in a task of its
- * own (`selectionchange`); input comes first in Chromium, so a key pressed just after can be
- * handled before that, while the editor's selection is still the one from before the move.
- * Mod+Shift+L pressed just after ArrowLeft carried the caret from before the arrow to Source.
- *
- * This is the editor's own reading (prosemirror-view's DOM observer, which that event runs; it is
- * not in the package's types), not `catchUp`'s: it takes the screen's caret only where the browser
- * moved it, not where the screen is behind a change the editor made itself.
- */
-function readScreen(view: EditorView) {
-  const observer = (view as unknown as { domObserver: { forceFlush(): void; flush(): void } })
-    .domObserver;
-  // A reading already due (after typed text) is done now; otherwise read the caret.
-  observer.forceFlush();
-  observer.flush();
-}
-
 /** What the view gives its owner. */
 export type Mounted = {
   view: EditorView;
@@ -1570,6 +1553,9 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           // Broken again near the screen; elsewhere on the lines they had until a step comes.
           return lay(state.doc, before, before.decos, ctx, near(), null);
         }
+        const change = tr.docChanged
+          ? { mapping: tr.mapping, composing: tr.getMeta('composition') !== undefined }
+          : null;
         let next = before;
         if (told && 'rebreak' in told) {
           ctx.sizes++;
@@ -1578,14 +1564,13 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           ctx.held.clear();
           next = lay(state.doc, before, before.decos, ctx, near(), null, typing);
         } else if (tr.docChanged) {
-          const composing = tr.getMeta('composition') !== undefined ? tr.mapping : null;
           next = lay(
             state.doc,
             before,
             before.decos.map(tr.mapping, tr.doc),
             ctx,
             near(),
-            composing,
+            change,
             typingOf(old, state),
           );
         } else if (told && 'settle' in told)
@@ -1609,7 +1594,14 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         if (ctx.frozen && ctx.frozen !== state.selection.$head.parent && !press.on()) {
           ctx.texts.delete(ctx.frozen);
           ctx.frozen = null;
-          next = lay(state.doc, next, next.decos, ctx, near(), null);
+          next = lay(
+            state.doc,
+            next,
+            next.decos,
+            ctx,
+            near(),
+            change && { mapping: change.mapping, composing: false },
+          );
         }
         return next;
       },

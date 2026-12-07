@@ -101,8 +101,9 @@ export const maths: PagesFeature = {
       },
       layout: {
         glueAfter: m.glueAfter,
-        begin(d) {
+        begin(d, mapping) {
           doc = d;
+          m.begin(d, mapping);
         },
         // A display not measured yet is measured with the others near it in the paper that are
         // not either, together: one forced layout, not one each. The layout asks only for those

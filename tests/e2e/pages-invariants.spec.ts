@@ -75,6 +75,19 @@ const CI: Seeded[] = [
 type Fixed = { name: string; paper: Paper; only?: Invariant; steps: Step[] };
 const FIXED: Fixed[] = [
   {
+    name: 'clicking back into prose keeps the caret when an inline formula closes or parks',
+    paper: 'top',
+    steps: [
+      { k: 'click', anchor: 'Plover' },
+      { k: 'formula', anchor: 'Wren' },
+      { k: 'leave', how: 'click', anchor: 'Wren' },
+      { k: 'formula', anchor: 'Wren' },
+      { k: 'formulaEdit', how: 'break' },
+      { k: 'leave', how: 'click', anchor: 'Wren' },
+      { k: 'type', chunk: 'prose', delay: 50 },
+    ],
+  },
+  {
     name: 'INV-1: the [t] table the PDF floats to the top of page 1 does not cover “1 Introduction”',
     paper: 'top',
     steps: [{ k: 'click', anchor: 'Kestrel' }, { k: 'rest' }],

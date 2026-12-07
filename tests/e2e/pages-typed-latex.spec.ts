@@ -164,9 +164,9 @@ const after = (word: string, put: string) => (p: string) => p.replace(word, `${w
 const said = (page: Page) => page.locator(SAID);
 const list = (page: Page) => page.getByRole('listbox', { name: 'LaTeX commands' });
 const keys = (page: Page) => page.getByRole('listbox', { name: 'Keys of the bibliography' });
-const undo = (page: Page) => page.locator(VIEW).getByRole('button', { name: /^Undo: keep / });
+const undo = (page: Page) => page.locator(VIEW).getByRole('button', { name: /^Undo: remove / });
 const cite = (page: Page) => page.getByRole('dialog', { name: 'Insert a citation' });
-const KEPT = (word: string) => `Typed as text: ${word}. Undo to keep it as a command`;
+const KEPT = (word: string) => `Typed as text: ${word}. Undo to remove it`;
 
 /**
  * What is typed after a bird's name, and what the file then holds there. `saved` is the bytes
@@ -211,6 +211,49 @@ const KEYS: Row[] = [
   { typed: ' See~\\cite{danezis2004} and \\emph{key} and \\textbf{bold} and $x^2+y$ too.' },
   { typed: ' in~\\ref{sec:intro} and \\citep{knuth1984,chaum1981} ok' },
 ];
+
+test('INV-FIX-D: math typed inside emphasis after undo saves as a formula', async ({ browser }) => {
+  const { page, email } = await person(browser, 'pages-typed-latex-mark-undo');
+  await open(page, email, 'Pages math in emphasis after undo');
+  const atTern = (text: string) => change(MAIN, about('Tern'), after('Tern', text));
+  await clickAfterWord(page, 'Tern');
+  await page.keyboard.type(' is \\emph{a measured rate} and', { delay: 300 });
+  await savedAs(page, atTern(' is \\emph{a measured rate} and'));
+  await page.keyboard.press('ControlOrMeta+Z');
+  await savedAs(page, atTern(' is \\emph{a measured rate}'));
+  await clickAfterWord(page, 'measured');
+  await page.keyboard.type(' $x \\le y$', { delay: 50 });
+  await savedAs(page, atTern(' is \\emph{a measured $x \\le y$ rate}'));
+  await expect(page.locator(`${GALLEY} em .pw-m-i`)).toHaveCount(1);
+});
+
+test('INV-FIX-D: keyboard undo keeps an unknown command literal and buildable', async ({
+  browser,
+}) => {
+  const { page, email } = await person(browser, 'pages-typed-latex-unknown-undo');
+  await open(page, email, 'Pages undo unknown command');
+  const atWren = (text: string) => change(MAIN, about('Wren'), after('Wren', text));
+  await clickAfterWord(page, 'Wren');
+  await page.keyboard.type(' with \\foo ', { delay: 120 });
+  await savedAs(page, atWren(' with \\textbackslash{}foo '));
+  await page.keyboard.press('ControlOrMeta+Z');
+  await savedAs(page, atWren(' with \\textbackslash{}foo'));
+
+  await expect(page.locator(GALLEY)).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect
+    .poll(
+      async () => {
+        const res = await page.request.get(`/projects/${projectOf(page)}/builds`);
+        const { latest } = (await res.json()) as {
+          latest: { status: string; stale: boolean } | null;
+        };
+        return latest?.stale ? 'stale' : latest?.status;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe('succeeded');
+});
 
 for (const delay of [50, 300]) {
   const title = `typed LaTeX saves the bytes typed, at ${delay} ms a key`;
@@ -312,13 +355,15 @@ for (const delay of [50, 300]) {
       );
       await savedAs(page, want);
 
-      // An unknown command: the same, and its Undo makes the command of it after more typing.
+      // Undo in the notice removes the literal command after more text was typed.
       bird = await typeAt(' with \\foo bar');
       await expect(said(page)).toContainText(KEPT('\\foo'));
       await savedAs(page, change(want, about(bird), after(bird, ' with \\textbackslash{}foo bar')));
+      await expect(undo(page)).toHaveAccessibleName('Undo: remove \\foo');
       await undo(page).click();
-      want = change(want, about(bird), after(bird, ' with \\foo{} bar'));
+      want = change(want, about(bird), after(bird, ' with  bar'));
       await savedAs(page, want);
+      await expect(said(page)).toHaveText('Removed typed text: \\foo');
       await expect(page.locator(GALLEY)).toBeFocused();
 
       bird = await typeAt(' in \\textcolor{red} ink');

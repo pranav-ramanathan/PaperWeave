@@ -4274,6 +4274,22 @@ describe('typed text made LaTeX (replaceTyped, G1-F10)', () => {
     expect(end).toBeGreaterThan(from);
   });
 
+  test('a formula takes the marks of the text it replaces and undoes to the same bytes', () => {
+    const { r, start, end } = typeIn('See \\emph{here}\n', ' $x \\le y$');
+    const from = start + 'See here '.length;
+    const typed = 'See \\emph{here \\$x \\textbackslash{}le y\\$}\n';
+    expect(r.src).toBe(typed);
+    const undo = new Y.UndoManager(r.ytext, { trackedOrigins: new Set([r.bridge]) });
+    expect(r.bridge.replaceTyped(r.state, from, end, '$x \\le y$')).toBe(true);
+    expect(r.src).toBe('See \\emph{here $x \\le y$}\n');
+    expect(r.state.doc.nodeAt(from)?.type.name).toBe('math_inline');
+    expect(r.state.doc.nodeAt(from)?.marks.map((mark) => mark.type.name)).toEqual(['emph']);
+    undo.undo();
+    expect(r.src).toBe(typed);
+    r.check();
+    undo.destroy();
+  });
+
   test('refuses what is not plain typed text, or would change how its surroundings read', () => {
     // Marked text: the typed words are inside \texttt.
     const t = typeIn('a \\texttt{b}\n', '$z$');
@@ -4433,24 +4449,6 @@ describe('typed LaTeX is not escaped silently (G1-F20)', () => {
     expect(r.src).toBe('Fig. a\\textasciitilde{}\n');
     expect(r.dispatch(r.state.tr.insertText('\u00a0', from, end))).toBe(true);
     expect(r.src).toBe('Fig. a~\n');
-    r.check();
-  });
-
-  test('typed `\\word` kept as text is one undo from the command', () => {
-    const { r, start, end } = typeIn('See.\n', ' \\foo');
-    const um = new Y.UndoManager(r.ytext, { trackedOrigins: new Set([r.bridge]) });
-    const from = start + 'See. '.length;
-    expect(r.src).toBe('See. \\textbackslash{}foo\n');
-    um.stopCapturing();
-    expect(r.bridge.keepTyped(r.state, from, end)).toBe(true);
-    // The text is what it was typed as.
-    expect(r.src).toBe('See. \\textbackslash{}foo\n');
-    r.check();
-    // The key that ended the word goes in the same step.
-    expect(r.dispatch(r.state.tr.insertText(' ', end))).toBe(true);
-    expect(r.src).toBe('See. \\textbackslash{}foo \n');
-    um.undo();
-    expect(r.src).toBe('See. \\foo\n');
     r.check();
   });
 

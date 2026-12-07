@@ -25,6 +25,7 @@
 import type { Bridge } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { Plugin, Transaction } from '@tiptap/pm/state';
+import type { Mapping } from '@tiptap/pm/transform';
 import type { EditorView, NodeViewConstructor } from '@tiptap/pm/view';
 import type { AtomSaid } from './erase';
 import type { KeyLayout } from './keys';
@@ -180,8 +181,8 @@ export type BlockRole =
 
 /** The sizes a feature gives the layout, by node type: in CSS pixels. */
 export type FeatureLayout = {
-  /** Before each layout of the document. */
-  begin?(doc: PMNode): void;
+  /** Before layout. Map positions from the live view into the document being laid out. */
+  begin?(doc: PMNode, mapping?: Mapping): void;
   /**
    * Room taken at the start of a heading's first line by something drawn there that is not its
    * text (CORE: a heading's number, which a widget draws): the line is broken as if the first
@@ -297,7 +298,7 @@ export type PagesFeature = {
 export type Parts = {
   plugins: Plugin[];
   nodeViews: Record<string, NodeViewConstructor>;
-  begin: ((doc: PMNode) => void)[];
+  begin: ((doc: PMNode, mapping?: Mapping) => void)[];
   role: ((node: PMNode) => BlockRole | undefined)[];
   lead: ((node: PMNode) => number)[];
   footRoom: (() => ReadonlyMap<number, number>)[];
