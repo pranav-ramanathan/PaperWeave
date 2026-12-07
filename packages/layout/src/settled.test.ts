@@ -495,6 +495,76 @@ describe('settled pages break where the build’s do (G1-F22)', () => {
     ]);
   });
 
+  test('a float the build set at the head of the first page, above a heading written before it (INV-1)', () => {
+    // The invariant suite's `top` paper: "1 Introduction", three paragraphs, then a `[t]` table,
+    // which TeX set at the top of page 1, above the heading. No slice was opened below it (the
+    // walk starts on page 1), so the heading, which waits for its paragraph, was set at the
+    // page's head: under the table's picture.
+    const table: Block = { id: 'table', kind: 'box', height: 25, at: [{ slice: 0, top: 0 }] };
+    const blocks = [
+      heading('intro'),
+      label('l'),
+      text('a', 2, { space: 4, at: rows(0, 54, 2) }),
+      text('b', 1, { at: rows(0, 74, 1) }),
+      table,
+      text('c', 1, { at: rows(0, 84, 1) }),
+    ];
+    expect(floatsOf(blocks)).toEqual(blocks.map((b) => b.id === 'table'));
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(pag.places[4]).toEqual({ slice: 0, splits: [], fixed: 0, apart: true });
+    // The heading is below the float and down to its paragraph, as at the head of a later page.
+    expect(where(pag, blocks)).toEqual([
+      'intro@0/40',
+      'l@0/50',
+      'a@0/54',
+      'b@0/74',
+      'table@0/0',
+      'c@0/84',
+    ]);
+    for (const b of [2, 3, 5]) expect(pag.places[b].fixed, blocks[b].id).toBe(0);
+    // And with the paragraph changed (typed in), the page builder's column: the table where it
+    // is written, the heading at the head of the page.
+    const typed = blocks.map((b) => (b.id === 'a' ? { ...b, changed: true } : b));
+    expect(where(paginateSettled(typed, RULES, SHAPE), typed).slice(0, 5)).toEqual([
+      'intro@0/0',
+      'l@0/10',
+      'a@0/14',
+      'b@0/34',
+      'table@0/44',
+    ]);
+  });
+
+  test('blocks waiting under a float at the head of the first page take the room the build left, or flow', () => {
+    const table: Block = { id: 'table', kind: 'box', height: 25, at: [{ slice: 0, top: 0 }] };
+    const paper = (top: number, box: number): Block[] => [
+      heading('intro'),
+      { id: 'x', kind: 'box', height: box, space: 4 },
+      text('a', 2, { space: 4, at: rows(0, top, 2) }),
+      table,
+    ];
+    // Room for all of it between the float and the paragraph: set down to the paragraph.
+    let blocks = paper(70, 20);
+    expect(where(paginateSettled(blocks, RULES, SHAPE), blocks)).toEqual([
+      'intro@0/32',
+      'x@0/46',
+      'a@0/70',
+      'table@0/0',
+    ]);
+    // Less room than they take: the glue gives, and the box by less than a line, from the
+    // float's foot (never above it).
+    blocks = paper(58, 24);
+    let pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(pag, blocks)).toEqual(['intro@0/25', 'x@0/35', 'a@0/58', 'table@0/0']);
+    expect(pag.places[1].room).toBeLessThan(24);
+    expect(pag.places[2].fixed).toBe(0);
+    // No room for their lines of text: the page builder lays the paper out, the table where it
+    // is written.
+    blocks = paper(30, 0);
+    pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(pag, blocks)).toEqual(['intro@0/0', 'x@0/14', 'a@0/18', 'table@0/38']);
+    expect(pag.places[3].apart).toBeUndefined();
+  });
+
   test('a float the build moved to a later page is there, and the text after it stays on its page', () => {
     // A figure written on page 1 that TeX set at the top of page 2 (`[t]`), and one on a page of
     // floats after the last of the text.
