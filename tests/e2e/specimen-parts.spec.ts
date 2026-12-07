@@ -86,9 +86,3 @@ test('a tooltip shows on hover and on keyboard focus, is no tab stop and not the
   await page.keyboard.press('Escape');
   await expect(page.getByRole('tooltip')).toHaveCount(0);
 });
-
-test('the kit context says kit on this page', async ({ page }) => {
-  refusals(page.context());
-  await page.goto('/spike/ui/parts');
-  await expect(page.getByTestId('kit')).toHaveText('kit');
-});

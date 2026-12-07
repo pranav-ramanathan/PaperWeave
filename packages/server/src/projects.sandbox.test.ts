@@ -178,6 +178,38 @@ test('one project is invisible from another', async () => {
   expect(await code(listMembers(t.pool, users.owner.id, "' or 1=1 --"))).toBe('not_found');
 });
 
+test('the papers list puts recent activity first and opens a paper on its TeX file', async () => {
+  const reader = await t.signIn('paper-list@example.org');
+  const shared = await createProject(t.pool, users.owner.id, 'Shared paper');
+  const empty = await createProject(t.pool, reader.id, 'Empty paper');
+  const invitation = await invite(t.pool, users.owner.id, shared.id, reader.email, 'viewer');
+  await acceptInvitation(t.pool, reader.id, invitation.token);
+  const store = blobStore(TEST_ENV);
+  await createFile(t.pool, store, users.owner.id, shared.id, 'a.txt');
+  const root = await createFile(t.pool, store, users.owner.id, shared.id, 'paper.tex');
+  // A legacy paper with no explicit root. Its file activity is newer than either paper.
+  await t.pool.query("update projects set created_at = '2000-01-01' where id = $1", [shared.id]);
+  await t.pool.query("update projects set created_at = '2001-01-01' where id = $1", [empty.id]);
+  await t.pool.query('update projects set root_file_id = null where id = $1', [shared.id]);
+  expect(await listProjects(t.pool, reader.id)).toMatchObject([
+    {
+      id: shared.id,
+      ownerEmail: users.owner.email,
+      role: 'viewer',
+      rootFileId: root,
+      fileCount: 2,
+    },
+    {
+      id: empty.id,
+      ownerEmail: reader.email,
+      role: 'owner',
+      rootFileId: null,
+      fileCount: 0,
+      updatedAt: '2001-01-01T00:00:00.000Z',
+    },
+  ]);
+});
+
 test('an invitation works once, only for its address, and only until it expires', async () => {
   const fresh = await t.signIn('late@example.org');
   const { token } = await invite(t.pool, users.owner.id, project, 'Late@Example.org', 'viewer');

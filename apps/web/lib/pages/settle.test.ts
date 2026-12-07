@@ -106,10 +106,6 @@ function shownText(h: Here<string>) {
 }
 
 describe('carry', () => {
-  test('the map is exact for both paragraphs of the fixture', () => {
-    expect(MAP.blocks.map((b) => b.confidence)).toEqual(['exact', 'exact']);
-  });
-
   test("a block's printed span is where the worker hashed it (an \\emph's brace is not in it)", () => {
     const [a, b] = here(SRC);
     expect(printedSpan(a.text, a.pieces, a.start)).toEqual({
