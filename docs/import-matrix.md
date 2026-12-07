@@ -9,7 +9,7 @@ fails when it no longer matches them.
 | Fixture `fixtures/article-basic` | `article` | 1 | pdflatex | BibTeX | 74% | none |
 | Fixture `fixtures/ieee-multifile` | `IEEEtran` | 6 | pdflatex | BibTeX | 66% | `macros.tex` |
 | Fixture `fixtures/ams-multifile` | `amsart` | 3 | pdflatex | Biber | 82% | none |
-| Fixture `fixtures/real-natbib` | `article` | 2 | pdflatex | BibTeX | 38% | none |
+| Fixture `fixtures/real-natbib` | `article` | 2 | pdflatex | BibTeX | 56% | none |
 | Fixture `fixtures/real-biblatex-subfiles` | `article` | 5 | pdflatex | Biber | 81% | none |
 | Fixture `fixtures/real-tikz` | `article` | 2 | pdflatex | BibTeX | 24% | none |
 | Fixture `fixtures/real-acm` | `acmart` | 1 | pdflatex | BibTeX | 38% | none |

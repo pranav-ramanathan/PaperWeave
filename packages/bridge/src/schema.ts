@@ -45,7 +45,26 @@ export const extensions = [
     addAttributes: () => ({ ordered: { default: false } }),
     renderHTML: ({ node }) => [node.attrs.ordered ? 'ol' : 'ul', 0],
   }),
-  Node.create({ name: 'list_item', content: 'inline*', renderHTML: () => ['li', 0] }),
+  Node.create({
+    name: 'list_item',
+    content: 'inline*',
+    // Flat, as the parser reads a list (`Item`): a nested list's items are the next items, deeper.
+    // `env` is the environment the item is in; `label` what `\item[...]` has in its brackets.
+    addAttributes: () => ({
+      depth: { default: 0 },
+      env: { default: '' },
+      label: { default: null },
+    }),
+    renderHTML: ({ node }) => [
+      'li',
+      {
+        'data-depth': node.attrs.depth || null,
+        'data-env': node.attrs.env || null,
+        'data-label': node.attrs.label,
+      },
+      0,
+    ],
+  }),
   atom('math_block', false),
   atom('raw_block', false, { label: { default: '' } }),
   atom('frozen', false, { message: { default: '' } }),

@@ -205,9 +205,13 @@ export function prose(
                       noun())
                     : noun(),
             );
-          // The command that opens a list item reads as the bullet it prints. Any other command
-          // that opens a heading or a style, and the brace that closes it, reads as nothing.
-          else add(from, to, 'hard', body.kind === 'list' && p.k === 'pre' ? '• ' : '');
+          // The command that opens a list item reads as the bullet it prints, and a plain term
+          // (`\item[Term]`) as the label it prints. Any other command that opens a heading or a
+          // style, and the brace that closes it, reads as nothing.
+          else if (body.kind === 'list' && p.k === 'pre') {
+            const term = /\\item\s*(\[[^\]]*\])\s*$/.exec(src.slice(from, to));
+            add(from, to, 'hard', term ? `${bullet(`\\item${term[1]}`).trimStart()} ` : '• ');
+          } else add(from, to, 'hard', '');
         }
         // Between the items of a list, and after a heading. Each item is a line of its own, opened
         // by a bullet, so that it may start in lower case.
