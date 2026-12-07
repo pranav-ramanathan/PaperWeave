@@ -302,11 +302,13 @@ export function paginateSettled(
     });
     return h;
   };
+  const canShrink = (block: Block) => isBox(block) && !block.preserveHeight;
   /**
    * Whether `rows` can be fitted into `room` (`fit`). Their lines of text cannot give. A box gives
    * a line at most, and a third of its height at most: a display is drawn in whole lines, so it
    * has up to a line of room that is not ink, but a box given less than that would lose some of
-   * what it draws (a place-holder's last rows, a picture's foot, a one-line box's only line).
+   * what it draws (a place-holder's last rows or a one-line box's only line). A PDF crop can have
+   * ink down to its edge and needs its full height.
    */
   const fits = (rows: Rows, room: number) => {
     let lines = 0;
@@ -314,7 +316,7 @@ export function paginateSettled(
     let most = 0;
     for (const [w] of rows) {
       const h = rowHeight(blocks[w], rules);
-      if (!isBox(blocks[w])) lines += h;
+      if (!canShrink(blocks[w])) lines += h;
       else [boxes, most] = [boxes + h, Math.max(most, h)];
     }
     if (!rows.length || lines > room + FIT) return false;
@@ -338,7 +340,7 @@ export function paginateSettled(
     let lines = 0;
     rows.forEach(([w, r], i) => {
       if (r === 0 && !(head && i === 0)) glue += blocks[w].space ?? 0;
-      if (isBox(blocks[w])) boxes += blocks[w].height!;
+      if (canShrink(blocks[w])) boxes += blocks[w].height!;
       else lines += rowHeight(blocks[w], rules);
     });
     const spare = room - lines - boxes;
@@ -348,7 +350,7 @@ export function paginateSettled(
     rows.forEach(([w, r], i) => {
       if (r === 0 && !(head && i === 0)) top += g * (blocks[w].space ?? 0);
       const h = rowHeight(blocks[w], rules);
-      const less = isBox(blocks[w]) && s < 1 && h > 0 ? unit(h * s) : undefined;
+      const less = canShrink(blocks[w]) && s < 1 && h > 0 ? unit(h * s) : undefined;
       stack(w, r, r === 0 ? unit(top) : undefined, less);
       top += less ?? h;
     });

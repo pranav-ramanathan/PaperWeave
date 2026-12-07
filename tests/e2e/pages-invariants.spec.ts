@@ -16,7 +16,6 @@
 import { expect, test } from '@playwright/test';
 import { type ChildProcess, spawn } from 'node:child_process';
 import {
-  GALLEY,
   generate,
   type Invariant,
   type Paper,
@@ -29,6 +28,7 @@ import {
   TABLE,
   VIEW,
 } from './pages-invariants';
+import { GALLEY } from './pages-drawn';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
@@ -393,6 +393,28 @@ else {
     }
   });
 
+  test('fixed: Escape from a figure leaves a writable caret before damaged LaTeX', async ({
+    browser,
+  }) => {
+    test.setTimeout(10 * 60_000);
+    const s = await Session.open(browser, 'pages-inv-frozen-figure', 'inline');
+    try {
+      await s.step({ k: 'breakBuild', anchor: 'Gannet' });
+      const before = s.model;
+      const end = before.indexOf('\\end{figure}') + '\\end{figure}'.length;
+      expect(before.slice(end)).toMatch(/^\n\nDistance, not distrust[\s\S]*Gannet}/);
+
+      await s.step({ k: 'picture', env: 'figure', then: 'Enter-Escape' });
+      await s.page.keyboard.type('Fresh prose.', { delay: 50 });
+      await s.saved(
+        { exact: [`${before.slice(0, end)}\n\nFresh prose.${before.slice(end)}`] },
+        'the keys are saved between the figure and the damaged paragraph',
+      );
+    } finally {
+      await s.close();
+    }
+  });
+
   test('fixed: choosing the selected citation again preserves the saved file', async ({
     browser,
   }) => {
@@ -531,6 +553,28 @@ else {
       await expect(status).toHaveText('Matches the PDF');
       expect(await s.honest('the formula box is left'), 'the measure agrees').toBe(
         'Matches the PDF',
+      );
+    } finally {
+      await s.close();
+    }
+  });
+
+  test('a click after Heron takes the arrow keys from a selected picture', async ({ browser }) => {
+    const s = await Session.open(browser, 'pages-inv-picture-to-formula', 'inline');
+    try {
+      const { page, model } = s;
+      expect(await s.picture('figure', 'none')).toBeUndefined();
+      expect(await s.openFormula('Heron')).toBeUndefined();
+      const field = page.getByRole('textbox', { name: 'LaTeX of formula' });
+      await expect(field).toHaveValue('\\bar{x} = 0.7');
+      await s.saved({ exact: [model] }, 'moving from the picture into the formula saves no edits');
+      await field.fill('\\bar{x} = 0.8');
+      await field.press('Escape');
+      await expect(field).toBeHidden();
+      await expect(page.locator(GALLEY)).toBeFocused();
+      await s.saved(
+        { exact: [model.replace('$\\bar{x} = 0.7$ Heron', '$\\bar{x} = 0.8$ Heron')] },
+        'only the formula beside Heron changes',
       );
     } finally {
       await s.close();
