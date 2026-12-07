@@ -957,8 +957,8 @@ describe('TeX ligatures in plain text, where asked for (Pages)', () => {
     expect(shown('pages 3--4, a well-known result\n')).toBe('pages 3\u20134, a well-known result');
     expect(shown('a----b\n')).toBe('a\u2014-b');
   });
-  test("`` and '' are curly double quotes; a single quote stays as typed", () => {
-    expect(shown("the ``slow path'' it's\n")).toBe("the \u201cslow path\u201d it's");
+  test("`` and '' are curly double quotes; a single quote is curly too (QUOTES)", () => {
+    expect(shown("the ``slow path'' it's\n")).toBe('the \u201cslow path\u201d it\u2019s');
   });
   test('a straight " prints as the right double quote, or stays straight in T1', () => {
     expect(shown('say "yes"\n')).toBe('say \u201dyes\u201d');

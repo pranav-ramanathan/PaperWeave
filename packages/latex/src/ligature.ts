@@ -1,10 +1,11 @@
 // TeX's ligatures in plain text: what the main loop makes of `--`, `---`, ``` `` ```, `''` and a
-// straight `"` before a font's glyphs are chosen. The PDF prints the one character; the parser
+// straight `"` before a font's glyphs are chosen, and the curly quotes the text fonts have at
+// `` ` `` and `'`. The PDF prints the one character; the parser
 // shows that one character too (an `esc` piece, like `\%`), so the page, the caret, the screen
 // reader and the breaker's widths all see what the PDF has, while the source keeps what was typed.
 
 /** The ligatures of the Computer Modern text fonts, longest first. */
-const LIGATURE = /---|--|``|''|"/g;
+const LIGATURE = /---|--|``|''|"|`|'/g;
 
 const SHOWN: Record<string, string> = {
   '---': '—',
@@ -13,6 +14,9 @@ const SHOWN: Record<string, string> = {
   "''": '”',
   // OT1 puts a right double quote at code 34, which is what `"` is in it.
   '"': '”',
+  // Not ligatures: the text fonts (OT1 and T1 alike) have curly quotes at these two codes.
+  '`': '‘',
+  "'": '’',
 };
 
 /**
