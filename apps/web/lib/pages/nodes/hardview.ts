@@ -367,6 +367,7 @@ export function createHard(env: HardEnv): Hards {
   };
 
   // ---- sizes ---------------------------------------------------------------------------------
+  const shownHeights = new WeakMap<PMNode, number>();
   /**
    * The picture's height as the PDF has it. One that did not compile is no taller (G1-F26): its
    * line ("This did not compile") is drawn over the foot of the old picture, in its box. With a
@@ -377,7 +378,13 @@ export function createHard(env: HardEnv): Hards {
   const pictureH = (node: PMNode) => {
     const pieces = piecesOf(node);
     if (stateOf(node) === 'source' || !pieces) return 0;
-    return q(pieces.reduce((sum, r) => sum + r.h * PX, 0));
+    // A taller canvas stays visible until the shorter replacement is ready to swap in.
+    return q(
+      Math.max(
+        pieces.reduce((sum, r) => sum + r.h * PX, 0),
+        shownHeights.get(node) ?? 0,
+      ),
+    );
   };
   /** The rows the open field takes: its lines, and where a long one wraps, the rows it wraps to. */
   const draftRows = (v: HardView) =>
@@ -405,6 +412,7 @@ export function createHard(env: HardEnv): Hards {
     return {
       kind: 'box',
       height: height(node),
+      preserveHeight: true,
       ...(one ? { at: { page: r.page, x: r.x, y: r.y } } : {}),
     };
   };
@@ -622,6 +630,12 @@ export function createHard(env: HardEnv): Hards {
         env: envOfNode(this.node),
         name: nameOf(this.node, theoremOf(this.node)?.text ?? src),
         text: (piece: Rect) => (b && doc ? crops.text(b.build, doc, piece) : Promise.resolve('')),
+        onHeightChange: () =>
+          queueMicrotask(() => {
+            if (this.dead) return;
+            shownHeights.set(this.node, this.drawing.height());
+            this.size();
+          }),
         // A picture sits where its rectangle sat on the page: a centred figure stays centred.
         offset: (r: Rect) =>
           Math.max(0, Math.min(env.colW - r.w * PX, Math.round(r.x * PX - env.x0))),
@@ -661,6 +675,7 @@ export function createHard(env: HardEnv): Hards {
         this.shown = k;
         this.drawing.update(props);
       }
+      shownHeights.set(this.node, this.drawing.height());
       const state = this.drawing.state();
       this.dom.dataset.state = state;
       this.dom.dataset.crop = envOfNode(this.node);

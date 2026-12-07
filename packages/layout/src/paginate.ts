@@ -37,6 +37,8 @@ export type Block = {
   lineHeight?: number;
   /** Height of a box. Required for a box; not read otherwise. */
   height?: number;
+  /** The painted box needs its full height even between rows pinned to the PDF. */
+  preserveHeight?: boolean;
   /** The glue above the block. It is in the galley, but dropped at the top of a page. */
   space?: number;
   /** How far that glue may stretch (TeX's `plus`). Only used to judge breaks. */
