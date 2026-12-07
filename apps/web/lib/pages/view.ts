@@ -90,6 +90,7 @@ import {
 import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
 import { unprintedOf } from './pageone';
 import { pressOf } from './press';
+import { readScreen } from './selection';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
@@ -1270,25 +1271,6 @@ function keepsBlocks(view: EditorView) {
     if (!view.isDestroyed) keepBlock(view);
     flush.call(this);
   };
-}
-
-/**
- * Have the editor read the screen now, as it does when the browser tells it the caret moved.
- * The browser moves the caret itself for an arrow key or a click and says so in a task of its
- * own (`selectionchange`); input comes first in Chromium, so a key pressed just after can be
- * handled before that, while the editor's selection is still the one from before the move.
- * Mod+Shift+L pressed just after ArrowLeft carried the caret from before the arrow to Source.
- *
- * This is the editor's own reading (prosemirror-view's DOM observer, which that event runs; it is
- * not in the package's types), not `catchUp`'s: it takes the screen's caret only where the browser
- * moved it, not where the screen is behind a change the editor made itself.
- */
-function readScreen(view: EditorView) {
-  const observer = (view as unknown as { domObserver: { forceFlush(): void; flush(): void } })
-    .domObserver;
-  // A reading already due (after typed text) is done now; otherwise read the caret.
-  observer.forceFlush();
-  observer.flush();
 }
 
 /** What the view gives its owner. */

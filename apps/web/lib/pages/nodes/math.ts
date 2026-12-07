@@ -55,6 +55,7 @@ import { numbers, onNumbers } from '../../numbers';
 import { renderMath } from '../../visual';
 import type { Held, HeldEdits } from '../held';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
+import { readScreen } from '../selection';
 import { NEAR_MARGIN } from './hard';
 import { countedOf } from '../counted';
 import { numberAt, type Numbered } from '../numbers';
@@ -756,7 +757,7 @@ export function createMaths(env: MathEnv): Maths {
         multiline: this.display,
         readOnly: !can,
         onInput: () => this.typed(),
-        onExit: (how, key) => {
+        onExit: (how, event) => {
           // A press on one of this formula's own buttons (Use mine, Drop mine, Fix it here) takes
           // the keyboard from the field: not a leaving. The button says what becomes of the draft.
           // Taken for one, the refusal was said again under the pointer, in more words than the note
@@ -764,7 +765,24 @@ export function createMaths(env: MathEnv): Maths {
           // lost: "Drop mine" pressed with the keyboard in the field did nothing
           // (pages-conflict.spec.ts on CI).
           if (how === 'blur' && this.open?.pressed) return this.open.mini.stay();
-          void this.leave(how, !this.display && key === 'ArrowRight');
+          if (
+            how === 'blur' &&
+            !this.display &&
+            'relatedTarget' in event &&
+            event.relatedTarget === this.view.dom
+          ) {
+            const open = this.open;
+            // Let Chromium finish placing the caret before replacing the inline field.
+            requestAnimationFrame(() => {
+              if (!open || this.open !== open || this.view.isDestroyed) return;
+              if (open.mini.dom.ownerDocument.activeElement === open.mini.dom)
+                return open.mini.stay();
+              if (this.view.hasFocus() && !this.view.composing) readScreen(this.view);
+              void this.leave(how);
+            });
+            return;
+          }
+          void this.leave(how, !this.display && 'key' in event && event.key === 'ArrowRight');
         },
       });
       const preview = document.createElement('div');

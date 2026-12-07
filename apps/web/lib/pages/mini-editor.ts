@@ -26,8 +26,8 @@ export type MiniOptions = {
    */
   arrowsLeave?: boolean;
   onInput(value: string): void;
-  /** The person left. `key` is present for a keyboard exit. */
-  onExit(how: MiniExit, key?: string): void;
+  /** The person left. The event identifies the key or the next focus target. */
+  onExit(how: MiniExit, event: KeyboardEvent | FocusEvent): void;
 };
 
 export type Mini = {
@@ -57,10 +57,10 @@ export function miniEditor(o: MiniOptions): Mini {
   dom.setAttribute('aria-label', o.label);
   dom.setAttribute('wrap', o.multiline ? 'soft' : 'off');
   let done = false;
-  const exit = (how: MiniExit, key?: string) => {
+  const exit = (how: MiniExit, event: KeyboardEvent | FocusEvent) => {
     if (done) return;
     done = true;
-    o.onExit(how, key);
+    o.onExit(how, event);
   };
 
   dom.addEventListener('input', () => o.onInput(dom.value));
@@ -72,7 +72,7 @@ export function miniEditor(o: MiniOptions): Mini {
     const keyExit = (how: MiniExit) => {
       e.preventDefault();
       e.stopPropagation();
-      exit(how, e.key);
+      exit(how, e);
     };
     if (e.key === 'Escape') return keyExit('escape');
     if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey)
@@ -86,8 +86,8 @@ export function miniEditor(o: MiniOptions): Mini {
     if (e.key === 'ArrowDown' && !value.slice(b).includes('\n')) return keyExit('after');
   });
   // A click elsewhere. Not the window losing the keyboard: the field is still the focus then.
-  dom.addEventListener('blur', () => {
-    if (dom.ownerDocument.activeElement !== dom) exit('blur');
+  dom.addEventListener('blur', (event) => {
+    if (dom.ownerDocument.activeElement !== dom) exit('blur', event);
   });
 
   return {
