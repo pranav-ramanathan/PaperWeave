@@ -415,8 +415,15 @@ jobs:
   # them skip. This job runs every Pages spec except the timing rows, with the switch on, when the
   # run tests everything or the pull request changes Pages. Two workers share the runner. The tests
   # that hold a key's time to a ceiling (@timing) run in the `timing` job below.
-  pages:
+  # Two runners, each with half the tests (Playwright's --shard): it was the last required check
+  # to end on every pull request that changed Pages, about 20 minutes against 6 for the others.
+  pages-part:
     runs-on: ubuntu-latest
+    strategy:
+      # A failure in one part does not hide the other's result.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -450,7 +457,7 @@ jobs:
         run: |
           args=()
           if [[ "$ORDINARY_PR" == true ]]; then args+=(--grep-invert=@extended); fi
-          pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts "${args[@]}"
+          pnpm e2e --project=e2e --shard=${{ matrix.shard }}/2 tests/e2e/pages- tests/e2e/pages.spec.ts "${args[@]}"
         env:
           ORDINARY_PR: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
           PAGES: 1
@@ -458,10 +465,23 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pages-results
+          name: pages-results-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The name branch protection requires for the Pages tests: it reports what both parts did (a
+  # skipped or cancelled part would otherwise leave it skipped, which counts as passing), and fails
+  # unless both succeeded.
+  pages:
+    needs: [pages-part]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "pages-part: ${{ needs.pages-part.result }}"
+          test "${{ needs.pages-part.result }}" = success
 
   # The key-to-paint rows of pages-typing.spec.ts (@timing): the `timing` project
   # in playwright.config.ts, one test at a time, alone on its runner, with the same ceilings
