@@ -23,8 +23,9 @@
 // The same with Shift, Ctrl or Alt held (delete a word, delete to the line's start): beside an
 // atom those are the editor's same keys, and nothing of a word is there to delete.
 //
-// In an empty paragraph the editor's own key stands: it removes the paragraph and selects the
-// atom, deleting nothing of it.
+// In an empty paragraph too (the one opened after a table just put in, which is not in the file
+// until something is typed in it): the editor's own key removed the paragraph and selected the
+// table, with nothing said, and the next press deleted it.
 //
 // The features say how their atoms are named (`MountedFeature.atom`); what none names is named by
 // its LaTeX.
@@ -69,8 +70,8 @@ export function namedBySource(node: PMNode): string {
 /**
  * Where the atom starts that Backspace (`back`) or Delete would take whole with the caret at
  * `at`: the atom just before (after) the caret in its line, or, from the first (last) place of a
- * text block that is not empty, the block before (after) it when that is an atom. Null where the
- * key deletes a character, joins two text blocks, or has nothing to do.
+ * text block (an empty one too), the block before (after) it when that is an atom. Null where
+ * the key deletes a character, joins two text blocks, or has nothing to do.
  */
 export function atomBeside(doc: PMNode, at: number, back: boolean): number | null {
   const $at = doc.resolve(at);
@@ -79,8 +80,7 @@ export function atomBeside(doc: PMNode, at: number, back: boolean): number | nul
     const beside = back ? $at.nodeBefore : $at.nodeAfter;
     if (beside && !beside.isText && beside.isAtom) return back ? at - beside.nodeSize : at;
   }
-  const size = $at.parent.content.size;
-  if (!size || $at.parentOffset !== (back ? 0 : size)) return null;
+  if ($at.parentOffset !== (back ? 0 : $at.parent.content.size)) return null;
   // The block before (after) the caret's, as the editor's own join finds it: up through the
   // blocks the caret's is the first (last) of.
   for (let d = $at.depth - 1; d >= 0; d--) {
