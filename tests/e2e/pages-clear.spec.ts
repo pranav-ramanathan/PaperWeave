@@ -28,18 +28,36 @@
 //   status names the row cut off, in red, until the box is the layout's again (the words and
 //   the cases are unit-tested: apps/web/lib/pages/covered.test.ts).
 //
+// And the invariant suite's first finding (INV-1, tests/e2e/pages-invariants.spec.ts): on its `top`
+// paper, "1 Introduction" and three paragraphs come before a `[t]` table, which TeX sets at the
+// top of page 1, above the heading. The page drew the heading at the head of the sheet all the
+// same, under the table's picture, on a clean load. Here, on that paper and on the same text
+// with a title and an abstract (where LaTeX keeps floats off the top of the title's page: the
+// table is at the top of page 2, the figure under it):
+//
+// - on the settled paper, with every part of every sheet brought into the window, no row of text
+//   is under a picture and everything drawn is seen; the table and the figure are where the
+//   build's rectangles have them (1.5 pt); each section heading is on the PDF's page with the
+//   PDF's baseline in its row, as a line the build proves is held; and the page's own check has
+//   found nothing hidden;
+// - the same while typing (after the table in the file, and before it), before any build of the
+//   new text, and again once the page is settled on that build.
+//
 // Waits are on what the page says it is doing (`data-settled`, `data-pending`, `data-cover`,
 // `atRest`), never on a clock. Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
 import { expect, type Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { atRest, person, showSource } from './helpers';
+import { pdfText } from '../../apps/workers/src/linemap';
+import { atRest, clickAfter, person, showSource } from './helpers';
 import {
+  type Built,
   builds,
   covered,
   drawn,
   type Drawn,
   GALLEY,
+  norm,
   overlapping,
   ROOT,
   settledOn,
@@ -366,3 +384,170 @@ test('after a failed build nothing overlaps, and everything is where it was', as
   });
   await failed('after the failed build, the page opened again');
 });
+
+// ---- INV-1: a float the build set at the top of a page, above text written before it.
+
+const INV = join(import.meta.dirname, 'fixtures', 'invariants');
+const TOP = readFileSync(join(INV, 'main.tex'), 'utf8');
+const TITLE = `\\title{Distance and the second dose}
+\\author{A. Field \\and B. Ward}
+\\date{}
+
+\\begin{document}
+
+\\maketitle
+
+\\begin{abstract}
+We asked the parents at every clinic of one district why a child did or did not come back for
+the second dose. Distance to the clinic explains most of the difference in uptake, and outreach
+days in the villages close most of the gap.
+\\end{abstract}
+`;
+const FLOATED = [
+  {
+    name: 'top',
+    what: 'above “1 Introduction” on page 1, and a [t] figure at the top of page 2',
+    text: TOP,
+    // What each page of the PDF starts with: the table's caption, and the figure's.
+    tops: [/^Table 1/, /^Figure 1/],
+    table: 1,
+  },
+  {
+    name: 'titled',
+    what: 'kept off the title’s page: at the top of page 2, the figure under it',
+    text: TOP.replace('\\begin{document}\n', TITLE),
+    tops: [/^Distance and the second dose/, /^Table 1/],
+    table: 2,
+  },
+];
+const HEADINGS = ['Introduction', 'Method', 'Results'];
+
+/** Where the PDF of a build prints each word of `words` that is a line item of its own: its page and baseline, in points. */
+async function pdfBaselines(page: Page, build: string, words: string[]) {
+  const project = /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
+  const pdf = await page.request.get(`/projects/${project}/builds/${build}/pdf`);
+  expect(pdf.status()).toBe(200);
+  const out = new Map<string, { page: number; y: number }>();
+  (await pdfText(new Uint8Array(await pdf.body()))).forEach((p, i) => {
+    for (const item of p.items) {
+      const word = words.find((w) => item.str.trim() === w);
+      if (word && !out.has(word))
+        out.set(word, { page: i + 1, y: p.view[3]! - item.transform[5]! });
+    }
+  });
+  return out;
+}
+
+/**
+ * Every part of every sheet brought into the window in turn: nothing there is under a picture,
+ * everything is seen, and the page's own check agrees. Returns what is drawn (all of it).
+ */
+async function everySheetClear(page: Page, when: string): Promise<Drawn[]> {
+  const sheets = page.locator(`${VIEW} .pg-sheet`);
+  let things: Drawn[] = [];
+  for (let i = 0; i < (await sheets.count()); i++)
+    for (const block of ['start', 'end'] as const) {
+      await sheets.nth(i).evaluate((s, block) => s.scrollIntoView({ block }), block);
+      await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+      await page.evaluate(
+        () =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(0)))),
+      );
+      const at = `${when}, page ${i + 1} (its ${block})`;
+      things = await clear(page, at);
+      await checked(page, at);
+    }
+  return things;
+}
+
+for (const paper of FLOATED)
+  test(`a [t] table the PDF floats to the top of a page covers nothing (${paper.name}: ${paper.what})`, async ({
+    browser,
+  }) => {
+    test.setTimeout(900_000);
+    const files = [
+      { path: 'main.tex', text: paper.text },
+      { path: 'refs.bib', text: readFileSync(join(INV, 'refs.bib')) },
+    ];
+    const first = await settledPaper(
+      browser,
+      { name: `clear-${paper.name}`, files },
+      `pages-clear-${paper.name}`,
+    );
+    const { page } = first;
+
+    /** The settled page against its build: nothing covered, and floats and headings as the PDF has them. */
+    const asThePdf = async (built: Built, when: string) => {
+      await atRest(page);
+      // The paper is the one meant: what each page of the PDF starts with.
+      paper.tops.forEach((top, i) =>
+        expect(built.tops[i], `page ${i + 1} of the PDF`).toMatch(top),
+      );
+      const rects = [...new Map(built.map.rects.map((r) => [r.n, r])).values()];
+      const table = rects.find((r) => r.env === 'table')!;
+      const figure = rects.find((r) => r.env === 'figure')!;
+      expect(table.page, 'the page the PDF has the table on').toBe(paper.table);
+      expect(figure.page, 'the page the PDF has the figure on').toBe(2);
+      const pdf = await pdfBaselines(page, built.build, HEADINGS);
+
+      const things = await everySheetClear(page, when);
+      const said: string[] = [];
+      for (const r of [table, figure]) {
+        const shown = things.filter((t) => t.kind === 'picture' && t.env === r.env);
+        expect(shown, `${when}: the ${r.env} is drawn once`).toHaveLength(1);
+        said.push(
+          `${r.env} p${shown[0]!.sheet} ${shown[0]!.top.toFixed(1)} (PDF p${r.page} ${r.y})`,
+        );
+        expect(shown[0]!.sheet, `${when}: the ${r.env} is on the PDF’s page`).toBe(r.page);
+        expect(
+          Math.abs(shown[0]!.top - r.y),
+          `${when}: the ${r.env} is at ${shown[0]!.top.toFixed(1)} pt, the PDF’s at ${r.y} pt`,
+        ).toBeLessThanOrEqual(1.5);
+      }
+      for (const name of HEADINGS) {
+        const there = pdf.get(name)!;
+        expect(there, `the PDF prints “${name}”`).toBeTruthy();
+        const rows = things.filter(
+          (t) => t.kind === 'row' && new RegExp(`^\\d${name.toLowerCase()}$`).test(norm(t.text)),
+        );
+        expect(rows, `${when}: the heading “${name}” is one row`).toHaveLength(1);
+        const row = rows[0]!;
+        said.push(
+          `“${name}” p${row.sheet} ${row.top.toFixed(1)}–${row.bottom.toFixed(1)} (PDF p${there.page} baseline ${there.y.toFixed(1)})`,
+        );
+        expect(row.sheet, `${when}: “${name}” is on the PDF’s page`).toBe(there.page);
+        expect(
+          there.y > row.top - 1 && there.y < row.bottom + 1,
+          `${when}: the PDF’s baseline of “${name}” at ${there.y.toFixed(1)} pt is in its row at ${row.top.toFixed(1)}–${row.bottom.toFixed(1)} pt`,
+        ).toBe(true);
+        // And below every picture the PDF has above it on that page (by more than its ink).
+        for (const r of [table, figure])
+          if (r.page === there.page && r.y < there.y)
+            expect(
+              row.top,
+              `${when}: “${name}” is below the ${r.env} (the PDF’s ends at ${(r.y + r.h).toFixed(1)} pt)`,
+            ).toBeGreaterThan(r.y + r.h - 4);
+      }
+      // (Said, so that a run's log shows the numbers.)
+      console.log(`pages-clear ${paper.name}, ${when}: ${said.join('; ')}`);
+    };
+    await asThePdf(first, 'on a clean load');
+
+    // While typing, before any build of the new text: after the table in the file (the blocks
+    // before it stay where the build set them), then before it (they are laid out afresh).
+    for (const word of ['Wren', 'Kestrel']) {
+      await page
+        .locator(`${GALLEY} > p`)
+        .filter({ hasText: word })
+        .evaluate((p) => p.scrollIntoView({ block: 'center' }));
+      await clickAfter(page, GALLEY, word);
+      await page.keyboard.type(' again', { delay: 40 });
+      await expect(page.locator(GALLEY)).toContainText(`${word} again`);
+      await everySheetClear(page, `typed after “${word}”`);
+    }
+
+    // And settled on the build of what was typed.
+    const next = await settledOn(page, first.build);
+    expect(next.build).not.toBe(first.build);
+    await asThePdf(next, 'on the build of what was typed');
+  });
