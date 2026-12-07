@@ -707,7 +707,12 @@ test('Page Down and Page Up move one screen and say the page when it changes', a
   test.setTimeout(300_000);
   const page = await open(browser, 'pages-onscreen-pagedown');
   page.on('console', (m) => m.text().startsWith('ZZ') && console.log(m.text()));
-  console.log('ZZSTATUS', await page.locator(`${VIEW} .pg-status`).innerText());
+  console.log('ZZSHEETS', await page.locator(VIEW).evaluate((v) =>
+    [...v.querySelectorAll('.pg-sheet')].map((sh) => {
+      const r = sh.getBoundingClientRect();
+      const lines = [...v.querySelectorAll<HTMLElement>('.pg-galley [data-line]')].filter((l) => { const b = l.getBoundingClientRect(); return b.height > 0 && b.top >= r.top && b.bottom <= r.bottom; });
+      return `${lines.length} lines, first "${lines[0]?.innerText.slice(0, 20)}", last "${lines.at(-1)?.innerText.slice(0, 20)}"`;
+    }).join(' || ')));
   const which = page.getByRole('button', { name: 'Show which' });
   if (await which.count()) {
     await which.first().click();
