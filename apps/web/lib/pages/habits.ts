@@ -194,10 +194,11 @@ const TOOLS: Record<string, PagesTool> = {
 
 /**
  * Words that mark a macro's body as maths: it is set in a formula, not in running text. The rest
- * (a body of words, or one of a command's arguments set in text) is a command in the text.
+ * (a body of words, or one of a command's arguments set in text) is a command in the text. The
+ * paired delimiters (`\lVert`, `\langle`, …) are maths only, so `\norm{x}` is a formula (F24-NORM).
  */
 const MATHY =
-  /\\(?:math|frac|sqrt|sum|prod|int|lim|operatorname|left|right|partial|nabla|infty)|[\^_]/;
+  /\\(?:math|frac|sqrt|sum|prod|int|lim|operatorname|left|right|partial|nabla|infty|(?:[lr]?[Vv]ert|[lr]angle|[lr]floor|[lr]ceil)(?![a-zA-Z@]))|[\^_]/;
 
 /** The commands of the Source editor's list that the page can make a node of, and their choices. */
 const OWN_LIST: readonly Command[] = (() => {

@@ -156,6 +156,29 @@ describe('LaTeX being typed', () => {
     expect(argsOf(knownCommand('cite', paper)!)).toBe(1);
   });
 
+  // F24-NORM: `\norm{x}` typed in prose was kept as a command in the text and saved raw, outside
+  // `$`, because a body of paired delimiters did not read as maths.
+  test('a macro whose body is maths delimiters opens a formula, typed in prose', () => {
+    const paper = paperCommands(
+      [
+        '\\newcommand{\\norm}[1]{\\lVert #1\\rVert}',
+        '\\newcommand{\\abs}[1]{\\lvert #1 \\rvert}',
+        '\\newcommand{\\ip}[2]{\\langle #1, #2\\rangle}',
+        '\\newcommand{\\Norm}[1]{\\Vert #1\\Vert}',
+        '\\newcommand{\\ceil}[1]{\\lceil #1\\rceil}',
+        '\\newcommand{\\code}[1]{\\texttt{#1}}',
+      ].join('\n'),
+    );
+    const known = (n: string) => knownCommand(n, paper)?.choice;
+    expect(known('norm')).toEqual({ kind: 'formula', tex: '\\norm{}', open: true });
+    expect(known('abs')).toEqual({ kind: 'formula', tex: '\\abs{}', open: true });
+    expect(known('ip')).toEqual({ kind: 'formula', tex: '\\ip{}{}', open: true });
+    expect(known('Norm')).toEqual({ kind: 'formula', tex: '\\Norm{}', open: true });
+    expect(known('ceil')).toEqual({ kind: 'formula', tex: '\\ceil{}', open: true });
+    // A command's argument set in text stays a command in the text.
+    expect(known('code')).toEqual({ kind: 'command', tex: '\\code{}', open: true });
+  });
+
   test('typed words are the LaTeX they are: a tie is written ~', () => {
     expect(asTyped('a b \\le c')).toBe('a~b \\le c');
   });

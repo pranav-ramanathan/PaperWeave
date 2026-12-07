@@ -227,6 +227,22 @@ test('INV-FIX-D: math typed inside emphasis after undo saves as a formula', asyn
   await expect(page.locator(`${GALLEY} em .pw-m-i`)).toHaveCount(1);
 });
 
+// F24-NORM: the paper's `\norm` (a body of `\lVert … \rVert`) typed in prose was kept as a command
+// in the text, and `\norm{x}` was saved raw, outside `$`, which TeX refuses.
+test('F24-NORM: a maths macro of the paper typed in prose saves as a formula', async ({
+  browser,
+}) => {
+  const { page, email } = await person(browser, 'pages-typed-latex-norm');
+  await open(page, email, 'Pages norm typed in prose');
+  const atSkua = (text: string) => change(MAIN, about('Skua'), after('Skua', text));
+  await clickAfterWord(page, 'Skua');
+  const before = await page.locator(FORMULAS).count();
+  const typed = ' of \\norm{x} done';
+  await keysArrive(page, typed.length, () => page.keyboard.type(typed, { delay: 50 }));
+  await savedAs(page, atSkua(' of $\\norm{x}$ done'));
+  await expect(page.locator(FORMULAS)).toHaveCount(before + 1);
+});
+
 test('INV-FIX-D: keyboard undo keeps an unknown command literal and buildable', async ({
   browser,
 }) => {
