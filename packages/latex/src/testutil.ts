@@ -1,7 +1,7 @@
 // Seeded randomness for tests: a failure prints its seed and replays exactly.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { type Parsed, type Piece, textblocks } from './parse.ts';
+import { type Body, type Parsed, type Piece, textblocks } from './parse.ts';
 
 export const FIXTURES = join(import.meta.dirname, '../../../fixtures');
 
@@ -81,13 +81,40 @@ export function assertNoSplitPair(p: Parsed) {
   };
   for (const b of p.blocks) {
     if (split(b.start)) throw new Error(`block starts inside a surrogate pair at ${b.start}`);
-    for (const piece of textblocks(b.body).flat())
+    for (const piece of [...textblocks(b.body), ...floatParts(b.body)].flat())
       for (const at of [piece.s, piece.e])
         if (split(b.start + at)) throw new Error(`piece boundary inside a pair at ${b.start + at}`);
   }
 }
 
-/** Throws unless every source character belongs to exactly one piece of exactly one block. */
+/** A float's caption and cells (P29a), in the order they are in its text. */
+const floatParts = (body: Body): Piece[][] =>
+  body.kind === 'raw'
+    ? [...(body.caption ? [body.caption] : []), ...(body.cells?.flat() ?? [])].sort(
+        (a, b) => a[0].s - b[0].s,
+      )
+    : [];
+
+/**
+ * Throws unless each part of a float (P29a) tiles its own stretch of the block's text, a `pre`,
+ * its words, a `post`, and the parts are in the block, one after another, never overlapping.
+ */
+function assertPartsTile(body: Body, at: number) {
+  let q = 0;
+  for (const part of floatParts(body)) {
+    if (part[0]?.k !== 'pre' || part[part.length - 1].k !== 'post')
+      throw new Error(`float part at ${at}+${part[0]?.s} is not pre, words, post`);
+    if (part[0].s < q) throw new Error(`float parts overlap at ${at}+${part[0].s}`);
+    q = part[0].s;
+    for (const n of part) {
+      if (n.s !== q || n.e < n.s) throw new Error(`float part piece gap at ${at}+${q}`);
+      q = n.e;
+      assertNoteTiles(n, at);
+    }
+  }
+  if (q > body.text.length) throw new Error(`float parts end at ${at}+${q}, past the block`);
+}
+
 /** Throws unless a footnote's note (P27) tiles its atom: a `pre`, its words, a `post`. */
 function assertNoteTiles(piece: Piece, at: number) {
   const note = piece.note;
@@ -103,6 +130,7 @@ function assertNoteTiles(piece: Piece, at: number) {
   if (q !== piece.e) throw new Error(`note ends at ${at}+${q}, its atom at ${at}+${piece.e}`);
 }
 
+/** Throws unless every source character belongs to exactly one piece of exactly one block. */
 export function assertLossless(p: Parsed) {
   assertNoSplitPair(p);
   let at = 0;
@@ -120,6 +148,7 @@ export function assertLossless(p: Parsed) {
       }
       if (q !== b.body.text.length) throw new Error(`pieces end at ${at}+${q}`);
     }
+    assertPartsTile(b.body, at);
     at += b.body.text.length;
   }
   if (at !== p.src.length) throw new Error(`blocks end at ${at} of ${p.src.length}`);

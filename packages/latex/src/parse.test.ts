@@ -7,12 +7,14 @@ import {
   decodeFile,
   encodeFile,
   findRoot,
+  floatParts,
   CITES,
   citeIndex,
   includeGraph,
   labelIndex,
   type Body,
   parse,
+  type Piece,
   REFS,
   reparse,
   textblocks,
@@ -1133,6 +1135,226 @@ describe('footnotes as editable content (P27)', () => {
     }
     // Most of the footnotes the edits start from were read as notes, not left raw.
     expect(notes).toBeGreaterThan(N / 20);
+  });
+});
+
+describe('floats: the caption and the cells of a simple table as pieces (P29a)', () => {
+  /** The float block of `src`, checked lossless, with each part as `k:"text"` strings. */
+  const float = (src: string) => {
+    const parsed = parse(src);
+    assertLossless(parsed);
+    const block = parsed.blocks.find(
+      (b) => b.body.kind === 'raw' && /^(figure|table)/.test(b.body.label),
+    );
+    if (!block || block.body.kind !== 'raw') throw new Error('no float');
+    const body = block.body;
+    const show = (part: Piece[]) =>
+      part.map((q) => `${q.k}:${JSON.stringify(body.text.slice(q.s, q.e))}`);
+    return {
+      body,
+      caption: body.caption && show(body.caption),
+      cells: body.cells?.map((row) => row.map((c) => body.text.slice(c[0].e, c[c.length - 1].s))),
+      show,
+    };
+  };
+
+  test('a caption is its words inside its braces: `{` pre, `}` post; the float stays raw', () => {
+    const src =
+      '\\begin{figure}[t]\n  \\centering\n  \\includegraphics[width=\\linewidth]{a.png}\n' +
+      '  \\caption[Short]{A \\emph{cat}, see $x$.\\label{f}}\n\\end{figure}\n';
+    const f = float(src);
+    expect(f.body.label).toBe('figure');
+    expect(f.body.text).toBe(src.slice(0, -1));
+    expect(f.caption).toEqual([
+      'pre:"{"',
+      'text:"A"',
+      'text:" "',
+      'open:"\\\\emph{"',
+      'text:"cat"',
+      'close:"}"',
+      'text:","',
+      'text:" "',
+      'text:"see"',
+      'text:" "',
+      'atom:"$x$"',
+      'text:"."',
+      'atom:"\\\\label{f}"',
+      'post:"}"',
+    ]);
+    expect(f.cells).toBeUndefined();
+    // figure*, table and table* the same; an empty caption is its two braces.
+    expect(float('\\begin{figure*}\\caption{Wide.}\\end{figure*}').caption).toEqual([
+      'pre:"{"',
+      'text:"Wide."',
+      'post:"}"',
+    ]);
+    expect(float('\\begin{table*}\n\\caption{}\n\\end{table*}').caption).toEqual([
+      'pre:"{"',
+      'post:"}"',
+    ]);
+    // A footnote in a caption keeps its note.
+    const note = float('\\begin{table}\\caption{a\\footnote{b}}\\end{table}').body.caption!;
+    expect(note.find((p) => p.k === 'atom')!.note).toHaveLength(3);
+  });
+
+  test('a caption that is not running text, or no caption, leaves the float as it was', () => {
+    for (const src of [
+      '\\begin{figure}\\includegraphics{a}\\end{figure}',
+      '\\begin{figure}\n% \\caption{commented out}\n\\end{figure}',
+      '\\begin{figure}\\caption{one\n\ntwo}\\end{figure}',
+      '\\begin{figure}\\caption{see \\[x\\]}\\end{figure}',
+      '\\begin{figure}\\caption{see $$x$$}\\end{figure}',
+      '\\begin{figure}\\caption{a \\begin{itemize}\\item b\\end{itemize}}\\end{figure}',
+      '\\begin{figure}\\caption{cost $5} and $x$.\\end{figure}',
+      '\\begin{figure}\\caption{a \\section{b}}\\end{figure}',
+    ]) {
+      const f = float(src);
+      expect(f.body.caption, src).toBeUndefined();
+      expect(Object.keys(f.body).sort(), src).toEqual(['kind', 'label', 'text']);
+    }
+  });
+
+  test('a simple table is cells of words; its `&`, `\\\\` and rules are in no cell', () => {
+    const src =
+      '\\begin{table}[h]\n\\centering\n\\caption{Results.}\n\\begin{tabular}{@{}lr@{}}\n\\toprule\n' +
+      'Name & \\textbf{Value} \\\\\n\\midrule\nalpha &  \\\\\n$x$ & 1\\,000 \\\\*\n' +
+      '\\emph{b} c&d\\\\ \\hline\n\\bottomrule\n\\end{tabular}\n\\end{table}';
+    const f = float(src);
+    expect(f.caption).toEqual(['pre:"{"', 'text:"Results."', 'post:"}"']);
+    expect(f.cells).toEqual([
+      ['Name', '\\textbf{Value}'],
+      ['alpha', ''],
+      ['$x$', '1\\,000'],
+      ['\\emph{b} c', 'd'],
+    ]);
+    // Each cell's pre and post take no characters: they are where its words start and end.
+    const cells = f.body.cells!.flat();
+    for (const c of cells) {
+      expect(c[0].s).toBe(c[0].e);
+      expect(c[c.length - 1].s).toBe(c[c.length - 1].e);
+    }
+    // An empty cell sits between the spaces around it, so text typed in it stays off the `&`.
+    const empty = f.body.cells![1][1];
+    expect(f.body.text.slice(empty[0].s - 1, empty[0].s + 1)).toBe('  ');
+    expect(f.show(f.body.cells![3][0])).toEqual([
+      'pre:""',
+      'open:"\\\\emph{"',
+      'text:"b"',
+      'close:"}"',
+      'text:" "',
+      'text:"c"',
+      'post:""',
+    ]);
+    // tabular* and tabularx take a width first; a figure with a tabular has cells too.
+    expect(
+      float('\\begin{table}\\begin{tabularx}{\\linewidth}{lX}a & b\\\\\\end{tabularx}\\end{table}')
+        .cells,
+    ).toEqual([['a', 'b']]);
+    expect(float('\\begin{figure}\\begin{tabular}{c}x\\end{tabular}\\end{figure}').cells).toEqual([
+      ['x'],
+    ]);
+  });
+
+  test('a table that is not a plain grid has no cells, and keeps its caption', () => {
+    const table = (body: string) =>
+      `\\begin{table}\n\\caption{T.}\n\\begin{tabular}{ll}\n${body}\n\\end{tabular}\n\\end{table}`;
+    for (const body of [
+      '\\multicolumn{2}{c}{a} \\\\\nb & c \\\\',
+      '\\multirow{2}{*}{a} & b \\\\\n & c \\\\',
+      'a & \\begin{tabular}{l}x\\end{tabular} \\\\',
+      'a & b \\\\[2pt]\nc & d \\\\',
+      'a & b \\\\ [2pt]\nc & d \\\\',
+      'a & b \\tabularnewline\nc & d \\\\',
+      'a & \\verb|&| \\\\',
+      // A formula or a group across a cell's `&`.
+      '$a & b$ \\\\',
+      '\\textbf{a & b} & c \\\\',
+      // A comment in a cell, rows of different lengths, a cell right after a `\\\\`.
+      'a % note\n & b \\\\',
+      'a & b \\\\\nc \\\\',
+      'a & b \\\\c & d \\\\',
+      // A brace that closes in the table and not in a cell, a blank line in a cell.
+      'a } & b \\\\',
+      'a & b\n\nc \\\\',
+    ]) {
+      const f = float(table(body));
+      expect(f.cells, body).toBeUndefined();
+      expect(f.caption, body).toEqual(['pre:"{"', 'text:"T."', 'post:"}"']);
+    }
+    // A tabular outside a float is not read for cells (only floats are, P29a).
+    const bare = parse('\\begin{tabular}{l}a\\end{tabular}\n');
+    expect(bare.blocks[0].body).toEqual({
+      kind: 'raw',
+      label: 'tabular',
+      text: '\\begin{tabular}{l}a\\end{tabular}',
+    });
+  });
+
+  test('a float takes the same source as before: only its caption and cells are new', () => {
+    let captions = 0;
+    let tables = 0;
+    for (const text of Object.values(texts)) {
+      const parsed = parse(text);
+      for (const b of parsed.blocks) {
+        const body = b.body;
+        if (body.kind !== 'raw' || !/^(figure|table)\*?$/.test(body.label)) continue;
+        // The block is the one a float always was: from its \begin to its \end.
+        expect(body.text.startsWith(`\\begin{${body.label}}`)).toBe(true);
+        expect(body.text.endsWith(`\\end{${body.label}}`)).toBe(true);
+        // Every caption of the fixtures' floats is read, at the braces floatParts finds.
+        const f = floatParts(body.text)!;
+        expect(!!body.caption).toBe(!!f.caption);
+        if (body.caption) {
+          captions++;
+          expect(body.caption[0].e).toBe(f.caption!.at);
+          expect(body.caption[body.caption.length - 1].s).toBe(f.caption!.end);
+        }
+        if (body.cells) {
+          tables++;
+          expect(body.cells.map((row) => row.map((c) => [c[0].e, c[c.length - 1].s]))).toEqual(
+            f.table!.rows.map((row) => row.map((c) => [c.at, c.end])),
+          );
+        }
+      }
+    }
+    expect(captions).toBeGreaterThanOrEqual(9);
+    expect(tables).toBeGreaterThanOrEqual(5);
+  });
+
+  test('random floats parse losslessly, and reparse as a full parse does', () => {
+    const bits = [
+      ...['\\caption{', '\\caption[s]{', '}', '{', ' & ', '&', ' \\\\\n', '\\\\', '\\hline\n'],
+      ...['\\begin{tabular}{ll}\n', '\\end{tabular}', '\\multicolumn{2}{c}{', '$x$', '$', '%c\n'],
+      ...['\n', '\n\n', '\\emph{', '\\footnote{', '\\verb|&|', '\\\\[2pt]', '\\end{table}', ' '],
+    ];
+    const words = [' word', ' two words', 'x', '.', '\\emph{a}', '\\%', '~', '--', '\\ref{s}'];
+    let read = 0;
+    for (let seed = 0; seed < Math.ceil(N / 10); seed++) {
+      const r = rng(9000 + seed);
+      const some = (from: string[]) =>
+        Array.from({ length: r.int(4) }, () => r.pick(from)).join('');
+      const mixed = [...bits, ...words];
+      const cell = () => `${some(words)}${r.int(4) ? '' : r.pick(mixed)}`;
+      const rows = Array.from({ length: 1 + r.int(3) }, () => `${cell()} & ${cell()} \\\\\n`);
+      let src =
+        `Text before.\n\n\\begin{table}\n\\caption{A ${some(mixed)} caption.}\n` +
+        `\\begin{tabular}{ll}\n\\hline\n${rows.join('')}\\end{tabular}\n\\end{table}\n\nAfter.\n`;
+      let inc = parse(src);
+      assertLossless(inc);
+      if (JSON.stringify(inc.blocks).includes('"cells"')) read++;
+      for (let step = 0; step < 10; step++) {
+        const at = r.int(src.length + 1);
+        src = src.slice(0, at) + r.pick(mixed) + src.slice(at + r.int(3));
+        inc = reparse(inc, src);
+        const full = parse(src);
+        assertLossless(full);
+        expect(JSON.stringify(inc.blocks), `seed ${seed} step ${step}`).toBe(
+          JSON.stringify(full.blocks),
+        );
+      }
+    }
+    // Most of the tables the edits start from were read as cells, not left raw.
+    expect(read).toBeGreaterThan(N / 20);
   });
 });
 
