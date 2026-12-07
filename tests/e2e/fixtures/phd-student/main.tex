@@ -1,0 +1,85 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{graphicx}
+
+\title{Vaccine uptake in rural clinics: trust, distance and cost}
+\author{Amara Okafor \and Second Author}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Childhood vaccine uptake in rural clinics lags behind urban clinics. We surveyed 412 parents in 18 clinics and interviewed 24 nurses. Uptake was 71\% overall; distance, cost and trust were the main barriers.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+State the question and why it matters~\cite{knuth1984}. Say what is new here, and what the rest of the paper holds\footnote{A pilot ran in 2025.}.
+
+Rural parents travel far to reach a clinic, and many say the cost of a day off work matters more than the cost of the vaccine itself. A return trip costs \$5 to \$8 for most families, half a day of wages\footnote{Based on the 2025 minimum wage in the study region.}. Earlier studies looked at \symbol{34}access\symbol{34} in cities \cite{larson2014}; few asked nurses why parents don't come back for the second dose -- the dose that matters most. The plan: Section~\ref{sec:method} and Section~\ref{sec:results} hold.
+
+\begin{table}[t]
+  \centering
+  \caption{Uptake by distance band.}
+  \label{tab:uptake-by-distance-band}
+  \begin{tabular}{lll}
+    \hline
+    Distance to clinic & Parents & Uptake \\
+    \hline
+    Under 5 km & 210 & 82\% \\
+    5 km or more & 202 & 59\% \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth,alt={Bar chart of vaccine uptake by distance band}]{uptake.png}
+  \caption{Uptake by distance to the clinic.}
+  \label{fig:uptake-by-distance-to}
+\end{figure}
+
+Table 1 gives the numbers.
+
+Figure 1 shows uptake falling with distance.
+
+\section{Method}
+\label{sec:method}
+
+We surveyed parents at 18 rural clinics between March and June 2026, following the approach of earlier work~\cite{knuth1984}. For each family we recorded the distance $d$ in kilometres and whether the child had completed the schedule; with $n = 412$ families the expected uptake is $\bar{x} = 0.7$ at most. We computed the mean distance as
+\begin{equation}
+  \label{eq:mean}
+  \bar{x} = \frac{1}{n} \sum_{i=1}^{n} x_i .
+\end{equation}
+
+\section{Results}
+\label{sec:results}
+
+Report what was found. Equation~\eqref{eq:mean} gives the mean reported here. Of the 412 parents, 292 had completed the schedule. We fitted a logistic model:
+\begin{equation}
+  \log\frac{p}{1-p} = \beta_0 + \beta_1 d
+\end{equation}
+
+where $d$ is the distance to the clinic in kilometres.
+
+In short, distance matters most.
+
+Distance, not distrust, was the main barrier\footnote{As reported by 19 of the 24 nurses.} (all clinics). Nurses suggested outreach days in the villages, reminder text messages in the local language, and reimbursing transport costs for parents who live far from the clinic. Interdisciplinary collaboration between epidemiologists and community health workers made the interviews possible.
+
+
+\section{Conclusion}
+
+Distance, more than distrust, keeps rural children from their second dose.
+
+Clinics should run outreach days in the \emph{villages} and \textbf{weekends}, about~10 per year (see \ref{fig:uptake-by-distance-to} too).
+
+Nurses said parents “don’t trust the cold chain” — 30\% \& rising; costs were \$5\_per visit \#1.
+
+Recall that with $n = 412$ families the expected uptake is $\bar{x} = 0.7$.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+\end{document}

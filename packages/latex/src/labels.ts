@@ -411,3 +411,22 @@ export function auxLabels(aux: string): Record<string, { number: string; page: s
   }
   return out;
 }
+
+/**
+ * The label BibTeX's bibliography gave each citation key, read from a build's .aux files
+ * (`\bibcite{key}{label}`): "2" in plain, "Lam78" in alpha (CITE-AUX). Only a label that is plain
+ * text is kept. A label with a macro or a group in it is not what the PDF prints as such: natbib
+ * writes four groups (number, year, authors, ...) and its commands print a choice of them. What
+ * the PDF prints around a label ("[2]") is not here; the page reads that from the PDF (printed.ts).
+ */
+export function auxCites(aux: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of aux.matchAll(/\\bibcite\{/g)) {
+    const key = group(aux, m.index + m[0].length - 1);
+    const value = key && group(aux, key.end);
+    const label = value?.body.trim();
+    if (!key?.body.trim() || !label || /[\\{}]/.test(label)) continue;
+    out[key.body.trim()] = label;
+  }
+  return out;
+}
