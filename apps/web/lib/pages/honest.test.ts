@@ -28,6 +28,8 @@ import {
   pageStatus,
   partWords,
   placeWords,
+  type Proven,
+  provenWords,
   READING,
   type Row,
 } from './honest';
@@ -301,5 +303,66 @@ describe('where the PDF has a block', () => {
     expect(
       partWords({ pos: 7, page: 1, what: `the heading “3 Design” ${placeWords(2, 1, null)}` }),
     ).toBe('Page 1: the heading “3 Design” is on page 2 in the PDF, page 1 here.');
+  });
+});
+
+describe('every paragraph the build proves, as the page sets it (G1-INV)', () => {
+  /** Set as the build made it: each case below breaks one thing. */
+  const AS_BUILT: Proven = {
+    lines: 4,
+    set: { rows: 4, pinned: true },
+    over: false,
+    open: false,
+    elsewhere: 0,
+    off: 0,
+  };
+  const said = (p: Partial<Proven>) => provenWords({ ...AS_BUILT, ...p });
+
+  test('line for line where the PDF has it: nothing differs', () => {
+    expect(said({})).toBeNull();
+    // Within the tolerance the fidelity measure gives a pinned line (0.5 pt).
+    expect(said({ off: 0.5 })).toBeNull();
+    expect(said({ off: -0.5 })).toBeNull();
+    // An open formula whose field fits its line changes no line.
+    expect(said({ open: true })).toBeNull();
+  });
+
+  test('not on the page as text', () => {
+    expect(said({ set: null })).toBe('is in the PDF on 4 lines and is not set as text here');
+    expect(said({ set: null, lines: 1 })).toBe(
+      'is in the PDF on 1 line and is not set as text here',
+    );
+  });
+
+  test('not on TeX’s line ends', () => {
+    expect(said({ set: { rows: 4, pinned: false } })).toMatch(/^may break its lines differently/);
+  });
+
+  test('on another number of rows than TeX made lines', () => {
+    expect(said({ set: { rows: 5, pinned: true } })).toBe('is set on 5 lines, the PDF has 4');
+    expect(said({ set: { rows: 3, pinned: true } })).toBe('is set on 3 lines, the PDF has 4');
+  });
+
+  test('a line too wide as drawn wraps onto a row more: said of the open formula where that is why', () => {
+    expect(said({ over: true })).toBe(
+      'has a line too wide for the column as drawn: it runs onto a line the PDF does not have',
+    );
+    expect(said({ over: true, open: true })).toMatch(
+      /^has a formula open for editing: its line is too wide for the column while the box is open/,
+    );
+  });
+
+  test('a row on another page, or off the PDF’s baseline by more than half a point', () => {
+    expect(said({ elsewhere: 2 })).toBe('has 2 lines on another page than in the PDF');
+    expect(said({ off: 0.6 })).toBe('has a line drawn 0.6 pt lower on the page than in the PDF');
+    expect(said({ off: -13.55 })).toBe(
+      'has a line drawn 13.6 pt higher on the page than in the PDF',
+    );
+  });
+
+  test('one reason, the first: what is not there is not said to be off its baseline', () => {
+    expect(said({ set: null, over: true, off: 3 })).toMatch(/is not set as text here$/);
+    expect(said({ over: true, off: 3 })).toMatch(/^has a line too wide/);
+    expect(said({ elsewhere: 1, off: 3 })).toMatch(/another page/);
   });
 });

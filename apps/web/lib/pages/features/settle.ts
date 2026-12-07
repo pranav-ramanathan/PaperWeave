@@ -28,6 +28,8 @@ import type { FeatureEnv, PagesFeature } from '../feature';
 import {
   lookNow,
   onLook,
+  OPEN_OVER,
+  OPEN_SQUEEZED,
   overlaps,
   type PageFacts,
   pagesInPdf,
@@ -35,12 +37,13 @@ import {
   pageStatus,
   partWords,
   placeWords,
+  provenWords,
   type Row,
   type Unlike,
 } from '../honest';
 import { printedName, refName } from '../nodes/hard';
 import { envOf, isHard } from '../nodes/hardview';
-import { settler } from '../settle';
+import { type Proved, settler } from '../settle';
 import { PX } from '../sheets';
 import { target } from '../slices';
 
@@ -129,7 +132,7 @@ export const settle: PagesFeature = {
           const newest = last?.status === 'succeeded' && last.hasPdf ? last.id : '';
           if (root.dataset.newest !== newest) root.dataset.newest = newest;
           seeAll();
-          let f = facts(env, settledOf());
+          let f = facts(env, settledOf(), settling?.proved() ?? []);
           // An open box is not a difference (G1-F29): its field takes room, and the blocks after
           // it move down while it is open, but nothing is in the text until it is left. While one
           // is open, the page is what it was found to be with it shut, on the same build and the
@@ -372,7 +375,12 @@ function nounOf(node: PMNode, el: Node | null): string {
  * The facts the status is worked out from (honest.ts `PageFacts`). The page itself is looked at
  * only when the claim could hold: the PDF is the text as it is, and the page is settled on it.
  */
-export function facts(env: FeatureEnv, settled: string | null): PageFacts {
+export function facts(
+  env: FeatureEnv,
+  settled: string | null,
+  /** What the settled build proves (settle.ts `proved`). */
+  proved: readonly Proved<PMNode>[] = [],
+): PageFacts {
   const pdf = pdfNow();
   const latest = builds()?.latest?.id ?? null;
   const reading = env.root.hasAttribute('data-reading');
@@ -386,7 +394,7 @@ export function facts(env: FeatureEnv, settled: string | null): PageFacts {
   const look = lookNow();
   const caughtUp = look.build === latest && !env.layout.rough() && env.caughtUp(latest);
   if (!caughtUp) return base;
-  return { ...base, caughtUp, unlike: unlikeOf(env, look) };
+  return { ...base, caughtUp, unlike: unlikeOf(env, look, proved) };
 }
 
 /**
@@ -395,7 +403,11 @@ export function facts(env: FeatureEnv, settled: string | null): PageFacts {
  * here, how far from the PDF's place it is drawn, what is drawn over what. Headings, displays and
  * pictures are looked at as paragraphs are.
  */
-function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
+function unlikeOf(
+  env: FeatureEnv,
+  look: ReturnType<typeof lookNow>,
+  proved: readonly Proved<PMNode>[],
+): Unlike[] {
   const L = env.layout;
   const f = env.frame;
   const view = env.view();
@@ -451,8 +463,14 @@ function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
       );
     // TeX's line drawn with its word spaces squeezed below the least (G1-F27): something on it is
     // drawn wider than the PDF has it, and the words run together.
+    // (Where a formula of it is open in its field, that is why, and is what is said: G1-INV.)
     if (p.text && p.squeezed && !p.changed)
-      tell(b, `${noun(b)} has a line whose word spaces are squeezed below half a space`);
+      tell(
+        b,
+        p.open()
+          ? `${noun(b)} ${p.parts.some((part) => part.over) ? OPEN_OVER : OPEN_SQUEEZED}`
+          : `${noun(b)} has a line whose word spaces are squeezed below half a space`,
+      );
     // A paragraph the PDF indents (its first line's first character, from the line map) that the
     // page sets flush: the PDF starts a paragraph there and the page goes on with the one before.
     if (p.unindented && !p.changed)
@@ -469,7 +487,64 @@ function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
   // Top to bottom on each slice, as they are drawn: a float is not where its place in the text is.
   rows.sort((a, b) => a.slice - b.slice || a.top - b.top);
   for (const [a, b] of overlaps(rows)) tell(b, `${noun(b)} is drawn over ${noun(a)}`);
-  const out: Unlike[] = [];
+  // And the claim itself (honest.ts, 7): every paragraph the build proves, as the page sets it.
+  // Said of a block nothing above was said of: those words say more of what they found.
+  const lost: Unlike[] = [];
+  if (proved.length) {
+    /** Where each text block of the layout is: its block, and its first row there. */
+    const where = new Map<PMNode, { b: number; k: number; row: number }>();
+    const at = new Map<PMNode, number>();
+    for (let b = 0; b < n; b++) {
+      at.set(placed[b]!.node, b);
+      let row = 0;
+      placed[b]!.parts.forEach((part, k) => {
+        where.set(part.node, { b, k, row });
+        row += part.rows;
+      });
+    }
+    for (const pr of proved) {
+      const w = pr.node ? where.get(pr.node) : undefined;
+      if (!w) {
+        // Not carried to a text block of the page (carry.ts says when): the block at its place
+        // in the file, if nothing is said of it yet (one that is not on TeX's lines is, above).
+        // Not a difference where it is in a picture of the PDF's own: the text of a theorem or
+        // a float is a paragraph to the line map, and on the page it takes no room of its own
+        // (`unprinted`, under the picture that covers it) or is the picture itself.
+        const b = blockAt(env, pr.from, at);
+        const words = provenWords({ ...NOT_SET, lines: pr.lines });
+        if (b === null) lost.push({ pos: null, page: pr.page, what: `a paragraph ${words}` });
+        else if (!said.has(b) && placed[b]!.lh > 0 && !isHard(placed[b]!.node))
+          tell(b, `${noun(b)} ${words}`);
+        continue;
+      }
+      if (said.has(w.b)) continue;
+      const p = placed[w.b]!;
+      if (p.lh <= 0) continue;
+      const part = p.parts[w.k]!;
+      let elsewhere = 0;
+      let off = 0;
+      for (let r = 0; r < part.rows; r++) {
+        const built = p.built?.[w.row + r];
+        if (!built) continue;
+        const shown = L.shown(w.b, w.row + r);
+        if (shown.slice !== built.slice) elsewhere++;
+        else {
+          const d = (shown.y - (target(built.slice, f).y + built.top)) / PX;
+          if (Math.abs(d) > Math.abs(off)) off = d;
+        }
+      }
+      const words = provenWords({
+        lines: pr.lines,
+        set: { rows: part.rows, pinned: part.pinned },
+        over: part.over,
+        open: part.over && p.open(),
+        elsewhere,
+        off,
+      });
+      if (words) tell(w.b, `${noun(w.b)} ${words}`);
+    }
+  }
+  const out: Unlike[] = [...lost];
   if (!look.own)
     out.push({
       pos: null,
@@ -480,6 +555,26 @@ function unlikeOf(env: FeatureEnv, look: ReturnType<typeof lookNow>): Unlike[] {
   for (const [b, whats] of [...said].sort((x, y) => x[0] - y[0]))
     out.push({ pos: L.block(b).start, page: pageOf(b), what: whats.join('; ') });
   return out;
+}
+
+/** A paragraph the build proves that is not on the page as text (`provenWords`). */
+const NOT_SET = { lines: 0, set: null, over: false, open: false, elsewhere: 0, off: 0 };
+
+/**
+ * The block of the layout that holds the place `from` of the file's text (where a block the build
+ * proves starts), or null if none does. The bridge's blocks are the document's, in order, but for
+ * a paragraph the editor shows and the text does not have yet (`textBlocks`).
+ */
+function blockAt(env: FeatureEnv, from: number, at: Map<PMNode, number>): number | null {
+  const m = env.bridge.model;
+  const doc = env.view()?.state.doc;
+  if (!doc) return null;
+  let i = -1;
+  for (let k = 0; k < m.blocks.length && m.blocks[k]!.start <= from; k++) i = k;
+  if (i < 0) return null;
+  const child = m.phantom && i >= m.phantom.index ? i + 1 : i;
+  if (child >= doc.childCount) return null;
+  return at.get(doc.child(child)) ?? null;
 }
 
 // ------------------------------------------------------------------ The status line

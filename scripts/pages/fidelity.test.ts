@@ -6,6 +6,7 @@ import {
   compareBlock,
   type DrawnBlock,
   type DrawnLine,
+  matchBlocks,
   measure,
   type Pdf,
   type PdfBlock,
@@ -37,6 +38,61 @@ const TEX = [
   'runs into the forest where it meets a com-',
   'panion of many years.',
 ];
+
+describe('matchBlocks', () => {
+  const LONG = pdfBlock(TEX);
+  const AFTER = pdfBlock(
+    ['Distance, not distrust, was the main barrier, as earlier work found.'],
+    1,
+    200,
+  );
+  const drawnOf = (b: PdfBlock) => drawnBlock(b.lines.map((l) => l.text));
+
+  it('finds a short paragraph whose formula the PDF reads without its sign (INV-7)', () => {
+    // As seen: the PDF's text has no ∫, the page's has; half of the 4-grams are shared.
+    const short = pdfBlock(['with a = g1 ok'], 1, 150);
+    const drawn = [drawnOf(LONG), drawnBlock(['with a=∫g1 ok'], true, 1, 150), drawnOf(AFTER)];
+    expect(matchBlocks([LONG, short, AFTER], drawn)).toEqual([0, 1, 2]);
+    const m = measure(
+      { pages: 1, mapBlocks: 3, blocks: [LONG, short, AFTER] },
+      { pages: 1, blocks: drawn },
+    );
+    expect([m.found, m.linesEqual, m.lines, m.paragraphsEqual]).toEqual([3, 5, 5, 3]);
+  });
+
+  it('still does not find a short paragraph that is not on the page', () => {
+    const short = pdfBlock(['with a = g1 ok'], 1, 150);
+    // Another short text stands there: not the same but for a few characters.
+    const other = drawnBlock(['and so it goes'], true, 1, 150);
+    expect(matchBlocks([LONG, short, AFTER], [drawnOf(LONG), other, drawnOf(AFTER)])).toEqual([
+      0, -1, 2,
+    ]);
+    // Nothing stands there.
+    expect(matchBlocks([LONG, short, AFTER], [drawnOf(LONG), drawnOf(AFTER)])).toEqual([0, -1, 1]);
+    // It is drawn, but four characters of it differ: more than are aligned around.
+    const far = drawnBlock(['with a=∫∫∫∫g1 ok'], true, 1, 150);
+    expect(matchBlocks([LONG, short, AFTER], [drawnOf(LONG), far, drawnOf(AFTER)])).toEqual([
+      0, -1, 2,
+    ]);
+  });
+
+  it('gives a short paragraph only the block that stands where it should', () => {
+    const short = pdfBlock(['with a = g1 ok'], 1, 150);
+    // The same text is drawn, but after the paragraph that follows it in the PDF.
+    const drawn = [drawnOf(LONG), drawnOf(AFTER), drawnBlock(['with a=∫g1 ok'], true, 1, 250)];
+    expect(matchBlocks([LONG, short, AFTER], drawn)).toEqual([0, -1, 1]);
+  });
+
+  it('counts a found short paragraph drawn on two lines as not equal', () => {
+    const short = pdfBlock(['with a = g1 ok'], 1, 150);
+    const wrapped = drawnBlock(['with a=∫g1', 'ok'], true, 1, 150);
+    const m = measure(
+      { pages: 1, mapBlocks: 2, blocks: [LONG, short] },
+      { pages: 1, blocks: [drawnOf(LONG), wrapped] },
+    );
+    expect([m.found, m.wrapped, m.paragraphsEqual, m.linesEqual]).toEqual([2, 1, 1, 3]);
+  });
+});
 
 describe('compareBlock', () => {
   it('reproduces the same lines', () => {

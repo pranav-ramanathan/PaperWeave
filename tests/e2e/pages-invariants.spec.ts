@@ -55,13 +55,13 @@ const CI: Seeded[] = [
   { seed: 1 },
   // Red on main at 0d590ca for INV-2/INV-3, which are fixed.
   { seed: 6 },
-  // Seed 9 found INV-5, and was then held by INV-1 (it is on the `top` paper); both are fixed.
+  // Seed 9 found INV-5, and then hit INV-1 on the top paper. Both are fixed.
   { seed: 9 },
-  // Red on main at 5a577e7 for a finding of this suite with its reproduction in PR #481.
+  // Seed 10 exposed INV-7; it now catches INV-10 later in the session.
   {
     seed: 10,
     fixme:
-      'INV-7: "Matches the PDF" while a paragraph the PDF has is not found on the page (after Enter, Enter)',
+      'INV-10: after Insert Equation from the toolbar the keyboard stays on the button, so the next keys go nowhere',
   },
 ];
 
@@ -197,6 +197,33 @@ const FIXED: Fixed[] = [
       { k: 'picture', env: 'table', then: 'Enter-Escape' },
       { k: 'type', chunk: 'prose', delay: 50 },
       { k: 'insert', what: 'Table', via: 'toolbar' },
+      { k: 'rest' },
+    ],
+  },
+  {
+    // Failed on main at 25f7fb6: "Matches the PDF", but 1 of the PDF's 10 proven paragraphs are
+    // not found on the page.
+    name: 'INV-7: a short paragraph with a formula, drawn on the PDF’s line, is found there',
+    paper: 'inline',
+    only: 'matches',
+    steps: [
+      { k: 'click', anchor: 'Osprey' },
+      { k: 'picture', env: 'figure', then: 'Enter-Escape' },
+      { k: 'type', chunk: 'integral', delay: 50 },
+      { k: 'key', key: 'Enter', n: 1 },
+      { k: 'key', key: 'Enter', n: 1 },
+      { k: 'click', anchor: 'Heron' },
+    ],
+  },
+  {
+    // Failed on main at 5a577e7 ("Matches the PDF" with the paragraph on one more line than
+    // TeX made); since G1-F27 (#476) counts a squeezed line, the status has said "Approximate".
+    name: 'INV-8: a formula open in its box with a draft that is not valid LaTeX is not "Matches"',
+    paper: 'inline',
+    steps: [
+      { k: 'click', anchor: 'Osprey' },
+      { k: 'formula', anchor: 'Wren' },
+      { k: 'formulaEdit', how: 'break' },
       { k: 'rest' },
     ],
   },
@@ -416,6 +443,69 @@ else {
       );
       // Built and settled: the build succeeds (the `rest` step checks it).
       await s.step({ k: 'rest' });
+    } finally {
+      await s.close();
+    }
+  });
+
+  // INV-8 as the status says it: while a formula's box is open and the line it is on is drawn
+  // otherwise than TeX made it (the field is wider than the formula), the page is "Approximate"
+  // and the list names the paragraph by the open box; once the box is left the page matches
+  // again, and the fidelity measure agrees each time.
+  test('fixed: INV-8: an open formula box that changes its line is "Approximate", named by the box, and "Matches" again once it is left', async ({
+    browser,
+  }) => {
+    test.setTimeout(10 * 60_000);
+    const s = await Session.open(browser, 'pages-inv-open', 'inline');
+    try {
+      const page = s.page;
+      const status = page.locator(`${VIEW} .pg-status`);
+      /** What "Show which" lists, read without taking the keyboard from the box. */
+      const listed = () =>
+        page.evaluate(() => {
+          const which = document.querySelector<HTMLButtonElement>('.pg-which');
+          if (!which || which.hidden) return [];
+          const open = which.getAttribute('aria-expanded') === 'true';
+          if (!open) which.click();
+          const out = [...document.querySelectorAll('.pg-unlike li')].map(
+            (li) => li.textContent ?? '',
+          );
+          if (!open) which.click();
+          return out;
+        });
+      await s.step({ k: 'rest' });
+      await expect(status).toHaveText('Matches the PDF');
+      await s.step({ k: 'click', anchor: 'Osprey' });
+      await s.step({ k: 'formula', anchor: 'Wren' });
+      const field = page.getByRole('textbox', { name: 'LaTeX of formula' });
+      await expect(field).toBeFocused();
+      await expect(status).toHaveText(
+        'Approximate: 1 part of this page isn’t drawn as in the PDF yet.',
+      );
+      await expect
+        .poll(listed)
+        .toEqual([
+          expect.stringMatching(
+            /^Page 1: the paragraph “Each answer was written…” has a formula open for editing: its line is (drawn tighter than in the PDF while the box is open|too wide for the column while the box is open, and runs onto a line the PDF does not have)\.$/,
+          ),
+        ]);
+      // The same with a draft that is not valid LaTeX in the box.
+      await s.step({ k: 'formulaEdit', how: 'break' });
+      await expect(field).toBeFocused();
+      await expect(status).toHaveText(
+        'Approximate: 1 part of this page isn’t drawn as in the PDF yet.',
+      );
+      expect(await listed()).toEqual([expect.stringContaining('has a formula open for editing')]);
+      // Put right and left: the paragraph is on TeX's lines again, and the page says so.
+      await page.keyboard.press('End');
+      await page.keyboard.type('}', { delay: 80 });
+      await expect(field).toHaveValue('\\sqrt{n}');
+      await page.keyboard.press('Escape');
+      await expect(field).toBeHidden();
+      await expect(status).toHaveText('Matches the PDF');
+      expect(await s.honest('the formula box is left'), 'the measure agrees').toBe(
+        'Matches the PDF',
+      );
     } finally {
       await s.close();
     }

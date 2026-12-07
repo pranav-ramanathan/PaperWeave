@@ -176,6 +176,35 @@ export type SettleDeps = {
   now(): number;
 };
 
+/**
+ * A block a build proves (an `exact` block of its line map, of the file the view shows): the lines
+ * TeX made of it, the page of the first, where it starts in the file, and the text block of the
+ * view it was carried to when the page settled on the build (null: none; carry.ts says when).
+ */
+export type Proved<T> = { node: T | null; lines: number; page: number; from: number };
+
+/** The blocks of a map that it proves, each with the text block it was carried to. */
+export function provedOf<T>(
+  m: LineMap,
+  carried: readonly { node: T; block: BlockLines }[],
+  file?: string | null,
+): Proved<T>[] {
+  const to = new Map<BlockLines, T>();
+  for (const c of carried) to.set(c.block, c.node);
+  const out: Proved<T>[] = [];
+  for (const b of m.blocks) {
+    if (b.confidence !== 'exact' || b.lines.length === 0) continue;
+    if (file && b.file !== file) continue;
+    out.push({
+      node: to.get(b) ?? null,
+      lines: b.lines.length,
+      page: b.lines[0].page,
+      from: b.from,
+    });
+  }
+  return out;
+}
+
 /** A key this recent holds the caret's block back. */
 export const HOLD_MS = 1000;
 /**
@@ -205,6 +234,8 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
   /** The build the page is settled on, and its map (null: it had none). */
   let settled: string | null = null;
   let map: LineMap | null = null;
+  /** What `map` proves, as carried when the page settled on it. */
+  let proved: Proved<T>[] = [];
   /** The build whose map is being asked for. */
   let asking: string | null = null;
   /** The build whose map is in hand, waiting for a pause in the typing to be applied. */
@@ -229,9 +260,11 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     const changes = new Map<T, Pin | undefined>();
     let held = false;
     let told = false;
+    let proves: Proved<T>[] = [];
     if (m) {
       const blocks = host.here();
       const carried = carry<T>(m.blocks, blocks, host.path());
+      proves = provedOf(m, carried, host.path());
       const caret = host.caret();
       const holding =
         caret !== null && (host.busy() || deps.now() - host.lastKey() < HOLD_MS) ? caret : null;
@@ -267,6 +300,7 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     if (changes.size || told) host.apply(changes, build);
     settled = build;
     map = m;
+    proved = proves;
     host.settledOn?.(build);
     // The held block is pinned once it is left alone, or the caret leaves it.
     if (held) cancelHold = deps.later(() => deps.frame(() => settle(build, map)), HOLD_MS / 2);
@@ -317,6 +351,8 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
   return {
     /** The build the page is settled on. */
     settled: () => settled,
+    /** What that build's map proves, each block with the text block it was carried to then. */
+    proved: (): readonly Proved<T>[] => proved,
     stop() {
       stopped = true;
       off();
