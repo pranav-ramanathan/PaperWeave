@@ -30,7 +30,14 @@
 import { declaredTheorems } from './envs.ts';
 import { includes } from './graph.ts';
 import { blockHash } from './linemap.ts';
-import { type Block, DEFAULT_TRANSPARENT, parse, textblocks, THEOREM_LIKE } from './parse.ts';
+import {
+  type Block,
+  DEFAULT_TRANSPARENT,
+  parse,
+  sizedVerbatimAt,
+  textblocks,
+  THEOREM_LIKE,
+} from './parse.ts';
 import { printsFootnoteText } from './quiet.ts';
 import type { SyncBox, SyncTeX } from './synctex.ts';
 
@@ -211,7 +218,8 @@ function hardBlocks(sync: SyncTeX, texts: Record<string, string>): Hard[] {
         !DEFAULT_TRANSPARENT.has(label) &&
         text.endsWith(`\\end{${label}}`);
       const spanning = label === 'twocolumn' && /^\\twocolumn\s*\[/.test(text);
-      if (!env && !spanning && !PRINTS.has(label)) return;
+      const sized = text.startsWith('{') && sizedVerbatimAt(text)?.name === label;
+      if (!env && !spanning && !sized && !PRINTS.has(label)) return;
       // (A theorem of the paper's own, that the parser does not read through, is one such block.)
       add(b.start, b.start + text.length, label, text);
     });
@@ -640,7 +648,20 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
   const out: Rect[] = [];
   for (const [page, list] of [...byPage].sort((a, b) => a[0] - b[0])) {
     const cols = page % 2 ? pages.odd : pages.even;
-    const whole = { left: cols[0]?.left ?? -Infinity, right: cols.at(-1)?.right ?? Infinity };
+    const wide = new Set<Box>();
+    let right = cols.at(-1)?.right ?? Infinity;
+    if (cols.length === 1) {
+      const col = cols[0];
+      // A short paper may never set body lines in its second column. An enclosing box that
+      // passed the ownership checks can still prove the block spans beyond the known column.
+      const beyond = col.right + (col.right - col.left) / 2;
+      for (const { b, root } of list)
+        if (b === root && Math.abs(b.x - col.left) <= SLACK && b.x + b.w > beyond) {
+          wide.add(b);
+          right = Math.max(right, b.x + b.w);
+        }
+    }
+    const whole = { left: cols[0]?.left ?? -Infinity, right };
     // Each box in the column its left edge is in; across the columns if it reaches more than
     // halfway into another.
     const columnOf = (b: Box) => {
@@ -648,11 +669,13 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
         0,
         cols.findLastIndex((col) => b.x >= col.left - SLACK),
       );
-      const across = cols.some(
-        (col, i) =>
-          i !== c &&
-          Math.min(b.x + b.w, col.right) - Math.max(b.x, col.left) > (col.right - col.left) / 2,
-      );
+      const across =
+        wide.has(b) ||
+        cols.some(
+          (col, i) =>
+            i !== c &&
+            Math.min(b.x + b.w, col.right) - Math.max(b.x, col.left) > (col.right - col.left) / 2,
+        );
       return across ? -1 : c;
     };
     const which = list.map((e) => columnOf(e.root));

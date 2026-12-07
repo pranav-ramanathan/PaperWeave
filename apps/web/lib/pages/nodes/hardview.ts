@@ -53,7 +53,7 @@
 //   in the paragraph is drawn by the cites feature (nodes/footmark.ts), from what is read here.
 // - Each picture is named by the PDF's text in its rectangle and described by how to open it.
 import { type Bridge, type Command, type CommandResult, pasteable } from '@paperweave/bridge';
-import { blockHash } from '@paperweave/latex';
+import { blockHash, sizedVerbatimAt } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import {
   NodeSelection,
@@ -194,7 +194,10 @@ const article = (what: string) => (/^[aeiou]/i.test(what) ? `an ${what}` : `a ${
 
 /** The environment or command a block starts with ('tikzpicture', 'maketitle'), or ''. */
 export const envOf = (src: string) =>
-  /^\s*\\begin\s*\{([^{}]+)\}/.exec(src)?.[1] ?? /^\s*\\([a-zA-Z]+)/.exec(src)?.[1] ?? '';
+  /^\s*\\begin\s*\{([^{}]+)\}/.exec(src)?.[1] ??
+  /^\s*\\([a-zA-Z]+)/.exec(src)?.[1] ??
+  sizedVerbatimAt(src)?.name ??
+  '';
 
 /**
  * Whether a raw block is one the build draws a rectangle for (blockrects.ts: an environment of its
@@ -205,7 +208,8 @@ export const isHard = (node: PMNode) =>
   node.type.name === 'raw_block' &&
   (/^\s*\\begin\s*\{(?!document\})/.test(node.attrs.src) ||
     /^\s*\\(?:maketitle|bibliography|printbibliography)(?![a-zA-Z])/.test(node.attrs.src) ||
-    /^\s*\\twocolumn\s*\[/.test(node.attrs.src));
+    /^\s*\\twocolumn\s*\[/.test(node.attrs.src) ||
+    !!sizedVerbatimAt(node.attrs.src));
 
 const CHANGED =
   'That text changed before the edit arrived. Your version is kept here; press Escape again to drop it.';
@@ -289,6 +293,19 @@ export function createHard(env: HardEnv): Hards {
       if (!t) continue;
       theorems.set(begin, t);
       for (let i = r.first + 1; i <= r.last; i++) covers.set(doc.child(i), begin);
+    }
+    // Consecutive title declarations are read into the picture that \maketitle prints.
+    const declarations: PMNode[] = [];
+    for (let i = 0; i < doc.childCount; i++) {
+      const node = doc.child(i);
+      if (node.type.name !== 'raw_block') break;
+      const label = node.attrs.label;
+      if (label === 'maketitle') {
+        for (const field of declarations) covers.set(field, node);
+        break;
+      }
+      if (label === 'title' || label === 'author' || label === 'date') declarations.push(node);
+      else declarations.length = 0;
     }
     // (A footnote in a theorem too: its text at the foot is not in the theorem's picture.)
     feet = [];
@@ -425,7 +442,8 @@ export function createHard(env: HardEnv): Hards {
     // A picture in pieces (across a page) is set as the layout can: one box goes on one page.
     const one = pieces.length === 1 && !(open && open.node === node && !open.open?.title);
     const r = pieces[0]!;
-    const span = one && envOfNode(node) === 'twocolumn' && env.frame.cols > 1 ? env.frame.cols : 1;
+    const fullWidth = r.fit === 'text' || envOfNode(node) === 'twocolumn';
+    const span = one && fullWidth && env.frame.cols > 1 ? env.frame.cols : 1;
     return {
       kind: 'box',
       height: height(node),
@@ -1457,7 +1475,13 @@ export function createHard(env: HardEnv): Hards {
       const by = covers.get(doc.child(i));
       if (!by || !covered(doc.child(i))) return null;
       const t = theoremOf(by);
-      if (!t) return null;
+      if (!t) {
+        let at: number | undefined;
+        doc.forEach((node, pos) => {
+          if (node === by && at === undefined) at = pos;
+        });
+        return at === undefined ? null : state.tr.setSelection(NodeSelection.create(doc, at));
+      }
       const from = startOf(doc, t.first);
       const to = startOf(doc, t.last) + doc.child(t.last).nodeSize;
       const had = old.selection;

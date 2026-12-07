@@ -52,6 +52,44 @@ test('every one of them keeps its bytes in the document', () => {
   expect(text[0]).toMatch(/\\begin\{document\}$/);
 });
 
+test('layout-only commands have no source row between editable paragraphs', () => {
+  const doc = docOf(
+    [
+      '\\begin{document}',
+      '',
+      '\\begin{center}',
+      'Centered text.',
+      '\\end{center}',
+      '',
+      '\\medskip % vertical space',
+      '',
+      'After the space.',
+      '',
+      '\\custom{Printed text}',
+      '\\end{document}',
+    ].join('\n'),
+  );
+  const blocks = kids(doc);
+  const directives = blocks.filter((node) => unprintedOf(node) === 'formatting');
+  expect(directives.map((node) => node.attrs.src)).toEqual([
+    '\\begin{center}',
+    '\\end{center}',
+    '\\medskip % vertical space',
+  ]);
+  const roles = rolesOf(doc, LOOK, 20);
+  expect(directives.map((node) => roles.get(node))).toEqual([
+    { kind: 'box', height: 40 },
+    { kind: 'box', height: 20 },
+    { kind: 'box', height: 20 },
+  ]);
+  expect(blocks.filter((node) => node.isTextblock).map((node) => node.textContent)).toEqual([
+    'Centered text.',
+    'After the space.',
+  ]);
+  const custom = blocks.find((node) => node.attrs.label === 'custom')!;
+  expect(unprintedOf(custom)).toBeNull();
+});
+
 test('a comment on a line of its own is a block; one in a paragraph is an atom with no width', () => {
   const doc = docOf('\\begin{document}\n\n% alone\n\nWords % beside\nmore.\n\\end{document}\n');
   const blocks = kids(doc);

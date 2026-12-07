@@ -3,8 +3,8 @@
 // the layout sets them. The view draws them (nodes/unprinted.ts, features/pageone.ts).
 //
 // - Unprinted: the preamble, `\label{…}`, a `% comment` on a line of its own, `\bibliographystyle`,
-//   `\end{document}`, the `\end{abstract}` that closes the abstract. They take no room on the
-//   page. They stay in the document and the bridge, byte for byte.
+//   `\end{document}`, the `\end{abstract}` that closes the abstract, and formatting-only
+//   commands. They stay in the document and the bridge, byte for byte, without a source row.
 // - The abstract: its `\begin{abstract}` is the heading the build printed ("Abstract"); the
 //   paragraphs up to its `\end{abstract}` are set in the look's abstract style (P18).
 import { printsFootnoteText } from '@paperweave/latex';
@@ -19,7 +19,8 @@ export type Unprinted =
   | 'bibliographystyle'
   | 'end-document'
   | 'end-abstract'
-  | 'footnotetext';
+  | 'footnotetext'
+  | 'formatting';
 
 const raw = (node: PMNode) => node.type.name === 'raw_block';
 
@@ -29,10 +30,15 @@ export const isBeginAbstract = (node: PMNode) =>
 const isEndAbstract = (node: PMNode) =>
   raw(node) && /^\s*\\end\s*\{abstract\}\s*$/.test(node.attrs.src);
 
+// The surrounding text takes its position from the line map after the build.
+const FORMATTING =
+  /^\s*\\(?:(?:begin|end)\s*\{(?:center|flushleft|flushright)\}|(?:smallskip|medskip|bigskip)(?:\{\})?)\s*(?:%[^\n]*)?$/;
+
 /** What a raw block is, if it is one of the blocks that print nothing. */
 export function unprintedOf(node: PMNode): Unprinted | null {
   if (!raw(node)) return null;
   if (isFootnoteText(node)) return 'footnotetext';
+  if (FORMATTING.test(node.attrs.src)) return 'formatting';
   switch (node.attrs.label) {
     case 'preamble':
       return 'preamble';
@@ -74,8 +80,8 @@ export type AbstractLook = { size: number; lineH: number; margin: number };
 export function rolesOf(
   doc: PMNode,
   look: AbstractLook,
-  /** The height of the heading row. */
-  title: number,
+  /** The height of a body row. */
+  lineH: number,
 ): Map<PMNode, BlockRole> {
   const roles = new Map<PMNode, BlockRole>();
   const style: TextStyle = {
@@ -92,9 +98,14 @@ export function rolesOf(
   });
   let inside = false;
   doc.forEach((node, _, i) => {
-    if (unprintedOf(node)) roles.set(node, { kind: 'unprinted' });
+    const unprinted = unprintedOf(node);
+    if (unprinted === 'formatting') {
+      // Leave the existing gap in the live flow until the surrounding lines can settle.
+      const rows = /^\s*\\begin/.test(node.attrs.src) ? 2 : 1;
+      roles.set(node, { kind: 'box', height: rows * lineH });
+    } else if (unprinted) roles.set(node, { kind: 'unprinted' });
     else if (isBeginAbstract(node)) {
-      roles.set(node, { kind: 'box', height: title });
+      roles.set(node, { kind: 'box', height: lineH });
       inside = end > i;
     } else if (inside && i < end && node.type.name === 'paragraph')
       roles.set(node, { kind: 'text', style });

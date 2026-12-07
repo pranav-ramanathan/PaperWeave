@@ -72,6 +72,8 @@ export type Settled = {
   at?: (Anchor | null)[];
   shift?: number;
   width?: number;
+  /** A single line with a measured first-glyph offset beyond its paragraph indent. */
+  firstLineInset?: number;
   /** It is not as the settled build saw it: edited, or new. */
   changed: boolean;
 };
@@ -91,7 +93,7 @@ export function settledOf(
   node: PMNode,
   parts: readonly LaidText[],
   state: { pins: WeakMap<PMNode, Pin>; built: WeakSet<PMNode> },
-  set: { f: Frame; text: boolean; baseline: number; inset: number },
+  set: SetAs,
 ): Settled {
   const built = parts.length
     ? parts.every((part) => part.pinned || state.built.has(part.node))
@@ -110,10 +112,23 @@ export function settledOf(
         at.push(pin ? anchorOf(pin[i], set.f, set.baseline) : null);
     }
     const first = lines(parts[0])![0];
+    const width = pxOf(first.width);
+    // For a short centered or right-aligned paragraph, the line box stays full width in TeX.
+    // The first glyph tells us where its text actually starts. Ordinary paragraph indents
+    // and glyph overhangs stay in the line box.
+    const lead = q(pxOf(first.lead ?? 0) - (set.indent ?? 0));
+    const inset =
+      set.indent !== undefined &&
+      at.length === 1 &&
+      lead > Math.max(set.f.indent, pxOf(3)) &&
+      lead < width
+        ? lead
+        : 0;
     return {
       at,
-      shift: shiftOf(first, set.f, set.inset),
-      width: pxOf(first.width),
+      shift: shiftOf(first, set.f, set.inset) + inset,
+      width: width - inset,
+      ...(inset ? { firstLineInset: inset } : {}),
       changed: false,
     };
   }
@@ -129,7 +144,14 @@ export const NO_TEXT = (f: Frame): SetAs => {
 };
 
 /** How the view draws a block, as `settledOf` is told. */
-type SetAs = { f: Frame; text: boolean; baseline: number; inset: number };
+type SetAs = {
+  f: Frame;
+  text: boolean;
+  baseline: number;
+  inset: number;
+  /** The first-line indent already drawn in a prose paragraph. */
+  indent?: number;
+};
 
 /** What `settledOf` read to say what it said of a block (`settledFor`). */
 export type SettledFrom = {
@@ -161,6 +183,7 @@ export function settledFor(
     had.set.text === set.text &&
     had.set.baseline === set.baseline &&
     had.set.inset === set.inset &&
+    had.set.indent === set.indent &&
     had.built === state.built.has(node) &&
     had.parts.length === parts.length &&
     had.parts.every(

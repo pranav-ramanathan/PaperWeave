@@ -110,6 +110,19 @@ for (const [start, name] of [
       expect(Math.abs(got - want), what).toBeLessThan(0.5);
     }
     if (drawn.h2) expect(Number(drawn.h2Weight)).toBeGreaterThanOrEqual(400);
+    if (start === 'ieee') {
+      expect(l.columns).toHaveLength(2);
+      const [left, right] = l.columns;
+      const crop = view.locator('[data-crop="maketitle"]');
+      await expect(crop.getByRole('img', { name: /Second Author/ })).toBeVisible({
+        timeout: 30_000,
+      });
+      const width = (right!.left + right!.width - left!.left) / PT;
+      expect((await crop.boundingBox())!.width).toBeCloseTo(width, 0);
+      expect((await crop.locator('canvas').boundingBox())!.width).toBeCloseTo(width, 0);
+      await expect(view.getByText('\\title{Title of the Paper}', { exact: true })).toBeHidden();
+      await expect(view.getByText(/\\author\{\\IEEEauthorblockN\{First Author\}/)).toBeHidden();
+    }
 
     // The page beside the PDF's raster.
     mkdirSync(SHOTS, { recursive: true });
