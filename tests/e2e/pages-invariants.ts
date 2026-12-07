@@ -586,7 +586,7 @@ const caretSeen = (page: Page) =>
         tag: '',
       };
     const skip = (n: Node) =>
-      !!n.parentElement?.closest('.pg-hy, .katex-mathml, [aria-hidden="true"]');
+      !!n.parentElement?.closest('.pg-hy, .katex-mathml, [aria-hidden="true"]:not(.pg-said)');
     let before = '';
     let after = '';
     let past = false;
@@ -782,7 +782,8 @@ const pageSide = (page: Page): Promise<FidelityDrawn> =>
               if (r && text) put(text, r, null);
               return;
             }
-            if (e.getAttribute('aria-hidden') === 'true') return;
+            if (e.getAttribute('aria-hidden') === 'true' && !e.classList.contains('pg-said'))
+              return;
             for (const c of e.childNodes) visit(c);
             return;
           }

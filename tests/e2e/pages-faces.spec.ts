@@ -165,7 +165,8 @@ const drawn = (page: Page): Promise<Drawn[]> =>
         const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         const range = document.createRange();
         for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-          if (n.parentElement?.closest('.katex, .pg-hy, [aria-hidden="true"]')) continue;
+          if (n.parentElement?.closest('.katex, .pg-hy, [aria-hidden="true"]:not(.pg-said)'))
+            continue;
           const data = (n as Text).data;
           for (let i = 0; i < data.length; i++) {
             // A space is put on the row of the glyph before it: it is not a glyph of its own.
