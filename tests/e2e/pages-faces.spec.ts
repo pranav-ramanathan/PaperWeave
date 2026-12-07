@@ -559,6 +559,9 @@ test('a \\textsc macro is drawn in the PDF\u2019s small capitals: each letter as
             .map((f) => `${f.family} ${f.weight} ${f.style} ${f.status}`),
           laid: letters.getBoundingClientRect().width,
           set: ctx.measureText(letters.textContent ?? '').width,
+          // The same word in the served roman, as a canvas measures it (whole pixels: hinted).
+          roman:
+            ((ctx.font = `${ls.fontSize} "PW Latin Modern"`), ctx.measureText('CellFormer').width),
         };
       });
     });
@@ -570,10 +573,10 @@ test('a \\textsc macro is drawn in the PDF\u2019s small capitals: each letter as
     const off = a.advances
       .map(([c, em]) => ({ c, pt: Number(((em - CMCSC10[c]!) * PT).toFixed(4)) }))
       .filter((x) => Math.abs(x.pt) >= 0.01);
-    expect(
-      off,
-      `letters not as wide as TeX set them: ${JSON.stringify({ ...a, advances: 0 })}`,
-    ).toEqual([]);
+    // Soft: every atom is reported, not only the first.
+    expect
+      .soft(off, `letters not as wide as TeX set them: ${JSON.stringify({ ...a, advances: 0 })}`)
+      .toEqual([]);
     // Its letters are not squeezed or stretched to the PDF's width: they are that wide.
     expect(a.squeezed).toBe('');
     expect(a.family).toMatch(/^"PW Latin Modern Caps"/);
