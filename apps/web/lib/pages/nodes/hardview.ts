@@ -455,7 +455,7 @@ export function createHard(env: HardEnv): Hards {
     const one = pieces.length === 1 && !(open && open.node === node && !open.open?.title);
     const r = pieces[0]!;
     const fullWidth = r.fit === 'text' || envOfNode(node) === 'twocolumn';
-    const span = one && fullWidth ? env.frame.cols : 1;
+    const span = one && fullWidth && env.frame.cols > 1 ? env.frame.cols : 1;
     return {
       kind: 'box',
       height: height(node),
