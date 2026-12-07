@@ -49,6 +49,21 @@ test('every fixture parses losslessly', () => {
   for (const text of Object.values(texts)) assertLossless(parse(text));
 });
 
+test('keeps a multiline two-column title together and leaves the body editable', () => {
+  const title = String.raw`\twocolumn[
+  \icmltitle{A title with ] in it}
+
+  % ] in a comment does not close the title.
+  \begin{icmlauthorlist}
+    \icmlauthor{A. Writer}{lab}
+  \end{icmlauthorlist}
+]`;
+  const parsed = parse(`${title}\n\nBody text follows.\n`);
+  assertLossless(parsed);
+  expect(parsed.blocks.map(({ body }) => body.kind)).toEqual(['raw', 'ws', 'para', 'ws']);
+  expect(parsed.blocks[0].body).toEqual({ kind: 'raw', label: 'twocolumn', text: title });
+});
+
 test('random input parses losslessly and never throws', () => {
   for (let seed = 0; seed < N; seed++) {
     const r = rng(seed);

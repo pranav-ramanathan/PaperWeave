@@ -585,6 +585,7 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
     had.lineHeight === want.lineHeight &&
     had.height === want.height &&
     had.preserveHeight === want.preserveHeight &&
+    had.span === want.span &&
     had.space === want.space &&
     had.penalty === want.penalty &&
     had.at === want.at &&
@@ -818,6 +819,7 @@ function lay(
                 space,
                 at,
                 changed,
+                span: role?.kind === 'box' ? role.span : undefined,
               }
             : {
                 kind: laid.kind,
@@ -882,7 +884,7 @@ function drawn(
     if (rough < 0 && roughOf(laid)) rough = b;
     // On TeX's lines from a build; not where they are too wide for the face drawn (G1-F18).
     const pinned = laid.parts.some((part) => ctx.pins.has(part.node) && !part.wide);
-    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}|${pinned}|${p.apart ? p.shown![0] : ''}`;
+    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}|${pinned}|${p.apart ? p.shown![0] : ''}|${p.span ?? ''}`;
     const lines = laid.parts.map((part) => part.lines);
     // A node that stands twice in the document is drawn once for each place.
     const was = only
@@ -981,7 +983,7 @@ const placeOf = (p: Placement['blocks'][number], f: Frame) =>
       // boxes of the blocks in the flow (G1-F26): the first block set below a float at the head
       // of a page has the float's room as its padding, and its box was over the float, so a
       // click on the table, or on its "This did not compile", went to the equation below it.
-      `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${f.colW}px;height:${p.height}px;padding-top:0;z-index:1`
+      `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${f.colW + ((p.span ?? 1) - 1) * (f.colW + f.colGap)}px;height:${p.height}px;padding-top:0;z-index:1`
     : p.pad < 0
       ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
       : `height:${p.height}px;padding-top:${p.pad}px`;
@@ -995,6 +997,7 @@ function decorate(
   moved = false,
 ): Decoration[] {
   const split = p.splits.length > 0;
+  const splitClass = split ? (f.cols > 1 ? ' pg-x pg-multicolumn' : ' pg-x') : '';
   const where = placeOf(p, f);
   // A paragraph's box is TeX's line box too: as wide as its lines (the abstract's is narrower).
   const { shift, width } = laid.settled;
@@ -1006,7 +1009,7 @@ function decorate(
   const whole = p.jumps?.every((j, row) => row === 0 || j !== undefined);
   const out = [
     Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
-      class: `pg-b s${p.slice}${split ? ' pg-x' : ''}${laid.flush ? ' pg-ni' : ''}${moved ? ' pg-settled' : ''}${whole ? ' pg-set' : ''}`,
+      class: `pg-b s${p.slice}${splitClass}${laid.flush ? ' pg-ni' : ''}${moved ? ' pg-settled' : ''}${whole ? ' pg-set' : ''}`,
       style: where + left + wide,
       // On TeX's lines from a build (settle.ts).
       ...(pinned ? { 'data-pinned': '' } : {}),

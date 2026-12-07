@@ -250,6 +250,13 @@
 .pg-x .c1 {
   margin-left: var(--pg-c1);
 }
+/* The box of a split block can cover text in the other column. Only its own lines take clicks. */
+.pg-root:not([data-reading]) .pg-multicolumn {
+  pointer-events: none;
+}
+.pg-root:not([data-reading]) .pg-multicolumn .pg-l {
+  pointer-events: auto;
+}
 
 /* The bar above the sheets (lib/pages/PagesView.ts): the status, "Show which" and the list it
    opens, and what the page says (an edit it refused). It stays at the top of the pane while the

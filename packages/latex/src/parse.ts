@@ -692,14 +692,16 @@ function parseInto(
    * steps as before, so it does not count now either.
    */
   const bracketAt = new Map<number, number>();
-  const bracket = (i: number) => {
+  let multilineBracketAt: Map<number, number> | undefined;
+  const bracket = (i: number, multiline = false) => {
+    const cache = multiline ? (multilineBracketAt ??= new Map()) : bracketAt;
     let j = i + 1;
     let steps = 0;
     let trail: number[] | undefined;
     let r = -1;
     while (j < n) {
-      if (bracketAt.size) {
-        const m = bracketAt.get(j);
+      if (cache.size) {
+        const m = cache.get(j);
         if (m !== undefined) {
           r = m;
           break;
@@ -718,13 +720,13 @@ function parseInto(
       } else if (c === ']') {
         r = j + 1;
         break;
-      } else if (c === '\n' && blankAt(j)) break;
+      } else if (!multiline && c === '\n' && blankAt(j)) break;
       else j++;
     }
     // The start is always recorded, so that a walk that has just asked for the same thing (a
     // command with a bracket argument inside a bracket) is not asked again.
-    bracketAt.set(i + 1, r);
-    if (trail) for (const p of trail) bracketAt.set(p, r);
+    cache.set(i + 1, r);
+    if (trail) for (const p of trail) cache.set(p, r);
     return r;
   };
   /**
@@ -1399,6 +1401,13 @@ function parseInto(
         }
         pieces.push({ k: 'post', s: close - i, e: close + 1 - i, marks: [] });
         return { kind: 'heading', level: HEAD[name], text: src.slice(i, close + 1), pieces };
+      }
+      if (name === 'twocolumn') {
+        let k = j;
+        while (isW(src[k])) k++;
+        // The optional body spans both columns and may contain whole paragraphs.
+        const close = src[k] === '[' ? bracket(k, true) : -1;
+        if (close >= 0) return raw(i, close, name);
       }
       const begin = envAt(i, 'begin');
       if (begin) {

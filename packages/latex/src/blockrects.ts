@@ -203,7 +203,8 @@ function hardBlocks(sync: SyncTeX, texts: Record<string, string>): Hard[] {
         text.startsWith('\\begin{') &&
         !DEFAULT_TRANSPARENT.has(label) &&
         text.endsWith(`\\end{${label}}`);
-      if (!env && !PRINTS.has(label)) return;
+      const spanning = label === 'twocolumn' && /^\\twocolumn\s*\[/.test(text);
+      if (!env && !spanning && !PRINTS.has(label)) return;
       // (A theorem of the paper's own, that the parser does not read through, is one such block.)
       add(b.start, b.start + text.length, label, text);
     });

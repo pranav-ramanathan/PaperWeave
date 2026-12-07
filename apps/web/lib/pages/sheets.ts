@@ -137,7 +137,14 @@ export function frameFromLook(file: {
   // TeX's top of page to first baseline, where it said (the PDF's first page may have a title).
   const baseline =
     tex('top of page to first baseline') ?? look.margins.topToFirstBaseline ?? 72 + leading;
-  const col = look.columns[0];
+  const [col, right] = look.columns;
+  // The galley uses one width for all columns. Allow the probe's rounding in equal widths.
+  const two =
+    look.columns.length === 2 &&
+    col &&
+    right &&
+    right.left > col.right &&
+    Math.abs(right.width - col.width) <= 1;
   const head = (level: number, fallback: number): HeadShape => {
     const kind = (['section', 'subsection', 'paragraph'] as const)[Math.min(level, 3) - 1];
     const found = look.headings[kind];
@@ -161,8 +168,8 @@ export function frameFromLook(file: {
     // The line box's top: the baseline sits about half a line and a third of the size below it.
     y: baseline * PX - (lineH / 2 + 0.3 * sizePx),
     colW: (col?.width ?? look.textBlock.width) * PX,
-    colGap: look.columnSep * PX,
-    cols: 1, // the paginator is one column until P15b
+    colGap: (two ? right.left - col.right : look.columnSep) * PX,
+    cols: two ? 2 : 1,
     colH: lines * lineH,
     lineH,
     size: sizePx,

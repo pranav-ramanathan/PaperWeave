@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readZip, writeZip } from '../../packages/server/src/archive';
-import { clickAfter, person, run, showSource, signIn, typingSaved } from './helpers';
+import { clickAfter, person, pointAfter, run, showSource, signIn, typingSaved } from './helpers';
 import { importZip, openOverview } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -106,6 +106,76 @@ async function downloaded(page: Page) {
 
 /** Lets one undo step end before the next begins (the history groups what comes within 500 ms). */
 const pause = (page: Page) => page.waitForTimeout(700);
+
+test('edit both columns below a full-width title and export the exact source', async ({
+  browser,
+}) => {
+  const body = Array.from(
+    { length: 12 },
+    (_, i) => `Marker${i + 10} opens the paragraph. ${prose(i + 83, 75)}`,
+  );
+  const main = [
+    '\\documentclass[twocolumn]{article}',
+    '\\begin{document}',
+    '\\twocolumn[',
+    '{\\centering \\LARGE Two columns on a page\\par}',
+    '',
+    '\\vskip 12pt',
+    ']',
+    ...body.flatMap((p) => ['', p]),
+    '\\end{document}',
+    '',
+  ].join('\n');
+  const { page, email } = await person(browser, 'pages-two-columns');
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await openPaper(page, await zipOf('Two columns', main));
+
+  const title = page.locator(`${GALLEY} [data-crop="twocolumn"]`);
+  const firstSheet = page.locator(`${VIEW} .pg-sheet`).first();
+  await expect(title.locator('canvas')).toBeVisible({ timeout: 60_000 });
+  await expect
+    .poll(() =>
+      title.evaluate((el) => {
+        const canvas = el.querySelector('canvas');
+        return !!canvas?.width && el.clientWidth >= canvas.clientWidth;
+      }),
+    )
+    .toBe(true);
+
+  // The new text must land on each side of the same sheet, below the title.
+  const left = 'Marker10';
+  const right = await firstSheet.evaluate((sheet) => {
+    const bounds = sheet.getBoundingClientRect();
+    const middle = bounds.left + bounds.width / 2;
+    for (const line of sheet.closest('.pg-root')!.querySelectorAll('.pg-galley .pg-l')) {
+      const marker = line.textContent?.match(/^Marker\d+/)?.[0];
+      if (!marker) continue;
+      const box = line.getBoundingClientRect();
+      if (box.left > middle && box.top >= bounds.top && box.bottom <= bounds.bottom) return marker;
+    }
+    return null;
+  });
+  expect(right).not.toBeNull();
+  for (const [marker, insert] of [
+    [left, '-left'],
+    [right!, '-right'],
+  ]) {
+    const at = await pointAfter(page, GALLEY, marker);
+    const sheet = (await firstSheet.boundingBox())!;
+    const heading = (await title.boundingBox())!;
+    expect(at.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+    expect(at.y).toBeLessThan(sheet.y + sheet.height);
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.type(insert);
+  }
+  await typingSaved(page);
+  expect((await downloaded(page)).toString()).toBe(
+    main
+      .replace(`${left} opens`, `${left}-left opens`)
+      .replace(`${right} opens`, `${right}-right opens`),
+  );
+});
 
 test('typing, deleting, Enter and undo on the pages write what the source view writes', async ({
   browser,
