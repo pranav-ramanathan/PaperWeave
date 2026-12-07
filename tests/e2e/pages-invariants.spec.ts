@@ -392,6 +392,28 @@ else {
     }
   });
 
+  test('fixed: Escape from a figure leaves a writable caret before damaged LaTeX', async ({
+    browser,
+  }) => {
+    test.setTimeout(10 * 60_000);
+    const s = await Session.open(browser, 'pages-inv-frozen-figure', 'inline');
+    try {
+      await s.step({ k: 'breakBuild', anchor: 'Gannet' });
+      const before = s.model;
+      const end = before.indexOf('\\end{figure}') + '\\end{figure}'.length;
+      expect(before.slice(end)).toMatch(/^\n\nDistance, not distrust[\s\S]*Gannet}/);
+
+      await s.step({ k: 'picture', env: 'figure', then: 'Enter-Escape' });
+      await s.page.keyboard.type('Fresh prose.', { delay: 50 });
+      await s.saved(
+        { exact: [`${before.slice(0, end)}\n\nFresh prose.${before.slice(end)}`] },
+        'the keys are saved between the figure and the damaged paragraph',
+      );
+    } finally {
+      await s.close();
+    }
+  });
+
   // INV-6 for the other insert that needs lines of its own: a display equation asked for with
   // the caret in a heading goes after the heading (and the `\\label` that is the heading's), the
   // caret after it in a paragraph of its own, and the paper still builds.

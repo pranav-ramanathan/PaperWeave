@@ -545,6 +545,13 @@ export function createHard(env: HardEnv): Hards {
     const $at = doc.resolve(Math.max(0, Math.min(pos, doc.content.size)));
     const j = nextBlock(doc, $at.index(0) + (dir > 0 ? 0 : -1), dir);
     view.focus();
+    // A damaged paragraph cannot take the caret. Leave a writable paragraph beside the picture.
+    if (j >= 0 && dir === 1 && env.editable() && doc.child(j).type.name === 'frozen') {
+      const at = startOf(doc, j);
+      const tr = view.state.tr.insert(at, view.state.schema.nodes.paragraph.create());
+      view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 1)).scrollIntoView());
+      return;
+    }
     if (j >= 0 && arriveAt(view, j, dir)) return;
     const sel =
       Selection.findFrom($at, dir, true) ??
