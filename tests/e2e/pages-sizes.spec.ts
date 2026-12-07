@@ -169,7 +169,14 @@ const sizes = (page: Page): Promise<Sizes> =>
     }));
     const ctx = document.createElement('canvas').getContext('2d')!;
     const spaces = [...root.querySelectorAll<HTMLElement>('.pg-l')]
-      .filter((l) => l.style.wordSpacing && l.closest('.pg-b')?.hasAttribute('data-pinned'))
+      // An atom on a line carries the line's decoration but has no word spaces of its own (one
+      // that prints nothing, a % comment, is 0 px): its line's text is measured.
+      .filter(
+        (l) =>
+          l.style.wordSpacing &&
+          !l.classList.contains('pw-atom') &&
+          l.closest('.pg-b')?.hasAttribute('data-pinned'),
+      )
       .map((l) => {
         const cs = getComputedStyle(l);
         ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
