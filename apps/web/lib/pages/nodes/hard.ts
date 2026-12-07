@@ -196,6 +196,24 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     pieces.map((r) => `${r.page}:${r.w}x${r.h}:${props.offset?.(r) ?? 0}`).join(',') +
     `@${props.pxPerPt}`;
 
+  /**
+   * Named by what the PDF says there, once it is read (the picture may come first). Again for
+   * each build, as a canvas repainted in place shows the new build's words.
+   */
+  function name(c: HTMLCanvasElement, r: Rect) {
+    const build = props.build ?? '';
+    if (c.dataset.namedFor === build) return;
+    c.dataset.namedFor = build;
+    props.text?.(r).then(
+      (said) => {
+        if (!said.trim() || c.dataset.namedFor !== build) return;
+        c.setAttribute('aria-label', said);
+        c.dataset.named = 'pdf';
+      },
+      () => {},
+    );
+  }
+
   /** Canvases for the pieces, sized as the build gave them and empty. */
   function makeCanvases(pieces: readonly Rect[]) {
     const p = props;
@@ -205,15 +223,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
       c.setAttribute('aria-label', p.name || pictureName(p.env, p.source));
       c.setAttribute('aria-describedby', how.id);
       c.dataset.named = 'source';
-      // Named by what the PDF says there, once it is read (the picture may come first).
-      p.text?.(r).then(
-        (said) => {
-          if (!said.trim()) return;
-          c.setAttribute('aria-label', said);
-          c.dataset.named = 'pdf';
-        },
-        () => {},
-      );
+      name(c, r);
       // No pixels until a picture is painted (a canvas starts at 300 by 150).
       c.width = c.height = 0;
       c.style.display = 'block';
@@ -286,7 +296,8 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     const height = pieces.reduce((sum, r) => sum + r.h * p.pxPerPt, 0);
     const same = canvases.length > 0 && shape === shown;
     let target = canvases;
-    if (!same) {
+    if (same) canvases.forEach((c, i) => name(c, pieces[i]!));
+    else {
       target = makeCanvases(pieces);
       // Nothing on show yet: the empty boxes hold the place. Otherwise the old picture stays
       // until every piece of the new one is ready, and they are swapped in together.
