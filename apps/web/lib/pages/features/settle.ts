@@ -13,7 +13,8 @@
 //
 // And that no line of text is hidden (G1-F26, covered.ts): what is drawn in the window is read
 // from the screen after every change to it (anyone's transaction, a build heard, a scroll), in
-// every state of the build, once the keys have stopped. A block with a hidden row is laid out
+// every state of the build, once the keys have stopped and no page is behind (`whenToRead`: not
+// after each step that lays out the pages out of sight). A block with a hidden row is laid out
 // afresh once; a row still hidden a second and a half later is named by the status, in red
 // (`data-state="covered"`), until it is seen again. The root says how many were found when it
 // last looked (`data-cover`; absent while it has not, or is not sure yet).
@@ -23,7 +24,7 @@ import { NodeSelection, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { builds, onPdf, pdfNow } from '../../pdfstate';
 import type { Here } from '../carry';
-import { type BlockSeen, type Hidden, hiddenRows, measure } from '../covered';
+import { type BlockSeen, type Hidden, hiddenRows, measure, whenToRead } from '../covered';
 import type { FeatureEnv, PagesFeature } from '../feature';
 import {
   lookNow,
@@ -145,6 +146,8 @@ export const settle: PagesFeature = {
           status?.show({ ...f, hidden });
         };
         // ---- No line hidden (covered.ts) ----
+        /** What says whether a page is behind (far.ts, `data-pending`). */
+        const marked = env.opts.marked ?? root;
         /** The lines found hidden when the page was last looked at. */
         let hidden: Hidden[] = [];
         /** What is drawn has changed since it was looked at. */
@@ -156,12 +159,17 @@ export const settle: PagesFeature = {
         let suspect = 0;
         const seeAll = () => {
           if (!unlooked) return;
-          // Not between keys: the screen is read once the person has stopped (a key's own task
-          // and frame read nothing of it), and not while an input method composes.
-          const wait = STILL - (performance.now() - env.lastKey());
-          if (wait > 0 || view.composing) {
+          // Once the person has stopped and the pages are laid out (covered.ts `whenToRead`).
+          // While a page is behind, it is looked at again when none is (`data-pending`, below).
+          const when = whenToRead(
+            performance.now() - env.lastKey(),
+            view.composing,
+            marked.dataset.pending === 'true',
+          );
+          if (when === 'behind') return;
+          if (when !== 'now') {
             clearTimeout(quiet);
-            quiet = window.setTimeout(later, Math.max(wait, 50));
+            quiet = window.setTimeout(later, when);
             return;
           }
           const found = root.hasAttribute('data-reading') ? [] : hiddenNow(env, view);
@@ -222,7 +230,13 @@ export const settle: PagesFeature = {
           });
         };
         const reading = new MutationObserver(() => later());
-        reading.observe(root, { attributes: true, attributeFilter: ['data-reading'] });
+        // And when no page is behind any more: the last step that lays out the pages out of sight
+        // is a transaction, but the view can also stop being behind without one (far.ts `mark`).
+        // (One element is observed once: observed again, it would forget the first attribute.)
+        const pending = marked === root ? ['data-reading', 'data-pending'] : ['data-reading'];
+        reading.observe(root, { attributes: true, attributeFilter: pending });
+        if (marked !== root)
+          reading.observe(marked, { attributes: true, attributeFilter: ['data-pending'] });
         // A picture is named by what the PDF prints in it, once that is read (hard.ts): the list
         // names it so (G1-F22), and is looked at again when a name arrives.
         reading.observe(view.dom, {
@@ -254,8 +268,6 @@ export const settle: PagesFeature = {
 
 // ------------------------------------------------------------------ No line hidden
 
-/** How long after a key the screen is read for hidden lines, in milliseconds. */
-const STILL = 600;
 /** How long a row has to stay hidden before the status says so, in milliseconds. */
 const HELD = 1500;
 

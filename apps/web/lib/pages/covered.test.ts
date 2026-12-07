@@ -3,7 +3,7 @@
 // paragraph of the reviewer's paper after her co-author's edit, a box of three rows with a fourth
 // row drawn below it, in the place of the table.
 import { describe, expect, test } from 'vitest';
-import { type BlockSeen, hiddenRows, hiddenWords, rowWords } from './covered';
+import { type BlockSeen, hiddenRows, hiddenWords, rowWords, STILL, whenToRead } from './covered';
 import { AHEAD, approximately, FAILED, type PageFacts, pageStatus } from './honest';
 
 const LH = 18;
@@ -130,5 +130,26 @@ describe('what the status says of a hidden line', () => {
   test('none hidden, or the reading layout (the browser sets the text there): the status is as it was', () => {
     expect(pageStatus(facts({ hidden: [] })).state).toBe('matches');
     expect(pageStatus(facts({ reading: true, hidden })).state).toBe('reading');
+  });
+});
+
+describe('whenToRead', () => {
+  test('not between keys: it waits until the keys have stopped, and while an input method composes', () => {
+    expect(whenToRead(0, false, false)).toBe(STILL);
+    expect(whenToRead(STILL - 200, false, false)).toBe(200);
+    // Never sooner than 50 ms: a timer of a millisecond or two would come round again at once.
+    expect(whenToRead(STILL - 10, false, false)).toBe(50);
+    expect(whenToRead(STILL + 1000, true, false)).toBe(50);
+  });
+
+  test('not while a page is behind: every step that brings the pages out of sight up to date is a transaction, and the screen is read once they are done, not after each', () => {
+    expect(whenToRead(STILL + 1000, false, true)).toBe('behind');
+    // The keys come first: until they have stopped, it waits for them as before.
+    expect(whenToRead(0, false, true)).toBe(STILL);
+  });
+
+  test('read now once the keys have stopped, nothing composes and no page is behind', () => {
+    expect(whenToRead(STILL, false, false)).toBe('now');
+    expect(whenToRead(STILL + 1000, false, false)).toBe('now');
   });
 });
