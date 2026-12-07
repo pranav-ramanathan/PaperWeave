@@ -582,10 +582,15 @@ test.afterAll(async () => {
     notYet: NOT_YET,
     notes,
   });
-  // Set as the repository's formatter sets Markdown, so that the file checked in is what it wrote.
-  const doc = join(REPO, 'docs/pages-fidelity.md');
-  const options = await prettier.resolveConfig(doc);
-  writeFileSync(doc, await prettier.format(text, { ...options, filepath: doc }));
+  // Only a complete set of fidelity measurements should replace the checked-in report.
+  if (
+    rows.length === FIXTURES.length * POLICIES.length * 2 &&
+    sessions.length === POLICIES.length
+  ) {
+    const doc = join(REPO, 'docs/pages-fidelity.md');
+    const options = await prettier.resolveConfig(doc);
+    writeFileSync(doc, await prettier.format(text, { ...options, filepath: doc }));
+  }
   mkdirSync(join(REPO, 'test-results'), { recursive: true });
   writeFileSync(
     join(REPO, 'test-results/pages-fidelity.json'),
@@ -594,8 +599,10 @@ test.afterAll(async () => {
   console.log(text);
 });
 
-for (const fixture of FIXTURES)
-  test(`fidelity: ${fixture.name}, both policies, live and settled`, async ({ browser }) => {
+for (const fixture of FIXTURES) {
+  const title = `fidelity: ${fixture.name}, both policies, live and settled`;
+  // The gate's fixture on every pull request; the others, and the sessions, in the full run.
+  test(title, { tag: fixture.gate ? [] : ['@extended'] }, async ({ browser }) => {
     test.setTimeout(480_000);
     const { page, editor } = await openPaper(browser, fixture.name, fixture.files());
     const build = await nextBuild(page, null);
@@ -637,6 +644,7 @@ for (const fixture of FIXTURES)
       expect(settled.pinned).toBe(settled.found);
     }
   });
+}
 
 /**
  * A replayed session (DESIGN 5, "page count right before the build"): edits typed into the page,
@@ -738,10 +746,9 @@ async function freshBuild(page: Page, after: string) {
   return id;
 }
 
-for (const policy of POLICIES)
-  test(`session: page count right before each build, article-long, ${policy}`, async ({
-    browser,
-  }) => {
+for (const policy of POLICIES) {
+  const title = `session: page count right before each build, article-long, ${policy}`;
+  test(title, { tag: '@extended' }, async ({ browser }) => {
     test.setTimeout(900_000);
     const { page, editor } = await openPaper(browser, `session ${policy}`, articleLong());
     let build = await nextBuild(page, null);
@@ -768,6 +775,7 @@ for (const policy of POLICIES)
     console.log(`pages fidelity session ${policy}: ${JSON.stringify(steps)}`);
     expect(steps).toHaveLength(SESSION.length);
   });
+}
 
 test('gate: every pinned page of article-basic is within 0.5 pt of the PDF at every line', () => {
   const gate = FIXTURES.find((f) => f.gate)!.name;

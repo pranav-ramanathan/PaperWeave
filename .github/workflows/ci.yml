@@ -415,8 +415,15 @@ jobs:
   # them skip. This job runs every Pages spec except the timing rows, with the switch on, when the
   # run tests everything or the pull request changes Pages. Two workers share the runner. The tests
   # that hold a key's time to a ceiling (@timing) run in the `timing` job below.
-  pages:
+  # Two runners, each with half the tests (Playwright's --shard): it was the last required check
+  # to end on every pull request that changed Pages, about 20 minutes against 6 for the others.
+  pages-part:
     runs-on: ubuntu-latest
+    strategy:
+      # Ordinary PRs report the first failure. Full runs collect both parts.
+      fail-fast: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+      matrix:
+        shard: [1, 2]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -443,12 +450,14 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        # Both cadences cover the same inputs. Run the slow cadence on main, nightly,
-        # manual and ci:full runs. Changes to its spec also exercise it in repeat.
+        # @extended: the slow typing cadence, the fidelity report's other fixtures and replayed
+        # sessions, and the every-word click sweep on the fallback breaker. Each has its like in
+        # every run (the fast cadence, the gate's fixture, the sweep on the default breaker). They
+        # run on main, nightly, manual and ci:full runs, and in repeat when their spec changes.
         run: |
           args=()
-          if [[ "$ORDINARY_PR" == true ]]; then args+=(--grep-invert=@extended); fi
-          pnpm e2e --project=e2e tests/e2e/pages- tests/e2e/pages.spec.ts "${args[@]}"
+          if [[ "$ORDINARY_PR" == true ]]; then args+=(--grep-invert=@extended --max-failures=1); fi
+          pnpm e2e --project=e2e --shard=${{ matrix.shard }}/2 tests/e2e/pages- tests/e2e/pages.spec.ts "${args[@]}"
         env:
           ORDINARY_PR: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
           PAGES: 1
@@ -456,10 +465,23 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pages-results
+          name: pages-results-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The name branch protection requires for the Pages tests: it reports what both parts did (a
+  # skipped or cancelled part would otherwise leave it skipped, which counts as passing), and fails
+  # unless both succeeded.
+  pages:
+    needs: [pages-part]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "pages-part: ${{ needs.pages-part.result }}"
+          test "${{ needs.pages-part.result }}" = success
 
   # The key-to-paint rows of pages-typing.spec.ts (@timing): the `timing` project
   # in playwright.config.ts, one test at a time, alone on its runner, with the same ceilings
