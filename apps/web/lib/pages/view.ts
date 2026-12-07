@@ -88,6 +88,7 @@ import {
   sliceOf,
 } from './anchors';
 import { unprintedOf } from './pageone';
+import { pressOf } from './press';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
 import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
@@ -1343,9 +1344,33 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
    * screen's selection back where it was, and Mod+B made "G\\textbf{annet}" of "Gannet".
    */
   const layAgain = (told: Told) => {
+    if (press.on()) {
+      press.wait(told);
+      // The view says it is behind until then (`data-pending`).
+      afterPress();
+      return;
+    }
     if (!view.composing) readScreen(view);
     view.dispatch(view.state.tr.setMeta(layoutKey, told));
   };
+  /**
+   * A press on the pages, during which the layout is not made again (`pressOf`): what asks for
+   * one meanwhile is answered once the press is over.
+   */
+  const press = pressOf<Told>(root, (tolds) => {
+    if (view.isDestroyed) return;
+    for (const told of tolds) layAgain(told);
+    // The block the caret left with the press, its first lines still as they were typed.
+    if (frozenLeft()) {
+      if (!view.composing) readScreen(view);
+      view.dispatch(view.state.tr);
+    }
+    afterPress();
+  });
+  /** The caret has left the block it was typing in, which is not broken whole again yet. */
+  const frozenLeft = () => !!ctx.frozen && ctx.frozen !== view.state.selection.$head.parent;
+  /** The pages out of sight are gone on with after a press (far.ts), once the view has them. */
+  let afterPress = () => {};
   const env: FeatureEnv = {
     root,
     source,
@@ -1517,8 +1542,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
             told.budget,
             true,
           );
-        // The caret has left the block it was typing in: that block is broken whole again.
-        if (ctx.frozen && ctx.frozen !== state.selection.$head.parent) {
+        // The caret has left the block it was typing in: that block is broken whole again. Not
+        // while the press that took the caret out of it is under way (`pressOf`): broken again,
+        // the block may be a line shorter, and every line below it, the one pressed on too,
+        // would move from under the pointer.
+        if (ctx.frozen && ctx.frozen !== state.selection.$head.parent && !press.on()) {
           ctx.texts.delete(ctx.frozen);
           ctx.frozen = null;
           next = lay(state.doc, next, next.decos, ctx, near(), null);
@@ -1555,9 +1583,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         },
         rough: () => layoutKey.getState(view.state)!.rough >= 0,
         flush: (upTo, budget) => layAgain({ flush: upTo, budget }),
-        busy: () => view.composing || fontsDue !== null,
+        busy: () => view.composing || fontsDue !== null || press.on(),
+        held: () => press.waiting() || (press.on() && frozenLeft()),
         lastKey: () => lastKey,
       });
+      afterPress = far.later;
       // Faces that arrived since the last layout, not laid out for yet (`fontsChanged`).
       let fontsDue: 'all' | 'maths' | null = null;
       let fontsFrame = 0;
@@ -1566,7 +1596,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // A press that is not on a line's own text (a margin, after a short line, below a column's
       // last line): the browser would look for the nearest text in the galley as it is laid out,
       // not as it is shown, so the place is found from the layout instead.
-      const press = (event: MouseEvent) => {
+      const beside = (event: MouseEvent) => {
         pressed = true;
         // Taken already: a press on a picture selects it (nodes/hardview.ts, G1-F16).
         if (event.button !== 0 || event.detail > 1 || event.defaultPrevented) return;
@@ -1644,7 +1674,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         layAgain({ policy });
         source.say?.(`Line breaking: ${POLICY_NAMES[policy]}.`);
       });
-      root.addEventListener('mousedown', press);
+      root.addEventListener('mousedown', beside);
       view.dom.addEventListener('compositionend', composed);
       document.fonts.addEventListener('loadingdone', fontsChanged);
       return {
@@ -1658,7 +1688,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           clearTimeout(fontsFrame);
           offPolicy();
           far.destroy();
-          root.removeEventListener('mousedown', press);
+          root.removeEventListener('mousedown', beside);
           view.dom.removeEventListener('compositionend', composed);
           document.fonts.removeEventListener('loadingdone', fontsChanged);
           rules.destroy();
@@ -2031,6 +2061,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       return stretchOf(bridge.model, view.state.doc, from, to);
     },
     destroy() {
+      press.destroy();
       root.removeEventListener('blur', leave, true);
       keepAfter = null;
       undo.removeTrackedOrigin(bridge);
