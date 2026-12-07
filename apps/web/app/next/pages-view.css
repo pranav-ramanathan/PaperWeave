@@ -175,6 +175,17 @@
 .pg-galley ol {
   list-style: decimal;
 }
+/* A nested list's items, one list indent in for each level (the layout sets them that much
+   narrower, view.ts `settingOf`); their markers are in text.css. */
+.pg-galley li[data-depth='1'] {
+  margin-left: var(--pg-list);
+}
+.pg-galley li[data-depth='2'] {
+  margin-left: calc(2 * var(--pg-list));
+}
+.pg-galley li[data-depth='3'] {
+  margin-left: calc(3 * var(--pg-list));
+}
 .pg-galley em,
 .pg-galley i {
   font-style: italic;

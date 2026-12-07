@@ -106,6 +106,19 @@ export function stretchOf(m: Model, doc: PMNode, from: number, to: number): Sour
     // Across blocks: only from paragraph to paragraph, with nothing but paragraphs between.
     for (let k = x.block; k <= y.block; k++)
       if (m.blocks[k].body.kind !== 'para') return { refused: refusedWords.blocks };
+  } else {
+    // In one list, from one level into another: the stretch would take in a nested list's
+    // `\begin` or `\end` line without the other (P28).
+    const $f = doc.resolve(from);
+    const $t = doc.resolve(to);
+    const list = $f.node(1);
+    const level = (k: number): number => list.child(k).attrs.depth ?? 0;
+    if (list.type.name === 'list' && $f.depth === 2 && $t.depth === 2) {
+      const d = level($f.index(1));
+      for (let k = $f.index(1); k <= $t.index(1); k++)
+        if (level(k) < d || (k === $t.index(1) && level(k) !== d))
+          return { refused: refusedWords.blocks };
+    }
   }
   // Inward first; an end widened over a style's command only where that closes what is open.
   const inner = [toSrc(m, doc, from, 1), toSrc(m, doc, to, -1)] as const;

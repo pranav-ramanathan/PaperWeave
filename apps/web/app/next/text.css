@@ -102,6 +102,61 @@
 .visual li {
   margin: 0.15em 0;
 }
+/* A list in a list item: its items follow their parent's in the same list (P28), indented by their
+   depth and marked as LaTeX's article marks each level: –, ∗, · and (a), i., A. Each level counts
+   its own items, and adds none to the levels above. */
+.visual li[data-depth='1'] {
+  margin-left: 1.6em;
+}
+.visual li[data-depth='2'] {
+  margin-left: 3.2em;
+}
+.visual li[data-depth='3'] {
+  margin-left: 4.8em;
+}
+:is(.visual, .pg-galley) li:not([data-depth]) {
+  counter-reset: pw-l1 pw-l2 pw-l3;
+}
+:is(.visual, .pg-galley) li[data-depth='1'] {
+  counter-increment: list-item 0 pw-l1;
+  counter-reset: pw-l2 pw-l3;
+}
+:is(.visual, .pg-galley) li[data-depth='2'] {
+  counter-increment: list-item 0 pw-l2;
+  counter-reset: pw-l3;
+}
+:is(.visual, .pg-galley) li[data-depth='3'] {
+  counter-increment: list-item 0 pw-l3;
+}
+:is(.visual, .pg-galley) li[data-env='itemize'][data-depth='1'] {
+  list-style-type: '– ';
+}
+:is(.visual, .pg-galley) li[data-env='itemize'][data-depth='2'] {
+  list-style-type: '∗ ';
+}
+:is(.visual, .pg-galley) li[data-env='itemize'][data-depth='3'] {
+  list-style-type: '· ';
+}
+:is(.visual, .pg-galley) li[data-env='enumerate'][data-depth='1']::marker {
+  content: '(' counter(pw-l1, lower-alpha) ') ';
+}
+:is(.visual, .pg-galley) li[data-env='enumerate'][data-depth='2']::marker {
+  content: counter(pw-l2, lower-roman) '. ';
+}
+:is(.visual, .pg-galley) li[data-env='enumerate'][data-depth='3']::marker {
+  content: counter(pw-l3, upper-alpha) '. ';
+}
+/* A description's item is marked by its term alone; any `\item[label]` by what it says, as
+   written (its LaTeX, until the label is drawn). */
+:is(.visual, .pg-galley) li[data-env='description'] {
+  list-style-type: none;
+}
+:is(.visual, .pg-galley) li[data-label]::marker {
+  content: attr(data-label) '\00a0';
+}
+:is(.visual, .pg-galley) li[data-env='description'][data-label]::marker {
+  font-weight: 700;
+}
 .visual strong {
   font-weight: 650;
 }
