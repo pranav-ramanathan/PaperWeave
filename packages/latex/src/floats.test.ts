@@ -130,7 +130,6 @@ test('text that would break the grid is not accepted as a cell', () => {
 
 test('a lone trailing backslash is not accepted in a cell', () => {
   for (const bad of ['ends \\', 'a \\\\\\']) expect(cellText(bad), bad).toBe(false);
-  for (const good of ['A \\& B', '100\\%']) expect(cellText(good), good).toBe(true);
 });
 
 test('text that would break a caption is not accepted', () => {

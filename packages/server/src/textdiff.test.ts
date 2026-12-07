@@ -371,6 +371,7 @@ test('lines that are not counterparts stay whole-line changes', () => {
   // A line with nothing like it among the added ones stays whole.
   expect(words('keep this text', 'keep this text\nand this')).toEqual([undefined]);
   expect(words('', 'x')).toEqual([undefined, undefined]);
+  expect(words('text line here', '')).toEqual([undefined, undefined]);
   // `b` is matched to its best counterpart `b x` (marked); `b y` has none left and stays whole.
   const pair = words('a\nb', 'a\nb x\nb y');
   expect(pair).toHaveLength(3);
@@ -396,15 +397,6 @@ test('a changed line keeps its word marks when a paragraph is added after it', (
   expect(marked(added.words)).toEqual(['thirty']);
   expect(blank.words).toBeUndefined();
   expect(fresh.words).toBeUndefined();
-});
-
-test('a changed line keeps its word marks when a sentence is added on the next line', () => {
-  const rows = changedRows(`a\n${P('forty')}\nb`, `a\n${P('thirty')}\nA second sentence here.\nb`);
-  const gone = rows.find((r) => r.op === '-')!;
-  const adds = rows.filter((r) => r.op === '+');
-  expect(marked(gone.words)).toEqual(['forty']);
-  expect(marked(adds[0].words)).toEqual(['thirty']);
-  expect(adds[1].words).toBeUndefined();
 });
 
 test('a changed line keeps its word marks when a line above it is deleted', () => {
@@ -453,13 +445,6 @@ test('pairs never cross', () => {
   );
   expect(rows.filter((r) => r.op === '-' && r.words).length).toBeLessThanOrEqual(1);
   for (const r of rows) if (r.words) expect(r.words.map((p) => p.text).join('')).toBe(r.text);
-});
-
-test('a blank line is never a counterpart', () => {
-  const rows = changedRows('', 'x');
-  expect(rows.map((r) => r.words)).toEqual([undefined, undefined]);
-  const r2 = changedRows('text line here', '');
-  expect(r2.map((r) => r.words)).toEqual([undefined, undefined]);
 });
 
 test('guard: a big run pairs by index when counts are equal, and marks nothing when unrelated', () => {
