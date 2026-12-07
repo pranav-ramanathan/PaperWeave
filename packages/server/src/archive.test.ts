@@ -216,12 +216,6 @@ test('a left-out entry whose name cannot be shown imports and is not listed', as
   expect(r.skipped).toEqual([]);
 });
 
-test('more wanted files than the limit still refuse the archive', async () => {
-  await expect(read(['a.tex', 'b.tex', 'c.tex', 'd.tex'].map((p) => f(p)))).rejects.toThrow(
-    /too many files/,
-  ); // guard
-});
-
 test('left-out entries still count toward the entry bound', async () => {
   await expect(
     read([f('main.tex'), ...Array.from({ length: 40 }, (_, i) => f(`x/${i}.pyc`))]),

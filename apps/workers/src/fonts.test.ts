@@ -1,7 +1,15 @@
 import { brotliDecompressSync } from 'node:zlib';
 import { nameTable, readNames, type Tables } from '@paperweave/latex';
 import { expect, test } from 'vitest';
-import { cssFamily, packageLicence, parseEnc, texFontSpec, webLicence, woff2 } from './fonts.ts';
+import {
+  cssFamily,
+  makeTexFont,
+  packageLicence,
+  parseEnc,
+  texFontSpec,
+  webLicence,
+  woff2,
+} from './fonts.ts';
 
 test('Times, Computer Modern, Helvetica, Courier and Palatino name their OpenType font in the image', () => {
   const file = (name: string) => texFontSpec(name)?.file;
@@ -38,6 +46,11 @@ test('the family names are the ones the type of a look is set in (apps/web/lib/p
   // Only the 10 point face answers to the family itself; the others by their own name.
   expect(cssFamily(texFontSpec('cmr10')!)).toBe('PW Latin Modern');
   expect(cssFamily(texFontSpec('cmr12')!)).toBe('PW cmr12');
+});
+
+test('maths fonts and GPL Type 1 fonts are refused before the image is read', async () => {
+  for (const name of ['cmmi10', 'utmr8a-gpl', 'txtt', 'sfrm1095'])
+    await expect(makeTexFont(name)).rejects.toThrow(/not a font this service serves/);
 });
 
 test('maths fonts, Type 1 only fonts and GPL fonts are not served', () => {

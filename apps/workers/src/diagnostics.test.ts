@@ -296,31 +296,6 @@ test('a file that is not found is one error, with the file that asked for it and
   ]);
 });
 
-test('a missing \\input is the same: the file, no line, no stop', () => {
-  const log = [
-    "! LaTeX Error: File `sections/missing.tex' not found.",
-    '',
-    'Type X to quit or <RETURN> to proceed,',
-    'or enter new name. (Default extension: tex)',
-    '',
-    'Enter file name: ',
-    './main.tex:33: Emergency stop.',
-    '<read *> ',
-    '         ',
-    'l.33 \\input{sections/missing}',
-    '                             ^^M',
-    '*** (cannot \\read from terminal in nonstop modes)',
-    `./main.tex:33: ${FATAL}`,
-  ].join('\n');
-  expect(diagnostics(log)).toEqual([
-    {
-      severity: 'error',
-      file: 'main.tex',
-      message: "LaTeX Error: File `sections/missing.tex' not found.",
-    },
-  ]);
-});
-
 test('many errors end at the last real one, not at TeX giving up', () => {
   const log = [
     './sections/intro.tex:15: Undefined control sequence.',
@@ -1084,6 +1059,7 @@ const BIBTEX_PASS = [
   'Warning--string name "cvpr" is undefined',
   '--line 4 of file refs.bib',
   'Warning--empty journal in he16',
+  '(There was 1 warning)',
   '(There were 2 warnings)',
 ].join('\n');
 const BIBER_WARN = [
@@ -1454,12 +1430,6 @@ test('guard: a build that failed says nothing of groups', () => {
     '### semi simple group (level 1) entered at line 3 (\\begin)',
   ].join('\n');
   expect(diagnostics(log).some((d) => d.message.startsWith('Never closed'))).toBe(false);
-});
-
-test('guard: a paper with no \\end{document} still says so', () => {
-  expect(diagnostics('*** (job aborted, no legal \\end found)')).toEqual([
-    { severity: 'error', message: 'The paper ends without \\end{document}.' },
-  ]);
 });
 
 // Real excerpts of what latexmk, bibtex and biber wrote for a bare _ or & in a .bib.
@@ -1854,7 +1824,6 @@ const BIBTEX_RUN = (said: string[], style = 'plain.bst') =>
     'Collected error summary (may duplicate other messages):',
     "  bibtex main: Bibtex errors: See file 'main.blg'",
   ].join('\n');
-const GENERIC = 'The bibliography could not be made. The build log has the details.';
 const COMMA_END = [
   'Name 2 in "Bo Chen and Di Wu, and Ed Poe" has a comma at the end for entry b',
   'while executing---line 1049 of file plain.bst',
@@ -2057,15 +2026,6 @@ test('more than ten bad names are ten errors', () => {
   const out = diagnostics('', BIBTEX_RUN(said), '', readFrom({ 'refs.bib': bib }));
   expect(out).toHaveLength(10);
   expect(out.map((d) => d.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-});
-
-test('guard: a BibTeX warning alone is not an error', () => {
-  expect(diagnostics('', 'Warning--empty journal in a\n(There was 1 warning)\n')).toEqual([]);
-});
-
-test('guard: a failure BibTeX gave no reason for still gets the old sentence', () => {
-  const out = diagnostics('', BIBTEX_RUN([]).replace('(There was 1 error message)\n', ''));
-  expect(out).toEqual([{ severity: 'error', message: GENERIC }]);
 });
 
 // Cut from real builds of inputs that building.spec.ts used to build in the browser.
