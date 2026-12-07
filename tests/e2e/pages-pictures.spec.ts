@@ -598,6 +598,11 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     const page = await opened(browser, 'pages-pictures-edit', [
       { path: 'main.tex', text: THEOREMS },
     ]);
+    // The LaTeX textarea uses the browser's native text navigation keys.
+    const mac = await page.evaluate(() => navigator.platform.includes('Mac'));
+    const documentStart = mac ? 'Meta+ArrowUp' : 'ControlOrMeta+Home';
+    const documentEnd = mac ? 'Meta+ArrowDown' : 'ControlOrMeta+End';
+    const lineStart = mac ? 'Meta+ArrowLeft' : 'Home';
     // The table, opened from the keyboard: the caret at the start, the field in view and wrapped,
     // and the bar names the environment and its label.
     await select(page, 'table');
@@ -620,9 +625,9 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     f = await field(page);
     expect([f.focused, f.start]).toEqual([true, f.value.length]);
     // "Ensemble size & 40" becomes 41: the sixth line, seventeen characters in.
-    await page.keyboard.press('ControlOrMeta+Home');
+    await page.keyboard.press(documentStart);
     for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Home');
+    await page.keyboard.press(lineStart);
     for (let i = 0; i < 'Ensemble size & 4'.length; i++) await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Shift+ArrowRight');
     await page.keyboard.type('1');
@@ -647,7 +652,7 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     await select(page, 'proof');
     await page.keyboard.press('Enter');
     await expect(page.locator(MINI)).toBeFocused();
-    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.press(documentEnd);
     await page.keyboard.type(' % edited in pages');
     await page.keyboard.press('Escape');
     await expect(page.locator(MINI)).toHaveCount(0);
@@ -674,7 +679,7 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     }
     await page.keyboard.press('Enter');
     await expect(page.locator(MINI)).toBeFocused();
-    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.press(documentEnd);
     await page.keyboard.type('{');
     await page.keyboard.press('Escape');
     await expect(page.locator(`${GALLEY} .pg-hard-note`)).toHaveText(/cannot stand alone/);
