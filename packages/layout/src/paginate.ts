@@ -346,7 +346,7 @@ export function buildColumn(
   if (used > 0 && start < n) {
     const p = penaltyAt(blocks, start, line, rules);
     if (p < INF_PENALTY) {
-      [best, least] = [[start, line], pageCost(used, goal, 0, p, shrink, inserts)];
+      [best, least] = [[start, line], pageCost(used, goal, stretch, p, shrink, inserts)];
       kept = [feet.length, wait.length];
       // Already full: nothing more goes on this page.
       if (least === AWFUL_BAD) return { block: start, line, seen: start, feet, held: wait };

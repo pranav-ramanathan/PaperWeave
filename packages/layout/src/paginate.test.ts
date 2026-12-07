@@ -610,7 +610,7 @@ describe('footnotes at the foot of the page (P15c)', () => {
   });
 
   test('a note too long for the room left is split, and the rest is first at the next foot', () => {
-    // After row 3 (48), 110 is left below the skip: six of the note's eight lines fit (60), and
+    // After row 3 (48), 62 is left below the skip: six of the note's eight lines fit (60), and
     // the page then ends after the mark's row. The other two head the next page's notes.
     const pag = paginate(
       [para('p', 15, [{ row: 3, lines: 8 }]), para('q', 4, [{ row: 0, lines: 1 }])],
@@ -1173,7 +1173,10 @@ describe('article-footnotes: twelve notes, on the pages the PDF has them', () =>
     let page = 0;
     for (const [i, b] of PDF.entries())
       for (const [line, [p]] of b.baselines.entries())
-        if (p !== page) (starts.push([i, line]), (page = p));
+        if (p !== page) {
+          starts.push([i, line]);
+          page = p;
+        }
     expect(pag.columns.map((c) => [c.block, c.line])).toEqual(starts);
   });
 
