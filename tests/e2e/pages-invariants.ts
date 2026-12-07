@@ -416,6 +416,15 @@ const count = (text: string, s: string) => (s ? text.split(s).length - 1 : 0);
 /** Where the caret is in the source, if known: an offset, or "a new paragraph will start at". */
 type Caret = { at: number } | { newPara: number } | null;
 
+/** Keep the kind of caret when another writer changes the source before it. */
+function rebaseCaret(caret: Caret, at: number, delta: number): Caret {
+  if (!caret) return null;
+  const offset = 'at' in caret ? caret.at : caret.newPara;
+  if (offset === at) return null;
+  if (offset < at) return caret;
+  return 'at' in caret ? { at: offset + delta } : { newPara: offset + delta };
+}
+
 /**
  * What the saved file should be after a step. `exact`: one of these texts. `region`: the text
  * before `from` and after `to` unchanged, and each counted string there `delta` more times.
@@ -1815,7 +1824,6 @@ export class Session {
     const opened = !this.coauthor;
     const b = await this.coCaret(at + anchor.length);
     if (opened) await this.saved({ exact: [this.model] }, 'the co-author joining changes nothing');
-    const c = this.caret && 'at' in this.caret ? this.caret.at : null;
     const where = at + anchor.length;
     await b.keyboard.type(text, { delay: 40 });
     await this.coSaved(
@@ -1826,8 +1834,7 @@ export class Session {
       text.trim(),
       { timeout: 15_000 },
     );
-    if (c !== null) this.caret = c > where ? { at: c + text.length } : c < where ? { at: c } : null;
-    if (opened) this.caret = null;
+    this.caret = opened ? null : rebaseCaret(this.caret, where, text.length);
   }
 
   async breakBuild(anchor: string) {
@@ -1874,12 +1881,11 @@ export class Session {
     const b = await this.coCaret(at + 1);
     await b.keyboard.press('Backspace');
     this.stray = null;
-    const c = this.caret && 'at' in this.caret ? this.caret.at : null;
     await this.coSaved(
       this.model.slice(0, at) + this.model.slice(at + 1),
       'the stray brace deleted is saved',
     );
-    if (c !== null) this.caret = c > at ? { at: c - 1 } : c < at ? { at: c } : null;
+    this.caret = rebaseCaret(this.caret, at, -1);
   }
 
   // -------------------------------------------------------------- Checks
