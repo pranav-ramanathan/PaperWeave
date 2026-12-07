@@ -192,8 +192,9 @@ const CSS = `
    which scales the face's capitals to 70%: lowercase letters are drawn so (lettersOf). */
 .pw-c-scl{font-size:${SMALL_CAPS}em;text-transform:uppercase}
 /* Where the look serves them (Latin Modern's, --pg-caps: F27-SMALLCAPS), in TeX's small capitals
-   themselves, whose lowercase letters are the small capitals: none made by the browser. */
-.pw-c.pw-c-csc{font-family:var(--pg-caps),serif;font-variant-caps:normal;font-synthesis:none}
+   themselves, whose lowercase letters are the small capitals: still small capitals to whoever
+   reads the style, but none made by the browser (the face has no small-caps feature to use). */
+.pw-c.pw-c-csc{font-family:var(--pg-caps),serif;font-synthesis:none}
 .pw-c.pw-c-it{font-style:italic}
 .pw-c.pw-c-sl{font-style:oblique}
 .pw-c.pw-c-bf{font-weight:700}
