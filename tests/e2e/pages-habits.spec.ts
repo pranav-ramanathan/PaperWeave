@@ -397,10 +397,14 @@ test('the shortcuts the toolbar advertises work from the page', async ({ browser
   ];
   await clickAfterWord(page, 'Swift');
   for (const [tool, keys, dialog] of advertised) {
+    const announced = keys.replace(
+      'ControlOrMeta',
+      process.platform === 'darwin' ? 'Meta' : 'Control',
+    );
     await expect(
       tools.getByRole('button', { name: tool, exact: true }),
-      `${tool} advertises ${keys}`,
-    ).toHaveAttribute('aria-keyshortcuts', new RegExp(keys.replaceAll('+', '\\+')));
+      `${tool} advertises ${announced}`,
+    ).toHaveAttribute('aria-keyshortcuts', new RegExp(announced.replaceAll('+', '\\+')));
     await page.keyboard.press(keys);
     const win = page.getByRole('dialog', { name: dialog });
     await expect(win, `${keys} opens "${dialog}"`).toBeVisible();
