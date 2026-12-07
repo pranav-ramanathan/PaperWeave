@@ -219,7 +219,7 @@ test('typing $…$ makes an inline formula with the typed TeX in it; a lone $ st
   await page.keyboard.type(' is $y$');
   await expect(page.locator(FORMULAS)).toHaveCount(3);
   await savedAs(page, change(want, about('Wren'), after('Wren', ' is $y$')));
-  await page.keyboard.press('Control+Z');
+  await page.keyboard.press('ControlOrMeta+Z');
   want = change(want, about('Wren'), after('Wren', ' is \\$y\\$'));
   await savedAs(page, want);
   await expect(page.locator(FORMULAS)).toHaveCount(2);
@@ -390,10 +390,10 @@ test('the shortcuts the toolbar advertises work from the page', async ({ browser
   // What the toolbar advertises is what works: each key opens the window of its tool, from the
   // text, and Escape gives the keyboard back to the text.
   const advertised: [tool: string, keys: string, dialog: string][] = [
-    ['Equation', 'Control+Shift+E', 'Insert an equation'],
-    ['Citation', 'Control+Alt+K', 'Insert a citation'],
-    ['Reference', 'Control+Alt+R', 'Insert a reference'],
-    ['Footnote', 'Control+Alt+F', 'Insert a footnote'],
+    ['Equation', 'ControlOrMeta+Shift+E', 'Insert an equation'],
+    ['Citation', 'ControlOrMeta+Alt+K', 'Insert a citation'],
+    ['Reference', 'ControlOrMeta+Alt+R', 'Insert a reference'],
+    ['Footnote', 'ControlOrMeta+Alt+F', 'Insert a footnote'],
   ];
   await clickAfterWord(page, 'Swift');
   for (const [tool, keys, dialog] of advertised) {
@@ -425,7 +425,7 @@ test('the shortcuts the toolbar advertises work from the page', async ({ browser
   await clickAfterWord(page, 'Tern');
   for (let i = 0; i < 'Tern'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
   await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('Tern');
-  await page.keyboard.press('Control+I');
+  await page.keyboard.press('ControlOrMeta+I');
   await savedAs(
     page,
     change(MAIN, about('Tern'), (p) => p.replace('Tern', '\\emph{Tern}')),

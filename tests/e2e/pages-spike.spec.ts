@@ -737,7 +737,7 @@ test('200 keys in a paragraph on the first page, and the pages after it follow',
   expect(result.leastOfRunsPerKey.medianMs).toBeLessThan(16);
   expect(result.leastOfRunsPerKey.maxMs).toBeLessThan(250);
   // Enter, Backspace and undo keep the layout whole too.
-  for (const key of ['Enter', 'Backspace', 'Enter', 'Control+z', 'Control+z'])
+  for (const key of ['Enter', 'Backspace', 'Enter', 'ControlOrMeta+z', 'ControlOrMeta+z'])
     await press(page, key);
   await settled(page);
   const found = await audit(page);

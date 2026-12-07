@@ -287,20 +287,20 @@ test('every conversion undoes to the text as typed; what is kept as text says so
   await clickAfterWord(page, 'Kestrel');
   await page.keyboard.type(' \\alpha ');
   await expect(page.locator(FORMULAS)).toHaveCount(1);
-  await page.keyboard.press('Control+Z');
+  await page.keyboard.press('ControlOrMeta+Z');
   await expect(page.locator(FORMULAS)).toHaveCount(0);
   want = change(want, about('Kestrel'), after('Kestrel', ' \\textbackslash{}alpha '));
   await savedAs(page, want);
 
   await clickAfterWord(page, 'Heron');
   await page.keyboard.type(' \\emph{');
-  await page.keyboard.press('Control+Z');
+  await page.keyboard.press('ControlOrMeta+Z');
   want = change(want, about('Heron'), after('Heron', ' \\textbackslash{}emph\\{'));
   await savedAs(page, want);
 
   await clickAfterWord(page, 'Plover');
   await page.keyboard.type(' a~');
-  await page.keyboard.press('Control+Z');
+  await page.keyboard.press('ControlOrMeta+Z');
   want = change(want, about('Plover'), after('Plover', ' a\\textasciitilde{}'));
   await savedAs(page, want);
 
@@ -310,7 +310,7 @@ test('every conversion undoes to the text as typed; what is kept as text says so
   await expect(said(page)).toHaveText(TYPED('\\foo'));
   const typedFoo = change(want, about('Wren'), after('Wren', ' \\textbackslash{}foo '));
   await savedAs(page, typedFoo);
-  await page.keyboard.press('Control+Z');
+  await page.keyboard.press('ControlOrMeta+Z');
   want = change(want, about('Wren'), after('Wren', ' \\foo{}'));
   await savedAs(page, want);
 

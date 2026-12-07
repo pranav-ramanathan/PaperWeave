@@ -60,7 +60,7 @@ test('a finding typed away from in Pages is marked on its word when Source is sh
   await typingSaved(page);
 
   // Source: the mark is on the word where it stands now, not where it stood.
-  await page.keyboard.press('Control+Shift+L');
+  await page.keyboard.press('ControlOrMeta+Shift+L');
   const code = page.locator('.editor .cm-content');
   await expect(code).toContainText('The new sentense is short.');
   await expect(code.locator('.finding-mark')).toHaveText(['sentense']);
