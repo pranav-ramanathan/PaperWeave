@@ -179,9 +179,17 @@ test('edit a full-width title and both columns, then export the exact source', a
   const field = title.getByRole('textbox', { name: 'Paper title' });
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('Two columns on a page');
+  const buildLines = '**/builds/*/lines';
+  await page.route(buildLines, (route) => route.fulfill({ status: 202, json: { pending: true } }));
   await field.fill('Title & body');
   await field.press('Tab');
   await expect(field).toHaveCount(0);
+  await expect(title.getByRole('heading', { name: 'Title & body' })).toBeVisible();
+  await page.unroute(buildLines);
+  await title.scrollIntoViewIfNeeded();
+  await expect(title).toHaveAttribute('data-state', 'fresh', { timeout: 60_000 });
+  await expect(title.getByRole('heading', { name: 'Title & body' })).toHaveCount(0);
+  await expect(title.locator('canvas')).toBeVisible();
   await typingSaved(page);
   expect((await downloaded(page)).toString()).toBe(
     main

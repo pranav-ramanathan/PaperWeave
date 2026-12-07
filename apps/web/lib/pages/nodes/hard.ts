@@ -55,6 +55,8 @@ export type HardProps = {
   text?: (piece: Rect) => Promise<string>;
   /** A replacement picture of a different height has taken the old one's place. */
   onHeightChange?: () => void;
+  /** The current build's pixels are ready to swap in. */
+  painted?: () => void;
   /** How it is opened, which describes it (default "Enter to edit the LaTeX."). */
   how?: string;
 };
@@ -146,6 +148,7 @@ export type Hard = {
   el: HTMLElement;
   state(): CropState;
   height(): number;
+  ready(): boolean;
   update(props: HardProps): void;
   destroy(): void;
 };
@@ -176,6 +179,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   let sourceEl: HTMLPreElement | null = null;
   let broken = false;
   let current: CropState = 'source';
+  let paintedBuild: string | null = null;
 
   const paintCanvas = (c: HTMLCanvasElement, b: ImageBitmap) => {
     c.width = b.width;
@@ -272,7 +276,8 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     }
     note();
     const pieces = p.pieces;
-    const shape = shapeOf(pieces);
+    // Text labels belong to a build even if its crop kept the same dimensions.
+    const shape = (p.build ?? '') + ':' + shapeOf(pieces);
     const height = pieces.reduce((sum, r) => sum + r.h * p.pxPerPt, 0);
     const same = canvases.length > 0 && shape === shown;
     let target = canvases;
@@ -316,6 +321,10 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
         paintCanvas(c, b);
         if (--waiting === 0) {
           adopt();
+          if (paintedBuild !== build) {
+            paintedBuild = build;
+            p.painted?.();
+          }
           if (broken) {
             broken = false;
             note();
@@ -345,6 +354,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     el: root,
     state: () => current,
     height: () => shownHeight,
+    ready: () => paintedBuild !== null && paintedBuild === props.build,
     update(next) {
       const rebuilt = next.build !== props.build || next.pieces !== props.pieces;
       props = next;

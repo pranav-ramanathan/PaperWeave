@@ -175,6 +175,7 @@ const CSS = `
 .pg-hard-title-open .pg-hard{visibility:hidden}
 .pg-hard-wrap .pg-title-field{position:absolute;top:0;left:0;text-align:center;font-family:inherit;font-size:1.65em;font-weight:700;line-height:1.2;color:inherit;background:transparent;box-shadow:none}
 .pg-hard-title-open .pg-hard-note{position:absolute;bottom:0;width:100%}
+.pg-hard-wrap .pg-title-text{height:auto;text-align:center;font-family:inherit;font-size:1.65em;font-weight:700;line-height:1.2;color:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
 .pg-hard-note{font:400 .8em/var(--pg-line) var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c;height:var(--pg-line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pg-b:has(.pg-hard-open){content-visibility:visible}
 .pg-galley .pg-covered{display:none!important}
@@ -407,6 +408,11 @@ export function createHard(env: HardEnv): Hards {
           (draftRows(open) + (open.open.problem ? 1 : 0)) * env.lineH || env.lineH
       );
     }
+    const titleHeight =
+      envOfNode(node) === 'twocolumn'
+        ? ([...live].find((v) => v.node === node)?.titleHeight() ?? 0)
+        : 0;
+    if (titleHeight) return clearOf(node) + Math.max(pictureH(node), titleHeight);
     if (stateOf(node) === 'source') return (env.rows(node) + 1) * env.lineH;
     return clearOf(node) + pictureH(node) || env.lineH;
   };
@@ -632,6 +638,10 @@ export function createHard(env: HardEnv): Hards {
       return envOfNode(this.node) === 'twocolumn' ? titleOf(this.node.attrs.src) : null;
     }
 
+    titleHeight() {
+      return this.hint.classList.contains('pg-title-text') ? this.hint.offsetHeight : 0;
+    }
+
     private props() {
       const b = now();
       const src: string = this.node.attrs.src;
@@ -656,6 +666,10 @@ export function createHard(env: HardEnv): Hards {
             shownHeights.set(this.node, this.drawing.height());
             this.size();
           }),
+        painted:
+          envOfNode(this.node) === 'twocolumn'
+            ? () => queueMicrotask(() => !this.dead && this.draw())
+            : undefined,
         // A picture sits where its rectangle sat on the page: a centred figure stays centred.
         offset: (r: Rect) =>
           Math.max(0, Math.min(env.colW - r.w * PX, Math.round(r.x * PX - env.x0))),
@@ -700,15 +714,26 @@ export function createHard(env: HardEnv): Hards {
       this.dom.dataset.state = state;
       this.dom.dataset.crop = envOfNode(this.node);
       this.dom.setAttribute('aria-label', this.spoken());
-      const never = state === 'source' && !this.open;
-      this.hint.hidden = !never;
+      // The source already contains the new title while the PDF still has the previous one.
+      const title = (state === 'fresh' && this.drawing.ready()) || this.open ? null : this.title();
+      const never = state === 'source' && !this.open && !title;
+      this.hint.hidden = !never && !title;
+      this.hint.classList.toggle('pg-title-text', !!title);
+      if (title) {
+        this.hint.setAttribute('role', 'heading');
+        this.hint.setAttribute('aria-level', '1');
+      } else {
+        this.hint.removeAttribute('role');
+        this.hint.removeAttribute('aria-level');
+      }
       // The latest build read the text as it is and has no picture of it: none will come.
-      const words = !never ? '' : drawnNowhere() ? NOT_DRAWN : NEXT_BUILD;
+      const words = title?.text ?? (!never ? '' : drawnNowhere() ? NOT_DRAWN : NEXT_BUILD);
       if (this.hint.textContent !== words) this.hint.textContent = words;
-      this.drawing.el.hidden = !!this.open && state === 'source';
+      this.drawing.el.hidden = !!title || (!!this.open && state === 'source');
       // Lower than the build put it, by as much as the text before it would be under it.
       const clear = clearOf(this.node);
       this.drawing.el.style.marginTop = clear ? `${clear}px` : '';
+      this.hint.style.marginTop = title && clear ? `${clear}px` : '';
     }
 
     update(node: PMNode) {
@@ -778,7 +803,8 @@ export function createHard(env: HardEnv): Hards {
     /** The box its picture is drawn in, on the screen; null where nothing is drawn. */
     drawn(): DOMRect | null {
       if (!this.dom.isConnected) return null;
-      const r = this.drawing.el.getBoundingClientRect();
+      const shown = this.hint.classList.contains('pg-title-text') ? this.hint : this.drawing.el;
+      const r = shown.getBoundingClientRect();
       return r.width > 0 && r.height > 0 ? r : null;
     }
 
