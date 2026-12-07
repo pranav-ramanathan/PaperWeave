@@ -393,6 +393,30 @@ else {
     }
   });
 
+  test('fixed: choosing the selected citation again preserves the saved file', async ({
+    browser,
+  }) => {
+    const s = await Session.open(browser, 'pages-inv-citation-selection', 'inline');
+    try {
+      await s.step({ k: 'click', anchor: 'found' });
+      await s.step({ k: 'key', key: 'Delete', n: 2 });
+      const cite = s.page.locator(`${GALLEY} .pw-cite.ProseMirror-selectednode`);
+      await expect(cite).toHaveAttribute('title', '\\cite{knuth1984}');
+      const before = s.model;
+
+      await s.step({ k: 'insert', what: 'Citation', via: 'shortcut' });
+      await expect(cite).toHaveCount(0);
+      expect(s.model).toBe(before);
+      await s.page.keyboard.type(' more');
+      await s.saved(
+        { exact: [before.replace('\\cite{knuth1984};', '\\cite{knuth1984} more;')] },
+        'the next keys go immediately after the replaced citation',
+      );
+    } finally {
+      await s.close();
+    }
+  });
+
   // INV-6 for the other insert that needs lines of its own: a display equation asked for with
   // the caret in a heading goes after the heading (and the `\\label` that is the heading's), the
   // caret after it in a paragraph of its own, and the paper still builds.
