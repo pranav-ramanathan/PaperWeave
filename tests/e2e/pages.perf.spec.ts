@@ -362,6 +362,7 @@ test.describe('the Pages view', () => {
 
   test('an edit on page 3: the other 27 pages correct (P16)', async ({ browser }) => {
     const page = await open(browser, 'perf-others');
+    await settled(page);
     const r = await keyThatAddsALine(page, true);
     tell('edit on page 3: other pages', r);
     expect(r.ms).toBeLessThanOrEqual(CEILING.otherPagesMs);
