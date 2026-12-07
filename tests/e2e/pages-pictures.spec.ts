@@ -566,6 +566,11 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     // Each arrival is said, once, by what the PDF prints there.
     for (const [env, name] of PICTURES) {
       const arrived = down.find((w) => w.picture === env)!;
+      // The title is edited as text in place, not as LaTeX.
+      if (env === 'maketitle') {
+        expect(arrived.said, env).toBe('Paper title. Enter to edit it.');
+        continue;
+      }
       expect(arrived.said, env).toMatch(new RegExp(`^${literally(name)}\\b.*`));
       expect(arrived.said.endsWith(ARRIVED), arrived.said).toBe(true);
     }
