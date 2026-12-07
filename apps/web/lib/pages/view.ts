@@ -1647,7 +1647,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         },
         rough: () => layoutKey.getState(view.state)!.rough >= 0,
         flush: (upTo, budget) => layAgain({ flush: upTo, budget }),
-        busy: () => view.composing || fontsDue !== null || press.on(),
+        busy: () => {
+          const b = view.composing || fontsDue !== null || press.on();
+          if (b) console.log('ZZBUSY', JSON.stringify({ composing: view.composing, fontsDue, press: press.on() }));
+          return b;
+        },
         held: () => press.waiting() || (press.on() && frozenLeft()),
         lastKey: () => lastKey,
       });

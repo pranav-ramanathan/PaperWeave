@@ -706,6 +706,7 @@ test('Page Down and Page Up move one screen and say the page when it changes', a
 }) => {
   test.setTimeout(300_000);
   const page = await open(browser, 'pages-onscreen-pagedown');
+  page.on('console', (m) => m.text().startsWith('ZZ') && console.log(m.text()));
   await page.locator(GALLEY).focus();
   await page.keyboard.press('ControlOrMeta+Home');
   await expect.poll(async () => (await where(page)).focused).toBe(true);

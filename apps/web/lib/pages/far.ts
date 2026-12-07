@@ -182,6 +182,7 @@ export function watchFar(opts: {
     if (box && box !== document && box instanceof Node && !box.contains(opts.root)) return;
     look();
     const at = opts.behind();
+    if (!event) console.log('ZZFAR now', JSON.stringify({ at, near, busy: opts.busy(), rough: opts.rough() }));
     if (at !== null && at < near && !opts.busy()) {
       opts.flush(near, 0);
       mark();

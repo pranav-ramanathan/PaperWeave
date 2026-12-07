@@ -330,6 +330,7 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
     for (let d = 0; pos === null && d < span; d += f.lineH / 2) pos = at(y + dir * d);
     for (let d = 0; pos === null && d < span; d += f.lineH / 2) pos = at(y - dir * d);
     // Nothing past the caret's place that way (the text ends on the screen): its edge.
+    console.log('ZZKEY', JSON.stringify({ pos, head: selection.head, y, shown, moved: scroller.scrollTop - was }));
     if (pos === null || (dir > 0 ? pos <= selection.head : pos >= selection.head)) return toEdge();
     const to = L.rowAt(pos);
     goal = { x, at: pos };
