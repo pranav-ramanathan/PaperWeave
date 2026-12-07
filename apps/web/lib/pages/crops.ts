@@ -10,6 +10,7 @@
 // - `CropCache`: the bitmaps, at most `LIMIT`, closed when they fall out;
 // - `Crops`: draws a rectangle on request, once for each build, block and size, and reads the
 //   text the PDF has in it (`textIn`), which is what a screen reader is told it shows (G1-F8).
+import type { BlockRect } from '@paperweave/latex';
 import type { PdfDocLike } from './pdfdoc';
 
 /** A block's rectangle on one page of a build (`BlockRect` of @paperweave/latex, as served). */
@@ -25,6 +26,7 @@ export type Rect = {
   y: number;
   w: number;
   h: number;
+  fit?: BlockRect['fit'];
 };
 
 /** A hard block of the text as it is now. */

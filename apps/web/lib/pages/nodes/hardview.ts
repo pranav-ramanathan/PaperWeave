@@ -429,7 +429,8 @@ export function createHard(env: HardEnv): Hards {
     // A picture in pieces (across a page) is set as the layout can: one box goes on one page.
     const one = pieces.length === 1 && !(open && open.node === node && !open.open?.title);
     const r = pieces[0]!;
-    const span = one && envOfNode(node) === 'twocolumn' && env.frame.cols > 1 ? env.frame.cols : 1;
+    const fullWidth = r.fit === 'text' || envOfNode(node) === 'twocolumn';
+    const span = one && fullWidth ? env.frame.cols : 1;
     return {
       kind: 'box',
       height: height(node),

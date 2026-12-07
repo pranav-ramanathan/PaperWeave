@@ -305,6 +305,21 @@ test("the title, which TeX sets after reading on to the blank line, is \\maketit
   expect(r).toMatchObject({ env: 'maketitle', lines: [2, 2], y: 100, h: 24 });
 });
 
+test('an owned full-width box keeps its width when only one column has body text', () => {
+  const src = ['\\begin{document}', '\\maketitle', '', 'Text.'].join('\n');
+  const title = V(
+    72,
+    170,
+    464,
+    70,
+    H(2, 72, 120, 464, 20, 4, X(2, 150, 120)),
+    H(2, 320, 150, 100, 8, 2, X(2, 340, 150)),
+  );
+  const page = [...title, ...V(72, 700, 220, 520, filler(4, 200, 3, 72, 220))];
+  const [r] = rects(src, [page]);
+  expect(r).toMatchObject({ env: 'maketitle', x: 72, w: 464, fit: 'text' });
+});
+
 test("a cell TeX tagged with a line it read on to after the table is still the table's", () => {
   // tabularx sets its X cells' words with the line of something well after the table.
   const src = [
