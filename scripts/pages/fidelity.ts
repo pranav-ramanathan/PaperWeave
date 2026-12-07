@@ -12,7 +12,7 @@
 // - A page of the PDF is "pinned" when every line the map proves on it is drawn by a block the
 //   page pinned. It is "within 0.5 pt" only if every one of those lines is reproduced, drawn on
 //   the same page, and its baseline and left edge are each within 0.5 pt of the PDF's.
-import { canon } from '../../packages/latex/src/linemap.ts';
+import { canon, type LineMapPage, type MapLine } from '../../packages/latex/src/linemap.ts';
 
 /** A line as the page draws it: its text, and where it is on its sheet (PDF points). */
 export type DrawnLine = {
@@ -35,6 +35,29 @@ export type PdfLine = { text: string; page: number; x: number; y: number };
 export type PdfBlock = { lines: PdfLine[] };
 /** What the PDF has: its `exact` blocks, how many blocks the map has in all, how many pages. */
 export type Pdf = { pages: number; blocks: PdfBlock[]; mapBlocks: number };
+
+/** Read a proven PDF line's text and first glyph position. */
+export function readPdfLine(page: LineMapPage, line: MapLine): PdfLine {
+  const height = page.view[3];
+  const items = page.items
+    .filter((it) => it.str.trim())
+    .filter((it) => {
+      const y = height - it.transform[5];
+      const x = it.transform[4];
+      return Math.abs(y - line.y) < 4.5 && x >= line.x - 3 && x <= line.x + line.width + 3;
+    })
+    .sort((a, b) => a.transform[4] - b.transform[4]);
+  let text = '';
+  let right = -Infinity;
+  for (const it of items) {
+    if (it.transform[4] - right > 1) text += ' ';
+    text += it.str;
+    right = it.transform[4] + it.width;
+  }
+  // The map includes glyphs outside the narrow text band, such as a leading sum operator.
+  const x = line.lead === undefined ? (items[0]?.transform[4] ?? line.x) : line.x + line.lead;
+  return { text: text.trim(), page: line.page, x, y: line.y };
+}
 
 /** Within this, a pinned line is where the PDF has it (DESIGN 5). */
 export const TOLERANCE_PT = 0.5;

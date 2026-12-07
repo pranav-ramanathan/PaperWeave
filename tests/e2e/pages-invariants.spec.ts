@@ -439,6 +439,26 @@ else {
     }
   });
 
+  test('fixed: double-click on a frozen word selects its source block', async ({ browser }) => {
+    const s = await Session.open(browser, 'pages-inv-double-frozen', 'top');
+    try {
+      await s.step({ k: 'breakBuild', anchor: 'Heron' });
+      await s.step({ k: 'coauthor', anchor: 'Heron' });
+      const before = s.model;
+      expect(before).toMatch(/Heron zq\d+ co}/);
+
+      expect(await s.step({ k: 'double', anchor: 'Heron' })).toBeUndefined();
+      await expect(
+        s.page
+          .locator(`${GALLEY} .pw-frozen.ProseMirror-selectednode`)
+          .filter({ hasText: 'Heron' }),
+      ).toBeVisible();
+      await s.saved({ exact: [before] }, 'the damaged source is unchanged after a double-click');
+    } finally {
+      await s.close();
+    }
+  });
+
   // INV-6 for the other insert that needs lines of its own: a display equation asked for with
   // the caret in a heading goes after the heading (and the `\\label` that is the heading's), the
   // caret after it in a paragraph of its own, and the paper still builds.

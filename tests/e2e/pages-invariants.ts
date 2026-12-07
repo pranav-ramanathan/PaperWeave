@@ -27,7 +27,7 @@ import { expect, type Browser, type BrowserContext, type Page } from '@playwrigh
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lineMapNext, pdfText } from '../../apps/workers/src/linemap';
-import type { LineMap, LineMapPage } from '../../packages/latex/src/linemap.ts';
+import type { LineMap } from '../../packages/latex/src/linemap.ts';
 import { readZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
@@ -39,6 +39,7 @@ import {
   measure,
   type Measures,
   type Pdf,
+  readPdfLine,
   TOLERANCE_PT,
 } from '../../scripts/pages/fidelity';
 import { atRest, person, pointAfter, run, showSource } from './helpers';
@@ -416,6 +417,15 @@ const count = (text: string, s: string) => (s ? text.split(s).length - 1 : 0);
 /** Where the caret is in the source, if known: an offset, or "a new paragraph will start at". */
 type Caret = { at: number } | { newPara: number } | null;
 
+/** Keep the kind of caret when another writer changes the source before it. */
+function rebaseCaret(caret: Caret, at: number, delta: number): Caret {
+  if (!caret) return null;
+  const offset = 'at' in caret ? caret.at : caret.newPara;
+  if (offset === at) return null;
+  if (offset < at) return caret;
+  return 'at' in caret ? { at: offset + delta } : { newPara: offset + delta };
+}
+
 /**
  * What the saved file should be after a step. `exact`: one of these texts. `region`: the text
  * before `from` and after `to` unchanged, and each counted string there `delta` more times.
@@ -615,8 +625,9 @@ const caretSeen = (page: Page) =>
       inText,
       collapsed: true,
       box,
-      selectedNode,
-      selectedPicture,
+      // The browser can put the caret in text before ProseMirror clears a picture's marker.
+      selectedNode: selectedNode && !selectedPicture,
+      selectedPicture: false,
       before: clean(before),
       after: clean(after),
       block: clean(before + after),
@@ -667,27 +678,6 @@ function blockSeen(text: string, seen: Seen): [number, number] | null {
 
 // ------------------------------------------------------------------ The fidelity measure
 
-/** The text pdf.js reads on a line of the PDF (as pages-fidelity.spec.ts reads it). */
-function lineText(p: LineMapPage, line: { x: number; y: number; width: number }) {
-  const h = p.view[3];
-  const items = p.items
-    .filter((it) => it.str.trim())
-    .filter((it) => {
-      const y = h - it.transform[5];
-      const x = it.transform[4];
-      return Math.abs(y - line.y) < 4.5 && x >= line.x - 3 && x <= line.x + line.width + 3;
-    })
-    .sort((a, b) => a.transform[4] - b.transform[4]);
-  let text = '';
-  let right = -Infinity;
-  for (const it of items) {
-    if (it.transform[4] - right > 1) text += ' ';
-    text += it.str;
-    right = it.transform[4] + it.width;
-  }
-  return { text: text.trim(), x: items[0]?.transform[4] ?? line.x };
-}
-
 /** The PDF's side of the measure: the `exact` blocks of a build's line map, with their text. */
 async function pdfSide(page: Page, build: string): Promise<Pdf> {
   const base = `/projects/${projectOf(page)}/builds/${build}`;
@@ -699,10 +689,7 @@ async function pdfSide(page: Page, build: string): Promise<Pdf> {
     blocks: map.blocks
       .filter((b) => b.confidence === 'exact' && b.lines.length)
       .map((b) => ({
-        lines: b.lines.map((l) => {
-          const t = lineText(pages[l.page - 1]!, l);
-          return { text: t.text, page: l.page, x: t.x, y: l.y };
-        }),
+        lines: b.lines.map((l) => readPdfLine(pages[l.page - 1]!, l)),
       })),
   };
 }
@@ -1129,6 +1116,18 @@ export class Session {
     return at === null ? fallback : { at };
   }
 
+  /** A press in damaged LaTeX selects the frozen source block. */
+  private async clickedFrozen(anchor: string): Promise<boolean> {
+    const selected = this.page
+      .locator(`${GALLEY} .pw-frozen.ProseMirror-selectednode`)
+      .filter({ hasText: anchor });
+    if (!(await selected.isVisible())) return false;
+    await expect(this.page.getByRole('button', { name: 'Source', exact: true })).toBeVisible();
+    await this.saved({ exact: [this.model] }, 'clicking invalid LaTeX leaves its source intact');
+    this.caret = null;
+    return true;
+  }
+
   /**
    * A double click on a word: the word pressed on is selected, whatever was typed just before
    * (CLICK-CARET: the first press took the caret out of the paragraph typed in, its lines were
@@ -1185,11 +1184,13 @@ export class Session {
     await page.mouse.up({ clickCount: 2 });
     this.lastPress = p;
     const selected = (await page.evaluate(() => getSelection()!.toString())).trim();
-    if (selected !== anchor)
+    if (selected !== anchor) {
+      if (this.stray !== null && (await this.clickedFrozen(anchor))) return;
       throw new Broken(
         'caret',
         `a double click on "${anchor}" selected ${JSON.stringify(selected.slice(0, 60))}`,
       );
+    }
     return this.click(anchor);
   }
 
@@ -1222,6 +1223,7 @@ export class Session {
     await this.page.mouse.click(p.x, p.y);
     this.lastPress = p;
     await this.leftFormula('a click');
+    if (this.stray !== null && (await this.clickedFrozen(anchor))) return;
     const now = this.model.indexOf(anchor);
     await expect
       .poll(async () => (await caretSeen(this.page)).before.endsWith(anchor), { timeout: 5000 })
@@ -1520,7 +1522,8 @@ export class Session {
   async openFormula(anchor: string) {
     const skip = await this.click(anchor);
     if (skip) return skip;
-    const at = this.caret && 'at' in this.caret ? this.caret.at - anchor.length : -1;
+    if (!this.caret || !('at' in this.caret)) return `"${anchor}" has no text caret`;
+    const at = this.caret.at - anchor.length;
     // Back over the plain text between the formula and the word, then ← into the formula.
     let k = at;
     while (k > 0 && PLAIN.test(this.model[k - 1]!)) k--;
@@ -1831,7 +1834,6 @@ export class Session {
     const opened = !this.coauthor;
     const b = await this.coCaret(at + anchor.length);
     if (opened) await this.saved({ exact: [this.model] }, 'the co-author joining changes nothing');
-    const c = this.caret && 'at' in this.caret ? this.caret.at : null;
     const where = at + anchor.length;
     await b.keyboard.type(text, { delay: 40 });
     await this.coSaved(
@@ -1842,8 +1844,7 @@ export class Session {
       text.trim(),
       { timeout: 15_000 },
     );
-    if (c !== null) this.caret = c > where ? { at: c + text.length } : c < where ? { at: c } : null;
-    if (opened) this.caret = null;
+    this.caret = opened ? null : rebaseCaret(this.caret, where, text.length);
   }
 
   async breakBuild(anchor: string) {
@@ -1890,12 +1891,11 @@ export class Session {
     const b = await this.coCaret(at + 1);
     await b.keyboard.press('Backspace');
     this.stray = null;
-    const c = this.caret && 'at' in this.caret ? this.caret.at : null;
     await this.coSaved(
       this.model.slice(0, at) + this.model.slice(at + 1),
       'the stray brace deleted is saved',
     );
-    if (c !== null) this.caret = c > at ? { at: c - 1 } : c < at ? { at: c } : null;
+    this.caret = rebaseCaret(this.caret, at, -1);
   }
 
   // -------------------------------------------------------------- Checks

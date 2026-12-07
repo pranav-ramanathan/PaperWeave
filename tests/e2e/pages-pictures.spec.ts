@@ -722,7 +722,8 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     await select(page, 'bibliography');
     await page.keyboard.press('Enter');
     await expect(page.locator(MINI)).toBeFocused();
-    await page.keyboard.press('ControlOrMeta+End');
+    const mac = await page.evaluate(() => navigator.platform.includes('Mac'));
+    await page.keyboard.press(mac ? 'Meta+ArrowDown' : 'ControlOrMeta+End');
     await page.keyboard.type(' % refs.bib');
     await page.keyboard.press('Escape');
     await expect(page.locator(GALLEY)).toBeFocused();
