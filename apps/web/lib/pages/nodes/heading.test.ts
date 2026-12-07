@@ -144,6 +144,23 @@ describe('the text a build\u2019s numbers arrived to', () => {
     // And each text has its own answer.
     expect(arrivedTo(numbers, {}, () => null)).toBeNull();
   });
+
+  // F18-NUMBERS: numbers that arrived while no view was there (the person in Source).
+  it('read by a view made after they arrived, with the text changed here since, are not its', () => {
+    const arrivedTo = arrivals<object, object>();
+    const text = {};
+    const now = FIXTURE.replace('\\section{Results}', '\\section{Inserted}\n\n\\section{Results}');
+    const read = () => structureOf(count(now, BUILD.labels));
+    // The text changed here since: the text they arrived to is not known, so they are of none.
+    const late = arrivedTo({}, text, read, () => true);
+    expect(late).toBeNull();
+    // Nothing changed here since: the text is as it was when they arrived.
+    expect(arrivedTo({}, text, read, () => false)).toBe(structureOf(count(now)));
+    // Numbers read as they arrive are read then, whatever was typed a moment before.
+    const numbers = {};
+    expect(arrivedTo(numbers, text, read)).toBe(structureOf(count(now)));
+    expect(arrivedTo(numbers, text, read, () => true)).toBe(structureOf(count(now)));
+  });
 });
 
 describe('the document and the text agreeing on their headings', () => {

@@ -58,7 +58,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('the newest build with a PDF, its rectangles, and where its PDF and log are', async () => {
+test('the newest build with a PDF, its rectangles, and where its PDF, log and .bbl are', async () => {
   const state = { latest: row('b1'), lastGood: row('b1'), lines: { b1: [rect(1)] } };
   const s = server(state);
   const feed = hardFeed({ url: '/p/builds', fetch: s.fake });
@@ -68,6 +68,8 @@ test('the newest build with a PDF, its rectangles, and where its PDF and log are
     build: 'b1',
     pdf: '/p/builds/b1/pdf',
     log: '/p/builds/b1/log',
+    bbl: '/p/builds/b1/bbl',
+    files: '/p/files',
     now: 'done',
   });
   expect(now.rects).toEqual([rect(1)]);

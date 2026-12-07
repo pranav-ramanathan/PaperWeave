@@ -13,6 +13,11 @@
 // A picture that cannot be drawn leaves what is shown as it was (or the source, if nothing was
 // shown yet) and says so. Far from the window, the canvases are emptied but keep their size.
 //
+// The reference list (P52) is not a picture: where the block gives a `list`, its pieces show the
+// PDF's own text, each run where the PDF has it, cut into entries (`drawList`, biblist.ts), and each
+// entry is a link to its record. Until the list is read the boxes hold its place; a list that does
+// not read as one is shown as its picture.
+//
 // What a screen reader hears (G1-F8): each piece is an image named by the text the PDF has in its
 // rectangle (`text`), and until that is read, or where the PDF has none, by the block's caption or
 // title (`name`); described by how to open it ("Enter to edit the LaTeX."). Each keeps the shape
@@ -26,6 +31,7 @@ import {
   type Crops,
   type Rect,
 } from '../crops';
+import { type PrintedList, type PrintedRun, type PrintedRow, joined } from '../biblist';
 import type { PdfDocLike } from '../pdfdoc';
 
 export type HardPiece = { readonly kind: 'hard' };
@@ -64,6 +70,13 @@ export type HardProps = {
   swapPerBuild?: boolean;
   /** How it is opened, which describes it (default "Enter to edit the LaTeX."). */
   how?: string;
+  /**
+   * The reference list printed in the pieces, for a bibliography (P52): drawn as its text instead
+   * of its picture. Null where it does not read as one: then the picture is drawn.
+   */
+  list?: (pieces: readonly Rect[]) => Promise<PrintedList | null>;
+  /** Where entry `i` of the list links to (its record), or null where that is not known yet. */
+  entry?: (i: number) => string | null;
 };
 
 /** What a picture of a block is described by: how to open its LaTeX. */
@@ -164,6 +177,181 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string) => {
   return e;
 };
 
+// ---- the reference list as printed (P52) --------------------------------------------------------
+
+/** A line box's height for a size, and how far below its top the baseline is (as sheets.ts sets
+ * a line: half the line and a third of the size, near enough). */
+const boxOf = (sizePx: number) => {
+  const h = 1.2 * sizePx;
+  return { h, baseline: h / 2 + 0.3 * sizePx };
+};
+
+/**
+ * Where the rows of one piece are, in pixels from the piece's top: the box from the top of the
+ * first to the bottom of the last.
+ */
+function spanOf(rows: readonly PrintedRow[], r: Rect, px: number) {
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const { line } of rows) {
+    const b = boxOf(line.size * px);
+    const t = (line.y - r.y) * px - b.baseline;
+    top = Math.min(top, t);
+    bottom = Math.max(bottom, t + b.h);
+  }
+  return { top, bottom };
+}
+
+/**
+ * The runs of `rows` in `box`, each where the PDF has it: its left edge at the run's, its baseline
+ * on the run's, in its size. A run in another face than the list's text at its size is emphasis
+ * (BibTeX's `\em`). Between two runs, a space where the PDF leaves a gap, so that the text reads
+ * as printed (and the reading layout, which sets the runs inline, keeps its words apart).
+ */
+function placeRuns(
+  box: HTMLElement,
+  rows: readonly PrintedRow[],
+  r: Rect,
+  px: number,
+  top: number,
+  body: PrintedList['body'],
+) {
+  rows.forEach(({ line }, n) => {
+    if (n > 0 && !box.textContent?.endsWith('-')) box.append(' ');
+    let end = -Infinity;
+    line.runs.forEach((run: PrintedRun) => {
+      if (end > -Infinity && run.x - end > 0.15 * line.size && !/^\s/.test(run.s)) box.append(' ');
+      end = run.x + run.w;
+      const span = el('span', 'pg-bib-run');
+      span.textContent = run.s;
+      const size = run.size * px;
+      const b = boxOf(size);
+      span.style.left = `${(run.x - r.x) * px}px`;
+      span.style.top = `${(run.y - r.y) * px - b.baseline - top}px`;
+      span.style.fontSize = `${size}px`;
+      span.style.lineHeight = `${b.h}px`;
+      // Its baseline and width as printed: the page's face is near TeX's, not the same, and
+      // where its baseline falls in its box is the face's (`fitRuns`).
+      span.dataset.b = String((run.y - r.y) * px - top);
+      span.dataset.w = String(run.w * px);
+      if (Math.abs(run.size - body.size) < 0.5 && run.font !== body.font)
+        span.style.fontStyle = 'italic';
+      box.append(span);
+    });
+  });
+}
+
+/**
+ * Each run on its baseline and as wide as the PDF has it: the page's face is near TeX's, not the
+ * same, and where the baseline falls in a run's box is the face's. Measured with a mark of no size
+ * on each run's baseline; all read, then all written (one layout). Not in the reading layout,
+ * where the runs are set inline.
+ */
+export function fitRuns(root: HTMLElement) {
+  if (root.closest('[data-reading]')) return;
+  const runs = [...root.querySelectorAll<HTMLElement>('.pg-bib-run')];
+  const marks = runs.map((s) => {
+    const mark = document.createElement('span');
+    mark.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+    s.prepend(mark);
+    return mark;
+  });
+  const read = runs.map((s, i) => ({
+    width: s.offsetWidth,
+    baseline: marks[i]!.getBoundingClientRect().bottom - s.getBoundingClientRect().top,
+    scale: s.getBoundingClientRect().height / (s.offsetHeight || 1),
+  }));
+  marks.forEach((m) => m.remove());
+  runs.forEach((s, i) => {
+    const { width, baseline, scale } = read[i]!;
+    const want = Number(s.dataset.w);
+    s.style.transform = width > 0 && want > 0 ? `scaleX(${want / width})` : '';
+    // (Measured on the screen, where the page may be zoomed: in the run's own pixels.)
+    if (s.dataset.b && scale > 0) s.style.top = `${Number(s.dataset.b) - baseline / scale}px`;
+  });
+}
+
+/**
+ * The reference list as the build printed it, in boxes the size of its pieces (P52): its heading,
+ * then its entries in the printed order, each a list item whose words are a link to its record
+ * (`href(i)`; an entry whose record is not known yet is its words only). An entry that runs on to
+ * the next page goes on in the next piece, as the rest of the same entry, not again in the list.
+ */
+export function drawList(
+  list: PrintedList,
+  pieces: readonly Rect[],
+  o: { pxPerPt: number; offset?: (piece: Rect) => number; href?: (i: number) => string | null },
+): HTMLElement {
+  const px = o.pxPerPt;
+  const root = el('div', 'pg-bib');
+  root.setAttribute('role', 'list');
+  root.dataset.named = 'pdf';
+  const boxes = pieces.map((r) => {
+    const box = el('div', 'pg-bib-piece');
+    box.style.width = `${r.w * px}px`;
+    box.style.height = `${r.h * px}px`;
+    const off = o.offset?.(r) ?? 0;
+    if (off > 0) box.style.marginLeft = `${off}px`;
+    root.append(box);
+    return box;
+  });
+  /** A box over some rows of one piece, from the top of the first to the bottom of the last. */
+  const place = (part: HTMLElement, rows: readonly PrintedRow[]) => {
+    const piece = rows[0]!.piece;
+    const r = pieces[piece]!;
+    const { top, bottom } = spanOf(rows, r, px);
+    part.style.top = `${top}px`;
+    part.style.height = `${bottom - top}px`;
+    boxes[piece]!.append(part);
+    return { r, top };
+  };
+  if (list.head.length) {
+    const head = el('div', 'pg-bib-head');
+    const { r, top } = place(head, list.head);
+    placeRuns(head, list.head, r, px, top, list.body);
+  }
+  list.entries.forEach((entry, i) => {
+    const byPiece = new Map<number, PrintedRow[]>();
+    for (const row of entry.rows) byPiece.set(row.piece, [...(byPiece.get(row.piece) ?? []), row]);
+    [...byPiece.values()].forEach((rows, n) => {
+      if (n === 0) {
+        const item = el('div', 'pg-bib-item');
+        item.setAttribute('role', 'listitem');
+        const words = el('a', 'pg-bib-entry');
+        words.dataset.i = String(i);
+        words.tabIndex = -1;
+        const href = o.href?.(i);
+        if (href) words.href = href;
+        item.append(words);
+        const { r, top } = place(item, rows);
+        placeRuns(words, rows, r, px, top, list.body);
+        // Said as the whole entry, its lines run on as they are read.
+        if (byPiece.size > 1) words.setAttribute('aria-label', entry.text);
+        return;
+      }
+      // The rest of an entry on the next page: the same entry, not another item of the list.
+      const more = el('div', 'pg-bib-more');
+      more.dataset.i = String(i);
+      more.setAttribute('aria-hidden', 'true');
+      const { r, top } = place(more, rows);
+      placeRuns(more, rows, r, px, top, list.body);
+    });
+  });
+  root.dataset.said = [joined(list.head.map((r) => r.line)), ...list.entries.map((e) => e.text)]
+    .filter(Boolean)
+    .join(' ');
+  return root;
+}
+
+/** Set where each entry of a drawn list links to, now that its records may be known. */
+export function linkList(root: HTMLElement, href: (i: number) => string | null) {
+  for (const a of root.querySelectorAll<HTMLAnchorElement>('a.pg-bib-entry')) {
+    const to = href(Number(a.dataset.i));
+    if (to) a.href = to;
+    else a.removeAttribute('href');
+  }
+}
+
 export function drawHard(crops: Crops, first: HardProps): Hard {
   const root = el('figure', 'pg-hard');
   root.style.margin = '0';
@@ -185,6 +373,16 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   let broken = false;
   let current: CropState = 'source';
   let paintedBuild: string | null = null;
+  /** The reference list shown (P52), or the boxes holding its place; and what it was drawn for. */
+  let listEl: HTMLElement | null = null;
+  let listFor = '';
+  /** The builds whose list could not be read as one: drawn as their picture. */
+  const noList = new Set<string>();
+  const dropList = () => {
+    listEl?.remove();
+    listEl = null;
+    listFor = '';
+  };
 
   const paintCanvas = (c: HTMLCanvasElement, b: ImageBitmap) => {
     c.width = b.width;
@@ -242,6 +440,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   function showSource() {
     canvases.forEach((c) => c.remove());
     canvases = [];
+    dropList();
     shown = '';
     shownHeight = 0;
     if (!sourceEl) {
@@ -294,6 +493,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     // Text labels belong to a build even if its crop kept the same dimensions.
     const shape = (p.swapPerBuild ? (p.build ?? '') + ':' : '') + shapeOf(pieces);
     const height = pieces.reduce((sum, r) => sum + r.h * p.pxPerPt, 0);
+    if (p.list && p.build && p.doc && !noList.has(p.build)) return showList(p, pieces, mine);
     const same = canvases.length > 0 && shape === shown;
     let target = canvases;
     if (same) canvases.forEach((c, i) => name(c, pieces[i]!));
@@ -304,6 +504,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
       if (canvases.length === 0) {
         sourceEl?.remove();
         sourceEl = null;
+        dropList();
         canvases = target;
         shown = shape;
         shownHeight = height;
@@ -315,6 +516,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
       canvases.forEach((c) => c.remove());
       sourceEl?.remove();
       sourceEl = null;
+      dropList();
       canvases = target;
       shown = shape;
       body.append(...target);
@@ -363,6 +565,62 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
         },
       );
     });
+  }
+
+  /**
+   * The reference list instead of its picture (P52): the boxes hold its place until it is read,
+   * and the list of the build before stays until this build's is. Read, it is drawn and its runs
+   * fitted to the widths the PDF has them at; not read as a list, the picture is drawn.
+   */
+  function showList(p: HardProps, pieces: readonly Rect[], mine: number) {
+    const build = p.build!;
+    const key = `${build}|${shapeOf(pieces)}`;
+    const height = pieces.reduce((sum, r) => sum + r.h * p.pxPerPt, 0);
+    if (listEl && listFor === key) {
+      if (p.entry) linkList(listEl, p.entry);
+      return;
+    }
+    if (!listEl && canvases.length === 0) {
+      sourceEl?.remove();
+      sourceEl = null;
+      listEl = el('div', 'pg-bib-wait');
+      listEl.style.height = `${height}px`;
+      body.append(listEl);
+      shownHeight = height;
+    }
+    const fallBack = () => {
+      if (mine !== wanted) return;
+      noList.add(build);
+      render();
+    };
+    p.list!(pieces).then((list) => {
+      if (mine !== wanted) return;
+      if (!list) return fallBack();
+      const made = drawList(list, pieces, { pxPerPt: p.pxPerPt, offset: p.offset, href: p.entry });
+      canvases.forEach((c) => c.remove());
+      canvases = [];
+      sourceEl?.remove();
+      sourceEl = null;
+      dropList();
+      made.dataset.build = build;
+      listEl = made;
+      listFor = key;
+      shown = shapeOf(pieces);
+      body.append(made);
+      requestAnimationFrame(() => made.isConnected && fitRuns(made));
+      void document.fonts?.ready.then(() => made.isConnected && fitRuns(made));
+      const changed = shownHeight !== height;
+      shownHeight = height;
+      if (changed) p.onHeightChange?.();
+      if (paintedBuild !== build) {
+        paintedBuild = build;
+        p.painted?.();
+      }
+      if (broken) {
+        broken = false;
+        note();
+      }
+    }, fallBack);
   }
 
   render();

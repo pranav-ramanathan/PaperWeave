@@ -301,6 +301,8 @@ const after = (page: Page, word: string) =>
       const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       const found: { node: Text; at: number }[] = [];
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        // The reference list is the PDF's text (P52), not text one types in.
+        if (n.parentElement?.closest('.pg-bib')) continue;
         const data = (n as Text).data;
         for (let i = data.indexOf(w); i >= 0; i = data.indexOf(w, i + 1))
           if (!/\p{L}/u.test(data[i - 1] ?? '') && !/\p{L}/u.test(data[i + w.length] ?? ''))

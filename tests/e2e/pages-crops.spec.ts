@@ -135,9 +135,12 @@ async function mountHarness(page: Page) {
       return route.fulfill({ body: HTML, contentType: 'text/html' });
     if (name.startsWith('pdf') && name.endsWith('.mjs'))
       return route.fulfill({ body: readFileSync(join(pdfjs, name)), headers: type });
-    const ts = { 'crops.js': 'crops.ts', 'pdfdoc.js': 'pdfdoc.ts', 'hard.js': 'nodes/hard.ts' }[
-      name
-    ];
+    const ts = {
+      'crops.js': 'crops.ts',
+      'pdfdoc.js': 'pdfdoc.ts',
+      'hard.js': 'nodes/hard.ts',
+      'biblist.js': 'biblist.ts',
+    }[name];
     if (!ts) return route.fulfill({ status: 404 });
     return route.fulfill({ body: served(ts), headers: type });
   });

@@ -105,7 +105,8 @@ export async function settledOn(page: Page, after = ''): Promise<Built> {
   await expect(page.locator(STATUS)).toHaveText(/^(Matches the PDF|Approximate: )/, {
     timeout: 90_000,
   });
-  // Every picture is the build's: drawn, and named by what the PDF prints there.
+  // Every picture is the build's: drawn, and named by what the PDF prints there. (The reference
+  // list is drawn as the PDF's text, P52: read from the build in the same way.)
   const crops = page.locator(`${GALLEY} > [data-crop]:not(.pg-covered)`);
   await expect
     .poll(
@@ -114,7 +115,7 @@ export async function settledOn(page: Page, after = ''): Promise<Built> {
           els.every(
             (e) =>
               (e as HTMLElement).dataset.state === 'fresh' &&
-              !!e.querySelector('canvas[data-named="pdf"]'),
+              !!e.querySelector('canvas[data-named="pdf"], .pg-bib[data-named="pdf"]'),
           ),
         ),
       { message: 'the pictures are drawn from the build', timeout: 60_000 },
@@ -265,6 +266,13 @@ export async function drawn(page: Page): Promise<Drawn[]> {
               el,
               { env: el.dataset.crop },
             );
+          // The reference list, drawn as the PDF's text where the PDF has it (P52): its box is
+          // the PDF's, as a picture's is, and no row of the text may be under it either.
+          const list = el.querySelector<HTMLElement>('.pg-bib');
+          if (list)
+            add('picture', list.getBoundingClientRect(), list.dataset.said ?? '', el, {
+              env: el.dataset.crop,
+            });
           continue;
         }
         if (el.classList.contains('pw-m-d')) {

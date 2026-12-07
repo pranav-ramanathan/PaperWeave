@@ -24,6 +24,12 @@ export type Piece = {
   type?: 'math' | 'ref' | 'cite' | 'raw' | 'def';
   /** open/close: which style. */
   mark?: Mark;
+  /**
+   * atom, a footnote whose words are running text (P27): those words as pieces, at offsets from
+   * the block start as every piece's, so that the page can edit them in place. They tile the
+   * atom: a `pre` (`\\footnote{`, with its `[n]`), the words, a `post` (the closing brace).
+   */
+  note?: Piece[];
 };
 
 /**
@@ -1168,6 +1174,25 @@ function parseInto(
           }
           continue;
         }
+        // A footnote whose words are running text (P27) is one atom, as every footnote was, that
+        // carries its words as pieces (`note`). No style carries into them: LaTeX sets a note in
+        // the footnote's own type. A list, a display, a heading or a blank line in it, or an atom
+        // that takes more than the note's own braces (`\\footnote{a}{b}`), leaves it one raw
+        // atom with no note.
+        let note: Piece[] | undefined;
+        if (name === 'footnote') {
+          const k = src[j] === '[' ? bracket(j) : j;
+          if (k >= 0 && src[k] === '{') {
+            const inner: Piece[] = [{ k: 'pre', s: i - b0, e: k + 1 - b0, marks: [] }];
+            try {
+              const close = inline(k + 1, b0, depth + 1, [], inner, false);
+              inner.push({ k: 'post', s: close - b0, e: close + 1 - b0, marks: [] });
+              note = inner;
+            } catch (err) {
+              if (err !== ABORT && !(err instanceof Unbalanced)) throw err;
+            }
+          }
+        }
         let e = -1;
         let type: Piece['type'] = 'raw';
         if (REF.has(name)) {
@@ -1224,7 +1249,8 @@ function parseInto(
           e = QUIET_BARE.has(name) ? (src.startsWith('{}', j) ? j + 2 : j) : unit(i);
           type = DEFS.has(name) ? 'def' : 'raw';
         }
-        push('atom', i, e, { type });
+        if (note && note[note.length - 1].e === e - b0) push('atom', i, e, { type, note });
+        else push('atom', i, e, { type });
         i = e;
       } else if (c === '{') {
         const a = src[i + 1] === '\\' ? accentAt(i + 1) : null;

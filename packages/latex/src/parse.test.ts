@@ -15,6 +15,7 @@ import {
   parse,
   REFS,
   reparse,
+  textblocks,
 } from './index.ts';
 import {
   assertLossless,
@@ -938,6 +939,200 @@ describe('nested lists and item labels (P28)', () => {
       expect(JSON.stringify(prev.blocks)).toBe(JSON.stringify(parse(text).blocks));
       expect(prev.blocks[0].body.kind, text).toBe('list');
     }
+  });
+});
+
+describe('footnotes as editable content (P27)', () => {
+  /** Every atom of a text block (any block's) as its text, with its note's pieces as `kind:"text"`. */
+  const atoms = (src: string) => {
+    const parsed = parse(src);
+    assertLossless(parsed);
+    const out: { atom: string; note?: string[] }[] = [];
+    for (const b of parsed.blocks)
+      for (const p of textblocks(b.body).flat())
+        if (p.k === 'atom') {
+          const t = b.body.text;
+          out.push({
+            atom: t.slice(p.s, p.e),
+            ...(p.note && {
+              note: p.note.map((q) => `${q.k}:${JSON.stringify(t.slice(q.s, q.e))}`),
+            }),
+          });
+        }
+    return out;
+  };
+
+  test('a footnote of running text is one atom whose words are pieces: \\footnote{ pre, } post', () => {
+    expect(atoms('A mark.\\footnote{The note says \\emph{this}, see $x$.} Done.\n')).toEqual([
+      {
+        atom: '\\footnote{The note says \\emph{this}, see $x$.}',
+        note: [
+          'pre:"\\\\footnote{"',
+          'text:"The"',
+          'text:" "',
+          'text:"note"',
+          'text:" "',
+          'text:"says"',
+          'text:" "',
+          'open:"\\\\emph{"',
+          'text:"this"',
+          'close:"}"',
+          'text:","',
+          'text:" "',
+          'text:"see"',
+          'text:" "',
+          'atom:"$x$"',
+          'text:"."',
+          'post:"}"',
+        ],
+      },
+    ]);
+  });
+
+  test('the note carries no style from around its mark, and a line break in it is a space', () => {
+    const parsed = parse('\\emph{a\\footnote{b\n  c}} d.\n');
+    assertLossless(parsed);
+    const body = parsed.blocks[0].body;
+    if (body.kind !== 'para') throw new Error(body.kind);
+    const atom = body.pieces.find((p) => p.k === 'atom')!;
+    expect(atom.marks).toEqual(['emph']);
+    expect(atom.note!.map((q) => [q.k, q.marks])).toEqual([
+      ['pre', []],
+      ['text', []],
+      ['ws', []],
+      ['text', []],
+      ['post', []],
+    ]);
+  });
+
+  test('a numbered footnote keeps its number in pre; an empty one is pre and post', () => {
+    expect(atoms('a\\footnote[3]{x} b\\footnote{} c\n')).toEqual([
+      { atom: '\\footnote[3]{x}', note: ['pre:"\\\\footnote[3]{"', 'text:"x"', 'post:"}"'] },
+      { atom: '\\footnote{}', note: ['pre:"\\\\footnote{"', 'post:"}"'] },
+    ]);
+  });
+
+  test('a footnote in a list item, a nested one and a heading has its note', () => {
+    const src =
+      '\\begin{itemize}\n  \\item One\\footnote{In one.}\n  \\begin{itemize}\n' +
+      '    \\item Two\\footnote{In two.} more\n  \\end{itemize}\n\\end{itemize}\n';
+    const parsed = parse(src);
+    expect(parsed.blocks[0].body.kind).toBe('list');
+    expect(atoms(src).map((a) => a.note)).toEqual([
+      ['pre:"\\\\footnote{"', 'text:"In"', 'text:" "', 'text:"one."', 'post:"}"'],
+      ['pre:"\\\\footnote{"', 'text:"In"', 'text:" "', 'text:"two."', 'post:"}"'],
+    ]);
+    expect(atoms('\\section{Intro\\footnote{Why.}}\n')[0].note).toEqual([
+      'pre:"\\\\footnote{"',
+      'text:"Why."',
+      'post:"}"',
+    ]);
+  });
+
+  test('a footnote in a footnote is an atom of the note, with a note of its own', () => {
+    const [outer] = atoms('a\\footnote{b\\footnote{c} d} e\n');
+    expect(outer.note).toEqual([
+      'pre:"\\\\footnote{"',
+      'text:"b"',
+      'atom:"\\\\footnote{c}"',
+      'text:" "',
+      'text:"d"',
+      'post:"}"',
+    ]);
+  });
+
+  test('a footnote that is not running text stays one raw atom, as every footnote was', () => {
+    for (const src of [
+      // A list in the note: the list path of the parser stops at its \begin.
+      'a\\footnote{see \\begin{itemize}\\item x\\end{itemize}} b\n',
+      'a\\footnote{see\n\\begin{itemize}\n\\item x\n\\end{itemize}\n} b\n',
+      // A display, a blank line, a heading.
+      'a\\footnote{see \\[x\\]} b\n',
+      'a\\footnote{see $$x$$} b\n',
+      'a\\footnote{one\n\ntwo} b\n',
+      'a\\footnote{see \\section{x}} b\n',
+      // More after the braces than the note's own: the atom takes it, as before.
+      'a\\footnote{x}{y} b\n',
+      'a\\footnote[1][2]{x} b\n',
+      // A space before the braces, and a $ that closes outside them.
+      'a\\footnote {x} b\n',
+      'a\\footnote{cost $5} and $x$ b\n',
+      // An \end of its own.
+      'a\\footnote{x \\end{itemize} y} b\n',
+    ]) {
+      const parsed = parse(src);
+      assertLossless(parsed);
+      const all = parsed.blocks.flatMap((b) => textblocks(b.body).flat());
+      expect(
+        all.some((p) => p.note),
+        src,
+      ).toBe(false);
+    }
+    // A footnote with a list in a list item: the item still reads, the footnote is raw.
+    const item = parse(
+      '\\begin{itemize}\n\\item a\\footnote{\\begin{enumerate}\\item b\\end{enumerate}} c\n\\end{itemize}\n',
+    );
+    assertLossless(item);
+    expect(item.blocks[0].body.kind).not.toBe('error');
+    expect(JSON.stringify(item.blocks)).not.toContain('"note"');
+  });
+
+  test('a footnote takes the same source as before: only the note is new', () => {
+    // The atoms with their notes left out are the atoms every footnote was (one raw atom from
+    // \footnote to the end of what `unit` takes).
+    for (const text of Object.values(texts)) {
+      const parsed = parse(text);
+      for (const b of parsed.blocks)
+        for (const p of textblocks(b.body).flat())
+          if (p.note) {
+            expect(p.type).toBe('raw');
+            expect(p.note[0].s).toBe(p.s);
+            expect(p.note[p.note.length - 1].e).toBe(p.e);
+          }
+    }
+  });
+
+  test('random footnotes parse losslessly, and reparse as a full parse does', () => {
+    const bits = [
+      ...['\\footnote{', '\\footnote[2]{', '}', '{', ' word', '\n', '\n\n', '%c\n', '\\emph{'],
+      ...[
+        '$x$',
+        '$',
+        '\\cite{k}',
+        '\\begin{itemize}',
+        '\\item ',
+        '\\end{itemize}',
+        '\\\\',
+        '[',
+        ']',
+      ],
+      ...['\\url{a%b}', '\\verb|}|', '\\section{', '\\footnote', ' '],
+    ];
+    // Words, as most of a note is.
+    const words = [' word', ' two words', 'x', '.', ',', '\\emph{a}', '\\%', '~', '--', '\\ref{s}'];
+    let notes = 0;
+    for (let seed = 0; seed < Math.ceil(N / 10); seed++) {
+      const r = rng(7000 + seed);
+      const some = (from: string[]) =>
+        Array.from({ length: r.int(4) }, () => r.pick(from)).join('');
+      const mixed = [...bits, ...words];
+      let src = `Text ${some(words)}\\footnote{A ${some(mixed)} note.}${some(words)} end.\n`;
+      let inc = parse(src);
+      assertLossless(inc);
+      if (JSON.stringify(inc.blocks).includes('"note"')) notes++;
+      for (let step = 0; step < 10; step++) {
+        const at = r.int(src.length + 1);
+        src = src.slice(0, at) + r.pick(mixed) + src.slice(at + r.int(3));
+        inc = reparse(inc, src);
+        const full = parse(src);
+        assertLossless(full);
+        expect(JSON.stringify(inc.blocks), `seed ${seed} step ${step}`).toBe(
+          JSON.stringify(full.blocks),
+        );
+      }
+    }
+    // Most of the footnotes the edits start from were read as notes, not left raw.
+    expect(notes).toBeGreaterThan(N / 20);
   });
 });
 

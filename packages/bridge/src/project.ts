@@ -188,3 +188,28 @@ export function fromSrc(m: Model, doc: PMNode, src: number): number {
   }
   return pos;
 }
+
+/**
+ * The note of the footnote whose mark is the atom at `pos` (P27), as a model of its own: one text
+ * block, the note's pieces, at the source offsets of the block the mark is in. Its `pre`
+ * (`\footnote{`) and `post` (`}`) keep every edit inside the braces, as a heading's do. Null where
+ * the atom at `pos` is no footnote whose words are running text (the parser gave it no `note`).
+ */
+export function noteOf(m: Model, doc: PMNode, pos: number): Model | null {
+  const node = doc.nodeAt(pos);
+  if (!node || !node.isInline || !node.isAtom) return null;
+  const spot = locate(m, doc, pos);
+  if (!spot || spot.block < 0) return null;
+  let d = 0;
+  for (const p of spot.pieces) {
+    const w = width(p);
+    if (w && d === spot.off) {
+      if (p.k !== 'atom' || !p.note) return null;
+      const body: Body = { kind: 'para', text: spot.text, pieces: p.note };
+      return { parsed: m.parsed, blocks: [{ start: spot.base, body }], phantom: null };
+    }
+    d += w;
+    if (d > spot.off) return null;
+  }
+  return null;
+}

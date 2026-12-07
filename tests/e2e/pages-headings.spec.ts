@@ -324,3 +324,97 @@ test('a page drawn again in the paper\u2019s look does not take an older build\u
       '4 Results build',
     ]);
 });
+
+// F18-NUMBERS: a build that lands while the person is in Source has no Pages view to read the
+// text it arrived to. Pages opened after a section was added there read the text as it is then
+// and took it for the build's: the build's number of "Results" (3) was drawn beside it, after a
+// counted "3 Inserted", until the builds were next heard.
+test('Pages opened after a build landed in Source pairs the build\u2019s numbers with their own headings', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-headings-source');
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  // The build's numbers are held back until the page is in Source. And, from when the test says,
+  // this page hears nothing more of the builds (as between two of its polls, five seconds apart
+  // when nothing is under way, or 1.7 s after the person stops typing).
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/projects/*/builds/*/labels', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  let deaf = false;
+  let hear = () => {};
+  const heard = new Promise<void>((r) => (hear = r));
+  await page.route(/\/projects\/[0-9a-f-]{36}\/builds$/, async (route) => {
+    if (deaf && route.request().method() === 'GET') await heard;
+    await route.fallback().catch(() => {});
+  });
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  const files = ['main.tex', 'refs.bib'].map((path) => ({
+    path,
+    bytes: readFileSync(join(FIXTURE, path)),
+  }));
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `In Source ${run}.zip`);
+  writeFileSync(zip, await writeZip(files));
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 60_000 });
+
+  // To Source; the build lands there, and its numbers arrive with no Pages view on screen.
+  await showSource(page);
+  await expect(page.locator(VIEW)).toHaveCount(0);
+  const labels = page.waitForResponse(/\/projects\/[0-9a-f-]{36}\/builds\/[0-9a-f-]{36}\/labels$/, {
+    timeout: 240_000,
+  });
+  release();
+  await lastGood(page);
+  expect((await labels).ok()).toBe(true);
+  deaf = true;
+
+  // A section is added in Source, and saved.
+  const code = page.locator('.editor .cm-content');
+  await code.locator('.cm-line').filter({ hasText: '\\section{Results}' }).click();
+  await page.keyboard.press('Home');
+  await page.keyboard.insertText('\\section{Inserted}\n\n');
+  await expect
+    .poll(async () => (await exported(page)).toString().includes('\\section{Inserted}'), {
+      timeout: 30_000,
+    })
+    .toBe(true);
+
+  // Back to Pages: the build was of the text before the section, so "Results" is 4, counted.
+  await page.keyboard.press('ControlOrMeta+Shift+L');
+  await expect(page.locator(VIEW)).toBeVisible();
+  const drawn = async () =>
+    (await headings(page)).map((h) => `${h.number} ${h.title} ${h.from}`).join(' | ');
+  await expect
+    .poll(async () => (await headings(page)).filter((h) => h.number).length, { timeout: 30_000 })
+    .toBe(5);
+  expect(await drawn()).toBe(
+    [
+      '1 Introduction count',
+      '2 Method count',
+      '2.1 Setup count',
+      '3 Inserted count',
+      '4 Results count',
+    ].join(' | '),
+  );
+
+  // Hearing of the builds again, the page takes the next build's numbers, which are the PDF's.
+  hear();
+  await expect
+    .poll(drawn, { timeout: 180_000 })
+    .toBe(
+      [
+        '1 Introduction build',
+        '2 Method build',
+        '2.1 Setup count',
+        '3 Inserted count',
+        '4 Results build',
+      ].join(' | '),
+    );
+});

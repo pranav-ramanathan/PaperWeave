@@ -12,6 +12,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { type Numbers, numbers, onNumbers } from '../../numbers';
+import { edited } from '../../pdfstate';
 import type { PagesFeature } from '../feature';
 import {
   agrees,
@@ -124,17 +125,23 @@ export const headings: PagesFeature = {
     };
     const onText = () => soon();
     ytext.observe(onText);
-    /** The sectioning the build's numbers belong to: the text, as it is when they arrive. */
-    const takeBuild = () => {
+    /**
+     * The sectioning the build's numbers belong to: the text, as it is when they arrive. `late`:
+     * they arrived before this view was made, perhaps with no view there to read the text then.
+     */
+    const takeBuild = (late: boolean) => {
       const n = numbers();
       // Read once for these numbers and this text (`arrivedTo`), from the one count (counted.ts).
-      built = arrivedTo(n, ytext, () =>
-        n.known && !n.stale ? structureOf(countedOf(ytext, FILE, n.labels)) : null,
+      built = arrivedTo(
+        n,
+        ytext,
+        () => (n.known && !n.stale ? structureOf(countedOf(ytext, FILE, n.labels)) : null),
+        late ? edited : undefined,
       );
     };
-    takeBuild();
+    takeBuild(true);
     const offBuilt = onNumbers(() => {
-      takeBuild();
+      takeBuild(false);
       soon();
     });
 

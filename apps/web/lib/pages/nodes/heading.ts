@@ -70,13 +70,23 @@ export const structureOf = (numbered: Numbered): string =>
  * again later (the paper's look arriving) asks for numbers that arrived before it was made: read
  * then, the text as it had become since was taken for the build's, and until the builds were next
  * heard a section added in between had the number of the one after it ("3 Inserted", "3 Results").
+ *
+ * Numbers that arrived while no view was there to read the text (the person in Source) are read
+ * by the first view made after them, which passes `changed`: whether the text has changed here
+ * since the builds were last heard (F18-NUMBERS). If it has, the text they arrived to is not
+ * known, and they are of none (null: every number is counted).
  */
 export function arrivals<N extends object, T extends object>() {
   const seen = new WeakMap<N, WeakMap<T, string | null>>();
-  return (numbers: N, text: T, read: () => string | null): string | null => {
+  return (
+    numbers: N,
+    text: T,
+    read: () => string | null,
+    changed?: () => boolean,
+  ): string | null => {
     let of = seen.get(numbers);
     if (!of) seen.set(numbers, (of = new WeakMap()));
-    if (!of.has(text)) of.set(text, read());
+    if (!of.has(text)) of.set(text, changed?.() ? null : read());
     return of.get(text) ?? null;
   };
 }
