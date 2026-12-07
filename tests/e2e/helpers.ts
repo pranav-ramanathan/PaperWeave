@@ -660,6 +660,12 @@ export async function audit(page: Page, what: string) {
  *   the page's status says (`data-pdf`, lib/pdfstate.ts);
  * - the page is settled on the newest PDF it has heard of (`data-settled` = `data-newest`), and
  *   drawn in the look it keeps (`data-look`);
+ * - the status no longer says the build is on its way (`data-state` "building", honest.ts
+ *   `caughtUp`): what the page takes from the build has all come. The pictures of the blocks
+ *   Pages cannot draw are asked for on a clock of their own (hardfeed.ts, every 1.5 to 5 s), and
+ *   until they come those blocks are drawn as their LaTeX, taller: the title, a table and the
+ *   references moved the page break of pages-onscreen's Page Down as they arrived (7 runs in 20
+ *   with the page read as soon as it had settled on the PDF);
  * - nothing is left to lay out (`data-pending`).
  *
  * Where the page has heard of no PDF there is nothing to settle on. A spec that holds the page's
@@ -675,7 +681,8 @@ export async function atRest(page: Page, { held = false }: { held?: boolean } = 
           const view = document.querySelector('[data-testid="pages-view"]');
           if (!view) return 'at rest';
           const root = view.querySelector('.pg-root');
-          const pdf = view.querySelector('.pg-status')?.getAttribute('data-pdf');
+          const status = view.querySelector('.pg-status');
+          const pdf = status?.getAttribute('data-pdf');
           if (!root) return 'not drawn yet';
           if (pdf === 'building') return 'a build is running';
           if (pdf === 'ahead') return 'the text is ahead of the PDF: a build is on its way';
@@ -683,6 +690,8 @@ export async function atRest(page: Page, { held = false }: { held?: boolean } = 
           if (newest && view.getAttribute('data-look') !== 'final') return 'its look is to come';
           if (newest && !held && root.getAttribute('data-settled') !== newest)
             return `not settled on ${newest} yet`;
+          if (newest && !held && status?.getAttribute('data-state') === 'building')
+            return 'what the page takes from the build is still to come';
           if (view.getAttribute('data-pending') === 'true') return 'still laying out';
           return 'at rest';
         }, held),
