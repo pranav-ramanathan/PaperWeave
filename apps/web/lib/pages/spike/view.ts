@@ -565,17 +565,24 @@ export function mount(
     props: {
       decorations: (state) => layoutKey.getState(state)!.decos,
       handleKeyDown(view, event) {
-        if (event.key === 'End' && !event.altKey && !event.ctrlKey && !event.metaKey) {
-          // The browser's End goes behind the spaces a line ends in, which in the text is the
-          // next line's first place, and where a line end is a widget the caret is drawn there:
-          // on the next line. Before the spaces it is drawn at this line's end. (A line that
-          // ends inside a word has no such place, and is left to the browser.)
+        if (
+          (event.key === 'Home' || event.key === 'End') &&
+          !event.altKey &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !view.composing
+        ) {
+          // Native Home can scroll instead of moving the caret. Native End goes behind the
+          // trailing spaces, where a line-end widget draws the caret on the next line.
           const laid = layoutKey.getState(view.state)!;
           const { head, anchor } = view.state.selection;
           const { b, li } = lineAt(laid, head);
           const lines = laid.blocks[b].lines;
-          if (!lines || li === lines.length - 1 || lines[li].hyphen) return false;
-          const to = laid.blocks[b].start + 1 + lines[li].to - lines[li].trail;
+          const end = event.key === 'End';
+          const line = lines?.[li];
+          if (!line) return false;
+          const trail = line.hyphen || li === lines.length - 1 ? 0 : line.trail;
+          const to = laid.blocks[b].start + 1 + (end ? line.to - trail : line.from);
           view.dispatch(
             view.state.tr.setSelection(
               TextSelection.create(view.state.doc, event.shiftKey ? anchor : to, to),
