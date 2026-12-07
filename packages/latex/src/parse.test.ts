@@ -1266,12 +1266,14 @@ describe('floats: the caption and the cells of a simple table as pieces (P29a)',
       'a & \\begin{tabular}{l}x\\end{tabular} \\\\',
       'a & b \\\\[2pt]\nc & d \\\\',
       'a & b \\\\ [2pt]\nc & d \\\\',
+      // A `*` the `\\` before it would read as its star.
+      'a & b \\\\\n*c & d \\\\',
       'a & b \\tabularnewline\nc & d \\\\',
       'a & \\verb|&| \\\\',
       // A formula or a group across a cell's `&`.
       '$a & b$ \\\\',
       '\\textbf{a & b} & c \\\\',
-      // A comment in a cell, rows of different lengths, a cell right after a `\\\\`.
+      // A comment in a cell, rows of different lengths, a cell right after a `\\`.
       'a % note\n & b \\\\',
       'a & b \\\\\nc \\\\',
       'a & b \\\\c & d \\\\',

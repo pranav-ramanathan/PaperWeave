@@ -212,11 +212,12 @@ const LISTS: ReadonlySet<string> = new Set(['itemize', 'enumerate', 'description
 const FLOATS: ReadonlySet<string> = new Set(['figure', 'figure*', 'table', 'table*']);
 /**
  * What makes a table's body more than a grid of cells, beyond what `floatParts` already calls not
- * simple: a row end with a space after it (`\\[2pt]`), another way to end a row, or an argument
+ * simple: a row end with a space after it (`\\[2pt]`) or a `[` or `*` that it would read as
+ * one (it looks past spaces and a line break for them), another way to end a row, or an argument
  * that is not read as LaTeX.
  */
 const NOT_GRID =
-  /\\\\\s*\*?\s*\[|\\(?:tabularnewline|cr|crcr|noalign|omit|span|multispan|verb|lstinline|mintinline)(?![a-zA-Z])/;
+  /\\\\\s*\*?\s*\[|\\\\\s+\*|\\(?:tabularnewline|cr|crcr|noalign|omit|span|multispan|verb|lstinline|mintinline)(?![a-zA-Z])/;
 /** An `&` that is not written `\\&`. */
 const AMP = /(?:^|[^\\])(?:\\\\)*&/;
 /** The characters a cell may follow: typing at its start must not run into what is before it. */

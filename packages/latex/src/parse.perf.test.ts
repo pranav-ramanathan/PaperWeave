@@ -65,5 +65,8 @@ test('parse is fast on a table float of many cells, and on floats whose parts ne
     const p = parse(src);
     expect(performance.now() - t, src.slice(0, 60)).toBeLessThan(BOUND_MS);
     assertLossless(p);
+    // The grid is read as cells: the time is that of reading them.
+    const body = p.blocks[0].body;
+    if (src.includes('a & $b$')) expect(body.kind === 'raw' && body.cells?.length).toBe(5819);
   }
 });
