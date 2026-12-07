@@ -331,6 +331,8 @@ test('Mod+Alt+Down and Up say the page, and leave the caret in the upper third',
 
 /** Nothing said, or the picture a key arrived on (G1-F16): never the paper's end. */
 const ARRIVED_ONLY = /^(|.+, picture from the PDF\. Enter to edit its LaTeX\.)$/;
+/** The same for a standard title, which is edited as text in place: nothing, or exactly that. */
+const TITLE_ARRIVED_ONLY = /^(|Paper title\. Enter to edit it\.)$/;
 
 test('a box at either end of the text is reached by Up and Down, and stays selected at the end', async ({
   browser,
@@ -348,8 +350,9 @@ test('a box at either end of the text is reached by Up and Down, and stays selec
   await expect
     .poll(() => where(page), { message: 'Up from the first line selects the title box' })
     .toMatchObject({ atom: true });
-  // Not the start of the paper yet: what is said is the picture arrived at, if anything (G1-F16).
-  await expect(page.locator(SAID)).toHaveText(ARRIVED_ONLY);
+  // Not the start of the paper yet. The title box is a standard title, edited as text in place:
+  // what is said is nothing, or that, exactly as pages-pictures pins it (never the paper's start).
+  await expect(page.locator(SAID)).toHaveText(TITLE_ARRIVED_ONLY);
   // On again from the box: the start of the paper, and the box stays selected.
   await pressSays(page, 'ArrowUp', 'Start of paper');
   expect(await where(page)).toMatchObject({ focused: true, atom: true });
