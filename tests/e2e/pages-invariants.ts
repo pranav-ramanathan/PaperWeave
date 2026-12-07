@@ -624,8 +624,9 @@ const caretSeen = (page: Page) =>
       inText,
       collapsed: true,
       box,
-      selectedNode,
-      selectedPicture,
+      // The browser can put the caret in text before ProseMirror clears a picture's marker.
+      selectedNode: selectedNode && !selectedPicture,
+      selectedPicture: false,
       before: clean(before),
       after: clean(after),
       block: clean(before + after),
