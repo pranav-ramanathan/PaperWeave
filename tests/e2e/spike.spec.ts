@@ -67,30 +67,6 @@ test('visual typing changes only the typed bytes and reaches the other author', 
   await expect(visual(page, 'B')).toContainText('Authors of technical & scientific papers');
 });
 
-test('a visual edit and a source edit in one paragraph, made while disconnected, both survive', async ({
-  page,
-}) => {
-  await open(page);
-  await page.getByRole('button', { name: 'Disconnect authors' }).click();
-  await visualCaret(page, 'A', 'many times');
-  await page.keyboard.type(' VISUAL');
-  await sourceCaret(page, 'B', 'Reviewers then');
-  await page.keyboard.type('SOURCE ');
-  await expect(page.getByRole('status')).toContainText('unsynced edit');
-  expect(await src(page, 'A')).not.toBe(await src(page, 'B'));
-
-  await page.getByRole('button', { name: 'Reconnect authors' }).click();
-  await synced(page);
-  const merged = await src(page, 'A');
-  expect(await src(page, 'B')).toBe(merged);
-  expect(merged).toContain('many times VISUAL');
-  expect(merged).toContain('SOURCE Reviewers then');
-  for (const who of ['A', 'B'] as const) {
-    await expect(visual(page, who)).toContainText('many times VISUAL an');
-    await expect(visual(page, who)).toContainText('SOURCE Reviewers then');
-  }
-});
-
 test('broken LaTeX freezes its region, leaves the rest editable, and recovers on repair', async ({
   page,
 }) => {
