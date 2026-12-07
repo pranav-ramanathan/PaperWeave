@@ -51,36 +51,37 @@ type Seeded = { seed: number; fixme?: string };
 const CI: Seeded[] = [
   { seed: 2 },
   { seed: 104 },
-  // Red on main at 5a577e7, each for a finding of this suite with its reproduction in PR #481.
-  {
-    seed: 1,
-    fixme:
-      'INV-1: the [t] table the PDF floats to the top of page 1 hides "1 Introduction" (G1-F26 did not cover it)',
-  },
+  // Red on main at 5a577e7 for INV-1, which is fixed (its reproductions run in FIXED below).
+  { seed: 1 },
   // Red on main at 0d590ca for INV-2/INV-3, which are fixed.
   { seed: 6 },
-  // Seed 9 found INV-5, which is fixed (its reproduction runs in FIXED below). The seed is on the
-  // `top` paper, where INV-1 breaks at the first step: it is held by INV-1 now, as seed 1 is.
-  {
-    seed: 9,
-    fixme: 'INV-1: the [t] table the PDF floats to the top of page 1 hides "1 Introduction"',
-  },
-  // Seed 10 found INV-7, which is fixed (its reproduction runs in FIXED below). It goes on to
-  // step 24 now, where one of two other findings breaks it (the coordinator's wording, PR #486).
+  // Seed 9 found INV-5, and then hit INV-1 on the top paper. Both are fixed.
+  { seed: 9 },
+  // Seed 10 exposed INV-7; it now catches INV-10 later in the session.
   {
     seed: 10,
     fixme:
-      'INV-1: the [t] table the PDF floats to the top of page 1 hides "1 Introduction" (#488); INV-10: after Insert Equation from the toolbar the keyboard stays on the button, so the next keys go nowhere',
+      'INV-10: after Insert Equation from the toolbar the keyboard stays on the button, so the next keys go nowhere',
   },
 ];
 
 /**
  * The reproductions of findings that are fixed, each as it was shrunk (PR #481), run in CI mode
- * with the seeds: each failed on main at 0d590ca. `only`: on the `top` paper INV-1 (seed 1's
- * fixme) breaks first, so the session looks for the one invariant.
+ * with the seeds: each failed on main at 0d590ca. `only`: the session looks for the one invariant
+ * (on the `top` paper INV-1 broke first while it was open).
  */
 type Fixed = { name: string; paper: Paper; only?: Invariant; steps: Step[] };
 const FIXED: Fixed[] = [
+  {
+    name: 'INV-1: the [t] table the PDF floats to the top of page 1 does not cover “1 Introduction”',
+    paper: 'top',
+    steps: [{ k: 'click', anchor: 'Kestrel' }, { k: 'rest' }],
+  },
+  {
+    name: 'INV-1: nor after a click in the second paragraph',
+    paper: 'top',
+    steps: [{ k: 'click', anchor: 'Heron' }],
+  },
   {
     name: 'INV-2: Backspace at the start of the paragraph after a figure selects it, and deletes nothing',
     paper: 'inline',
@@ -105,6 +106,17 @@ const FIXED: Fixed[] = [
     steps: [
       { k: 'click', anchor: 'families.' },
       { k: 'key', key: 'Delete', n: 2 },
+    ],
+  },
+  {
+    // Found by the long run on this branch (seed 29): the editor's own key removed the empty
+    // paragraph and selected the table with nothing said, and the next press deleted it.
+    name: 'INV-2: Backspace in the paragraph opened after a table just put in selects the table, and says so',
+    paper: 'inline',
+    steps: [
+      { k: 'click', anchor: 'Plover' },
+      { k: 'insert', what: 'Table', via: 'toolbar' },
+      { k: 'key', key: 'Backspace', n: 2 },
     ],
   },
   {
