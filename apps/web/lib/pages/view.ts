@@ -88,6 +88,7 @@ import {
   sliceOf,
 } from './anchors';
 import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
+import { flushOf } from './indent';
 import { unprintedOf } from './pageone';
 import { pressOf } from './press';
 import { readScreen } from './selection';
@@ -680,13 +681,9 @@ function lay(
         blocks.push({ node, start, kind: 'box', parts: [], rows: 1, lh: 0, flush: false, settled });
         return;
       }
-      // After a display, the display's sentence going on, unless the source starts a paragraph
-      // there (G1-F27: TeX indents it, and the page drew it flush).
-      const flush =
-        !prev ||
-        prev.kind === 'heading' ||
-        (prev.node.type.name === 'math_block' &&
-          !ctx.parts.newParagraph.some((starts) => starts(node)));
+      const flush = flushOf(prev, node, () =>
+        ctx.parts.newParagraph.some((starts) => starts(node)),
+      );
       let laid: Laid;
       if (name === 'paragraph' || name === 'heading') {
         const style = name === 'paragraph' && role?.kind === 'text' ? role.style : null;
