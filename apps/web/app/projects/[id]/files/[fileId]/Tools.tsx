@@ -295,10 +295,17 @@ type Picture = { path: string; target: string; caption?: string; alt?: string };
 export function FloatBox(props: {
   request: FloatRequest | null;
   projectId: string;
-  onDone(): void;
+  onDone(request: FloatRequest | null): void;
 }) {
   const { request, projectId, onDone } = props;
   const box = useDialog(!!request);
+  const shown = useRef<FloatRequest | null>(null);
+  // A Table request can arrive after the browser closes Figure, before its close event.
+  useEffect(() => {
+    if (!request) return;
+    if (!box.current?.open) box.current?.showModal();
+    shown.current = request;
+  }, [request, box]);
   const [pictures, setPictures] = useState<Picture[]>([]);
   const [labels, setLabels] = useState<Set<string>>(new Set());
   /** The picture's name in the source: '' for none, null until one has been chosen. */
@@ -414,7 +421,7 @@ export function FloatBox(props: {
     try {
       // On lines of its own, like any figure or table in the source.
       await request.apply(`\n${lines.join('\n')}\n`);
-      onDone();
+      onDone(request);
     } catch (err) {
       // Why, for whoever is looking into it: the server's own words.
       console.warn('edit not made:', (err as Error).message);
@@ -438,7 +445,7 @@ export function FloatBox(props: {
       id="float-title"
       title={figure ? 'Insert a figure' : 'Insert a table'}
       onSubmit={() => void insert()}
-      onClose={onDone}
+      onClose={() => !box.current?.open && onDone(shown.current)}
     >
       {figure ? (
         <>
@@ -505,7 +512,7 @@ export function FloatBox(props: {
         // aria-disabled, not disabled, so the button keeps the keyboard while it waits.
         action={{ 'aria-disabled': busy || (figure && load !== 'ready') || undefined }}
         label="Insert"
-        onCancel={onDone}
+        onCancel={() => onDone(request)}
       />
     </Window>
   );
