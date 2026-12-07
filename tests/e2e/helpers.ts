@@ -562,32 +562,37 @@ export async function pointAfter(
       },
       [within, word, at.x, at.y] as const,
     );
-    if (under === null) return { ...at, end: measured.x };
+    if (under === null) {
+      // Justification can move a word within the same line after reload.
+      const now = await measureAfter(page, within, word, false);
+      if (now && now.x === measured.x && now.middle === measured.middle && now.y === measured.y)
+        return { ...at, end: measured.x };
+    }
     if (attempt === 5)
       throw new Error(
-        `"${word}" in ${within} kept moving from under the pointer: ${under} is there`,
+        `"${word}" in ${within} kept moving from under the pointer: ${under ?? 'the word moved within its line'}`,
       );
     await page.waitForTimeout(200);
   }
 }
 
-async function measureAfter(page: Page, within: string, word: string) {
+async function measureAfter(page: Page, within: string, word: string, scroll = true) {
   return page.evaluate(
-    ([sel, w]) => {
+    ([sel, w, scroll]) => {
       // The word itself, centred in what scrolls it and in the window. Centring only the element
       // that holds it is not enough: a long wrapped line can be taller than the editor, and its
       // middle in view leaves a word at its end below the editor's edge, where the press would
       // land on whatever is under the editor.
       const centred = (range: Range) => {
         let r = range.getBoundingClientRect();
-        for (let s = range.startContainer.parentElement; s; s = s.parentElement) {
+        for (let s = scroll ? range.startContainer.parentElement : null; s; s = s.parentElement) {
           if (s.scrollHeight <= s.clientHeight) continue;
           if (!/(auto|scroll)/.test(getComputedStyle(s).overflowY)) continue;
           const box = s.getBoundingClientRect();
           s.scrollTop += r.top + r.height / 2 - (box.top + box.height / 2);
           r = range.getBoundingClientRect();
         }
-        if (r.top < 0 || r.bottom > innerHeight) {
+        if (scroll && (r.top < 0 || r.bottom > innerHeight)) {
           scrollBy(0, r.top + r.height / 2 - innerHeight / 2);
           r = range.getBoundingClientRect();
         }
@@ -597,7 +602,7 @@ async function measureAfter(page: Page, within: string, word: string) {
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         const i = n.textContent!.indexOf(w);
         if (i < 0) continue;
-        n.parentElement!.scrollIntoView({ block: 'center' });
+        if (scroll) n.parentElement!.scrollIntoView({ block: 'center' });
         const range = document.createRange();
         range.setStart(n, i);
         range.setEnd(n, i + w.length);
@@ -625,7 +630,7 @@ async function measureAfter(page: Page, within: string, word: string) {
         const a = place(i, false);
         const b = place(i + w.length, true);
         if (!a || !b) continue;
-        block.scrollIntoView({ block: 'center' });
+        if (scroll) block.scrollIntoView({ block: 'center' });
         const range = document.createRange();
         range.setStart(a.node, a.offset);
         range.setEnd(b.node, b.offset);
@@ -633,7 +638,7 @@ async function measureAfter(page: Page, within: string, word: string) {
       }
       return null;
     },
-    [within, word] as const,
+    [within, word, scroll] as const,
   );
 }
 

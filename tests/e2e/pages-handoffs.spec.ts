@@ -327,7 +327,7 @@ test('Enter at the end of the last paragraph opens one before the bibliography s
   // And a paste of two paragraphs there goes in as two paragraphs.
   await caretAfter(page, 'Closing words.');
   await page.evaluate(() => navigator.clipboard.writeText('First pasted.\n\nSecond pasted.'));
-  await page.keyboard.press('Control+V');
+  await page.keyboard.press('ControlOrMeta+V');
   want = want.replace('Closing words.\n', 'Closing words.First pasted.\n\nSecond pasted.\n');
   await savedAs(page, want);
   await caretAfter(page, 'Second pasted.');
@@ -335,7 +335,7 @@ test('Enter at the end of the last paragraph opens one before the bibliography s
   // And in the middle of the paragraph before: its tail goes on after what was pasted.
   await clickAfterWord(page, 'sites ends');
   await page.evaluate(() => navigator.clipboard.writeText(' here.\n\nThe list'));
-  await page.keyboard.press('Control+V');
+  await page.keyboard.press('ControlOrMeta+V');
   want = want.replace(LAST, 'The list of sites ends here.\n\nThe list at Bunting.');
   await savedAs(page, want);
   await caretAfter(page, 'The list');
@@ -355,13 +355,13 @@ test('the insert windows, the PDF overlay, Find and the toolbar give the keyboar
   // by its Cancel button. The button is clicked where it is on the screen: the toolbar scrolls
   // away with the page, and is brought into view first, as a person scrolls up to it.
   for (const [name, keys, title] of [
-    ['Equation', 'Control+Shift+E', 'Insert an equation'],
-    ['Reference', 'Control+Alt+R', 'Insert a reference'],
-    ['Citation', 'Control+Alt+K', 'Insert a citation'],
-    ['Footnote', 'Control+Alt+F', 'Insert a footnote'],
-    ['Figure', 'Control+Alt+G', 'Insert a figure'],
-    ['Table', 'Control+Alt+T', 'Insert a table'],
-    ['Heading', 'Control+Alt+1', 'Insert a heading'],
+    ['Equation', 'ControlOrMeta+Shift+E', 'Insert an equation'],
+    ['Reference', 'ControlOrMeta+Alt+R', 'Insert a reference'],
+    ['Citation', 'ControlOrMeta+Alt+K', 'Insert a citation'],
+    ['Footnote', 'ControlOrMeta+Alt+F', 'Insert a footnote'],
+    ['Figure', 'ControlOrMeta+Alt+G', 'Insert a figure'],
+    ['Table', 'ControlOrMeta+Alt+T', 'Insert a table'],
+    ['Heading', 'ControlOrMeta+Alt+1', 'Insert a heading'],
   ] as const) {
     for (const [way, how] of [
       ['shortcut', 'Escape'],
@@ -397,7 +397,7 @@ test('the insert windows, the PDF overlay, Find and the toolbar give the keyboar
   await caretAfter(page, 'Kestrel');
 
   // Find (G1-F12): Escape gives the keyboard back to the text.
-  await page.keyboard.press('Control+F');
+  await page.keyboard.press('ControlOrMeta+F');
   const find = page.getByRole('search', { name: 'Find and replace in the text' });
   await expect(find.getByRole('searchbox', { name: 'Find' })).toBeFocused();
   await page.keyboard.press('Escape');
@@ -482,7 +482,7 @@ test.describe('in the reading layout, 320 px wide', () => {
     await expect(page.locator(`${VIEW} .pg-root`)).toHaveAttribute('data-reading', '');
     const text = page.locator(GALLEY);
     await text.focus();
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await expect.poll(() => where(page)).toMatchObject({ focused: true, selectionInText: true });
     const kept = { focused: true, selectionInText: true };
     // Page Down three times: each is the end of the paper, and the caret stays in the text.
@@ -494,19 +494,19 @@ test.describe('in the reading layout, 320 px wide', () => {
     // prints nothing, and then is the end; the last box stays selected.
     await pastTheEnd(page, 'ArrowDown', 'End of paper');
     // Mod+End: the last place of the text, where what is typed goes.
-    await page.keyboard.press('Control+End');
+    await page.keyboard.press('ControlOrMeta+End');
     await expect.poll(() => where(page)).toMatchObject({ ...kept, atom: false, tag: 'p' });
     await page.keyboard.type(' QQ');
     let want = MAIN.replace(LAST, `${LAST} QQ`);
     await savedAs(page, want);
 
     // And the same at the start: Page Up, then Up over the title's boxes, then the start.
-    await page.keyboard.press('Control+Home');
+    await page.keyboard.press('ControlOrMeta+Home');
     await expect.poll(() => where(page)).toMatchObject({ ...kept, before: '' });
     await pressSays(page, 'PageUp', 'Start of paper');
     expect(await where(page), 'after PageUp at the start').toMatchObject(kept);
     await pastTheEnd(page, 'ArrowUp', 'Start of paper');
-    await page.keyboard.press('Control+Home');
+    await page.keyboard.press('ControlOrMeta+Home');
     await expect.poll(() => where(page)).toMatchObject({ ...kept, atom: false, before: '' });
     await page.keyboard.type('ZZ ');
     want = want.replace(ABSTRACT, `ZZ ${ABSTRACT}`);
