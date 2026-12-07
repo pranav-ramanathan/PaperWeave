@@ -706,6 +706,16 @@ test('Page Down and Page Up move one screen and say the page when it changes', a
 }) => {
   test.setTimeout(300_000);
   const page = await open(browser, 'pages-onscreen-pagedown');
+  // At rest, the blocks Pages cannot draw (the title, the table, the references) are drawn from
+  // the PDF, read at once: one that is still its LaTeX is taller, and when its picture comes
+  // during the presses the page break moves under them.
+  expect(
+    await page
+      .locator(`${VIEW} [data-crop]`)
+      .evaluateAll((els) =>
+        els.map((el) => `${el.getAttribute('data-crop')}: ${el.getAttribute('data-state')}`),
+      ),
+  ).toEqual(['maketitle: fresh', 'table: fresh', 'bibliography: fresh']);
   await page.locator(GALLEY).focus();
   await page.keyboard.press('ControlOrMeta+Home');
   await expect.poll(async () => (await where(page)).focused).toBe(true);
