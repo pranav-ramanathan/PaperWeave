@@ -59,12 +59,8 @@ const CI: Seeded[] = [
   { seed: 6 },
   // Seed 9 found INV-5, and then hit INV-1 on the top paper. Both are fixed.
   { seed: 9 },
-  // Seed 10 exposed INV-7; it now catches INV-10 later in the session.
-  {
-    seed: 10,
-    fixme:
-      'INV-10: after Insert Equation from the toolbar the keyboard stays on the button, so the next keys go nowhere',
-  },
+  // Seed 10 exposed INV-7, then INV-10 (toolbar focus, #496) and the picture arrow keys (#495).
+  { seed: 10 },
 ];
 
 /**

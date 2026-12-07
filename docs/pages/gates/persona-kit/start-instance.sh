@@ -9,7 +9,7 @@
 #
 # Before you run it (see docs/pages/gates/RUNBOOK.md):
 #   - the shared Docker services are up: docker compose -f infra/compose.yaml up -d --wait
-#   - both ports are free, and at least 10 GB of disk is free (df -h /)
+#   - both ports are free
 #   - the TeX image named in env.example.sh exists (docker images)
 #   - copy env.example.sh to $RUN_DIR/env.sh and fill in the secrets from apps/web/.env.local
 set -euo pipefail
