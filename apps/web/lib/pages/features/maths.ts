@@ -161,7 +161,7 @@ export function startsParagraph(between: string, text: string): boolean {
 }
 
 /**
- * The paragraphs of the document that follow a display and start a paragraph of their own in the
+ * The paragraphs of the document that follow a display or a list and start a paragraph of their own in the
  * source (`startsParagraph`): TeX indents them. The bridge's blocks are the document's, in order,
  * but for a phantom paragraph the editor shows and the text does not have (settle.ts `textBlocks`).
  */
@@ -171,7 +171,8 @@ export function paragraphsAfterDisplays(bridge: Bridge, doc: PMNode): Set<PMNode
   const src = m.parsed.src;
   for (let i = 1; i < m.blocks.length; i++) {
     const [before, block] = [m.blocks[i - 1]!, m.blocks[i]!];
-    if (before.body.kind !== 'math' || block.body.kind !== 'para') continue;
+    if ((before.body.kind !== 'math' && before.body.kind !== 'list') || block.body.kind !== 'para')
+      continue;
     const child = m.phantom && i >= m.phantom.index ? i + 1 : i;
     if (child >= doc.childCount) continue;
     const node = doc.child(child);
