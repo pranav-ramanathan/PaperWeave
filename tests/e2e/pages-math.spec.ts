@@ -20,6 +20,9 @@ const GALLEY = `${VIEW} .pg-galley`;
 const INLINE = `${GALLEY} .pw-m-i`;
 const DISPLAY = `${GALLEY} .pw-m-d`;
 
+// On macOS, End scrolls. Command+Right moves the insertion point to the end of a line.
+const LINE_END = process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End';
+
 const BEFORE = 'The energy $E=mc^2$ is famous, and so is $a+b$ here.';
 const EQUATION = '\\begin{equation}\n  x^2 + y^2 = z^2\n\\end{equation}';
 const MAIN = [
@@ -98,8 +101,8 @@ test('arrow into a formula opens it, typing changes only its bytes, Escape rende
   const was = (await fileText(page))!;
   expect(was).toContain(BEFORE);
   const narrow = (await field(page).boundingBox())!.width;
-  // (The field holds what is inside the dollars: End is after the "2".)
-  await page.keyboard.press('End');
+  // (The field holds what is inside the dollars. Go to the end of the line, after the "2".)
+  await page.keyboard.press(LINE_END);
   await page.keyboard.type('+1234');
   expect((await field(page).boundingBox())!.width).toBeGreaterThan(narrow);
   expect(await fileText(page)).toBe(was);
@@ -146,9 +149,9 @@ test("a co-author's concurrent edit to the same formula is not overwritten", asy
   await expect(field(a.page)).toHaveValue('a+b');
   await b.page.locator(INLINE).nth(1).click();
   await expect(field(b.page)).toHaveValue('a+b');
-  await a.page.keyboard.press('End');
+  await a.page.keyboard.press(LINE_END);
   await a.page.keyboard.type('+c');
-  await b.page.keyboard.press('End');
+  await b.page.keyboard.press(LINE_END);
   await b.page.keyboard.type('-d');
 
   // B leaves first: its change is in the paper, and A's open field is told that it changed.
