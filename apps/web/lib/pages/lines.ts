@@ -780,7 +780,7 @@ export function lineDecorations(
       out.push(
         Decoration.inline(pos + line.from, pos + hidden, {
           ...attrs,
-          class: 'pg-l pg-said',
+          class: 'pg-l pg-hy-next',
           'aria-hidden': 'true',
         }),
       );

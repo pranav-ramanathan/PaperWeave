@@ -165,7 +165,7 @@ const drawn = (page: Page): Promise<Drawn[]> =>
         const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         const range = document.createRange();
         for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-          if (n.parentElement?.closest('.katex, .pg-hy, [aria-hidden="true"]:not(.pg-said)'))
+          if (n.parentElement?.closest('.katex, .pg-hy, [aria-hidden="true"]:not(.pg-hy-next)'))
             continue;
           const data = (n as Text).data;
           for (let i = 0; i < data.length; i++) {
