@@ -109,6 +109,17 @@ const FIXED: Fixed[] = [
     ],
   },
   {
+    // Found by the long run on this branch (seed 29): the editor's own key removed the empty
+    // paragraph and selected the table with nothing said, and the next press deleted it.
+    name: 'INV-2: Backspace in the paragraph opened after a table just put in selects the table, and says so',
+    paper: 'inline',
+    steps: [
+      { k: 'click', anchor: 'Plover' },
+      { k: 'insert', what: 'Table', via: 'toolbar' },
+      { k: 'key', key: 'Backspace', n: 2 },
+    ],
+  },
+  {
     name: 'INV-3: keys typed after Enter, Escape on a table that a figure follows are refused in words',
     paper: 'inline',
     steps: [
