@@ -90,13 +90,24 @@ test("a footnote's note is typed in as text, and its mark deleted takes exactly 
   await expect(page.locator(GALLEY)).toBeFocused();
   expect(await exported(page)).toBe(shorter);
 
-  // The caret is just after the mark: Backspace selects it and says so, then deletes exactly its
-  // \footnote{…}, said, and one undo brings it back.
+  // The caret is just after the mark: Backspace selects it and says so.
+  const selected = /^Footnote .+ selected; Backspace again to delete it\.$/;
   await page.keyboard.press('Backspace');
-  await expect(page.locator(SAID)).toHaveText(
-    /^Footnote .+ selected; Backspace again to delete it\.$/,
-  );
+  await expect(page.locator(SAID)).toHaveText(selected);
   expect(await exported(page)).toBe(shorter);
+  // Enter on the selected mark opens its note too; Enter in it would end the footnote's
+  // paragraph, so it goes back to the text after the mark instead, and nothing is written.
+  await page.keyboard.press('Enter');
+  await expect(note).toBeFocused();
+  await expect(note).toHaveText('Counts are from the morning walk. Typed here.');
+  await page.keyboard.press('Enter');
+  await expect(note).toHaveCount(0);
+  await expect(page.locator(GALLEY)).toBeFocused();
+  expect(await exported(page)).toBe(shorter);
+
+  // Deleting the mark: exactly its \footnote{…} goes, said, and one undo brings it back.
+  await page.keyboard.press('Backspace');
+  await expect(page.locator(SAID)).toHaveText(selected);
   await page.keyboard.press('Backspace');
   const gone = shorter.replace('\\footnote{Counts are from the morning walk. Typed here.}', '');
   expect(gone).toBe(MAIN.replace(NOTE, ''));

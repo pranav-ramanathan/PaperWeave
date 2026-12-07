@@ -155,6 +155,8 @@ export function openNote(o: NoteOptions): NoteBox | null {
         if (!o.bridge.noteFilter(note, tr, view.state)) return;
         view.updateState(view.state.apply(tr));
         o.bridge.noteApplied(tr);
+        // The paragraph is laid out again with the mark's new text: the box follows the mark.
+        requestAnimationFrame(() => !done && box.place());
       },
     },
   );
@@ -166,7 +168,7 @@ export function openNote(o: NoteOptions): NoteBox | null {
       queueMicrotask(() => void (!dom.contains(document.activeElement) && exit('blur')));
   });
 
-  return {
+  const box: NoteBox = {
     dom,
     focus(at) {
       view.focus();
@@ -182,6 +184,7 @@ export function openNote(o: NoteOptions): NoteBox | null {
         const tr = view.state.tr.step(new ReplaceStep(d.a, d.endA, note.doc.slice(d.a, d.endB)));
         view.updateState(view.state.apply(tr));
       }
+      requestAnimationFrame(() => !done && box.place());
       return true;
     },
     place() {
@@ -202,4 +205,5 @@ export function openNote(o: NoteOptions): NoteBox | null {
       dom.remove();
     },
   };
+  return box;
 }

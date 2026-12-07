@@ -659,6 +659,8 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       this.noteBox = box;
       current = byDom.get(this.dom) ?? null;
       this.dom.classList.add('pw-fn-open');
+      // Its LaTeX is no tooltip over the words being typed (drawn again on closing).
+      this.dom.removeAttribute('title');
       this.dom.append(box.dom);
       box.place();
       // The selection is the mark itself, so that the editor knows where the caret is.
