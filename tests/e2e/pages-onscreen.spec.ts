@@ -707,6 +707,11 @@ test('Page Down and Page Up move one screen and say the page when it changes', a
   test.setTimeout(300_000);
   const page = await open(browser, 'pages-onscreen-pagedown');
   page.on('console', (m) => m.text().startsWith('ZZ') && console.log(m.text()));
+  console.log('ZZTABLE', await page.locator(VIEW).evaluate((v) =>
+    [...v.querySelectorAll<HTMLElement>('[data-crop]')].map((el) => {
+      const c = el.querySelector('canvas');
+      return `${el.dataset.crop} state=${el.dataset.state} h=${el.getBoundingClientRect().height.toFixed(1)} canvas=${c ? c.getBoundingClientRect().height.toFixed(1) + '/' + c.dataset.named : 'none'}`;
+    }).join(' ; ')));
   console.log('ZZSHEETS', await page.locator(VIEW).evaluate((v) =>
     [...v.querySelectorAll('.pg-sheet')].map((sh) => {
       const r = sh.getBoundingClientRect();
