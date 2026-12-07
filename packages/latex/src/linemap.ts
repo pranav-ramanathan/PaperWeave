@@ -376,6 +376,34 @@ function mapBlock(
   read();
   const endsLine = (p: number) => p === P.length || P[p].line !== P[p - 1].line;
 
+  // A footnote's note is set at the foot of the page, but TeX read its words on the block's
+  // source lines, so SyncTeX names its lines with the block's and they are found with them. They
+  // are the note's, not the block's: the lines whose text is a mark and then the note's own text,
+  // and nothing else, are taken out. Below, the mark must be what the footnote printed in the
+  // block, or the block is not exact.
+  const notes = footnotes(text, pieces, start, U).map((n) => ({
+    at: n.at,
+    run: noteLines(n.units, P, lineStart, lines.length),
+  }));
+  // A line two notes could be is neither's.
+  const claims = new Map<number, number>();
+  for (const { run } of notes)
+    for (let j = run?.from ?? 0; run && j <= run.to; j++) claims.set(j, (claims.get(j) ?? 0) + 1);
+  const marks: { at: number; marks: Set<string> }[] = [];
+  const theirs = new Set<PdfLine>();
+  for (const { at, run } of notes) {
+    if (!run) continue;
+    const here = lines.slice(run.from, run.to + 1);
+    if (here.some((_, k) => claims.get(run.from + k) !== 1)) continue;
+    marks.push({ at, marks: run.marks });
+    for (const l of here) theirs.add(l);
+  }
+  if (theirs.size) {
+    lines = lines.filter((l) => !theirs.has(l));
+    if (!lines.length) return fail('no line in the PDF', 'none');
+    read();
+  }
+
   const segs: Seg[] = [];
   for (let i = 0; i < U.length;) {
     if (!U[i].c) {
@@ -479,6 +507,19 @@ function mapBlock(
   if (head.lo > 0 && (!pinned(head) || P[head.left].line !== 0))
     return fail('an atom starts the block on another line');
   if (head.lo === 0 && !pinned(head)) return fail('start can be read in two places');
+  // Each note taken out is the footnote's: what the footnote printed in the block, between the
+  // pinned text on its two sides, is the mark its note begins with.
+  for (const { at, marks: printed } of marks) {
+    const before = segs.find((s) => s.hi === at);
+    const after = segs.find((s) => s.lo === at + 1);
+    const mark =
+      pinned(before) && (pinned(after) || at === U.length - 1)
+        ? P.slice(before!.end, after ? after.left : P.length)
+            .map((p) => p.c)
+            .join('')
+        : null;
+    if (mark === null || !printed.has(mark)) return fail('a footnote’s mark is not proven');
+  }
 
   const out = proveEnds(U, segs, P, lineStart, lines.length);
   if (lines.some((l) => l.dirty)) return fail('a text item runs past its line');
@@ -508,6 +549,87 @@ function mapBlock(
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
+
+// ---------------------------------------------------------------------------------------------
+// Footnotes: the note is not the block's text
+
+/** The most characters a footnote's mark prints at the foot before its note: `1`, `12`, `*`. */
+const MARK = 3;
+
+/**
+ * The block's footnotes whose words the parser read (P27: an atom with `note`): the unit of each
+ * in the block, and its note's words as units. A note that starts with an atom is left out: its
+ * mark could not be told from what the atom printed.
+ */
+function footnotes(text: string, pieces: Piece[], start: number, U: Unit[]) {
+  const out: { at: number; units: Unit[] }[] = [];
+  for (const q of pieces) {
+    if (q.k !== 'atom' || !q.note) continue;
+    const note = units(text, q.note.slice(1, -1), start);
+    const at = U.findIndex((u) => !u.c && u.from === start + q.s && u.to === start + q.e);
+    if (at < 0 || !note[0]?.c || note.filter((u) => /\p{L}/u.test(u.c)).length < 2) continue;
+    out.push({ at, units: note });
+  }
+  return out;
+}
+
+/**
+ * The lines that are a note, and the marks it may begin with: a run of whole lines that read as
+ * a mark (1 to MARK characters) and then the note's units, its text character for character and
+ * what an atom in it printed as anything, ending where the run's last line ends. Null unless
+ * exactly one run of lines reads so.
+ */
+function noteLines(N: Unit[], P: PChar[], lineStart: number[], count: number) {
+  let run: { from: number; to: number; marks: Set<string> } | null = null;
+  for (let j = 0; j < count; j++)
+    for (let k = 1; k <= MARK && lineStart[j] + k < lineStart[j + 1]; k++) {
+      const end = readNote(N, P, lineStart[j] + k);
+      if (end === null || !(end === P.length || P[end].line !== P[end - 1].line)) continue;
+      const to = P[end - 1].line;
+      if (run && (run.from !== j || run.to !== to)) return null;
+      run ??= { from: j, to, marks: new Set() };
+      run.marks.add(
+        P.slice(lineStart[j], lineStart[j] + k)
+          .map((p) => p.c)
+          .join(''),
+      );
+    }
+  return run;
+}
+
+/**
+ * Read a note's units in `P` from `pos`: its text where it is, an atom as what lies before the
+ * text after it (read as early as it can be), an atom at its end as the rest of that line. Gives
+ * where the reading ends, or null.
+ */
+function readNote(N: Unit[], P: PChar[], pos: number): number | null {
+  let p = pos;
+  for (let u = 0; u < N.length;) {
+    let j = u;
+    if (N[u].c) {
+      while (j < N.length && N[j].c) j++;
+      const m = matchAt(N, u, j, P, p);
+      if (!m) return null;
+      p = m.end;
+    } else {
+      while (j < N.length && !N[j].c) j++;
+      if (j === N.length) {
+        const line = P[p - 1].line;
+        while (p < P.length && P[p].line === line) p++;
+      } else {
+        let hi = j;
+        while (hi < N.length && N[hi].c) hi++;
+        let m: ReturnType<typeof matchAt> = null;
+        for (let q = p; q < P.length && !m; q++) m = matchAt(N, j, hi, P, q);
+        if (!m) return null;
+        p = m.end;
+        j = hi;
+      }
+    }
+    u = j;
+  }
+  return p;
+}
 
 type End = { to: number; next: number; hyphen: boolean; how: LineProof };
 

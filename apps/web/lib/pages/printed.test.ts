@@ -498,21 +498,21 @@ describe('printedRuns: inline commands that are not citations', () => {
   });
 });
 
-// CITE-AUX (phd-student 6): a citation in a paragraph the line map cannot prove (one with a
-// footnote: "end of the block is not on its last line") was never read, so `\cite{larson2014}`
-// stayed its key while the PDF printed "[2]". The build's .aux gives each key its label
+// CITE-AUX (phd-student 6): a citation in a paragraph the line map cannot prove (hers had a
+// footnote, which the map could not prove until LINEMAP-FOOTNOTE) was never read, so
+// `\cite{larson2014}` stayed its key while the PDF printed "[2]". The build's .aux gives each key its label
 // (`\bibcite`, carried on the map as `cites`); what the PDF prints around a label is read from a
 // citation the line map did prove, and only where every such citation agrees.
 describe('printedRuns: citation labels from the .aux', () => {
-  // The first paragraph is proven; the second, with its footnote, is not in the PDF's text where
-  // the line map looks (the map marks it partial).
+  // The first paragraph is proven; the second is not: only its first line is in the PDF's text
+  // (the map marks it partial).
   const SRC2 = [
     'Alpha beta gamma delta~\\cite{k} epsilon zeta.',
     '',
     'Rural parents travel far\\footnote{A note.} in cities \\cite{l} and more.',
     '',
   ].join('\n');
-  // The second paragraph's first line, which the map finds; its end is not on its last line.
+  // The second paragraph's first line, which the map finds; the rest of its text is not found.
   const line2 = {
     y: 124,
     box: 3,
