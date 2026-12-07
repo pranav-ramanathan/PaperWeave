@@ -1,0 +1,102 @@
+% Synthetic fixture: a one-column article with twelve footnotes (Pages P15c). Some notes are long:
+% one is split across a page break, and a mark near the foot of a page moves on with its note.
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+
+\begin{document}
+
+\section{Introduction}
+
+Shared documents are edited by several people at once, and every edit has to reach every copy
+of the document in the same order.\footnote{The order need not be the order in which the edits
+were typed; it only has to be the same everywhere.} The usual way to get there is a central
+server that decides the order, but a server is one more thing that can fail, and its decisions
+take a round trip to arrive. Replicated data types avoid the round trip: each copy applies its
+own edits at once and merges the others as they come in, and the merge is defined so that any
+two copies that have seen the same edits hold the same text.
+
+This paper measures what that costs in practice. We look at the time an edit takes to reach the
+other copies, the memory a copy needs to remember what it has merged, and the size of the
+messages on the wire.\footnote{Message sizes are counted after compression, as they are sent.}
+None of these is new as a question, but the answers in the literature were measured on short
+documents and a handful of writers, and the papers people actually write are long and are
+written by many hands over many months.\footnote{The longest document in our set has 212 pages
+and 31 authors; the median has 14 pages and 4 authors.}
+
+We make three points. First, the time to converge is dominated by the network, not by the
+merge, even for documents of several hundred pages. Second, the memory a copy needs grows with
+the number of edits ever made, unless old edits are collected, and collecting them safely needs
+every copy to have seen them. Third, the messages are small, but there are many of them, and
+batching them halves the bandwidth at the cost of a few milliseconds of delay.
+
+\section{Method}
+
+We recorded the edits of forty papers written in a shared editor over two years, with the
+consent of their authors.\footnote{Authors could withdraw a paper at any time; two did, and are
+not counted here.} Each edit is a position, a length removed and the text inserted, with the
+time it was made and the person who made it. We replayed the edits against three
+implementations of a replicated sequence, on machines in three regions, and measured the time
+from an edit being applied at its origin to its being applied at the last copy.
+
+The replay keeps the original timing between edits by the same person and the original
+interleaving between people.\footnote{Where two people typed within the same millisecond, the
+order of the recording is kept.} It does not keep the original network, which we cannot
+reconstruct; instead each copy is behind a link with a fixed delay of 40 milliseconds\footnote{All three implementations compress with the same
+library at the same level, so the comparison between them is fair, but the absolute numbers
+depend on that choice. A different library, or a different level, changes the absolute numbers
+by up to a fifth in our tests, and changes their order nowhere. We report the numbers with the
+library the editor ships, because those are the numbers its users see, and we give the others
+in the appendix for anyone who wants to compare with a system of their own. The appendix also lists, for each paper, the
+number of edits, the number of authors and the length of the final text, so that a reader can
+check which papers dominate a given result.} and a
+bandwidth of ten megabits a second, which is close to the median of what the editor's own
+telemetry reports for its users. We ran each paper five times and report the median of the
+five runs, with the spread where it matters.
+
+Memory was measured as the resident size of the process holding a copy, after a full collection,
+at the end of each replay. The size of the messages was read from the sockets, so it includes
+the framing and the compression. We did not measure
+the time spent drawing the text on the screen, which depends on the client and not on the merge.
+
+\section{Results}
+
+The median time to converge was 46 milliseconds, of which 40 were the link's delay, and the
+95th percentile was 71 milliseconds. The merge itself took under a millisecond in every
+implementation for every paper; the rest was queueing behind other messages on the same
+link.\footnote{Queueing grew with the number of people typing at once, as one would expect.}
+The longest paper converged no slower than the shortest: the work a merge does depends on the
+edit, not on the length of the document.
+
+Memory was a different story. A copy that never collects grows with every edit, and for the
+longest paper that came to 380 megabytes at the end of the replay, nearly all of it the history
+of deleted characters.\footnote{A deleted character is kept as a marker so that a concurrent
+edit next to it can still be placed.} Collecting the markers that every copy has seen brought
+this down to 21 megabytes, but it needs to know what every copy has seen, which a copy that has
+gone offline for a week cannot say.\footnote{We collect only what every copy that has been seen
+in the last thirty days has acknowledged; a copy that comes back after that is sent the whole
+document again.} With that rule, the largest copy we saw was 34 megabytes.
+
+The messages were small: 61 bytes at the median, 140 at the 99th percentile. But there were a
+great many of them, because each keystroke is an edit and each edit is a message to every other
+copy. Batching the edits of the last ten milliseconds into one message halved the bandwidth and
+added five milliseconds to the median time to converge.\footnote{Ten milliseconds was chosen
+because it is below what people notice when typing; we did not tune it further.} We think that
+is a good trade for any document with more than a few writers.
+
+\section{Discussion}
+
+The results say that the merge is not where the time goes, and that memory, not speed, is what
+needs care in a long-lived document. They do not say how a replicated sequence behaves when the
+network is worse than ours, or when a copy is offline for longer than our thirty
+days.\footnote{Both are common for people who work while travelling.} Nor do they cover rich
+text, where an edit can change the style of a range as well as its characters; the
+implementations we tested treat style as separate data, and we have not measured it.
+
+We would like to see the same measurements made on other recordings, from other editors and
+other kinds of documents. The forty papers we used are all from one field and one editor, and a
+field where people write differently, or an editor that sends edits differently, could change
+the picture.\footnote{The recordings are available to other researchers on request, under the
+same terms of consent.} We have tried to describe the method closely enough that it can be
+repeated.
+
+\end{document}
