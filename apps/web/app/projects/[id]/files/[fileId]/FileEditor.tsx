@@ -1984,9 +1984,24 @@ export default function FileEditor(props: {
       // Otherwise the first thing written on the line, past its indentation.
       const start = at.from + (at.text.length - at.text.trimStart().length);
       const { from, to } = range ?? { from: start, to: start };
-      if (visual && modeNow.current === 'visual') visual.select(from, to);
+      // A jump puts its place a third of the way down the view, in Pages and in Source alike
+      // (G1-F28: in Pages the outline moved only the hidden visual editor; in Source the place
+      // was left on the last line).
+      if (pagesOn && modeNow.current === 'visual') {
+        // On a heading's line (the outline), the start of its title: the page has no `\section{`.
+        const title = range ? null : /^\s*\\[a-zA-Z]+\*?(\[[^\]]*\])?\{/.exec(at.text);
+        const there = title ? at.from + title[0].length : from;
+        pagesHandle.current.land(
+          range ? { anchor: from, head: to } : { anchor: there, head: there },
+          'third',
+        );
+      } else if (visual && modeNow.current === 'visual') visual.select(from, to);
       else {
-        view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true });
+        const third = view.scrollDOM.clientHeight / 3;
+        view.dispatch({
+          selection: { anchor: from, head: to },
+          effects: EditorView.scrollIntoView(from, { y: 'start', yMargin: third }),
+        });
         view.focus();
       }
       return used;

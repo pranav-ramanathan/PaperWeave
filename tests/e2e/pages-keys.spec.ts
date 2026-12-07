@@ -330,7 +330,18 @@ test('Page Down and Page Up move a screen and keep the caret where it was on the
   // A fifth of the way in: the line a screen below is the short last line of a paragraph (at the
   // body's size in TeX points since G1-F2), and the caret can only keep a place that line has.
   const start = await clickInto(page, 3, 0.2);
-  const h = page.viewportSize()!.height;
+  // What a screen is: the band of the window the text is shown in, below the strip, the toolbar
+  // and the page's bar, which stay on screen over it (G1-F28). Before they stayed, it was the
+  // window's height.
+  const h = await page.evaluate(() => {
+    const pane = document.querySelector<HTMLElement>('section[aria-label^="Editor for"]')!;
+    let top = pane.getBoundingClientRect().top;
+    for (const el of document.querySelectorAll('.editor-bar, .toolbar, .pages-bar')) {
+      const b = el.getBoundingClientRect();
+      if (getComputedStyle(el).position === 'sticky' && b.top <= top + 1) top = b.bottom;
+    }
+    return Math.min(innerHeight, pane.getBoundingClientRect().bottom) - top;
+  });
   // The distance from one line to the next, in the paragraph the caret is in.
   const { lines } = await measure(page);
   const rows = Math.floor(h / (lines[4].top - lines[3].top)) - 2;
@@ -340,12 +351,35 @@ test('Page Down and Page Up move a screen and keep the caret where it was on the
   };
   const a = await where();
   expect(a.line).toBe(3);
+  const scrolled = () =>
+    page.evaluate(() => document.querySelector('section[aria-label^="Editor for"]')!.scrollTop);
+  const top = await scrolled();
   await press(page, 'PageDown');
   const b = await where();
-  // A screen of lines, less two kept in sight (a heading's taller line counts for more).
-  expect(b.line - a.line).toBeGreaterThan(rows * 0.8);
+  // A screen: nine tenths of the band the text is shown in, so the foot of what was shown is
+  // still in sight (G1-F28: counted in lines it missed the room between two sheets, and one
+  // press moved 1211 px in a 751 px view). The lines it moves by are the lines in that much.
+  const moved = (await scrolled()) - top;
+  expect(moved).toBeGreaterThan(h * 0.8);
+  expect(moved).toBeLessThanOrEqual(h);
+  expect(b.line - a.line).toBeGreaterThan(0);
   expect(b.line - a.line).toBeLessThanOrEqual(rows);
-  expect(Math.abs(b.y - a.y), 'the caret stays where it was on the screen').toBeLessThan(3);
+  // The caret goes to the first line drawn at the height it was at or below it: at it, when a line
+  // is there (the room round a heading, or between two sheets, has none: the line after it).
+  const below = await page.evaluate(
+    ([y, half]) =>
+      Math.min(
+        ...[...document.querySelectorAll('.pg-galley [data-line]')]
+          .map((el) => el.getBoundingClientRect())
+          .filter((r) => r.height > 0)
+          .map((r) => (r.top + r.bottom) / 2 - y)
+          .filter((d) => d >= -half),
+      ),
+    [a.y, 3] as const,
+  );
+  expect(Math.abs(b.y - a.y), 'the caret stays where it was on the screen').toBeLessThan(
+    Math.max(3, below + 3),
+  );
   expect(Math.abs(b.x - start.x)).toBeLessThan(12);
   expect(await inView(page)).toBe(true);
   await press(page, 'PageUp');

@@ -91,6 +91,8 @@ export type Far = {
   near(): number;
   /** Call after every update: schedules a step if some slices are behind. */
   later(): void;
+  /** Bring what is in view up to date at once, as a scroll does. */
+  now(): void;
   destroy(): void;
 };
 
@@ -190,6 +192,8 @@ export function watchFar(opts: {
   return {
     near: () => near,
     later,
+    // (Page Down's scroll is read in the same task as it is made, G1-F28.)
+    now: () => scrolled(),
     destroy() {
       clearTimeout(waiting);
       document.removeEventListener('scroll', scrolled, { capture: true });
