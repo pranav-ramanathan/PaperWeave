@@ -82,6 +82,17 @@ export type Para = { text: string; runs: Run[] };
 /** What an inline atom is in `Para.text`: one place, as in the document. */
 export const ATOM = '￼';
 
+/**
+ * Where the word that goes on at `from` in a text block's text ends: at the first space, or the
+ * first atom, from there on; else at the end of the text. A word is what spaces part, so its
+ * punctuation is in it ("durability." ends after the full stop). (G1-F31: End on a line that
+ * ends inside a word.)
+ */
+export function wordEnd(text: string, from: number): number {
+  const rest = text.slice(from).search(/[\s\u00a0\ufffc]/);
+  return rest < 0 ? text.length : from + rest;
+}
+
 /** The tie (`~`) as the projection writes it: a space no line may end at. */
 const TIE = '\u00a0';
 

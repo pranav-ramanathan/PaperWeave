@@ -326,12 +326,16 @@ test('after a failed build nothing overlaps, and everything is where it was', as
     .toBe('failed');
 
   /** The failed-build state: nothing overlaps, and everything is where the good build had it. */
+  // The status names the build's first error, and where (G1-F31): the bare % comments out the
+  // row's end, and the next row's cells run on past the table's columns.
+  const FAILED_HERE =
+    'The last build failed: Extra alignment tab has been changed to \\cr (main.tex, line 39).';
   const failed = async (when: string) => {
-    await expect(page.locator(STATUS)).toHaveText('The last build failed.', { timeout: 60_000 });
+    await expect(page.locator(STATUS)).toHaveText(FAILED_HERE, { timeout: 60_000 });
     const link = page.locator(`${GALLEY} > [data-crop="table"]`).getByText('This did not compile');
     await expect(link).toBeVisible({ timeout: 60_000 });
     const things = await look(when);
-    await expect(page.locator(STATUS)).toHaveText('The last build failed.');
+    await expect(page.locator(STATUS)).toHaveText(FAILED_HERE);
     // (By its first letters: a footnote's mark and a picture's name from the PDF come later.)
     const place = (t: Drawn) =>
       `${t.kind} p${t.sheet} ${t.env ?? t.text.replace(/[^\p{L} ]/gu, '').slice(0, 24)}`;
