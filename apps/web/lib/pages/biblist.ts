@@ -141,9 +141,8 @@ export function printedList(pieces: readonly (readonly PrintedRun[])[]): Printed
     commonest(all.map((r) => [Math.round(r.size * 10) / 10, r.s.length] as [number, number])),
   );
   const font = String(
-    commonest(
-      all.filter((r) => Math.abs(r.size - size) < 0.5).map((r) => [r.font, r.s.length]),
-    ) ?? '',
+    commonest(all.filter((r) => Math.abs(r.size - size) < 0.5).map((r) => [r.font, r.s.length])) ??
+      '',
   );
   // The heading: the lines at the top in a larger size.
   let first = 0;

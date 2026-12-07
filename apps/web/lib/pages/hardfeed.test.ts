@@ -69,6 +69,7 @@ test('the newest build with a PDF, its rectangles, and where its PDF, log and .b
     pdf: '/p/builds/b1/pdf',
     log: '/p/builds/b1/log',
     bbl: '/p/builds/b1/bbl',
+    files: '/p/files',
     now: 'done',
   });
   expect(now.rects).toEqual([rect(1)]);

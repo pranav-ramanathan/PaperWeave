@@ -28,13 +28,31 @@ const PLAIN = [
   run(' ', 432.04, 259.88, 10.9091, 9.62),
   run('Addison-', 441.66, 259.88, 10.9091, 42.79),
   run('Wesley, 2nd edition, 1994.', 142.77, 273.43, 10.9091, 124.3),
-  run('[3] Petru Nicolaescu, Kevin Jahns, Michael Derntl, and Ralf Klamma. Near', 125.8, 295.95, 10.9091, 358.66),
-  run('real-time peer-to-peer shared editing on extensible data types. In', 142.77, 309.5, 10.9091, 316.67),
+  run(
+    '[3] Petru Nicolaescu, Kevin Jahns, Michael Derntl, and Ralf Klamma. Near',
+    125.8,
+    295.95,
+    10.9091,
+    358.66,
+  ),
+  run(
+    'real-time peer-to-peer shared editing on extensible data types. In',
+    142.77,
+    309.5,
+    10.9091,
+    316.67,
+  ),
   run(' ', 459.44, 309.5, 10.9091, 4.1),
   run('Pro-', 463.53, 309.5, 10.9091, 20.92, 'f3'),
   run('ceedings of GROUP', 142.77, 323.05, 10.9091, 94.64, 'f3'),
   run(', pages 39–49, 2016.', 237.4, 323.05, 10.9091, 95.21),
-  run('[4] Marc Shapiro, Nuno Preguica, Carlos Baquero, and Marek Zawirski.', 125.8, 345.56, 10.9091, 358.66),
+  run(
+    '[4] Marc Shapiro, Nuno Preguica, Carlos Baquero, and Marek Zawirski.',
+    125.8,
+    345.56,
+    10.9091,
+    358.66,
+  ),
   run('Conflict-free replicated data types. In', 142.77, 359.11, 10.9091, 178.15),
   run(' ', 320.92, 359.11, 10.9091, 3.15),
   run('Stabilization, Safety, and Security', 324.07, 359.11, 10.9091, 160.39, 'f3'),
@@ -99,7 +117,10 @@ test('author–year (no labels): an entry starts at the margin and its lines han
   const list = printedList([runsIn({ view: VIEW, items }, { x: 120, y: 90, w: 400, h: 45 })])!;
   expect(list.entries.map((e) => [e.label, e.text])).toEqual([
     ['', 'Knuth, D. E. (1984). The TeXbook. Addison-Wesley.'],
-    ['', 'Lamport, L. (1994). A document preparation system, which needs a second line. Addison-Wesley.'],
+    [
+      '',
+      'Lamport, L. (1994). A document preparation system, which needs a second line. Addison-Wesley.',
+    ],
   ]);
 });
 
@@ -132,13 +153,20 @@ test('text that is not a list of references is not read as one', () => {
     run('Addison-Wesley, 1984.', 142.77, 113.5, 10, 100),
     run('[2] Leslie Lamport. LaTeX.', 125.8, 127, 10, 150),
   ];
-  expect(printedList([runsIn({ view: VIEW, items }, { x: 120, y: 110, w: 300, h: 20 })])).toBeNull();
-  expect(printedList([runsIn({ view: VIEW, items }, { x: 120, y: 90, w: 300, h: 40 })])).not.toBeNull();
+  expect(
+    printedList([runsIn({ view: VIEW, items }, { x: 120, y: 110, w: 300, h: 20 })]),
+  ).toBeNull();
+  expect(
+    printedList([runsIn({ view: VIEW, items }, { x: 120, y: 90, w: 300, h: 40 })]),
+  ).not.toBeNull();
 });
 
 test('lines: a run within 0.4 of its size of a baseline is on that line', () => {
   const runs = runsIn(
-    { view: VIEW, items: [run('a', 10, 100, 10, 5), run('b', 20, 103.9, 10, 5), run('c', 10, 104.1, 10, 5)] },
+    {
+      view: VIEW,
+      items: [run('a', 10, 100, 10, 5), run('b', 20, 103.9, 10, 5), run('c', 10, 104.1, 10, 5)],
+    },
     { x: 0, y: 0, w: 600, h: 700 },
   );
   expect(linesOf(runs).map((l) => l.runs.map((r) => r.s).join(''))).toEqual(['ab', 'c']);

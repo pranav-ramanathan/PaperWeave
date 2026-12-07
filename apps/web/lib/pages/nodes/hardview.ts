@@ -52,8 +52,19 @@
 //   (`.pg-feet`, outside the editor), and that room is kept free of the text (`footRoom`). Its mark
 //   in the paragraph is drawn by the cites feature (nodes/footmark.ts), from what is read here.
 // - Each picture is named by the PDF's text in its rectangle and described by how to open it.
+//
+// The reference list (P52) is drawn as the PDF prints it, as text (hard.ts `drawList`): its
+// entries are cut from the PDF's text in its rectangles (biblist.ts) and matched, in order, to the
+// keys of the .bbl the build read; each entry is a link to its record (`/citations`: its .bib file
+// and line), opened the way a place in another file is (pdfsync.ts `showInEditor`). An entry that
+// cannot be matched (the list reads as more or fewer entries than the .bbl has) leaves the whole
+// list as its picture: a wrong link is worse than none. The block is still one block: selected by
+// a click or the arrows, Enter opens its LaTeX (`\bibliography{refs}`). On the selected list, Tab
+// goes to its first entry; the arrows, Home and End go from entry to entry; Enter on one opens its
+// record; Escape gives the keyboard back to the list, selected. A click on an entry of the list a
+// click selected opens that entry's record (a second click opens a picture's LaTeX).
 import { type Bridge, type Command, type CommandResult, pasteable } from '@paperweave/bridge';
-import { blockHash, sizedVerbatimAt, type Span } from '@paperweave/latex';
+import { bblEntries, blockHash, sizedVerbatimAt, type Span } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import {
   NodeSelection,
@@ -67,18 +78,21 @@ import type { EditorView, NodeView } from '@tiptap/pm/view';
 import * as Y from 'yjs';
 import type { BlockRole } from '../feature';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { bibliography, onBibliography } from '../../bibliography';
 import { builds, onPdf, pdfNow } from '../../pdfstate';
+import { showInEditor } from '../../pdfsync';
+import { type PdfRun, type PrintedList, printedList, runsIn } from '../biblist';
 import { sliceOf } from '../anchors';
 import { type AtomSaid, cut } from '../erase';
 import { Crops, cropState, type HardBlock, matchRects, type Rect } from '../crops';
 import { setFootnotes } from '../footmarks';
-import type { HardFeed } from '../hardfeed';
+import type { HardBuild, HardFeed } from '../hardfeed';
 import type { HeldEdits } from '../held';
 import { OVERLAP_SHARE } from '../honest';
 import type { Row } from '../keys';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import { isFootnoteText, unprintedOf } from '../pageone';
-import { PdfDocs } from '../pdfdoc';
+import { type PdfDocLike, PdfDocs } from '../pdfdoc';
 import { percentWords, strayPercent } from '../percent';
 import { footMark, isFootnote, regionsOf, withoutTrailingComments } from '../regions';
 import { readScreen } from '../selection';
@@ -88,6 +102,7 @@ import {
   drawHard,
   type Hard,
   labelOf,
+  linkList,
   pictureName,
   printedName,
   refName,
@@ -184,10 +199,23 @@ const CSS = `
 .pg-foot .pg-hard-body{line-height:0}
 .pg-foot .pg-hard-line:not([role=progressbar]){font:400 .8em/1.4 var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c}
 .pg-root[data-reading] .pg-hard-crop{max-width:100%;height:auto!important;margin-left:0!important}
+.pg-hard-wrap .pg-bib-piece{position:relative}
+.pg-hard-wrap .pg-bib-head,.pg-hard-wrap .pg-bib-item,.pg-hard-wrap .pg-bib-more{position:absolute;left:0;right:0}
+.pg-hard-wrap .pg-bib-entry{display:block;height:100%;color:inherit;text-decoration:none;border-radius:2px}
+.pg-hard-wrap .pg-bib-entry[href]{cursor:pointer}
+.pg-hard-wrap .pg-bib-entry:focus-visible,.pg-hard-wrap .pg-bib-entry:focus{outline:2px solid #146ee0;outline-offset:1px}
+.pg-hard-wrap .pg-bib-run{position:absolute;white-space:pre;transform-origin:0 0}
+.pg-hard-wrap .pg-bib-head .pg-bib-run{font-weight:700}
+.pg-root[data-reading] .pg-bib-piece{width:auto!important;height:auto!important;margin-left:0!important}
+.pg-root[data-reading] .pg-bib-head,.pg-root[data-reading] .pg-bib-item,.pg-root[data-reading] .pg-bib-more{position:static;height:auto!important;line-height:1.4;margin:0 0 .4em}
+.pg-root[data-reading] .pg-bib-run{position:static;transform:none!important;font-size:inherit!important;line-height:inherit!important;white-space:normal}
 .pg-root[data-reading] .pg-hard-wrap{overflow:visible}
 .pg-root[data-reading] .pg-feet{position:static;max-width:44rem;margin:0 auto;padding:0 1rem;box-sizing:border-box}
 .pg-root[data-reading] .pg-foot{position:static!important;margin:.5em 0}
 `;
+
+/** The blocks that print the reference list (P52). */
+const REFERENCES = /^(?:bibliography|printbibliography)$/;
 
 /** "a theorem", "an align", "the maketitle": how the status names a block of a kind. */
 const article = (what: string) => (/^[aeiou]/i.test(what) ? `an ${what}` : `a ${what}`);
@@ -231,6 +259,73 @@ export function createHard(env: HardEnv): Hards {
 
   const crops = new Crops();
   const docs = new PdfDocs();
+
+  // ---- the reference list (P52) ---------------------------------------------------------------
+  /** The keys of the .bbl a build read, in their printed order; null where it read none. */
+  const bblKeys = new Map<string, Promise<string[] | null>>();
+  const keysOf = (b: HardBuild) => {
+    let job = bblKeys.get(b.build);
+    if (!job) {
+      job = fetch(b.bbl)
+        .then((res) => (res.ok ? res.text() : null))
+        .then((text) => (text === null ? null : bblEntries(text).map((e) => e.key)));
+      job.catch(() => bblKeys.delete(b.build));
+      bblKeys.set(b.build, job);
+      if (bblKeys.size > 4) bblKeys.delete(bblKeys.keys().next().value!);
+    }
+    return job;
+  };
+  /** The list printed in a block's pieces, with each entry's key; null where it is not one. */
+  const lists = new Map<string, Promise<(PrintedList & { keys: string[] }) | null>>();
+  const listOf = (b: HardBuild, doc: Promise<PdfDocLike>, pieces: readonly Rect[]) => {
+    const at = pieces.map((r) => `${r.page}:${r.x},${r.y},${r.w},${r.h}`).join(';');
+    const k = `${b.build}|${at}`;
+    let job = lists.get(k);
+    if (!job) {
+      job = (async () => {
+        const [keys, runs] = await Promise.all([
+          keysOf(b),
+          Promise.all(
+            pieces.map(async (r) => {
+              const page = await (await doc).getPage(r.page);
+              if (!page.getTextContent || !page.view) return [];
+              const { items } = await page.getTextContent();
+              const runs = items.filter((it): it is PdfRun => 'str' in it);
+              return runsIn({ view: page.view, items: runs }, r);
+            }),
+          ),
+        ]);
+        const list = printedList(runs);
+        // An entry is matched to its key by its place in the list: only where there are as many.
+        if (!list || !keys || keys.length !== list.entries.length) return null;
+        listKeys.set(b.build, keys);
+        return { ...list, keys };
+      })();
+      job.catch(() => lists.delete(k));
+      lists.set(k, job);
+      if (lists.size > 8) lists.delete(lists.keys().next().value!);
+    }
+    return job;
+  };
+  /** The keys of the entries of each build's list, once read. */
+  const listKeys = new Map<string, string[]>();
+  /** Where entry `i` of the list of `build` links to: its record's file at its line, if known. */
+  const hrefOf = (files: string, build: string, i: number) => {
+    const key = listKeys.get(build)?.[i];
+    const place = key === undefined ? undefined : bibliography().places?.[key];
+    return place ? `${files}/${place.fileId}?line=${place.line}` : null;
+  };
+  /** Open the record an entry links to, as a place in another file is opened. */
+  const openRecord = (a: HTMLAnchorElement) => {
+    if (!a.hasAttribute('href')) {
+      env.say?.('The record of this entry is not known yet.');
+      return;
+    }
+    const url = new URL(a.href);
+    const fileId = url.pathname.split('/').pop() ?? '';
+    const line = Number(url.searchParams.get('line'));
+    if (fileId && line) showInEditor({ fileId, line });
+  };
   const live = new Set<HardView>();
   const byDom = new WeakMap<Node, HardView>();
   let open: HardView | null = null;
@@ -591,6 +686,8 @@ export function createHard(env: HardEnv): Hards {
 
   /** What is said on arriving at a picture, after its name (G1-F16). */
   const ARRIVED = ', picture from the PDF. Enter to edit its LaTeX.';
+  /** And at the reference list, drawn as its text (P52). */
+  const LISTED = ', list from the PDF. Tab to go to its entries; Enter to edit its LaTeX.';
   /** What a block is in the status's "not saved" (held.ts): "table", "lemma", "title". */
   const whatOf = (what: string) =>
     what === 'maketitle' ? 'title' : /bibliography$/.test(what) ? 'references' : what || 'block';
@@ -651,6 +748,8 @@ export function createHard(env: HardEnv): Hards {
       this.hint = document.createElement('div');
       this.hint.className = 'pg-hard-hint';
       this.dom.append(this.drawing.el, this.hint);
+      this.dom.addEventListener('keydown', (e) => this.listKey(e));
+      this.dom.addEventListener('click', (e) => this.listClick(e));
       this.stop =
         typeof IntersectionObserver === 'undefined'
           ? () => {}
@@ -714,11 +813,91 @@ export function createHard(env: HardEnv): Hards {
         // A picture sits where its rectangle sat on the page: a centred figure stays centred.
         offset: (r: Rect) =>
           Math.max(0, Math.min(env.colW - r.w * PX, Math.round(r.x * PX - env.x0))),
+        // The reference list is drawn as the PDF prints it, each entry a link to its record.
+        ...(b && doc && REFERENCES.test(kind)
+          ? {
+              list: (pieces: readonly Rect[]) => listOf(b, doc, pieces),
+              entry: (i: number) => hrefOf(b.files, b.build, i),
+            }
+          : {}),
       };
+    }
+
+    /** The reference list shown (P52), or null (a picture, its source). */
+    private list() {
+      return this.drawing.el.querySelector<HTMLElement>('.pg-bib');
+    }
+    /** The entries of the list shown, in order. */
+    private entries() {
+      return [...(this.list()?.querySelectorAll<HTMLAnchorElement>('a.pg-bib-entry') ?? [])];
+    }
+    /** Where the list's entries link to, again: the records may be known now. */
+    relink() {
+      const list = this.list();
+      const b = now();
+      if (list && b) linkList(list, (i) => hrefOf(b.files, list.dataset.build ?? '', i));
+    }
+    /** Tab on the selected list: the keyboard goes to its first entry. */
+    enterList() {
+      const first = this.entries()[0];
+      if (!first || this.open) return false;
+      first.focus();
+      first.scrollIntoView({ block: 'nearest' });
+      return true;
+    }
+    /** Open the record of an entry (a click on the selected list, or Enter on the entry). */
+    openEntry(a: HTMLAnchorElement) {
+      if (!this.dom.contains(a)) return false;
+      openRecord(a);
+      return true;
+    }
+    /** The keys of the list's entries: from entry to entry, Enter opens one, Escape leaves. */
+    private listKey(e: KeyboardEvent) {
+      const a = e.target instanceof Element ? e.target.closest('a.pg-bib-entry') : null;
+      if (!(a instanceof HTMLAnchorElement) || e.altKey || e.ctrlKey || e.metaKey) return;
+      const all = this.entries();
+      const i = all.indexOf(a);
+      const go = (j: number) => {
+        e.preventDefault();
+        const to = all[Math.max(0, Math.min(all.length - 1, j))]!;
+        to.focus();
+        to.scrollIntoView({ block: 'nearest' });
+      };
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') return go(i + 1);
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') return go(i - 1);
+      if (e.key === 'Home') return go(0);
+      if (e.key === 'End') return go(all.length - 1);
+      if (e.key === 'Tab' && !e.shiftKey && i < all.length - 1) return go(i + 1);
+      if (e.key === 'Tab' && e.shiftKey && i > 0) return go(i - 1);
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        openRecord(a);
+        return;
+      }
+      if (e.key === 'Escape' || e.key === 'Tab') {
+        // Back to the list, selected, in the text.
+        e.preventDefault();
+        const pos = this.getPos();
+        this.view.focus();
+        if (pos !== undefined && !this.view.isDestroyed)
+          this.view.dispatch(
+            this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)),
+          );
+      }
+    }
+    /** A link's own click is never followed: a mouse's is the page's (`pressUp`); one with no
+     * pointer (a screen reader's) opens the record. */
+    private listClick(e: MouseEvent) {
+      const a = e.target instanceof Element ? e.target.closest('a.pg-bib-entry') : null;
+      if (!(a instanceof HTMLAnchorElement)) return;
+      e.preventDefault();
+      if (e.detail === 0) openRecord(a);
     }
 
     /** The text the PDF prints in its first piece, once it is read; '' until then. */
     private pdfText() {
+      const list = this.list();
+      if (list) return list.dataset.said ?? '';
       const c = this.drawing.el.querySelector('canvas');
       return c?.dataset.named === 'pdf' ? (c.getAttribute('aria-label') ?? '') : '';
     }
@@ -820,7 +999,11 @@ export function createHard(env: HardEnv): Hards {
       this.dom.setAttribute('aria-label', this.spoken());
       if (arrived === this.node || this.open || this.dom.dataset.state === 'source') return;
       arrived = this.node;
-      env.say?.(this.title() ? 'Paper title. Enter to edit it.' : `${this.spoken()}${ARRIVED}`);
+      env.say?.(
+        this.title()
+          ? 'Paper title. Enter to edit it.'
+          : `${this.spoken()}${this.entries().length ? LISTED : ARRIVED}`,
+      );
     }
     deselectNode() {
       this.dom.classList.remove('ProseMirror-selectednode');
@@ -868,7 +1051,7 @@ export function createHard(env: HardEnv): Hards {
     spill(): number {
       const had = clearOf(this.node);
       if (this.open || !this.near || this.dead) return had;
-      const shown = this.drawing.el.querySelector('canvas, .pg-hard-source');
+      const shown = this.drawing.el.querySelector('canvas, .pg-hard-source, .pg-bib');
       const box = shown?.getBoundingClientRect();
       if (!box || box.height <= 0) return had;
       const top = box.top - had;
@@ -1348,6 +1531,12 @@ export function createHard(env: HardEnv): Hards {
     }
     if (hv) {
       if (hv.open || !plain) return false;
+      // The reference list: Tab goes to its entries (P52).
+      if (event.key === 'Tab' && !event.shiftKey && hv.enterList()) {
+        event.preventDefault();
+        refused = null;
+        return true;
+      }
       if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault();
         refused = null;
@@ -1418,15 +1607,25 @@ export function createHard(env: HardEnv): Hards {
     if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
       return false;
     const t = event.target;
-    if (t instanceof Element && t.closest('.pw-mini, .pg-hard-note, a')) return false;
+    if (t instanceof Element && t.closest('.pw-mini, .pg-hard-note, a:not(.pg-bib-entry)'))
+      return false;
     const hv = pictureAt(event.clientX, event.clientY);
     if (!hv || hv.pos() === undefined) return false;
     event.preventDefault();
-    if (!hv.open) pending = { hv, twice: event.detail > 1 };
+    const entry = t instanceof Element ? t.closest('a.pg-bib-entry') : null;
+    if (!hv.open)
+      pending = {
+        hv,
+        twice: event.detail > 1,
+        entry: entry instanceof HTMLAnchorElement ? entry : null,
+      };
     return true;
   };
-  /** A press taken on a picture, carried out when the button comes up (`pressUp`). */
-  let pending: { hv: HardView; twice: boolean } | null = null;
+  /**
+   * A press taken on a picture, carried out when the button comes up (`pressUp`); and the entry
+   * of the reference list it was on.
+   */
+  let pending: { hv: HardView; twice: boolean; entry: HTMLAnchorElement | null } | null = null;
   const pressUp = (view: EditorView, event: MouseEvent) => {
     const p = pending;
     pending = null;
@@ -1442,6 +1641,8 @@ export function createHard(env: HardEnv): Hards {
       hv.title() ||
       (sel instanceof NodeSelection && sel.from === pos && (pressedOn === sel || p.twice))
     ) {
+      // On an entry of the reference list, its record; elsewhere on it, its LaTeX.
+      if (p.entry && hv.openEntry(p.entry)) return true;
       hv.openAt('start');
       return true;
     }
@@ -1471,6 +1672,10 @@ export function createHard(env: HardEnv): Hards {
   const unsubscribe = env.feed?.subscribe(heard);
   // Whether a block with no picture will get one says the PDF against the text: drawn again as
   // that changes (only the label under a block without a picture can).
+  // The records of the list's entries are known once the bibliography is read (P52).
+  const offBibliography = onBibliography(() => {
+    for (const v of live) v.relink();
+  });
   const offPdf = onPdf(() => {
     for (const v of live)
       if (!v.open && (v.dom.dataset.state === 'source' || v.showingEditedTitle)) v.draw();
@@ -1623,6 +1828,7 @@ export function createHard(env: HardEnv): Hards {
     caughtUp: (build) => !env.feed || live.size === 0 || now()?.build === build,
     destroy() {
       offPdf();
+      offBibliography();
       unsubscribe?.();
       for (const v of [...live]) v.destroy();
       for (const v of footViews.values()) v.destroy();

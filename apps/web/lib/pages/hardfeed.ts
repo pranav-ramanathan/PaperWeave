@@ -17,6 +17,8 @@ export type HardBuild = {
   pdf: string;
   log: string;
   bbl: string;
+  /** Where the paper's files are opened (`<files>/<id>?line=<n>`). */
+  files: string;
   rects: Rect[];
   /** How the newest build stands: running, done, or failed. */
   now: BuildNow;
@@ -100,6 +102,7 @@ export function hardFeed(o: { url: string; fetch?: typeof fetch }): HardFeed {
       pdf: `${o.url}/${lastGood.id}/pdf`,
       log: `${o.url}/${lastGood.id}/log`,
       bbl: `${o.url}/${lastGood.id}/bbl`,
+      files: o.url.replace(/\/builds$/, '/files'),
       rects: body.rects ?? [],
       now,
     });
