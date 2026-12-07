@@ -549,6 +549,14 @@ test('a \\textsc macro is drawn in the PDF\u2019s small capitals: each letter as
           family: getComputedStyle(letters).fontFamily,
           advances,
           squeezed: letters.style.transform,
+          // What it is drawn with: its classes, each part's font, and the served faces' state.
+          classes: `${(e as HTMLElement).className} > ${letters.className}`,
+          parts: [...letters.childNodes].map((n) =>
+            font(getComputedStyle(n instanceof HTMLElement ? n : letters)),
+          ),
+          faces: [...document.fonts]
+            .filter((f) => f.family.includes('Caps'))
+            .map((f) => `${f.family} ${f.weight} ${f.style} ${f.status}`),
           laid: letters.getBoundingClientRect().width,
           set: ctx.measureText(letters.textContent ?? '').width,
         };
