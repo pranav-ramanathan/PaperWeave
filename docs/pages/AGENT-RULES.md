@@ -73,8 +73,10 @@ If another open task touches the same file, keep your change there minimal and n
 
 ## Merging (the coordinator)
 
-- **Merge only when** every required check is green on the PR's head, with current `main` in it,
-  and the PR is not blocked.
+- **Merge only when** every required check is green on the exact PR head and the PR is mergeable
+  with no blockers. The head may be behind `main` to avoid rerunning checks after unrelated merges.
+- **After merging**, check CI on the resulting `main` commit for integration failures. If failures
+  caused by merging behind `main` recur, revisit the rule with the owner.
 - **Re-runs:** at most one per job, and never one to wash out a real failure.
 - **Read every changed test line before merging.** A removed or widened assertion needs a reason
   in the PR, or the PR goes back.
