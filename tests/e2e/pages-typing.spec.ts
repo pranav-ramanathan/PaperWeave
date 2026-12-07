@@ -282,7 +282,7 @@ test('the switch changes the policy without a reload, and back', async ({ browse
 
 /**
  * The view drawn in the paper's own look and at rest, and that drawing painted: where a timed
- * window starts (pages.spec.ts's `inItsLook`, where the why is). The look comes with the paper's
+ * window starts. The look comes with the paper's
  * first build, asked for once the paper has been still for a moment, as it is between the two
  * windows: it landed in a window, and its redraw was a long task timed as a key's. A switch of
  * policy breaks every paragraph again, the far ones between keys: at rest, those are done too.
@@ -418,11 +418,13 @@ test(
     await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
     await expect(page.locator(`${VIEW} .pg-sheet`).nth(27)).toBeAttached({ timeout: 30_000 });
     const sheets = await page.locator(`${VIEW} .pg-sheet`).count();
+    expect(sheets).toBeLessThanOrEqual(34);
+    await expect(page.locator(ROOT)).toHaveAttribute('data-breaker', 'tex');
     await observeKeys(page);
     const rows: Record<string, Awaited<ReturnType<typeof typeTimed>>> = {};
     for (const [policy, nth] of [
-      ['first-fit', 65],
-      ['tex', 70],
+      ['tex', 65],
+      ['first-fit', 70],
     ] as const) {
       await switchTo(page, policy);
       // Mid-paper: a paragraph half way down.

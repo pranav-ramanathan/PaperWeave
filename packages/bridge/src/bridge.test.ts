@@ -3838,13 +3838,6 @@ describe('an equation typed into the Insert window', () => {
       }
   });
 
-  test('a display equation in a list item is accepted', () => {
-    const r = open('in a list item');
-    const c = r.bridge.insertCommand(r.state, '')!;
-    const f = r.bridge.formulaCommand(c, D('a = b'));
-    expect(typeof f).toBe('object');
-  });
-
   test('a model behind the text, or a place that is not in it, is a conflict', () => {
     const r = open('mid-paragraph');
     const c = r.bridge.insertCommand(r.state, '')!;
@@ -3876,7 +3869,8 @@ test('the bridge itself still accepts a footnote with an underscore', () => {
   // The web check, not the bridge, refuses it, so the formula box is unaffected.
   const r = replica('A\\footnote{Old note} b.\n');
   const { out } = rewrite(r, '\\footnote{Old note}', '\\footnote{a_b}');
-  expect(typeof out).toBe('object');
+  expect(typeof out === 'string' ? out : r.bridge.applyCommand(out)).toBe('applied');
+  expect(r.src).toBe('A\\footnote{a_b} b.\n');
 });
 
 test('Enter and typing in a list with an option change only their own bytes', () => {

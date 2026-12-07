@@ -243,11 +243,17 @@ test('a revision saved with the text of one already built rebuilds to the same P
   await requestBuild(t.pool, owner.id, p.id, { revisionId: second.id });
   expect(await buildNext(t.pool, store, image)).toBe(true);
   // Its build was not made again: the PDF is the first revision's.
-  const built = await t.pool.query(
-    'select cached_from from builds where revision_id = $1 order by created_at desc limit 1',
-    [second.id],
-  );
-  expect(built.rows[0].cached_from).not.toBeNull();
+  const rows = (
+    await t.pool.query(
+      'select r.number, b.cached_from, b.bbl_digest from builds b join revisions r on r.id = b.revision_id where b.project_id = $1 order by r.number',
+      [p.id],
+    )
+  ).rows;
+  expect(rows.map((r) => r.number)).toEqual([1, 2]);
+  expect(rows[0].cached_from).toBeNull();
+  expect(rows[1].cached_from).not.toBeNull();
+  expect(rows[0].bbl_digest).toMatch(/^[0-9a-f]{64}$/);
+  expect(rows[1].bbl_digest).toBe(rows[0].bbl_digest);
   const pdf = await revisionPdf(t.pool, store, owner.id, p.id, second.id);
 
   const dir = mkdtempSync(join(tmpdir(), 'paperweave-same-'));
@@ -491,26 +497,4 @@ test('a Biber paper has its .bbl in the ZIP, and the manifest says its biblatex 
   expect(readFileSync(join(z.dir, 'src/main.bbl'), 'utf8')).toContain(
     `biblatex bbl format version ${z.manifest.bbl.format}`,
   );
-}, 300_000);
-
-test('a second revision with the same text hits the cache and has the same .bbl', async () => {
-  const projectId = await paperOf({}, 'article-basic');
-  // The first build is of the live paper, which cuts revision 1; then a revision of its text.
-  await requestBuild(t.pool, owner.id, projectId);
-  expect(await buildNext(t.pool, store, image)).toBe(true);
-  const second = await saveRevision(t.pool, store, owner.id, projectId, 'Same text');
-  expect(second.number).toBe(2);
-  await requestBuild(t.pool, owner.id, projectId, { revisionId: second.id });
-  expect(await buildNext(t.pool, store, image)).toBe(true);
-  const rows = (
-    await t.pool.query(
-      'select r.number, b.cached_from, b.bbl_digest from builds b join revisions r on r.id = b.revision_id where b.project_id = $1 order by r.number',
-      [projectId],
-    )
-  ).rows;
-  expect(rows.map((r) => r.number)).toEqual([1, 2]);
-  expect(rows[0].cached_from).toBeNull();
-  expect(rows[1].cached_from).not.toBeNull();
-  expect(rows[0].bbl_digest).toMatch(/^[0-9a-f]{64}$/);
-  expect(rows[1].bbl_digest).toBe(rows[0].bbl_digest);
 }, 300_000);

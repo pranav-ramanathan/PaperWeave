@@ -74,6 +74,9 @@ function shardSpecs(shard: string): RegExp[] {
     readFileSync(new URL('./tests/e2e/shard-weights.json', import.meta.url), 'utf8'),
   );
   const specs = readdirSync(new URL('./tests/e2e/', import.meta.url))
+    // The pages and pages-perf jobs own these files, including the switch-independent
+    // spike and fixture tests. Local runs and the changed-spec repeat job stay unfiltered.
+    .filter((f) => f !== 'pages-spike.spec.ts' && f !== 'pages.perf.spec.ts')
     .filter((f) => f.endsWith('.spec.ts') && !apart.some((r) => r.test(f)))
     .map((f) => ({ f, s: weights[f] ?? UNWEIGHED }))
     .sort((a, b) => b.s - a.s || a.f.localeCompare(b.f));

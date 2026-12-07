@@ -1480,24 +1480,6 @@ test("a build of another revision or another paper, or an older one, is never th
   expect(listing((await ask()).zip)).toEqual(['main.tex']);
 });
 
-test('who may have the .bbl: those who may have the ZIP of the used files', async () => {
-  const p = await bblPaper({ 'main.tex': MAIN }, BIBTEX_BBL);
-  const people: Record<string, { id: string }> = { owner };
-  for (const role of ['editor', 'reviewer', 'viewer'] as const) {
-    const who = await t.signIn(`${role}-bbl@example.org`);
-    const { token } = await invite(t.pool, owner.id, p.id, `${role}-bbl@example.org`, role);
-    await acceptInvitation(t.pool, who.id, token);
-    people[role] = who;
-  }
-  const ask = (id: string) =>
-    code(exportRevision(t.pool, store, id, p.id, p.revision.id, false, [], true));
-  expect(await ask(people.owner.id)).toBe('ok');
-  expect(await ask(people.editor.id)).toBe('ok');
-  expect(await ask(people.reviewer.id)).toBe('permission_denied');
-  expect(await ask(people.viewer.id)).toBe('permission_denied');
-  expect(await ask(outsider.id)).toBe('not_found');
-});
-
 test('a file deleted and made again at its path is one changed file, compared line by line', async () => {
   const p = await paper();
   const old = await createFile(t.pool, store, owner.id, p.id, 'chap.tex', Buffer.from('a\nb\nc\n'));

@@ -114,7 +114,7 @@ def changed_files(base: str, *diff_args: str) -> list[str]:
 SPEC = glob_re('tests/e2e/**/*.spec.ts')
 # Never repeated: the Pages timing rows, which hold a time to a ceiling and so run alone in the
 # pages-perf job. Five times over beside two other workers they would measure the other workers.
-# (The key-to-paint tests of pages.spec.ts and pages-typing.spec.ts are timing tests too: the job
+# (The key-to-paint rows of pages-typing.spec.ts are timing tests too: the job
 # leaves them out by name, with --grep-invert.)
 NOT_REPEATED = {'tests/e2e/pages.perf.spec.ts': 'a timing spec: the pages-perf job runs it alone'}
 # Specs that run in a step of their own (playwright.config.ts, `apart`; ci.yml's browser-part).
