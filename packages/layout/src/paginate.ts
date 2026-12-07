@@ -17,8 +17,18 @@
 // the first column end (block and line) that the previous pagination also had, past the change.
 // From there on the old columns are taken over, moved by however much the galley moved.
 //
-// Not here yet (P15b, P15c): several columns, a title block across them, floats, footnotes,
-// stretching the gaps of a `\flushbottom` page. Glue never shrinks.
+// Footnotes (P15c) are TeX's insertions (tex.web §1008–§1010, LaTeX's `\footins`): a note comes
+// right after the row its mark is on, before the breakpoint after that row, and is set at the
+// foot of the column that row is in. The first note of a column takes `\skip\footins` from the
+// column (its stretch and shrink join the page's), and each note its own height. A note that does
+// not fit is split: as many of its lines as fit stay (at least one), and the rest is held over to
+// the foot of the next column, before anything else there; a note that comes after a split one
+// on the same column waits for the next column whole, and the page then ends before its mark's
+// row if it can (`\floatingpenalty`). If the reserved room no longer leaves the mark's row on the
+// page, the page ends before it and the row goes on with its note: the usual two-step.
+//
+// Not here yet (P15b): several columns, a title block across them, floats, stretching the gaps
+// of a `\flushbottom` page. Only the notes' glue shrinks.
 //
 // A paper a build has settled is paginated by settled.ts, which puts the blocks the build proved
 // where the build put them and uses `buildColumn` below for the rest.
@@ -54,7 +64,32 @@ export type Block = {
   /** The block is not as the build that set the others saw it (edited, or new): the pages after
    * it are the page builder's again, until one starts where the build's did (settled.ts). */
   changed?: boolean;
+  /** Its footnotes, in the order of their marks: set at the foot of a column (`Rules.notes`). */
+  notes?: readonly Note[];
 };
+
+/** A footnote: the row of its block its mark is on, and how many lines its text has. */
+export type Note = { row: number; lines: number };
+
+/** How footnotes are set (LaTeX's, from its size file). Lengths are the galley's. */
+export type NoteRules = {
+  /** `\skip\footins`: above the notes of a column, with its stretch and shrink. */
+  skip: number;
+  stretch: number;
+  shrink: number;
+  /** `\footnotesep`: from the top of a note, or of its part on a later column, to its first
+   * baseline. */
+  sep: number;
+  /** The notes' `\baselineskip`. */
+  leading: number;
+  /** Below a note's last baseline: the depth of the notes' strut. */
+  depth: number;
+  /** `\interfootnotelinepenalty`: for splitting a note between two of its lines. */
+  split: number;
+};
+
+/** Lines `[from, to)` of note `note` of block `block`: the part of it at the foot of a column. */
+export type NotePart = { block: number; note: number; from: number; to: number };
 
 /** Where a build set a row: the slice it is in, and its top there, from the slice's head. */
 export type Anchor = { slice: number; top: number };
@@ -67,6 +102,8 @@ export type Rules = {
   club: number;
   /** `\widowpenalty`: a page starting with a paragraph's last line. */
   widow: number;
+  /** How footnotes are set; the blocks' notes are not placed without it. */
+  notes?: NoteRules;
 };
 
 /** Where a page's column sits on the sheet (`x`, `y` of its top-left corner, PDF points from
@@ -79,7 +116,15 @@ export type Shape = { first: PageShape[]; rest: PageShape };
 
 /** Where a page (a column, in v1) starts: the block and its line. `seen` is the last block whose
  * breakpoint the choice of this page's end looked at; nothing after it can change this page. */
-export type ColumnStart = { block: number; line: number; seen: number };
+export type ColumnStart = {
+  block: number;
+  line: number;
+  seen: number;
+  /** The parts of notes held over from the column before, set first at this one's foot. */
+  held?: NotePart[];
+  /** The notes at this column's foot, in order: the held parts, then those of its rows. */
+  feet?: NotePart[];
+};
 
 /** The slices a block lies in: from `slice`, and `splits[k]` is the line that starts slice
  * `slice + k + 1`. A block on one page has no splits. */
@@ -131,6 +176,9 @@ const DEPLORABLE = 100000;
 const AWFUL_BAD = 0x3fffffff;
 /** Rounding slack, so a page that fits exactly is not called overfull. */
 const EPS = 1e-6;
+/** LaTeX's `\floatingpenalty` for a footnote (`\@MM`): a note that has to wait for the next
+ * column, because one before it on this column was split. */
+const FLOATING = 20000;
 
 /** TeX's badness of stretching glue that can stretch `stretch` by `short`: about 100 r³. */
 export function badness(short: number, stretch: number): number {
@@ -139,14 +187,31 @@ export function badness(short: number, stretch: number): number {
   return Math.min(INF_BAD, Math.round(100 * (short / stretch) ** 3));
 }
 
-/** What a page that breaks here costs (tex.web §1005). `natural` is the content's height. */
-export function pageCost(natural: number, height: number, stretch: number, penalty: number) {
-  if (natural > height + EPS) return AWFUL_BAD; // no glue shrinks in v1
-  const b = badness(height - natural, stretch);
+/**
+ * What a page that breaks here costs (tex.web §1005). `natural` is the content's height; only the
+ * notes' glue shrinks (`shrink`); `inserts` is TeX's `insert_penalties`, what splitting a note and
+ * holding one back cost.
+ */
+export function pageCost(
+  natural: number,
+  height: number,
+  stretch: number,
+  penalty: number,
+  shrink = 0,
+  inserts = 0,
+) {
+  if (natural > height + shrink + EPS) return AWFUL_BAD;
+  if (inserts >= INF_PENALTY) return AWFUL_BAD;
+  const b =
+    natural > height + EPS ? badness(natural - height, shrink) : badness(height - natural, stretch);
   if (penalty <= -INF_PENALTY) return penalty;
-  if (b < INF_BAD) return b + penalty;
+  if (b < INF_BAD) return b + penalty + inserts;
   return DEPLORABLE;
 }
+
+/** The height of `lines` lines of a note, from the top of its first to the foot of its last. */
+export const noteHeight = (r: NoteRules, lines: number) =>
+  r.sep + (lines - 1) * r.leading + r.depth;
 
 export const isBox = (b: Block) => b.kind === 'box';
 /** A box that prints nothing (a `\label`, a comment): no height, no glue. */
@@ -176,6 +241,14 @@ export function check(blocks: readonly Block[]) {
     } else if (!Number.isInteger(b.lines) || b.lines! < 1) {
       throw new RangeError(`block ${i} (${b.id}): a ${b.kind} block needs a whole number of lines`);
     }
+    let row = 0;
+    for (const n of b.notes ?? []) {
+      if (!(Number.isInteger(n.row) && n.row >= row && n.row < rowsOf(b)))
+        throw new RangeError(`block ${i} (${b.id}): a note's mark is on no row, or out of order`);
+      if (!(Number.isInteger(n.lines) && n.lines >= 1))
+        throw new RangeError(`block ${i} (${b.id}): a note needs a whole number of lines`);
+      row = n.row;
+    }
   }
 }
 
@@ -198,11 +271,12 @@ export function penaltyAt(blocks: readonly Block[], b: number, line: number, rul
 /**
  * Lays out one page from line `line` of block `start`: walks its breakpoints, prices each, and
  * stops at the first overfull or forced one. Returns where the next page starts (`block ===
- * blocks.length` at the end) and the last block it looked at.
+ * blocks.length` at the end), the last block it looked at, the notes at the page's foot (`feet`)
+ * and the parts of notes it holds over to the next page (`held`).
  *
  * `used`: the page already holds this much above (rows a build set, settled.ts), so `start` is
  * not at its head: the glue above `start` is kept, and ending the page before `start`, with
- * nothing more on it, is a breakpoint too.
+ * nothing more on it, is a breakpoint too. `held`: parts of notes the page before held over.
  */
 export function buildColumn(
   blocks: readonly Block[],
@@ -211,18 +285,71 @@ export function buildColumn(
   height: number,
   rules: Rules,
   used = 0,
+  held: readonly NotePart[] = [],
 ) {
   const n = blocks.length;
   let best: [number, number] | null = null;
   let least = AWFUL_BAD;
   let natural = used; // the page's height so far, from the top of its first row
   let stretch = 0;
+  // The notes (TeX's insertions, tex.web §1008–§1010): the page's goal, less the notes' room.
+  const nr = rules.notes;
+  let goal = height;
+  let shrink = 0;
+  let inserts = 0; // TeX's insert_penalties
+  let split = false;
+  const feet: NotePart[] = [];
+  const wait: NotePart[] = [];
+  /** How many of `feet` and `wait` the best breakpoint keeps (they only grow). */
+  let kept: [number, number] = [0, 0];
+  const arrive = (part: NotePart) => {
+    if (!nr) return;
+    if (split) {
+      // One before it on this page was split: it waits for the next page, whole.
+      wait.push(part);
+      inserts += FLOATING;
+      return;
+    }
+    if (!feet.length) {
+      goal -= nr.skip;
+      stretch += nr.stretch;
+      shrink += nr.shrink;
+    }
+    const lines = part.to - part.from;
+    const h = noteHeight(nr, lines);
+    if (h <= goal - natural + shrink + EPS) {
+      goal -= h;
+      feet.push(part);
+      return;
+    }
+    // Split it (§1010, vert_break): as many lines as fit the room left to their last baseline,
+    // at least one. All of them: it goes whole after all (its depth was what did not fit).
+    let k = 1;
+    while (k < lines && nr.sep + k * nr.leading <= goal - natural + EPS) k++;
+    if (k >= lines) {
+      goal -= h;
+      feet.push(part);
+      return;
+    }
+    feet.push({ ...part, to: part.from + k });
+    wait.push({ ...part, from: part.from + k });
+    goal -= noteHeight(nr, k);
+    split = true;
+    const at = part.from + k; // the note's line the next page starts with
+    const total = blocks[part.block].notes![part.note].lines;
+    inserts += nr.split + (at === 1 ? rules.club : 0) + (at === total - 1 ? rules.widow : 0);
+  };
+  for (const part of held) arrive(part);
+  // Past the end: a page of notes held over, and nothing else (LaTeX's \clearpage).
+  if (start >= n) return { block: n, line: 0, seen: n, feet, held: wait };
+
   if (used > 0 && start < n) {
     const p = penaltyAt(blocks, start, line, rules);
     if (p < INF_PENALTY) {
-      [best, least] = [[start, line], pageCost(used, height, 0, p)];
+      [best, least] = [[start, line], pageCost(used, goal, 0, p, shrink, inserts)];
+      kept = [feet.length, wait.length];
       // Already full: nothing more goes on this page.
-      if (least === AWFUL_BAD) return { block: start, line, seen: start };
+      if (least === AWFUL_BAD) return { block: start, line, seen: start, feet, held: wait };
     }
     if (line === 0) natural += blocks[start].space ?? 0;
   }
@@ -231,6 +358,10 @@ export function buildColumn(
   for (;;) {
     const block = blocks[b];
     natural += isBox(block) ? block.height! : (block.lineHeight ?? rules.leading);
+    // The notes marked on this row come after it, before the breakpoint after it.
+    if (nr && block.notes)
+      for (const [k, note] of block.notes.entries())
+        if (note.row === l) arrive({ block: b, note: k, from: 0, to: note.lines });
     // The breakpoint after this row.
     if (++l >= rowsOf(block)) {
       b++;
@@ -240,12 +371,20 @@ export function buildColumn(
     // breakpoint before it still wins.
     const p = b === n ? -INF_PENALTY : penaltyAt(blocks, b, l, rules);
     if (p < INF_PENALTY) {
-      const c = pageCost(natural, height, stretch, p);
+      const c = pageCost(natural, goal, stretch, p, shrink, inserts);
       if (c <= least) {
         best = [b, l];
         least = c;
+        kept = [feet.length, wait.length];
       }
-      if (c === AWFUL_BAD || p <= -INF_PENALTY) return { block: best![0], line: best![1], seen: b };
+      if (c === AWFUL_BAD || p <= -INF_PENALTY)
+        return {
+          block: best![0],
+          line: best![1],
+          seen: b,
+          feet: feet.slice(0, kept[0]),
+          held: wait.slice(0, kept[1]),
+        };
     }
     // Past a break between blocks comes the next block's glue: kept unless the page ends here.
     if (l === 0) {
@@ -269,12 +408,25 @@ function sameBlock(a: Block, b: Block) {
       a.height === b.height &&
       a.space === b.space &&
       a.stretch === b.stretch &&
-      a.penalty === b.penalty)
+      a.penalty === b.penalty &&
+      sameNotes(a.notes, b.notes))
   );
 }
 
+const sameNotes = (a: readonly Note[] = [], b: readonly Note[] = []) =>
+  a === b ||
+  (a.length === b.length && a.every((x, i) => x.row === b[i].row && x.lines === b[i].lines));
+
 const sameRules = (a: Rules, b: Rules) =>
-  a === b || (a.leading === b.leading && a.club === b.club && a.widow === b.widow);
+  a === b ||
+  (a.leading === b.leading &&
+    a.club === b.club &&
+    a.widow === b.widow &&
+    JSON.stringify(a.notes) === JSON.stringify(b.notes));
+
+/** Parts of notes with their blocks moved by `d`. */
+const moved = (parts: readonly NotePart[] | undefined, d: number) =>
+  parts?.map((p) => ({ ...p, block: p.block + d }));
 
 const sameShapes = (a: Shape, b: Shape) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
@@ -297,6 +449,8 @@ export function paginate(
   let reused = 0;
   let b = 0;
   let line = 0;
+  /** Parts of notes the column before held over to the next. */
+  let held: NotePart[] = [];
 
   // What changed: blocks [p, n - s) of the new list replace [p, m - s) of the old one.
   let old: Pagination | undefined;
@@ -313,8 +467,10 @@ export function paginate(
     columns.push(...prev.columns.slice(0, from));
     // (The old document's last page looked at its end, so `from` passes every old page only when
     // nothing changed or there were no pages.)
-    if (from < prev.columns.length) ({ block: b, line } = prev.columns[from]);
-    else if (prev.columns.length) b = n;
+    if (from < prev.columns.length) {
+      ({ block: b, line } = prev.columns[from]);
+      held = prev.columns[from].held ?? [];
+    } else if (prev.columns.length) b = n;
   }
 
   // Old page starts in the unchanged tail, by block and line, to stop at.
@@ -330,27 +486,46 @@ export function paginate(
     return starts.get(`${block - n + m}:${l}`);
   };
 
-  while (b < n) {
+  while (b < n || held.length) {
     if (old && b >= n - s) {
       // This page starts on a block and line where an old page started, after the change. The
       // pages from here are decided by the blocks from `b`, which are the old ones, and by the
       // shapes of the pages; if those are the same, the old pages from here are the answer.
       // (The block before `b` matters only to the breaks at lines 0 and 1 of `b`, and a page
       // can start at one of those only when that block is not a heading, in either version.)
+      // The notes it holds over must be the same too: parts of the same notes of the tail.
       const k = oldStart(b, line);
       const m = old.blocks.length;
-      if (k !== undefined && sameShape(shape, columns.length, k)) {
+      const was = k === undefined ? undefined : old.columns[k].held;
+      if (
+        k !== undefined &&
+        sameShape(shape, columns.length, k) &&
+        JSON.stringify(moved(was, n - m) ?? []) === JSON.stringify(held) &&
+        held.every((p) => p.block >= n - s)
+      ) {
         for (const c of old.columns.slice(k))
-          columns.push({ block: c.block + n - m, line: c.line, seen: c.seen + n - m });
+          columns.push({
+            block: c.block + n - m,
+            line: c.line,
+            seen: c.seen + n - m,
+            ...(c.held && { held: moved(c.held, n - m) }),
+            ...(c.feet && { feet: moved(c.feet, n - m) }),
+          });
         reused = old.columns.length - k;
         break;
       }
     }
     const height = shapeOf(shape, columns.length).height;
-    const next = buildColumn(blocks, b, line, height, rules);
-    columns.push({ block: b, line, seen: next.seen });
+    const next = buildColumn(blocks, b, line, height, rules, 0, held);
+    columns.push({
+      block: b,
+      line,
+      seen: next.seen,
+      ...(held.length && { held }),
+      ...(next.feet.length && { feet: next.feet }),
+    });
     fresh++;
-    ({ block: b, line } = next);
+    ({ block: b, line, held } = next);
   }
   return finish(blocks, rules, shape, columns, { from, fresh, reused });
 }
@@ -372,18 +547,19 @@ function finish(
     y += blockHeight(blocks[i], rules);
   }
   const rowTop = (b: number, l: number) =>
-    l === 0 ? tops[b] : tops[b] + l * (blocks[b].lineHeight ?? rules.leading);
+    b >= n ? y : l === 0 ? tops[b] : tops[b] + l * (blocks[b].lineHeight ?? rules.leading);
   const places: Place[] = new Array(n);
   const slices: Slice[] = columns.map((c, i) => {
     const next = columns[i + 1];
     const top = rowTop(c.block, c.line);
     // The bottom is the end of the page's last row: the next page's top, less the glue dropped
     // at the break when it falls between blocks.
-    const bottom = !next
-      ? y
-      : next.line > 0
-        ? rowTop(next.block, next.line)
-        : tops[next.block] - (blocks[next.block].space ?? 0);
+    const bottom =
+      !next || next.block >= n
+        ? y
+        : next.line > 0
+          ? rowTop(next.block, next.line)
+          : tops[next.block] - (blocks[next.block].space ?? 0);
     const { x, y: sy } = shapeOf(shape, i);
     const last = next ? (next.line > 0 ? next.block : next.block - 1) : n - 1;
     for (let b = c.block; b <= last; b++) {

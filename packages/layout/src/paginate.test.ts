@@ -2,10 +2,12 @@ import { describe, expect, test } from 'vitest';
 import { looks } from './fixtures/index.ts';
 import {
   type Block,
+  type NoteRules,
   type Pagination,
   type Rules,
   type Shape,
   badness,
+  noteHeight,
   paginate,
   pageCost,
   sliceOfLine,
@@ -133,12 +135,13 @@ function holds(
     last = at;
     used[at]++;
   }
-  if (used.some((u) => u === 0)) fail('a slice holds no line');
+  // (A page past the text holds the notes held over to it, and no line: LaTeX's \clearpage.)
+  if (used.some((u, i) => u === 0 && !pag.columns[i].feet?.length)) fail('a slice holds no line');
   // Where each page starts is a legal breakpoint; a page is over its height only when it could
   // not end sooner; a forced break starts a page.
   for (const [i, c] of pag.columns.entries()) {
     const height = (shape.first[i] ?? shape.rest).height;
-    if (i && forbidden(blocks, c.block, c.line, rules))
+    if (i && c.block < blocks.length && forbidden(blocks, c.block, c.line, rules))
       fail(`page ${i} starts where a break is forbidden`);
     if (slices[i].bottom - slices[i].top > height + EPS) {
       const next = pag.columns[i + 1] ?? { block: blocks.length, line: 0 };
@@ -470,6 +473,279 @@ describe('incremental: an edit is laid out again only from its block, until a pa
   });
 });
 
+// --------------------------------------------------------------- footnotes (P15c)
+
+/** Notes whose lines are 10 high, a note of `k` lines `10k` (7 above its first baseline, 3 below
+ * its last), under 10 of `\skip\footins` that neither stretches nor shrinks. */
+const NOTES: NoteRules = {
+  skip: 10,
+  stretch: 0,
+  shrink: 0,
+  sep: 7,
+  leading: 10,
+  depth: 3,
+  split: 100,
+};
+const WITH_NOTES: Rules = { ...RULES, notes: NOTES };
+
+/** Each note's parts, in order, as the feet of the columns have them: [slice, from, to]. */
+function partsOf(pag: Pagination) {
+  const out = new Map<string, [number, number, number][]>();
+  for (const [k, c] of pag.columns.entries())
+    for (const p of c.feet ?? []) {
+      const key = `${p.block}.${p.note}`;
+      if (!out.has(key)) out.set(key, []);
+      out.get(key)!.push([k, p.from, p.to]);
+    }
+  return out;
+}
+
+/**
+ * Every note is placed whole, in the order of the marks, at the foot of the slice its mark's row
+ * is in; or the layout proves it cannot be: every slice from its mark's to the one before its own
+ * holds a note split there, after which LaTeX holds the notes of that column back. A part of a
+ * note goes on the next slice. A column with notes is over its height only when it could not end
+ * sooner.
+ */
+function notesHold(
+  what: string,
+  blocks: readonly Block[],
+  rules: Rules,
+  shape: Shape,
+  pag: Pagination,
+) {
+  const fail = (why: string) => {
+    throw new Error(`${what}: ${why}`);
+  };
+  const nr = rules.notes!;
+  const parts = partsOf(pag);
+  const splitIn = (k: number) =>
+    (pag.columns[k]?.feet ?? []).some((p) => p.to < blocks[p.block].notes![p.note].lines);
+  const order = pag.columns.flatMap((c) => (c.feet ?? []).map((p) => `${p.block}.${p.note}`));
+  let last = -1;
+  const seen: string[] = [];
+  for (const key of order) if (key !== seen.at(-1)) seen.push(key);
+  for (const [b, block] of blocks.entries())
+    for (const [i, note] of (block.notes ?? []).entries()) {
+      const key = `${b}.${i}`;
+      const mine = parts.get(key);
+      if (!mine) fail(`note ${key} is nowhere`);
+      if (seen.indexOf(key) !== ++last) fail(`note ${key} is out of order`);
+      let line = 0;
+      for (const [j, [k, from, to]] of mine!.entries()) {
+        if (from !== line || to <= from) fail(`note ${key}: its lines are not each placed once`);
+        if (j && k !== mine![j - 1][0] + 1) fail(`note ${key}: its rest is not on the next slice`);
+        line = to;
+      }
+      if (line !== note.lines) fail(`note ${key}: ${note.lines - line} of its lines are lost`);
+      const mark = sliceOfLine(pag, b, note.row);
+      const first = mine![0][0];
+      if (first < mark) fail(`note ${key} is before its mark`);
+      for (let k = mark; k < first; k++)
+        if (!splitIn(k)) fail(`note ${key} is not on its mark's slice ${mark}, but on ${first}`);
+    }
+  // A page is over its height, with its notes, only when it could not end sooner.
+  const all = rows(blocks, rules);
+  for (const [i, c] of pag.columns.entries()) {
+    const feet = c.feet ?? [];
+    if (!feet.length || c.block >= blocks.length) continue;
+    const s = pag.slices[i];
+    const room = feet.reduce((h, p) => h + noteHeight(nr, p.to - p.from), nr.skip);
+    if (s.bottom - s.top + room <= (shape.first[i] ?? shape.rest).height + nr.shrink + EPS)
+      continue;
+    const next = pag.columns[i + 1] ?? { block: blocks.length, line: 0 };
+    const inside = all.filter(
+      (r) =>
+        (r.block > c.block || (r.block === c.block && r.line > c.line)) &&
+        (r.block < next.block || (r.block === next.block && r.line < next.line)),
+    );
+    if (inside.some((r) => !forbidden(blocks, r.block, r.line, rules)))
+      fail(`page ${i} is overfull with its notes but could have ended sooner`);
+  }
+}
+
+/** Notes on some of the blocks: short ones, and now and then one longer than a page. */
+function withNotes(r: Rng, blocks: Block[]): Block[] {
+  return blocks.map((b) => {
+    if (r.int(4)) return b;
+    const rows = b.kind === 'box' ? 1 : b.lines!;
+    const marks = Array.from({ length: 1 + r.int(3) }, () => r.int(rows)).sort((x, y) => x - y);
+    const notes = marks.map((row) => ({ row, lines: r.int(12) ? 1 + r.int(4) : 10 + r.int(60) }));
+    return { ...b, notes };
+  });
+}
+
+describe('footnotes at the foot of the page (P15c)', () => {
+  const shape: Shape = { first: [], rest: { x: 72, y: 72, height: 120 } }; // 10 lines of 12
+  const para = (id: string, lines: number, notes?: Block['notes']): Block => ({
+    id,
+    kind: 'text',
+    lines,
+    ...(notes && { notes }),
+  });
+
+  test('a note is at the foot of the page its mark is on, and takes its room there', () => {
+    // 120 less the skip (10) and the note (10) holds 8 lines, not 10.
+    const pag = paginate([para('p', 15, [{ row: 3, lines: 1 }])], WITH_NOTES, shape);
+    expect(pag.columns.map((c) => [c.block, c.line])).toEqual([
+      [0, 0],
+      [0, 8],
+    ]);
+    expect(pag.columns[0].feet).toEqual([{ block: 0, note: 0, from: 0, to: 1 }]);
+    expect(pag.columns[1].feet).toBeUndefined();
+    // The same paragraph without its note fills the page.
+    expect(paginate([para('p', 15)], WITH_NOTES, shape).columns[1].line).toBe(10);
+  });
+
+  test('a mark whose note no longer fits goes on with its line (the two-step)', () => {
+    // Row 8 fits the page (108 of 120), but with the skip and its note (20 more) it does not:
+    // the page ends before it, and the note is on the next page, with its mark.
+    const pag = paginate([para('p', 15, [{ row: 8, lines: 1 }])], WITH_NOTES, shape);
+    expect(pag.columns.map((c) => [c.block, c.line])).toEqual([
+      [0, 0],
+      [0, 8],
+    ]);
+    expect(pag.columns[0].feet).toBeUndefined();
+    expect(pag.columns[1].feet).toEqual([{ block: 0, note: 0, from: 0, to: 1 }]);
+  });
+
+  test('a note too long for the room left is split, and the rest is first at the next foot', () => {
+    // After row 3 (48), 110 is left below the skip: six of the note's eight lines fit (60), and
+    // the page then ends after the mark's row. The other two head the next page's notes.
+    const pag = paginate(
+      [para('p', 15, [{ row: 3, lines: 8 }]), para('q', 4, [{ row: 0, lines: 1 }])],
+      WITH_NOTES,
+      shape,
+    );
+    expect(pag.columns.map((c) => [c.block, c.line])).toEqual([
+      [0, 0],
+      [0, 4],
+      [0, 11],
+    ]);
+    expect(pag.columns[0].feet).toEqual([{ block: 0, note: 0, from: 0, to: 6 }]);
+    expect(pag.columns[1].held).toEqual([{ block: 0, note: 0, from: 6, to: 8 }]);
+    expect(pag.columns[1].feet).toEqual([{ block: 0, note: 0, from: 6, to: 8 }]);
+    expect(pag.columns[2].feet).toEqual([{ block: 1, note: 0, from: 0, to: 1 }]);
+  });
+
+  test('a note after a split one on the same page waits, and its line goes on with it', () => {
+    // Both marks on row 3: the first note is split there, so the second would wait for the next
+    // page. LaTeX ends the page before row 3 instead, and both notes go on with it.
+    const pag = paginate(
+      [
+        para('p', 15, [
+          { row: 3, lines: 8 },
+          { row: 3, lines: 1 },
+        ]),
+      ],
+      WITH_NOTES,
+      shape,
+    );
+    expect(pag.columns.map((c) => [c.block, c.line]).slice(0, 2)).toEqual([
+      [0, 0],
+      [0, 3],
+    ]);
+    expect(pag.columns[0].feet).toBeUndefined();
+    expect(pag.columns[1].feet).toEqual([
+      { block: 0, note: 0, from: 0, to: 8 },
+      { block: 0, note: 1, from: 0, to: 1 },
+    ]);
+  });
+
+  test("where a note cannot be on its mark's page, the layout says why: a note split there", () => {
+    // The first note is longer than a page. The rest of it, held over, fills page 2 and is split
+    // again; the second note's mark is the first row of page 2, with no break before it, so its
+    // note waits for page 3.
+    const shape125: Shape = { first: [], rest: { x: 72, y: 72, height: 125 } };
+    const blocks = [para('p', 1, [{ row: 0, lines: 30 }]), para('q', 3, [{ row: 0, lines: 1 }])];
+    const pag = paginate(blocks, WITH_NOTES, shape125);
+    expect(sliceOfLine(pag, 1, 0)).toBe(1);
+    expect(pag.columns[1].feet).toEqual([{ block: 0, note: 0, from: 10, to: 21 }]);
+    const parts = partsOf(pag);
+    expect(parts.get('1.0')![0][0]).toBe(2);
+    // The notes still to set after the text get pages of their own.
+    expect(parts.get('0.0')).toEqual([
+      [0, 0, 10],
+      [1, 10, 21],
+      [2, 21, 30],
+    ]);
+    notesHold('cannot', blocks, WITH_NOTES, shape125, pag);
+  });
+
+  test('a note past the end of the text gets a page of its own', () => {
+    const pag = paginate([para('p', 9, [{ row: 8, lines: 25 }])], WITH_NOTES, shape);
+    expect(pag.slices.length).toBeGreaterThan(1);
+    const last = pag.columns.at(-1)!;
+    expect(last.block).toBe(1);
+    expect(last.held?.length).toBe(1);
+    expect(pag.slices.at(-1)!.bottom).toBe(pag.slices.at(-1)!.top);
+  });
+
+  test(`${N} seeded documents with notes: every note placed, on its mark's page or proven not`, () => {
+    let split = 0;
+    let moved = 0;
+    for (let seed = 0; seed < N; seed++) {
+      const r = rng(seed + 2_000_000);
+      const c = randomCase(r);
+      const blocks = withNotes(r, c.blocks);
+      const rules: Rules = {
+        ...c.rules,
+        notes: { ...NOTES, stretch: r.pick([0, 4]), shrink: r.pick([0, 2]) },
+      };
+      const pag = paginate(blocks, rules, c.shape);
+      holds(`seed ${seed + 2_000_000}`, blocks, rules, c.shape, pag);
+      notesHold(`seed ${seed + 2_000_000}`, blocks, rules, c.shape, pag);
+      for (const parts of partsOf(pag).values()) if (parts.length > 1) split++;
+      for (const [b, block] of blocks.entries())
+        for (const [i, note] of (block.notes ?? []).entries())
+          if (partsOf(pag).get(`${b}.${i}`)![0][0] !== sliceOfLine(pag, b, note.row)) moved++;
+    }
+    // The loop must split notes, and hold some back, or it shows little.
+    if (N >= 1000) {
+      expect(split).toBeGreaterThan(N / 10);
+      expect(moved).toBeGreaterThan(0);
+    }
+  });
+
+  test(`${N} seeded edits with notes give the same pages as starting over`, () => {
+    let reused = 0;
+    for (let seed = 0; seed < N; seed++) {
+      const r = rng(seed + 3_000_000);
+      const c = randomCase(r);
+      const rules: Rules = { ...c.rules, notes: NOTES };
+      let doc = withNotes(r, c.blocks);
+      let prev = paginate(doc, rules, c.shape);
+      for (let step = 0; step < 3; step++) {
+        // (An edit that takes lines away takes the marks on them too.)
+        doc = edit(r, doc).map((b) =>
+          b.notes
+            ? { ...b, notes: b.notes.filter((n) => n.row < (b.kind === 'box' ? 1 : b.lines!)) }
+            : b,
+        );
+        // Now and then an edit to a note: a line more in it, or a note taken away.
+        const i = r.int(doc.length + 1);
+        if (doc[i]?.notes && r.int(2))
+          doc[i] = {
+            ...doc[i],
+            notes: r.int(2)
+              ? doc[i].notes!.slice(1)
+              : doc[i].notes!.map((n) => ({ ...n, lines: n.lines + 1 })),
+          };
+        const what = `seed ${seed + 3_000_000} step ${step}`;
+        const inc = paginate(doc, rules, c.shape, prev);
+        const scratch = paginate(doc, rules, c.shape);
+        for (const k of ['slices', 'places', 'tops', 'columns'] as const)
+          if (JSON.stringify(inc[k]) !== JSON.stringify(scratch[k]))
+            throw new Error(`${what}: ${k} differ from a layout from scratch`);
+        notesHold(what, doc, rules, c.shape, inc);
+        if (inc.stats.reused) reused++;
+        prev = inc;
+      }
+    }
+    if (N >= 1000) expect(reused).toBeGreaterThan(N / 2);
+  });
+});
+
 // --------------------------------------------------------------- article-basic against its PDF
 
 describe('article-basic: the pages break where the PDF does', () => {
@@ -640,5 +916,289 @@ describe('article-basic: the pages break where the PDF does', () => {
       }
     }
     expect(worst).toBeLessThan(0.5);
+  });
+});
+
+// --------------------------------------------------------------- twelve footnotes against the PDF
+
+describe('article-footnotes: twelve notes, on the pages the PDF has them', () => {
+  // The paper (fixtures/article-footnotes, article 10pt, three pages), built with pdfLaTeX in
+  // the TeX image. Every body line's page and baseline, and every note line's, as pdf.js read
+  // them from its PDF, block by block; a note is listed with the row of its block its mark is on.
+  // Note 6 is split, six lines on page 1 and two at the head of page 2's notes; the line after
+  // its mark goes to page 2. The line holding mark 11 is the last of page 2.
+  type Rows = [page: number, y: number][];
+  const PDF: { kind: Block['kind']; baselines: Rows; notes?: { row: number; lines: Rows }[] }[] = [
+    { kind: 'heading', baselines: [[1, 134.76]] },
+    {
+      kind: 'text',
+      baselines: [
+        [1, 156.59],
+        [1, 168.54],
+        [1, 180.5],
+        [1, 192.45],
+        [1, 204.41],
+        [1, 216.36],
+        [1, 228.32],
+      ],
+      notes: [
+        {
+          row: 1,
+          lines: [
+            [1, 551.71],
+            [1, 561.17],
+          ],
+        },
+      ],
+    },
+    {
+      kind: 'text',
+      baselines: [
+        [1, 240.27],
+        [1, 252.23],
+        [1, 264.18],
+        [1, 276.14],
+        [1, 288.09],
+        [1, 300.05],
+      ],
+      notes: [
+        { row: 2, lines: [[1, 570.68]] },
+        {
+          row: 5,
+          lines: [
+            [1, 580.18],
+            [1, 589.65],
+          ],
+        },
+      ],
+    },
+    {
+      kind: 'text',
+      baselines: [
+        [1, 312],
+        [1, 323.96],
+        [1, 335.91],
+        [1, 347.87],
+        [1, 359.82],
+        [1, 371.78],
+      ],
+    },
+    { kind: 'heading', baselines: [[1, 404.73]] },
+    {
+      kind: 'text',
+      baselines: [
+        [1, 426.55],
+        [1, 438.5],
+        [1, 450.46],
+        [1, 462.41],
+        [1, 474.37],
+        [1, 486.32],
+      ],
+      notes: [{ row: 1, lines: [[1, 599.15]] }],
+    },
+    {
+      kind: 'text',
+      baselines: [
+        [1, 498.28],
+        [1, 510.23],
+        [1, 522.19],
+        [1, 534.14],
+        [2, 134.76],
+        [2, 146.72],
+        [2, 158.68],
+      ],
+      notes: [
+        { row: 1, lines: [[1, 608.66]] },
+        {
+          row: 3,
+          lines: [
+            [1, 618.16],
+            [1, 627.63],
+            [1, 637.09],
+            [1, 646.55],
+            [1, 656.02],
+            [1, 665.48],
+            [2, 584.62],
+            [2, 594.08],
+          ],
+        },
+      ],
+    },
+    {
+      kind: 'text',
+      baselines: [
+        [2, 170.63],
+        [2, 182.59],
+        [2, 194.54],
+        [2, 206.5],
+        [2, 218.45],
+      ],
+    },
+    { kind: 'heading', baselines: [[2, 251.4]] },
+    {
+      kind: 'text',
+      baselines: [
+        [2, 273.22],
+        [2, 285.17],
+        [2, 297.13],
+        [2, 309.08],
+        [2, 321.04],
+        [2, 332.99],
+      ],
+      notes: [{ row: 3, lines: [[2, 603.59]] }],
+    },
+    {
+      kind: 'text',
+      baselines: [
+        [2, 344.95],
+        [2, 356.9],
+        [2, 368.86],
+        [2, 380.81],
+        [2, 392.77],
+        [2, 404.73],
+      ],
+      notes: [
+        {
+          row: 2,
+          lines: [
+            [2, 613.09],
+            [2, 622.55],
+          ],
+        },
+        {
+          row: 5,
+          lines: [
+            [2, 632.06],
+            [2, 641.52],
+          ],
+        },
+      ],
+    },
+    {
+      kind: 'text',
+      baselines: [
+        [2, 416.68],
+        [2, 428.64],
+        [2, 440.59],
+        [2, 452.55],
+        [2, 464.5],
+        [2, 476.46],
+      ],
+      notes: [
+        {
+          row: 4,
+          lines: [
+            [2, 651.03],
+            [2, 660.49],
+          ],
+        },
+      ],
+    },
+    { kind: 'heading', baselines: [[2, 509.4]] },
+    {
+      kind: 'text',
+      baselines: [
+        [2, 531.22],
+        [2, 543.18],
+        [2, 555.13],
+        [2, 567.09],
+        [3, 134.76],
+        [3, 146.72],
+        [3, 158.68],
+      ],
+      notes: [{ row: 3, lines: [[2, 670]] }],
+    },
+    {
+      kind: 'text',
+      baselines: [
+        [3, 170.63],
+        [3, 182.59],
+        [3, 194.54],
+        [3, 206.5],
+        [3, 218.45],
+      ],
+      notes: [
+        {
+          row: 3,
+          lines: [
+            [3, 663.24],
+            [3, 672.7],
+          ],
+        },
+      ],
+    },
+  ];
+
+  const PT = 72 / 72.27;
+  // article at 10pt (size10.clo), as TeX reports them: \baselineskip 12pt, \textheight 550pt,
+  // \topskip 10pt; \skip\footins 9pt plus 4pt minus 2pt, \footnotesep 6.65pt, \footnotesize
+  // 8/9.5pt with its strut 2.85pt deep; \interfootnotelinepenalty 100.
+  const L = 12 * PT;
+  const top = PDF[0].baselines[0][1] - L; // the column starts a row above the first baseline
+  const shape: Shape = { first: [], rest: { x: 133.77, y: top, height: (550 - 10) * PT + L } };
+  const notes: NoteRules = {
+    skip: 9 * PT,
+    stretch: 4 * PT,
+    shrink: 2 * PT,
+    sep: 6.65 * PT,
+    leading: 9.5 * PT,
+    depth: 2.85 * PT,
+    split: 100,
+  };
+  const rules: Rules = { leading: L, club: 150, widow: 150, notes };
+
+  // The glue: a paragraph's \parskip (0pt plus 1pt), and a section's, from baseline to baseline
+  // as the PDF has it (3.5ex plus 1ex above, 2.3ex plus .2ex below; ex is 4.31pt), with LaTeX's
+  // -300 before it.
+  const ex = 4.31 * PT;
+  const above = PDF[4].baselines[0][1] - PDF[3].baselines.at(-1)![1] - L;
+  const below = PDF[5].baselines[0][1] - PDF[4].baselines[0][1] - L;
+  const blocks: Block[] = PDF.map((b, i) => ({
+    id: `block${i}`,
+    kind: b.kind,
+    lines: b.baselines.length,
+    ...(b.kind === 'heading'
+      ? { space: above, stretch: ex, penalty: -300 }
+      : PDF[i - 1]?.kind === 'heading'
+        ? { space: below, stretch: 0.2 * ex }
+        : { space: 0, stretch: PT }),
+    ...(b.notes && { notes: b.notes.map((n) => ({ row: n.row, lines: n.lines.length })) }),
+  }));
+
+  const pag = paginate(blocks, rules, shape);
+
+  test("three pages, each starting where the PDF's does", () => {
+    expect(pag.slices).toHaveLength(3);
+    const starts: [number, number][] = [];
+    let page = 0;
+    for (const [i, b] of PDF.entries())
+      for (const [line, [p]] of b.baselines.entries())
+        if (p !== page) (starts.push([i, line]), (page = p));
+    expect(pag.columns.map((c) => [c.block, c.line])).toEqual(starts);
+  });
+
+  test('every body line is on its PDF page', () => {
+    for (const [i, b] of PDF.entries())
+      for (const [line, [page]] of b.baselines.entries())
+        expect(pag.slices[sliceOfLine(pag, i, line)].page + 1, `block ${i} line ${line}`).toBe(
+          page,
+        );
+  });
+
+  test('every line of every note is at the foot of its PDF page, in order', () => {
+    const want: string[] = [];
+    for (const [i, b] of PDF.entries())
+      for (const [k, n] of (b.notes ?? []).entries())
+        for (const [line, [page]] of n.lines.entries()) want.push(`${page}: ${i}.${k}.${line}`);
+    expect(want).toHaveLength(25); // twelve notes of 25 lines
+    const got = pag.columns.flatMap((c, s) =>
+      (c.feet ?? []).flatMap((p) =>
+        Array.from(
+          { length: p.to - p.from },
+          (_, j) => `${s + 1}: ${p.block}.${p.note}.${p.from + j}`,
+        ),
+      ),
+    );
+    expect(got).toEqual(want);
   });
 });
