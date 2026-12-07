@@ -23,6 +23,7 @@ import {
   type Command,
   type CommandResult,
   fromSrc,
+  nestItem,
   schema,
   toSrc,
 } from '@paperweave/bridge';
@@ -446,8 +447,14 @@ function settingOf(node: PMNode, flush: boolean, f: Frame): Setting {
   if (node.type.name === 'heading') return { width: f.colW, indent: 0, justify: false };
   // The body's text: TeX's word space for the tex breaker (lines.ts), where the frame knows it.
   const space = f.glue ?? null;
+  // A nested list's item is one list indent further in for each level (P28).
   if (node.type.name === 'list_item')
-    return { width: f.colW - listIndent(f), indent: 0, justify: true, space };
+    return {
+      width: f.colW - listIndent(f) * (1 + (node.attrs.depth ?? 0)),
+      indent: 0,
+      justify: true,
+      space,
+    };
   return { width: f.colW, indent: flush ? 0 : f.indent, justify: true, space };
 }
 
@@ -2007,6 +2014,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           [VISUAL_SHORTCUTS.compile]: compile,
           [VISUAL_SHORTCUTS.compileAlso]: compile,
           Enter: (state) => aboveHeading(state),
+          Tab: (state, dispatch) => nestKey(1, state, dispatch),
+          'Shift-Tab': (state, dispatch) => nestKey(-1, state, dispatch),
           // Shift makes the letter a capital; on a Mac, Option makes it another character, and
           // the key's code is read as the lower case letter.
           'Mod-Alt-Shift-B': switchPolicy,
@@ -2148,6 +2157,19 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     if (!selection.empty || $h.depth !== 1 || $h.parentOffset) return false;
     if ($h.parent.type.name !== 'heading' || !editable) return false;
     return openAt($h.before(1));
+  };
+
+  /**
+   * Tab and Shift+Tab in a list item move it, with the items under it, one level in or out
+   * (DESIGN 3.2 "Lists"). In an item that cannot move (the first of its list, or one not nested)
+   * the key does nothing, rather than taking the focus out of the text. Anywhere else the key is
+   * the browser's.
+   */
+  const nestKey = (by: 1 | -1, state: EditorState, dispatch?: (tr: Transaction) => void) => {
+    if (state.selection.$from.parent.type.name !== 'list_item' || !editable) return false;
+    const tr = nestItem(state, by);
+    if (tr && dispatch) dispatch(tr.scrollIntoView());
+    return true;
   };
 
   /**

@@ -26,10 +26,25 @@ export type Piece = {
   mark?: Mark;
 };
 
+/**
+ * One item of a list. A list in an item is not a block of its own: its items follow that item in
+ * the same flat run, one deeper. Its `\\begin` line is the `pre` of its first item and its
+ * `\\end` line a `post` of its last, so the pieces still tile the list's text.
+ */
+export type Item = {
+  pieces: Piece[];
+  /** 0 for the items of the list itself, 1 for those of a list in one of them, and so on. */
+  depth: number;
+  /** The environment the item is in: itemize, enumerate or description. */
+  env: string;
+  /** What `\\item[...]` has between its brackets, as written: part of the item's `pre`. */
+  label?: string;
+};
+
 export type Body =
   | { kind: 'para'; text: string; pieces: Piece[] }
   | { kind: 'heading'; text: string; level: number; pieces: Piece[] }
-  | { kind: 'list'; text: string; ordered: boolean; items: { pieces: Piece[] }[] }
+  | { kind: 'list'; text: string; ordered: boolean; items: Item[] }
   | { kind: 'math'; text: string }
   | { kind: 'raw'; text: string; label: string }
   | { kind: 'ws'; text: string }
@@ -146,6 +161,8 @@ const LIST_LENGTH = new RegExp(
 const BARE = /^\\[a-zA-Z@]+\*?$/;
 const ENV = /\{([^{}\\%\n]+)\}/y;
 const DOC = '\\begin{document}';
+/** The environments read as lists, at the top and nested in an item. */
+const LISTS: ReadonlySet<string> = new Set(['itemize', 'enumerate', 'description']);
 /** How a tie (~) is shown: a non-breaking space. */
 export const NBSP = String.fromCharCode(0xa0);
 
@@ -466,6 +483,8 @@ function parseInto(
     src.startsWith(name, i + 1) && src[i] === '\\' && !isL(src[i + 1 + name.length]);
   const envAt = (i: number, which: 'begin' | 'end') =>
     cmdAt(i, which) ? envName(i + 1 + which.length) : null;
+  /** A list environment begins at i. */
+  const listAt = (i: number) => LISTS.has(envAt(i, 'begin')?.name ?? '');
   /** Something that always starts its own block. */
   const blockStartAt = (i: number) => {
     if (src[i] === '$') return src[i + 1] === '$';
@@ -625,7 +644,7 @@ function parseInto(
         if (depth > 0) {
           if (brk) throw ABORT;
         } else {
-          const nextItem = list && (cmdAt(j, 'item') || !!envAt(j, 'end'));
+          const nextItem = list && (cmdAt(j, 'item') || !!envAt(j, 'end') || listAt(j));
           if (list ? nextItem : brk || j === n || blockStartAt(j)) {
             if (!list) return k;
             push('post', k, j);
@@ -679,11 +698,12 @@ function parseInto(
           i = j;
           continue;
         }
-        if (name in HEAD || envAt(i, 'begin')) {
+        if (name in HEAD || (envAt(i, 'begin') && !(list && listAt(i)))) {
           stopBlock();
           return i;
         }
-        if (envAt(i, 'end') || (list && name === 'item')) {
+        // In a list item, a list of its own ends the item's text, as the next \item does.
+        if (envAt(i, 'end') || (list && (name === 'item' || listAt(i)))) {
           if (depth > 0) throw ABORT;
           return i;
         }
@@ -883,35 +903,71 @@ function parseInto(
     }
   };
 
+  /**
+   * A list, with the lists in its items read as items one deeper (see Item). Null if it is not
+   * one the visual editor can take: text after a list in an item, a list in an item that is not
+   * on its own after the item's text, or anything between items but spaces.
+   */
   const list = (i: number, bodyStart: number, close: number, name: string): Body | null => {
     const shut = `\\end{${name}}`.length;
     try {
       let k = wsEnd(listHead(bodyStart));
       if (!cmdAt(k, 'item')) return null;
-      const items: { pieces: Piece[] }[] = [];
+      const items: Item[] = [];
+      /** The lists open at the item being read, the list itself first. */
+      const open = [name];
       let pre = i;
       for (;;) {
-        if (src[k + 5] === '[') return null;
-        const s = wsEnd(k + 5);
+        // \item[label]: TeX looks for the bracket past spaces and one line break.
+        let s = k + 5;
+        let label: string | undefined;
+        const b = skipWs(s);
+        if (src[b] === '[') {
+          s = bracket(b);
+          if (s < 0) return null;
+          label = src.slice(b + 1, s - 1);
+        }
+        const t = wsEnd(s);
         const pieces: Piece[] = [];
         // An empty item keeps only the spaces on its own line in `pre`; the line break and the
         // indentation of the next \item are `post`, so text typed in it lands before them.
-        const empty = cmdAt(s, 'item') || !!envAt(s, 'end');
-        let sp = k + 5;
+        const empty = cmdAt(t, 'item') || !!envAt(t, 'end') || listAt(t);
+        let sp = s;
         while (isS(src[sp])) sp++;
-        const e = empty ? sp : s;
+        const e = empty ? sp : t;
         pieces.push({ k: 'pre', s: pre - i, e: e - i, marks: [] });
         let stop: number;
         if (empty) {
-          if (s > e) pieces.push({ k: 'post', s: e - i, e: s - i, marks: [] });
-          stop = s;
-        } else stop = inline(s, i, 0, [], pieces, true);
-        items.push({ pieces });
+          if (t > e) pieces.push({ k: 'post', s: e - i, e: t - i, marks: [] });
+          stop = t;
+        } else stop = inline(t, i, 0, [], pieces, true);
+        const item: Item = { pieces, depth: open.length - 1, env: open[open.length - 1] };
+        if (label !== undefined) item.label = label;
+        items.push(item);
+        // The nested lists that end here: each \end and the spaces after it are `post`.
+        let closed = false;
+        for (let end = envAt(stop, 'end'); end && open.length > 1; end = envAt(stop, 'end')) {
+          if (end.name !== open.pop()) return null;
+          const next = wsEnd(end.end);
+          pieces.push({ k: 'post', s: stop - i, e: next - i, marks: [] });
+          stop = next;
+          closed = true;
+        }
         if (cmdAt(stop, 'item')) {
           k = pre = stop;
           continue;
         }
-        if (stop + shut !== close) return null;
+        // A list in this item: its \begin line opens its first item. Two lists in one item, one
+        // after the other, would read as one; they stay LaTeX.
+        const sub = closed ? null : envAt(stop, 'begin');
+        if (sub && LISTS.has(sub.name)) {
+          k = wsEnd(listHead(sub.end));
+          if (!cmdAt(k, 'item')) return null;
+          open.push(sub.name);
+          pre = stop;
+          continue;
+        }
+        if (open.length > 1 || stop + shut !== close) return null;
         pieces.push({ k: 'post', s: stop - i, e: close - i, marks: [] });
         return { kind: 'list', text: src.slice(i, close), ordered: name === 'enumerate', items };
       }
@@ -989,7 +1045,7 @@ function parseInto(
         const close = findEnd(end, env);
         if (close < 0) throw new Unbalanced('hard', `\\begin{${env}} without \\end`);
         if (MATH_ENV.has(env)) return { kind: 'math', text: src.slice(i, close) };
-        if (env === 'itemize' || env === 'enumerate') {
+        if (LISTS.has(env)) {
           const l = list(i, end, close, env);
           if (l) return l;
         }

@@ -744,11 +744,201 @@ test('a list head that is not an option, a comment or a length stays a raw block
   for (const src of [
     '\\begin{itemize}[\n  \\item a\n\\end{itemize}\n',
     '\\begin{itemize}[a]b\n  \\item a\n\\end{itemize}\n',
-    '\\begin{itemize}[noitemsep]\n  \\item[x] a\n\\end{itemize}\n',
     '\\begin{itemize}\n\\small\n  \\item a\n\\end{itemize}\n',
-    '\\begin{description}\n  \\item a\n\\end{description}\n',
   ])
     expect(parse(src).blocks[0].body.kind, src).toBe('raw');
+});
+
+describe('nested lists and item labels (P28)', () => {
+  /** Each item as its depth, environment, label and pieces, the pieces as `kind:"text"`. */
+  const items = (src: string) => {
+    const parsed = parse(src);
+    assertLossless(parsed);
+    const body = parsed.blocks[0].body;
+    if (body.kind !== 'list') throw new Error(`not a list: ${body.kind}`);
+    // The pieces tile the list's text with no gap.
+    let at = 0;
+    for (const it of body.items)
+      for (const p of it.pieces) {
+        expect(p.s, src).toBe(at);
+        at = p.e;
+      }
+    expect(at).toBe(body.text.length);
+    return body.items.map((it) => ({
+      depth: it.depth,
+      env: it.env,
+      label: it.label,
+      pieces: it.pieces.map((p) => `${p.k}:${JSON.stringify(body.text.slice(p.s, p.e))}`),
+    }));
+  };
+
+  test('a list in an item: its items follow, one deeper; its \\begin is pre, its \\end post', () => {
+    const src =
+      '\\begin{enumerate}\n  \\item One\n  \\begin{itemize}\n    \\item Two\n    \\item Three\n' +
+      '  \\end{itemize}\n  \\item Four\n\\end{enumerate}\n';
+    expect(items(src)).toEqual([
+      {
+        depth: 0,
+        env: 'enumerate',
+        label: undefined,
+        pieces: ['pre:"\\\\begin{enumerate}\\n  \\\\item "', 'text:"One"', 'post:"\\n  "'],
+      },
+      {
+        depth: 1,
+        env: 'itemize',
+        label: undefined,
+        pieces: ['pre:"\\\\begin{itemize}\\n    \\\\item "', 'text:"Two"', 'post:"\\n    "'],
+      },
+      {
+        depth: 1,
+        env: 'itemize',
+        label: undefined,
+        pieces: ['pre:"\\\\item "', 'text:"Three"', 'post:"\\n  "', 'post:"\\\\end{itemize}\\n  "'],
+      },
+      {
+        depth: 0,
+        env: 'enumerate',
+        label: undefined,
+        pieces: ['pre:"\\\\item "', 'text:"Four"', 'post:"\\n"', 'post:"\\\\end{enumerate}"'],
+      },
+    ]);
+  });
+
+  test('lists three deep, ending together at the end of the outer one', () => {
+    const src =
+      '\\begin{itemize}\n\\item a\n\\begin{itemize}[noitemsep]\n\\item b\n\\begin{enumerate}\n' +
+      '\\item c\n\\end{enumerate}\n\\end{itemize}\n\\end{itemize}';
+    const got = items(src);
+    expect(got.map((it) => [it.depth, it.env])).toEqual([
+      [0, 'itemize'],
+      [1, 'itemize'],
+      [2, 'enumerate'],
+    ]);
+    expect(got[2].pieces.slice(-3)).toEqual([
+      'post:"\\\\end{enumerate}\\n"',
+      'post:"\\\\end{itemize}\\n"',
+      'post:"\\\\end{itemize}"',
+    ]);
+  });
+
+  test('a custom label is kept in the pre and named; a description list is a list', () => {
+    const src =
+      '\\begin{description}\n  \\item[North] A pier gauge.\n  \\item [$\\star$ {]} x] Middle.\n' +
+      '  \\item\n  [South]\n  A sensor.\n  \\item[] \n\\end{description}\n';
+    const got = items(src);
+    expect(got.map((it) => [it.depth, it.env, it.label])).toEqual([
+      [0, 'description', 'North'],
+      [0, 'description', '$\\star$ {]} x'],
+      [0, 'description', 'South'],
+      [0, 'description', ''],
+    ]);
+    expect(got[0].pieces[0]).toBe('pre:"\\\\begin{description}\\n  \\\\item[North] "');
+    expect(got[1].pieces[0]).toBe('pre:"\\\\item [$\\\\star$ {]} x] "');
+    expect(got[2].pieces[0]).toBe('pre:"\\\\item\\n  [South]\\n  "');
+    // An empty labelled item keeps the spaces on its line in pre, as any empty item does.
+    expect(got[3].pieces).toEqual([
+      'pre:"\\\\item[] "',
+      'post:"\\n"',
+      'post:"\\\\end{description}"',
+    ]);
+    // An option on the list and a label on an item in a nested list.
+    const nested = items(
+      '\\begin{itemize}[noitemsep]\n  \\item[x] a\n  \\begin{enumerate}\n    \\item[(i)] b\n  \\end{enumerate}\n\\end{itemize}\n',
+    );
+    expect(nested.map((it) => [it.depth, it.env, it.label])).toEqual([
+      [0, 'itemize', 'x'],
+      [1, 'enumerate', '(i)'],
+    ]);
+  });
+
+  test('an item with only a list in it is an empty item before the list', () => {
+    const got = items(
+      '\\begin{itemize}\n\\item\n  \\begin{itemize}\n  \\item x\n  \\end{itemize}\n\\end{itemize}',
+    );
+    expect(got[0].pieces).toEqual(['pre:"\\\\begin{itemize}\\n\\\\item"', 'post:"\\n  "']);
+    expect(got[1].depth).toBe(1);
+  });
+
+  test('what the flat items cannot hold stays one raw block', () => {
+    for (const src of [
+      // Text after the list in an item.
+      '\\begin{itemize}\n\\item a\n\\begin{itemize}\n\\item b\n\\end{itemize}\nmore\n\\end{itemize}\n',
+      // Two lists in one item.
+      '\\begin{itemize}\n\\item a\n\\begin{itemize}\n\\item b\n\\end{itemize}\n\\begin{itemize}\n\\item c\n\\end{itemize}\n\\end{itemize}\n',
+      // An \\end that is not the nested list's.
+      '\\begin{itemize}\n\\item a\n\\begin{enumerate}\n\\item b\n\\end{itemize}\n\\end{enumerate}\n\\end{itemize}\n',
+      // A nested list whose head is not an option, a comment or a length.
+      '\\begin{itemize}\n\\item a\n\\begin{itemize}\n\\small\n\\item b\n\\end{itemize}\n\\end{itemize}\n',
+      // A label that never closes.
+      '\\begin{itemize}\n\\item[a b\n\\end{itemize}\n',
+      // Another environment in an item.
+      '\\begin{itemize}\n\\item a\n\\begin{center}\nb\n\\end{center}\n\\end{itemize}\n',
+    ]) {
+      const parsed = parse(src);
+      assertLossless(parsed);
+      expect(parsed.blocks[0].body.kind, src).toBe('raw');
+    }
+  });
+
+  test('random nested lists parse losslessly, and reparse as a full parse does', () => {
+    const envs = ['itemize', 'enumerate', 'description'];
+    const bits = [
+      ...['\\begin{itemize}', '\\end{itemize}', '\\begin{enumerate}[(a)]', '\\end{enumerate}'],
+      ...['\\item ', '\\item[x] ', '\\item [y]', '[', ']', ' word', '\n', '\n  ', '\n\n'],
+      ...['%c\n', '{', '}', '\\emph{', '$x$'],
+    ];
+    /** A list nested up to three deep, with labels, options and indentation of all kinds. */
+    const tree = (r: ReturnType<typeof rng>, depth: number): string => {
+      const env = r.pick(envs);
+      const pad = (k: number) => '\n' + ' '.repeat(r.int(2) * 2 * k);
+      let out = `\\begin{${env}}${r.int(4) ? '' : '[noitemsep]'}`;
+      for (let k = 1 + r.int(3); k > 0; k--) {
+        out += `${pad(depth + 1)}\\item${r.int(3) ? ' ' : '[L] '}${r.int(5) ? 'word two' : ''}`;
+        if (depth < 3 && !r.int(3)) out += pad(depth + 1) + tree(r, depth + 1);
+      }
+      return `${out}${pad(depth)}\\end{${env}}`;
+    };
+    let deep = 0;
+    for (let seed = 0; seed < Math.ceil(N / 10); seed++) {
+      const r = rng(5000 + seed);
+      let src = `${tree(r, 0)}\n`;
+      let inc = parse(src);
+      assertLossless(inc);
+      if (inc.blocks[0].body.kind === 'list' && inc.blocks[0].body.items.some((it) => it.depth))
+        deep++;
+      for (let step = 0; step < 10; step++) {
+        const at = r.int(src.length + 1);
+        src = src.slice(0, at) + r.pick(bits) + src.slice(at + r.int(3));
+        inc = reparse(inc, src);
+        const full = parse(src);
+        assertLossless(full);
+        expect(JSON.stringify(inc.blocks), `seed ${seed} step ${step}`).toBe(
+          JSON.stringify(full.blocks),
+        );
+      }
+    }
+    // The nested lists were read as items, not left raw.
+    expect(deep).toBeGreaterThan(N / 50);
+  });
+
+  test('typing in a nested item or its label reparses to what a full parse gives', () => {
+    const src =
+      '\\begin{itemize}\n  \\item[x] One\n  \\begin{itemize}\n    \\item Two\n  \\end{itemize}\n  \\item Three\n\\end{itemize}\n';
+    let prev = parse(src);
+    let text = src;
+    for (const [where, ins] of [
+      [(t: string) => t.indexOf('Two') + 3, ' more'],
+      [(t: string) => t.indexOf('[x]') + 2, 'y'],
+      [(t: string) => t.indexOf('\\item Three'), '\\item \n  '],
+      [(t: string) => t.indexOf('\\end{itemize}'), '\\item Z\n  '],
+    ] as [(t: string) => number, string][]) {
+      const at = where(text);
+      text = text.slice(0, at) + ins + text.slice(at);
+      prev = reparse(prev, text);
+      expect(JSON.stringify(prev.blocks)).toBe(JSON.stringify(parse(text).blocks));
+      expect(prev.blocks[0].body.kind, text).toBe('list');
+    }
+  });
 });
 
 test('a group that opens with a font switch is styled text', () => {
