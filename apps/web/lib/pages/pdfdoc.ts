@@ -22,8 +22,7 @@ export type PdfPageLike = {
   view?: number[];
   getTextContent?(): Promise<{
     items: (
-      | { str: string; transform: number[]; width?: number; fontName?: string }
-      | { type: string }
+      { str: string; transform: number[]; width?: number; fontName?: string } | { type: string }
     )[];
   }>;
 };
