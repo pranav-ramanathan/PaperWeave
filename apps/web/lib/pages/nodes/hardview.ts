@@ -81,6 +81,7 @@ import { unprintedOf } from '../pageone';
 import { PdfDocs } from '../pdfdoc';
 import { percentWords, strayPercent } from '../percent';
 import { footMark, isFootnote, regionsOf, withoutTrailingComments } from '../regions';
+import { readScreen } from '../selection';
 import { type Frame, q } from '../sheets';
 import {
   drawHard,
@@ -1170,17 +1171,6 @@ export function createHard(env: HardEnv): Hards {
   };
 
   /**
-   * Have the editor read the screen now: the browser moves the caret for an arrow key itself and
-   * says so in a task of its own (view.ts `readScreen`, the editor's own DOM observer).
-   */
-  const readScreen = (view: EditorView) => {
-    const observer = (view as unknown as { domObserver: { forceFlush(): void; flush(): void } })
-      .domObserver;
-    observer.forceFlush();
-    observer.flush();
-  };
-
-  /**
    * The keys of pictures (G1-F16), before the layout's (keys.ts) and the editor's: each picture is
    * one stop of the arrows, in reading order, and what it covers and what prints nothing are
    * passed over. On a picture: Enter opens its LaTeX at its start; an arrow goes on to the next
@@ -1201,7 +1191,14 @@ export function createHard(env: HardEnv): Hards {
         : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
           ? -1
           : 0;
-    const hv = selectedView(view);
+    const move = dir && plain && !event.shiftKey;
+    // A click into text moves the browser's caret before the editor hears of it.
+    // Read it before the previously selected picture can consume the next key.
+    let hv = selectedView(view);
+    if (move || (plain && hv)) {
+      readScreen(view);
+      hv = selectedView(view);
+    }
     if (hv) {
       if (hv.open || !plain) return false;
       if (event.key === 'Enter' && !event.shiftKey) {
