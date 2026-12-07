@@ -3,7 +3,8 @@
 // page with the caret in the same word. From the keyboard only. Runs only where the web server
 // was started with PAGES=1.
 import { expect, type Page, type Route, test } from '@playwright/test';
-import { newPaper, person, signIn } from './helpers';
+import { readZip } from '../../packages/server/src/archive';
+import { newPaper, paperId, person, signIn, typingSaved } from './helpers';
 
 /** The word the caret is in, as the page shows it. */
 const inWord = (page: Page) =>
@@ -149,12 +150,21 @@ test('keys typed as the paper’s own look arrives all land, in the order typed'
   await page.goto('/sign-in');
   await signIn(page, email);
   await newPaper(page, 'Pages look keys', 'article');
+  const id = paperId(page);
+  const exported = async () => {
+    const res = await page.request.get(`/projects/${id}/export`);
+    expect(res.ok()).toBe(true);
+    const { entries } = await readZip(new Uint8Array(await res.body()));
+    return Buffer.from(entries.find((e) => e.path === 'main.tex')!.bytes).toString();
+  };
 
-  const galley = page.getByTestId('pages-view').locator('.pg-galley');
+  const pages = page.getByTestId('pages-view');
+  const galley = pages.locator('.pg-galley');
   const first = galley.locator('p').first();
   await expect(first).toBeVisible();
   // The build is done and the view has asked for its look.
   await expect.poll(() => held !== null, { timeout: 60_000 }).toBe(true);
+  const original = await exported();
   const before = await galley.elementHandle();
   await first.click();
 
@@ -163,7 +173,14 @@ test('keys typed as the paper’s own look arrives all land, in the order typed'
   letThrough = true;
   await held!.fallback();
   let typed = '';
-  for (let i = 0; i < 100 && (await before!.evaluate((n) => n.isConnected)); i++) {
+  // Stop on the look handoff. A fixed key count can run out while the view is still preparing.
+  const pending = () =>
+    before!.evaluate(
+      (n) =>
+        n.isConnected &&
+        n.closest('[data-testid="pages-view"]')?.getAttribute('data-look') === 'pending',
+    );
+  for (let i = 0; await pending(); i++) {
     const run = ` ${String.fromCharCode(97 + (i % 26))}abcdefghijklmnopqrstuvwxyz`;
     await page.keyboard.type(run);
     typed += run;
@@ -174,4 +191,8 @@ test('keys typed as the paper’s own look arrives all land, in the order typed'
 
   await expect(galley).toBeFocused();
   await expect(first).toContainText(typed);
+  await typingSaved(page);
+  const saved = await exported();
+  expect(saved).toContain(typed);
+  expect(saved.replace(typed, '')).toBe(original);
 });
