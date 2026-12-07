@@ -582,10 +582,15 @@ test.afterAll(async () => {
     notYet: NOT_YET,
     notes,
   });
-  // Set as the repository's formatter sets Markdown, so that the file checked in is what it wrote.
-  const doc = join(REPO, 'docs/pages-fidelity.md');
-  const options = await prettier.resolveConfig(doc);
-  writeFileSync(doc, await prettier.format(text, { ...options, filepath: doc }));
+  // Only a complete set of fidelity measurements should replace the checked-in report.
+  if (
+    rows.length === FIXTURES.length * POLICIES.length * 2 &&
+    sessions.length === POLICIES.length
+  ) {
+    const doc = join(REPO, 'docs/pages-fidelity.md');
+    const options = await prettier.resolveConfig(doc);
+    writeFileSync(doc, await prettier.format(text, { ...options, filepath: doc }));
+  }
   mkdirSync(join(REPO, 'test-results'), { recursive: true });
   writeFileSync(
     join(REPO, 'test-results/pages-fidelity.json'),

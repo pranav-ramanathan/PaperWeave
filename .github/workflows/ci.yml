@@ -420,8 +420,8 @@ jobs:
   pages-part:
     runs-on: ubuntu-latest
     strategy:
-      # A failure in one part does not hide the other's result.
-      fail-fast: false
+      # Ordinary PRs report the first failure. Full runs collect both parts.
+      fail-fast: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
       matrix:
         shard: [1, 2]
     timeout-minutes: 30
@@ -456,7 +456,7 @@ jobs:
         # run on main, nightly, manual and ci:full runs, and in repeat when their spec changes.
         run: |
           args=()
-          if [[ "$ORDINARY_PR" == true ]]; then args+=(--grep-invert=@extended); fi
+          if [[ "$ORDINARY_PR" == true ]]; then args+=(--grep-invert=@extended --max-failures=1); fi
           pnpm e2e --project=e2e --shard=${{ matrix.shard }}/2 tests/e2e/pages- tests/e2e/pages.spec.ts "${args[@]}"
         env:
           ORDINARY_PR: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
