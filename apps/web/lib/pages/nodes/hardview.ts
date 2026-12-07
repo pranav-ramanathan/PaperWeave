@@ -53,7 +53,7 @@
 //   in the paragraph is drawn by the cites feature (nodes/footmark.ts), from what is read here.
 // - Each picture is named by the PDF's text in its rectangle and described by how to open it.
 import { type Bridge, type Command, type CommandResult, pasteable } from '@paperweave/bridge';
-import { blockHash, sizedVerbatimAt } from '@paperweave/latex';
+import { blockHash, sizedVerbatimAt, type Span } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import {
   NodeSelection,
@@ -83,7 +83,7 @@ import { percentWords, strayPercent } from '../percent';
 import { footMark, isFootnote, regionsOf, withoutTrailingComments } from '../regions';
 import { readScreen } from '../selection';
 import { type Frame, q } from '../sheets';
-import { titleOf } from './title';
+import { titleFields, titleOf, titleText } from './title';
 import {
   drawHard,
   type Hard,
@@ -263,6 +263,8 @@ export function createHard(env: HardEnv): Hards {
   let theorems = new Map<PMNode, Theorem>();
   /** The blocks a theorem covers (its body and `\end`), and the `\begin` block of that theorem. */
   let covers = new Map<PMNode, PMNode>();
+  const titleFieldsOf = new WeakMap<PMNode, Span[]>();
+  let titleOwner: { rendered: PMNode; index: number; field: Span } | null = null;
   /** The footnotes of the text, in order, with where each is. */
   let feet: { node: PMNode; pos: number }[] = [];
   let read: PMNode | null = null;
@@ -279,6 +281,7 @@ export function createHard(env: HardEnv): Hards {
     const was = theorems;
     theorems = new Map();
     covers = new Map();
+    titleOwner = null;
     for (const r of regionsOf(doc, env.theorems)) {
       const begin = doc.child(r.first);
       const nodes: PMNode[] = [];
@@ -296,13 +299,23 @@ export function createHard(env: HardEnv): Hards {
     }
     // Consecutive title declarations are read into the picture that \maketitle prints.
     const declarations: PMNode[] = [];
+    const titles: { index: number; field: Span }[] = [];
     for (let i = 0; i < doc.childCount; i++) {
       const node = doc.child(i);
       if (node.type.name !== 'raw_block') break;
       const label = node.attrs.label;
       if (label === 'maketitle') {
         for (const field of declarations) covers.set(field, node);
+        if (titles.length === 1) titleOwner = { rendered: node, ...titles[0]! };
         break;
+      }
+      if (label === 'preamble' || label === 'title') {
+        let fields = titleFieldsOf.get(node);
+        if (!fields) {
+          fields = titleFields(node.attrs.src);
+          titleFieldsOf.set(node, fields);
+        }
+        for (const field of fields) titles.push({ index: i, field });
       }
       if (label === 'title' || label === 'author' || label === 'date') declarations.push(node);
       else declarations.length = 0;
@@ -425,10 +438,9 @@ export function createHard(env: HardEnv): Hards {
           (draftRows(open) + (open.open.problem ? 1 : 0)) * env.lineH || env.lineH
       );
     }
-    const titleHeight =
-      envOfNode(node) === 'twocolumn'
-        ? ([...live].find((v) => v.node === node)?.titleHeight() ?? 0)
-        : 0;
+    const titleHeight = ['twocolumn', 'maketitle'].includes(envOfNode(node))
+      ? ([...live].find((v) => v.node === node)?.titleHeight() ?? 0)
+      : 0;
     if (titleHeight) return clearOf(node) + Math.max(pictureH(node), titleHeight);
     if (stateOf(node) === 'source') return (env.rows(node) + 1) * env.lineH;
     return clearOf(node) + pictureH(node) || env.lineH;
@@ -562,9 +574,10 @@ export function createHard(env: HardEnv): Hards {
   }
 
   // ---- the node view -------------------------------------------------------------------------
+  type Title = NonNullable<ReturnType<typeof titleText>> & { sourceIndex?: number };
   type OpenState = {
     mini: Mini;
-    title: ReturnType<typeof titleOf>;
+    title: Title | null;
     /** The block's LaTeX as it was when opened: what the command must find. */
     base: string;
     note: HTMLElement;
@@ -617,6 +630,7 @@ export function createHard(env: HardEnv): Hards {
     private readonly hint: HTMLElement;
     private readonly stop: () => void;
     near = true;
+    showingEditedTitle = false;
     private shown = '';
 
     private readonly view: EditorView;
@@ -652,8 +666,15 @@ export function createHard(env: HardEnv): Hards {
       return this.getPos();
     }
 
-    title() {
-      return envOfNode(this.node) === 'twocolumn' ? titleOf(this.node.attrs.src) : null;
+    title(): Title | null {
+      const kind = envOfNode(this.node);
+      if (kind === 'twocolumn') return titleOf(this.node.attrs.src);
+      if (kind !== 'maketitle') return null;
+      const { doc } = this.view.state;
+      readDoc(doc);
+      const owner = titleOwner?.rendered === this.node ? titleOwner : null;
+      const title = owner && titleText(owner.field);
+      return owner && title ? { ...title, sourceIndex: owner.index } : null;
     }
 
     titleHeight() {
@@ -662,6 +683,7 @@ export function createHard(env: HardEnv): Hards {
 
     private props() {
       const b = now();
+      const kind = envOfNode(this.node);
       const src: string = this.node.attrs.src;
       const doc = b ? (docs.open(b.build, b.pdf), docs.doc(b.build) ?? null) : null;
       return {
@@ -675,7 +697,7 @@ export function createHard(env: HardEnv): Hards {
         logUrl: b?.log ?? null,
         pxPerPt: PX,
         near: this.near,
-        env: envOfNode(this.node),
+        env: kind,
         name: nameOf(this.node, theoremOf(this.node)?.text ?? src),
         text: (piece: Rect) => (b && doc ? crops.text(b.build, doc, piece) : Promise.resolve('')),
         onHeightChange: () =>
@@ -685,7 +707,7 @@ export function createHard(env: HardEnv): Hards {
             this.size();
           }),
         painted:
-          envOfNode(this.node) === 'twocolumn'
+          kind === 'twocolumn' || kind === 'maketitle'
             ? () => queueMicrotask(() => !this.dead && this.draw())
             : undefined,
         // A picture sits where its rectangle sat on the page: a centred figure stays centred.
@@ -733,7 +755,11 @@ export function createHard(env: HardEnv): Hards {
       this.dom.dataset.crop = envOfNode(this.node);
       this.dom.setAttribute('aria-label', this.spoken());
       // The source already contains the new title while the PDF still has the previous one.
-      const title = (state === 'fresh' && this.drawing.ready()) || this.open ? null : this.title();
+      const ready = state === 'fresh' && this.drawing.ready();
+      // A conventional title is stored apart from \maketitle, whose crop hash stays the same.
+      // Keep the edited text until the visible crop is painted from a build of the current paper.
+      if (this.showingEditedTitle && ready && drawnNowhere()) this.showingEditedTitle = false;
+      const title = this.open || (ready && !this.showingEditedTitle) ? null : this.title();
       const never = state === 'source' && !this.open && !title;
       this.hint.hidden = !never && !title;
       this.hint.classList.toggle('pg-title-text', !!title);
@@ -767,7 +793,12 @@ export function createHard(env: HardEnv): Hards {
         // co-author's change that comes first, the server refuses the edit over (`commit`).
         readDoc(this.view.state.doc);
         const text = theoremOf(node)?.text ?? node.attrs.src;
-        if (text !== this.open.base && !this.open.changed && !this.open.busy) {
+        const title = this.open.title;
+        if (
+          (text !== this.open.base || (title && this.title()?.source !== title.source)) &&
+          !this.open.changed &&
+          !this.open.busy
+        ) {
           this.open.changed = true;
           this.note(
             'This block was changed by someone else while it was open. What you type is not applied over it.',
@@ -873,8 +904,14 @@ export function createHard(env: HardEnv): Hards {
       const pos = this.getPos();
       if (pos === undefined || this.view.isDestroyed) return null;
       const title = this.open?.title;
-      if (title)
-        return env.bridge.atomCommand(this.view.state, pos, title.replacement(latex), title);
+      if (title) {
+        const current = this.title();
+        if (current?.source !== title.source) return null;
+        const { state } = this.view;
+        const at =
+          current.sourceIndex === undefined ? pos : startOf(state.doc, current.sourceIndex);
+        return env.bridge.atomCommand(state, at, title.replacement(latex), current);
+      }
       readDoc(this.view.state.doc);
       const theorem = theoremOf(this.node);
       return theorem
@@ -1092,6 +1129,7 @@ export function createHard(env: HardEnv): Hards {
         if (how !== 'blur') o.mini.focus('end');
         return;
       }
+      if (o.title?.sourceIndex !== undefined) this.showingEditedTitle = true;
       env.feed?.poke();
       if (this.dead) {
         // The edit made the block again as something else (its LaTeX is no longer a picture's):
@@ -1119,7 +1157,11 @@ export function createHard(env: HardEnv): Hards {
       const theorem = theoremOf(this.node);
       // The text under it changed since it was opened: the command would name the new text as its
       // own and overwrite it. Not that.
-      if ((theorem?.text ?? this.node.attrs.src) !== o.base) return CHANGED;
+      if (
+        (theorem?.text ?? this.node.attrs.src) !== o.base ||
+        (o.title && this.title()?.source !== o.title.source)
+      )
+        return CHANGED;
       // TeX reads nothing in the comments it ends in (G1-F16): `\end{proof} % edited` stands.
       const text = withoutTrailingComments(next).trim();
       const name = o.base.trimStart().startsWith('\\begin') ? envOf(o.base) : '';
@@ -1429,7 +1471,8 @@ export function createHard(env: HardEnv): Hards {
   // Whether a block with no picture will get one says the PDF against the text: drawn again as
   // that changes (only the label under a block without a picture can).
   const offPdf = onPdf(() => {
-    for (const v of live) if (!v.open && v.dom.dataset.state === 'source') v.draw();
+    for (const v of live)
+      if (!v.open && (v.dom.dataset.state === 'source' || v.showingEditedTitle)) v.draw();
   });
 
   // ---- what a theorem's picture covers: not shown, and the caret kept out ---------------------

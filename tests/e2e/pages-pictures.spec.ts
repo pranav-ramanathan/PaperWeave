@@ -476,6 +476,19 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     ]);
     for (const [env, name] of PICTURES) {
       await clickPicture(page, env);
+      if (env === 'maketitle') {
+        const title = page.getByRole('textbox', { name: 'Paper title' });
+        await expect(title).toBeFocused();
+        await expect(title).toHaveValue(
+          'Stability of the Ensemble Kalman Filter under Model Error',
+        );
+        const f = await field(page);
+        expect([f.start, f.end]).toEqual([0, 0]);
+        await title.press('Escape');
+        await expect(title).toHaveCount(0);
+        await expect(page.locator(GALLEY)).toBeFocused();
+        continue;
+      }
       await expect.poll(async () => (await where(page)).picture, `${env} selected`).toBe(env);
       const sel = page.locator(`${GALLEY} .pg-hard-wrap.ProseMirror-selectednode`);
       // Outlined, and named as what it is.
@@ -494,7 +507,7 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
       await expect(page.locator(MINI)).toBeFocused();
       const f = await field(page);
       expect(f.value.split('\n')[0], `${env} opens its own LaTeX`).toMatch(
-        env === 'maketitle' ? /^\\maketitle\b/ : new RegExp(`^\\\\begin\\{${env}\\}`),
+        new RegExp(`^\\\\begin\\{${env}\\}`),
       );
       expect([f.start, f.end], `${env} opens with the caret at its start`).toEqual([0, 0]);
       await page.keyboard.press('Escape');

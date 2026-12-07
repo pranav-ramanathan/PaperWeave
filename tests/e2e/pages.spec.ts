@@ -199,6 +199,47 @@ test('edit a full-width title and both columns, then export the exact source', a
   );
 });
 
+test('edit a standard paper title from its printed page', async ({ browser }) => {
+  const main = String.raw`\documentclass{article}
+\newcommand{\unusedtitle}{\title{A title inside a macro}}
+% \title{A commented title}
+\title{The original paper title}
+\author{Ada Example}
+\date{}
+\begin{document}
+\maketitle
+
+The body of the paper stays unchanged.
+\end{document}
+`;
+  const { page, email } = await person(browser, 'pages-standard-title');
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await openPaper(page, await zipOf('Standard title', main));
+
+  const title = page.locator(`${GALLEY} [data-crop="maketitle"]`);
+  const crop = title.getByRole('img', { name: /The original paper title.*Ada Example/ });
+  await expect(crop).toBeVisible({ timeout: 60_000 });
+  await crop.click();
+  const field = title.getByRole('textbox', { name: 'Paper title' });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('The original paper title');
+  const buildLines = '**/builds/*/lines';
+  await page.route(buildLines, (route) => route.fulfill({ status: 202, json: { pending: true } }));
+  await field.fill('A & B in practice');
+  await field.press('Tab');
+  await expect(field).toHaveCount(0);
+  await expect(title.getByRole('heading', { name: 'A & B in practice' })).toBeVisible();
+  await page.unroute(buildLines);
+  await expect(title.getByRole('img', { name: /A & B in practice.*Ada Example/ })).toBeVisible({
+    timeout: 60_000,
+  });
+  await typingSaved(page);
+  expect((await downloaded(page)).toString()).toBe(
+    main.replace('The original paper title', String.raw`A \& B in practice`),
+  );
+});
+
 test('typing, deleting, Enter and undo on the pages write what the source view writes', async ({
   browser,
 }) => {
