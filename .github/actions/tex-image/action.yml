@@ -30,5 +30,14 @@ runs:
       with:
         name: tex-image
         path: ${{ runner.temp }}
+    # `docker load` returns while gigabytes of the image it wrote are still only in memory. Every
+    # container's overlay is unmounted with a sync of the whole disk, so the first containers of
+    # the tests waited for all of that to be written. On a runner with a slow disk that was a
+    # minute (the load took 72 and 117 s there, 20 to 38 s elsewhere), and chart drawings, which
+    # give `docker run` 60 s, failed: the sandbox charts and submit tests, charts.spec. Written
+    # here, before the tests start. The numbers say how much there was and how long it took.
     - shell: bash
-      run: zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load && rm "$RUNNER_TEMP/tex-image.tar.zst"
+      run: |
+        zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load && rm "$RUNNER_TEMP/tex-image.tar.zst"
+        grep -E '^(Dirty|Writeback):' /proc/meminfo
+        time sync
