@@ -374,7 +374,9 @@ export function paginateSettled(
    * On the same slice: below what is there; fitted into the room up to `to` if they would be set
    * over it (`fit`). False if they cannot be fitted (their lines of text alone are taller), or
    * nothing waits and the proven row before is itself in the way (a picture taller than the room
-   * the build gave it: the rows after it are laid out below it, never under it, G1-F8).
+   * the build gave it: the rows after it are laid out below it, never under it, G1-F8). At the
+   * head of a slice where the build set a float (written further down: the first page's `[t]`
+   * table, INV-1), they are set below the float, as at the head of a later slice.
    *
    * On a later slice: cut where the page builder may cut, as much as fits staying on this slice
    * and the rest at the head of `to`'s, below a float there: under a float they are set down to
@@ -391,6 +393,20 @@ export function paginateSettled(
     const after = line === 0 ? (blocks[b].space ?? 0) : 0;
     const used = empty ? 0 : y;
     if (to.slice === k) {
+      // Nothing is set on the slice yet, and the build set a float at its head, above the proven
+      // row (a `[t]` table written further down the first page: INV-1). What waits is set below
+      // the float, as at the head of a later slice: down to the proven row, or fitted into the
+      // room between the two.
+      const head = empty ? headOf(floats, k, to.top) : 0;
+      if (head > 0 && rows.length) {
+        const room = to.top - head;
+        if (tall(rows, true) + after <= room + FIT) {
+          const first = to.top - after - tall(rows, true);
+          rows.forEach(([w, r], i) => stack(w, r, i === 0 ? Math.max(head, first) : undefined));
+        } else if (fits(rows, room)) fit(rows, head, to.top, after, true);
+        else return false;
+        return true;
+      }
       if (!over(rows, b, to)) rows.forEach(([w, r]) => stack(w, r));
       else if (fits(rows, to.top - used)) fit(rows, used, to.top, after, empty);
       else return false;
