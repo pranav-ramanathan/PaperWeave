@@ -422,6 +422,27 @@ test('emphasis: the correction counts where a line goes on, and is drawn there o
   expect(margins([line(0, 8, 1), line(8, 15, 0)])).toEqual([]);
 });
 
+test('each line starts with at most one column offset', () => {
+  const lines = [0, 8, 16].map((from) => ({
+    from,
+    to: from + 8,
+    trail: 0,
+    hyphen: false,
+    space: 0,
+    natural: 0,
+  }));
+  const decorations = lineDecorations(20, lines, {
+    soft: true,
+    split: true,
+    width: 100,
+    jumpBefore: () => null,
+    column: (line) => (line === 0 ? 0 : 1),
+  });
+  expect(decorations.filter((d) => d.spec.key === 'column-offset').map((d) => d.from)).toEqual([
+    28, 36,
+  ]);
+});
+
 test('squeezedLine: a line whose word spaces are drawn below half a space is found (G1-F27)', async () => {
   const { squeezedLine, MIN_SPACE } = await import('./lines');
   const p = para('aaa bbb ccc ddd');

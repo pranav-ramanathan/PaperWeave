@@ -53,7 +53,7 @@
 //   in the paragraph is drawn by the cites feature (nodes/footmark.ts), from what is read here.
 // - Each picture is named by the PDF's text in its rectangle and described by how to open it.
 import { type Bridge, type Command, type CommandResult, pasteable } from '@paperweave/bridge';
-import { blockHash } from '@paperweave/latex';
+import { blockHash, sizedVerbatimAt } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import {
   NodeSelection,
@@ -194,7 +194,10 @@ const article = (what: string) => (/^[aeiou]/i.test(what) ? `an ${what}` : `a ${
 
 /** The environment or command a block starts with ('tikzpicture', 'maketitle'), or ''. */
 export const envOf = (src: string) =>
-  /^\s*\\begin\s*\{([^{}]+)\}/.exec(src)?.[1] ?? /^\s*\\([a-zA-Z]+)/.exec(src)?.[1] ?? '';
+  /^\s*\\begin\s*\{([^{}]+)\}/.exec(src)?.[1] ??
+  /^\s*\\([a-zA-Z]+)/.exec(src)?.[1] ??
+  sizedVerbatimAt(src)?.name ??
+  '';
 
 /**
  * Whether a raw block is one the build draws a rectangle for (blockrects.ts: an environment of its
@@ -205,7 +208,8 @@ export const isHard = (node: PMNode) =>
   node.type.name === 'raw_block' &&
   (/^\s*\\begin\s*\{(?!document\})/.test(node.attrs.src) ||
     /^\s*\\(?:maketitle|bibliography|printbibliography)(?![a-zA-Z])/.test(node.attrs.src) ||
-    /^\s*\\twocolumn\s*\[/.test(node.attrs.src));
+    /^\s*\\twocolumn\s*\[/.test(node.attrs.src) ||
+    !!sizedVerbatimAt(node.attrs.src));
 
 const CHANGED =
   'That text changed before the edit arrived. Your version is kept here; press Escape again to drop it.';

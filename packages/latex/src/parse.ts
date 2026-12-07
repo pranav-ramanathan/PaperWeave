@@ -120,6 +120,15 @@ export const VERBATIM: ReadonlySet<string> = new Set([
   'Verbatim',
   'comment',
 ]);
+const SIZED_VERBATIM =
+  /\{\s*\\(?:tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)\s*\\begin\{([^{}]+)\}/y;
+
+/** An outer font-size group used to size a verbatim environment. */
+export function sizedVerbatimAt(src: string, at = 0) {
+  SIZED_VERBATIM.lastIndex = at;
+  const m = SIZED_VERBATIM.exec(src);
+  return m && VERBATIM.has(m[1]) ? { name: m[1], end: SIZED_VERBATIM.lastIndex } : null;
+}
 /** Environments whose body is ordinary prose: only their \begin and \end lines are raw. */
 export const DEFAULT_TRANSPARENT: ReadonlySet<string> = new Set([
   ...['abstract', 'quote', 'quotation', 'center', 'flushleft', 'flushright', 'appendices'],
@@ -1357,6 +1366,18 @@ function parseInto(
 
   const block = (i: number): Body => {
     const c = src[i];
+    if (c === '{') {
+      const wrapped = sizedVerbatimAt(src, i);
+      if (wrapped) {
+        const close = '\\end{' + wrapped.name + '}';
+        const end = find(close, wrapped.end);
+        if (end >= 0) {
+          let brace = end + close.length;
+          while (isW(src[brace])) brace++;
+          if (src[brace] === '}') return raw(i, brace + 1, wrapped.name);
+        }
+      }
+    }
     if (c === '%') {
       // Whole-line comments standing on their own are a block; inside a paragraph they are inline.
       let j = eol(i);

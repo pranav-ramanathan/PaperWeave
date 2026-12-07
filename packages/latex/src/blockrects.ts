@@ -30,7 +30,14 @@
 import { declaredTheorems } from './envs.ts';
 import { includes } from './graph.ts';
 import { blockHash } from './linemap.ts';
-import { type Block, DEFAULT_TRANSPARENT, parse, textblocks, THEOREM_LIKE } from './parse.ts';
+import {
+  type Block,
+  DEFAULT_TRANSPARENT,
+  parse,
+  sizedVerbatimAt,
+  textblocks,
+  THEOREM_LIKE,
+} from './parse.ts';
 import { printsFootnoteText } from './quiet.ts';
 import type { SyncBox, SyncTeX } from './synctex.ts';
 
@@ -211,7 +218,8 @@ function hardBlocks(sync: SyncTeX, texts: Record<string, string>): Hard[] {
         !DEFAULT_TRANSPARENT.has(label) &&
         text.endsWith(`\\end{${label}}`);
       const spanning = label === 'twocolumn' && /^\\twocolumn\s*\[/.test(text);
-      if (!env && !spanning && !PRINTS.has(label)) return;
+      const sized = text.startsWith('{') && sizedVerbatimAt(text)?.name === label;
+      if (!env && !spanning && !sized && !PRINTS.has(label)) return;
       // (A theorem of the paper's own, that the parser does not read through, is one such block.)
       add(b.start, b.start + text.length, label, text);
     });

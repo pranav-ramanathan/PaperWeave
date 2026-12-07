@@ -723,6 +723,22 @@ export function lineDecorations(
     );
   }
   lines.forEach((line, li) => {
+    const column = s.split ? s.column(li) : 0;
+    if (column > 0) {
+      // Inline decorations split around marks and atoms. Shift the line once at its start.
+      out.push(
+        Decoration.widget(
+          pos + line.from,
+          () => {
+            const offset = document.createElement('span');
+            offset.className = 'pg-column-offset';
+            offset.setAttribute('aria-hidden', 'true');
+            return offset;
+          },
+          { side: 1, key: 'column-offset', ignoreSelection: true },
+        ),
+      );
+    }
     if (li < lines.length - 1) {
       const jump = s.jumpBefore(li + 1);
       const soft = wraps(lines, li, s);
@@ -744,7 +760,7 @@ export function lineDecorations(
     if (to > line.from)
       out.push(
         Decoration.inline(pos + line.from, pos + to, {
-          class: s.split ? `pg-l c${s.column(li)}` : 'pg-l',
+          class: 'pg-l',
           'data-line': '',
           ...style,
         }),

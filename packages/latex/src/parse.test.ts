@@ -49,6 +49,17 @@ test('every fixture parses losslessly', () => {
   for (const text of Object.values(texts)) assertLossless(parse(text));
 });
 
+test('a size group around a verbatim listing leaves the following prose editable', () => {
+  const listing = '{\\footnotesize\n\\begin{verbatim}\nprint("{");\n\\end{verbatim}}';
+  const parsed = parse(listing + '\nThe next sentence is ordinary text.');
+  const content = parsed.blocks.map((b) => b.body).filter((body) => body.kind !== 'ws');
+  expect(content.map((body) => [body.kind, body.text])).toEqual([
+    ['raw', listing],
+    ['para', 'The next sentence is ordinary text.'],
+  ]);
+  assertLossless(parsed);
+});
+
 test('keeps a multiline two-column title together and leaves the body editable', () => {
   const title = String.raw`\twocolumn[
   \icmltitle{A title with ] in it}
