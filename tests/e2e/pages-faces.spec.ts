@@ -521,47 +521,45 @@ test('a \\textsc macro is drawn in the PDF\u2019s small capitals: each letter as
           ),
         ),
       );
+      // At 1000 px a canvas gives the face's own advances: at the page's size a browser may round
+      // each to whole pixels (hinting: CI's does, 82 px for TeX's 83.07).
+      const big = (cs: CSSStyleDeclaration) =>
+        `${cs.fontStyle} ${cs.fontWeight} 1000px ${cs.fontFamily}`;
       return all.map((e, i) => {
         const size = parseFloat(getComputedStyle(e).fontSize);
         const letters = e.querySelector<HTMLElement>('.pw-c-fit') ?? (e as HTMLElement);
         const advances: [string, number][] = [];
         for (const n of letters.childNodes) {
           const cs = getComputedStyle(n instanceof HTMLElement ? n : letters);
-          ctx.font = font(cs);
+          ctx.font = big(cs);
           // A canvas has no `font-synthesis`: where the page makes no small capitals, none here.
           ctx.fontVariantCaps = (
             cs.fontSynthesisSmallCaps === 'none' ? 'normal' : cs.fontVariantCaps
           ) as CanvasFontVariantCaps;
+          const scale = parseFloat(cs.fontSize) / size / 1000;
           for (const c of n.textContent ?? '') {
             const drawn = cs.textTransform === 'uppercase' ? c.toUpperCase() : c;
-            advances.push([c, ctx.measureText(drawn).width / size]);
+            advances.push([c, ctx.measureText(drawn).width * scale]);
           }
         }
-        // And the whole, as the page lays it out (to 1/64 px) and as the canvas sets it, with its
-        // kerns: the canvas measures what the page draws.
+        // And the whole, with its kerns: as the page lays it out (to 1/64 px), as the face sets it,
+        // and as the canvas sets it at the page's size (what the page measures, and fits).
         const ls = getComputedStyle(letters);
-        ctx.font = font(ls);
+        const text = letters.textContent ?? '';
         ctx.fontVariantCaps = 'normal';
+        ctx.font = big(ls);
+        const exact = (ctx.measureText(text).width * parseFloat(ls.fontSize)) / 1000;
+        ctx.font = font(ls);
         return {
           i,
-          loaded: document.fonts.check(font(ls)),
           text: e.textContent,
-          family: getComputedStyle(letters).fontFamily,
+          family: ls.fontFamily,
+          classes: `${(e as HTMLElement).className} > ${letters.className}`,
           advances,
           squeezed: letters.style.transform,
-          // What it is drawn with: its classes, each part's font, and the served faces' state.
-          classes: `${(e as HTMLElement).className} > ${letters.className}`,
-          parts: [...letters.childNodes].map((n) =>
-            font(getComputedStyle(n instanceof HTMLElement ? n : letters)),
-          ),
-          faces: [...document.fonts]
-            .filter((f) => f.family.includes('Caps'))
-            .map((f) => `${f.family} ${f.weight} ${f.style} ${f.status}`),
           laid: letters.getBoundingClientRect().width,
-          set: ctx.measureText(letters.textContent ?? '').width,
-          // The same word in the served roman, as a canvas measures it (whole pixels: hinted).
-          roman:
-            ((ctx.font = `${ls.fontSize} "PW Latin Modern"`), ctx.measureText('CellFormer').width),
+          exact,
+          set: ctx.measureText(text).width,
         };
       });
     });
@@ -569,18 +567,21 @@ test('a \\textsc macro is drawn in the PDF\u2019s small capitals: each letter as
   // The paper is 11 pt: CELLFORMER is set at 10.95 pt (10 pt in the abstract): the larger is taken.
   const PT = 10.95;
   for (const a of atoms) {
+    const said = JSON.stringify({ ...a, advances: 0 });
     expect(a.text).toBe('CellFormer');
+    expect(a.family).toMatch(/^"PW Latin Modern Caps"/);
     const off = a.advances
       .map(([c, em]) => ({ c, pt: Number(((em - CMCSC10[c]!) * PT).toFixed(4)) }))
       .filter((x) => Math.abs(x.pt) >= 0.01);
-    // Soft: every atom is reported, not only the first.
-    expect
-      .soft(off, `letters not as wide as TeX set them: ${JSON.stringify({ ...a, advances: 0 })}`)
-      .toEqual([]);
-    // Its letters are not squeezed or stretched to the PDF's width: they are that wide.
-    expect(a.squeezed).toBe('');
-    expect(a.family).toMatch(/^"PW Latin Modern Caps"/);
-    expect(Math.abs(a.laid - a.set), JSON.stringify(a)).toBeLessThanOrEqual(1 / 64);
+    expect(off, `letters not as wide as TeX set them: ${said}`).toEqual([]);
+    // Its box is the PDF's width, and that is the face's own width of it (0.01 pt a letter).
+    expect(Math.abs(a.laid - a.exact), said).toBeLessThanOrEqual((a.text!.length * 0.01 * 4) / 3);
+    // Its letters are fitted to the box by no more than the browser's rounding of them: none where
+    // it draws the face's advances, the whole pixels' shortfall where it rounds (at most half a
+    // pixel a letter).
+    const scale = a.squeezed ? Number(/^scaleX\(([\d.]+)\)$/.exec(a.squeezed)?.[1]) : 1;
+    expect(Math.abs(a.set - a.exact), said).toBeLessThanOrEqual(a.text!.length / 2);
+    expect(Math.abs(scale - a.laid / a.set), said).toBeLessThanOrEqual(0.001);
   }
 });
 
