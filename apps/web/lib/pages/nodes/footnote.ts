@@ -1,2 +1,196 @@
-// Stub: P27 fills this in (footnotes).
-export type FootnotePiece = { readonly kind: 'footnote' };
+// Pages: a footnote's note, typed in where its mark is (P27; DESIGN 2.3, "Footnotes").
+//
+// The parser reads the words of a footnote that is running text as pieces of its own (its `note`),
+// so they are edited as the paragraph's words are: each key is a splice of the note's bytes, and
+// nothing else (`Bridge.note`, `noteFilter`). The mark stays one atom of its paragraph, drawn as
+// before (footmark.ts): deleting it deletes the whole `\footnote{…}`, said and one undo (erase.ts).
+//
+// Where the note is drawn, until the paginator puts notes at the foot of the page (P15c): Enter on
+// the selected mark, or a double click on it, opens its note in a box under the mark's line, as wide
+// as the column, in the footnote's smaller type. The box is an editor of its own (the bridge's
+// schema, one paragraph): the page's lines are not moved by it (the mark is as wide as before),
+// and the build's text at the foot of the page is left as the PDF has it until the next build.
+// A footnote whose note is not running text (a list in it, a display) opens into its LaTeX, as
+// every footnote did (command.ts).
+//
+// Leaving, as from any open construct (DESIGN 3.1): Escape, Enter, Tab or an arrow past either end
+// puts the caret beside the mark; a click elsewhere leaves it where it was clicked. Nothing waits
+// for the leaving: every key was written when it was typed. Undo is the person's one history.
+import type { Bridge } from '@paperweave/bridge';
+import { diff } from '@paperweave/bridge';
+import { baseKeymap } from '@tiptap/pm/commands';
+import { keymap } from '@tiptap/pm/keymap';
+import { EditorState, TextSelection, type Transaction } from '@tiptap/pm/state';
+import { ReplaceStep } from '@tiptap/pm/transform';
+import { EditorView } from '@tiptap/pm/view';
+import { VISUAL_SHORTCUTS } from '../../visual';
+import { requestCompile } from '../../workspace-bus';
+import { erasePlugin, namedBySource } from '../erase';
+import type { MiniExit } from '../mini-editor';
+
+/** The class of an open note's box. */
+export const NOTE_CLASS = 'pw-fn-note';
+
+export const NOTE_CSS = `
+.pw-c.pw-fn-open{position:relative}
+.${NOTE_CLASS}{position:absolute;top:calc(100% + .2em);z-index:6;box-sizing:border-box;width:var(--pw-fn-room,320px);padding:3px 6px;background:#fff;border-radius:2px;box-shadow:0 0 0 1.5px #2f6fd0,0 2px 6px rgb(0 0 0 / 18%);white-space:normal;word-spacing:normal!important;letter-spacing:normal;text-indent:0;text-align:left;color:#111;font:400 calc(var(--pg-size) * .8)/1.25 var(--pages-font-body,var(--pw-font-serif)),serif}
+.${NOTE_CLASS} .pw-fn-text{outline:none;white-space:pre-wrap;min-height:1.25em}
+.${NOTE_CLASS} .pw-fn-text p{margin:0;padding:0;text-indent:0;white-space:pre-wrap}
+.${NOTE_CLASS} .pw-fn-text .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.9em;color:#14325c}
+`;
+
+export type NoteOptions = {
+  bridge: Bridge;
+  /** The page's editor, and where the mark is in it now. */
+  view: EditorView;
+  getPos: () => number | undefined;
+  /** What the mark shows ("1"), for the box's name. */
+  mark: string;
+  editable(): boolean;
+  say?(message: string): void;
+  /** The person's one undo history. */
+  undo?: { undo(): void; redo(): void };
+  /** The person left the note. */
+  onExit(how: MiniExit): void;
+};
+
+export type NoteBox = {
+  dom: HTMLElement;
+  focus(at: 'start' | 'end'): void;
+  /** Draw the note as the text has it now (a co-author's change, an undo); false: it is no note now. */
+  sync(): boolean;
+  /** Put the box under the mark, as wide as the column. */
+  place(): void;
+  destroy(): void;
+};
+
+/**
+ * Open the note of the footnote whose mark is at `getPos()`, or null where it has none (its words
+ * are not running text). The box is the caller's to put in the page, under the mark.
+ */
+export function openNote(o: NoteOptions): NoteBox | null {
+  const noteNow = () => {
+    const pos = o.getPos();
+    return pos === undefined || o.view.isDestroyed ? null : o.bridge.note(o.view.state, pos);
+  };
+  const first = noteNow();
+  if (!first) return null;
+
+  const dom = document.createElement('div');
+  dom.className = NOTE_CLASS;
+  // A press in the box is the box's: not a press beside the text (view.ts), which would move the
+  // page's caret and take the keyboard back.
+  dom.addEventListener('mousedown', (e) => e.stopPropagation());
+  let done = false;
+  /** Leave the note. After the key that leaves is the editor's no more: its view goes then. */
+  const exit = (how: MiniExit) => {
+    if (done) return true;
+    done = true;
+    queueMicrotask(() => o.onExit(how));
+    return true;
+  };
+  const atStart = (state: EditorState) => state.selection.empty && state.selection.from <= 1;
+  const atEnd = (state: EditorState) =>
+    state.selection.empty && state.selection.to >= state.doc.content.size - 1;
+  const undo = () => (o.undo?.undo(), true);
+  const redo = () => (o.undo?.redo(), true);
+  const compile = () => (requestCompile(), true);
+
+  const view: EditorView = new EditorView(
+    { mount: document.createElement('div') },
+    {
+      state: EditorState.create({
+        doc: first.doc,
+        plugins: [
+          keymap({
+            Escape: () => exit('escape'),
+            Enter: () => exit('after'),
+            'Shift-Enter': () => exit('after'),
+            Tab: () => exit('after'),
+            'Shift-Tab': () => exit('before'),
+            ArrowLeft: (state) => atStart(state) && exit('before'),
+            ArrowRight: (state) => atEnd(state) && exit('after'),
+            ArrowUp: (state, _d, v) => !!v?.endOfTextblock('up') && exit('before'),
+            ArrowDown: (state, _d, v) => !!v?.endOfTextblock('down') && exit('after'),
+            [VISUAL_SHORTCUTS.undo]: undo,
+            'Mod-y': redo,
+            [VISUAL_SHORTCUTS.redo]: redo,
+            [VISUAL_SHORTCUTS.compile]: compile,
+            [VISUAL_SHORTCUTS.compileAlso]: compile,
+            // Styles are not set from the keyboard in a note (yet): the browser's own would put
+            // markup in the box that is not in the text.
+            [VISUAL_SHORTCUTS.bold]: () => true,
+            [VISUAL_SHORTCUTS.italic]: () => true,
+            'Mod-u': () => true,
+          }),
+          // A formula or a citation in the note is one thing, deleted as in the text (erase.ts).
+          erasePlugin({
+            editable: () => o.editable(),
+            say: o.say,
+            atom: (node) => ({ name: namedBySource(node) }),
+          }),
+          keymap(baseKeymap),
+        ],
+      }),
+      editable: () => o.editable(),
+      attributes: {
+        class: 'pw-fn-text',
+        role: 'textbox',
+        'aria-label': `Footnote ${o.mark}`,
+        'aria-multiline': 'false',
+        spellcheck: 'true',
+      },
+      dispatchTransaction(tr: Transaction) {
+        if (done) return;
+        if (!tr.docChanged) {
+          view.updateState(view.state.apply(tr));
+          return;
+        }
+        const note = noteNow();
+        if (!note || !o.editable()) return;
+        if (!o.bridge.noteFilter(note, tr, view.state)) return;
+        view.updateState(view.state.apply(tr));
+        o.bridge.noteApplied(tr);
+      },
+    },
+  );
+  dom.append(view.dom);
+  view.dom.addEventListener('focusout', (e) => {
+    const next = e.relatedTarget as Node | null;
+    // The keyboard went elsewhere (a click on the page, another field): the note is left there.
+    if (!next || !dom.contains(next))
+      queueMicrotask(() => void (!dom.contains(document.activeElement) && exit('blur')));
+  });
+
+  return {
+    dom,
+    focus(at) {
+      view.focus();
+      const { doc } = view.state;
+      const pos = at === 'start' ? 1 : doc.content.size - 1;
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, pos)));
+    },
+    sync() {
+      const note = noteNow();
+      if (!note) return false;
+      const d = diff(view.state.doc, note.doc);
+      if (d) {
+        const tr = view.state.tr.step(new ReplaceStep(d.a, d.endA, note.doc.slice(d.a, d.endB)));
+        view.updateState(view.state.apply(tr));
+      }
+      return true;
+    },
+    place() {
+      const mark = dom.parentElement;
+      if (!mark || !mark.isConnected) return;
+      const col = (mark.closest('.pg-b') ?? o.view.dom).getBoundingClientRect();
+      dom.style.setProperty('--pw-fn-room', `${Math.floor(col.width)}px`);
+      dom.style.left = `${col.left - mark.getBoundingClientRect().left}px`;
+    },
+    destroy() {
+      done = true;
+      view.destroy();
+      dom.remove();
+    },
+  };
+}
