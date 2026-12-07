@@ -265,8 +265,9 @@ test.describe('the Pages view', () => {
     const passes = [];
     for (let i = 0; i < PASSES; i++) {
       const para = page.locator('[data-testid="pages-view"] p').nth(300 + 10 * i);
-      await para.scrollIntoViewIfNeeded();
-      await para.click();
+      // The box of a split paragraph can span both columns. Click its text, even when the
+      // middle of the box is blank paper.
+      await para.locator('[data-line]').first().click();
       await expect(view).toHaveAttribute('data-pending', 'false', { timeout: 30_000 });
       await quiet(page);
       passes.push(await typeKeys(page, 200));
