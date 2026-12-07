@@ -123,6 +123,7 @@ test('edit a full-width title and both columns, then export the exact source', a
     '',
     '\\vskip 12pt',
     ']',
+    '\\footnotetext{A generated notice at the foot of the first page.}',
     ...body.flatMap((p) => ['', p]),
     '\\end{document}',
     '',
@@ -143,6 +144,9 @@ test('edit a full-width title and both columns, then export the exact source', a
       }),
     )
     .toBe(true);
+  const notice = page.locator(`${VIEW} .pg-feet [data-crop="footnotetext"]`);
+  await expect(notice.getByRole('img', { name: /A generated notice/ })).toBeAttached();
+  await expect(page.locator(GALLEY)).not.toContainText('footnotetext');
 
   // The new text must land on each side of the same sheet, below the title.
   const left = 'Marker10';

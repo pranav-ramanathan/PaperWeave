@@ -21,6 +21,10 @@ export const QUIET_BARE: ReadonlySet<string> = new Set([
   'newline',
 ]);
 
+/** Commands that print footnote text without printing a mark at the source position. */
+export const printsFootnoteText = (src: string) =>
+  /^\\(?:footnotetext|printAffiliationsAndNotice)(?![a-zA-Z])/.test(src);
+
 const BREAK =
   /^(?:\\\\\*?(?:\[[^\]\n]*\])?|\\newline(?:\{\})?|\\linebreak(?:\[[0-4]\])?(?:\{\})?)$/;
 const NAMED: Record<string, Quiet> = {

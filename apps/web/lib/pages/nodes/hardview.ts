@@ -77,7 +77,7 @@ import type { HeldEdits } from '../held';
 import { OVERLAP_SHARE } from '../honest';
 import type { Row } from '../keys';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
-import { unprintedOf } from '../pageone';
+import { isFootnoteText, unprintedOf } from '../pageone';
 import { PdfDocs } from '../pdfdoc';
 import { percentWords, strayPercent } from '../percent';
 import { footMark, isFootnote, regionsOf, withoutTrailingComments } from '../regions';
@@ -296,8 +296,9 @@ export function createHard(env: HardEnv): Hards {
       if (!mine) {
         mine = [];
         const list = mine;
+        if (isFootnoteText(block)) list.push({ node: block, pos: 0 });
         block.descendants((node, pos) => {
-          if (isFootnote(node)) list.push({ node, pos: pos + 1 });
+          if (isFootnote(node) || isFootnoteText(node)) list.push({ node, pos: pos + 1 });
         });
         footOf.set(block, mine);
       }
@@ -348,7 +349,7 @@ export function createHard(env: HardEnv): Hards {
     const blocks: HardBlock[] = nodes.map((node, i) => ({
       file: env.path,
       from: at[i]!,
-      env: isFootnote(node) ? 'footnote' : envOfNode(node),
+      env: isFootnoteText(node) ? 'footnotetext' : isFootnote(node) ? 'footnote' : envOfNode(node),
       hash: hashOf(node),
     }));
     const pieces = rects ? matchRects(blocks, rects) : nodes.map(() => null);
@@ -477,6 +478,7 @@ export function createHard(env: HardEnv): Hards {
       });
       if (!pieces || state === 'source' || !b) continue;
       keep.add(node);
+      const marked = isFootnote(node);
       const r = pieces[0]!;
       const doc = (docs.open(b.build, b.pdf), docs.doc(b.build) ?? null);
       doc?.catch(() => {});
@@ -490,17 +492,19 @@ export function createHard(env: HardEnv): Hards {
         logUrl: b.log ?? null,
         pxPerPt: PX,
         near: true,
-        env: 'footnote',
-        name: `Footnote: ${String(node.attrs.src).replace(/^\\footnote(?:\[[^\]]*\])?\{|\}$/g, '')}`,
+        env: r.env,
+        name: marked
+          ? `Footnote: ${String(node.attrs.src).replace(/^\\footnote(?:\[[^\]]*\])?\{|\}$/g, '')}`
+          : 'Printed notice',
         text: (piece: Rect) => (doc ? crops.text(b.build, doc, piece) : Promise.resolve('')),
-        how: 'Select its mark in the text, then Enter to edit the LaTeX.',
+        how: marked ? 'Select its mark in the text, then Enter to edit the LaTeX.' : '',
       };
       let v = footViews.get(node);
       if (v) v.update(props);
       else {
         v = drawHard(crops, props);
         v.el.classList.add('pg-foot');
-        v.el.dataset.crop = 'footnote';
+        v.el.dataset.crop = r.env;
         footViews.set(node, v);
         feetLayer.append(v.el);
       }
@@ -513,7 +517,7 @@ export function createHard(env: HardEnv): Hards {
       const take = q(f.y + f.colH - r.y * PX + env.lineH / 2);
       if (take > 0) next.set(slice, Math.max(next.get(slice) ?? 0, take));
       // What its mark is, as the PDF prints it, for the mark in the text.
-      if (doc)
+      if (doc && marked)
         void crops.text(b.build, doc, r).then(
           (text) => {
             marks.set(node.attrs.src, { mark: footMark(text), text });
@@ -529,7 +533,7 @@ export function createHard(env: HardEnv): Hards {
       }
     const same = next.size === room.size && [...next].every(([k, v]) => room.get(k) === v);
     room = next;
-    if (!keep.size) setFootnotes(env.bridge, new Map());
+    if (![...keep].some(isFootnote)) setFootnotes(env.bridge, new Map());
     if (!same) queueMicrotask(() => env.resize());
   }
 

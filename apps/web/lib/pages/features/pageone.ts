@@ -7,7 +7,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { BlockRole, PagesFeature } from '../feature';
 import { createUnprinted } from '../nodes/unprinted';
-import { isInlineComment, rolesOf } from '../pageone';
+import { hiddenInline, rolesOf } from '../pageone';
 import { q } from '../sheets';
 import { applyAbstract } from '../styles';
 
@@ -62,8 +62,7 @@ export const pageOne: PagesFeature = {
         begin: (doc) => void (current = rolesFor(doc)),
         role: (node) => current.get(node),
         inlineWidth: {
-          // A comment has no width; any other raw atom is its LaTeX, as the page draws it.
-          raw_inline: (node) => (isInlineComment(node) ? 0 : env.sourceWidth(node.attrs.src ?? '')),
+          raw_inline: (node) => (hiddenInline(node) ? 0 : env.sourceWidth(node.attrs.src ?? '')),
         },
       },
       start(view) {
