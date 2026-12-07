@@ -113,8 +113,10 @@ export function watchFar(opts: {
    * order, for `budget` milliseconds more (0: none but those before `upTo`).
    */
   flush(upTo: number, budget: number): void;
-  /** Not now: an input method is composing. */
+  /** Not now: an input method is composing, or a press on the pages is under way. */
   busy(): boolean;
+  /** A layout asked for is waiting (for a press to be over): the view is behind until it is made. */
+  held?(): boolean;
   /** When a key was last pressed in the text. */
   lastKey(): number;
 }): Far {
@@ -138,7 +140,7 @@ export function watchFar(opts: {
     near = nearOf(opts.root, opts.frame());
   };
   const mark = () => {
-    const pending = opts.behind() !== null;
+    const pending = opts.behind() !== null || opts.held?.() === true;
     if (opts.marked.dataset.pending !== String(pending))
       opts.marked.dataset.pending = String(pending);
   };
