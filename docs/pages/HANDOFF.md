@@ -101,11 +101,11 @@ built end to end, with the gates (G1 run 4, G2, G3, G4) run at the end, once eve
 All G1 fix PRs are merged (#480, #484, #486–#488, #494–#497), and so are the owner's ICML two-column
 drafts (#498–#501) and #502.
 
-| Item                                 | What                                                                                     | State                                       |
-| ------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------- |
-| G1-INV-RECHECK (`pages/inv-recheck`) | Seed 10's `fixme` lifted (INV-10 fixed by #496, picture arrows by #495); `INVARIANTS=30` | This PR                                     |
-| CHARTS (`pages/charts`)              | `charts.sandbox`/`submit.sandbox` time out at 61 s ("reading 'getTime'")                 | Agent root-causing                          |
-| P28 (`pages/p28-lists`)              | Nested lists and `\item[label]` as pieces; Tab and Shift+Tab nest                        | Agent building; first of the parse.ts chain |
+| Item                                 | What                                                                                                                                                          | State                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| G1-INV-RECHECK (`pages/inv-recheck`) | Seed 10's `fixme` lifted (INV-10 fixed by #496, picture arrows by #495). `INVARIANTS=30`: **30 of 30 passed** (seeds 1–30, both papers, 41.8 min, 7 December) | This PR                                     |
+| CHARTS (`pages/charts`)              | `charts.sandbox`/`submit.sandbox` time out at 61 s ("reading 'getTime'")                                                                                      | Agent root-causing                          |
+| P28 (`pages/p28-lists`)              | Nested lists and `\item[label]` as pieces; Tab and Shift+Tab nest                                                                                             | Agent building; first of the parse.ts chain |
 
 **Known on `main`:**
 
@@ -113,7 +113,10 @@ drafts (#498–#501) and #502.
   (`covered.ts`, `elementsFromPoint`) re-running after transactions on far pages, plus a settle
   landing in the timed window. It was fixed in #502; `pages-perf` is green on 929830c.
 - **A random failure:** the Page Down test in `tests/e2e/pages-onscreen.spec.ts` (about line 704)
-  sometimes fails. No cause yet; it is a candidate for a root-cause fix when it next appears.
+  fails about 1 run in 15–20. Its cause is not the keys: the settled page break of its paper
+  differs from run to run with the same build (page 1 ends at "lung tumours, where" in 15 of 20
+  runs, at "for 40 epochs." in 5). The suspect is the table's height kept from an earlier drawing
+  (`shownHeights` in `nodes/hardview.ts`, from #495). Root-cause fix next.
 - **The `repeat` job proposal** (making it required) waits for the owner. CI settings are not
   changed without the owner's yes.
 
