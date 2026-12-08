@@ -46,13 +46,6 @@ const HERE = import.meta.dirname;
 const CORPUS = join(HERE, '..', '..', 'research', 'pdf-edit', 'corpus2');
 const RESULTS = join(HERE, '..', '..', 'test-results');
 
-/**
- * Since #543 and #550 it opens in Pages, builds, and exports exactly, but no section's prose is
- * shown once on the page to type in, with or without P15b's columns (#554): the cause is open.
- */
-const COPIED_PERTURBED =
-  'none of the 16 sections is shown on the page to type in (acmart, two columns, \\input files); it opens in Pages, builds, and exports exactly';
-
 type Paper = {
   name: string;
   dir: string;
@@ -74,7 +67,6 @@ const PAPERS: Paper[] = [
     dir: join(CORPUS, 'copied-perturbed'),
     root: 'main.tex',
     kind: 'acmart sigconf, two columns, sections in \\input files',
-    missing: COPIED_PERTURBED,
   },
   {
     name: 'iclr-main',

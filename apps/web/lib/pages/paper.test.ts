@@ -1,4 +1,6 @@
 import { type Edit, paperOf, route } from '@paperweave/bridge';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { expect, test } from 'vitest';
 import * as Y from 'yjs';
 import { rng } from '../../../../packages/latex/src/testutil.ts';
@@ -9,6 +11,7 @@ import type { PagesHandle } from './PagesView';
 import {
   difference,
   editsOf,
+  MAX_FILES,
   paperFeed,
   paperText,
   placesOf,
@@ -380,4 +383,24 @@ test('the pictures of the build are matched to the blocks of every file of the p
   expect(seen.current()).toBe(seen.current());
   // A page that is one file keeps its feed as it is.
   expect(paperFeed(feed, new Y.Doc().getText('source'), 'main.tex')).toBe(feed);
+});
+
+test('a real paper with each section and each table in a file of its own is opened whole', () => {
+  // corpus2's copied-perturbed: the root reads 18 section files, and those read 15 table files.
+  // Over MAX_FILES, Pages showed the root alone, every section a bare `\input` command.
+  const dir = join(import.meta.dirname, '../../../../research/pdf-edit/corpus2/copied-perturbed');
+  const files: Record<string, string> = {};
+  const walk = (d: string) => {
+    for (const name of readdirSync(d)) {
+      const p = join(d, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (name.endsWith('.tex')) files[relative(dir, p)] = readFileSync(p, 'utf8');
+    }
+  };
+  walk(dir);
+  const named = new Set(paperOf(files, 'main.tex').runs.map((r) => r.file));
+  expect(named.size).toBe(34);
+  expect(named.size).toBeLessThanOrEqual(MAX_FILES);
+  // Room under the sync server's 64 connections a person (apps/sync/src/server.ts) for other tabs.
+  expect(64 - MAX_FILES).toBeGreaterThanOrEqual(16);
 });

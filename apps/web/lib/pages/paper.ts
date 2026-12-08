@@ -11,8 +11,11 @@
 //   in full), it is made so.
 // - **One connection a file.** Each file of the paper is opened as the editor opens a file, on a
 //   connection of its own. The sync server lets a person hold 64 connections and 8 to one file
-//   (apps/sync/src/server.ts, `connectionCap`): a paper of up to `MAX_FILES` files fits, with room
-//   left for their other tabs. A paper of more files is shown one file at a time, as before.
+//   (apps/sync/src/server.ts, `connectionCap`): a paper of up to `MAX_FILES` files fits, with 16
+//   left for their other tabs. A paper of more files is shown one file at a time, as before. Real
+//   papers often put each table in a file of its own as well as each section (corpus2's
+//   copied-perturbed reads 34), so `MAX_FILES` is not half the cap: a second tab of such a paper
+//   finds the person's connections used and shows its open file alone once `WAIT_MS` is over.
 // - **The editor's places.** The editor around the page (FileEditor) knows places in the open
 //   file's text: where the caret goes after Source, what a comment is about, where a tool inserts.
 //   `relay` turns them into places of the paper and back. A place in another file is none to the
@@ -58,7 +61,7 @@ const UNDOABLE = { name: 'paper: to the files, undoably' };
 const ASKED = { name: 'paper: asked for by the page' };
 
 /** The most files a paper is opened with: each is a connection (see the top of this file). */
-export const MAX_FILES = 30;
+export const MAX_FILES = 48;
 /** How long the files of the paper have to arrive before the page shows the open file alone. */
 const WAIT_MS = 30_000;
 
