@@ -5,7 +5,7 @@ import { sourceFirst } from './opens';
 
 const REPO = join(import.meta.dirname, '..', '..', '..', '..');
 const main = (fixture: string) => readFileSync(join(REPO, 'fixtures', fixture, 'main.tex'), 'utf8');
-const FILES = 'this paper is split across several files, which Pages doesn’t handle yet';
+const SUBFILES = 'this paper is made of subfiles, which Pages doesn’t handle yet';
 const paper = (head: string, body = 'Text.') =>
   `${head}\n\\begin{document}\n${body}\n\\end{document}\n`;
 
@@ -31,15 +31,22 @@ describe('sourceFirst: which papers open in Source, and why', () => {
     expect(sourceFirst(main('real-acm'))).toBeNull();
   });
 
-  it('opens papers whose text is in several files in Source', () => {
-    expect(sourceFirst(main('ams-multifile'))).toBe(FILES);
-    // Two columns and several files: several files is said.
-    expect(sourceFirst(main('ieee-multifile'))).toBe(FILES);
-    expect(sourceFirst(main('real-biblatex-subfiles'))).toBe(FILES);
-    expect(sourceFirst(paper('\\documentclass{article}', '\\include{intro}'))).toBe(FILES);
-    expect(sourceFirst(paper('\\documentclass{article}', '\\input{intro}'))).toBe(FILES);
-    // No \begin{document}: the whole root is read.
-    expect(sourceFirst('\\documentclass{article}\n\\input{body}\n')).toBe(FILES);
+  it('opens papers whose text is in several files in Pages, which shows them as one document', () => {
+    expect(sourceFirst(main('ams-multifile'))).toBeNull();
+    // Two columns and several files.
+    expect(sourceFirst(main('ieee-multifile'))).toBeNull();
+    expect(sourceFirst(paper('\\documentclass{article}', '\\include{intro}'))).toBeNull();
+    expect(sourceFirst(paper('\\documentclass{article}', '\\input{intro}'))).toBeNull();
+    expect(sourceFirst('\\documentclass{article}\n\\input{body}\n')).toBeNull();
+  });
+
+  it('opens papers made of subfiles in Source: each subfile is a document of its own', () => {
+    expect(sourceFirst(main('real-biblatex-subfiles'))).toBe(SUBFILES);
+    expect(sourceFirst(paper('\\documentclass{article}', '\\subfile{intro}'))).toBe(SUBFILES);
+    expect(sourceFirst(paper('\\documentclass{article}', '\\input{a}\n\\subfile{b}'))).toBe(
+      SUBFILES,
+    );
+    expect(sourceFirst(paper('\\documentclass{article}', '% \\subfile{old}'))).toBeNull();
   });
 
   it('opens a one-file paper that inputs its macros in the preamble in Pages', () => {

@@ -111,3 +111,59 @@ export const restoreHistory = (projectId: string, r: RestoreNote) =>
   r.kept
     ? `/projects/${projectId}/history?from=${r.kept.id}&to=${r.id}`
     : `/projects/${projectId}/history`;
+
+/**
+ * What one connection to a file knows of the paper's restores, to hold its unsent edits after a
+ * restore made while it was away (FileEditor's own connection, and each other file's of a paper
+ * shown whole in Pages: lib/pages/paper.ts).
+ */
+export class RestoreWatch {
+  /** The paper's newest restore when this connection last synced (null: not yet synced). */
+  seen: number | null = null;
+  /** The newest restore the last ticket named: seen only once the connection has synced. */
+  private offered: number | null = null;
+  private offeredNote: RestoreNote | null = null;
+  /** The restore this connection's unsent edits are held back from, if they are. */
+  held: number | null = null;
+
+  /**
+   * A ticket has come, naming the paper's newest restore (`null`: none, or the file is gone).
+   * True when this connection's unsent edits were made to text a restore has since replaced:
+   * they are held, and the connection must not be made until the person decides (`keep`).
+   */
+  ticket(restored: number | null | undefined, note: RestoreNote | null, unsaved: boolean) {
+    if (restored != null && this.seen !== null && restored !== this.seen && unsaved) {
+      this.held = restored;
+      return true;
+    }
+    // Only offered: it counts as seen once this connection has synced. If the attempt dies
+    // first, edits typed meanwhile are still held back from the restored text.
+    if (restored != null) {
+      this.offered = restored;
+      this.offeredNote = note;
+    }
+    return false;
+  }
+
+  /** Synced: the restore the ticket offered is seen. Its note, if it is news to the person. */
+  synced(): RestoreNote | null {
+    const news =
+      this.offeredNote && isNews(this.offeredNote.number, this.seen) ? this.offeredNote : null;
+    this.seen = Math.max(this.seen ?? 0, this.offered ?? 0);
+    return news;
+  }
+
+  /** A restore made while connected (it arrives as ordinary edits). Whether it is news. */
+  heard(restored: number): boolean {
+    const news = isNews(restored, this.seen);
+    this.seen = Math.max(this.seen ?? 0, restored);
+    return news;
+  }
+
+  /** The person chose to apply the held edits to the restored text. */
+  keep() {
+    if (this.held === null) return;
+    this.seen = this.held;
+    this.held = null;
+  }
+}

@@ -19,11 +19,13 @@ import { reading } from './features/reading';
 import { settle } from './features/settle';
 import { styles } from './features/styles';
 import { theorems } from './features/theorems';
+import { filemarks } from './nodes/filemark';
 
 export const FEATURES: readonly PagesFeature[] = [
   // -- The look: before anything is measured. New ones at the end of this group.
   styles,
   reading,
+  filemarks,
   // -- Places from the layout: keys that move the caret. New ones at the end of this group.
   habits,
   keys,
