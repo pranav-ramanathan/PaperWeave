@@ -185,6 +185,24 @@ const CSS = `
 .pw-c-probe strong{font-weight:700}
 .pw-c-probe code{font-family:var(--pw-font-mono),monospace}
 .pw-c{position:relative;white-space:nowrap;word-spacing:0!important;letter-spacing:0;text-indent:0}
+/* What the build printed, in every face, unhinted (BOX-FIT): its advances are the face's own at
+   every size. An atom is measured once, in the probe at the body's size: a box's fit is that
+   width over the box's, and an atom in a block of another size is given that width times the
+   sizes' ratio. A browser that hints a face (CI's headless shell hints fully) sets it at a whole
+   pixel size and rounds each advance to a whole pixel, by a share that is not the same at every
+   size, and neither holds: \\emph{stemness} was 57 px for its box's 56.13 at the body's 14.55 px,
+   fitted by scaleX(0.9846), and in the abstract, at 13.33 px, 49 px, drawn 48.25 in a box of
+   51.44; \\cite's [1] was 15 px at both sizes, and given 13.75 there. KaTeX's sans was 34 px for
+   its 33.2 (G1-F27), CELLFORMER's small capitals 89 px for 90.16 (F27-SMALLCAPS). Unhinted, the
+   same as the formulas (math.ts). Not LaTeX drawn in its stead, nor the field a command is
+   typed in: they are measured as the text around them is, hinted where it is (view.ts).
+   Unhinted, a face's ascent and descent are not whole pixels either, and an inline box of the
+   line's height set by them sits up to a pixel off the line's own: each line with a \\ref or a
+   footnote's mark was 1 px (0.74 pt) taller than TeX's (phd-student, pages-fidelity). So the
+   characters take no height in the line (line-height 0, as a footnote's mark already has; their
+   box and what is painted on it are the face's, not the line's), and a box keeps the line's
+   height, hinted as the text is, around its letters (pw-c-fit). */
+.pw-c:not(.pw-c-source,.pw-open,.pw-c-box),.pw-c-fit{text-rendering:geometricPrecision;line-height:0}
 .pw-c-key,.pw-c-unknown{color:${MUTED}}
 .pg-galley .pw-c.pw-c-mono{font-family:var(--pw-font-mono),monospace;font-style:normal}
 /* A footnote's mark, raised. No height of its own in the line (LINEMAP-FOOTNOTE): at the line's
@@ -194,10 +212,7 @@ const CSS = `
 .pw-c-fit{display:inline-block;transform-origin:0 50%}
 /* The face the build set a command in (G1-F27): TeX's sans is Computer Modern's (KaTeX's copy of
    it), or the look's (--pg-sans: Helvetica beside Times). */
-/* Unhinted, at the size asked: KaTeX's faces are hinted, and where the browser hints glyphs (as
-   CI's does) a hinted face is set at a whole pixel size with each advance rounded: Ward was 34 px
-   for its 33.2 and squeezed to scaleX(0.952). */
-.pw-c.pw-c-sf{font-family:var(--pg-sans,"KaTeX_SansSerif"),sans-serif;text-rendering:geometricPrecision}
+.pw-c.pw-c-sf{font-family:var(--pg-sans,"KaTeX_SansSerif"),sans-serif}
 .pw-c.pw-c-tt{font-family:var(--pw-font-mono),monospace}
 .pw-c.pw-c-sc{font-variant-caps:small-caps}
 /* TeX's small capitals (cmcsc) are capitals cut for a smaller size: wider than the browser's,
@@ -205,13 +220,8 @@ const CSS = `
 .pw-c-scl{font-size:${SMALL_CAPS}em;text-transform:uppercase}
 /* Where the look serves them (Latin Modern's, --pg-caps: F27-SMALLCAPS), in TeX's small capitals
    themselves, whose lowercase letters are the small capitals: still small capitals to whoever
-   reads the style, but none made by the browser (the face has no small-caps feature to use).
-   Unhinted, as the sans is: a browser that hints a served face too (CI's headless shell hints
-   fully) rounds each advance to a whole pixel, by a share that is not the same at every size,
-   and a box is fitted at the body's size. CELLFORMER was 89 px for TeX's 90.16 at the body's
-   14.55 px, fitted by scaleX(1.013); in the abstract, at 13.33 px, 82 px for 82.65, and that fit
-   drew it 83.07 wide. Unhinted, its advances are the face's at every size, and it needs none. */
-.pw-c.pw-c-csc{font-family:var(--pg-caps),serif;font-synthesis:none;text-rendering:geometricPrecision}
+   reads the style, but none made by the browser (the face has no small-caps feature to use). */
+.pw-c.pw-c-csc{font-family:var(--pg-caps),serif;font-synthesis:none}
 .pw-c.pw-c-it{font-style:italic}
 .pw-c.pw-c-sl{font-style:oblique}
 .pw-c.pw-c-bf{font-weight:700}
@@ -375,6 +385,8 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     const fit = width / natural;
     return natural > 0 && fit > 2 / 3 && fit < 1.5 ? { em: shown.em, width, fit } : null;
   };
+  /** The transform that fits a box's letters to it: none within 0.2%. */
+  const fitOf = (fit: number) => (Math.abs(fit - 1) > 0.002 ? `scaleX(${fit.toFixed(4)})` : '');
   const fieldWidth = (draft: string) =>
     Math.min(env.colW, Math.max(FIELD_MIN, Math.ceil(env.source(draft || ' ')) + 2 * PAD + 2));
   /** The kind that draws this node, if one does. */
@@ -438,6 +450,22 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       this.show();
     }
 
+    /**
+     * Fitted again, where a box's fit is not what its letters now measure: drawn again then (a
+     * face it is drawn in has arrived since it was drawn in the face's stand-in).
+     */
+    refit() {
+      const shown = this.kind.shown(this.node.attrs.src, this.node);
+      if (shown.how !== 'build' || shown.em === undefined) return;
+      const box = boxOf(shown, marksOf(this.node));
+      const fit = this.dom.querySelector<HTMLElement>(':scope > .pw-c-fit');
+      if (!box || !fit) {
+        if (!box !== !fit) this.show();
+        return;
+      }
+      if (fit.style.transform !== fitOf(box.fit)) this.show();
+    }
+
     /** The atom drawn: what the build printed, or its key. */
     show() {
       const src: string = this.node.attrs.src;
@@ -458,7 +486,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
         const fit = document.createElement('span');
         fit.className = 'pw-c-fit';
         fit.replaceChildren(...lettersOf(shown.text, face));
-        if (Math.abs(box.fit - 1) > 0.002) fit.style.transform = `scaleX(${box.fit.toFixed(4)})`;
+        fit.style.transform = fitOf(box.fit);
         dom.replaceChildren(fit);
       } else dom.replaceChildren(...lettersOf(shown.text, face));
       dom.title = src;
@@ -822,6 +850,23 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     },
   });
 
+  /**
+   * A face of the page has arrived (BOX-FIT). A box's fit is measured when it is drawn, and a face
+   * nothing has drawn in yet is not loaded: the served italic and bold, `font-display: block`,
+   * are asked for when the first atom in them is drawn, and that atom is measured in the face's
+   * stand-in. On CI (no Latin Modern of the machine's) `\emph{stemness}` was measured 59.66 px for
+   * its box of 56.13, fitted by scaleX(0.9408), and kept that fit once the italic was in: drawn
+   * 52.76 px in the body and 48.39 in the abstract. (Where the machine has Latin Modern, it stands
+   * in with nearly the served one's widths.) The view lays the text out again for such a face
+   * (view.ts `fontsChanged`), but an atom is drawn once: here what was measured is measured again,
+   * and each box whose fit has changed is drawn again.
+   */
+  const arrived = () => {
+    sizes.clear();
+    for (const a of live) if (!a.open && !a.noteBox) a.refit();
+  };
+  document.fonts?.addEventListener('loadingdone', arrived);
+
   const owned = kinds.filter((k) => !k.draws);
   // One shared node view and width for each type, whichever of its kinds draws the node.
   const shared = [...new Set(kinds.filter((k) => k.draws).map((k) => k.type))];
@@ -850,6 +895,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       for (const a of live) if (!a.open && !a.noteBox) a.show();
     },
     destroy() {
+      document.fonts?.removeEventListener('loadingdone', arrived);
       for (const a of [...live]) a.destroy();
       style.remove();
       probe.remove();

@@ -27,18 +27,47 @@ import { atRest, person, run, signIn } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
+/**
+ * A font configuration without the machine's own Latin Modern (a TeX installation's), as a CI
+ * runner has none: the stand-in for a served face that is not in yet is then another face, as
+ * there, and not Latin Modern by another name.
+ */
+const withoutLocalLatinModern = () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'paperweave-fc-')), 'fonts.conf');
+  writeFileSync(
+    file,
+    [
+      '<?xml version="1.0"?>',
+      '<!DOCTYPE fontconfig SYSTEM "fonts.dtd">',
+      '<fontconfig>',
+      '  <include ignore_missing="yes">/etc/fonts/fonts.conf</include>',
+      '  <selectfont><rejectfont>',
+      '    <glob>/usr/share/texmf/*</glob><glob>/usr/share/texlive/*</glob>',
+      '    <glob>/usr/share/fonts/*/lmodern/*</glob>',
+      '  </rejectfont></selectfont>',
+      '</fontconfig>',
+      '',
+    ].join('\n'),
+  );
+  return file;
+};
 test.use({
   viewport: { width: 1280, height: 900 },
   // Glyphs hinted, as CI's browser draws them (a stock headless shell hints fully, and sets each
   // advance of a face it hints to a whole pixel; pages-sizes.spec.ts): checked here as drawn there.
-  launchOptions: { args: ['--font-render-hinting=full'] },
+  // And no Latin Modern of the machine's, as CI's runner has none: a served face that is not in
+  // yet has the stand-in it has there (BOX-FIT).
+  launchOptions: {
+    args: ['--font-render-hinting=full'],
+    env: { ...process.env, FONTCONFIG_FILE: withoutLocalLatinModern() },
+  },
 });
 
 const VIEW = '[data-testid="pages-view"]';
 const ROOT = `${VIEW} .pg-root`;
 const GALLEY = `${VIEW} .pg-galley.ProseMirror`;
 
-type Paper = 'ward-t1' | 'ward-ot1' | 'cellformer';
+type Paper = 'ward-t1' | 'ward-ot1' | 'cellformer' | 'boxfit';
 const FIXTURES = join(import.meta.dirname, '..', '..', 'fixtures', 'pages-faces');
 const mainOf = (paper: Paper) => readFileSync(join(FIXTURES, paper, 'main.tex'), 'utf8');
 
@@ -593,6 +622,133 @@ test('a \\textsc macro is drawn in the PDF\u2019s small capitals: each letter as
     expect(Math.abs(scale - a.laid / a.set), said).toBeLessThanOrEqual(0.001);
   }
 });
+
+// BOX-FIT: an atom is measured once, in a probe at the body's size. A box's fit (`scaleX`) is that
+// width over the box's, and an atom in a block of another size is given that width times the
+// sizes' ratio. A browser that hints a face (CI's headless shell, every e2e run since #523) sets
+// it at a whole pixel size and rounds each advance to a whole pixel, by a share that is not the
+// same at every size: `\term{}` (\emph{stemness}, the served italic) was fitted by scaleX(0.9846)
+// at the body's size, and drawn 48.25 px wide in the abstract, in a box of 51.44; the citation
+// there was 15 px, where the layout gave it 13.75.
+//
+// And where a face arrives after the page has drawn in its stand-in (CI: the served italic, which
+// nothing loads before the first atom in it is drawn, with `font-display: block`): the probe had
+// measured `stemness` in the stand-in (59.66 px), and its box kept that fit, scaleX(0.9408), once
+// the italic was in, at both sizes. Here the italic is held back until the atoms are drawn.
+/** Hold back the served italic (PW Latin Modern, 400 italic) until `released`. */
+async function slowItalic(page: Page, released: Promise<unknown>) {
+  await page.route('**/fonts/tex/faces.css', async (route) => {
+    const response = await route.fetch();
+    const css = await response.text();
+    const italic =
+      /@font-face\{font-family:"PW Latin Modern";font-weight:400;font-style:italic;[^}]*src:url\(([^)]+)\)/.exec(
+        css,
+      )?.[1];
+    if (!italic) throw new Error(`no served italic in faces.css: ${css.slice(0, 400)}`);
+    await page.route(`**${italic}`, async (r) => {
+      await released;
+      await r.continue();
+    });
+    await route.fulfill({ response, body: css });
+  });
+}
+for (const late of [false, true]) {
+  test(`every built command and citation is drawn as wide as its face sets it at its block\u2019s size, within 0.01 pt a character: in the abstract, a heading and the body${late ? '; the italic arriving after the atoms are drawn' : ''}`, async ({
+    browser,
+  }) => {
+    test.setTimeout(300_000);
+    let release = () => {};
+    const released = new Promise<void>((r) => (release = r));
+    const { page } = await open(browser, 'boxfit', {
+      before: (p) => (late ? slowItalic(p, released) : Promise.resolve()),
+    });
+    if (late) {
+      // The page is settled on its build, its atoms drawn and measured in the stand-in: the
+      // italic has been asked for and is held.
+      expect(
+        await page.evaluate(() =>
+          [...document.fonts]
+            .filter((f) => f.family.replace(/"/g, '') === 'PW Latin Modern')
+            .map((f) => `${f.style} ${f.weight} ${f.status}`)
+            .sort(),
+        ),
+      ).toContain('italic 400 loading');
+      release();
+    }
+    const atoms = await page.locator(`${GALLEY} .pw-c.pw-c-build`).evaluateAll(async (all) => {
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.fontKerning = 'normal';
+      const font = (cs: CSSStyleDeclaration, size = cs.fontSize) =>
+        `${cs.fontStyle} ${cs.fontWeight} ${size} ${cs.fontFamily}`;
+      // A canvas measures in a face only once it is loaded, and does not load it: load each first
+      // (the face drawn, the first of its list: the stand-ins after it are not all served).
+      await Promise.all(
+        all.map((e) => {
+          const cs = getComputedStyle(e);
+          return document.fonts.load(
+            `${cs.fontStyle} ${cs.fontWeight} 10px ${cs.fontFamily.split(',')[0]}`,
+          );
+        }),
+      );
+      // And every face the page asked for is in, and the page has heard so (`loadingdone` is
+      // dispatched before `ready` is resolved).
+      await document.fonts.ready;
+      return all.map((e) => {
+        const letters = e.querySelector<HTMLElement>('.pw-c-fit') ?? (e as HTMLElement);
+        const cs = getComputedStyle(letters);
+        const text = letters.textContent ?? '';
+        // At 1000 px a canvas gives the face's own advances, with its kerns: at the page's size a
+        // browser may round each to whole pixels.
+        ctx.font = font(cs, '1000px');
+        const exact = (ctx.measureText(text).width * parseFloat(cs.fontSize)) / 1000;
+        const block = e.closest('.pg-b, h1, h2, h3, h4, p')!;
+        return {
+          text,
+          block: `${block.tagName.toLowerCase()}${block.classList.contains('pg-abs') ? '.pg-abs' : ''}`,
+          size: parseFloat(cs.fontSize),
+          family: cs.fontFamily.split(',')[0],
+          style: cs.fontStyle,
+          box: e.classList.contains('pw-c-box') ? e.getBoundingClientRect().width : null,
+          squeezed: letters.style.transform,
+          laid: letters.getBoundingClientRect().width,
+          exact,
+        };
+      });
+    });
+    console.log(`boxfit atoms: ${JSON.stringify(atoms)}`);
+    const where = (b: string) => atoms.filter((a) => a.block === b);
+    // In the abstract and in the body: \term{} and \stat{} each a box (italic, bold), \tool{} and a
+    // citation as wide as they are drawn. In the heading, \tool{}.
+    for (const b of ['p.pg-abs', 'p']) {
+      const boxed = where(b).filter((a) => a.box !== null);
+      expect(boxed.map((a) => a.text).sort(), b).toEqual(['Velocity', 'stemness']);
+      expect(where(b).filter((a) => a.text === 'Cartographer').length, b).toBeGreaterThan(0);
+      expect(where(b).filter((a) => /^\[\d\]$/.test(a.text)).length, b).toBeGreaterThan(0);
+    }
+    expect(where('h2').map((a) => a.text)).toEqual(['Cartographer']);
+    for (const a of atoms) expect(a.family).toBe('"PW Latin Modern"');
+    const near = (a: (typeof atoms)[number], px: number) =>
+      Math.abs(a.laid - px) <= (a.text.length * 0.01 * 4) / 3;
+    // Its characters as wide as the face sets them at the size drawn: 0.01 pt a character.
+    expect
+      .soft(
+        atoms
+          .filter((a) => !near(a, a.exact))
+          .map((a) => `${a.text} in ${a.block} at ${a.size} px: ${a.laid} drawn, ${a.exact} exact`),
+      )
+      .toEqual([]);
+    // What the layout gives an atom without a box: its width at the body's size, times the sizes'
+    // ratio. In the abstract it is drawn that wide.
+    const body = new Map(where('p').map((a) => [a.text, a]));
+    const unlike = where('p.pg-abs')
+      .filter((a) => a.box === null && body.has(a.text))
+      .map((a) => ({ a, given: (body.get(a.text)!.laid * a.size) / body.get(a.text)!.size }))
+      .filter(({ a, given }) => !near(a, given));
+    expect
+      .soft(unlike.map(({ a, given }) => `${a.text}: ${a.laid} drawn, ${given} given`))
+      .toEqual([]);
+  });
+}
 
 test('where TeX’s lines do not fit the face drawn, the paragraph is set on the page’s own lines, whole, and the status says which', async ({
   browser,
