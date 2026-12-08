@@ -68,8 +68,12 @@ export type Block = {
   notes?: readonly Note[];
 };
 
-/** A footnote: the row of its block its mark is on, and how many lines its text has. */
-export type Note = { row: number; lines: number };
+/**
+ * A footnote: the row of its block its mark is on, and how many lines its text has. `slices`:
+ * where a build set each of its lines (the slice of each, in order), when it proved them: read
+ * only by `paginateSettled` (settled.ts), for a block set where the build set it.
+ */
+export type Note = { row: number; lines: number; slices?: readonly number[] };
 
 /** How footnotes are set (LaTeX's, from its size file). Lengths are the galley's. */
 export type NoteRules = {
@@ -213,6 +217,94 @@ export function pageCost(
 export const noteHeight = (r: NoteRules, lines: number) =>
   r.sep + (lines - 1) * r.leading + r.depth;
 
+/**
+ * The notes at the foot of one column as they come (TeX's insertions, tex.web §1008–§1010): the
+ * room they leave the column's rows (`goal`), the glue they add above them, what splitting a note
+ * and holding one back cost (`inserts`, TeX's insert_penalties), the parts set at this column's
+ * foot (`feet`) and the parts held over to the next (`wait`).
+ */
+export class Foot {
+  goal: number;
+  stretch = 0;
+  shrink = 0;
+  inserts = 0;
+  /** A note was split here: every note after it waits for the next column, whole. */
+  split = false;
+  feet: NotePart[] = [];
+  wait: NotePart[] = [];
+  private readonly blocks: readonly Block[];
+  private readonly rules: Rules;
+  constructor(blocks: readonly Block[], rules: Rules, height: number) {
+    [this.blocks, this.rules, this.goal] = [blocks, rules, height];
+  }
+
+  clone(): Foot {
+    const f = new Foot(this.blocks, this.rules, this.goal);
+    [f.stretch, f.shrink, f.inserts, f.split] = [
+      this.stretch,
+      this.shrink,
+      this.inserts,
+      this.split,
+    ];
+    [f.feet, f.wait] = [[...this.feet], [...this.wait]];
+    return f;
+  }
+
+  /** The first note of a column takes `\skip\footins` from it, with its stretch and shrink. */
+  private first(nr: NoteRules) {
+    if (this.feet.length) return;
+    this.goal -= nr.skip;
+    this.stretch += nr.stretch;
+    this.shrink += nr.shrink;
+  }
+
+  /** A part a build set at this foot (settled.ts): its room is taken, whatever it costs. */
+  put(part: NotePart) {
+    const nr = this.rules.notes;
+    if (!nr) return;
+    this.first(nr);
+    this.goal -= noteHeight(nr, part.to - part.from);
+    this.feet.push(part);
+  }
+
+  /** A part arrives below rows `natural` high: set here whole, split, or held for the next. */
+  arrive(part: NotePart, natural: number) {
+    const nr = this.rules.notes;
+    if (!nr) return;
+    if (this.split) {
+      // One before it on this page was split: it waits for the next page, whole.
+      this.wait.push(part);
+      this.inserts += FLOATING;
+      return;
+    }
+    this.first(nr);
+    const lines = part.to - part.from;
+    const h = noteHeight(nr, lines);
+    if (h <= this.goal - natural + this.shrink + EPS) {
+      this.goal -= h;
+      this.feet.push(part);
+      return;
+    }
+    // Split it (§1010, vert_break): as many lines as fit the room left to their last baseline,
+    // at least one. All of them: it goes whole after all (its depth was what did not fit).
+    let k = 1;
+    while (k < lines && nr.sep + k * nr.leading <= this.goal - natural + EPS) k++;
+    if (k >= lines) {
+      this.goal -= h;
+      this.feet.push(part);
+      return;
+    }
+    this.feet.push({ ...part, to: part.from + k });
+    this.wait.push({ ...part, from: part.from + k });
+    this.goal -= noteHeight(nr, k);
+    this.split = true;
+    const at = part.from + k; // the note's line the next page starts with
+    const total = this.blocks[part.block].notes![part.note].lines;
+    this.inserts +=
+      nr.split + (at === 1 ? this.rules.club : 0) + (at === total - 1 ? this.rules.widow : 0);
+  }
+}
+
 export const isBox = (b: Block) => b.kind === 'box';
 /** A box that prints nothing (a `\label`, a comment): no height, no glue. */
 const isNothing = (b: Block) => isBox(b) && !b.height && !b.space;
@@ -286,6 +378,8 @@ export function buildColumn(
   rules: Rules,
   used = 0,
   held: readonly NotePart[] = [],
+  /** The notes already at this page's foot (settled.ts): their room is taken; `height` is not read. */
+  from?: Foot,
 ) {
   const n = blocks.length;
   let best: [number, number] | null = null;
@@ -294,62 +388,29 @@ export function buildColumn(
   let stretch = 0;
   // The notes (TeX's insertions, tex.web §1008–§1010): the page's goal, less the notes' room.
   const nr = rules.notes;
-  let goal = height;
-  let shrink = 0;
-  let inserts = 0; // TeX's insert_penalties
-  let split = false;
-  const feet: NotePart[] = [];
-  const wait: NotePart[] = [];
-  /** How many of `feet` and `wait` the best breakpoint keeps (they only grow). */
-  let kept: [number, number] = [0, 0];
-  const arrive = (part: NotePart) => {
-    if (!nr) return;
-    if (split) {
-      // One before it on this page was split: it waits for the next page, whole.
-      wait.push(part);
-      inserts += FLOATING;
-      return;
-    }
-    if (!feet.length) {
-      goal -= nr.skip;
-      stretch += nr.stretch;
-      shrink += nr.shrink;
-    }
-    const lines = part.to - part.from;
-    const h = noteHeight(nr, lines);
-    if (h <= goal - natural + shrink + EPS) {
-      goal -= h;
-      feet.push(part);
-      return;
-    }
-    // Split it (§1010, vert_break): as many lines as fit the room left to their last baseline,
-    // at least one. All of them: it goes whole after all (its depth was what did not fit).
-    let k = 1;
-    while (k < lines && nr.sep + k * nr.leading <= goal - natural + EPS) k++;
-    if (k >= lines) {
-      goal -= h;
-      feet.push(part);
-      return;
-    }
-    feet.push({ ...part, to: part.from + k });
-    wait.push({ ...part, from: part.from + k });
-    goal -= noteHeight(nr, k);
-    split = true;
-    const at = part.from + k; // the note's line the next page starts with
-    const total = blocks[part.block].notes![part.note].lines;
-    inserts += nr.split + (at === 1 ? rules.club : 0) + (at === total - 1 ? rules.widow : 0);
-  };
-  for (const part of held) arrive(part);
+  const foot = from ? from.clone() : new Foot(blocks, rules, height);
+  /** How many of the foot's `feet` and `wait` the best breakpoint keeps (they only grow). */
+  let kept: [number, number] = [foot.feet.length, foot.wait.length];
+  const cost = (p: number) =>
+    pageCost(natural, foot.goal, stretch + foot.stretch, p, foot.shrink, foot.inserts);
+  const at = (block: number, l: number, seen: number) => ({
+    block,
+    line: l,
+    seen,
+    feet: foot.feet.slice(0, kept[0]),
+    held: foot.wait.slice(0, kept[1]),
+  });
+  for (const part of held) foot.arrive(part, natural);
   // Past the end: a page of notes held over, and nothing else (LaTeX's \clearpage).
-  if (start >= n) return { block: n, line: 0, seen: n, feet, held: wait };
+  if (start >= n) return { block: n, line: 0, seen: n, feet: foot.feet, held: foot.wait };
 
   if (used > 0 && start < n) {
     const p = penaltyAt(blocks, start, line, rules);
     if (p < INF_PENALTY) {
-      [best, least] = [[start, line], pageCost(used, goal, stretch, p, shrink, inserts)];
-      kept = [feet.length, wait.length];
+      [best, least] = [[start, line], cost(p)];
+      kept = [foot.feet.length, foot.wait.length];
       // Already full: nothing more goes on this page.
-      if (least === AWFUL_BAD) return { block: start, line, seen: start, feet, held: wait };
+      if (least === AWFUL_BAD) return at(start, line, start);
     }
     if (line === 0) natural += blocks[start].space ?? 0;
   }
@@ -361,7 +422,7 @@ export function buildColumn(
     // The notes marked on this row come after it, before the breakpoint after it.
     if (nr && block.notes)
       for (const [k, note] of block.notes.entries())
-        if (note.row === l) arrive({ block: b, note: k, from: 0, to: note.lines });
+        if (note.row === l) foot.arrive({ block: b, note: k, from: 0, to: note.lines }, natural);
     // The breakpoint after this row.
     if (++l >= rowsOf(block)) {
       b++;
@@ -371,20 +432,13 @@ export function buildColumn(
     // breakpoint before it still wins.
     const p = b === n ? -INF_PENALTY : penaltyAt(blocks, b, l, rules);
     if (p < INF_PENALTY) {
-      const c = pageCost(natural, goal, stretch, p, shrink, inserts);
+      const c = cost(p);
       if (c <= least) {
         best = [b, l];
         least = c;
-        kept = [feet.length, wait.length];
+        kept = [foot.feet.length, foot.wait.length];
       }
-      if (c === AWFUL_BAD || p <= -INF_PENALTY)
-        return {
-          block: best![0],
-          line: best![1],
-          seen: b,
-          feet: feet.slice(0, kept[0]),
-          held: wait.slice(0, kept[1]),
-        };
+      if (c === AWFUL_BAD || p <= -INF_PENALTY) return at(best![0], best![1], b);
     }
     // Past a break between blocks comes the next block's glue: kept unless the page ends here.
     if (l === 0) {

@@ -4,7 +4,7 @@
 // PDF's raster beside it. Runs only where the web server was started with PAGES=1.
 import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { newPaper, paperId, person, run, signIn, type Start } from './helpers';
+import { choosePages, newPaper, paperId, person, run, signIn, type Start } from './helpers';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
@@ -31,6 +31,8 @@ for (const [start, name] of [
     await page.goto('/sign-in');
     await signIn(page, email);
     await newPaper(page, `Pages type ${name} ${run}`, start);
+    // IEEEtran, in two columns, opens in Source (lib/pages/opens.ts).
+    await choosePages(page);
     const id = await paperId(page);
 
     // The real build, then its look.

@@ -1,0 +1,79 @@
+// A paper Pages can't lay out well yet opens in Source, with its real PDF beside the code, and the
+// status says why in one line (lib/pages/opens.ts): two columns (until P15b), or a root file that
+// reads other files (until P36). A one-column article still opens in Pages. Pages chosen by hand
+// for such a file stays chosen after a reload. Runs only where the web server was started with
+// PAGES=1 (README.md, "Test slots").
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { expect, type Page, test } from '@playwright/test';
+import { newPaper, person, run, signIn } from './helpers';
+import { signInWithPaper } from './review-kit';
+
+test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
+
+const REPO = join(import.meta.dirname, '..', '..');
+const VIEW = '[data-testid="pages-view"]';
+const OPENED = /^Opened in Source/;
+
+/** A folder of fixtures/, as the files of a paper. */
+function fixture(name: string) {
+  const dir = join(REPO, 'fixtures', name);
+  const out: { path: string; text: string }[] = [];
+  const walk = (at: string) => {
+    for (const f of readdirSync(at)) {
+      const p = join(at, f);
+      if (statSync(p).isDirectory()) walk(p);
+      else out.push({ path: relative(dir, p), text: readFileSync(p, 'utf8') });
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+/** The file is open in Source, the PDF pane beside the code, and the status says why. */
+async function inSource(page: Page, why: string) {
+  await expect(page.locator('.editor .cm-content')).toBeVisible();
+  await expect(page.locator(VIEW)).toHaveCount(0);
+  await expect(page.locator('.build')).toBeVisible();
+  await expect(
+    page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Source' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveText(
+    `Opened in Source: ${why}. Switch to Pages with Ctrl+Shift+L.`,
+  );
+}
+
+test('a two-column paper opens in Source and says why; Pages chosen by hand stays after a reload', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { page, email } = await person(browser, 'pages-fallback-two');
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await newPaper(page, `Fallback two columns ${run}`, 'ieee');
+  await inSource(page, 'this paper has two columns, which Pages doesn’t lay out yet');
+
+  // By hand, to Pages: the reason goes, and after a reload the file opens in Pages again.
+  await page.keyboard.press('ControlOrMeta+Shift+L');
+  await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
+});
+
+test('a paper in several files opens in Source and says why', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const { page, email } = await person(browser, 'pages-fallback-files');
+  await signInWithPaper(page, email, `Fallback files ${run}`, fixture('ams-multifile'));
+  await inSource(page, 'this paper is split across several files, which Pages doesn’t handle yet');
+});
+
+test('a one-column article still opens in Pages, saying nothing of Source', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const { page, email } = await person(browser, 'pages-fallback-article');
+  await signInWithPaper(page, email, `Fallback article ${run}`, fixture('article-basic'));
+  await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible();
+  await expect(page.locator('.editor .source .cm-content')).toBeAttached();
+  await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
+});

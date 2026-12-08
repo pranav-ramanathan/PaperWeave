@@ -313,6 +313,18 @@ export const PAPER =
     ? '[data-testid="pages-view"] .pg-galley:not(.pg-probe)'
     : '.editor .visual .ProseMirror';
 
+/**
+ * On a file's page, Pages chosen by hand where the paper opened in Source, as a person does (two
+ * columns, several files: lib/pages/opens.ts); a paper open in Pages is left as it is. Once the
+ * editor is made, which has chosen the view it opens in, so that the click is heard.
+ */
+export async function choosePages(page: Page) {
+  await expect(page.locator('.editor .source .cm-content')).toBeAttached();
+  const pages = page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Pages' });
+  if ((await pages.getAttribute('aria-pressed')) !== 'true') await pages.click();
+  await expect(page.getByTestId('pages-view')).toBeVisible();
+}
+
 /** On a file's page, switch to the visual view. */
 export const showVisual = (page: Page) =>
   page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Visual' }).click();

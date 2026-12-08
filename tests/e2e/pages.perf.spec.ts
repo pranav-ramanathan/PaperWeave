@@ -16,7 +16,7 @@
 // not about the view (the paper builds to 30 pages) is.
 import { expect, type Page, test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { person, showSource, signIn } from './helpers';
+import { choosePages, person, showSource, signIn } from './helpers';
 import { importZip } from './start';
 import { fixtureZip, generatePaper } from './pages-fixture';
 
@@ -169,6 +169,8 @@ const open = async (browser: Parameters<typeof person>[0], who: string) => {
   await signIn(page, email);
   await importZip(page, await fixtureZip());
   await page.getByRole('link', { name: 'main.tex' }).first().click();
+  // IEEEtran, in two columns, opens in Source (lib/pages/opens.ts): Pages, chosen for the file.
+  if (pagesOn) await choosePages(page);
   return page;
 };
 

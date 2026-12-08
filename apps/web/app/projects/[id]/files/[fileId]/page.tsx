@@ -9,10 +9,12 @@ import {
   paperMacros,
   paperProse,
   paperTextMacros,
+  rootText,
 } from '@paperweave/server';
 import { notFound } from 'next/navigation';
 import { blobs, db, filesOf, forTitle, paperOf, requireUser } from '../../../../../lib/server';
 import { pagesEnabled } from '../../../../../lib/pages';
+import { sourceFirst } from '../../../../../lib/pages/opens';
 import FileEditor from './FileEditor';
 
 export const dynamic = 'force-dynamic';
@@ -45,11 +47,12 @@ async function FilePage({
     paperTextMacros(db(), blobs(), user.id, id),
     listMembers(db(), user.id, id),
     modelProcessing(db(), user.id, id),
+    pagesEnabled() ? rootText(db(), blobs(), user.id, id) : null,
   ]).catch((err) => {
     if (err instanceof AppError && err.code !== 'permission_denied') notFound();
     throw err;
   });
-  const [project, file, report, macros, prose, words, members, canReview] = loaded;
+  const [project, file, report, macros, prose, words, members, canReview, root] = loaded;
   // A file ID from another paper must not open under this paper's address.
   if (file.projectId !== project.id) notFound();
   return (
@@ -63,6 +66,7 @@ async function FilePage({
       prose={prose}
       words={words}
       sourceOnly={!!report?.files.find((f) => f.path === file.path)?.sourceOnly}
+      sourceFirst={root === null ? null : sourceFirst(root)}
       path={file.path}
       canWrite={file.canWrite}
       role={project.role}
