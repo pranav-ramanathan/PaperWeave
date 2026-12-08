@@ -185,6 +185,18 @@ const CSS = `
 .pw-c-probe strong{font-weight:700}
 .pw-c-probe code{font-family:var(--pw-font-mono),monospace}
 .pw-c{position:relative;white-space:nowrap;word-spacing:0!important;letter-spacing:0;text-indent:0}
+/* What the build printed, in every face, unhinted (BOX-FIT): its advances are the face's own at
+   every size. An atom is measured once, in the probe at the body's size: a box's fit is that
+   width over the box's, and an atom in a block of another size is given that width times the
+   sizes' ratio. A browser that hints a face (CI's headless shell hints fully) sets it at a whole
+   pixel size and rounds each advance to a whole pixel, by a share that is not the same at every
+   size, and neither holds: \\emph{stemness} was 57 px for its box's 56.13 at the body's 14.55 px,
+   fitted by scaleX(0.9846), and in the abstract, at 13.33 px, 49 px, drawn 48.25 in a box of
+   51.44; \\cite's [1] was 15 px at both sizes, and given 13.75 there. KaTeX's sans was 34 px for
+   its 33.2 (G1-F27), CELLFORMER's small capitals 89 px for 90.16 (F27-SMALLCAPS). Unhinted, the
+   same as the formulas (math.ts). Not LaTeX drawn in its stead, nor the field a command is
+   typed in: they are measured as the text around them is, hinted where it is (view.ts). */
+.pw-c:not(.pw-c-source,.pw-open){text-rendering:geometricPrecision}
 .pw-c-key,.pw-c-unknown{color:${MUTED}}
 .pg-galley .pw-c.pw-c-mono{font-family:var(--pw-font-mono),monospace;font-style:normal}
 /* A footnote's mark, raised. No height of its own in the line (LINEMAP-FOOTNOTE): at the line's
@@ -194,10 +206,7 @@ const CSS = `
 .pw-c-fit{display:inline-block;transform-origin:0 50%}
 /* The face the build set a command in (G1-F27): TeX's sans is Computer Modern's (KaTeX's copy of
    it), or the look's (--pg-sans: Helvetica beside Times). */
-/* Unhinted, at the size asked: KaTeX's faces are hinted, and where the browser hints glyphs (as
-   CI's does) a hinted face is set at a whole pixel size with each advance rounded: Ward was 34 px
-   for its 33.2 and squeezed to scaleX(0.952). */
-.pw-c.pw-c-sf{font-family:var(--pg-sans,"KaTeX_SansSerif"),sans-serif;text-rendering:geometricPrecision}
+.pw-c.pw-c-sf{font-family:var(--pg-sans,"KaTeX_SansSerif"),sans-serif}
 .pw-c.pw-c-tt{font-family:var(--pw-font-mono),monospace}
 .pw-c.pw-c-sc{font-variant-caps:small-caps}
 /* TeX's small capitals (cmcsc) are capitals cut for a smaller size: wider than the browser's,
@@ -205,13 +214,8 @@ const CSS = `
 .pw-c-scl{font-size:${SMALL_CAPS}em;text-transform:uppercase}
 /* Where the look serves them (Latin Modern's, --pg-caps: F27-SMALLCAPS), in TeX's small capitals
    themselves, whose lowercase letters are the small capitals: still small capitals to whoever
-   reads the style, but none made by the browser (the face has no small-caps feature to use).
-   Unhinted, as the sans is: a browser that hints a served face too (CI's headless shell hints
-   fully) rounds each advance to a whole pixel, by a share that is not the same at every size,
-   and a box is fitted at the body's size. CELLFORMER was 89 px for TeX's 90.16 at the body's
-   14.55 px, fitted by scaleX(1.013); in the abstract, at 13.33 px, 82 px for 82.65, and that fit
-   drew it 83.07 wide. Unhinted, its advances are the face's at every size, and it needs none. */
-.pw-c.pw-c-csc{font-family:var(--pg-caps),serif;font-synthesis:none;text-rendering:geometricPrecision}
+   reads the style, but none made by the browser (the face has no small-caps feature to use). */
+.pw-c.pw-c-csc{font-family:var(--pg-caps),serif;font-synthesis:none}
 .pw-c.pw-c-it{font-style:italic}
 .pw-c.pw-c-sl{font-style:oblique}
 .pw-c.pw-c-bf{font-weight:700}
