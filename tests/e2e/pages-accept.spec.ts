@@ -2,7 +2,9 @@
 // is fine"). For every paper of research/pdf-edit/corpus2 and a small ICML-style paper, one test
 // each:
 //
-// - the paper is imported as a ZIP of its folder and opens in Pages, on its root file;
+// - the paper is imported as a ZIP of its folder and opens on its root file: in Pages, or in
+//   Source saying why ("Opened in Source: …"), when the switch is then pressed (Mod+Shift+L) and
+//   the rest is checked in Pages all the same;
 // - once its first build has landed, in every `\section` the caret is put after a phrase of the
 //   first prose sentence (tests/e2e/pages-accept.ts finds it in the source) and " ok" is typed;
 // - (a) every saved file, as the paper's export gives it, is its original bytes with exactly
@@ -13,6 +15,7 @@
 // far are gathered in test-results/accept.json. A paper Pages cannot handle yet is not hidden: its
 // test is marked to fail, with the missing piece named, so it turns red ("expected to fail")
 // when that piece lands, and the mark comes off. Every check of (a) holds for every paper.
+// Sections with no run of plain words outside maths and environments are listed, not typed in.
 //
 // Slow by design: a paper's two builds and a click per section. Runs only where the web server
 // was started with PAGES=1 (README.md, "Test slots").
@@ -35,8 +38,9 @@ const HERE = import.meta.dirname;
 const CORPUS = join(HERE, '..', '..', 'research', 'pdf-edit', 'corpus2');
 const RESULTS = join(HERE, '..', '..', 'test-results');
 
-const P36 = 'multi-file: sections in \\input files are not drawn or edited in Pages (P36)';
-const P15B = 'two columns: Pages lays out one column only (P15b)';
+/** Two things, both named: the first is P36, the second a bug of the import, not of Pages. */
+const COPIED_PERTURBED =
+  'P36: every section is in an \\input file, which Pages does not draw; and the build fails: the import picks XeLaTeX (acmart.cls loads unicode-math under \\ifxetex), libertine then wants fontspec fonts';
 
 type Paper = { name: string; dir: string; root: string; kind: string; missing?: string };
 const PAPERS: Paper[] = [
@@ -51,7 +55,7 @@ const PAPERS: Paper[] = [
     dir: join(CORPUS, 'copied-perturbed'),
     root: 'main.tex',
     kind: 'acmart sigconf, two columns, sections in \\input files',
-    missing: P36,
+    missing: COPIED_PERTURBED,
   },
   {
     name: 'iclr-main',
@@ -63,8 +67,7 @@ const PAPERS: Paper[] = [
     name: 'lind-jepa',
     dir: join(CORPUS, 'lind-jepa'),
     root: 'arxiv.tex',
-    kind: 'article twocolumn, \\input in the body',
-    missing: P15B,
+    kind: 'article twocolumn, an algorithm \\input in the body',
   },
   {
     name: 'adenkf',
@@ -77,14 +80,12 @@ const PAPERS: Paper[] = [
     dir: join(CORPUS, 'heldout', 'dawn-thermal'),
     root: 'main.tex',
     kind: 'article twocolumn (CVPR style)',
-    missing: P15B,
   },
   {
     name: 'icml',
     dir: join(HERE, '..', '..', 'fixtures', 'pages-accept', 'icml'),
     root: 'main.tex',
-    kind: 'article twocolumn, ICML parts (no icml2026.sty)',
-    missing: P15B,
+    kind: 'article, two columns by \\twocolumn[…] as ICML does (no icml2026.sty)',
   },
 ];
 
@@ -92,7 +93,8 @@ type Row = {
   paper: string;
   kind: string;
   expectedFailure: string | null;
-  opened: boolean;
+  /** "Pages", or "Source: <why>" where the paper opened in Source first, or "" if neither. */
+  opensIn: string;
   sections: number;
   edited: number;
   notReached: string[];
@@ -250,7 +252,7 @@ async function caretAfter(page: Page, phrase: string) {
 test.describe('Pages acceptance: any paper', () => {
   for (const paper of PAPERS) {
     test(paper.name, async ({ browser }) => {
-      if (paper.missing && !process.env.DIAG) test.fail(true, paper.missing);
+      if (paper.missing) test.fail(true, paper.missing);
       // Two builds of a long paper on a loaded machine, and a click per section.
       test.setTimeout(30 * 60_000);
       const started = Date.now();
@@ -261,7 +263,7 @@ test.describe('Pages acceptance: any paper', () => {
         paper: paper.name,
         kind: paper.kind,
         expectedFailure: paper.missing ?? null,
-        opened: false,
+        opensIn: '',
         sections: sections.length,
         edited: 0,
         notReached: [],
@@ -288,8 +290,14 @@ test.describe('Pages acceptance: any paper', () => {
         await expect(page.getByRole('region', { name: /^Editor for/ })).toHaveAccessibleName(
           `Editor for ${paper.root}`,
         );
+        // Pages, or Source saying why (a paper Pages cannot lay out yet): then Pages by hand.
+        const why = page.getByText(/^Opened in Source: /);
+        await expect(page.locator(GALLEY).or(why).first()).toBeVisible({ timeout: 120_000 });
+        if (await why.isVisible()) {
+          row.opensIn = `Source: ${(await why.textContent())!.replace(/^Opened in Source: /, '')}`;
+          await page.keyboard.press('ControlOrMeta+Shift+KeyL');
+        } else row.opensIn = 'Pages';
         await expect(page.locator(GALLEY)).not.toBeEmpty({ timeout: 120_000 });
-        row.opened = true;
 
         // The first build lands and the page settles on it before the first click.
         await built(page);
