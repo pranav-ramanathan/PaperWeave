@@ -30,13 +30,21 @@
 // The answer has the shape of `paginate`'s, with `Place.fixed` on the blocks set where the build
 // set them, so that the view (apps/web/lib/pages/slices.ts) can place every row. It is laid out
 // whole each time: a settled paper's pages cost no search where the build gave them.
+//
+// Footnotes (P15c) go at the foot of the slice their mark's row is set in, each slice's in its
+// `ColumnStart.feet`. Those of a block set where the build set it, whose lines the build proved
+// (`Note.slices`), are where the build set them, a note it split across two pages included; the
+// others come as TeX's insertions do (paginate.ts `Foot`): split, or held over to the next slice,
+// where they come first. The room they take is taken from the slice's rows the page builder sets.
 import {
   type Anchor,
   type Block,
   buildColumn,
   check,
+  Foot,
   isBox,
   type ColumnStart,
+  type NotePart,
   type Pagination,
   paginate,
   penaltyAt,
@@ -196,10 +204,48 @@ export function paginateSettled(
   let mark: Anchor | null = null;
   /** The slice being filled starts below a float, and nothing is set in it yet. */
   let below = false;
+  // The notes at the foot of the slice being filled (`Foot`), and the parts of notes the build set
+  // on later slices, by slice: they come first there.
+  let foot = new Foot(blocks, rules, height(0));
+  const later = new Map<number, NotePart[]>();
+  /** The slice being filled is done: its notes are its feet, and what it holds over goes on. */
+  const footDone = (to: number) => {
+    if (foot.feet.length) columns[k].feet = foot.feet;
+    const held = foot.wait;
+    foot = new Foot(blocks, rules, height(to));
+    if (held.length) columns[to].held = held;
+    for (const part of held) foot.arrive(part, 0);
+    for (const [s, parts] of [...later].sort((a, b) => a[0] - b[0]))
+      if (s <= to) {
+        for (const part of parts) foot.put(part);
+        later.delete(s);
+      }
+  };
+  /** The notes marked on row `line` of block `b`, just set: its bottom is `y` on the slice. */
+  const notesOf = (b: number, line: number, proven: boolean) => {
+    for (const [i, note] of (blocks[b].notes ?? []).entries()) {
+      if (note.row !== line) continue;
+      const at = proven && note.slices?.length === note.lines ? note.slices : null;
+      if (!at) {
+        foot.arrive({ block: b, note: i, from: 0, to: note.lines }, y);
+        continue;
+      }
+      // Where the build set its lines: a part on each slice it set some on.
+      for (let from = 0; from < at.length;) {
+        let to = from + 1;
+        while (to < at.length && at[to] === at[from]) to++;
+        const part = { block: b, note: i, from, to };
+        if (at[from] <= k) foot.put(part);
+        else later.set(at[from], [...(later.get(at[from]) ?? []), part]);
+        from = to;
+      }
+    }
+  };
   /** Slice `to` (and any before it not yet started) starts with row `line` of block `b`. */
   const open = (to: number, b: number, line: number) => {
     while (columns.length <= to) columns.push({ block: b, line, seen: n });
     if (to > k) {
+      footDone(to);
       // Below the floats set at the slice's head already (one, or one under another): the glue
       // above what comes next is kept.
       const head = clearOf(done, to, 0);
@@ -231,6 +277,7 @@ export function paginateSettled(
     lastH = room ?? rowHeight(blocks[b], rules);
     y += lastH;
     empty = false;
+    notesOf(b, line, false);
   };
   /** Set block `b`'s rows from `from` on where the build set them (one it did not prove, below). */
   const fix = (b: number, from: number) => {
@@ -248,6 +295,7 @@ export function paginateSettled(
       empty = false;
       below = false;
       mark = a;
+      notesOf(b, r, true);
     }
     places[b].fixed = from;
   };
@@ -287,17 +335,20 @@ export function paginateSettled(
       if (b >= n) return null;
       open(k, b, line);
       let used = empty ? 0 : y;
-      let foot = used;
+      let bottom = used;
       // What is set so far ends in a float's room, or less than a line above one: a block goes
       // on below that float (it says where it is: `stack`). The rows of a block cannot be set
       // apart from each other: one cut here goes on in the next slice (this one is full).
       const clear = clearOf(done, k, used);
-      if (clear <= used + FIT) foot = footOf(done, k, used);
+      if (clear <= used + FIT) bottom = footOf(done, k, used);
       else if (line === 0 && clear < height(k) - FIT) {
         [y, empty, below, used] = [clear, false, true, clear];
-        foot = footOf(done, k, used);
+        bottom = footOf(done, k, used);
       }
-      const next = buildColumn(flowing, b, line, foot, rules, used);
+      // The notes at this slice's foot so far take their room from it too.
+      const notes = foot.clone();
+      notes.goal -= height(k) - bottom;
+      const next = buildColumn(flowing, b, line, bottom, rules, used, [], notes);
       for (let i = b; i <= next.block && i < n; i++) {
         if (spanning[i]) continue;
         const from = i === b ? line : 0;
@@ -527,6 +578,15 @@ export function paginateSettled(
   for (const f of done)
     while (columns.length <= f.slice) columns.push({ block: n, line: 0, seen: n });
   if (!columns.length) columns.push({ block: 0, line: 0, seen: n });
+  // The notes still to set after the text: on the slices the build set them on, or on slices of
+  // their own (LaTeX's \clearpage), as many as they take.
+  while (foot.wait.length || later.size) {
+    const to = foot.wait.length ? k + 1 : Math.max(k + 1, Math.min(...later.keys()));
+    while (columns.length <= to) columns.push({ block: n, line: 0, seen: n });
+    footDone(to);
+    k = to;
+  }
+  if (foot.feet.length) columns[k].feet = foot.feet;
   return finish(blocks, rules, shape, columns, places, columnHeads);
 }
 
