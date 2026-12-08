@@ -56,7 +56,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
-import { atRest, clickAfter, person, showSource, signIn } from './helpers';
+import { atRest, choosePages, clickAfter, person, showSource, signIn } from './helpers';
 import {
   type Built,
   builds,
@@ -584,6 +584,8 @@ test('the page’s own check reads the screen once the pages out of sight are la
   await signIn(page, email);
   await importZip(page, await fixtureZip());
   await page.getByRole('link', { name: 'main.tex' }).first().click();
+  // IEEEtran, in two columns, opens in Source (lib/pages/opens.ts).
+  await choosePages(page);
   await page.locator(`${VIEW} [data-line]`).first().waitFor();
   await expect(page.locator('.build').getByRole('status', { includeHidden: true })).toHaveText(
     'The PDF is up to date.',

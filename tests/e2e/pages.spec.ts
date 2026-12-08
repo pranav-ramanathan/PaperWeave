@@ -11,7 +11,16 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readZip, writeZip } from '../../packages/server/src/archive';
-import { clickAfter, person, pointAfter, run, showSource, signIn, typingSaved } from './helpers';
+import {
+  choosePages,
+  clickAfter,
+  person,
+  pointAfter,
+  run,
+  showSource,
+  signIn,
+  typingSaved,
+} from './helpers';
 import { importZip, openOverview } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -132,6 +141,8 @@ test('edit a full-width title and both columns, then export the exact source', a
   await page.goto('/sign-in');
   await signIn(page, email);
   await openPaper(page, await zipOf('Two columns', main));
+  // Two columns open in Source (lib/pages/opens.ts).
+  await choosePages(page);
 
   const title = page.locator(`${GALLEY} [data-crop="twocolumn"]`);
   const firstSheet = page.locator(`${VIEW} .pg-sheet`).first();
