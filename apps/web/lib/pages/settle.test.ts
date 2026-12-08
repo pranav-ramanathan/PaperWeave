@@ -9,7 +9,14 @@ import { describe, expect, test } from 'vitest';
 import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
 import { carry, contentOffset, type Here, printedSpan } from './carry';
 import { AHEAD, BUILDING, MATCHES, pageStatus } from './honest';
-import type { Measure, Para, Setting } from './lines';
+import {
+  lineDecorations,
+  type LineSetting,
+  type Measure,
+  type Para,
+  type Setting,
+  squeezedLine,
+} from './lines';
 import {
   type Heard,
   heardBuilds,
@@ -181,6 +188,13 @@ describe('carry', () => {
 const measure: Measure = (text) => [...text].reduce((s, c) => s + (c === ' ' ? 3 : 7), 0);
 const para = (text: string): Para => ({ text, runs: [{ from: 0, to: text.length, font: 'f' }] });
 const set: Setting = { width: 200, indent: 14, justify: true };
+const NO_SPLIT: LineSetting = {
+  soft: true,
+  split: false,
+  width: 200,
+  jumpBefore: () => null,
+  column: () => 0,
+};
 
 describe('pinnedLines', () => {
   test("lines end where TeX's do, justified to the column but the last", () => {
@@ -214,7 +228,7 @@ describe('pinnedLines', () => {
     expect(lines[0].natural).toBe(measure('alpha beta ga', 'f') + measure('-', 'f'));
   });
 
-  test('a line set wider than its column is shrunk, by at most three quarters of a space', () => {
+  test('a line set wider than its column is shrunk, its spaces by at most half a space and its letters by a quarter of one more (F27-SQUEEZE)', () => {
     const p = para('aaaaaaaaaaaaa bbbbbbbbbbbbb cccc dd');
     const lines = pinnedLines(
       p,
@@ -223,7 +237,42 @@ describe('pinnedLines', () => {
       measure,
     )!;
     expect(lines[0].natural).toBeGreaterThan(150);
-    expect(lines[0].space).toBe(-2.25);
+    // Three quarters of a space in all, as before (G1-F18): half from each space, and a quarter
+    // of each (two gaps, 1.5 px) from its 32 characters.
+    expect(lines[0].space).toBe(-1.5);
+    expect(lines[0].squeeze).toBe(1.5);
+    expect(lines[0].letter).toBeCloseTo(-1.5 / 32, 9);
+  });
+
+  test('F27-SQUEEZE: a line that needs more than half its spaces draws them at half, takes the rest off its letters, and is counted', () => {
+    // "aaaaaaaaaa bbbbbbbbbb cccccccccc" is 216 px, with two gaps of 3 px. In 211.52 px (less the
+    // 0.02 px a line keeps at its end) it must give up 4.5 px: three quarters of each space.
+    const p = para('aaaaaaaaaa bbbbbbbbbb cccccccccc dd');
+    const at = { ...set, width: 211.52, indent: 0 };
+    const lines = pinnedLines(p, [{ to: 33, hyphen: false }], at, measure)!;
+    const [line] = lines;
+    // Before, its spaces were drawn at a quarter of a space (-2.25 px of 3) and the words ran
+    // together. Now never below half a space.
+    expect(line.space).toBe(-1.5);
+    // The other 1.5 px come off its 32 characters (letter spacing is after each, spaces too).
+    expect(line.squeeze).toBeCloseTo(1.5, 9);
+    expect(line.letter).toBeCloseTo(-1.5 / 32, 9);
+    // As drawn it fills its column, and no more: TeX's break stands.
+    expect(line.natural + 2 * line.space + 32 * line.letter!).toBeCloseTo(211.5, 6);
+    expect(tooWide(p, lines, at)).toBe(false);
+    // The status counts it ("Approximate"): the line is not drawn as the PDF has it.
+    expect(squeezedLine(p, lines, measure)).toBe(0);
+    // Drawn with that letter spacing, on its text only.
+    const styles = lineDecorations(0, lines, NO_SPLIT, p)
+      .map((d) => (d as unknown as { type: { attrs?: { style?: string } } }).type.attrs?.style)
+      .filter(Boolean);
+    expect(styles).toContain('word-spacing:-1.500px;letter-spacing:-0.047px');
+    // A line that needs no more than half its spaces is drawn as before, and not counted.
+    const loose = pinnedLines(p, [{ to: 33, hyphen: false }], { ...at, width: 213.5 }, measure)!;
+    expect(loose[0].space).toBeCloseTo(-1.26, 9);
+    expect(loose[0].squeeze ?? 0).toBe(0);
+    expect(loose[0].letter ?? 0).toBe(0);
+    expect(squeezedLine(p, loose, measure)).toBe(-1);
   });
 
   test('lines too wide for their room even shrunk are too wide: the block is not pinned (G1-F18)', () => {
@@ -232,11 +281,14 @@ describe('pinnedLines', () => {
     const ends = [{ to: 33, hyphen: false }];
     const at = (width: number) => ({ ...set, width, indent: 0 });
     const fits = pinnedLines(p, ends, at(212), measure)!;
-    expect(fits[0].space).toBeCloseTo(-2.01, 5);
+    // 4.02 px to give: 3 from its spaces (half of each), 1.02 from its letters (F27-SQUEEZE).
+    expect(fits[0].space).toBe(-1.5);
+    expect(fits[0].squeeze).toBeCloseTo(1.02, 5);
     expect(tooWide(p, fits, at(212))).toBe(false);
     // 1 px less room: shrunk by all it may be, it is still half a pixel wider than the column.
     const over = pinnedLines(p, ends, at(211), measure)!;
-    expect(over[0].space).toBe(-2.25);
+    expect(over[0].space).toBe(-1.5);
+    expect(over[0].squeeze).toBe(1.5);
     expect(tooWide(p, over, at(211))).toBe(true);
     // The first line's room is less its indent; the last line too may be too wide.
     expect(tooWide(p, fits, { ...at(212), indent: 14 })).toBe(true);
