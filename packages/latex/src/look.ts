@@ -18,7 +18,8 @@
 //
 // Lengths in the look are PDF points (1/72 in); TeX's are TeX points (1/72.27 in) and are
 // converted. The PDF's y grows upward from the bottom of the page, as pdf.js gives it.
-import { parse } from './parse.ts';
+import { declaredTheorems } from './envs.ts';
+import { DEFAULT_TRANSPARENT, parse, THEOREM_LIKE } from './parse.ts';
 import type { Prelude } from './prelude.ts';
 
 /** Bumped whenever what learnLook makes from the same input changes: old looks are made again. */
@@ -51,6 +52,13 @@ export type LookPage = { width: number; height: number; rotate: number; items: L
 /** A heading of the source: its command (section, subsection, ...) and its title as displayed. */
 export type SourceHeading = { cmd: string; title: string };
 
+/**
+ * A theorem-like environment of the source (P32): its name, the title its `\newtheorem` gives it
+ * ('' where the source does not say: `proof`), its optional name ("Zorn" of `[Zorn]`), and the first
+ * words of its body as displayed ('' where it starts with a formula or another atom).
+ */
+export type SourceTheorem = { env: string; title: string; note: string; words: string };
+
 export type LookInput = {
   /** What the look is of, for people reading it (a file name); not interpreted. */
   name?: string;
@@ -61,6 +69,8 @@ export type LookInput = {
   prelude?: Prelude;
   /** The source's headings, in any order; those not found on the page are ignored. */
   headings?: SourceHeading[];
+  /** The source's theorems, in reading order; those not found on the page are ignored. */
+  theorems?: SourceTheorem[];
 };
 
 // ---------------------------------------------------------------- output
@@ -112,6 +122,34 @@ export type HeadingStyle = {
 export type HeadingCmd = 'section' | 'subsection' | 'subsubsection' | 'paragraph';
 
 /**
+ * How the build printed the theorems of one environment (P32): the head ("Lemma 2 (Zorn).") and
+ * the body after it on the same line. Fonts are the PDF's names, lengths PDF points.
+ */
+export type TheoremStyle = {
+  found: number;
+  /** The head's words before its number ("Theorem", "Proof"). */
+  word: string;
+  /** Whether the head printed a number. */
+  numbered: boolean;
+  /** What the head ends with ("." in amsthm, '' in LaTeX's own). */
+  punct: string;
+  /** The head's font and size; whether it is in small capitals. */
+  head: string;
+  size: number;
+  smallCaps: boolean;
+  /** The font of the optional name ("(Zorn)"), where a head printed one. */
+  note: string | null;
+  /** The font the body starts in on the head's line. */
+  body: string;
+  /** How far right of its column the head starts. */
+  indent: number;
+  /** From the end of the head to the body's first letter, where the PDF has them apart. */
+  gap: number | null;
+  /** The first head as printed. */
+  sample: string;
+};
+
+/**
  * A paper's look. Its first fields are the `Look` of @paperweave/layout (the probe's look.mjs);
  * the rest say where each value came from and how far it can be trusted.
  */
@@ -140,6 +178,8 @@ export type PaperLook = {
   parIndent: Measured;
   folio: { x: number; y: number; n: number } | null;
   headings: Partial<Record<HeadingCmd, HeadingStyle>>;
+  /** How each theorem-like environment's head and body were printed (P32), by name. */
+  theorems: Record<string, TheoremStyle>;
   fonts: { name: string; type: string; chars: number; sizes: number[] }[];
   /** Milliseconds it took, when the caller timed it; 0 otherwise, so a look is reproducible. */
   ms: number;
@@ -245,6 +285,69 @@ export function sourceHeadings(src: string): SourceHeading[] {
     }
     out.push({ cmd, title: title.trim() });
   }
+  return out;
+}
+
+// ---------------------------------------------------------------- the source's theorems
+
+/** `\newtheorem{name}[shared]{Title}` and `\newtheorem*{name}{Title}`: the title of each name. */
+const NEWTHEOREM = /\\newtheorem\*?\s*\{([^{}]+)\}\s*(?:\[[^\]]*\]\s*)?\{([^{}]*)\}/g;
+
+/** The optional name in brackets just after a `\begin{env}` ("Zorn" of `[Zorn]`), or ''. */
+export function theoremNote(begin: string): { s: number; e: number; text: string } | null {
+  const m = /^\s*\\begin\s*\{[^{}]+\}\s*\[/.exec(begin);
+  if (!m) return null;
+  let depth = 0;
+  for (let i = m[0].length; i < begin.length; i++) {
+    const c = begin[i];
+    if (c === '\\') i++;
+    else if (c === '{') depth++;
+    else if (c === '}') depth--;
+    else if (c === ']' && depth === 0)
+      return { s: m[0].length, e: i, text: begin.slice(m[0].length, i) };
+    else if (c === '\n' && begin[i + 1] === '\n') return null;
+  }
+  return null;
+}
+
+/**
+ * The theorem-like environments of one source file, in reading order, as the parser reads them
+ * (P32): each `\begin` the parser reads through, with the first words of the paragraph after it.
+ * The usual names and the file's own `\newtheorem`s.
+ */
+export function sourceTheorems(src: string): SourceTheorem[] {
+  const own = declaredTheorems({ 'main.tex': src });
+  const names = new Set([...THEOREM_LIKE, ...own]);
+  const titles = new Map<string, string>();
+  for (const m of src.matchAll(NEWTHEOREM)) titles.set(m[1].trim(), m[2].trim());
+  const blocks = parse(src, new Set([...DEFAULT_TRANSPARENT, ...own])).blocks;
+  const out: SourceTheorem[] = [];
+  blocks.forEach((b, i) => {
+    if (b.body.kind !== 'raw' || !names.has(b.body.label)) return;
+    const env = b.body.label;
+    if (!b.body.text.startsWith(`\\begin{${env}}`)) return;
+    if (b.body.text.trimEnd().endsWith(`\\end{${env}}`)) return;
+    // (A `\label` prints nothing: the words start after it.)
+    const label = (s: string) => /^\\label\s*\{[^{}]*\}$/.test(s.trim());
+    let words = '';
+    const next = blocks
+      .slice(i + 1)
+      .find((n) => n.body.kind !== 'ws' && !(n.body.kind === 'raw' && label(n.body.text)));
+    if (next?.body.kind === 'para')
+      for (const p of next.body.pieces) {
+        if (p.k === 'text') words += src.slice(next.start + p.s, next.start + p.e);
+        else if (p.k === 'ws') words += words ? ' ' : '';
+        else if (p.k === 'esc') words += p.ch ?? '';
+        else if (
+          p.k === 'atom' &&
+          !(words === '' && label(src.slice(next.start + p.s, next.start + p.e)))
+        )
+          break;
+        if (words.length > 60) break;
+      }
+    const title = titles.get(env) ?? '';
+    out.push({ env, title, note: theoremNote(b.body.text)?.text ?? '', words: words.trim() });
+  });
   return out;
 }
 
@@ -635,6 +738,8 @@ export function learnLook(input: LookInput): PaperLook {
 
   // ---- headings: the printed lines that match the source's heading titles
   const headings = matchHeadings(input.headings ?? [], lines, columns, fonts);
+  // ---- theorems: the printed lines that start with a head and go on with a theorem's body
+  const theorems = matchTheorems(input.theorems ?? [], lines, columns, fonts);
 
   // ---- usable at all (D7): one or two columns of prose width, and a line spacing
   const usable =
@@ -678,6 +783,7 @@ export function learnLook(input: LookInput): PaperLook {
     parIndent: { value: r2n(indent.v), agree: r2(pdfIndent.agree), n: pdfIndent.n },
     folio: folio && { x: r2(folio.x), y: r2(folio.y), n: folio.n },
     headings,
+    theorems,
     fonts: [...usage]
       .sort((a, b) => b[1].chars - a[1].chars)
       .map(([id, u]) => ({
@@ -819,6 +925,109 @@ function matchHeadings(
     ] as const)
       set(k);
     out[cmd] = style;
+  }
+  return out;
+}
+
+/**
+ * Each source theorem is looked for, in page order, as the first unused printed line that starts
+ * with a head (a capital, its `\newtheorem` title where the source gives one, at most 80
+ * characters) and goes on with the theorem's first words. From the lines found: the head's font,
+ * size and small capitals, the optional name's font, the font the body starts in, the head's
+ * words before its number, whether it has a number, what it ends with, and where it starts and
+ * ends. Each environment gets the commonest of each.
+ */
+function matchTheorems(
+  wanted: SourceTheorem[],
+  lines: Line[],
+  cols: ColumnBox[],
+  fonts: Record<string, LookFont>,
+): Record<string, TheoremStyle> {
+  const sorted = [...lines].sort((a, b) => a.page - b.page || b.y - a.y);
+  const nameOf = (id: string) => fonts[id]?.name ?? id;
+  type Found = Omit<TheoremStyle, 'found' | 'sample'> & { env: string; text: string };
+  const found: Found[] = [];
+  for (const w of wanted) {
+    const key = norm(w.words).slice(0, 24);
+    if (key.length < 6) continue;
+    for (const line of sorted) {
+      if (line.used) continue;
+      // The line's characters as printed, a space where items stand apart, and whose item each is.
+      let text = '';
+      const owner: number[] = [];
+      line.items.forEach((it, k) => {
+        const prev = line.items[k - 1];
+        if (prev && it.x - (prev.x + prev.w) > 1 && !/\s$/.test(text) && !/^\s/.test(it.str)) {
+          text += ' ';
+          owner.push(k - 1);
+        }
+        text += it.str;
+        for (let c = 0; c < it.str.length; c++) owner.push(k);
+      });
+      let at = -1;
+      for (let p = 1; p < text.length && p <= 80; p++)
+        if (text[p - 1] === ' ' && text[p] !== ' ' && norm(text.slice(p)).startsWith(key)) {
+          at = p;
+          break;
+        }
+      if (at < 0) continue;
+      const head = text.slice(0, at).trim();
+      if (!/^\p{Lu}/u.test(head) || (w.title && !norm(head).startsWith(norm(w.title)))) continue;
+      line.used = true;
+      const items = line.items.filter((_, k) => k < owner[at]);
+      const first = line.items[0];
+      const bodyItem = line.items[owner[at]];
+      // The head as printed: its words, its number, its name in parentheses, its punctuation.
+      const punct = /[.:]$/.test(head) ? head.slice(-1) : '';
+      let rest = head.slice(0, head.length - punct.length).trim();
+      const note = w.note ? rest.lastIndexOf('(') : -1;
+      if (note > 0) rest = rest.slice(0, note).trim();
+      const number = /\s(\S*\d\S*)$/.exec(rest)?.[1] ?? '';
+      const word = number ? rest.slice(0, -number.length).trim() : rest;
+      const noteItem =
+        note > 0 ? line.items[owner[text.indexOf('(', text.slice(0, at).lastIndexOf('('))]] : null;
+      const last = [...items].reverse().find((it) => it.str.trim());
+      const c = cols.findIndex((col) => first.x >= col.left - 1 && first.x <= col.right);
+      const startsItem = owner[at - 1] !== owner[at];
+      found.push({
+        env: w.env,
+        text: head,
+        word,
+        numbered: !!number,
+        punct,
+        head: nameOf(first.font),
+        size: r2(first.size),
+        smallCaps:
+          new Set(items.filter((i) => /[A-Z]{2}/.test(i.str)).map((i) => round(i.size, 0.1))).size >
+          1,
+        note: noteItem ? nameOf(noteItem.font) : null,
+        body: nameOf(bodyItem.font),
+        indent: c >= 0 ? r2(first.x - cols[c].left) : 0,
+        gap: startsItem && last ? r2(bodyItem.x - (last.x + last.w)) : null,
+      });
+      break;
+    }
+  }
+  const out: Record<string, TheoremStyle> = {};
+  for (const env of new Set(found.map((f) => f.env))) {
+    const hs = found.filter((h) => h.env === env);
+    const pick = <K extends keyof Found>(k: K) => vote(hs.map((h) => h[k])).v;
+    const gaps = hs.map((h) => h.gap).filter((g): g is number => g !== null);
+    out[env] = {
+      found: hs.length,
+      word: pick('word'),
+      numbered: pick('numbered'),
+      punct: pick('punct'),
+      head: pick('head'),
+      size: pick('size'),
+      smallCaps: pick('smallCaps'),
+      note: vote(hs.map((h) => h.note).filter((n) => n !== null)).v ?? null,
+      body: pick('body'),
+      indent: pick('indent'),
+      // The least: a head's line is justified, and the space after the head stretches with it.
+      gap: gaps.length ? Math.min(...gaps) : null,
+      sample: hs[0].text,
+    };
   }
   return out;
 }

@@ -2,7 +2,15 @@
 import { schema } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { expect, test } from 'vitest';
-import { footMark, isFootnote, opens, regionsOf, theoremsOf } from './regions';
+import {
+  closesTheorem,
+  footMark,
+  isFootnote,
+  opens,
+  regionsOf,
+  theoremRegions,
+  theoremsOf,
+} from './regions';
 
 const raw = (src: string) => schema.nodes.raw_block!.create({ src });
 const para = (text: string) => schema.nodes.paragraph!.create(null, schema.text(text));
@@ -51,4 +59,26 @@ test('a footnote is an inline atom, and its mark is the one its text starts with
   expect(footMark('* A star.')).toBe('*');
   expect(footMark('The noise, with no mark.')).toBeNull();
   expect(footMark('')).toBeNull();
+});
+
+test('every theorem of a document, nested ones too, and their \\end lines (P32)', () => {
+  const d = doc(
+    para('Before.'),
+    raw('\\begin{theorem}'),
+    raw('\\begin{proof}'),
+    para('Inside.'),
+    raw('\\end{proof} % checked'),
+    raw('\\end{theorem}'),
+    raw('\\end{lemma}'),
+    raw('\\begin{remark}'),
+    para('Never closed.'),
+  );
+  expect(theoremRegions(d, T)).toEqual([
+    { env: 'proof', first: 2, last: 4 },
+    { env: 'theorem', first: 1, last: 5 },
+  ]);
+  expect(closesTheorem(raw('\\end{proof} % checked'), T)).toBe(true);
+  expect(closesTheorem(raw('\\end{observation}'), T)).toBe(true);
+  expect(closesTheorem(raw('\\end{tikzpicture}'), T)).toBe(false);
+  expect(closesTheorem(para('\\end{lemma}'), T)).toBe(false);
 });
