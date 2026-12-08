@@ -366,6 +366,30 @@ test('the items of a list are blocks of their own; a label may print anything be
   expect(result.blocks[0].lines[0]).toMatchObject({ to: end(SRC, 'First item'), how: 'text' });
 });
 
+test('an item whose label the PDF gives as one piece with its first words, after a paragraph TeX ended on the list’s line (P15b)', () => {
+  // DAWN (corpus2/heldout/dawn-thermal), in Times: each bullet and the words after it are one
+  // piece of the PDF's text, starting left of the item's line box; and the paragraph before the
+  // list ends on a line TeX finished while it read `\begin{itemize}`.
+  const SRC =
+    'Our contributions are\nbelow.\n\\begin{itemize}\\setlength{\\itemsep}{0pt}\n' +
+    '\\item First item text here\n\\item Second item\n\\end{itemize}\n';
+  const result = map(SRC, [
+    { y: 100, box: 2, words: [w('Our', 1), w('contributions', 1), w('are', 1)] },
+    { y: 112, box: 2, words: [w('below.', 3)] },
+    { y: 124, box: 4, indent: -10, words: [w('• First', 4), w('item', 4)] },
+    { y: 136, box: 4, words: [w('text', 4), w('here', 5)] },
+    { y: 148, box: 5, indent: -10, words: [w('• Second', 5), w('item', 6)] },
+  ]);
+  expect(result.blocks.map((b) => [b.kind, b.confidence, b.lines.map((l) => l.y)])).toEqual([
+    ['para', 'exact', [100, 112]],
+    ['item', 'exact', [124, 136]],
+    ['item', 'exact', [148]],
+  ]);
+  // The label is printed before the item's own text on its first line.
+  expect(result.blocks[1].lead).toBe(1);
+  expect(result.blocks[1].lines[0]).toMatchObject({ to: end(SRC, 'First item'), how: 'text' });
+});
+
 test('a line says how far into its box its first character is: a paragraph’s indent (G1-F27)', () => {
   const SRC = 'Alpha beta gamma\ndelta epsilon.\n\n';
   const result = map(SRC, [

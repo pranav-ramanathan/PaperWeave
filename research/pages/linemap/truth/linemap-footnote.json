@@ -1,5 +1,5 @@
 {
-  "about": "LINEMAP-FOOTNOTE (7 Dec 2026): blocks the line map of packages/latex proves that the spike did not, each a paragraph with a footnote. Checked by the spike's marker check (scripts/pages/linemap-spike.ts truth, run with the package's lineMap() in place of the spike's own, on all six papers with --heldout): every exact block of every paper checked, no line end and no last line wrong. With LINEMAP_SABOTAGE=1 on adenkf, 279 of 279 moved line ends were caught. linemap.sandbox.test.ts holds these blocks to these lines.",
+  "about": "LINEMAP-FOOTNOTE (7 Dec 2026): blocks the line map of packages/latex proves that the spike did not, each a paragraph with a footnote. Checked by the spike's marker check (scripts/pages/linemap-spike.ts truth, run with the package's lineMap() in place of the spike's own, on all six papers with --heldout): every exact block of every paper checked, no line end and no last line wrong. With LINEMAP_SABOTAGE=1 on adenkf, 279 of 279 moved line ends were caught. linemap.sandbox.test.ts holds these blocks to these lines. P15b (8 Dec 2026): three list items of dawn-thermal, each bullet printed as one piece with its first words (Times), checked the same way on dawn-thermal (--heldout): 54 of 54 exact blocks checked, no line end and no last line wrong; with LINEMAP_SABOTAGE=1, 449 of 449 moved line ends caught.",
   "truth": {
     "iclr-main": {
       "exactBlocks": 359,
@@ -125,6 +125,173 @@
           "page": 13,
           "y": 224.12,
           "to": 51633,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    },
+    {
+      "paper": "dawn-thermal",
+      "file": "main.tex",
+      "from": 8185,
+      "to": 8491,
+      "lines": [
+        {
+          "page": 2,
+          "x": 66.97,
+          "y": 618.83,
+          "width": 227.78,
+          "lead": -8.47,
+          "to": 8340,
+          "next": 8341,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 2,
+          "x": 66.97,
+          "y": 630.78,
+          "width": 227.78,
+          "lead": 0,
+          "to": 8400,
+          "next": 8401,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 2,
+          "x": 66.97,
+          "y": 642.74,
+          "width": 227.78,
+          "lead": 0,
+          "to": 8457,
+          "next": 8458,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 2,
+          "x": 66.97,
+          "y": 654.69,
+          "width": 227.78,
+          "lead": 0,
+          "to": 8491,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    },
+    {
+      "paper": "dawn-thermal",
+      "file": "main.tex",
+      "from": 8735,
+      "to": 8963,
+      "lines": [
+        {
+          "page": 2,
+          "x": 325.72,
+          "y": 284.08,
+          "width": 227.78,
+          "lead": -8.47,
+          "to": 8793,
+          "next": 8793,
+          "hyphen": true,
+          "how": "hyphen"
+        },
+        {
+          "page": 2,
+          "x": 325.72,
+          "y": 296.04,
+          "width": 227.78,
+          "lead": 0,
+          "to": 8847,
+          "next": 8848,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 2,
+          "x": 325.72,
+          "y": 307.99,
+          "width": 227.78,
+          "lead": 0,
+          "to": 8906,
+          "next": 8907,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 2,
+          "x": 325.72,
+          "y": 319.95,
+          "width": 227.78,
+          "lead": 0,
+          "to": 8958,
+          "next": 8958,
+          "hyphen": true,
+          "how": "hyphen"
+        },
+        {
+          "page": 2,
+          "x": 325.72,
+          "y": 331.9,
+          "width": 227.78,
+          "lead": 0,
+          "to": 8963,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    },
+    {
+      "paper": "dawn-thermal",
+      "file": "main.tex",
+      "from": 8964,
+      "to": 9148,
+      "lines": [
+        {
+          "page": 2,
+          "x": 325.72,
+          "y": 345.35,
+          "width": 227.78,
+          "lead": -8.47,
+          "to": 9025,
+          "next": 9026,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 2,
+          "x": 325.72,
+          "y": 357.31,
+          "width": 227.78,
+          "lead": 0,
+          "to": 9083,
+          "next": 9084,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 2,
+          "x": 325.72,
+          "y": 369.26,
+          "width": 227.78,
+          "lead": 0,
+          "to": 9138,
+          "next": 9139,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 2,
+          "x": 325.72,
+          "y": 381.22,
+          "width": 227.78,
+          "lead": 0,
+          "to": 9148,
           "next": null,
           "hyphen": false,
           "how": "end"

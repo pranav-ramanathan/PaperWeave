@@ -714,11 +714,13 @@ export function createHard(env: HardEnv): Hards {
     const r = pieces[0]!;
     const fullWidth = r.fit === 'text' || envOfNode(node) === 'twocolumn';
     const span = one && fullWidth && env.frame.cols > 1 ? env.frame.cols : 1;
+    const what = envOfNode(node);
     return {
       kind: 'box',
       height: height(node),
       preserveHeight: true,
       ...(span > 1 ? { span } : {}),
+      ...(isFigure(what) || isTable(what) ? { float: true } : {}),
       ...(one ? { at: { page: r.page, x: r.x, y: r.y } } : {}),
     };
   };
@@ -1321,8 +1323,11 @@ export function createHard(env: HardEnv): Hards {
         return;
       }
       const k = `${b.build}|${r.page}:${r.x},${r.y},${r.w},${r.h}`;
+      // As the build printed it, the caption keeps to the printed lines (float.ts `measure`).
+      const at = () =>
+        this.captionAt ? { ...this.captionAt, fresh: this.drawing.state() === 'fresh' } : null;
       if (this.captionFor === k) {
-        if (this.captionAt !== undefined) f.show(this.captionAt);
+        if (this.captionAt !== undefined) f.show(at());
         return;
       }
       this.captionFor = k;
@@ -1330,7 +1335,7 @@ export function createHard(env: HardEnv): Hards {
         (printed) => {
           if (this.dead || this.captionFor !== k) return;
           this.captionAt = printed && { printed, rect: r, px: PX };
-          f.show(this.captionAt);
+          f.show(at());
           this.dom.setAttribute('aria-label', this.spoken());
         },
         () => {},

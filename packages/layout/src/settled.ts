@@ -26,6 +26,10 @@
 //   does a paper no build has seen (`buildColumn`). It is in step again from a page that starts
 //   where the build's page of the same number started (a block and line with `at`), as the
 //   paginator's incremental run stops where a page starts where it did before.
+//   - A title across the columns, and a LaTeX float set apart (`Block.float`), stay where the
+//     build set them while the text around them flows: LaTeX moves neither for the text written
+//     around it. A column starts below such a float if the build set no text above it there
+//     (P15b: a figure at the head of the right column, the paragraph before it typed in).
 //
 // The answer has the shape of `paginate`'s, with `Place.fixed` on the blocks set where the build
 // set them, so that the view (apps/web/lib/pages/slices.ts) can place every row. It is laid out
@@ -98,7 +102,11 @@ const before = (a: Anchor, b: Anchor) =>
  * later page (after text written after it). A box is one of them when the build set it
  *
  * - above the last row it set of the proven blocks before it, or
- * - below the first row of the next text block it proved.
+ * - below the first row of the next text block it proved, or
+ * - written as a float (`Block.float`), on a later slice than that last row, with text before the
+ *   next proven block that the build did not see as it is (typed in since): where that text's
+ *   rows were is not known, and LaTeX went on with the text after a float where the text before
+ *   it ended (P15b: a figure at the head of the right column, the paragraph after it typed in).
  *
  * A box set in reading order (a theorem's picture, a table set `[h]` where it is written) is not:
  * it is set among the blocks around it, as any proven block.
@@ -108,10 +116,16 @@ export function floatsOf(blocks: readonly Block[], anchors = blocks.map(anchorsO
   const out: boolean[] = new Array(n).fill(false);
   /** The first row of the next proven text block after each block. */
   const next: (Anchor | null)[] = new Array(n).fill(null);
+  /** Whether a text block that changed comes before it. */
+  const unknown: boolean[] = new Array(n).fill(false);
   let coming: Anchor | null = null;
+  let changed = false;
   for (let b = n - 1; b >= 0; b--) {
     next[b] = coming;
-    if (anchors[b] && !isBox(blocks[b])) coming = anchors[b]![0];
+    unknown[b] = changed;
+    if (isBox(blocks[b])) continue;
+    if (anchors[b]) [coming, changed] = [anchors[b]![0], false];
+    else if (blocks[b].changed && blocks[b].kind === 'text') changed = true;
   }
   let last: Anchor | null = null;
   for (let b = 0; b < n; b++) {
@@ -120,7 +134,10 @@ export function floatsOf(blocks: readonly Block[], anchors = blocks.map(anchorsO
     const a = at[0]!;
     if (
       isBox(blocks[b]) &&
-      ((blocks[b].span ?? 1) > 1 || (last && before(a, last)) || (next[b] && before(next[b]!, a)))
+      ((blocks[b].span ?? 1) > 1 ||
+        (last && before(a, last)) ||
+        (next[b] && before(next[b]!, a)) ||
+        (blocks[b].float && unknown[b] && last && last.slice < a.slice))
     ) {
       out[b] = true;
       continue;
@@ -156,6 +173,18 @@ export function paginateSettled(
   type Room = { b: number; slice: number; top: number; bottom: number };
   const apart = floatsOf(blocks, anchors);
   const spanning = apart.map((is, b) => is && (blocks[b].span ?? 1) > 1);
+  // Set apart where the build set it even when the text around it has to flow: a title across
+  // the columns, and a LaTeX float (`Block.float`; LaTeX does not move one for the text written
+  // around it). Any other box set apart is laid out again where it is written once what is before
+  // it flows.
+  const held = apart.map((is, b) => is && (spanning[b] || !!blocks[b].float));
+  /** The top of the first row of text the build proved on each slice. */
+  const firstText: number[] = [];
+  blocks.forEach((block, b) => {
+    if (isBox(block) || block.changed) return;
+    for (const a of anchors[b] ?? [])
+      if (a) firstText[a.slice] = Math.min(firstText[a.slice] ?? Infinity, a.top);
+  });
   const reserve = (rooms: Room[], b: number) => {
     const a = anchors[b]![0]!;
     const bottom = a.top + rowHeight(blocks[b], rules);
@@ -285,8 +314,19 @@ export function paginateSettled(
       footDone(to);
       // Below the floats set at the slice's head already (one, or one under another): the glue
       // above what comes next is kept.
-      const head = clearOf(done, to, 0);
+      // So are a float the build set above every row of text it proved there (at the column's
+      // head, under a title across the columns: LaTeX sets no text above it).
+      const top = done.reduce(
+        (h, f) =>
+          held[f.b] && f.slice === to && f.top < (firstText[to] ?? 0) ? Math.max(h, f.bottom) : h,
+        0,
+      );
+      const head = clearOf(done, to, top);
       [k, y, empty, lastH, below] = [to, head, head === 0, 0, head > 0];
+      // The view starts the slice there too: a row the page builder carries on into it (a
+      // paragraph typed in since the build, under a figure at the column's head) is drawn below
+      // the float, not under it.
+      if (head > 0) columnHeads[to] = Math.max(columnHeads[to] ?? 0, head);
     }
   };
   /** Row `line` of block `b` is in slice `s`: the block's place says so. */
@@ -348,8 +388,12 @@ export function paginateSettled(
   const columnHeads: number[] = [];
   for (const room of done)
     columnHeads[room.slice] = Math.max(columnHeads[room.slice] ?? 0, room.bottom);
-  const flowing = columnHeads.length
-    ? blocks.map((block, b) => (spanning[b] ? { ...block, height: 0, space: 0 } : block))
+  // And so does a LaTeX float.
+  held.forEach((is, b) => {
+    if (is && !spanning[b]) float(b);
+  });
+  const flowing = held.some(Boolean)
+    ? blocks.map((block, b) => (held[b] ? { ...block, height: 0, space: 0 } : block))
     : blocks;
   /** Whether a slice starting with row `line` of block `b` starts where the build's did. */
   const inStep = (b: number, line: number, s: number) => {
@@ -369,12 +413,13 @@ export function paginateSettled(
   /**
    * Lay blocks out by the page builder from row `line` of block `b`, below what is in the slice
    * being filled: up to the end (null), or to a slice that starts in step with the build, its
-   * notes held over too (`feetAsBuilt`), whose block and line are returned. A float among them is laid out where it is written, as any box;
-   * the floats set apart before them keep their room (the page builder's column starts below one
+   * notes held over too (`feetAsBuilt`), whose block and line are returned. A box set apart among
+   * them is laid out where it is written, as any box, unless it is `held`; the floats set apart
+   * before them, and those held, keep their room (the page builder's column starts below one
    * at the slice's head, and ends above one further down).
    */
   const flow = (b: number, line: number): [number, number] | null => {
-    done = done.filter((f) => spanning[f.b] || f.b < b);
+    done = done.filter((f) => held[f.b] || f.b < b);
     for (;;) {
       if (b >= n) return null;
       open(k, b, line);
@@ -394,7 +439,7 @@ export function paginateSettled(
       notes.goal -= height(k) - bottom;
       const next = buildColumn(flowing, b, line, bottom, rules, used, [], notes);
       for (let i = b; i <= next.block && i < n; i++) {
-        if (spanning[i]) continue;
+        if (held[i]) continue;
         const from = i === b ? line : 0;
         const to = i === next.block ? next.line : rowsOf(blocks[i]);
         for (let r = from; r < to; r++) stack(i, r);
@@ -598,7 +643,7 @@ export function paginateSettled(
   while (b < n) {
     // A float is where the build set it, whatever the walk is doing around it.
     if (apart[b] && line === 0) {
-      if (!spanning[b]) float(b);
+      if (!held[b]) float(b);
       b++;
       continue;
     }

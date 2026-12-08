@@ -53,8 +53,15 @@ export function matchRects(
 ): (Rect[] | null)[] {
   const groups = new Map<number, Rect[]>();
   for (const r of rects) groups.set(r.n, [...(groups.get(r.n) ?? []), r]);
+  for (const [n, g] of groups) {
+    g.sort((a, b) => a.page - b.page || a.y - b.y);
+    // A title across the columns, and lines \maketitle set in one column under it on the same
+    // page (acmart's "Abstract" and keywords, with the abstract's own text between): the picture
+    // is the part across the columns, set where it is printed (P15b).
+    if (g.length > 1 && g[0]!.fit === 'text' && g.every((r) => r.page === g[0]!.page))
+      groups.set(n, [g[0]!]);
+  }
   const all = [...groups.values()].sort((a, b) => a[0]!.from - b[0]!.from);
-  for (const g of all) g.sort((a, b) => a.page - b.page || a.y - b.y);
   const out: (Rect[] | null)[] = blocks.map(() => null);
   const taken = new Set<Rect[]>();
   blocks.forEach((b, i) => {

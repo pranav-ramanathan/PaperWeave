@@ -122,9 +122,15 @@ export async function lookHeldPaper(
 /**
  * The paper open in Pages on `page` is settled on its latest build (see `settledPaper`); `after`:
  * a build later than that one, of the text as it is now. `pictures`: the blocks that must be drawn
- * from the build (every one, unless a spec names those it is about).
+ * from the build (every one, unless a spec names those it is about). `status`: what the status
+ * then says (that it matches the PDF, or how nearly, unless a spec names what it says).
  */
-export async function settledOn(page: Page, after = '', pictures = '[data-crop]'): Promise<Built> {
+export async function settledOn(
+  page: Page,
+  after = '',
+  pictures = '[data-crop]',
+  status: RegExp = /^(Matches the PDF|Approximate: )/,
+): Promise<Built> {
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 60_000 });
   // The latest build, of the text as it is, and its line map: a build made while a co-author was
   // still typing is followed by another, and has no map of its own.
@@ -152,9 +158,7 @@ export async function settledOn(page: Page, after = '', pictures = '[data-crop]'
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 90_000 });
   await expect(page.locator(ROOT)).toHaveAttribute('data-printed', build, { timeout: 60_000 });
   await atRest(page);
-  await expect(page.locator(STATUS)).toHaveText(/^(Matches the PDF|Approximate: )/, {
-    timeout: 90_000,
-  });
+  await expect(page.locator(STATUS)).toHaveText(status, { timeout: 90_000 });
   // Every picture is the build's: drawn, and named by what the PDF prints there. (The reference
   // list is drawn as the PDF's text, P52: read from the build in the same way.)
   const crops = page.locator(`${GALLEY} > ${pictures}:not(.pg-covered)`);

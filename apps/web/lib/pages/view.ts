@@ -98,7 +98,16 @@ import { pressOf } from './press';
 import { readScreen } from './selection';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
-import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
+import {
+  itemMargins,
+  jumpAt,
+  place,
+  type Placement,
+  rowBox,
+  sliceOfRow,
+  sliceRules,
+  target,
+} from './slices';
 import type { HeldEdits } from './held';
 import { altTool, type Held, hold, type PagesTool, TOOL_KEYS, whereHeld } from './tools';
 import { type Refused, refusedWords, type SourceRange, stretchOf } from './stretch';
@@ -601,6 +610,7 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
     had.height === want.height &&
     had.preserveHeight === want.preserveHeight &&
     had.span === want.span &&
+    had.float === want.float &&
     had.space === want.space &&
     had.penalty === want.penalty &&
     had.at === want.at &&
@@ -833,6 +843,7 @@ function lay(
                 at,
                 changed,
                 span: role?.kind === 'box' ? role.span : undefined,
+                float: role?.kind === 'box' ? role.float : undefined,
               }
             : {
                 kind: laid.kind,
@@ -985,22 +996,25 @@ const roughOf = (laid: Laid) => !!laid.rough || laid.parts.some((part) => part.r
 function decorateFar(laid: Laid, p: Placement['blocks'][number], f: Frame): Decoration {
   return Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
     class: `pg-b pg-far s${p.slice}${laid.flush ? ' pg-ni' : ''}`,
-    style: placeOf(p, f),
+    style: placeOf(p, f, laid.node.type.name === 'frozen'),
   });
 }
 
 /**
  * A block's box where the layout put it. Set where a build set it (slices.ts): a padding less
- * than nothing is a margin, and its lines start where TeX's do.
+ * than nothing is a margin, and its lines start where TeX's do. So is the room above a block that
+ * draws its own box (`boxed`: a paragraph that is not valid LaTeX yet, framed and washed): as its
+ * padding, the frame would be drawn round the floats over that room (P15b: a figure and a table
+ * at a page's head, held there, and the damaged paragraph after them set below them).
  */
-const placeOf = (p: Placement['blocks'][number], f: Frame) =>
+const placeOf = (p: Placement['blocks'][number], f: Frame, boxed = false) =>
   p.apart
     ? // A float: out of the flow, where the build set it (slices.ts `Placed.apart`). Above the
       // boxes of the blocks in the flow (G1-F26): the first block set below a float at the head
       // of a page has the float's room as its padding, and its box was over the float, so a
       // click on the table, or on its "This did not compile", went to the equation below it.
       `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${f.colW + ((p.span ?? 1) - 1) * (f.colW + f.colGap)}px;height:${p.height}px;padding-top:0;z-index:1`
-    : p.pad < 0
+    : p.pad < 0 || (boxed && p.pad > 0)
       ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
       : `height:${p.height}px;padding-top:${p.pad}px`;
 
@@ -1014,17 +1028,23 @@ function decorate(
 ): Decoration[] {
   const split = p.splits.length > 0;
   const splitClass = split ? (f.cols > 1 ? ' pg-x pg-multicolumn' : ' pg-x') : '';
-  const where = placeOf(p, f);
+  const where = placeOf(p, f, laid.node.type.name === 'frozen');
   // A paragraph's box is TeX's line box too: as wide as its lines (the abstract's is narrower).
   const { shift, width, firstLineInset } = laid.settled;
   // A single line's horizontal position is still known when earlier edits reflow it vertically.
   const measured = p.shown || firstLineInset;
-  const left = measured && shift ? `;left:${target(p.slice, f).x + shift}px` : '';
-  const wide = measured && width && laid.node.type.name === 'paragraph' ? `;width:${width}px` : '';
   // Every line of it ends in a jump (slices.ts): a line wider on the page than TeX's (a citation
   // drawn as its source) runs on past the column rather than wrap onto the next line's row
   // (`pg-set`, pages-view.css).
   const whole = p.jumps?.every((j, row) => row === 0 || j !== undefined);
+  // Not for a block split across columns whose lines may wrap (rows the build did not set, before
+  // the ones it did): its box is the text block's, from the first column, and a line in the second
+  // starts past an offset a column wide (`pg-x`, pages-view.css), which a column-wide box would
+  // wrap onto a row of its own.
+  const across = split && f.cols > 1 && !whole;
+  const left = measured && shift && !across ? `;left:${target(p.slice, f).x + shift}px` : '';
+  const wide =
+    measured && width && laid.node.type.name === 'paragraph' && !across ? `;width:${width}px` : '';
   const out = [
     Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
       class: `pg-b s${p.slice}${splitClass}${laid.flush ? ' pg-ni' : ''}${moved ? ' pg-settled' : ''}${whole ? ' pg-set' : ''}`,
@@ -1033,9 +1053,14 @@ function decorate(
       ...(pinned ? { 'data-pinned': '' } : {}),
     }),
   ];
+  // A list item after the first starts where its row goes by the margin above it.
+  const margins = itemMargins(
+    p,
+    laid.parts.map((part) => ({ row: part.row, lines: part.lines.length })),
+    laid.lh,
+  );
   laid.parts.forEach((part, i) => {
-    // A list item after the first starts where its row goes by the margin above it.
-    const jump = i > 0 ? jumpAt(p, part.row) : null;
+    const jump = margins[i];
     const rightItem =
       split &&
       f.cols > 1 &&
@@ -1045,7 +1070,11 @@ function decorate(
       out.push(
         Decoration.node(part.pos - 1, part.pos - 1 + part.node.nodeSize, {
           ...(jump === null ? {} : { style: `margin-top:${jump}px` }),
-          ...(rightItem ? { class: 'pg-list-right' } : {}),
+          // Its lines start past an offset a column wide, the offset and a line as wide as the
+          // item's box from the list's indent: a line drawn a hair wider (TeX's line, justified)
+          // would wrap under the offset, into the first column. Its lines are broken already, so
+          // it runs on instead (`pg-set`).
+          ...(rightItem ? { class: 'pg-list-right pg-set' } : {}),
         }),
       );
     out.push(

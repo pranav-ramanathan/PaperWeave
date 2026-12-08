@@ -167,6 +167,14 @@ export type CaptionPlace = {
   rect: { y: number; h: number };
   /** CSS pixels to a point. */
   px: number;
+  /**
+   * The figure is as the build printed it. Its caption is then set over the printed one only in
+   * as many lines as the PDF has: in more (a macro drawn as its LaTeX, wider than what TeX set),
+   * the figure would be taller than its picture, over the text the build set under it (P15b, a
+   * float set where the build set it), so the PDF's own caption shows, until the person asks for
+   * the caption (the bar's Caption button).
+   */
+  fresh?: boolean;
 };
 
 /**
@@ -216,6 +224,9 @@ export class Figure {
   private place: CaptionPlace | null = null;
   private label = '';
   private extraPx = 0;
+  /** The caret has been in the caption, or the person asked for it (`focusCaption`): it is not
+   * taken away for the PDF's. */
+  private asked = false;
   private dead = false;
   private readonly latexButton: HTMLButtonElement;
   private readonly captionButton: HTMLButtonElement;
@@ -365,7 +376,13 @@ export class Figure {
 
   /** Put the caret in the caption, at one end. */
   focusCaption(at: 'start' | 'end'): boolean {
-    if (!this.part || this.cap.hidden) return false;
+    if (!this.part || !this.place) return false;
+    // Where the PDF's own caption shows for this one (`measure`), it is set over it again.
+    this.asked = true;
+    if (this.cap.hidden) {
+      this.cap.hidden = false;
+      this.measure();
+    }
     this.part.focus(at);
     return true;
   }
@@ -445,7 +462,10 @@ export class Figure {
       this.cap.style.minHeight = `${Math.max(0, room)}px`;
       const text = this.part!.view.dom;
       const rows = Math.round(text.offsetHeight / lineH);
-      extra = Math.max(0, rows - p.printed.lines) * lineH;
+      // Until the person asks for it (the bar's Caption button): then it is theirs to edit, as tall
+      // as it is.
+      if (p.fresh && rows > p.printed.lines && !this.asked) this.cap.hidden = true;
+      else extra = Math.max(0, rows - p.printed.lines) * lineH;
     }
     this.host.style.paddingBottom = extra ? `${extra}px` : '';
     if (Math.abs(extra - this.extraPx) >= 0.5) {
@@ -456,6 +476,7 @@ export class Figure {
 
   /** The caret came into the caption: the figure is the page's selection, quietly. */
   private focused() {
+    this.asked = true;
     this.env.hold();
     // What is typed in the caption is an undo step of its own.
     this.env.undo?.stop?.();

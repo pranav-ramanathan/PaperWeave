@@ -180,6 +180,8 @@ export type BlockRole =
       preserveHeight?: boolean;
       /** Columns of a page occupied by a single picture. */
       span?: number;
+      /** A LaTeX float (a figure or a table): a build may set it out of reading order. */
+      float?: boolean;
       /**
        * Where the build put its top left corner (a picture of the PDF, G1-F8): its page and PDF
        * points from that page's top left. While the block is as the build saw it, the layout sets

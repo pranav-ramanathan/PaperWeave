@@ -51,6 +51,9 @@ export type Block = {
   preserveHeight?: boolean;
   /** Columns a box proven by a build spans, starting at its anchor. */
   span?: number;
+  /** A box written as a LaTeX float (a figure or a table): a build may set it out of reading
+   * order (settled.ts `floatsOf`). */
+  float?: boolean;
   /** The glue above the block. It is in the galley, but dropped at the top of a page. */
   space?: number;
   /** How far that glue may stretch (TeX's `plus`). Only used to judge breaks. */

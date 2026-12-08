@@ -826,6 +826,9 @@ function lineEnd(hyphen: boolean, jump: number | null, soft: boolean, said: Said
     if (!hyphen) return end;
     const span = document.createElement('span');
     span.className = 'pg-hy';
+    // A jump up, to the head of the next column beside this one (P15b): Chromium does not carry it
+    // out of an inline box, and the rows after it stayed below. So the span is no box of its own.
+    if (jump !== null && jump < 0) span.style.display = 'contents';
     span.append(end);
     if (said) {
       span.dataset.rest = said.rest;
