@@ -98,15 +98,12 @@ const PAPERS: Paper[] = [
     may: [/^Page 2: Table 1 is drawn \d+ pt lower than in the PDF, clear of the text before it\.$/],
   },
   {
-    // The Overleaf user's: an `enumerate` is not in the line map, so it is listed; the float, the
-    // headings and the theorems are as the PDF's. (Its first paragraph, with a footnote, was listed
-    // too until LINEMAP-FOOTNOTE: the line map now proves it, on its own lines.)
+    // The Overleaf user's: nothing differs. Its `enumerate` was listed until P15b, whose line map
+    // proves list items; its first paragraph, with a footnote, until LINEMAP-FOOTNOTE.
     name: 'ward',
     files: [file(HERE, 'ward.tex', 'main.tex'), file(HERE, 'ward.bib', 'refs.bib')],
     pages: 3,
-    parts: [
-      /^Page 1: the list “a cover-traffic schedule with…” may break its lines differently: its line ends could not be read from the PDF\.$/,
-    ],
+    parts: null,
   },
   // The mathematician's: nothing differs.
   { name: 'kalman', files: [file(HERE, 'kalman.tex', 'main.tex')], pages: 2, parts: null },
