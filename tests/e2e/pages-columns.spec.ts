@@ -339,7 +339,7 @@ test('DAWN, in two columns: each row where the PDF prints it, the wide figure a 
   expect(want).not.toBe(main);
   await savedBytes(page, want, () => exported(page), { within: 30_000 });
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
-  await atRest(page);
+  await atRest(page, { held: true });
   await expect(page.locator(STATUS)).not.toHaveText(/hidden/);
   const live = await drawnRows(page);
   const typed = live.find((r) => r.text.includes('Kestrel'));
