@@ -1,7 +1,7 @@
 # Pages: handing the coordinator's job to the next agent
 
 _Kept current by the coordinator at each merge and each hourly check-in. Last updated: 8 December
-2026, 17:15 UTC._
+2026, 19:05 UTC._
 
 This is for whoever carries Pages on after the current coordinating agent stops (usage limit,
 container gone, or a new session). Part 1 is the state of the work. Part 2 is how the job is done.
@@ -64,19 +64,43 @@ were already merged.
 #525 P20a, #526 P20 (title block drawn and typed in place), #527 BOX-FIT, #528 P30 (simple tables,
 cells typed in place), #529 docs, #530 REVIEW-SELECT, #531 (REVIEW-SELECT's listener only on
 read-only pages; #530 had slowed the page-3 edit window), #532 CLAIMS-SUBJECT, #533 FIELDOPEN-PARTS,
-#534 F29-PERCENT, #535 docs, #538 this handoff.
+#534 F29-PERCENT, #535 docs, #538 and #539 this handoff, #540 P36-core (the paper as one document,
+`packages/bridge/src/paper.ts`), #541 SAFETY-NET (`apps/web/lib/pages/opens.ts`), #536 P15c
+(footnotes at the page foot), #542 CITE-AUX (natbib labels, several keys, notes), #544 SYNC-COPY (a
+late unload no longer takes the open copy away; it could cut one person off from everyone's typing),
+#545 (P15c's status said "caught up" before the notes were drawn from the build).
 
-### In flight (agents, branches, test slots)
+### What the acceptance check found (#546, run on main before #541)
 
-| Task                      | Branch               | Slot | PR   | State                                                                                                                                         |
-| ------------------------- | -------------------- | ---- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| P15c-VIEW (notes at foot) | `pages/p15c-view`    | C    | #536 | Required checks green; `repeat` fails in its own new spec (`pages-footnotes-foot.spec.ts:220`). Agent root-causing; no auto-merge until then. |
-| P32 (theorems and proofs) | `pages/p32-theorems` | E    | #537 | CI running on the new head. Changes 8 existing specs: read every changed line. Merge `main` in after #536.                                    |
-| SYNC-COPY                 | `pages/sync-copy`    | D    | —    | Root-causing the stale-copy log line (4 of 6 `main` runs).                                                                                    |
-| CITE-AUX                  | `pages/cite-aux`     | A    | —    | Follow-ups to #510 (natbib labels, several keys, toc numbers); scope being checked against main.                                              |
-| P36-core                  | `pages/p36-core`     | —    | —    | Unit tests only: the paper as one document across `\input` files.                                                                             |
-| ACCEPT                    | `pages/accept`       | B    | —    | The acceptance spec (item 5).                                                                                                                 |
-| SAFETY-NET                | `pages/safety-net`   | G    | —    | Slot G is new: web 3700, sync 4700, database `paperweave_g`.                                                                                  |
+Six of the seven papers take a typed word in every section with every source byte exact, and build:
+amortized-evidence (amsart), iclr-main, lind-jepa (two columns, an algorithm `\input` in the body),
+adenkf (`\input`s in the preamble), dawn-thermal (two columns) and the ICML-style fixture ("Matches
+the PDF"). 75 words typed, none lost or misplaced. **Two columns do not break editing or saving**;
+they cost fidelity ("Approximate"). The one failure is copied-perturbed (acmart): its sections are
+all in `\input` files (needs P36-view) and the import picks XeLaTeX for it (ENGINE-PICK).
+
+### In flight: stopped at 19:04 UTC by the weekly usage limit (resets 13 December, 01:00 UTC)
+
+Every agent and workflow stopped at the limit. Their work is pushed (unfinished work as WIP commits).
+After the reset, resume each agent with SendMessage if this session still exists; otherwise start a
+new agent on the branch with its brief and "your branch already has these commits".
+
+| Task                              | Branch (head)                           | Slot | PR   | State                                                                                                                                                                                                                                                                                                                            |
+| --------------------------------- | --------------------------------------- | ---- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P32 (theorems and proofs)         | `pages/p32-theorems` (4047a0b)          | E    | #537 | Done: review blocker fixed, main merged in, auto-merge on. Merges when CI is green.                                                                                                                                                                                                                                              |
+| CITE-AUX review follow-ups        | `pages/cite-aux-review` (0193bfc)       | A    | #547 | Done; auto-merge on.                                                                                                                                                                                                                                                                                                             |
+| P36-view (several files)          | `pages/p36-view` (aeefaaa)              | H    | #543 | All checks green. Its review round (bytes, tests, scope) did not finish: run it, fix what it confirms, then auto-merge. Then delete the multi-file rule in `opens.ts` and flip copied-perturbed's expected failure.                                                                                                              |
+| P15b-cols (two columns)           | `pages/p15b-cols` (c0a9c03 WIP)         | F    | —    | Being built; `tests/e2e/pages-columns.spec.ts` and the layout changes are WIP.                                                                                                                                                                                                                                                   |
+| Two-column rule out of `opens.ts` | `pages/opens-two-columns` (a35b9d6 WIP) | B    | —    | The fix is one deletion plus its tests. The WIP holds copies of #546's files (merged since): merge main in and drop the copies. Evidence: #546's table.                                                                                                                                                                          |
+| SYNC leave race                   | `pages/sync-leave-race` (3f16aba)       | D    | —    | A structural edit sent just before its author leaves reaches only the unloaded copy. Reproduced by #544's reviewers (`rv544-command-split-probe.patch` in the coordinator's scratchpad, and the fix idea: apply `done.update` to `documents.get(name)` too, or `catchUp`). Saved bytes are right; the open copy doesn't show it. |
+| ENGINE-PICK                       | `pages/engine-pick` (5a239f1)           | G    | —    | acmart's own class loads unicode-math inside `\ifxetex`; the import counts it and picks XeLaTeX, and the build fails. The agent had committed its fix and was running tests: check, open the PR.                                                                                                                                 |
+| ICML-REAL                         | `pages/icml-real` (1eb1b6d)             | A    | —    | The real ICML 2026 template (https://media.icml.cc/Conferences/ICML2026/Styles/icml2026.zip) as acceptance rows: as shipped, and split into `\input` files. Check its licence before committing the kit.                                                                                                                         |
+
+The #537 review (4 lenses) confirmed only the blocker now fixed; 7 of its other findings were not
+verified before the limit (LOOK_VERSION not bumped; `\emph` in an italic head; missing theorem
+numbers; heads drawn as raw LaTeX with an optional argument; matchTheorems taking a body; proofs
+ending in a display; matchTheorems' cost). See `wf_c5780e79-c4b` in the coordinator's session, or
+review #537 again after it merges and fix what holds in a follow-up.
 
 If the agents are gone (a new session cannot resume them), each branch is on GitHub: read its last
 commits and its PR (if any), then start a new agent on the same branch with the same brief and "your
@@ -84,11 +108,11 @@ branch already has these commits; continue from them".
 
 ### Next, in order (as agents free up)
 
-1. P15b-cols as soon as #536 merges; then wide floats as PDF pictures.
-2. P36a after SYNC-COPY merges; then P36-view (it owns `FileEditor.tsx` after SAFETY-NET merges).
-3. As items 2 and 3 land, delete their line in SAFETY-NET's rule and flip their expected failures in
-   `pages-accept.spec.ts`.
-4. When ACCEPT is green with no expected failures left, ask the owner to try their own paper.
+1. Merge #537, #546, #547 as CI goes green; then the two-column rule's removal; then #543 after its
+   review; then P15b-cols.
+2. As items 2 and 3 land, flip their expected failures in `pages-accept.spec.ts`.
+3. When ACCEPT is green with no expected failures left, and the real ICML template rows pass, ask
+   the owner to try their own paper.
 
 **Not to start:** anything in "Dropped" above; SEC-BUILD-READS and SEC-SYNC-ROLE (owner decisions);
 anything that changes required checks or `ci.yml`.
