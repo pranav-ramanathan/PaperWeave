@@ -48,10 +48,10 @@ const RESULTS = join(HERE, '..', '..', 'test-results');
 
 /**
  * Since #543 and #550 it opens in Pages, builds, and exports exactly, but no section's prose is
- * reached on the page to type in: acmart's two columns (P15b, #554) are re-checked when it lands.
+ * shown once on the page to type in, with or without P15b's columns (#554): the cause is open.
  */
 const COPIED_PERTURBED =
-  'P15b (#554): none of the 16 sections is reached on the page to type in (acmart, two columns); it opens in Pages, builds, and exports exactly';
+  'none of the 16 sections is shown on the page to type in (acmart, two columns, \\input files); it opens in Pages, builds, and exports exactly';
 
 type Paper = {
   name: string;
