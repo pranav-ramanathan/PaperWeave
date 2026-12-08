@@ -281,11 +281,13 @@ const drawn = (page: Page): Promise<Drawn> =>
         s.getBoundingClientRect(),
       );
       // How far below the top of a character's box its baseline is, per font: measured on a
-      // probe set in the same font (a character's box is the font's ascent above the baseline).
+      // probe set in the same font (a character's box is the font's ascent above the baseline),
+      // hinted or not as it is drawn (a command the build printed is drawn unhinted, BOX-FIT, and
+      // its ascent is then not a whole pixel).
       const below = new Map<string, number>();
       const baselineBelow = (el: Element) => {
         const cs = getComputedStyle(el);
-        const key = `${cs.fontStyle}|${cs.fontWeight}|${cs.fontSize}|${cs.fontFamily}`;
+        const key = `${cs.fontStyle}|${cs.fontWeight}|${cs.fontSize}|${cs.fontFamily}|${cs.textRendering}`;
         const known = below.get(key);
         if (known !== undefined) return known;
         const box = document.createElement('div');
@@ -296,6 +298,7 @@ const drawn = (page: Page): Promise<Drawn> =>
           fontWeight: cs.fontWeight,
           fontSize: cs.fontSize,
           fontFamily: cs.fontFamily,
+          textRendering: cs.textRendering,
         });
         span.textContent = 'H';
         const mark = document.createElement('span');
