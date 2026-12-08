@@ -7,6 +7,7 @@ import {
   audit,
   emailedLink,
   MAIL,
+  PAPER,
   person,
   run,
   selectWord,
@@ -34,7 +35,7 @@ const MAIN = [
   '\\end{document}',
   '',
 ].join('\n');
-const VISUAL = '.editor .visual .ProseMirror';
+const VISUAL = PAPER;
 /** How the Review drawer names a person: the part of their address before the @. */
 const short = (email: string) => email.split('@')[0];
 /** Open the reply form under a thread: it waits behind a compact `Reply` button. */
