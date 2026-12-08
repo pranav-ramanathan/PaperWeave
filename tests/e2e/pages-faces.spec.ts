@@ -355,19 +355,20 @@ const after = (page: Page, word: string) =>
     [GALLEY, word] as const,
   );
 
-/** Where the file has theorems, proofs and lemmas: pictures of the PDF on the page (G1-F16's). */
-const pictured = (main: string) =>
-  [...main.matchAll(/\\begin\{(theorem|proof|lemma)\}[\s\S]*?\\end\{\1\}/g)].map((m) => [
-    m.index,
-    m.index + m[0].length,
-  ]);
+/**
+ * Where the file has no words of the text: its preamble. (A word written there once, in a macro's
+ * definition, is drawn by the macro's atom, which a click selects: "TODO" of `\todo`.) Until P32
+ * the theorems, proofs and lemmas were left out too, as pictures of the PDF on the page (G1-F16's);
+ * they are text now, and their words are clicked as any.
+ */
+const notText = (main: string) => [[0, main.indexOf('\\begin{document}')]];
 
 /**
  * Words to click after: on every row of every paragraph and list as drawn, its last word of four
- * letters or more that is written once in the file and drawn once, and is not in a picture.
+ * letters or more that is written once in the file and drawn once, and is not in the preamble.
  */
 async function wordsOf(page: Page, main: string) {
-  const boxes = pictured(main);
+  const boxes = notText(main);
   const galley = await page.locator(GALLEY).evaluate((e) => e.textContent ?? '');
   const once = (text: string, w: string) => {
     const re = new RegExp(`(?<!\\p{L})${w}(?!\\p{L})`, 'gu');

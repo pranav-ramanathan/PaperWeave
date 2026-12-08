@@ -1,5 +1,6 @@
-// Pages, what M1 doesn't draw takes its PDF room (G1-F8). Theorem environments, a footnote, a
-// table and the title are not drawn by the page itself yet (that is M2: P32, P27, P30, P20). The
+// Pages, what M1 doesn't draw takes its PDF room (G1-F8). A footnote, a table and the title are
+// not drawn by the page itself yet (that is M2: P27, P30, P20); theorem environments were not
+// either until P32, which draws them as text (pages-theorem.spec.ts), so they are no crops here. The
 // mathematician of the G1 run saw them as raw `\begin{lemma}` slabs saying "Appears after the next
 // build", with the text pinned to the PDF's baselines drawn over them; keyboard-sr found the title
 // and the table named "LaTeX: maketitle, 1 lines" and cut off at 400%. Here, on a trimmed copy of
@@ -42,17 +43,19 @@ const MAIN = readFileSync(
   'utf8',
 );
 
-/** What the build of the fixture prints that the page does not draw itself, in reading order. */
-const UNDRAWN = [
-  'maketitle',
-  'definition',
-  'table',
-  'lemma',
-  'proof',
-  'theorem',
-  'corollary',
-  'remark',
-  'footnote',
+/**
+ * What the build of the fixture prints that the page does not draw itself, in reading order.
+ * (Until P32 its definition, lemma, proof, theorem, corollary and remark too.)
+ */
+const UNDRAWN = ['maketitle', 'table', 'footnote'];
+/** The theorems of the fixture: drawn by the page as text since P32, each by its head. */
+const THEOREMS = [
+  'Definition 1.1.',
+  'Lemma 2.1.',
+  'Proof.',
+  'Theorem 2.2 (Uniform bound).',
+  'Corollary 2.3.',
+  'Remark 2.4.',
 ];
 
 type Rect = { env: string; n: number; page: number; x: number; y: number; w: number; h: number };
@@ -342,7 +345,7 @@ async function wrong(page: Page) {
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join('; ')}`);
 }
 
-test('theorems, a footnote, a table and the title: their own room before the build, then crops of the PDF where it put them', async ({
+test('a footnote, a table and the title: their own room before the build, then crops of the PDF where it put them; the theorems as text', async ({
   browser,
 }) => {
   test.setTimeout(420_000);
@@ -381,6 +384,8 @@ test('theorems, a footnote, a table and the title: their own room before the bui
     .toEqual([...UNDRAWN].sort());
   const after = await shown(page);
   expect(after.placeholders).toEqual([]);
+  // The theorems are no crops: each is drawn as text, its head as the PDF prints it (P32).
+  await expect(page.locator(`${GALLEY} .pg-thm-head`)).toHaveText(THEOREMS);
   expect(await page.locator(GALLEY).textContent()).not.toContain('\\begin{');
   expect(await page.locator(GALLEY).textContent()).not.toContain('Appears after the next build');
 
@@ -466,22 +471,22 @@ test('a block the build drew nowhere Pages can find is its place-holder, under n
 }) => {
   test.setTimeout(420_000);
   const { page, email } = await open(browser, 'pages-unsupported-missing');
-  // The build's rectangles as the page gets them, less the lemma's: as if the build had drawn it
-  // where the page cannot find it.
+  // The build's rectangles as the page gets them, less the table's: as if the build had drawn it
+  // where the page cannot find it. (Until P32 the lemma's: a theorem is drawn as text now.)
   await page.route('**/projects/*/builds/*/lines', async (route) => {
     const res = await route.fetch();
     if (res.status() !== 200) return route.fulfill({ response: res });
     const map = (await res.json()) as { rects: Rect[] };
-    map.rects = map.rects.filter((r) => r.env !== 'lemma');
+    map.rects = map.rects.filter((r) => r.env !== 'table');
     return route.fulfill({ response: res, json: map });
   });
   await importPaper(page, email);
   await settled(page);
   await expect
     .poll(async () => (await shown(page)).placeholders.map((p) => p.env), {
-      message: 'the lemma is its place-holder',
+      message: 'the table is its place-holder',
     })
-    .toContain('lemma');
+    .toContain('table');
   await expect
     .poll(
       async () =>
@@ -490,12 +495,12 @@ test('a block the build drew nowhere Pages can find is its place-holder, under n
     )
     .toBe(UNDRAWN.length - 1);
   const s = await shown(page);
-  expect(s.placeholders.map((p) => p.env)).toEqual(['lemma']);
+  expect(s.placeholders.map((p) => p.env)).toEqual(['table']);
   expect(overlapping(s)).toEqual([]);
   await expect(page.locator(STATUS)).not.toHaveText(MATCHES);
   await expect(page.locator(STATUS)).toHaveText(/^Approximate/);
   expect(await parts(page)).toContainEqual(
-    expect.stringMatching(/a lemma is not drawn in Pages yet/),
+    expect.stringMatching(/a table is not drawn in Pages yet/),
   );
   expect(await wrong(page)).toEqual([]);
 });

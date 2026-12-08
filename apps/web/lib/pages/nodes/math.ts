@@ -516,6 +516,14 @@ export function createMaths(env: MathEnv): Maths {
     },
     { rootMargin: NEAR_MARGIN, scrollMargin: NEAR_MARGIN } as IntersectionObserverInit,
   );
+  // A display drawn in the reading layout is fitted to its column (`fitColumn`) whenever its box
+  // changes size: the column changes, or it is drawn (again), which sets its height.
+  const columns =
+    typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver((boxes) => {
+          for (const box of boxes) byDom.get(box.target)?.fitColumn();
+        });
   class MathView implements NodeView {
     dom: HTMLElement;
     node: PMNode;
@@ -541,6 +549,7 @@ export function createMaths(env: MathEnv): Maths {
       this.dom.setAttribute('role', 'group');
       this.dom.setAttribute('aria-label', this.display ? 'equation' : 'formula');
       nearby.observe(this.dom);
+      if (this.display) columns?.observe(this.dom);
       if (this.display) this.offNumbers = onNumbers(() => this.open || this.show());
     }
 
@@ -609,6 +618,26 @@ export function createMaths(env: MathEnv): Maths {
       dom.setAttribute('role', 'group');
       dom.setAttribute('aria-label', this.display ? 'equation' : 'formula');
       if (how === 'raw') dom.title = src;
+    }
+
+    /**
+     * In the reading layout (a narrow window, or 400% zoom), a display wider than its column is
+     * drawn smaller, to the column's width, as a picture of the PDF is there (hardview.ts): never
+     * cut off, and nothing beside it to scroll to that the keyboard could not reach (WCAG 1.4.10,
+     * 2.1.1). On the page it is drawn at the PDF's size, as before.
+     */
+    fitColumn() {
+      if (!this.display || this.open || this.dead) return;
+      const box = this.dom.querySelector<HTMLElement>(':scope > .katex-display');
+      const formula = box?.firstElementChild as HTMLElement | null | undefined;
+      if (!box || !formula) return;
+      formula.style.zoom = '';
+      if (!this.dom.closest('[data-reading]') || !box.clientWidth) return;
+      // Twice at most: once by the ratio, once more for what rounding to pixels left over.
+      for (let i = 0; i < 2 && box.scrollWidth > box.clientWidth; i++) {
+        const zoom = (Number(formula.style.zoom) || 1) * (box.clientWidth / box.scrollWidth);
+        formula.style.zoom = String(Math.floor(zoom * 1000) / 1000);
+      }
     }
 
     /** The formula as the paper has it, with its number, drawn into `into`. */
@@ -728,6 +757,7 @@ export function createMaths(env: MathEnv): Maths {
         this.hold(o, draftOf(o), o.changed || o.conflict, false);
       this.dead = true;
       nearby.unobserve(this.dom);
+      columns?.unobserve(this.dom);
       live.delete(this);
       this.offNumbers?.();
       if (current === this) current = null;
@@ -1547,6 +1577,7 @@ export function createMaths(env: MathEnv): Maths {
       offBuilt();
       for (const m of [...live]) m.destroy();
       nearby.disconnect();
+      columns?.disconnect();
       style.remove();
       probe.remove();
     },
