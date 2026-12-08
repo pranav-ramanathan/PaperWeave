@@ -22,7 +22,7 @@ import { baseKeymap } from '@tiptap/pm/commands';
 import { keymap } from '@tiptap/pm/keymap';
 import { EditorState, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { ReplaceStep } from '@tiptap/pm/transform';
-import { EditorView } from '@tiptap/pm/view';
+import { type EditorProps, EditorView } from '@tiptap/pm/view';
 import { VISUAL_SHORTCUTS } from '../../visual';
 import { requestCompile } from '../../workspace-bus';
 import { erasePlugin, namedBySource } from '../erase';
@@ -90,6 +90,8 @@ export type PartOptions = {
   exit(how: MiniExit): boolean;
   /** An edit of its words was written. */
   applied?(): void;
+  /** How its atoms are drawn, where not as their LaTeX (a title's line break, P20). */
+  nodeViews?: EditorProps['nodeViews'];
 };
 
 export type PartEditor = {
@@ -145,6 +147,7 @@ export function partEditor(o: PartOptions, first: Note): PartEditor {
         ],
       }),
       editable: () => o.editable(),
+      ...(o.nodeViews ? { nodeViews: o.nodeViews } : {}),
       attributes: {
         class: o.className,
         role: 'textbox',

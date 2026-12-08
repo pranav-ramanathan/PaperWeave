@@ -61,20 +61,22 @@ export async function settledPaper(
   browser: Parameters<typeof person>[0],
   paper: { name: string; files: { path: string; text: string | Buffer }[] },
   who = `pagebreaks-${paper.name}`,
+  pictures = '[data-crop]',
 ): Promise<{ page: Page; email: string } & Built> {
   const { page, email } = await person(browser, who);
   await page.setViewportSize({ width: 1280, height: 900 });
   await signInWithPaper(page, email, `${who} ${run}`, paper.files);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
-  return { page, email, ...(await settledOn(page)) };
+  return { page, email, ...(await settledOn(page, '', pictures)) };
 }
 
 /**
  * The paper open in Pages on `page` is settled on its latest build (see `settledPaper`); `after`:
- * a build later than that one, of the text as it is now.
+ * a build later than that one, of the text as it is now. `pictures`: the blocks that must be drawn
+ * from the build (every one, unless a spec names those it is about).
  */
-export async function settledOn(page: Page, after = ''): Promise<Built> {
+export async function settledOn(page: Page, after = '', pictures = '[data-crop]'): Promise<Built> {
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 60_000 });
   // The latest build, of the text as it is, and its line map: a build made while a co-author was
   // still typing is followed by another, and has no map of its own.
@@ -107,7 +109,7 @@ export async function settledOn(page: Page, after = ''): Promise<Built> {
   });
   // Every picture is the build's: drawn, and named by what the PDF prints there. (The reference
   // list is drawn as the PDF's text, P52: read from the build in the same way.)
-  const crops = page.locator(`${GALLEY} > [data-crop]:not(.pg-covered)`);
+  const crops = page.locator(`${GALLEY} > ${pictures}:not(.pg-covered)`);
   await expect
     .poll(
       () =>
