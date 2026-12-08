@@ -1,0 +1,34 @@
+\documentclass{article}
+\usepackage{amsthm}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\begin{document}
+
+\section{Results}
+
+We state the results of this note in the order in which they are used.
+
+\begin{definition}
+A chain is a set in which every two elements can be compared.
+\end{definition}
+
+\begin{lemma}[Zorn]
+Every partially ordered set in which each chain has an upper bound has a maximal element.
+\end{lemma}
+
+\begin{theorem}
+Every vector space has a basis, and any two bases of the same space have the same number of
+elements, which is called the dimension of the space.
+\end{theorem}
+
+\begin{proof}
+Apply the lemma to the independent subsets of the space, ordered by inclusion.
+\end{proof}
+
+Closing words come after the theorems.
+
+\end{document}
