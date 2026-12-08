@@ -232,8 +232,12 @@ export const settle: PagesFeature = {
         const reading = new MutationObserver(() => later());
         // And when no page is behind any more: the last step that lays out the pages out of sight
         // is a transaction, but the view can also stop being behind without one (far.ts `mark`).
+        // And when what the builds printed has caught up with one (cites.ts `data-printed`): a build
+        // that printed nothing new draws nothing again, and the status, last looked at before, was
+        // otherwise looked at again only at the build pane's next poll, up to 5 s later.
         // (One element is observed once: observed again, it would forget the first attribute.)
-        const pending = marked === root ? ['data-reading', 'data-pending'] : ['data-reading'];
+        const on = ['data-reading', 'data-printed'];
+        const pending = marked === root ? [...on, 'data-pending'] : on;
         reading.observe(root, { attributes: true, attributeFilter: pending });
         if (marked !== root)
           reading.observe(marked, { attributes: true, attributeFilter: ['data-pending'] });

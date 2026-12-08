@@ -12,6 +12,8 @@
 // - (c) article-basic, settled, as the fixture is (its `--` and quotes too): "Matches".
 // - (d) Reloaded with no edit: Pages' status and Source's agree, and the status is a status.
 // - (e) An edit the page refuses: not "ahead", and the refusal is on screen and read out.
+// - (f) What the build printed catching up last (HARDFEED-POKE): the status is looked at again
+//   then, not at the build pane's next poll, up to 5 s later.
 import { expect, type Page, test } from '@playwright/test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -311,4 +313,77 @@ test('(e) an edit the page refuses is not "ahead", and the refusal is on screen 
   await expect(page.locator(STATUS)).not.toHaveText(AHEAD);
   expect(await page.locator(STATUS).textContent()).toBe(before);
   expect((await builds(page)).latest?.id).toBe(b0);
+});
+
+test('(f) the status is looked at again when what the build printed catches up last', async ({
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const page = await open(browser, 'pages-status-printed', [
+    {
+      path: 'main.tex',
+      text: String.raw`\documentclass{article}
+\begin{document}
+A first paragraph, of plain words that print as they are written.
+
+A second paragraph, also plain.
+\end{document}
+`,
+    },
+  ]);
+  const b0 = await settled(page);
+  await expect(page.locator(ROOT)).toHaveAttribute('data-printed', b0);
+  // The printed feed (features/cites.ts) asks for a build's line map with no options, the settler
+  // and the pictures' feed with `cache: 'no-store'`: the printed feed's answers are held, so that
+  // what the build printed is the last thing the page takes from the build. And from `quiet` on,
+  // the build pane's polls are never answered: none of them tells the page anything after.
+  type Held = { held: (() => void)[]; quiet: boolean; polls: number };
+  await page.evaluate(() => {
+    const w = window as unknown as Held;
+    const real = window.fetch.bind(window);
+    Object.assign(w, { held: [], quiet: false, polls: 0 });
+    window.fetch = (input, init) => {
+      const url = String(input);
+      if (!init && /\/builds\/[^/]+\/lines$/.test(url))
+        return new Promise((ok, no) => w.held.push(() => void real(input).then(ok, no)));
+      if (w.quiet && init?.cache !== 'no-store' && /\/builds$/.test(url)) {
+        w.polls++;
+        return new Promise(() => {});
+      }
+      return real(input, init);
+    };
+  });
+  await page.locator(GALLEY).getByText('also plain').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Typed.');
+  let b1 = '';
+  await expect
+    .poll(
+      async () => {
+        const b = (await builds(page)).latest;
+        if (!b || b.id === b0 || b.stale) return 'waiting';
+        b1 = b.id;
+        return b.status;
+      },
+      { message: 'the edit has built', timeout: 180_000, intervals: [500] },
+    )
+    .toBe('succeeded');
+  await mapBuilds();
+  await expect(page.locator(ROOT)).toHaveAttribute('data-settled', b1, { timeout: 90_000 });
+  await expect(page.locator(STATUS)).toHaveAttribute('data-pdf', 'current', { timeout: 30_000 });
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final');
+  // Settled, but what the build printed is still to come: "Building…".
+  expect(await page.evaluate(() => (window as unknown as Held).held.length)).toBeGreaterThan(0);
+  await expect(page.locator(ROOT)).toHaveAttribute('data-printed', b0);
+  await expect(page.locator(STATUS)).toHaveAttribute('data-state', 'building');
+  await page.evaluate(() => void ((window as unknown as Held).quiet = true));
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as Held).polls), { timeout: 15_000 })
+    .toBeGreaterThan(0);
+  await page.evaluate(() => {
+    for (const go of (window as unknown as Held).held.splice(0)) go();
+  });
+  await expect(page.locator(ROOT)).toHaveAttribute('data-printed', b1);
+  // With no poll to come, the status is past "Building…" all the same.
+  await expect(page.locator(STATUS)).not.toHaveAttribute('data-state', 'building');
 });

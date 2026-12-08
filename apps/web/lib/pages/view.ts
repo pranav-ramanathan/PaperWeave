@@ -580,8 +580,9 @@ function partOf(
   return { node, pos, para, lines, width, pinned, wide, over: wraps };
 }
 
-/** Whether a feature says a block is drawn otherwise than the PDF has it (an atom by its key). */
-const unlikeOf = (ctx: Ctx, node: PMNode) => ctx.parts.unlike.some((unlike) => !!unlike(node));
+/** Whether a feature says something in a block is not as wide as the PDF set it (an atom by its key). */
+const unlikeOf = (ctx: Ctx, node: PMNode) =>
+  ctx.parts.unlike.some((unlike) => !!unlike(node, true));
 
 /** The paginator's block for a document block: the same object while nothing in it changed. */
 function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {

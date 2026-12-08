@@ -52,3 +52,21 @@ test('parse is fast on a hostile paragraph in the middle of a document', () => {
   // The ordinary paragraphs on either side are still read as such.
   expect(p.blocks.filter((b) => b.body.kind === 'para' && b.body.text === para)).toHaveLength(2);
 });
+
+test('parse is fast on a table float of many cells, and on floats whose parts never close', () => {
+  for (const src of [
+    // A grid of 5800 rows, every cell read as words (P29a).
+    `\\begin{table}\n\\caption{T.}\n\\begin{tabular}{ll}\n${repeat('a & $b$ \\\\\n', 64_000)}\\end{tabular}\n\\end{table}\n`,
+    `\\begin{figure}${repeat('\\caption{', 64_000)}\\end{figure}\n`,
+    `\\begin{figure}\\caption{${repeat('x $', 64_000)}}\\end{figure}\n`,
+    `\\begin{table}\\begin{tabular}{l}${repeat('&', 64_000)}\\end{tabular}\\end{table}\n`,
+  ]) {
+    const t = performance.now();
+    const p = parse(src);
+    expect(performance.now() - t, src.slice(0, 60)).toBeLessThan(BOUND_MS);
+    assertLossless(p);
+    // The grid is read as cells: the time is that of reading them.
+    const body = p.blocks[0].body;
+    if (src.includes('a & $b$')) expect(body.kind === 'raw' && body.cells?.length).toBe(5819);
+  }
+});

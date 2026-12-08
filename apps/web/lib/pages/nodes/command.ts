@@ -182,7 +182,9 @@ const CSS = `
 .pw-c{position:relative;white-space:nowrap;word-spacing:0!important;letter-spacing:0;text-indent:0}
 .pw-c-key,.pw-c-unknown{color:${MUTED}}
 .pg-galley .pw-c.pw-c-mono{font-family:var(--pw-font-mono),monospace;font-style:normal}
-.pw-c.pw-c-sup{font-size:.7em;position:relative;top:-.45em}
+/* A footnote's mark, raised. No height of its own in the line (LINEMAP-FOOTNOTE): at the line's
+   height and a smaller size, its box reached below the line's and made its row 1.5 pt taller. */
+.pw-c.pw-c-sup{font-size:.7em;position:relative;top:-.45em;line-height:0}
 .pw-c.pw-c-box{display:inline-block;vertical-align:baseline}
 .pw-c-fit{display:inline-block;transform-origin:0 50%}
 /* The face the build set a command in (G1-F27): TeX's sans is Computer Modern's (KaTeX's copy of

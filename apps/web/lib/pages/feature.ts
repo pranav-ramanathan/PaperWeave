@@ -268,9 +268,10 @@ export type MountedFeature = {
    * Where what the feature draws of a block is not as the latest build drew it (CORE, G1-F7: the
    * status never says "Matches the PDF" over it): a short phrase ("a theorem is not drawn in Pages
    * yet"), or null. Asked of every block of the layout once the page is settled on a build that
-   * read the text as it is now.
+   * read the text as it is now. `width`: only where something is drawn wider or narrower than the
+   * PDF set it, as the layout asks before it lets a line run past the column (view.ts).
    */
-  unlike?(node: PMNode): string | null;
+  unlike?(node: PMNode, width?: boolean): string | null;
   /**
    * An atom the feature draws, as Backspace and Delete say it before they delete it (erase.ts):
    * its name, and whether the page shows nothing of it, or it is more than the one block.
@@ -313,7 +314,7 @@ export type Parts = {
   start: ((view: EditorView) => void)[];
   applied: ((tr: Transaction) => void)[];
   asLaidOut: (() => boolean)[];
-  unlike: ((node: PMNode) => string | null)[];
+  unlike: ((node: PMNode, width?: boolean) => string | null)[];
   atom: ((node: PMNode, pos: number) => AtomSaid | undefined)[];
   caughtUp: ((build: string) => boolean)[];
   destroy: (() => void)[];

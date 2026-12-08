@@ -19,7 +19,17 @@ import { ReplaceAroundStep, ReplaceStep } from '@tiptap/pm/transform';
 import { type EditorState, Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 import { formulaText, needs, pasteable } from './clipboard.ts';
-import { locate, model, type Model, noteOf, projector, toSrc } from './project.ts';
+import {
+  type FloatPart,
+  locate,
+  model,
+  type Model,
+  noteOf,
+  partAt,
+  partOf,
+  projector,
+  toSrc,
+} from './project.ts';
 import { textOf } from './text.ts';
 import {
   type Across,
@@ -52,10 +62,11 @@ export type Command = {
 export type CommandResult = 'applied' | 'duplicate' | 'conflict';
 
 /**
- * A footnote's note, open for typing (P27): its words as a document of their own (one paragraph),
- * and the model its edits are translated against (`noteOf`).
+ * A footnote's note (P27), or a float's caption or table cell (P29a), open for typing: its words
+ * as a document of their own (one paragraph), and the model its edits are translated against
+ * (`noteOf`, `partOf`).
  */
-export type Note = { doc: PMNode; model: Model };
+export type Note = { doc: PMNode; model: Model; part?: FloatPart };
 
 export class Bridge {
   /**
@@ -253,10 +264,24 @@ export class Bridge {
   }
 
   /**
+   * The caption, or a cell, of the figure or table that is the block at `pos` of the visual
+   * document (P29a), or null where the parser did not read it as words. It is typed in as a note
+   * is (`noteFilter`, `noteApplied`): every edit is a splice inside the caption's braces, or of
+   * the cell's own words. Asked again for every edit, as `note` is.
+   */
+  floatPart(state: EditorState, pos: number, which: FloatPart): Note | null {
+    const m = partOf(this.model, state.doc, pos, which);
+    return m && { doc: this.project(m), model: m, part: which };
+  }
+
+  /**
    * Decide whether a transaction of a note's own editor may go ahead (as `filter` does for the
    * page's): it is translated against the note's model, so that what it writes is a splice of the
    * note's words. It must leave the note one paragraph (a blank line would end the footnote's
-   * paragraph), and every edit must be inside the note's braces.
+   * paragraph), and every edit must be inside the note's braces. A caption or a cell (P29a) is
+   * held to the same: one paragraph, every edit between its `pre` and its `post`. And the text
+   * written must read back as the part typed: a cell's words are read without the space before
+   * them, and a table whose grid an edit would break has no cells (`reads`).
    */
   noteFilter(note: Note, tr: Transaction, state: EditorState): boolean {
     if (!tr.docChanged) return true;
@@ -279,7 +304,8 @@ export class Bridge {
           inPair(src, e.from) ||
           inPair(src, e.to) ||
           HALF.test(e.insert),
-      )
+      ) ||
+      (note.part && !this.reads(note, t.edits, tr.doc))
     ) {
       const quiet = step instanceof ReplaceStep && step.slice.size === 0 && state.selection.empty;
       if (!quiet) this.onReject();
@@ -287,6 +313,24 @@ export class Bridge {
     }
     this.pending.set(tr, t);
     return true;
+  }
+
+  /**
+   * Whether the text with `edits` made reads the float's part (P29a) as `doc`: the parse of that
+   * text has the part, and it shows what was typed. Without this a space typed before a cell's
+   * words would be in the file and not in the cell, and the next letter typed after it would go
+   * after the words.
+   */
+  private reads(note: Note, edits: Edit[], doc: PMNode): boolean {
+    let next = this.model.parsed.src;
+    for (const e of [...edits].reverse())
+      next = next.slice(0, e.from) + e.insert + next.slice(e.to);
+    const again = partAt(
+      model(reparse(this.model.parsed, next)),
+      note.model.blocks[0].start,
+      note.part!,
+    );
+    return !!again && this.project(again).eq(doc);
   }
 
   /** Write an accepted transaction of a note's editor to the shared text (as `applied`). */

@@ -1,0 +1,135 @@
+{
+  "about": "LINEMAP-FOOTNOTE (7 Dec 2026): blocks the line map of packages/latex proves that the spike did not, each a paragraph with a footnote. Checked by the spike's marker check (scripts/pages/linemap-spike.ts truth, run with the package's lineMap() in place of the spike's own, on all six papers with --heldout): every exact block of every paper checked, no line end and no last line wrong. With LINEMAP_SABOTAGE=1 on adenkf, 279 of 279 moved line ends were caught. linemap.sandbox.test.ts holds these blocks to these lines.",
+  "truth": {
+    "iclr-main": {
+      "exactBlocks": 359,
+      "exactBlocksChecked": 359,
+      "lineEndsChecked": 1696,
+      "lineEndsWrong": 0,
+      "lastLinesChecked": 359,
+      "lastLinesWrong": 0
+    },
+    "amortized-evidence": {
+      "exactBlocks": 334,
+      "exactBlocksChecked": 334,
+      "lineEndsChecked": 1014,
+      "lineEndsWrong": 0,
+      "lastLinesChecked": 334,
+      "lastLinesWrong": 0
+    },
+    "copied-perturbed": {
+      "exactBlocks": 147,
+      "exactBlocksChecked": 147,
+      "lineEndsChecked": 1156,
+      "lineEndsWrong": 0,
+      "lastLinesChecked": 147,
+      "lastLinesWrong": 0
+    },
+    "lind-jepa": {
+      "exactBlocks": 83,
+      "exactBlocksChecked": 83,
+      "lineEndsChecked": 564,
+      "lineEndsWrong": 0,
+      "lastLinesChecked": 83,
+      "lastLinesWrong": 0
+    },
+    "dawn-thermal": {
+      "exactBlocks": 51,
+      "exactBlocksChecked": 51,
+      "lineEndsChecked": 621,
+      "lineEndsWrong": 0,
+      "lastLinesChecked": 51,
+      "lastLinesWrong": 0
+    },
+    "adenkf": {
+      "exactBlocks": 149,
+      "exactBlocksChecked": 149,
+      "lineEndsChecked": 428,
+      "lineEndsWrong": 0,
+      "lastLinesChecked": 149,
+      "lastLinesWrong": 0
+    }
+  },
+  "blocks": [
+    {
+      "paper": "adenkf",
+      "file": "main.tex",
+      "from": 40771,
+      "to": 41595,
+      "lines": [
+        {
+          "page": 10,
+          "y": 428.53,
+          "to": 40907,
+          "next": 40908,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 10,
+          "y": 442.08,
+          "to": 41057,
+          "next": 41058,
+          "hyphen": false,
+          "how": "before-atom"
+        },
+        {
+          "page": 10,
+          "y": 457.15,
+          "to": 41227,
+          "next": 41228,
+          "hyphen": false,
+          "how": "before-atom"
+        },
+        {
+          "page": 10,
+          "y": 470.7,
+          "to": 41350,
+          "next": 41351,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 10,
+          "y": 484.25,
+          "to": 41595,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    },
+    {
+      "paper": "adenkf",
+      "file": "main.tex",
+      "from": 51248,
+      "to": 51633,
+      "lines": [
+        {
+          "page": 13,
+          "y": 197.02,
+          "to": 51322,
+          "next": 51323,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 13,
+          "y": 210.57,
+          "to": 51422,
+          "next": 51423,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 13,
+          "y": 224.12,
+          "to": 51633,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    }
+  ]
+}

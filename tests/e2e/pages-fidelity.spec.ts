@@ -134,11 +134,26 @@ function articleLong() {
   return [{ path: 'main.tex', bytes: Buffer.from(parts.join('\n')) }];
 }
 
-/** The fixtures measured: `article` papers of one file, M1's case (DESIGN 6). */
-const FIXTURES: { name: string; files: () => { path: string; bytes: Buffer }[]; gate?: true }[] = [
+/**
+ * The fixtures measured: `article` papers of one file, M1's case (DESIGN 6). `footnoted`: how many
+ * paragraphs have a footnote, each of which the line map must prove (LINEMAP-FOOTNOTE).
+ */
+const FIXTURES: {
+  name: string;
+  files: () => { path: string; bytes: Buffer }[];
+  gate?: true;
+  footnoted?: number;
+}[] = [
   { name: 'article-basic', files: () => folder(join(REPO, 'fixtures/article-basic')), gate: true },
   { name: 'article-long (generated)', files: articleLong },
   { name: 'real-tikz', files: () => folder(join(REPO, 'fixtures/real-tikz')) },
+  // The third G1 run's phd-student, as she had it: three paragraphs with a footnote, a citation in
+  // one of them, a table, a figure and two displays.
+  {
+    name: 'phd-student',
+    files: () => folder(join(REPO, 'tests/e2e/fixtures/phd-student')),
+    footnoted: 3,
+  },
 ];
 
 /** Those not measured yet, and why (each would measure something Pages does not draw yet). */
@@ -588,6 +603,19 @@ for (const fixture of FIXTURES) {
     const pdf = await pdfOf(page, build, map);
     // The PDF's side is there to compare with: blocks proven, lines read on them.
     expect(pdf.blocks.length, 'the line map proves some blocks').toBeGreaterThan(0);
+    // Every paragraph with a footnote is proven, on its own lines: the note's at the foot of the
+    // page are not among them (so it is measured, and pinned, below as any other block).
+    if (fixture.footnoted) {
+      const src = fixture
+        .files()
+        .find((f) => f.path === 'main.tex')!
+        .bytes.toString('utf8');
+      const noted = map.blocks.filter((b) => src.slice(b.from, b.to).includes('\\footnote{'));
+      expect(
+        noted.map((b) => b.confidence),
+        'paragraphs with a footnote are exact',
+      ).toEqual(Array(fixture.footnoted).fill('exact'));
+    }
     expect(pdf.blocks.every((b) => b.lines.every((l) => l.text))).toBe(true);
     for (const policy of POLICIES) {
       await openWith(page, editor, policy, build, 'rects');
@@ -620,6 +648,13 @@ for (const fixture of FIXTURES) {
       // Settled, every block the build saw is pinned (on TeX's line ends: whether it is drawn
       // on them is what the measure says).
       expect(settled.pinned).toBe(settled.found);
+      // A paper with footnotes, its footnoted paragraphs pinned too: every pinned page within
+      // 0.5 pt at every line (the row of a line with a footnote's mark was 1.5 pt taller).
+      if (fixture.footnoted)
+        expect(
+          settled.pinnedPageDetail.map((d) => d.complete && d.worst! <= TOLERANCE_PT),
+          `${fixture.name}: every pinned page within ${TOLERANCE_PT} pt (${policy})`,
+        ).toEqual(settled.pinnedPageDetail.map(() => true));
     }
   });
 }

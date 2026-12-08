@@ -92,6 +92,13 @@ async function each<T, R>(list: T[], n: number, fn: (v: T) => Promise<R>): Promi
 }
 
 const key = (b: { file: string; from: number; to: number }) => `${b.file}:${b.from}:${b.to}`;
+/**
+ * Blocks exact since the spike that its marker check (`truth`) has checked, with their lines:
+ * LINEMAP-FOOTNOTE's paragraphs with a footnote (the file says how they were checked).
+ */
+const CHECKED: { blocks: (BlockLines & { paper: string })[] } = read(
+  join(SPIKE, 'truth', 'linemap-footnote.json'),
+);
 const same = (a: BlockLines['lines'][number], b: BlockLines['lines'][number]) =>
   a.page === b.page &&
   Math.abs(a.y - b.y) < 0.01 &&
@@ -143,6 +150,9 @@ test.skipIf(sandbox)(
       let moved = 0;
       let unchecked = 0;
       const was = new Map(spike.blocks.map((b) => [key(b), b]));
+      // Blocks proven since the spike, checked by its marker check on the rules that prove them.
+      for (const b of CHECKED.blocks.filter((c) => c.paper === p.name))
+        was.set(key(b), { ...b, confidence: 'exact' });
       for (const b of map.blocks) {
         if (b.confidence !== 'exact') continue;
         const old = was.get(key(b));
@@ -246,7 +256,8 @@ test.skipIf(sandbox)('a build gets its line map within the time of the design', 
 });
 
 // CITE-AUX (phd-student 6): her paper, as she had it at her last build. `\cite{larson2014}` stands
-// in a paragraph with a footnote, which the line map cannot prove, and the PDF prints "[2]".
+// in a paragraph with a footnote, and the PDF prints "[2]". LINEMAP-FOOTNOTE: the map proves that
+// paragraph, on its own lines; the note's line at the foot of the page is not one of them.
 test.skipIf(sandbox)(
   "phd-student's paper: the build keeps each key's label from its .aux, the map carries them, and the PDF is what compile() makes",
   async () => {
@@ -275,7 +286,7 @@ test.skipIf(sandbox)(
       // plain sorts the cited entries; lamport1978 is in refs.bib but not cited.
       expect(built.cites).toEqual({ knuth1984: '1', larson2014: '2' });
 
-      // The map carries them; the paragraph that cites larson2014 is one it cannot prove.
+      // The map carries them.
       vi.stubEnv('PAGES', '1');
       expect(await lineMapNext(t.pool, store)).toBe(true);
       const map: BuildMap = JSON.parse(
@@ -285,7 +296,27 @@ test.skipIf(sandbox)(
       const src = readFileSync(join(dir, 'main.tex'), 'utf8');
       const at = src.indexOf('\\cite{larson2014}');
       const block = map.blocks.find((b) => b.from <= at && at < b.to)!;
-      expect(block.confidence).toBe('partial');
+      // Its six lines as the PDF has them, each ending where TeX ended it (on main: `partial`,
+      // "end of the block is not on its last line", as the note's line was taken for its last).
+      expect(block).toMatchObject({ confidence: 'exact' });
+      expect(block.why).toBeUndefined();
+      const lines = block.lines.map((l, i) =>
+        src.slice(i ? block.lines[i - 1].next! : block.from, l.to),
+      );
+      expect(lines).toEqual([
+        'Rural parents travel far to reach a clinic, and many say the cost of a',
+        'day off work matters more than the cost of the vaccine itself. A return trip',
+        'costs \\$5 to \\$8 for most families, half a day of wages\\footnote{Based on the 2025 minimum wage in the study region.}. Earlier studies looked',
+        "at \\symbol{34}access\\symbol{34} in cities \\cite{larson2014}; few asked nurses why parents don't come back for",
+        'the second dose -- the dose that matters most. The plan: Section~\\ref{sec:method} and',
+        'Section~\\ref{sec:results} hold.',
+      ]);
+      expect(block.lines.every((l) => l.page === 1 && l.y < 480)).toBe(true);
+      // Her other two paragraphs with a footnote are proven too.
+      for (const note of ['\\footnote{A pilot', '\\footnote{As reported']) {
+        const i = src.indexOf(note);
+        expect(map.blocks.find((b) => b.from <= i && i < b.to)?.confidence, note).toBe('exact');
+      }
 
       // Reading the labels is done after TeX, from the .aux text the build already gathered for
       // `labels`: the PDF and SyncTeX the worker stored are, byte for byte, what compile() makes
