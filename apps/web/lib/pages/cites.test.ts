@@ -104,6 +104,82 @@ describe('references', () => {
   });
 });
 
+describe('cleveref and autoref from the .aux (ICML-TEXT)', () => {
+  // The ICML 2026 example's labels, as auxLabels reads them, and what its PDF proved for some.
+  const ICML: Numbers = {
+    labels: {
+      'author info': { number: '2.3', page: '2', cref: 'subsection', autoref: 'subsection' },
+      'def:inj': { number: '2.1', page: '4', cref: 'definition', autoref: 'theorem' },
+      'ass:xfinite': { number: '2.6', page: '4', cref: 'assumption', autoref: 'theorem' },
+      'ass:other': { number: '2.7', page: '4', cref: 'assumption', autoref: 'theorem' },
+      'alg:example': { number: '1', page: '4', cref: 'algorithm', autoref: 'algorithm' },
+      'eq:1': { number: '3', page: '4', cref: 'equation', autoref: 'equation' },
+      'thm:big': { number: '2.4', page: '4', cref: 'theorem', autoref: 'theorem' },
+      'fig:h': { number: '1', page: '3', cref: 'figure', autoref: 'figure' },
+      mine: { number: '7', page: '5', cref: 'claimx' },
+    },
+    known: true,
+    stale: false,
+  };
+  const proven = new Map([
+    ['\\cref{author info}', 'Section 2.3'],
+    ['\\cref{def:inj}', 'Definition 2.1'],
+    ['\\cref{ass:xfinite}', 'Assumption 2.6'],
+    ['\\autoref{def:inj}', 'Theorem 2.1'],
+  ]);
+
+  test("a counter the PDF named for the same command: that name and the .aux's number", () => {
+    expect(refShown('\\cref{ass:other}', new Map(), ICML).how).toBe('key');
+    // Learned from \cref{ass:xfinite}: a counter cleveref does not name itself.
+    expect(refShown('\\cref{ass:other}', proven, ICML)).toEqual({
+      text: 'Assumption 2.7',
+      how: 'build',
+      says: 'ass:other',
+    });
+    // autoref: hyperref's counter; the definition is a `theorem` to it.
+    expect(refShown('\\autoref{thm:big}', proven, ICML)).toMatchObject({
+      text: 'Theorem 2.4',
+      how: 'build',
+    });
+  });
+
+  test("cleveref's own names, in the spelling every proven name agrees with", () => {
+    // `capitalise,noabbrev`, as the PDF's "Section 2.3" and "Definition 2.1" say.
+    expect(refShown('\\cref{alg:example}', proven, ICML)).toEqual({
+      text: 'Algorithm 1',
+      how: 'build',
+      says: 'alg:example',
+    });
+    // `noabbrev` or not is told only by an equation's or a figure's name.
+    expect(refShown('\\cref{eq:1}', proven, ICML).how).toBe('key');
+    const figure = new Map([...proven, ['\\cref{fig:h}', 'Figure 1']]);
+    expect(refShown('\\cref{eq:1}', figure, ICML).text).toBe('Equation (3)');
+    // The default spelling: lower case, abbreviated.
+    const lower = new Map([
+      ['\\cref{author info}', 'section 2.3'],
+      ['\\cref{fig:h}', 'fig. 1'],
+    ]);
+    expect(refShown('\\cref{eq:1}', lower, ICML).text).toBe('eq. (3)');
+    expect(refShown('\\cref{alg:example}', lower, ICML).text).toBe('algorithm 1');
+    // \Cref is told by \Cref's prints only.
+    expect(refShown('\\Cref{alg:example}', proven, ICML).how).toBe('key');
+    // A name that disagrees with every spelling (a paper's own \crefname): not guessed.
+    const own = new Map([['\\cref{author info}', 'Sec. 2.3']]);
+    expect(refShown('\\cref{alg:example}', own, ICML).how).toBe('key');
+  });
+
+  test('not known: the key; a label the build does not have: ??', () => {
+    // Nothing proven for \cref, a counter cleveref does not name, several labels, no autoref name.
+    expect(refShown('\\cref{alg:example}', new Map(), ICML).how).toBe('key');
+    expect(refShown('\\cref{mine}', proven, ICML).how).toBe('key');
+    expect(refShown('\\cref{alg:example,def:inj}', proven, ICML).how).toBe('key');
+    expect(refShown('\\autoref{alg:example}', proven, ICML).how).toBe('key');
+    expect(refShown('\\cref{gone}', proven, ICML)).toMatchObject({ text: '??', how: 'unknown' });
+    // A build made before the counters were read.
+    expect(refShown('\\cref{sec:a}', proven, NUMBERS).how).toBe('key');
+  });
+});
+
 describe('the command that replaces one', () => {
   test('one citation or reference by itself, nothing else', () => {
     expect(oneCommand('\\cite{a}')).toBe(true);
@@ -151,6 +227,25 @@ describe('any other inline command (G1)', () => {
     });
     // Not told by the build: still its LaTeX.
     expect(commandShown('\\other{}', runs).how).toBe('source');
+  });
+
+  test('a logo is spelled as TeX writes it, the PDF line having lost its raised A (ICML-TEXT)', () => {
+    const logos = new Map<string, Run>([
+      ['\\LaTeX', { text: 'LTEX', mono: false, em: 2.07 }],
+      ['\\TeX', { text: 'TEX', mono: false }],
+      ['\\LaTeXe', { text: 'LTEX2', mono: false }],
+    ]);
+    expect(commandShown('\\LaTeX', logos)).toEqual({
+      text: 'LaTeX',
+      how: 'build',
+      says: '\\LaTeX',
+      mono: false,
+      em: 2.07,
+    });
+    expect(commandShown('\\TeX', logos).text).toBe('TeX');
+    expect(commandShown('\\LaTeXe', logos).text).toBe('LaTeX2ε');
+    // Before a build, its LaTeX stands in, as for any command.
+    expect(commandShown('\\LaTeX', new Map()).how).toBe('source');
   });
 
   test('the command kind: one command by itself replaces one', () => {

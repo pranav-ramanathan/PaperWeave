@@ -52,10 +52,30 @@ test('numbers are read from an .aux file as LaTeX wrote them', () => {
   ].join('\n');
   expect(auxLabels(aux)).toEqual({
     'sec:intro': { number: '1', page: '1' },
-    'sec:method': { number: 'II', page: '2' },
+    'sec:method': { number: 'II', page: '2', autoref: 'section' },
     'sub:a': { number: 'II-A', page: '2' },
-    'eq:commute': { number: '2.1', page: '3' },
+    'eq:commute': { number: '2.1', page: '3', cref: 'equation' },
     'tab:x': { number: 'tab:x on input line 4', page: '4' },
+  });
+});
+
+test("the counter \\cref and \\autoref name a label by: cleveref's entry, hyperref's anchor (ICML-TEXT)", () => {
+  // As the ICML 2026 example's build writes them (cleveref, hyperref, amsthm's shared counter).
+  const aux = [
+    '\\newlabel{author info}{{2.3}{2}{}{subsection.2.3}{}}',
+    '\\newlabel{author info@cref}{{[subsection][3][2]2.3}{[1][2][]2}}',
+    '\\newlabel{alg:example}{{1}{4}{Bubble Sort\\relax }{algorithm.1}{}}',
+    '\\newlabel{alg:example@cref}{{[algorithm][1][]1}{[1][4][]4}}',
+    '\\newlabel{ass:xfinite@cref}{{[assumption][6][2]2.6}{[1][4][]4}}',
+    '\\newlabel{ass:xfinite}{{2.6}{4}{}{theorem.2.6}{}}',
+    '\\newlabel{fig}{{1}{4}{Historical {x} \\relax }{figure.caption.1}{}}',
+    '\\newlabel{orphan@cref}{{[table][1][]1}{[1][4][]4}}',
+  ].join('\n');
+  expect(auxLabels(aux)).toEqual({
+    'author info': { number: '2.3', page: '2', cref: 'subsection', autoref: 'subsection' },
+    'alg:example': { number: '1', page: '4', cref: 'algorithm', autoref: 'algorithm' },
+    'ass:xfinite': { number: '2.6', page: '4', cref: 'assumption', autoref: 'theorem' },
+    fig: { number: '1', page: '4', autoref: 'figure' },
   });
 });
 

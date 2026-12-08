@@ -8,6 +8,8 @@
 //   when the field is left, as one contained command (`atomCommand`, as a hard block's source
 //   does), refused if the text under it changed meanwhile;
 // - a `% comment` inside a paragraph: no width, no mark (Alt+M reaches it);
+// - a `\label{…}`, `\@` or `\/` inside a paragraph (`printsNothing`): no width, no mark; it is
+//   reached in Source;
 // - the preamble: the "Paper setup" strip above page 1, which opens it in the same field;
 // - the abstract's `\begin{abstract}`: the heading the build printed ("Abstract").
 //
