@@ -169,6 +169,36 @@ export type CaptionPlace = {
   px: number;
 };
 
+/**
+ * Make a change of a figure's or table's LaTeX, `part` of it, as one command that names the
+ * bytes it expects; false if it was not made (said). `what` names it: "figure", "table".
+ */
+export async function blockChange(
+  env: FigureEnv,
+  part: { at: number; end: number; insert: string },
+  what: string,
+): Promise<boolean> {
+  const pos = env.getPos();
+  if (!env.editable() || !env.run || pos === undefined || env.view.isDestroyed) return false;
+  const c = env.bridge.atomCommand(env.view.state, pos, part.insert, part);
+  if (!c) {
+    env.say?.('That has moved. Edit it in the source.');
+    return false;
+  }
+  try {
+    const result = await env.run(c);
+    if (result === 'conflict') {
+      env.say?.(`Someone changed this ${what} meanwhile. Look again, then try again.`);
+      return false;
+    }
+  } catch {
+    env.say?.('That edit could not be made. Check the connection and try again.');
+    return false;
+  }
+  env.made?.();
+  return true;
+}
+
 let made = 0;
 
 /**
@@ -451,28 +481,8 @@ export class Figure {
     this.env.select();
   }
 
-  /** Make a change of the figure's LaTeX, `part` of it, as one command; false if it was not. */
-  private async change(part: { at: number; end: number; insert: string }): Promise<boolean> {
-    const { env } = this;
-    const pos = env.getPos();
-    if (!env.editable() || !env.run || pos === undefined || env.view.isDestroyed) return false;
-    const c = env.bridge.atomCommand(env.view.state, pos, part.insert, part);
-    if (!c) {
-      env.say?.('That has moved. Edit it in the source.');
-      return false;
-    }
-    try {
-      const result = await env.run(c);
-      if (result === 'conflict') {
-        env.say?.('Someone changed this figure meanwhile. Look again, then try again.');
-        return false;
-      }
-    } catch {
-      env.say?.('That edit could not be made. Check the connection and try again.');
-      return false;
-    }
-    env.made?.();
-    return true;
+  private change(part: { at: number; end: number; insert: string }): Promise<boolean> {
+    return blockChange(this.env, part, 'figure');
   }
 
   private async setPlacement(value: string) {
