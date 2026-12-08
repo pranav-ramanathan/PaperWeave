@@ -117,7 +117,9 @@ export function placementEdit(
 export const FIGURE_CSS = `
 .pg-hard-wrap .pg-fig-cap{position:absolute;left:0;right:0;z-index:1;box-sizing:border-box;text-align:center;background:#fff;color:inherit;text-indent:0;white-space:normal;word-spacing:normal!important;letter-spacing:normal;font:400 var(--pg-caption-size,var(--pg-size))/var(--pg-caption-line,var(--pg-line)) var(--pages-font-body,var(--pw-font-serif)),serif}
 .pg-root .pg-galley .pg-fig-cap,.pg-root .pg-galley .pg-fig-cap *{text-wrap-mode:wrap!important}
-.pg-fig-cap .pg-fig-text{display:inline-block;max-width:100%;text-align:justify;text-align-last:left;outline:none;white-space:pre-wrap;min-height:1em;border-radius:2px}
+.pg-fig-cap .pg-fig-probe{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none}
+.pg-fig-cap .pg-fig-probe span{display:inline-block;width:0;height:0}
+.pg-fig-cap .pg-fig-text{display:inline-block;vertical-align:top;max-width:100%;text-align:justify;text-align-last:left;outline:none;white-space:pre-wrap;min-height:1em;border-radius:2px}
 .pg-fig-cap .pg-fig-text:focus{box-shadow:0 0 0 1.5px #2f6fd0}
 .pg-fig-cap .pg-fig-text p{margin:0;padding:0;text-indent:0;white-space:pre-wrap}
 .pg-fig-cap .pg-fig-text p::before{content:var(--pg-fig-label,"")}
@@ -179,6 +181,7 @@ export class Figure {
   /** The text that describes the figure (its picture's description), for `aria-describedby`. */
   readonly said: HTMLElement;
   private readonly cap: HTMLElement;
+  private readonly probe: HTMLElement;
   private part: PartEditor | null = null;
   private place: CaptionPlace | null = null;
   private label = '';
@@ -206,6 +209,11 @@ export class Figure {
     // A press in the caption is the caption's: not a press beside the text (view.ts), nor one on
     // the picture (hardview.ts).
     this.cap.addEventListener('mousedown', (e) => e.stopPropagation());
+    this.probe = document.createElement('div');
+    this.probe.className = 'pg-fig-probe';
+    this.probe.setAttribute('aria-hidden', 'true');
+    this.probe.append(document.createElement('span'));
+    this.cap.append(this.probe);
 
     this.said = document.createElement('span');
     this.said.className = 'pg-fig-said';
@@ -264,6 +272,10 @@ export class Figure {
     if (src === this.src) return;
     this.src = src;
     this.read(src);
+    // A change made from the bar made the block again, and the page's selection with it: the
+    // figure is selected again while the bar has the keyboard, so that the bar stays.
+    if (this.bar.contains(document.activeElement))
+      queueMicrotask(() => !this.dead && this.env.hold());
     if (this.part && !this.part.sync()) this.show(null);
     this.measure();
   }
@@ -389,12 +401,15 @@ export class Figure {
     const p = this.place;
     let extra = 0;
     if (p && !this.cap.hidden) {
-      const style = getComputedStyle(this.cap);
-      const lineH = parseFloat(style.lineHeight) || p.printed.size * p.px * 1.2;
-      const size = parseFloat(style.fontSize) || p.printed.size * p.px;
-      // Its first line's baseline where the PDF has it (a line box's baseline is about half the
-      // line and a third of the size down: hard.ts `boxOf`).
-      const top = (p.printed.baseline - p.rect.y) * p.px - (lineH / 2 + 0.3 * size);
+      // In the size the PDF printed it in, on TeX's usual baselines for that size.
+      const size = p.printed.size * p.px;
+      const lineH = 1.2 * size;
+      this.cap.style.fontSize = `${size}px`;
+      this.cap.style.lineHeight = `${lineH}px`;
+      // Its first line's baseline where the PDF has it: the probe is a line of the same type,
+      // and where its baseline falls in it is where the caption's first one does.
+      const base = this.probe.firstElementChild as HTMLElement;
+      const top = (p.printed.baseline - p.rect.y) * p.px - base.offsetTop;
       const room = p.rect.h * p.px - top;
       this.cap.style.top = `${Math.round(top * 100) / 100}px`;
       this.cap.style.minHeight = `${Math.max(0, room)}px`;
@@ -498,9 +513,10 @@ export class Figure {
     const input = this.field;
     if (!input) return;
     this.field = null;
-    input.remove();
     this.describe.hidden = !this.graphic();
+    // The keyboard goes to the button before the field goes: it stays in the bar.
     if (focus) this.describe.focus();
+    input.remove();
   }
 
   private async applyDescription(text: string) {

@@ -100,7 +100,8 @@ test('a figure: its caption typed in place, its description, its placement, and 
   await expect(figure).toHaveAccessibleDescription('No description of the picture yet.');
   const caption = figure.getByRole('textbox', { name: 'Caption of Figure 1' });
   await expect(caption).toHaveText('Counts at the site by morning.');
-  // The caption is set where the PDF printed it, under the picture, inside the figure's box.
+  // The caption is set where the PDF printed it, in the lower part of the picture's room, and the
+  // figure takes the room the build gave it: no more.
   const picture = figure.locator('canvas.pg-hard-crop');
   const [pic, cap, box] = await Promise.all([
     picture.boundingBox(),
@@ -108,7 +109,8 @@ test('a figure: its caption typed in place, its description, its placement, and 
     figure.boundingBox(),
   ]);
   expect(cap!.y).toBeGreaterThan(pic!.y + pic!.height / 2);
-  expect(cap!.y + cap!.height).toBeLessThanOrEqual(box!.y + box!.height + 0.5);
+  expect(cap!.y).toBeLessThan(box!.y + box!.height);
+  expect(box!.height).toBeCloseTo(pic!.height, 0);
 
   // ---- The caption, typed in as prose: only its bytes are saved, the rest of the figure as it was.
   await caption.click();
