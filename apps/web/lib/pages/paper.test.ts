@@ -2,9 +2,11 @@ import { type Edit, paperOf, route } from '@paperweave/bridge';
 import { expect, test } from 'vitest';
 import * as Y from 'yjs';
 import { rng } from '../../../../packages/latex/src/testutil.ts';
+import { matchRects, type Rect } from './crops';
+import type { HardBuild, HardFeed } from './hardfeed';
 import { fileStarts } from './nodes/filemark';
 import type { PagesHandle } from './PagesView';
-import { difference, editsOf, paperText, placesOf, relay, runHere } from './paper';
+import { difference, editsOf, paperFeed, paperText, placesOf, relay, runHere } from './paper';
 
 // A root that reads one file in the middle of a sentence and one between its paragraphs, which
 // reads a third. No text outside the commands has a `\`, `%` or brace.
@@ -312,4 +314,34 @@ test('a mark stands where each included file starts, at its first letter', () =>
     { file: 'sec.tex', at: p.text.indexOf('Section') },
     { file: 'deep.tex', at: p.text.indexOf('Deep') },
   ]);
+});
+
+test('the pictures of the build are matched to the blocks of every file of the paper', () => {
+  const texts = opened(FILES);
+  const paper = paperText('main.tex', texts);
+  // The build names each rectangle by the file it was set from and a place in that file.
+  const box = { page: 1, x: 0, w: 1, h: 1 };
+  const rect = (file: string, from: number, n: number): Rect => {
+    return { file, from, to: from + 4, hash: `h${n}`, env: 'theorem', n, y: n, ...box };
+  };
+  const rects = [rect('deep.tex', 0, 1), rect('main.tex', FILES['main.tex'].indexOf('Root c'), 2)];
+  const build: HardBuild = { build: 'b', pdf: '', log: '', bbl: '', files: '', rects, now: 'done' };
+  const feed: HardFeed = { current: () => build, subscribe: () => () => {}, poke() {}, stop() {} };
+  // The page names each block by the open file, at its place in the paper.
+  const at = (s: string) => paper.ytext.toString().indexOf(s);
+  const blocks = [
+    { file: 'sec.tex', from: at('Deep text'), env: 'theorem', hash: 'h1' },
+    { file: 'sec.tex', from: at('Root closes'), env: 'theorem', hash: 'h2' },
+  ];
+  expect(matchRects(blocks, rects)).toEqual([null, null]);
+  const seen = paperFeed(feed, paper.ytext, 'sec.tex')!;
+  const matched = matchRects(blocks, seen.current()!.rects);
+  expect(matched.map((g) => g?.map((r) => [r.hash, r.file, r.from]))).toEqual([
+    [['h1', 'sec.tex', at('Deep text')]],
+    [['h2', 'sec.tex', at('Root closes')]],
+  ]);
+  // The same build gives the same pictures: the blocks are not matched again at each layout.
+  expect(seen.current()).toBe(seen.current());
+  // A page that is one file keeps its feed as it is.
+  expect(paperFeed(feed, new Y.Doc().getText('source'), 'main.tex')).toBe(feed);
 });

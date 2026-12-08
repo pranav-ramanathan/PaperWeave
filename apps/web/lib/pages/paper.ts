@@ -25,9 +25,11 @@ import {
   type Paper,
   paperOf,
   route,
+  toPaper,
   watchSaved,
 } from '@paperweave/bridge';
 import * as Y from 'yjs';
+import type { HardBuild, HardFeed } from './hardfeed';
 import { papers } from './nodes/filemark';
 import type { PagesHandle, PagesPlace } from './PagesView';
 import type { PagesSource } from './view';
@@ -289,6 +291,35 @@ export function placesOf(text: Pick<PaperText, 'paper'>, open: string): Places {
       return a === undefined || h === undefined ? null : { anchor: a, head: h };
     },
   };
+}
+
+/**
+ * The pictures of the build for the page's blocks that Pages cannot draw (features/hard.ts). The
+ * page names each block by `path`, the open file, at its place in what it shows; the build names
+ * each rectangle by the file it was set from, at its place in that file. On a page that is a
+ * paper of several files, each rectangle is named here as the page names its block: by `path`, at
+ * its place in the paper. A rectangle of a file the paper does not read matches nothing, as
+ * before. A page that is one file keeps `feed` as it is.
+ */
+export function paperFeed(feed: HardFeed | null, ytext: Y.Text, path: string): HardFeed | null {
+  const paper = papers.get(ytext);
+  if (!feed || !paper) return feed;
+  // One answer for each build: the blocks are matched again only when the pictures change.
+  let made: { from: HardBuild; to: HardBuild } | null = null;
+  const current = () => {
+    const b = feed.current();
+    if (!b) return null;
+    if (made?.from !== b) {
+      const p = paper();
+      const rects = b.rects.map((r) => {
+        const at = toPaper(p, r.file, r.from);
+        return at === undefined ? r : { ...r, file: path, from: at, to: at + r.to - r.from };
+      });
+      made = { from: b, to: { ...b, rects } };
+    }
+    return made.to;
+  };
+  return { ...feed, current };
 }
 
 type Relay = { handle: { current: PagesHandle }; use(places: Places | null): void };

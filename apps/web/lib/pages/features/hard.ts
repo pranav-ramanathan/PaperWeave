@@ -9,6 +9,7 @@
 import type { PagesFeature } from '../feature';
 import type { HardFeed } from '../hardfeed';
 import { createHard } from '../nodes/hardview';
+import { paperFeed } from '../paper';
 import { theoremsOf } from '../regions';
 
 declare module '../view' {
@@ -30,7 +31,7 @@ export const hard: PagesFeature = {
       editable: env.editable,
       run: source.run,
       say: source.say,
-      feed: opts.feed ?? null,
+      feed: paperFeed(opts.feed ?? null, source.ytext, opts.path ?? 'main.tex'),
       path: opts.path ?? 'main.tex',
       doc: () => env.view().state.doc,
       lineH: f.lineH,
