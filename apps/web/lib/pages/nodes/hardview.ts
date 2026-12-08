@@ -1252,7 +1252,7 @@ export function createHard(env: HardEnv): Hards {
       const k = `${b.build}|${r.page}:${r.x},${r.y},${r.w},${r.h}`;
       // As the build printed it, the caption keeps to the printed lines (float.ts `measure`).
       const at = () =>
-        this.captionAt && { ...this.captionAt, fresh: this.drawing.state() === 'fresh' };
+        this.captionAt ? { ...this.captionAt, fresh: this.drawing.state() === 'fresh' } : null;
       if (this.captionFor === k) {
         if (this.captionAt !== undefined) f.show(at());
         return;

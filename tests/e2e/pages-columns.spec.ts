@@ -1,27 +1,36 @@
 // Pages, papers set in two columns (P15b). Two papers from the corpus, as their authors wrote them:
 // DAWN (research/pdf-edit/corpus2/heldout/dawn-thermal, `article` with `twocolumn` and the CVPR
-// style) and "Copied and Perturbed" (corpus2/copied-perturbed, `acmart` `sigconf`). Before:
+// style, in Times) and "Copied and Perturbed" (corpus2/copied-perturbed, `acmart` `sigconf`, its
+// text in files it inputs). Before:
 //
 // - DAWN's page 1: the paragraph that goes on at the head of the right column (its first line
 //   there "mal frame into the RGB…", after "ther-") had that first line in place and every line
 //   after it 143 pt lower, over the next paragraph; the status said a line was hidden. A jump up
 //   the flow, inside the hyphen's span, moved the line after it but not the rest (lines.ts).
-// - DAWN's page 2: the contributions list goes on in the right column; its third item was drawn
-//   at the second item's top in that column, 385 pt below where the PDF prints it, and the
-//   headings and paragraphs after it below that (view.ts, slices.ts `itemMargins`).
+// - DAWN's page 1 and 2: Figure 1 and the figure across both columns were drawn taller than their
+//   pictures, over the first line under them (their captions, with macros drawn as LaTeX, set in
+//   more lines than the PDF has: nodes/float.ts).
+// - DAWN's page 2: the contributions list goes on in the right column. The line map read none of
+//   its items (in Times, each bullet is one piece of the PDF's text with the words after it), so
+//   Pages broke them itself, in more lines than TeX; the right column was set lower and lower,
+//   and its last lines went on page 3 (packages/latex/src/linemap.ts). With the items read, an
+//   item that goes on beside itself put the next item at its own top (slices.ts `itemMargins`).
 // - "Copied and Perturbed" did not build: acmart.cls loads unicode-math in its branch for XeTeX
 //   and LuaTeX, so the paper was built with XeLaTeX, which stopped on the class's fonts
-//   (packages/server/src/import.ts).
+//   (packages/server/src/import.ts). Built, its title (with "Abstract" and the keywords that
+//   \maketitle sets under it in the left column) was one picture a column wide, in the right
+//   column (crops.ts).
 //
 // Here, on each paper settled on its build:
 //
 // - every row of text Pages draws on pages 1 and 2 is in the column, and at the height, where the
 //   PDF prints that line (its baseline inside the row);
-// - a figure that spans both columns (`figure*`) is a picture of the PDF at its printed place, as
-//   wide as the text, and no row of either column is under it;
-// - a word typed at the end of a line in the right column of page 1 is saved at that place in the
-//   source, every other byte as it was; the row it is on stays in the right column; and the paper
-//   builds again.
+// - what spans both columns (a `figure*`, a title) is a picture of the PDF at its printed place,
+//   as wide as the text, and no row of either column is under it;
+// - a word typed in the right column of page 1 is saved at that place in the source, every other
+//   byte as it was. Between builds (the next build's line map held back) DAWN's rows stay in the
+//   columns the PDF has them in and its typed row in the right column, nothing hidden; and the
+//   paper builds again.
 //
 // Waits are on what the page says it is doing, never on a clock. Runs only where the web server
 // was started with PAGES=1 (README.md, "Test slots").
@@ -30,7 +39,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
 import { readZip } from '../../packages/server/src/archive';
-import { clickAfter, person, run, savedBytes } from './helpers';
+import { atRest, clickAfter, person, run, savedBytes } from './helpers';
 import { builds, GALLEY, norm, settledOn, STATUS, VIEW } from './pages-drawn';
 import { signInWithPaper } from './review-kit';
 
@@ -167,11 +176,11 @@ async function drawnRows(page: Page): Promise<Row[]> {
 
 /**
  * The rows drawn on pages 1 and 2 that are not where the PDF prints their line: in another column
- * or on another page, or at another height. A row is its PDF line when they start with the same
+ * or on another page, or at another height (unless `height` is false: between builds). A row is its PDF line when they start with the same
  * letters; a row whose letters start no line of the PDF (a macro drawn as its source) is left out,
  * and counted.
  */
-function misplaced(rows: Row[], printed: Printed[]) {
+function misplaced(rows: Row[], printed: Printed[], height = true) {
   const wrong: string[] = [];
   let checked = 0;
   for (const row of rows.filter((r) => r.sheet <= 2)) {
@@ -181,7 +190,10 @@ function misplaced(rows: Row[], printed: Printed[]) {
     if (!lines.length) continue;
     checked++;
     const here = lines.find(
-      (l) => l.page === row.sheet && l.col === row.col && l.y > row.top - 1 && l.y < row.bottom + 1,
+      (l) =>
+        l.page === row.sheet &&
+        l.col === row.col &&
+        (!height || (l.y > row.top - 1 && l.y < row.bottom + 1)),
     );
     if (!here)
       wrong.push(
@@ -191,6 +203,60 @@ function misplaced(rows: Row[], printed: Printed[]) {
       );
   }
   return { wrong, checked };
+}
+
+/** Where a picture is drawn: its sheet, its canvas of the PDF and its box, in points. */
+async function pictureAt(page: Page, selector: string) {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((el) => {
+      const PX = 96 / 72;
+      const canvas = el.querySelector('canvas.pg-hard-crop[data-named="pdf"]');
+      const box = el.getBoundingClientRect();
+      const sheet = [...document.querySelectorAll<HTMLElement>('.pg-sheet')].find((s) => {
+        const r = s.getBoundingClientRect();
+        return box.top >= r.top && box.top < r.bottom;
+      })!;
+      const s = sheet.getBoundingClientRect();
+      const c = canvas?.getBoundingClientRect();
+      return {
+        sheet: Number(sheet.dataset.page),
+        canvas: c
+          ? {
+              x: (c.left - s.left) / PX,
+              y: (c.top - s.top) / PX,
+              w: c.width / PX,
+              h: c.height / PX,
+            }
+          : null,
+        box: { top: (box.top - s.top) / PX, bottom: (box.bottom - s.top) / PX },
+      };
+    });
+}
+
+/** The picture is the PDF's, where the build's rectangle says, and no row is drawn under it. */
+function inPlace(
+  at: Awaited<ReturnType<typeof pictureAt>>,
+  rect: { page: number; x: number; y: number; w: number; h: number },
+  rows: Row[],
+) {
+  expect(at.sheet).toBe(rect.page);
+  expect(at.canvas, 'the picture is drawn from the PDF').not.toBeNull();
+  const c = at.canvas!;
+  for (const [k, want] of Object.entries({ x: rect.x, y: rect.y, w: rect.w, h: rect.h }))
+    expect(
+      Math.abs(c[k as 'x'] - want),
+      `the picture's ${k}: ${c[k as 'x']} pt, the PDF's ${want} pt`,
+    ).toBeLessThanOrEqual(1.5);
+  const under = rows.filter(
+    (r) =>
+      r.sheet === rect.page && Math.min(r.bottom, at.box.bottom) - Math.max(r.top, at.box.top) >= 4,
+  );
+  expect(
+    under.map((r) => r.text.slice(0, 30)),
+    'rows under the picture',
+  ).toEqual([]);
 }
 
 test('DAWN, in two columns: each row where the PDF prints it, the wide figure a picture in its place, and a word typed in the right column saved where it was typed', async ({
@@ -219,68 +285,70 @@ test('DAWN, in two columns: each row where the PDF prints it, the wide figure a 
   const wide = map.rects.find((r) => r.env === 'figure*' && r.page === 2)!;
   expect(wide, 'the build has a rectangle for the figure* on page 2').toBeTruthy();
   expect(wide.fit).toBe('text');
-  const figure = page.locator(`${GALLEY} > [data-crop="figure*"]`).first();
-  const at = await figure.evaluate((el) => {
-    const PX = 96 / 72;
-    const canvas = el.querySelector('canvas.pg-hard-crop[data-named="pdf"]');
-    const box = el.getBoundingClientRect();
-    const sheet = [...document.querySelectorAll<HTMLElement>('.pg-sheet')].find((s) => {
-      const r = s.getBoundingClientRect();
-      return box.top >= r.top && box.top < r.bottom;
-    })!;
-    const s = sheet.getBoundingClientRect();
-    const c = canvas?.getBoundingClientRect();
-    return {
-      sheet: Number(sheet.dataset.page),
-      canvas: c
-        ? { x: (c.left - s.left) / PX, y: (c.top - s.top) / PX, w: c.width / PX, h: c.height / PX }
-        : null,
-      box: { top: (box.top - s.top) / PX, bottom: (box.bottom - s.top) / PX },
-    };
-  });
-  expect(at.sheet).toBe(2);
-  expect(at.canvas, 'the figure is drawn from the PDF').not.toBeNull();
-  const c = at.canvas!;
-  for (const [k, want] of Object.entries({ x: wide.x, y: wide.y, w: wide.w, h: wide.h }))
-    expect(
-      Math.abs(c[k as 'x'] - want),
-      `the figure's ${k}: ${c[k as 'x']} pt, the PDF's ${want} pt`,
-    ).toBeLessThanOrEqual(1.5);
-  const under = rows.filter(
-    (r) => r.sheet === 2 && Math.min(r.bottom, at.box.bottom) - Math.max(r.top, at.box.top) >= 4,
-  );
-  expect(
-    under.map((r) => r.text.slice(0, 30)),
-    'rows under the figure',
-  ).toEqual([]);
+  inPlace(await pictureAt(page, `${GALLEY} > [data-crop="figure*"]`), wide, rows);
 
   // ---- A word typed at the end of a line in the right column of page 1.
   const word = 'guessing';
   const line = rows.find((r) => r.sheet === 1 && r.col === 1 && r.text.includes(word));
   expect(line, `“${word}” is in the right column of page 1`).toBeTruthy();
+  // Between builds: the page is held on this build's lines while the next one is made.
+  await page.route('**/builds/*/lines', (route) =>
+    route.fulfill({ status: 202, json: { pending: true } }),
+  );
   await clickAfter(page, GALLEY, word);
   await page.keyboard.type(' Kestrel', { delay: 20 });
   const want = main.replace(`${word}.`, `${word} Kestrel.`);
   expect(want).not.toBe(main);
   await savedBytes(page, want, () => exported(page), { within: 30_000 });
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
-  const typed = (await drawnRows(page)).find((r) => r.text.includes('Kestrel'));
+  await atRest(page);
+  await expect(page.locator(STATUS)).not.toHaveText(/hidden/);
+  const live = await drawnRows(page);
+  const typed = live.find((r) => r.text.includes('Kestrel'));
   expect(typed && { sheet: typed.sheet, col: typed.col }).toEqual({ sheet: 1, col: 1 });
+  expect(misplaced(live, printed, false).wrong, 'rows in another column between builds').toEqual(
+    [],
+  );
   // And the paper builds again, with the word.
   expect((await built(page, build)).status).toBe('succeeded');
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
-test('Copied and Perturbed (acmart, sigconf) builds, and opens in Pages', async ({ browser }) => {
-  test.setTimeout(600_000);
+test('Copied and Perturbed (acmart, sigconf): it builds, its title is a picture across both columns where the PDF prints it, and a word typed is saved there', async ({
+  browser,
+}) => {
+  test.setTimeout(900_000);
   const files = paper('copied-perturbed');
+  const main = files.find((f) => f.path === 'main.tex')!.text.toString();
   const { page, email } = await person(browser, 'pages-columns-acm');
   await openInPages(page, email, files);
-  const { status } = await built(page);
-  expect(status, 'the paper builds (with pdfLaTeX: its class tests the engine)').toBe('succeeded');
-  // The title block, drawn from the build.
-  await expect(page.locator(`${GALLEY} > [data-crop="maketitle"] canvas.pg-hard-crop`)).toBeVisible(
-    {
-      timeout: 120_000,
-    },
-  );
+  // (Its acknowledgements environment is drawn as its LaTeX: only the title need be a picture.)
+  const { build, map } = await settledOn(page, '', '[data-crop="maketitle"]');
+  await expect(page.locator(STATUS)).not.toHaveText(/hidden/);
+
+  // ---- The title, across both columns: the part of what \maketitle printed that spans them.
+  const title = map.rects.find((r) => r.env === 'maketitle' && r.fit === 'text')!;
+  expect(title, 'the build has a rectangle for the title across the columns').toBeTruthy();
+  const rows = await drawnRows(page);
+  inPlace(await pictureAt(page, `${GALLEY} > [data-crop="maketitle"]`), title, rows);
+
+  // ---- A word typed in its acknowledgement (the text of this file: its sections are others).
+  const word = 'financially';
+  const line = rows.find((r) => r.text.includes(word));
+  expect(line, `“${word}” is drawn`).toBeTruthy();
+  await clickAfter(page, GALLEY, word);
+  await page.keyboard.type(' Kestrel', { delay: 20 });
+  const want = main.replace(`${word} supported`, `${word} Kestrel supported`);
+  expect(want).not.toBe(main);
+  await savedBytes(page, want, () => exported(page), { within: 30_000 });
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  const typed = (await drawnRows(page)).find((r) => r.text.includes('Kestrel'));
+  expect(typed && { sheet: typed.sheet, col: typed.col }).toEqual({
+    sheet: line!.sheet,
+    col: line!.col,
+  });
+  expect(
+    (await built(page, build)).status,
+    'it builds with pdfLaTeX: its class tests the engine',
+  ).toBe('succeeded');
 });
