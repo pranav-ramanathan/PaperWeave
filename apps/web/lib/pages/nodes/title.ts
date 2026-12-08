@@ -245,7 +245,7 @@ export const FRONT_CSS = `
 .pg-front .pg-front-probe span{display:inline-block;width:0;height:0}
 .pg-front .pg-front-text{outline:none;white-space:pre-wrap;border-radius:2px}
 .pg-front .pg-front-text:focus{box-shadow:0 0 0 1.5px #2f6fd0}
-.pg-front .pg-front-text p{margin:0;padding:0;text-indent:0;white-space:pre-wrap}
+.pg-front .pg-front-text .pg-front-line{margin:0;padding:0;text-indent:0;white-space:pre-wrap}
 .pg-front .pg-front-text .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.6em;color:#14325c}
 .pg-front .pg-front-text .pg-front-break{display:block;height:0}
 .pg-front .pg-front-text .pg-front-and{display:inline-block;width:2em}
@@ -256,16 +256,27 @@ export const FRONT_CSS = `
 .pg-root[data-reading] .pg-front-band,.pg-root[data-reading] .pg-front-raw{display:none}
 `;
 
-/** A field's name to a screen reader: "Title", "Authors" (or "Author 2" of several), "Keywords". */
+/** A field's name to a screen reader: "Paper title" (as the old field was, and as arriving on the
+ * block says it), "Authors" (or "Author 2" of several), "Keywords". */
 const nameOf = (fields: readonly FrontField[], f: FrontField) => {
-  if (f.name === 'title') return 'Title';
+  if (f.name === 'title') return 'Paper title';
   if (f.name === 'keywords') return 'Keywords';
   const authors = fields.filter((g) => g.name === 'author');
   return authors.length === 1 ? 'Authors' : `Author ${authors.indexOf(f) + 1}`;
 };
 
-/** A title's line break, and `\and`: drawn as the PDF has them, not as their LaTeX. */
+/**
+ * A field's words are a line of the title block, not a paragraph of the paper: not a `<p>` in the
+ * galley, where the paper's paragraphs are the only ones (a test's, or a reader's, "first
+ * paragraph" was the title). A title's line break, and `\and`: drawn as the PDF has them, not as
+ * their LaTeX.
+ */
 const ATOMS: Record<string, NodeViewConstructor> = {
+  paragraph: () => {
+    const dom = document.createElement('div');
+    dom.className = 'pg-front-line';
+    return { dom, contentDOM: dom };
+  },
   raw_inline: (node) => {
     const src = String(node.attrs.src);
     const dom = document.createElement('span');

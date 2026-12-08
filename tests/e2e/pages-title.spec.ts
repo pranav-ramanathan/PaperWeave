@@ -124,7 +124,7 @@ test('article: the title and the authors drawn as text, typed in, and the block 
   await expect(block).toHaveCount(1);
 
   // ---- Drawn: the title is the page's heading, as text; the authors as their words.
-  const title = block.getByRole('textbox', { name: 'Title' });
+  const title = block.getByRole('textbox', { name: 'Paper title' });
   await expect(title).toHaveText('A Small Study of Merge Latency');
   await expect(page.locator(VIEW).getByRole('heading', { level: 1 })).toHaveText(
     'A Small Study of Merge Latency',
@@ -228,7 +228,7 @@ test('amsart: the title and author drawn as text in capitals, typed in, and the 
   const { page } = await settledPaper(browser, { name: 'amsart', files }, 'pages-title-ams');
   const block = page.locator(BLOCK);
   await expect(block).toHaveCount(1);
-  const title = block.getByRole('textbox', { name: 'Title' });
+  const title = block.getByRole('textbox', { name: 'Paper title' });
   await expect(title).toHaveText('Convergence of Splice Sequences');
   // Drawn as the class prints it: in capitals.
   await expect(title).toHaveCSS('text-transform', 'uppercase');
@@ -295,7 +295,7 @@ test('IEEEtran: the title drawn as text on its two lines, and the authors in the
   );
   const block = page.locator(BLOCK);
   await expect(block).toHaveCount(1);
-  const title = block.getByRole('textbox', { name: 'Title' });
+  const title = block.getByRole('textbox', { name: 'Paper title' });
   await expect(title).toHaveText(/^Byte-Preserving Visual Editing\s*of Structured Source$/);
   expect(await rows(title)).toBe(2);
   await drawnOver(block, title);

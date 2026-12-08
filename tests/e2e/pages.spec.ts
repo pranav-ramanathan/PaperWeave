@@ -175,20 +175,23 @@ test('edit a full-width title and both columns, then export the exact source', a
     await page.keyboard.type(insert);
   }
   await typingSaved(page);
-  await title.locator('canvas').click();
+  // The title is drawn as text where the PDF printed it (P20): a click on it puts the caret there.
   const field = title.getByRole('textbox', { name: 'Paper title' });
+  await field.click();
   await expect(field).toBeFocused();
-  await expect(field).toHaveValue('Two columns on a page');
+  await expect(field).toHaveText('Two columns on a page');
   const buildLines = '**/builds/*/lines';
   await page.route(buildLines, (route) => route.fulfill({ status: 202, json: { pending: true } }));
-  await field.fill('Title & body');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('Title & body');
   await field.press('Tab');
-  await expect(field).toHaveCount(0);
+  await expect(field).not.toBeFocused();
   await expect(title.getByRole('heading', { name: 'Title & body' })).toBeVisible();
   await page.unroute(buildLines);
   await title.scrollIntoViewIfNeeded();
   await expect(title).toHaveAttribute('data-state', 'fresh', { timeout: 60_000 });
-  await expect(title.getByRole('heading', { name: 'Title & body' })).toHaveCount(0);
+  // The new build prints the title as typed: it is still its text, over the new picture.
+  await expect(title.getByRole('heading', { name: 'Title & body' })).toBeVisible();
   await expect(title.locator('canvas')).toBeVisible();
   await typingSaved(page);
   expect((await downloaded(page)).toString()).toBe(
@@ -220,15 +223,17 @@ The body of the paper stays unchanged.
   const title = page.locator(`${GALLEY} [data-crop="maketitle"]`);
   const crop = title.getByRole('img', { name: /The original paper title.*Ada Example/ });
   await expect(crop).toBeVisible({ timeout: 60_000 });
-  await crop.click();
+  // The title is drawn as text where the PDF printed it (P20): a click on it puts the caret there.
   const field = title.getByRole('textbox', { name: 'Paper title' });
+  await field.click();
   await expect(field).toBeFocused();
-  await expect(field).toHaveValue('The original paper title');
+  await expect(field).toHaveText('The original paper title');
   const buildLines = '**/builds/*/lines';
   await page.route(buildLines, (route) => route.fulfill({ status: 202, json: { pending: true } }));
-  await field.fill('A & B in practice');
-  await field.press('Tab');
-  await expect(field).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('A & B in practice');
+  await field.press('Escape');
+  await expect(field).not.toBeFocused();
   await expect(title.getByRole('heading', { name: 'A & B in practice' })).toBeVisible();
   await page.unroute(buildLines);
   await expect(title.getByRole('img', { name: /A & B in practice.*Ada Example/ })).toBeVisible({

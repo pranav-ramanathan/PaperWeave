@@ -789,6 +789,14 @@ export function createHard(env: HardEnv): Hards {
     /** What the fields were last set over: the build and pieces their lines were read from. */
     private frontFor = '';
     private frontLines: FrontLine[] | null = null;
+    /**
+     * Whether what the build printed in this title block is still being read (P20). Until it is,
+     * the block does not know whether it is its fields as text or its picture, and the page has
+     * not caught up with the build (`caughtUp`): arriving on it then said it was a picture.
+     */
+    reading(): boolean {
+      return !!this.front && this.frontFor !== '' && this.frontLines === null;
+    }
     /** What the caption was last set over: the build and piece it was read from. */
     private captionFor = '';
     private readonly hint: HTMLElement;
@@ -1105,15 +1113,16 @@ export function createHard(env: HardEnv): Hards {
       }
       this.frontFor = k;
       this.frontLines = null;
-      frontLinesOf(k, props.doc, pieces).then(
-        (lines) => {
-          if (this.dead || this.frontFor !== k) return;
-          this.frontLines = lines;
-          f.show(print(lines));
-          this.dom.setAttribute('aria-label', this.spoken());
-        },
-        () => {},
-      );
+      // Read, or not to be read (the PDF failed): either way the block knows what it is, and the
+      // page looks again at whether it has caught up (settle.ts watches `data-front`).
+      const read = (lines: FrontLine[]) => {
+        if (this.dead || this.frontFor !== k) return;
+        this.frontLines = lines;
+        f.show(print(lines));
+        this.dom.setAttribute('aria-label', this.spoken());
+        this.dom.dataset.front = k;
+      };
+      frontLinesOf(k, props.doc, pieces).then(read, () => read([]));
     }
 
     /** Where a figure's printed caption is, once read (P29): undefined until then. */
@@ -2045,7 +2054,11 @@ export function createHard(env: HardEnv): Hards {
       return null;
     },
     // With no hard block on the page there is no picture to wait for.
-    caughtUp: (build) => !env.feed || live.size === 0 || now()?.build === build,
+    // Nor, until what each title block printed is read, is the page caught up (P20).
+    caughtUp: (build) =>
+      !env.feed ||
+      live.size === 0 ||
+      (now()?.build === build && ![...live].some((v) => v.reading())),
     destroy() {
       offPdf();
       offBibliography();
