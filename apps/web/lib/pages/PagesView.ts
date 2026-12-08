@@ -13,6 +13,7 @@ import { onBuilds } from './settle';
 import { lookShown } from './honest';
 import { type HardFeed, hardFeed } from './hardfeed';
 import { MINI_CLASS } from './mini-editor';
+import { FRONT_CLASS } from './nodes/title';
 import { type ClassFile, classLook, sameAsClass, watchClass } from './classlooks';
 import { frameFromLook, type Frame } from './sheets';
 import {
@@ -37,8 +38,46 @@ import { keepStuck } from './stuck';
 /** How long what the view says stays on screen before it fades (`fadeLater`). */
 const SAID_MS = 4000;
 
-/** Whether a field (a formula's or a hard block's LaTeX) is open in the view under `host`. */
-const fieldOpen = (host: HTMLElement) => !!host.querySelector(`.${MINI_CLASS}`);
+/**
+ * Whether a field is open in the view under `host`: a formula's or a hard block's LaTeX, or one of
+ * a title block's fields with the keyboard (P20). The title, the authors and the keywords are
+ * typed in place, and drawing the view again took the field down mid-word: the keys after it went
+ * nowhere, and the new view matched the half-typed title against the old build's print, found it
+ * nowhere and showed the picture.
+ */
+const fieldOpen = (host: HTMLElement) => {
+  if (host.querySelector(`.${MINI_CLASS}`)) return true;
+  const at = document.activeElement;
+  return !!at && host.contains(at) && !!at.closest(`.${FRONT_CLASS}`);
+};
+
+/**
+ * `go`, once no field is open under `host`: as a field closes (it leaves the page), or as the
+ * keyboard leaves a title block's field (nothing in the page changes then). Where the keyboard
+ * went is looked at once it has landed: a Tab from the title to an author is still in a field.
+ * Returns how to stop waiting.
+ */
+const whenNoField = (host: HTMLElement, go: () => void) => {
+  let timer = 0;
+  const stop = () => {
+    watch.disconnect();
+    host.removeEventListener('focusout', left);
+    clearTimeout(timer);
+  };
+  const check = () => {
+    if (fieldOpen(host)) return;
+    stop();
+    go();
+  };
+  const watch = new MutationObserver(check);
+  const left = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(check, 0);
+  };
+  watch.observe(host, { childList: true, subtree: true });
+  host.addEventListener('focusout', left);
+  return stop;
+};
 
 /**
  * What a paper's look makes of the view: its page, its type, and the note when it is poor. `same`
@@ -399,11 +438,7 @@ export function PagesView({
     if (learned === shown) return;
     const host = frame.current;
     if (!host || !fieldOpen(host)) return setShown(learned);
-    const watch = new MutationObserver(() => {
-      if (!fieldOpen(host)) setShown(learned);
-    });
-    watch.observe(host, { childList: true, subtree: true });
-    return () => watch.disconnect();
+    return whenNoField(host, () => setShown(learned));
   }, [learned, shown]);
 
   // The bar above the pages and the box the sheets scroll sideways in: made once for the frame.
@@ -523,7 +558,7 @@ export function PagesView({
     // Nothing to show: nothing shown.
     if (!source || !said || !host || shown === undefined) return clear();
     let gone = false;
-    let watch: MutationObserver | null = null;
+    let watch: (() => void) | null = null;
     const root = document.createElement('div');
     const note = document.createElement('p');
     note.className = 'pages-note';
@@ -611,17 +646,14 @@ export function PagesView({
         }
       };
       if (!onScreen.current || !fieldOpen(host)) return swap();
-      watch = new MutationObserver(() => {
-        if (fieldOpen(host)) return;
-        watch?.disconnect();
+      watch = whenNoField(host, () => {
         watch = null;
         if (!gone) swap();
       });
-      watch.observe(host, { childList: true, subtree: true });
     });
     return () => {
       gone = true;
-      watch?.disconnect();
+      watch?.();
     };
   }, [source, said, shown, feed]);
 

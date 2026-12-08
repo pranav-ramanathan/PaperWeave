@@ -64,7 +64,7 @@
 // record; Escape gives the keyboard back to the list, selected. A click on an entry of the list a
 // click selected opens that entry's record (a second click opens a picture's LaTeX).
 import { type Bridge, type Command, type CommandResult, pasteable } from '@paperweave/bridge';
-import { bblEntries, blockHash, sizedVerbatimAt, type Span } from '@paperweave/latex';
+import { bblEntries, blockHash, sizedVerbatimAt } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import {
   NodeSelection,
@@ -81,7 +81,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { bibliography, onBibliography } from '../../bibliography';
 import { builds, onPdf, pdfNow } from '../../pdfstate';
 import { showInEditor } from '../../pdfsync';
-import { type PdfRun, type PrintedList, printedList, runsIn } from '../biblist';
+import { linesOf, type PdfRun, type PrintedList, printedList, runsIn } from '../biblist';
 import { sliceOf } from '../anchors';
 import { type AtomSaid, cut } from '../erase';
 import { Crops, cropState, type HardBlock, matchRects, type Rect } from '../crops';
@@ -106,7 +106,7 @@ import {
   type PrintedCaption,
 } from './float';
 import { isTable, TABLE_CSS, TableView } from './table';
-import { titleFields, titleOf, titleText } from './title';
+import { Front, FRONT_CSS, frontOf, type FrontField, type FrontLine, keyOf } from './title';
 import {
   drawHard,
   type Hard,
@@ -198,10 +198,7 @@ const CSS = `
 .pg-galley .pg-hard-wrap.ProseMirror-selectednode .pg-hard{outline:2px solid #146ee0;outline-offset:1px}
 .pg-galley .pg-hard-wrap.pg-hard-open.ProseMirror-selectednode .pg-hard{outline:none}
 .pg-hard-wrap .pw-mini{box-sizing:border-box;display:block;width:100%;margin:0;padding:0 4px;border:0;border-radius:2px;resize:none;overflow:hidden auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#14325c;background:#e8effa;box-shadow:0 0 0 1.5px #2f6fd0;font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;word-spacing:0;text-indent:0}
-.pg-hard-title-open .pg-hard{visibility:hidden}
-.pg-hard-wrap .pg-title-field{position:absolute;top:0;left:0;text-align:center;font-family:inherit;font-size:1.65em;font-weight:700;line-height:1.2;color:inherit;background:transparent;box-shadow:none}
-.pg-hard-title-open .pg-hard-note{position:absolute;bottom:0;width:100%}
-.pg-hard-wrap .pg-title-text{height:auto;text-align:center;font-family:inherit;font-size:1.65em;font-weight:700;line-height:1.2;color:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.pg-hard-wrap .pw-mini.pg-front-source{position:absolute;left:0;z-index:4}
 .pg-hard-note{font:400 .8em/var(--pg-line) var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c;height:var(--pg-line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pg-b:has(.pg-hard-open){content-visibility:visible}
 .pg-galley .pg-covered{display:none!important}
@@ -265,7 +262,7 @@ export const NOT_DRAWN = 'Not drawn in Pages yet. Press Enter to edit its LaTeX.
 export function createHard(env: HardEnv): Hards {
   const style = document.createElement('style');
   style.nonce = env.nonce;
-  style.textContent = CSS + FIGURE_CSS + TABLE_CSS;
+  style.textContent = CSS + FIGURE_CSS + FRONT_CSS + TABLE_CSS;
   document.head.append(style);
 
   const crops = new Crops();
@@ -358,6 +355,31 @@ export function createHard(env: HardEnv): Hards {
     return job;
   };
 
+  // ---- what the build printed in a title block (P20) -------------------------------------------
+  /** The lines printed in a title block's pieces, by build and rectangles, each with its piece. */
+  const fronts = new Map<string, Promise<FrontLine[]>>();
+  const frontLinesOf = (k: string, doc: Promise<PdfDocLike>, pieces: readonly Rect[]) => {
+    let job = fronts.get(k);
+    if (!job) {
+      job = (async () => {
+        const out: FrontLine[] = [];
+        for (const [piece, r] of pieces.entries()) {
+          const page = await (await doc).getPage(r.page);
+          if (!page.getTextContent || !page.view) return [];
+          const { items } = await page.getTextContent();
+          const runs = items.filter((it): it is PdfRun => 'str' in it);
+          for (const line of linesOf(runsIn({ view: page.view, items: runs }, r)))
+            out.push({ ...line, piece });
+        }
+        return out;
+      })();
+      job.catch(() => fronts.delete(k));
+      fronts.set(k, job);
+      if (fronts.size > 16) fronts.delete(fronts.keys().next().value!);
+    }
+    return job;
+  };
+
   const live = new Set<HardView>();
   const byDom = new WeakMap<Node, HardView>();
   let open: HardView | null = null;
@@ -390,8 +412,6 @@ export function createHard(env: HardEnv): Hards {
   let theorems = new Map<PMNode, Theorem>();
   /** The blocks a theorem covers (its body and `\end`), and the `\begin` block of that theorem. */
   let covers = new Map<PMNode, PMNode>();
-  const titleFieldsOf = new WeakMap<PMNode, Span[]>();
-  let titleOwner: { rendered: PMNode; index: number; field: Span } | null = null;
   /** The footnotes of the text, in order, with where each is. */
   let feet: { node: PMNode; pos: number }[] = [];
   let read: PMNode | null = null;
@@ -408,7 +428,6 @@ export function createHard(env: HardEnv): Hards {
     const was = theorems;
     theorems = new Map();
     covers = new Map();
-    titleOwner = null;
     for (const r of regionsOf(doc, env.theorems)) {
       const begin = doc.child(r.first);
       const nodes: PMNode[] = [];
@@ -424,25 +443,16 @@ export function createHard(env: HardEnv): Hards {
       theorems.set(begin, t);
       for (let i = r.first + 1; i <= r.last; i++) covers.set(doc.child(i), begin);
     }
-    // Consecutive title declarations are read into the picture that \maketitle prints.
+    // Consecutive title declarations are printed in the picture that \maketitle prints: covered
+    // by it (their words are drawn in it, P20).
     const declarations: PMNode[] = [];
-    const titles: { index: number; field: Span }[] = [];
     for (let i = 0; i < doc.childCount; i++) {
       const node = doc.child(i);
       if (node.type.name !== 'raw_block') break;
       const label = node.attrs.label;
       if (label === 'maketitle') {
         for (const field of declarations) covers.set(field, node);
-        if (titles.length === 1) titleOwner = { rendered: node, ...titles[0]! };
         break;
-      }
-      if (label === 'preamble' || label === 'title') {
-        let fields = titleFieldsOf.get(node);
-        if (!fields) {
-          fields = titleFields(node.attrs.src);
-          titleFieldsOf.set(node, fields);
-        }
-        for (const field of fields) titles.push({ index: i, field });
       }
       if (label === 'title' || label === 'author' || label === 'date') declarations.push(node);
       else declarations.length = 0;
@@ -557,23 +567,27 @@ export function createHard(env: HardEnv): Hards {
   const height = (node: PMNode) => {
     if (!isHard(node)) return env.rows(node) * env.lineH;
     if (open && open.node === node && open.open) {
-      if (open.open.title)
-        return clearOf(node) + Math.max(pictureH(node), (draftRows(open) + 1) * env.lineH);
+      // A field's LaTeX opened over its part of the picture (P20): as tall as both reach.
+      const at = open.open.inPlace;
+      if (at !== null)
+        return (
+          clearOf(node) +
+          Math.max(
+            pictureH(node) + (open.front?.extra() ?? 0),
+            at + (draftRows(open) + (open.open.problem ? 1 : 0)) * env.lineH,
+          )
+        );
       return (
         clearOf(node) +
           pictureH(node) +
           (draftRows(open) + (open.open.problem ? 1 : 0)) * env.lineH || env.lineH
       );
     }
-    const titleHeight = ['twocolumn', 'maketitle'].includes(envOfNode(node))
-      ? ([...live].find((v) => v.node === node)?.titleHeight() ?? 0)
-      : 0;
-    if (titleHeight) return clearOf(node) + Math.max(pictureH(node), titleHeight);
     if (stateOf(node) === 'source') return (env.rows(node) + 1) * env.lineH;
-    // A figure whose caption has more lines than the PDF printed is that much taller (P29), and
-    // a table drawn with a row more than its picture (P30).
+    // A figure whose caption has more lines than the PDF printed is that much taller (P29), a
+    // title block whose fields do (P20), and a table drawn with a row more than its picture (P30).
     const v = [...live].find((v) => v.node === node);
-    const extra = (v?.figure ?? v?.table)?.extra() ?? 0;
+    const extra = v?.figure?.extra() ?? v?.front?.extra() ?? v?.table?.extra() ?? 0;
     return clearOf(node) + pictureH(node) + extra || env.lineH;
   };
   /** The block's role in the layout: covered, or a picture set where the build put it. */
@@ -583,7 +597,7 @@ export function createHard(env: HardEnv): Hards {
     const pieces = piecesOf(node);
     if (!pieces || stateOf(node) === 'source') return undefined;
     // A picture in pieces (across a page) is set as the layout can: one box goes on one page.
-    const one = pieces.length === 1 && !(open && open.node === node && !open.open?.title);
+    const one = pieces.length === 1 && !(open && open.node === node && open.open?.inPlace === null);
     const r = pieces[0]!;
     const fullWidth = r.fit === 'text' || envOfNode(node) === 'twocolumn';
     const span = one && fullWidth && env.frame.cols > 1 ? env.frame.cols : 1;
@@ -600,9 +614,9 @@ export function createHard(env: HardEnv): Hards {
     const what = envOfNode(node);
     const caption = /\\caption\s*(?:\[[^\]]*\])?\{([^{}]*)\}/.exec(source)?.[1];
     if (caption) return `${what}: ${caption}`;
-    if (what === 'maketitle') {
-      const title = /\\title\s*\{([^{}]*)\}/.exec(env.bridge.model.parsed.src)?.[1];
-      if (title) return `Title: ${title}`;
+    if (what === 'maketitle' || what === 'twocolumn') {
+      const title = [...live].find((v) => v.node === node)?.titleField()?.words;
+      if (title) return `Title: ${title.replace(/\s+/g, ' ').trim()}`;
     }
     const named = /^\s*\\begin\{[^{}]+\}\s*\[([^\]]*)\]/.exec(source)?.[1];
     if (named) return `${what}: ${named}`;
@@ -705,10 +719,15 @@ export function createHard(env: HardEnv): Hards {
   }
 
   // ---- the node view -------------------------------------------------------------------------
-  type Title = NonNullable<ReturnType<typeof titleText>> & { sourceIndex?: number };
   type OpenState = {
     mini: Mini;
-    title: Title | null;
+    /**
+     * The title block's field whose LaTeX is open (P20): the title of a block not drawn as text,
+     * or an author in markup. Its command is what is edited, not the block's own LaTeX.
+     */
+    field: { key: string; name: FrontField['name'] } | null;
+    /** Where it is opened over the picture, in pixels from the block's top; null: under it. */
+    inPlace: number | null;
     /** The block's LaTeX as it was when opened: what the command must find. */
     base: string;
     note: HTMLElement;
@@ -729,6 +748,8 @@ export function createHard(env: HardEnv): Hards {
   /** What a block is in the status's "not saved" (held.ts): "table", "lemma", "title". */
   const whatOf = (what: string) =>
     what === 'maketitle' ? 'title' : /bibliography$/.test(what) ? 'references' : what || 'block';
+  /** A title block's field, as the status and the box name it: "title", "authors", "keywords". */
+  const fieldWhat = (name: FrontField['name']) => (name === 'author' ? 'authors' : name);
 
   /**
    * Give the keyboard back to the page beside a block (G1-F16), from `pos`, where the block ends
@@ -766,12 +787,24 @@ export function createHard(env: HardEnv): Hards {
     figure: Figure | null = null;
     /** A simple table drawn as a table, its cells typed in (P30); null for any other block. */
     table: TableView | null = null;
+    /** A title block's fields, drawn as text where the PDF printed them (P20); null for others. */
+    front: Front | null = null;
+    /** What the fields were last set over: the build and pieces their lines were read from. */
+    private frontFor = '';
+    private frontLines: FrontLine[] | null = null;
+    /**
+     * Whether what the build printed in this title block is still being read (P20). Until it is,
+     * the block does not know whether it is its fields as text or its picture, and the page has
+     * not caught up with the build (`caughtUp`): arriving on it then said it was a picture.
+     */
+    reading(): boolean {
+      return !!this.front && this.frontFor !== '' && this.frontLines === null;
+    }
     /** What the caption was last set over: the build and piece it was read from. */
     private captionFor = '';
     private readonly hint: HTMLElement;
     private readonly stop: () => void;
     near = true;
-    showingEditedTitle = false;
     private shown = '';
 
     private readonly view: EditorView;
@@ -822,6 +855,28 @@ export function createHard(env: HardEnv): Hards {
         );
         this.dom.setAttribute('aria-describedby', this.figure.said.id);
       }
+      if (['maketitle', 'twocolumn'].includes(envOfNode(node)))
+        this.front = new Front(
+          {
+            bridge: env.bridge,
+            view,
+            getPos,
+            editable: env.editable,
+            say: env.say,
+            undo: env.undo,
+            fields: () => this.fields(),
+            startOf: (i) => startOf(this.view.state.doc, i),
+            openSource: (f, top) => this.openAt('start', f, top),
+            select: () => this.selectAgain(),
+            leave: (dir) => {
+              const pos = this.getPos();
+              if (pos === undefined || this.view.isDestroyed) return;
+              toText(this.view, dir > 0 ? pos + this.node.nodeSize : pos, dir);
+            },
+            resize: () => queueMicrotask(() => !this.dead && this.size()),
+          },
+          this.drawing.el,
+        );
       if (isTable(envOfNode(node))) {
         // A table is drawn over its picture where the parser reads it cell by cell (P30). Its
         // cells take no keys while its LaTeX is open under it.
@@ -866,19 +921,29 @@ export function createHard(env: HardEnv): Hards {
       return this.getPos();
     }
 
-    title(): Title | null {
-      const kind = envOfNode(this.node);
-      if (kind === 'twocolumn') return titleOf(this.node.attrs.src);
-      if (kind !== 'maketitle') return null;
+    /** A title block's fields as the text has them now (P20); none for any other block. */
+    fields(): FrontField[] {
+      const pos = this.getPos();
+      if (!this.front || pos === undefined || this.view.isDestroyed) return [];
       const { doc } = this.view.state;
-      readDoc(doc);
-      const owner = titleOwner?.rendered === this.node ? titleOwner : null;
-      const title = owner && titleText(owner.field);
-      return owner && title ? { ...title, sourceIndex: owner.index } : null;
+      return frontOf(env.bridge.model, doc, doc.resolve(pos).index(0));
     }
 
-    titleHeight() {
-      return this.hint.classList.contains('pg-title-text') ? this.hint.offsetHeight : 0;
+    /** The title it prints, as the text has it now; null for a block that is not a title block. */
+    titleField(): FrontField | null {
+      return this.fields().find((f) => f.name === 'title') ?? null;
+    }
+
+    /** A field of the title block now, by its key (`keyOf`). */
+    private fieldNow(key: string): FrontField | null {
+      const fields = this.fields();
+      return fields.find((f) => keyOf(fields, f) === key) ?? null;
+    }
+
+    /** What an open box edits, as the text has it now: its field's command, or the block's LaTeX. */
+    private baseNow(o: OpenState): string | null {
+      if (o.field) return this.fieldNow(o.field.key)?.source ?? null;
+      return theoremOf(this.node)?.text ?? this.node.attrs.src;
     }
 
     private props() {
@@ -1040,33 +1105,55 @@ export function createHard(env: HardEnv): Hards {
       const state = this.drawing.state();
       this.dom.dataset.state = state;
       this.caption(props);
+      this.titleBlock(props);
       this.tabled(props);
       this.dom.dataset.crop = envOfNode(this.node);
       this.dom.setAttribute('aria-label', this.spoken());
-      // The source already contains the new title while the PDF still has the previous one.
-      const ready = state === 'fresh' && this.drawing.ready();
-      // A conventional title is stored apart from \maketitle, whose crop hash stays the same.
-      // Keep the edited text until the visible crop is painted from a build of the current paper.
-      if (this.showingEditedTitle && ready && drawnNowhere()) this.showingEditedTitle = false;
-      const title = this.open || (ready && !this.showingEditedTitle) ? null : this.title();
-      const never = state === 'source' && !this.open && !title;
-      this.hint.hidden = !never && !title;
-      this.hint.classList.toggle('pg-title-text', !!title);
-      if (title) {
-        this.hint.setAttribute('role', 'heading');
-        this.hint.setAttribute('aria-level', '1');
-      } else {
-        this.hint.removeAttribute('role');
-        this.hint.removeAttribute('aria-level');
-      }
+      const never = state === 'source' && !this.open;
+      this.hint.hidden = !never;
       // The latest build read the text as it is and has no picture of it: none will come.
-      const words = title?.text ?? (!never ? '' : drawnNowhere() ? NOT_DRAWN : NEXT_BUILD);
+      const words = !never ? '' : drawnNowhere() ? NOT_DRAWN : NEXT_BUILD;
       if (this.hint.textContent !== words) this.hint.textContent = words;
-      this.drawing.el.hidden = !!title || (!!this.open && state === 'source');
+      this.drawing.el.hidden = !!this.open && state === 'source';
       // Lower than the build put it, by as much as the text before it would be under it.
       const clear = clearOf(this.node);
       this.drawing.el.style.marginTop = clear ? `${clear}px` : '';
-      this.hint.style.marginTop = title && clear ? `${clear}px` : '';
+    }
+
+    /**
+     * A title block's fields set over the lines the build printed them on (P20), once the PDF's
+     * text in its pieces is read; until then, and where the title is not found there, the
+     * picture shows.
+     */
+    private titleBlock(props: ReturnType<HardView['props']>) {
+      const f = this.front;
+      if (!f) return;
+      const b = now();
+      const pieces = props.pieces;
+      if (!pieces?.length || !b || !props.doc || this.drawing.state() === 'source') {
+        this.frontFor = '';
+        this.frontLines = null;
+        f.show(null);
+        return;
+      }
+      const k = `${b.build}|${pieces.map((r) => `${r.page}:${r.x},${r.y},${r.w},${r.h}`).join(';')}`;
+      const print = (lines: FrontLine[]) => ({ key: k, lines, rects: pieces, px: PX });
+      if (this.frontFor === k) {
+        if (this.frontLines) f.show(print(this.frontLines));
+        return;
+      }
+      this.frontFor = k;
+      this.frontLines = null;
+      // Read, or not to be read (the PDF failed): either way the block knows what it is, and the
+      // page looks again at whether it has caught up (settle.ts watches `data-front`).
+      const read = (lines: FrontLine[]) => {
+        if (this.dead || this.frontFor !== k) return;
+        this.frontLines = lines;
+        f.show(print(lines));
+        this.dom.setAttribute('aria-label', this.spoken());
+        this.dom.dataset.front = k;
+      };
+      frontLinesOf(k, props.doc, pieces).then(read, () => read([]));
     }
 
     /** Where a figure's printed caption is, once read (P29): undefined until then. */
@@ -1171,13 +1258,7 @@ export function createHard(env: HardEnv): Hards {
         // is being left (`busy`): what changes it then is the box's own edit going in. A
         // co-author's change that comes first, the server refuses the edit over (`commit`).
         readDoc(this.view.state.doc);
-        const text = theoremOf(node)?.text ?? node.attrs.src;
-        const title = this.open.title;
-        if (
-          (text !== this.open.base || (title && this.title()?.source !== title.source)) &&
-          !this.open.changed &&
-          !this.open.busy
-        ) {
+        if (this.baseNow(this.open) !== this.open.base && !this.open.changed && !this.open.busy) {
           this.open.changed = true;
           this.note(
             'This block was changed by someone else while it was open. What you type is not applied over it.',
@@ -1188,6 +1269,7 @@ export function createHard(env: HardEnv): Hards {
         if (was !== node) queueMicrotask(() => !this.dead && this.size());
       }
       this.figure?.update(node.attrs.src);
+      this.front?.sync();
       this.table?.update(node.attrs.src);
       this.draw();
       // The layout asked this block's height by its new node before the view had it (`height`
@@ -1204,7 +1286,7 @@ export function createHard(env: HardEnv): Hards {
       if (arrived === this.node || this.open || this.dom.dataset.state === 'source') return;
       arrived = this.node;
       env.say?.(
-        this.title()
+        this.front?.matched()
           ? 'Paper title. Enter to edit it.'
           : `${this.spoken()}${this.entries().length ? LISTED : ARRIVED}${this.figure ? FIGURE_TOOLS : ''}`,
       );
@@ -1214,8 +1296,8 @@ export function createHard(env: HardEnv): Hards {
       if (arrived === this.node) arrived = null;
     }
     stopEvent(event: Event) {
-      // A figure's caption and bar are their own (P29).
-      if (this.figure?.contains(event.target)) return true;
+      // A figure's caption and bar are their own (P29), and a title block's fields (P20).
+      if (this.figure?.contains(event.target) || this.front?.contains(event.target)) return true;
       // A table's cells and bar are their own once it is selected (P30); a press on the table
       // before that selects it, as on any picture.
       if (
@@ -1235,11 +1317,11 @@ export function createHard(env: HardEnv): Hards {
       if (open === this) open = null;
       const o = this.open;
       // An edit still in the field when its block goes (a co-author deleted it) is kept, not lost.
-      if (o && !o.busy && o.mini.value() !== (o.title?.text ?? o.base))
-        this.hold(o, o.changed, false);
+      if (o && !o.busy && o.mini.value() !== o.base) this.hold(o, o.changed, false);
       else if (!o?.busy) env.held?.release(this);
       o?.mini.destroy();
       this.figure?.destroy();
+      this.front?.destroy();
       this.table?.destroy();
       this.drawing.destroy();
     }
@@ -1251,8 +1333,7 @@ export function createHard(env: HardEnv): Hards {
     /** The box its picture is drawn in, on the screen; null where nothing is drawn. */
     drawn(): DOMRect | null {
       if (!this.dom.isConnected) return null;
-      const shown = this.hint.classList.contains('pg-title-text') ? this.hint : this.drawing.el;
-      const r = shown.getBoundingClientRect();
+      const r = this.drawing.el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 ? r : null;
     }
 
@@ -1302,14 +1383,16 @@ export function createHard(env: HardEnv): Hards {
     private commandFor(latex: string): Command | null {
       const pos = this.getPos();
       if (pos === undefined || this.view.isDestroyed) return null;
-      const title = this.open?.title;
-      if (title) {
-        const current = this.title();
-        if (current?.source !== title.source) return null;
+      const field = this.open?.field;
+      if (field) {
+        // Only the field's command, in the block that holds it (the preamble, its own line).
+        const f = this.fieldNow(field.key);
+        if (!f || f.source !== this.open!.base) return null;
         const { state } = this.view;
-        const at =
-          current.sourceIndex === undefined ? pos : startOf(state.doc, current.sourceIndex);
-        return env.bridge.atomCommand(state, at, title.replacement(latex), current);
+        return env.bridge.atomCommand(state, startOf(state.doc, f.index), latex, {
+          at: f.s,
+          end: f.e,
+        });
       }
       readDoc(this.view.state.doc);
       const theorem = theoremOf(this.node);
@@ -1322,22 +1405,34 @@ export function createHard(env: HardEnv): Hards {
      * Open its source under the picture, with the caret at one end: the start, from Enter or a
      * click (G1-F16). The bar says whose LaTeX it is, by its printed name, its environment and its
      * label; the field is brought fully into view.
+     *
+     * A title block (P20) whose title is drawn as text puts the caret in the title instead. One
+     * that is its picture opens its title's LaTeX (`\title{…}`), and an author in markup opens its
+     * own over its part of the picture (`field`, `inPlace`): the command alone is edited.
      */
-    openAt(at: 'start' | 'end') {
+    openAt(at: 'start' | 'end', which?: FrontField, inPlace?: number) {
       if (this.open || this.dead) return;
       const pos = this.getPos();
       if (pos === undefined) return;
+      if (!which && this.front?.focusTitle('end')) return;
       if (open && open !== this) void open.leave('blur');
       // A theorem opens into all of its LaTeX, from its \begin to its \end.
       readDoc(this.view.state.doc);
-      const base: string = theoremOf(this.node)?.text ?? this.node.attrs.src;
-      const title = this.title();
+      const f = which ?? (this.front ? this.titleField() : null);
+      const fields = f ? this.fields() : [];
+      const field = f
+        ? {
+            key: keyOf(fields, fields.find((g) => g.index === f.index && g.field === f.field) ?? f),
+            name: f.name,
+          }
+        : null;
+      const base: string = f ? f.source : (theoremOf(this.node)?.text ?? this.node.attrs.src);
       const can = env.editable() && !!env.run;
-      const named = refName(this.printed());
+      const named = f ? `the ${fieldWhat(f.name)}` : refName(this.printed());
       const label = labelOf(base);
       const mini = miniEditor({
-        label: title ? 'Paper title' : `LaTeX of ${named}`,
-        value: title?.text ?? base,
+        label: `LaTeX of ${named}`,
+        value: base,
         multiline: true,
         readOnly: !can,
         // The arrows move in the LaTeX and never leave it: Escape does (G1-F16).
@@ -1356,7 +1451,8 @@ export function createHard(env: HardEnv): Hards {
       });
       this.open = {
         mini,
-        title,
+        field,
+        inPlace: f && inPlace !== undefined ? inPlace : null,
         base,
         note,
         problem: null,
@@ -1367,9 +1463,11 @@ export function createHard(env: HardEnv): Hards {
       };
       open = byDom.get(this.dom) ?? null;
       this.dom.classList.add('pg-hard-open');
-      if (title) {
-        this.dom.classList.add('pg-hard-title-open');
-        mini.dom.classList.add('pg-title-field');
+      const top = this.open.inPlace;
+      if (top !== null) {
+        // Over its part of the picture, where the field is printed.
+        mini.dom.classList.add('pg-front-source');
+        mini.dom.style.top = `${top + clearOf(this.node)}px`;
       }
       this.dom.append(mini.dom, note);
       this.fit();
@@ -1381,11 +1479,11 @@ export function createHard(env: HardEnv): Hards {
         this.view.dispatch(
           this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)),
         );
-      if (title) env.say?.('Editing the paper title.');
-      else
-        env.say?.(
-          `Editing LaTeX of ${named} (${envOf(base) || 'block'}${label ? `, label ${label}` : ''}).`,
-        );
+      env.say?.(
+        f
+          ? `Editing LaTeX of ${named}.`
+          : `Editing LaTeX of ${named} (${envOf(base) || 'block'}${label ? `, label ${label}` : ''}).`,
+      );
       this.size();
       mini.focus(at);
       // In the page now: its long lines wrapped, as many rows as they take.
@@ -1409,7 +1507,7 @@ export function createHard(env: HardEnv): Hards {
       if (field.isConnected) {
         field.style.height = '0px';
         const measured = field.scrollHeight / env.lineH;
-        rows = Math.max(rows, o.title ? Math.ceil(measured) : Math.round(measured));
+        rows = Math.max(rows, Math.round(measured));
       }
       field.style.height = `${rows * env.lineH}px`;
       // A status: said when what it says changes, not at every key that leaves it as it was.
@@ -1435,13 +1533,13 @@ export function createHard(env: HardEnv): Hards {
       if (o.problem !== null && !o.changed) o.problem = null;
       o.refused = false;
       // A bare `%` that hides the rest of its line is said in the box as it is typed (G1-F29).
-      const pct = o.problem === null && !o.title ? strayPercent(o.mini.value()) : null;
+      const pct = o.problem === null ? strayPercent(o.mini.value()) : null;
       if (pct) o.problem = percentWords(pct);
       this.fit();
       this.size();
       // While the field holds an edit, it is not in the paper, and the status says so (G1-F16):
       // as an edit that applies when the box is left, not as one that failed (G1-F29).
-      if (o.mini.value() === (o.title?.text ?? o.base)) env.held?.release(this);
+      if (o.mini.value() === o.base) env.held?.release(this);
       else if (!env.held?.holds(this)) this.hold(o, false, true, true);
     }
 
@@ -1449,7 +1547,7 @@ export function createHard(env: HardEnv): Hards {
     private fixPercent() {
       const o = this.open;
       const pct = o && strayPercent(o.mini.value());
-      if (!o || o.title || !pct) return false;
+      if (!o || !pct) return false;
       const field = o.mini.dom;
       const [a, b] = [field.selectionStart, field.selectionEnd];
       field.setSelectionRange(pct.at, pct.at + 1);
@@ -1472,7 +1570,7 @@ export function createHard(env: HardEnv): Hards {
       env.held.hold(
         this,
         {
-          what: o.title ? 'title' : whatOf(envOfNode(this.node)),
+          what: o.field ? fieldWhat(o.field.name) : whatOf(envOfNode(this.node)),
           draft,
           conflict,
           from: c?.from ?? null,
@@ -1488,12 +1586,10 @@ export function createHard(env: HardEnv): Hards {
       const o = this.open;
       if (!o || o.busy) return;
       readDoc(this.view.state.doc);
-      if (o.title) {
-        const title = this.title();
-        if (!title) return this.note('The title field has changed. Copy your edit before closing.');
-        o.title = title;
-      }
-      o.base = theoremOf(this.node)?.text ?? this.node.attrs.src;
+      const base = this.baseNow(o);
+      if (base === null)
+        return this.note('That field is not in the text any more. Copy your edit before closing.');
+      o.base = base;
       o.changed = false;
       o.problem = null;
       o.refused = false;
@@ -1507,8 +1603,9 @@ export function createHard(env: HardEnv): Hards {
       const next = o.mini.value();
       // A second Escape after a refusal drops what was typed.
       const dropping = how === 'escape' && o.refused;
-      if (next === (o.title?.text ?? o.base) || dropping) return this.close(how);
-      const printed = o.title ? 'Title' : this.printed();
+      if (next === o.base || dropping) return this.close(how);
+      const what = o.field && fieldWhat(o.field.name);
+      const printed = what ? `The ${what}` : this.printed();
       o.busy = true;
       // Where the keyboard goes back to, followed through the edit (`applied`).
       const end = this.after();
@@ -1528,7 +1625,6 @@ export function createHard(env: HardEnv): Hards {
         if (how !== 'blur') o.mini.focus('end');
         return;
       }
-      if (o.title?.sourceIndex !== undefined) this.showingEditedTitle = true;
       env.feed?.poke();
       if (this.dead) {
         // The edit made the block again as something else (its LaTeX is no longer a picture's):
@@ -1553,14 +1649,9 @@ export function createHard(env: HardEnv): Hards {
       const pos = this.getPos();
       if (pos === undefined) return 'This block is not in the text any more.';
       readDoc(this.view.state.doc);
-      const theorem = theoremOf(this.node);
       // The text under it changed since it was opened: the command would name the new text as its
       // own and overwrite it. Not that.
-      if (
-        (theorem?.text ?? this.node.attrs.src) !== o.base ||
-        (o.title && this.title()?.source !== o.title.source)
-      )
-        return CHANGED;
+      if (this.baseNow(o) !== o.base) return CHANGED;
       // TeX reads nothing in the comments it ends in (G1-F16): `\end{proof} % edited` stands.
       const text = withoutTrailingComments(next).trim();
       const name = o.base.trimStart().startsWith('\\begin') ? envOf(o.base) : '';
@@ -1568,16 +1659,19 @@ export function createHard(env: HardEnv): Hards {
       // `contained`, checked against how the text around it is read; that check reads inline
       // atoms and displays. This command names the block's own bytes and nothing else, and the
       // server refuses it if they are not what was seen.)
-      if (o.title && !next.trim()) return 'Enter a title.';
-      if (!o.title && (!text || !pasteable(text)))
+      if (!text || !pasteable(text))
         return 'This cannot stand alone: a brace or an environment that does not close. Fix it here, press Escape again to drop it, or edit it in the source.';
       if (name && !(envOf(text) === name && text.endsWith(`\\end{${name}}`)))
         return `Keep the block's own \\begin{${name}} and \\end{${name}}. Edit around it in the source.`;
+      // A title block's field stays that field (P20): its `\\title`, `\\author` or `\\keywords`.
+      const command = o.field ? (/^\\[a-zA-Z]+/.exec(o.base)?.[0] ?? '') : '';
+      if (command && !new RegExp(`^\\${command}(?![a-zA-Z])`).test(text))
+        return `Keep its own ${command}{…}. Edit around it in the source.`;
       const c = this.commandFor(next);
       if (!c) return 'That block cannot be edited here. Edit it in the source.';
       // A comment it ends in runs to the end of the line: the text after the block must start on
       // a line of its own, or the comment would take it too.
-      if (!o.title && withoutTrailingComments(next) !== next.trimEnd() && !lineEndsAt(c))
+      if (withoutTrailingComments(next) !== next.trimEnd() && !lineEndsAt(c))
         return 'A comment at its end would hide the text after it on the same line. Edit it in the source.';
       const made: Command = { ...c, key: crypto.randomUUID() };
       try {
@@ -1595,7 +1689,7 @@ export function createHard(env: HardEnv): Hards {
       o.mini.destroy();
       o.note.remove();
       this.open = null;
-      this.dom.classList.remove('pg-hard-open', 'pg-hard-title-open');
+      this.dom.classList.remove('pg-hard-open');
       if (open === this) open = null;
       this.draw();
       this.size();
@@ -1856,10 +1950,7 @@ export function createHard(env: HardEnv): Hards {
     const sel = view.state.selection;
     // A second press on what a press selected opens it (not one the keyboard is on: a click on
     // the picture Escape left the keyboard on selects it, as any first click does).
-    if (
-      hv.title() ||
-      (sel instanceof NodeSelection && sel.from === pos && (pressedOn === sel || p.twice))
-    ) {
+    if (sel instanceof NodeSelection && sel.from === pos && (pressedOn === sel || p.twice)) {
       // On an entry of the reference list, its record; elsewhere on it, its LaTeX.
       if (p.entry && hv.openEntry(p.entry)) return true;
       hv.openAt('start');
@@ -1896,8 +1987,7 @@ export function createHard(env: HardEnv): Hards {
     for (const v of live) v.relink();
   });
   const offPdf = onPdf(() => {
-    for (const v of live)
-      if (!v.open && (v.dom.dataset.state === 'source' || v.showingEditedTitle)) v.draw();
+    for (const v of live) if (!v.open && v.dom.dataset.state === 'source') v.draw();
   });
 
   // ---- what a theorem's picture covers: not shown, and the caret kept out ---------------------
@@ -2005,6 +2095,8 @@ export function createHard(env: HardEnv): Hards {
       read = null;
       const doc = env.doc();
       readDoc(doc);
+      // A title block's fields are in other blocks (the preamble): they follow the text (P20).
+      for (const v of live) v.front?.sync();
       const fresh = [...theorems.values()];
       if (fresh.length !== was.size || fresh.some((t) => was.get(t.first) !== t.hash)) {
         made = null;
@@ -2044,7 +2136,11 @@ export function createHard(env: HardEnv): Hards {
       return null;
     },
     // With no hard block on the page there is no picture to wait for.
-    caughtUp: (build) => !env.feed || live.size === 0 || now()?.build === build,
+    // Nor, until what each title block printed is read, is the page caught up (P20).
+    caughtUp: (build) =>
+      !env.feed ||
+      live.size === 0 ||
+      (now()?.build === build && ![...live].some((v) => v.reading())),
     destroy() {
       offPdf();
       offBibliography();

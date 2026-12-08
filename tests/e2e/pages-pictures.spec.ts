@@ -475,20 +475,19 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
       { path: 'main.tex', text: THEOREMS },
     ]);
     for (const [env, name] of PICTURES) {
-      await clickPicture(page, env);
       if (env === 'maketitle') {
+        // The title is drawn as text where the PDF printed it (P20): a click on it puts the caret
+        // there, and Escape gives the keyboard back to the text, the block selected.
         const title = page.getByRole('textbox', { name: 'Paper title' });
+        await title.click();
         await expect(title).toBeFocused();
-        await expect(title).toHaveValue(
-          'Stability of the Ensemble Kalman Filter under Model Error',
-        );
-        const f = await field(page);
-        expect([f.start, f.end]).toEqual([0, 0]);
+        await expect(title).toHaveText('Stability of the Ensemble Kalman Filter under Model Error');
         await title.press('Escape');
-        await expect(title).toHaveCount(0);
         await expect(page.locator(GALLEY)).toBeFocused();
+        await expect.poll(async () => (await where(page)).picture).toBe(env);
         continue;
       }
+      await clickPicture(page, env);
       await expect.poll(async () => (await where(page)).picture, `${env} selected`).toBe(env);
       const sel = page.locator(`${GALLEY} .pg-hard-wrap.ProseMirror-selectednode`);
       // Outlined, and named as what it is.

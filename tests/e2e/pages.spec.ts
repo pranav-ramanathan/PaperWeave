@@ -175,21 +175,25 @@ test('edit a full-width title and both columns, then export the exact source', a
     await page.keyboard.type(insert);
   }
   await typingSaved(page);
-  await title.locator('canvas').click();
+  // The title is drawn as text where the PDF printed it (P20): a click on it puts the caret there.
   const field = title.getByRole('textbox', { name: 'Paper title' });
+  await field.click();
   await expect(field).toBeFocused();
-  await expect(field).toHaveValue('Two columns on a page');
+  await expect(field).toHaveText('Two columns on a page');
   const buildLines = '**/builds/*/lines';
   await page.route(buildLines, (route) => route.fulfill({ status: 202, json: { pending: true } }));
-  await field.fill('Title & body');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('Title & body');
   await field.press('Tab');
-  await expect(field).toHaveCount(0);
+  await expect(field).not.toBeFocused();
   await expect(title.getByRole('heading', { name: 'Title & body' })).toBeVisible();
   await page.unroute(buildLines);
   await title.scrollIntoViewIfNeeded();
   await expect(title).toHaveAttribute('data-state', 'fresh', { timeout: 60_000 });
-  await expect(title.getByRole('heading', { name: 'Title & body' })).toHaveCount(0);
-  await expect(title.locator('canvas')).toBeVisible();
+  // The new build's picture, which prints the title as typed; the title is still its text over it.
+  await expect(title.getByRole('img', { name: /Title & body/ })).toBeVisible({ timeout: 60_000 });
+  await expect(title.getByRole('heading', { name: 'Title & body' })).toBeVisible();
+  await expect(title.locator('canvas.pg-hard-crop')).toBeVisible();
   await typingSaved(page);
   expect((await downloaded(page)).toString()).toBe(
     main
@@ -220,16 +224,80 @@ The body of the paper stays unchanged.
   const title = page.locator(`${GALLEY} [data-crop="maketitle"]`);
   const crop = title.getByRole('img', { name: /The original paper title.*Ada Example/ });
   await expect(crop).toBeVisible({ timeout: 60_000 });
-  await crop.click();
+  // The title is drawn as text where the PDF printed it (P20): a click on it puts the caret there.
   const field = title.getByRole('textbox', { name: 'Paper title' });
+  await field.click();
   await expect(field).toBeFocused();
-  await expect(field).toHaveValue('The original paper title');
+  await expect(field).toHaveText('The original paper title');
   const buildLines = '**/builds/*/lines';
   await page.route(buildLines, (route) => route.fulfill({ status: 202, json: { pending: true } }));
-  await field.fill('A & B in practice');
-  await field.press('Tab');
-  await expect(field).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('A & B in practice');
+  await field.press('Escape');
+  await expect(field).not.toBeFocused();
   await expect(title.getByRole('heading', { name: 'A & B in practice' })).toBeVisible();
+  await page.unroute(buildLines);
+  await expect(title.getByRole('img', { name: /A & B in practice.*Ada Example/ })).toBeVisible({
+    timeout: 60_000,
+  });
+  await typingSaved(page);
+  expect((await downloaded(page)).toString()).toBe(
+    main.replace('The original paper title', String.raw`A \& B in practice`),
+  );
+});
+
+test('a title being typed in is not drawn again under the keys as the paper’s look arrives', async ({
+  browser,
+}) => {
+  const main = String.raw`\documentclass{article}
+\title{The original paper title}
+\author{Ada Example}
+\date{}
+\begin{document}
+\maketitle
+
+The body of the paper stays unchanged.
+\end{document}
+`;
+  const { page, email } = await person(browser, 'pages-title-look');
+  // The paper's own look is held back until the title is being typed in: it arrives then, and the
+  // page is drawn again in it, a new view (CI, 1 run in 5: the field was taken down mid-word, the
+  // keys after it went nowhere, and the new view showed the picture).
+  let showLook = () => {};
+  const look = new Promise<void>((r) => (showLook = r));
+  await page.route('**/projects/*/builds/*/look', async (route) => {
+    await look;
+    await route.fallback();
+  });
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await openPaper(page, await zipOf('Title look', main));
+
+  const title = page.locator(`${GALLEY} [data-crop="maketitle"]`);
+  const field = title.getByRole('textbox', { name: 'Paper title' });
+  await field.click({ timeout: 60_000 });
+  await expect(field).toHaveText('The original paper title');
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'pending');
+  await page.locator(GALLEY).evaluate((el) => el.setAttribute('data-was', ''));
+  const buildLines = '**/builds/*/lines';
+  await page.route(buildLines, (route) => route.fulfill({ status: 202, json: { pending: true } }));
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('A & B');
+  const arrived = page.waitForResponse('**/builds/*/look');
+  showLook();
+  await arrived;
+  await page.keyboard.type(' in practice');
+  // Not drawn again while the field has the keyboard: the field is the one typed in.
+  await expect(field).toBeFocused();
+  await expect(field).toHaveText('A & B in practice');
+  await expect(page.locator(`${GALLEY}[data-was]`)).toHaveCount(1);
+  await field.press('Escape');
+  // Left, the page is drawn again in the paper's look, and the title is still drawn as the text
+  // typed, where the build printed it, until a build prints it.
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 60_000 });
+  await expect(page.locator(`${GALLEY}[data-was]`), 'the page was drawn again').toHaveCount(0);
+  await expect(title.getByRole('heading', { name: 'A & B in practice' })).toBeVisible();
+  await expect(field).toHaveText('A & B in practice');
   await page.unroute(buildLines);
   await expect(title.getByRole('img', { name: /A & B in practice.*Ada Example/ })).toBeVisible({
     timeout: 60_000,

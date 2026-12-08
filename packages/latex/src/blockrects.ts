@@ -600,9 +600,12 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
   };
   // Per page: the boxes with an area, outside the head and foot, inside the columns' span, and
   // over no other block's line (a box TeX made for the page, empty but as large as it). Not a box
-  // taller or wider than one around it: that is a picture the PDF draws scaled, and its own size
-  // is not where its ink is. (A smaller one may stick out of the box around it.) Each goes with
-  // the outermost box around it, so that all of a float is in the column the float is in.
+  // taller or wider than a horizontal box around it: that is a picture the PDF draws scaled
+  // (graphicx scales in a horizontal box), and its own size is not where its ink is. (A smaller
+  // one may stick out of the box around it.) A vertical box may say it is smaller than what is set
+  // in it, which is printed where it is set: `\twocolumn[…]`'s title is a line 15.35 pt tall in a
+  // box of 7.33, and its rectangle was the top of its letters. Each goes with the outermost box
+  // around it, so that all of a float is in the column the float is in.
   const sizedBox = (b: Box) => b.w > 0 && b.h + b.d > 0;
   const byPage = new Map<number, { b: Box; root: Box }[]>();
   const kept = new Map<number, Box>();
@@ -619,7 +622,7 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
     for (let up = b.up; up >= 0 && taken.has(up) && !scaled; up = boxes[up].up) {
       const u = boxes[up];
       if (!sizedBox(u)) continue;
-      scaled = b.w > u.w + 1 || b.h + b.d > u.h + u.d + 1;
+      scaled = u.kind === '(' && (b.w > u.w + 1 || b.h + b.d > u.h + u.d + 1);
       root = u;
     }
     if (scaled) continue;
