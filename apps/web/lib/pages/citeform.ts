@@ -68,9 +68,17 @@ export function noteText(tex: string): string | undefined {
   return s || undefined;
 }
 
-/** The parts of a key the PDF may print, by name, in the order a tie between them is settled. */
+/** The parts of a key the PDF may print, by name. */
 type Fields = Record<string, string>;
-const PRIORITY = ['label', 'short', 'long', 'year', 'number'];
+/**
+ * The order a tie between two parts that spell the same text is settled in. natbib's starred
+ * commands (`\citet*`, `\citep*`, `\citeauthor*`) print the long author list, the others the
+ * short one; for a one-author entry the two are the same text.
+ */
+const priority = (cmd: string) =>
+  cmd.endsWith('*')
+    ? ['label', 'long', 'short', 'year', 'number']
+    : ['label', 'short', 'long', 'year', 'number'];
 function fieldsOf(c: AuxCite | undefined): Fields | null {
   if (typeof c === 'string') return c ? { label: c } : null;
   if (!c || typeof c !== 'object' || typeof c.number !== 'string' || !c.number) return null;
@@ -79,6 +87,9 @@ function fieldsOf(c: AuxCite | undefined): Fields | null {
     const v = c[f];
     if (typeof v === 'string' && v) out[f] = v;
   }
+  // natbib prints the short list where an entry has no long one (its \bibcite's fourth group is
+  // empty for one author), so a starred command prints the short list there.
+  if (out.long === undefined && out.short !== undefined) out.long = out.short;
   return out;
 }
 
@@ -105,6 +116,7 @@ function spell(
   text: string,
   keys: readonly Fields[],
   notes: { pre?: string; post?: string },
+  order: readonly string[],
 ): Token[] | null {
   const out: Token[] = [];
   let lit = '';
@@ -121,7 +133,7 @@ function spell(
       offer(spells(text, at, notes.post), { note: 'post' });
     for (const k of [cur, cur + 1])
       if (k >= 0 && k < keys.length && !(k === cur && used.post))
-        for (const f of PRIORITY)
+        for (const f of order)
           if (keys[k][f] !== undefined) offer(spells(text, at, keys[k][f]), { key: k, field: f });
     const found = best as { len: number; token: Token } | null;
     if (found) {
@@ -244,7 +256,7 @@ export function citeForms(
     if ((parts.pre !== undefined && !pre) || (parts.post !== undefined && !post)) continue;
     const form = forms.get(parts.cmd) ?? {};
     forms.set(parts.cmd, form);
-    const tokens = spell(text, keys as Fields[], { pre, post });
+    const tokens = spell(text, keys as Fields[], { pre, post }, priority(parts.cmd));
     const shape =
       tokens && shapeOf(tokens, keys.length, { pre: pre !== undefined, post: post !== undefined });
     if (!shape) {

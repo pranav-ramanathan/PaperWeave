@@ -273,5 +273,12 @@ test('the text of a piece of a reference: ties, accents, letters, dashes; nothin
   expect(bibText('1984--1986 {\\natexlab{b}}')).toBe('1984–1986 b');
   expect(bibText('Smith \\& Wesson')).toBe('Smith & Wesson');
   expect(bibText('\\textsc{Knuth}')).toBeUndefined();
+  // Review of #542: maths is not text. Its source ($, ^, _) is not what the PDF prints (a raised
+  // 13 in another face), so a part with maths is not known, and the citation is left to the PDF.
+  expect(bibText('$^{13}$C Group')).toBeUndefined();
+  expect(bibText('{$\\alpha$}-Team')).toBeUndefined();
+  expect(bibText('Smith_Jones')).toBeUndefined();
+  // Escaped, they are the characters themselves.
+  expect(bibText('Smith \\$ Co and A\\_B')).toBe('Smith $ Co and A_B');
   expect(bibText('\\emph{x}')).toBeUndefined();
 });

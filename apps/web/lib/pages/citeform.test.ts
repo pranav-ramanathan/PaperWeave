@@ -100,6 +100,28 @@ describe('a citation drawn in the form proven citations of its command print', (
     expect(citeByForm('\\citeauthor{larson2014}', all, NAT)).toBeUndefined();
   });
 
+  // Review of #542: a starred natbib command prints the long author list, and the short one
+  // where the entry has none (natbib's own fallback). Learnt from a one-author key, the form read
+  // "short (year)", and \citet*{larson2014} was drawn "Larson et al. (2014)". What a real build
+  // printed, with natbib round and plainnat:
+  test("natbib's starred commands print the long author list, or the short one where there is none", () => {
+    const printed: [string, string][] = [
+      ['\\citet*{knuth1984}', 'Knuth (1984)'],
+      ['\\citeauthor*{knuth1984}', 'Knuth'],
+      ['\\citep*{knuth1984,larson2014}', '(Knuth, 1984; Larson, Smith, and Jones, 2014)'],
+    ];
+    const f = forms(printed, NAT);
+    expect(citeByForm('\\citet*{larson2014}', f, NAT)).toBe('Larson, Smith, and Jones (2014)');
+    expect(citeByForm('\\citeauthor*{larson2014}', f, NAT)).toBe('Larson, Smith, and Jones');
+    expect(citeByForm('\\citep*{larson2014}', f, NAT)).toBe('(Larson, Smith, and Jones, 2014)');
+    // Learnt the other way round, a one-author key prints its short list.
+    const long = forms([['\\citet*{larson2014}', 'Larson, Smith, and Jones (2014)']], NAT);
+    expect(citeByForm('\\citet*{lamport1978}', long, NAT)).toBe('Lamport (1978)');
+    // The unstarred commands still print the short list.
+    const short = forms([['\\citet{knuth1984}', 'Knuth (1984)']], NAT);
+    expect(citeByForm('\\citet{larson2014}', short, NAT)).toBe('Larson et al. (2014)');
+  });
+
   test("natbib's \\citet puts a pre note inside the brackets: not drawn from \\citep's", () => {
     const printed: [string, string][] = [
       ...NAT_PRINTED,

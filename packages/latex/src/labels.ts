@@ -474,9 +474,12 @@ const LETTERS: Record<string, string> = {
 /**
  * The text a short piece of a reference (an author list, a year) prints: ties are spaces, accents
  * are put on their letters, `\natexlab{a}` is its letter and braces go. Undefined where anything
- * else is in it: a macro whose printing is not known here is not guessed.
+ * else is in it: a macro whose printing is not known here is not guessed, and maths (`$`, `^`,
+ * `_`) is not text: it prints in another face, raised or lowered, which a run of text cannot be
+ * drawn as, so a part with maths in it is left out and the citation is left to the PDF.
  */
 export function bibText(tex: string): string | undefined {
+  if (/(?<!\\)[$^_]/.test(tex)) return undefined;
   let s = tex.replace(/\\natexlab\s*\{([^{}]*)\}/g, '$1');
   // An accent on a letter, braced or not: \"u, \"{u}, {\"u}; on a dotless i: \'{\i}.
   s = s.replace(
