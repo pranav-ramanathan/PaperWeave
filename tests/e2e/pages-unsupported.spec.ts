@@ -1,5 +1,6 @@
 // Pages, what M1 doesn't draw takes its PDF room (G1-F8). Theorem environments, a footnote, a
-// table and the title are not drawn by the page itself yet (that is M2: P32, P27, P30, P20). The
+// table and the title are not drawn by the page itself yet (that is M2: P32, P27, P30, P20; a note
+// in running text is drawn as text at the foot of its page since P15c, and is checked so here). The
 // mathematician of the G1 run saw them as raw `\begin{lemma}` slabs saying "Appears after the next
 // build", with the text pinned to the PDF's baselines drawn over them; keyboard-sr found the title
 // and the table named "LaTeX: maketitle, 1 lines" and cut off at 400%. Here, on a trimmed copy of
@@ -52,7 +53,6 @@ const UNDRAWN = [
   'theorem',
   'corollary',
   'remark',
-  'footnote',
 ];
 
 type Rect = { env: string; n: number; page: number; x: number; y: number; w: number; h: number };
@@ -342,7 +342,7 @@ async function wrong(page: Page) {
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join('; ')}`);
 }
 
-test('theorems, a footnote, a table and the title: their own room before the build, then crops of the PDF where it put them', async ({
+test('theorems, a footnote, a table and the title: their own room before the build, then crops of the PDF where it put them, the footnote as text at its foot', async ({
   browser,
 }) => {
   test.setTimeout(420_000);
@@ -379,6 +379,10 @@ test('theorems, a footnote, a table and the title: their own room before the bui
       { message: 'every block is its picture', timeout: 60_000 },
     )
     .toEqual([...UNDRAWN].sort());
+  // The footnote is no picture: it is drawn as text at the foot of its page (P15c).
+  await expect(page.locator(`${VIEW} .pg-fnl [role="note"]`)).toHaveText(
+    /Gaussian and independent of the signal\./,
+  );
   const after = await shown(page);
   expect(after.placeholders).toEqual([]);
   expect(await page.locator(GALLEY).textContent()).not.toContain('\\begin{');
