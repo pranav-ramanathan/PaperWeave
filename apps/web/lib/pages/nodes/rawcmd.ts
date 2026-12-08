@@ -19,6 +19,7 @@
 // and so is drawn in it.) Where the PDF tells how wide it set them (printed.ts `Run.em`), they are
 // one box that wide (G1-F18, command.ts), so that the paragraph breaks where TeX's did.
 
+import { logoOf } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { commandFace } from '../macroface';
 import { isFootnoteText } from '../pageone';
@@ -44,7 +45,11 @@ export function commandShown(
 ): Shown {
   const run = runs.get(src);
   if (!run) return { text: src, how: 'source', says: src };
-  const shown: Shown = { text: run.text, how: 'build', says: src, mono: run.mono };
+  // A logo's raised and lowered letters are off its line, so the PDF's line has "LTEX" for
+  // `\LaTeX`: its spelling is known, and it is drawn as the kernel sets it (logo.ts).
+  const logo = logoOf(src)?.replace(/2e$/, '2ε');
+  const shown: Shown = { text: logo ?? run.text, how: 'build', says: src, mono: run.mono };
+  if (logo) shown.logo = true;
   if (run.em !== undefined) shown.em = run.em;
   const face = commandFace(src, macros);
   if (face !== undefined) shown.face = face;

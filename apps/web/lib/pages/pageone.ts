@@ -7,7 +7,7 @@
 //   commands. They stay in the document and the bridge, byte for byte, without a source row.
 // - The abstract: its `\begin{abstract}` is the heading the build printed ("Abstract"); the
 //   paragraphs up to its `\end{abstract}` are set in the look's abstract style (P18).
-import { printsFootnoteText } from '@paperweave/latex';
+import { printsFootnoteText, quietOf } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { BlockRole, TextStyle } from './feature';
 
@@ -67,7 +67,20 @@ export const isInlineComment = (node: PMNode) =>
 export const isFootnoteText = (node: PMNode) =>
   (raw(node) || node.type.name === 'raw_inline') && printsFootnoteText(node.attrs.src ?? '');
 
-export const hiddenInline = (node: PMNode) => isInlineComment(node) || isFootnoteText(node);
+/**
+ * A command in a paragraph that TeX prints nothing for: `\label{…}` wherever it stands, and the
+ * quiet ones that only change spacing or breaking (`\@`, `\/`, `\-`, `\noindent`,
+ * `\allowbreak`). `\indent` prints its indent, and a line break breaks the line: not these.
+ */
+export const printsNothing = (node: PMNode) => {
+  if (node.type.name !== 'raw_inline' || typeof node.attrs.src !== 'string') return false;
+  const src: string = node.attrs.src;
+  if (/^\\label\s*\{[^{}]*\}$/.test(src)) return true;
+  return quietOf(src)?.reads === '' && !/^\\indent(?![a-zA-Z])/.test(src);
+};
+
+export const hiddenInline = (node: PMNode) =>
+  isInlineComment(node) || isFootnoteText(node) || printsNothing(node);
 
 /** The kinds that get a mark in the margin (the others have nothing to say). */
 export const marked = (k: Unprinted) =>
