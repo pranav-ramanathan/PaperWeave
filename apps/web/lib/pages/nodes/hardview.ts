@@ -105,6 +105,7 @@ import {
   printedCaption,
   type PrintedCaption,
 } from './float';
+import { isTable, TABLE_CSS, TableView } from './table';
 import { titleFields, titleOf, titleText } from './title';
 import {
   drawHard,
@@ -264,7 +265,7 @@ export const NOT_DRAWN = 'Not drawn in Pages yet. Press Enter to edit its LaTeX.
 export function createHard(env: HardEnv): Hards {
   const style = document.createElement('style');
   style.nonce = env.nonce;
-  style.textContent = CSS + FIGURE_CSS;
+  style.textContent = CSS + FIGURE_CSS + TABLE_CSS;
   document.head.append(style);
 
   const crops = new Crops();
@@ -569,8 +570,10 @@ export function createHard(env: HardEnv): Hards {
       : 0;
     if (titleHeight) return clearOf(node) + Math.max(pictureH(node), titleHeight);
     if (stateOf(node) === 'source') return (env.rows(node) + 1) * env.lineH;
-    // A figure whose caption has more lines than the PDF printed is that much taller (P29).
-    const extra = [...live].find((v) => v.node === node)?.figure?.extra() ?? 0;
+    // A figure whose caption has more lines than the PDF printed is that much taller (P29), and
+    // a table drawn with a row more than its picture (P30).
+    const v = [...live].find((v) => v.node === node);
+    const extra = (v?.figure ?? v?.table)?.extra() ?? 0;
     return clearOf(node) + pictureH(node) + extra || env.lineH;
   };
   /** The block's role in the layout: covered, or a picture set where the build put it. */
@@ -761,6 +764,8 @@ export function createHard(env: HardEnv): Hards {
     private readonly drawing: Hard;
     /** A figure's caption, bar and description (P29); null for any other block. */
     figure: Figure | null = null;
+    /** A simple table drawn as a table, its cells typed in (P30); null for any other block. */
+    table: TableView | null = null;
     /** What the caption was last set over: the build and piece it was read from. */
     private captionFor = '';
     private readonly hint: HTMLElement;
@@ -816,6 +821,33 @@ export function createHard(env: HardEnv): Hards {
           node.attrs.src,
         );
         this.dom.setAttribute('aria-describedby', this.figure.said.id);
+      }
+      if (isTable(envOfNode(node))) {
+        // A table is drawn over its picture where the parser reads it cell by cell (P30). Its
+        // cells take no keys while its LaTeX is open under it.
+        this.table = new TableView(
+          {
+            bridge: env.bridge,
+            view,
+            getPos,
+            editable: () => env.editable() && !this.open,
+            run: env.run,
+            say: env.say,
+            undo: env.undo,
+            printed: () => this.printed(),
+            openLatex: () => this.openAt('start'),
+            select: () => this.selectAgain(),
+            hold: () => this.selectQuietly(),
+            leave: (dir) => {
+              const pos = this.getPos();
+              if (pos === undefined || this.view.isDestroyed) return;
+              toText(this.view, dir > 0 ? pos + this.node.nodeSize : pos, dir);
+            },
+            resize: () => queueMicrotask(() => !this.dead && this.size()),
+          },
+          this.drawing.el,
+          node.attrs.src,
+        );
       }
       this.dom.addEventListener('keydown', (e) => this.listKey(e));
       this.dom.addEventListener('click', (e) => this.listClick(e));
@@ -1008,6 +1040,7 @@ export function createHard(env: HardEnv): Hards {
       const state = this.drawing.state();
       this.dom.dataset.state = state;
       this.caption(props);
+      this.tabled(props);
       this.dom.dataset.crop = envOfNode(this.node);
       this.dom.setAttribute('aria-label', this.spoken());
       // The source already contains the new title while the PDF still has the previous one.
@@ -1071,6 +1104,41 @@ export function createHard(env: HardEnv): Hards {
       );
     }
 
+    /** What a table is drawn over (P30): the build and piece its picture's text was read from. */
+    private tableFor = '';
+    private tablePlace: { said: string; h: number } | null = null;
+
+    /**
+     * A simple table drawn over its picture (P30), once the PDF's text in its rectangle is read
+     * (the caption's head, "Table 1:"); until then, and where it has no picture, the picture or
+     * the source shows as before.
+     */
+    private tabled(props: ReturnType<HardView['props']>) {
+      const t = this.table;
+      if (!t) return;
+      const r = props.pieces?.length === 1 ? props.pieces[0]! : null;
+      if (!r || !props.build || !props.doc || this.drawing.state() === 'source') {
+        this.tableFor = '';
+        this.tablePlace = null;
+        t.show(null);
+        return;
+      }
+      const k = `${props.build}|${r.page}:${r.x},${r.y},${r.w},${r.h}`;
+      if (this.tableFor === k) {
+        t.show(this.tablePlace);
+        return;
+      }
+      this.tableFor = k;
+      props.text(r).then(
+        (said) => {
+          if (this.dead || this.tableFor !== k) return;
+          this.tablePlace = { said, h: r.h * PX };
+          t.show(this.tablePlace);
+        },
+        () => {},
+      );
+    }
+
     /** The figure the page's selection, the keyboard back on the page, nothing said (P29). */
     private selectAgain() {
       const pos = this.getPos();
@@ -1120,6 +1188,7 @@ export function createHard(env: HardEnv): Hards {
         if (was !== node) queueMicrotask(() => !this.dead && this.size());
       }
       this.figure?.update(node.attrs.src);
+      this.table?.update(node.attrs.src);
       this.draw();
       return true;
     }
@@ -1144,6 +1213,13 @@ export function createHard(env: HardEnv): Hards {
     stopEvent(event: Event) {
       // A figure's caption and bar are their own (P29).
       if (this.figure?.contains(event.target)) return true;
+      // A table's cells and bar are their own once it is selected (P30); a press on the table
+      // before that selects it, as on any picture.
+      if (
+        this.table?.contains(event.target) &&
+        (this.table.active() || !/^(mouse|click|dblclick|pointer)/.test(event.type))
+      )
+        return true;
       return !!this.open && event.target instanceof Node && this.dom.contains(event.target);
     }
     ignoreMutation() {
@@ -1161,6 +1237,7 @@ export function createHard(env: HardEnv): Hards {
       else if (!o?.busy) env.held?.release(this);
       o?.mini.destroy();
       this.figure?.destroy();
+      this.table?.destroy();
       this.drawing.destroy();
     }
 
@@ -1667,7 +1744,11 @@ export function createHard(env: HardEnv): Hards {
     if (hv) {
       if (hv.open || !plain) return false;
       // The reference list: Tab goes to its entries (P52).
-      if (event.key === 'Tab' && !event.shiftKey && (hv.enterList() || hv.figure?.enterBar())) {
+      if (
+        event.key === 'Tab' &&
+        !event.shiftKey &&
+        (hv.enterList() || hv.figure?.enterBar() || hv.table?.enterBar())
+      ) {
         event.preventDefault();
         refused = null;
         return true;
