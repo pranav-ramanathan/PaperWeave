@@ -655,11 +655,26 @@ test('every built command and citation is drawn as wide as its face sets it at i
   }
   expect(where('h2').map((a) => a.text)).toEqual(['Cartographer']);
   for (const a of atoms) expect(a.family).toBe('"PW Latin Modern"');
+  const near = (a: (typeof atoms)[number], px: number) =>
+    Math.abs(a.laid - px) <= (a.text.length * 0.01 * 4) / 3;
   // Its characters as wide as the face sets them at the size drawn: 0.01 pt a character.
-  const off = atoms.filter((a) => Math.abs(a.laid - a.exact) > (a.text.length * 0.01 * 4) / 3);
-  expect(
-    off.map((a) => `${a.text} in ${a.block} at ${a.size} px: ${a.laid} drawn, ${a.exact} exact`),
-  ).toEqual([]);
+  expect
+    .soft(
+      atoms
+        .filter((a) => !near(a, a.exact))
+        .map((a) => `${a.text} in ${a.block} at ${a.size} px: ${a.laid} drawn, ${a.exact} exact`),
+    )
+    .toEqual([]);
+  // What the layout gives an atom without a box: its width at the body's size, times the sizes'
+  // ratio. In the abstract it is drawn that wide.
+  const body = new Map(where('p').map((a) => [a.text, a]));
+  const unlike = where('p.pg-abs')
+    .filter((a) => a.box === null && body.has(a.text))
+    .map((a) => ({ a, given: (body.get(a.text)!.laid * a.size) / body.get(a.text)!.size }))
+    .filter(({ a, given }) => !near(a, given));
+  expect
+    .soft(unlike.map(({ a, given }) => `${a.text}: ${a.laid} drawn, ${given} given`))
+    .toEqual([]);
 });
 
 test('where TeX’s lines do not fit the face drawn, the paragraph is set on the page’s own lines, whole, and the status says which', async ({
