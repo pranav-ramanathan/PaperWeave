@@ -18,7 +18,7 @@ import { lineMapNext } from '../../apps/workers/src/linemap';
 import { writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { atRest, clickAfter, person, run, signIn, typingSaved } from './helpers';
+import { atRest, axeFound, clickAfter, person, run, signIn, typingSaved } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -289,4 +289,82 @@ test('(d) Find in Pages finds what a macro and a citation print, as the page sho
   await expect(find).toBeHidden();
   // The page's selection: the word, the tie (a no-break space) and the whole citation.
   await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('hears\u00a0[2]');
+});
+
+test('(e) a screen reader reads whole words line by line, where TeX broke a word with a hyphen', async ({
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const { page, word } = await broken(browser, 'pages-words-said');
+  const para = page.locator(`${GALLEY} p`).filter({ hasText: 'Interdisciplinary' });
+  // The drawn lines, from the top: each is one [data-line] element (an atom carries one of its
+  // own; this paragraph has none), and the line before the hyphen is still drawn ending inside
+  // the word (TeX's line, as the PDF has it).
+  await expect(para.locator('.pw-atom')).toHaveCount(0);
+  const drawn = await para.evaluate((p) =>
+    [...p.querySelectorAll<HTMLElement>('[data-line]:not(.pw-atom)')].map((l) => ({
+      top: l.getBoundingClientRect().top,
+      text: l.textContent!,
+      hyphen: !!l.nextElementSibling?.classList.contains('pg-hy'),
+    })),
+  );
+  expect(new Set(drawn.map((l) => Math.round(l.top))).size).toBe(drawn.length);
+  const cut = drawn.findIndex((l) => l.hyphen);
+  expect(word.startsWith(drawn[cut]!.text.trim().split(/\s+/).at(-1)!)).toBe(true);
+  expect(drawn[cut]!.text.endsWith(word)).toBe(false);
+  // The line after the hyphen is drawn one row below it, as every other line is below the last.
+  const step = drawn[1]!.top - drawn[0]!.top;
+  expect(drawn[cut + 1]!.top - drawn[cut]!.top).toBeCloseTo(step, 1);
+
+  // What the accessibility tree says, in its order, put on the drawn line it is on.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.getDocument', { depth: -1 });
+  const { result } = await cdp.send('Runtime.evaluate', {
+    expression: `[...document.querySelectorAll('${GALLEY} p')].find((p) => p.textContent.includes('Interdisciplinary'))`,
+  });
+  const backend = (await cdp.send('DOM.describeNode', { objectId: result.objectId! })).node
+    .backendNodeId;
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+  const byId = new Map(nodes.map((n) => [n.nodeId, n]));
+  // Text the style sheet puts in (`content`) is on the row of the element it is put in.
+  const generated = await para.evaluate((p) =>
+    [...p.querySelectorAll('*')].flatMap((e) =>
+      ['::before', '::after'].map((at) => ({
+        content: getComputedStyle(e, at).content,
+        top: e.getBoundingClientRect().top,
+      })),
+    ),
+  );
+  const top = async (n: (typeof nodes)[number]): Promise<number> => {
+    if (n.backendDOMNodeId !== undefined) {
+      const { model } = await cdp.send('DOM.getBoxModel', { backendNodeId: n.backendDOMNodeId });
+      return model.content[1]!;
+    }
+    const name = JSON.stringify(String(n.name?.value));
+    return generated.find((g) => g.content.split(' / ').at(-1) === name)!.top;
+  };
+  const rows = drawn.map(() => '');
+  const walk = async (n: (typeof nodes)[number]) => {
+    if (n.role?.value === 'StaticText' && !n.ignored) {
+      const y = await top(n);
+      let i = 0;
+      drawn.forEach((l, k) => {
+        if (Math.abs(l.top - y) < Math.abs(drawn[i]!.top - y)) i = k;
+      });
+      rows[i] += String(n.name?.value ?? '');
+      return;
+    }
+    for (const c of n.childIds ?? []) await walk(byId.get(c)!);
+  };
+  await walk(nodes.find((n) => n.backendDOMNodeId === backend)!);
+
+  // Line by line, every word said is a whole word of the paragraph, and each is said once.
+  const words = new Set(LONG.split(/\s+/));
+  const said = rows.map((r) => r.replace(/\s+/g, ' ').trim());
+  const halves = said.flatMap((r) => r.split(' ').filter((w) => !words.has(w)));
+  expect(halves, `the lines said: ${JSON.stringify(said)}`).toEqual([]);
+  expect(said.join(' ')).toBe(LONG);
+  expect(said[cut]!.endsWith(word)).toBe(true);
+  // And the page, with a drawn piece hidden from the reader, is still clean for axe.
+  expect(await axeFound(page, 'Pages, a word broken by a hyphen')).toEqual([]);
 });

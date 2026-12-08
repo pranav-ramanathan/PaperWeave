@@ -9,7 +9,12 @@
 //   with a `word-spacing` that justifies it, as TeX does (one glue ratio per line);
 // - a line that ends in a space, where the next line could not fit beside it, needs nothing
 //   more: the browser wraps there, having no room. Elsewhere the end is a `<br>`, or a `<wbr>`
-//   after a hyphen drawn by the style sheet (so it is in no text: not found, copied or read);
+//   after a hyphen drawn by the style sheet (so it is in no text: not found or copied);
+// - a screen reader reads by drawn lines, and must not hear a word in two halves (A11Y-WORDS). The
+//   hyphen says the rest of the word on its line, and the next line's first piece of text, which
+//   holds that rest, is `aria-hidden`: the hyphen's widget says the rest of that piece after its
+//   break. All of it is said by the style sheet (`pages-view.css`, `.pg-hy`), so it is in no text
+//   either, and no line gets one more element than it is drawn with;
 // - where the next line is in another slice, the end is a block (`pg-jump`) whose margin moves
 //   the flow to that slice's head (slices.ts says by how much).
 //
@@ -722,6 +727,17 @@ export function lineDecorations(
       }),
     );
   }
+  // The spaces a line ends in are outside its element, in the block (`pre-wrap`), where they
+  // hang past the column. Inside it (`pre`) they would not: the line would be a space wider
+  // than its column and wrap where it changes font, at an emphasis (G1-F2). With every end a
+  // `<br>` (`soft` off), the element is the whole line.
+  const ends = lines.map((line) => (!s.soft ? line.to : line.to - line.trail));
+  // What the hyphen at a line's end says, for a screen reader: see `goesOn`.
+  const said = lines.map((line, li) =>
+    line.hyphen && para && li < lines.length - 1
+      ? goesOn(para, lines[li + 1].from, ends[li + 1])
+      : null,
+  );
   lines.forEach((line, li) => {
     const column = s.split ? s.column(li) : 0;
     if (column > 0) {
@@ -745,35 +761,60 @@ export function lineDecorations(
       // Where the line may wrap after the spaces it ends in, the browser wraps there itself.
       if (!(soft && line.trail && !line.hyphen && jump === null))
         out.push(
-          Decoration.widget(pos + line.to, lineEnd(line.hyphen, jump, soft), {
+          Decoration.widget(pos + line.to, lineEnd(line.hyphen, jump, soft, said[li]), {
             side: -1,
-            key: `${line.hyphen ? 'hy' : 'br'}${jump ?? ''}${soft ? 's' : ''}`,
+            key: `${line.hyphen ? 'hy' : 'br'}${jump ?? ''}${soft ? 's' : ''}${said[li] ? `:${said[li]!.rest}:${said[li]!.after}` : ''}`,
           }),
         );
     }
-    const style = line.space !== 0 ? { style: `word-spacing:${line.space.toFixed(3)}px` } : {};
-    // The spaces a line ends in are outside its element, in the block (`pre-wrap`), where they
-    // hang past the column. Inside it (`pre`) they would not: the line would be a space wider
-    // than its column and wrap where it changes font, at an emphasis (G1-F2). With every end a
-    // `<br>` (`soft` off), the element is the whole line.
-    const to = !s.soft ? line.to : line.to - line.trail;
-    if (to > line.from)
+    const attrs = {
+      class: 'pg-l',
+      'data-line': '',
+      ...(line.space !== 0 ? { style: `word-spacing:${line.space.toFixed(3)}px` } : {}),
+    };
+    const to = ends[li];
+    // The piece the hyphen before says is hidden; it ends where the line's element is already
+    // parted (`goesOn`), so the line is drawn with the same elements as before.
+    const hidden = li > 0 ? (said[li - 1]?.end ?? line.from) : line.from;
+    if (hidden > line.from)
       out.push(
-        Decoration.inline(pos + line.from, pos + to, {
-          class: 'pg-l',
-          'data-line': '',
-          ...style,
+        Decoration.inline(pos + line.from, pos + hidden, {
+          ...attrs,
+          class: 'pg-l pg-hy-next',
+          'aria-hidden': 'true',
         }),
       );
+    if (to > hidden) out.push(Decoration.inline(pos + hidden, pos + to, attrs));
   });
   return out;
 }
 
+/** What a hyphen says to a screen reader (`goesOn`). */
+type Said = { rest: string; after: string; end: number };
+
+/**
+ * Where a word broken by a hyphen goes on, at `from` on the next line, for a screen reader: the
+ * `rest` of the word, said by the hyphen on the line before, and the text `after` it, said after
+ * the break, up to `end`, where the next line's first piece ends. That piece (up to the end of
+ * the text node `from` is in, or `to`, where the line's element ends) is hidden from the reader,
+ * so the word is said whole and once. Null where the line goes on with no text (an atom).
+ */
+export function goesOn(para: Para, from: number, to: number): Said | null {
+  const run = para.runs.find((r) => r.from <= from && from < r.to);
+  if (!run || run.atom !== undefined) return null;
+  const end = Math.min(run.to, to);
+  if (end <= from) return null;
+  const word = Math.min(wordEnd(para.text, from), end);
+  return { rest: para.text.slice(from, word), after: para.text.slice(word, end), end };
+}
+
 /**
  * The end of a line: a break, after a hyphen if the line ends inside a word. Where the next line
- * is in another slice the break is a block, whose margin moves the flow there.
+ * is in another slice the break is a block, whose margin moves the flow there. The hyphen says
+ * the rest of its word (`said`) to a screen reader, and what follows it on the next line, in
+ * place of the piece hidden there.
  */
-function lineEnd(hyphen: boolean, jump: number | null, soft: boolean) {
+function lineEnd(hyphen: boolean, jump: number | null, soft: boolean, said: Said | null) {
   return () => {
     let end: HTMLElement;
     if (jump === null) end = document.createElement(soft ? 'wbr' : 'br');
@@ -785,8 +826,16 @@ function lineEnd(hyphen: boolean, jump: number | null, soft: boolean) {
     if (!hyphen) return end;
     const span = document.createElement('span');
     span.className = 'pg-hy';
-    span.setAttribute('aria-hidden', 'true');
     span.append(end);
+    if (said) {
+      span.dataset.rest = said.rest;
+      // An empty element after the break, so on the next line, where its words are said.
+      if (said.after) {
+        const after = document.createElement('span');
+        after.dataset.after = said.after;
+        span.append(after);
+      }
+    }
     return span;
   };
 }

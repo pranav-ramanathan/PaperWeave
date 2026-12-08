@@ -362,7 +362,8 @@ const drawn = (page: Page): Promise<Drawn> =>
               if (r && text) put(text, r, null);
               return;
             }
-            if (e.getAttribute('aria-hidden') === 'true') return;
+            if (e.getAttribute('aria-hidden') === 'true' && !e.classList.contains('pg-hy-next'))
+              return;
             for (const c of e.childNodes) visit(c);
             return;
           }

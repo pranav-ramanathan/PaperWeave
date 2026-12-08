@@ -346,7 +346,7 @@ const R = '.pg-root[data-reading]';
 const READING_CSS = `
 ${R}{width:auto!important;height:auto!important;max-width:100%;margin:0;overflow:visible}
 ${R} .pg-sheets,${R} .pg-jump,${R} .pg-column-offset{display:none!important}
-${R} .pg-hy::before{content:none!important}
+${R} .pg-hy::before{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 ${R} .pg-galley{width:auto;max-width:44rem;margin:0 auto;padding:1rem;box-sizing:border-box;background:#fff;text-align:left;overflow-wrap:anywhere}
 ${R} .pg-galley .pg-b,${R} .pg-galley .pg-b.pg-x{position:relative!important;left:auto!important;top:auto!important;width:auto!important;height:auto!important;padding-top:0!important;content-visibility:visible!important}
 ${R} .pg-galley .pg-b:not(li){margin-bottom:.7em}

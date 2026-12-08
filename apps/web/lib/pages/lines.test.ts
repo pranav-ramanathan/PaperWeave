@@ -468,3 +468,76 @@ test('a word ends where the spaces or an atom do, its punctuation in it (G1-F31)
   expect(wordEnd('the end', 5)).toBe(7);
   expect(wordEnd('no\u00a0break', 0)).toBe(2);
 });
+
+test('a word broken by a hyphen is said whole and once, with no new line pieces (A11Y-WORDS)', () => {
+  // "among het-" / "erogeneous parts \emph{here}." with the emphasis its own text node.
+  const p: Para = {
+    text: 'among heterogeneous parts here.',
+    runs: [
+      { from: 0, to: 26, font: 'f' },
+      { from: 26, to: 30, font: 'i' },
+      { from: 30, to: 31, font: 'f' },
+    ],
+  };
+  const lines: Line[] = [
+    { from: 0, to: 9, trail: 0, hyphen: true, space: 0, natural: 0 },
+    { from: 9, to: 31, trail: 0, hyphen: false, space: 0, natural: 0 },
+  ];
+  const s: LineSetting = {
+    soft: true,
+    split: false,
+    width: 1000,
+    jumpBefore: () => null,
+    column: () => 0,
+  };
+  const out = lineDecorations(0, lines, s, p);
+  type Attrs = { class?: string; 'aria-hidden'?: string };
+  const pieces = out
+    .filter((d) =>
+      (d as unknown as { type: { attrs?: Attrs } }).type.attrs?.class?.includes('pg-l'),
+    )
+    .map((d) => {
+      const a = (d as unknown as { type: { attrs: Attrs } }).type.attrs;
+      return [d.from, d.to, a['aria-hidden'] ?? ''];
+    });
+  // The next line's first piece, to the end of its text node (26, where it is already parted
+  // from the emphasis), is hidden; the rest of the line is not. No other place is parted.
+  expect(pieces).toEqual([
+    [0, 9, ''],
+    [9, 26, 'true'],
+    [26, 31, ''],
+  ]);
+  // The hyphen says the rest of the word, then what that hidden piece held after it.
+  // (Elements enough for the widget: no DOM here.)
+  type El = { tag: string; className: string; dataset: Record<string, string>; kids: El[] };
+  const doc = {
+    createElement(tag: string) {
+      const el = {
+        tag,
+        className: '',
+        dataset: {},
+        kids: [] as El[],
+        append: (c: El) => void el.kids.push(c),
+        setAttribute() {
+          throw new Error('the hyphen is not hidden: it says the rest of the word');
+        },
+      };
+      return el;
+    },
+  };
+  const was = globalThis.document;
+  globalThis.document = doc as never;
+  try {
+    const hy = out.find((d) => String(d.spec.key).startsWith('hy'))!;
+    const dom = (hy as unknown as { type: { toDOM: () => El } }).type.toDOM();
+    expect(dom.className).toBe('pg-hy');
+    expect(dom.dataset.rest).toBe('erogeneous');
+    // After the break: on the next line.
+    expect(dom.kids.map((k) => [k.tag, k.dataset.after])).toEqual([
+      ['br', undefined],
+      ['span', ' parts '],
+    ]);
+  } finally {
+    globalThis.document = was;
+  }
+});
