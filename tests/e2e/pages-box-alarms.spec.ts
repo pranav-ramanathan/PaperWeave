@@ -385,4 +385,31 @@ test.describe('tables and figures without false alarms (G1-F29)', () => {
       );
     await expect(page.locator(SAID)).toHaveText(/^Table 1 saved\./);
   });
+
+  test('a bare % still in a table box as it is left is saved as \\%, and said', async ({
+    browser,
+  }) => {
+    test.setTimeout(420_000);
+    const { page, email } = await person(browser, 'pages-box-percent-left');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await signInWithPaper(page, email, `Box percent left ${run}`, [
+      { path: 'main.tex', text: BASIC },
+      { path: 'refs.bib', text: REFS },
+    ]);
+    await settledOn(page, 1);
+    await openBox(page, 'table');
+    await caretBefore(page, END_TABULAR);
+    // Saved as typed, the % hides the row's end, the next row runs into it, and the build fails.
+    await page.keyboard.type('    5 & 82% & 61 \\\\');
+    await page.keyboard.press('Enter');
+    await expect(page.locator(NOTE)).toContainText('Write \\% for a percent sign');
+    await page.keyboard.press('Escape');
+    await expect(page.locator(MINI)).toHaveCount(0);
+    await expect
+      .poll(() => fileText(page))
+      .toBe(BASIC.replace(END_TABULAR, `    5 & 82\\% & 61 \\\\\n${END_TABULAR}`));
+    await expect(page.locator(SAID)).toHaveText(
+      /^Table 1 saved\. Its picture is redrawn after the next build\. \\% was written for the percent sign on line \d+\./,
+    );
+  });
 });
