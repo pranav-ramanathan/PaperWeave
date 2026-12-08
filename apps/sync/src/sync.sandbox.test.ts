@@ -63,7 +63,8 @@ async function paper() {
     ['viewer', 'viewer'],
   ] as const) {
     // One owner makes a paper for every test here and invites four people to each: more than
-    // one person may send in an hour, so the limit is lifted for this.
+    // one person may send in an hour, and more than the whole service may, so both limits are
+    // lifted for this.
     const { token } = await invite(
       t.pool,
       users.owner.id,
@@ -71,6 +72,7 @@ async function paper() {
       users[who].email,
       role,
       1000,
+      { service: 1000 },
     );
     await acceptInvitation(t.pool, users[who].id, token);
   }
@@ -1067,6 +1069,160 @@ test('what someone typed as they left reaches whoever opens the file next', asyn
     );
     expect(arriving.text.toString()).toContain('<0>');
   } finally {
+    await server.stop();
+  }
+});
+
+/** A number on a sync server's metrics page: a counter's `…_total`, or a gauge. */
+async function metricOn(port: number, name: string) {
+  const res = await fetch(`http://127.0.0.1:${port}/metrics`, {
+    headers: { authorization: `Bearer ${METRICS_TOKEN}` },
+  });
+  return Number(new RegExp(`^paperweave_sync_${name} (\\d+)$`, 'm').exec(await res.text())?.[1]);
+}
+
+test('a copy of a file unloaded late does not take the open copy with it', async () => {
+  // The library unloads a file once the last connection's leaving has been dealt with, which
+  // waits for the edits that connection had sent to be saved. If another connection, gone at the
+  // same time with nothing waiting, has already unloaded that copy and someone has opened the
+  // file again, the late unload must leave the new copy alone. Taken out of the server's list,
+  // the people on it would see nothing of whoever opens the file after them, nor they of theirs.
+  //
+  // The leaving person's last edit is written to the log, but the answer is held up until the
+  // file has been opened again: the new copy, read from the log, already has it.
+  let gate: { release: () => void; hit: boolean; armed: boolean } | null = null;
+  const held = new Proxy(t.pool, {
+    get(pool, key) {
+      if (key !== 'query') return Reflect.get(pool, key, pool);
+      return async (...args: unknown[]) => {
+        const answer = await (pool.query as (...a: unknown[]) => unknown)(...args);
+        if (gate?.armed && String(args[0]).includes('insert into file_updates')) {
+          const g = gate;
+          g.armed = false;
+          await new Promise<void>((r) => {
+            g.release = r;
+            g.hit = true;
+          });
+        }
+        return answer;
+      };
+    },
+  });
+  const server = await startSync({
+    pool: held,
+    store,
+    secret: SECRET,
+    port: sync.port + 650,
+    databaseUrl: t.url,
+    metricsToken: METRICS_TOKEN,
+  });
+  const metric = (name: string) => metricOn(server.port, name);
+  try {
+    const { file } = await paper();
+    const leaving = client(users.owner, file, server.port);
+    const other = client(users.second, file, server.port);
+    await saved(leaving, other);
+    gate = { release: () => {}, hit: false, armed: true };
+    leaving.text.insert(0, '% typed as they left\n');
+    await until('the edit to be written', () => gate!.hit);
+    // Its author goes, and their leaving waits for that edit. The other person goes, with nothing
+    // waiting: the file is unloaded there and then. Someone opens it again.
+    leaving.socket.disconnect();
+    await until(
+      'the author to be off the file',
+      async () => (await metric('connections_open')) === 1,
+    );
+    other.socket.disconnect();
+    await until(
+      'the other person to have left',
+      async () => (await metric('disconnections_total')) === 1,
+    );
+    const first = client(users.editor, file, server.port);
+    await saved(first);
+    expect(first.text.toString()).toContain('% typed as they left');
+    // Now the edit's writing is answered, and the author's leaving is dealt with: late.
+    gate.release();
+    await until(
+      'the author to have left',
+      async () => (await metric('disconnections_total')) === 2,
+    );
+    // Someone else opens the file. Each sees what the other types.
+    const second = client(users.second, file, server.port);
+    await saved(second);
+    first.text.insert(0, '% from the first\n');
+    second.text.insert(0, '% from the second\n');
+    await saved(first, second);
+    await until(
+      'each to see what the other typed',
+      () =>
+        [first, second].every(
+          (c) =>
+            c.text.toString().includes('% from the first') &&
+            c.text.toString().includes('% from the second'),
+        ),
+      5000,
+    );
+  } finally {
+    await server.stop();
+  }
+});
+
+test('someone who leaves while being let in is not taken for someone on a stale copy', async () => {
+  // A connection is looked at once more after the file has been read (`connected`), and that
+  // takes a moment. Someone who closes the file meanwhile (opens another, closes the tab) was
+  // the only one on it: the file is unloaded. Their connection is gone, not on a stale copy, and
+  // nothing is said about it.
+  let gate: { release: () => void; hit: boolean; skip: number } | null = null;
+  const held = new Proxy(t.pool, {
+    get(pool, key) {
+      if (key !== 'query') return Reflect.get(pool, key, pool);
+      return async (...args: unknown[]) => {
+        // Who may open the file is asked when the ticket is shown, and again once it is read.
+        if (
+          gate &&
+          !gate.hit &&
+          String(args[0]).includes('join project_members m') &&
+          gate.skip-- === 0
+        ) {
+          const g = gate;
+          await new Promise<void>((r) => {
+            g.release = r;
+            g.hit = true;
+          });
+        }
+        return (pool.query as (...a: unknown[]) => unknown)(...args);
+      };
+    },
+  });
+  const server = await startSync({
+    pool: held,
+    store,
+    secret: SECRET,
+    port: sync.port + 660,
+    databaseUrl: t.url,
+    metricsToken: METRICS_TOKEN,
+  });
+  const said: string[] = [];
+  const error = console.error;
+  console.error = (...args: unknown[]) => void said.push(args.map(String).join(' '));
+  try {
+    const { file } = await paper();
+    gate = { release: () => {}, hit: false, skip: 1 };
+    const going = client(users.owner, file, server.port);
+    await until('the second look at who may open the file', () => gate!.hit);
+    going.socket.disconnect();
+    await until(
+      'them to have left',
+      async () => (await metricOn(server.port, 'disconnections_total')) === 1,
+    );
+    gate.release();
+    // The look above is answered at once. By the time the next person is in, it has long been done.
+    const next = client(users.editor, file, server.port);
+    await saved(next);
+    expect(said.filter((s) => s.includes('not the open one'))).toEqual([]);
+    expect(await metricOn(server.port, 'edits_off_the_open_copy_total')).toBe(0);
+  } finally {
+    console.error = error;
     await server.stop();
   }
 });

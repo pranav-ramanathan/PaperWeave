@@ -108,8 +108,21 @@ const band = sight;
  * `moves`, whether a key is one `down` may take (before which the editor's selection should be
  * the one on the screen: the browser may just have moved it, and told the editor only later).
  */
-export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {}) {
+export function pagesKeys(
+  L: KeyLayout,
+  say: (message: string) => void = () => {},
+  inWhole: (node: PMNode, pos: number) => boolean = () => false,
+) {
   const f = L.frame;
+  /**
+   * Block `b` prints nothing of its own: nothing at all (a label), or it is drawn only as part of
+   * a whole (`inWhole`: a theorem's `\begin` and `\end` lines, drawn as its head and as nothing,
+   * P32). The keys pass over it.
+   */
+  const nothing = (b: number) => {
+    const { node, start } = L.block(b);
+    return !!unprintedOf(node) || inWhole(node, start);
+  };
   // Up, Down, Page Up and Page Down keep to one distance from the column's edge while they follow
   // each other: `at` is where the last of them left the caret.
   let goal: { x: number; at: number } | null = null;
@@ -202,7 +215,7 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
   /** The row from `r` on in direction `dir` that is not a block that prints nothing, if any. */
   const printed = (r: Row | null, dir: 1 | -1) => {
     let skipped = false;
-    while (r && unprintedOf(L.block(r.b).node)) {
+    while (r && nothing(r.b)) {
       skipped = true;
       r = step(L, r, dir);
     }
@@ -408,7 +421,7 @@ export function pagesKeys(L: KeyLayout, say: (message: string) => void = () => {
   const nextPrinted = (b: number, dir: 1 | -1) => {
     let skipped = false;
     for (let n = b + dir; n >= 0 && n < L.count(); n += dir) {
-      if (!unprintedOf(L.block(n).node)) return { b: n, skipped };
+      if (!nothing(n)) return { b: n, skipped };
       skipped = true;
     }
     return null;

@@ -9,7 +9,12 @@ import { pagesKeys } from '../keys';
 export const keys: PagesFeature = {
   name: 'keys',
   mount(env) {
-    const k = pagesKeys({ frame: env.frame, ...env.layout }, (m) => env.source.say?.(m));
+    const k = pagesKeys(
+      { frame: env.frame, ...env.layout },
+      (m) => env.source.say?.(m),
+      // A block said to go only with a whole (a theorem's `\begin` and `\end` lines, P32).
+      (node, pos) => node.type.name === 'raw_block' && !!env.atomSaid(node, pos).whole,
+    );
     return {
       plugins: [new Plugin({ view: (v) => ({ destroy: k.watch(v) }) })],
       keys: { moves: k.moves, down: k.down },
