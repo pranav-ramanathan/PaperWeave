@@ -2234,14 +2234,21 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   // is never left (`leave`) and nothing was kept: a reviewer who selected words on it was told to
   // select the text first when they asked to comment on it or propose a change. It is kept as it
   // is made, as the keyboard's is as it goes; a selection made elsewhere leaves it as it was.
+  // Listened for only while the page cannot be written: with the listener on a writer's page too,
+  // doing nothing, the keys that add a line in pages.perf's "edit on page 3" changed (37, 55, 55,
+  // 43, 55 on main; 37, 1, 15, 2, 23 with it).
   const readerSelects = () => {
-    if (editable || view.isDestroyed || view.hasFocus()) return;
+    if (view.isDestroyed || view.hasFocus()) return;
     const sel = document.getSelection();
     if (!sel?.anchorNode || !sel.focusNode) return;
     if (!view.dom.contains(sel.anchorNode) || !view.dom.contains(sel.focusNode)) return;
     keep();
   };
-  document.addEventListener('selectionchange', readerSelects);
+  const readerListens = (on: boolean) => {
+    if (on) document.addEventListener('selectionchange', readerSelects);
+    else document.removeEventListener('selectionchange', readerSelects);
+  };
+  readerListens(!editable);
   // A formula that was left for the toolbar and has just been written: its text is new, and the
   // place kept as the keyboard left (tied to its old text) is gone with the old.
   keepAfter = (pos) => {
@@ -2255,6 +2262,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     setEditable(on) {
       if (on === editable) return;
       editable = on;
+      readerListens(!on);
       view.setProps({});
     },
     place: placeNow,
@@ -2339,7 +2347,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       removeEventListener('resize', scrolled);
       removeEventListener(SCROLLED, scrolled);
       root.removeEventListener('blur', leave, true);
-      document.removeEventListener('selectionchange', readerSelects);
+      readerListens(false);
       keepAfter = null;
       undo.removeTrackedOrigin(bridge);
       bridge.destroy();
