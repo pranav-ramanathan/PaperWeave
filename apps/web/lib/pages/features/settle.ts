@@ -242,10 +242,11 @@ export const settle: PagesFeature = {
         if (marked !== root)
           reading.observe(marked, { attributes: true, attributeFilter: ['data-pending'] });
         // A picture is named by what the PDF prints in it, once that is read (hard.ts): the list
-        // names it so (G1-F22), and is looked at again when a name arrives.
+        // names it so (G1-F22), and is looked at again when a name arrives. A title block has not
+        // caught up with a build until its print is read (P20, `data-front`).
         reading.observe(view.dom, {
           attributes: true,
-          attributeFilter: ['data-named'],
+          attributeFilter: ['data-named', 'data-front'],
           subtree: true,
         });
         offs.push(
