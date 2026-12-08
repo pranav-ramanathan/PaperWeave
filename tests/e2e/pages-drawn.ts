@@ -8,7 +8,7 @@ import type { BlockRect } from '../../packages/latex/src/blockrects.ts';
 import type { LineMap } from '../../packages/latex/src/linemap.ts';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { atRest, person, run } from './helpers';
+import { atRest, choosePages, person, run } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 export const VIEW = '[data-testid="pages-view"]';
@@ -68,6 +68,8 @@ export async function settledPaper(
   await signInWithPaper(page, email, `${who} ${run}`, paper.files);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
+  // A paper in two columns or several files opens in Source (lib/pages/opens.ts).
+  await choosePages(page);
   return { page, email, ...(await settledOn(page, '', pictures)) };
 }
 
