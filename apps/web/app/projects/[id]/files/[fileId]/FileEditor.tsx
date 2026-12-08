@@ -82,6 +82,7 @@ import {
   type PagesSource,
 } from '../../../../../lib/pages';
 import { type Held, type HeldEdits, heldEdits, notSavedWords } from '../../../../../lib/pages/held';
+import { openPaper, relay } from '../../../../../lib/pages/paper';
 import { findIn, piecesOf } from '../../../../../lib/pages/shown';
 import type { Refused } from '../../../../../lib/pages/stretch';
 import { PagesPdfButton } from '../../../../../components/pages-pdf';
@@ -430,6 +431,8 @@ export default function FileEditor(props: {
   role: string;
   user: string;
   syncUrl: string;
+  /** The paper's root file, by its path: Pages shows the whole paper it reads (lib/pages/paper.ts). */
+  root: string | null;
   /** Whether this file has a visual view at all. */
   visual: boolean;
   /** `PAGES` is on: Pages shows in the place of the visual view, at the full width. */
@@ -532,6 +535,8 @@ export default function FileEditor(props: {
       pagesHandle.current.start = { anchor: from, head: to };
     },
   });
+  /** Pages' handle, of the paper where Pages shows a paper of several files (lib/pages/paper.ts). */
+  const [paperView] = useState(() => relay(pagesHandle.current));
   /** The file is shut, as the editors are while it has not arrived. */
   const [locked, setLockedState] = useState(true);
   useEffect(() => {
@@ -1772,8 +1777,28 @@ export default function FileEditor(props: {
     // Like the source view, shut until the file has arrived.
     visual?.editor.setEditable(false);
     live.current = { view, visual, undo };
+    // In Pages, the root, or a file it reads, is shown as the whole paper (lib/pages/paper.ts).
+    let stopPaper = () => {};
+    const toPages = (own: PagesSource) => {
+      if (!pagesOn) return setPagesSource(own);
+      const open = {
+        projectId,
+        fileId,
+        path: props.path,
+        root: props.root,
+        ytext: text,
+        arrived: (go: () => void) =>
+          synced.current.yes ? go() : void synced.current.waiting.push(go),
+        syncUrl,
+        user,
+      };
+      stopPaper = openPaper(open, own, (source, places) => {
+        paperView.use(places);
+        setPagesSource(source);
+      });
+    };
     if (visual)
-      setPagesSource({
+      toPages({
         ytext: text,
         undo,
         prose: prose.current,
@@ -2326,6 +2351,7 @@ export default function FileEditor(props: {
       waiting.clear();
       // The awareness listener reaches the editor through this; provider.destroy() below fires it.
       live.current = null;
+      stopPaper();
       setPagesSource(null);
       heldNow.current = { board: null, list: [] };
       setHeldList([]);
@@ -2768,7 +2794,7 @@ export default function FileEditor(props: {
             source={pagesSource}
             editable={canWrite && !locked}
             label={`${path}, pages`}
-            handle={pagesHandle}
+            handle={paperView.handle}
             projectId={projectId}
             path={path}
           />
