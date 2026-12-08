@@ -39,6 +39,7 @@ test('Times, Computer Modern, Helvetica, Courier and Palatino name their OpenTyp
 test('the family names are the ones the type of a look is set in (apps/web/lib/pages/styles.ts)', () => {
   expect(texFontSpec('cmr10')?.family).toBe('PW Latin Modern');
   expect(texFontSpec('cmtt10')?.family).toBe('PW Latin Modern Mono');
+  expect(texFontSpec('cmcsc10')?.family).toBe('PW Latin Modern Caps');
   expect(texFontSpec('ptmr8r')?.family).toBe('PW TeX Gyre Termes');
   expect(texFontSpec('phvr8r')?.family).toBe('PW TeX Gyre Heros');
   expect(texFontSpec('pcrr8r')?.family).toBe('PW TeX Gyre Cursor');

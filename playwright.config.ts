@@ -96,6 +96,8 @@ function shardSpecs(shard: string): RegExp[] {
   return shards[k - 1].specs.map((f) => new RegExp(`/${f.replace(/\./g, '\\.')}$`));
 }
 
+const HINTED = ['--font-render-hinting=full'];
+
 export default defineConfig({
   testDir: 'tests/e2e',
   // Tests, not files, are what the workers share out. A spec whose tests must run in order, in
@@ -114,6 +116,11 @@ export default defineConfig({
     // The Pages jobs in CI (PAGES=1) keep a picture of the page where a test failed: what Pages
     // draws depends on the machine (its fonts, above all), and a picture shows it. Not traces.
     screenshot: process.env.CI && process.env.PAGES === '1' ? 'only-on-failure' : 'off',
+    // Glyphs hinted, as CI's browser draws them. A stock headless shell hints fully, and sets each
+    // advance of a face it hints (KaTeX's, a served TeX face) to a whole pixel; a shell started
+    // with --font-render-hinting=none, as some machines' are, does not, and a spec could pass
+    // there and fail in CI (#515: a box fitted at one size, drawn 0.4 px wide at another).
+    launchOptions: { args: HINTED },
   },
   projects: [
     {
@@ -142,7 +149,11 @@ export default defineConfig({
       // blkdev_issue_discard, submit_bio_wait). That was the long task with "no script" and no
       // rendering in the timed windows: 14 in 512 windows, and none in 308 with /dev/shm (PR #470).
       ...(roomyShm()
-        ? { use: { launchOptions: { ignoreDefaultArgs: ['--disable-dev-shm-usage'] } } }
+        ? {
+            use: {
+              launchOptions: { args: HINTED, ignoreDefaultArgs: ['--disable-dev-shm-usage'] },
+            },
+          }
         : {}),
       ...(process.env.E2E_SHARD ? { testMatch: shardSpecs(process.env.E2E_SHARD) } : {}),
     },

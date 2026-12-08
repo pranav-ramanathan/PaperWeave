@@ -153,6 +153,8 @@ export const MUTED = '#595959';
  * The browser's own small capitals are the capitals at 0.7, and were 15% narrower.
  */
 const SMALL_CAPS = 0.82;
+/** The marks that set the text in another face: inside them, the served small capitals are not. */
+const FACE_MARKS = { textbf: 1, textit: 1, emph: 1, texttt: 1 };
 
 /**
  * A command's characters as drawn in its face: as they are, but in small capitals, where each run
@@ -160,7 +162,10 @@ const SMALL_CAPS = 0.82;
  * The text is unchanged: it is what is read out, found and copied.
  */
 export function lettersOf(text: string, face: readonly string[]): Node[] {
-  if (!face.includes('pw-c-sc')) return [document.createTextNode(text)];
+  // In the served small capitals (`pw-c-csc`), the letters are drawn as they are: its lowercase
+  // letters are the small capitals.
+  if (!face.includes('pw-c-sc') || face.includes('pw-c-csc'))
+    return [document.createTextNode(text)];
   const out: Node[] = [];
   for (const part of text.split(/(\p{Ll}+)/u)) {
     if (!part) continue;
@@ -191,14 +196,22 @@ const CSS = `
    it), or the look's (--pg-sans: Helvetica beside Times). */
 /* Unhinted, at the size asked: KaTeX's faces are hinted, and where the browser hints glyphs (as
    CI's does) a hinted face is set at a whole pixel size with each advance rounded: Ward was 34 px
-   for its 33.2 and squeezed to scaleX(0.952). The served TeX faces are not hinted, and are drawn
-   as the rest of the text is. */
+   for its 33.2 and squeezed to scaleX(0.952). */
 .pw-c.pw-c-sf{font-family:var(--pg-sans,"KaTeX_SansSerif"),sans-serif;text-rendering:geometricPrecision}
 .pw-c.pw-c-tt{font-family:var(--pw-font-mono),monospace}
 .pw-c.pw-c-sc{font-variant-caps:small-caps}
 /* TeX's small capitals (cmcsc) are capitals cut for a smaller size: wider than the browser's,
    which scales the face's capitals to 70%: lowercase letters are drawn so (lettersOf). */
 .pw-c-scl{font-size:${SMALL_CAPS}em;text-transform:uppercase}
+/* Where the look serves them (Latin Modern's, --pg-caps: F27-SMALLCAPS), in TeX's small capitals
+   themselves, whose lowercase letters are the small capitals: still small capitals to whoever
+   reads the style, but none made by the browser (the face has no small-caps feature to use).
+   Unhinted, as the sans is: a browser that hints a served face too (CI's headless shell hints
+   fully) rounds each advance to a whole pixel, by a share that is not the same at every size,
+   and a box is fitted at the body's size. CELLFORMER was 89 px for TeX's 90.16 at the body's
+   14.55 px, fitted by scaleX(1.013); in the abstract, at 13.33 px, 82 px for 82.65, and that fit
+   drew it 83.07 wide. Unhinted, its advances are the face's at every size, and it needs none. */
+.pw-c.pw-c-csc{font-family:var(--pg-caps),serif;font-synthesis:none;text-rendering:geometricPrecision}
 .pw-c.pw-c-it{font-style:italic}
 .pw-c.pw-c-sl{font-style:oblique}
 .pw-c.pw-c-bf{font-weight:700}
@@ -278,6 +291,15 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   probe.style.width = `${env.colW}px`;
   env.root.append(probe);
 
+  /**
+   * Whether the look serves its small capitals (styles.ts `--pg-caps`, set on the root before the
+   * view's features are made): then a command in upright small capitals, in no mark that changes
+   * the face around it, is drawn in them (macroface.ts `faceClasses`, F27-SMALLCAPS).
+   */
+  const caps = !!env.root.style.getPropertyValue('--pg-caps').trim();
+  const classesOf = (face: MacroFace | null | undefined, marks: readonly string[]) =>
+    faceClasses(face, caps && !marks.some((m) => m in FACE_MARKS));
+
   /** The kinds of each type: one that owns it, or several that each draw some of its nodes. */
   const byType = new Map<string, Kind[]>();
   for (const k of kinds) byType.set(k.type, [...(byType.get(k.type) ?? []), k]);
@@ -347,7 +369,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
    */
   const boxOf = (shown: Shown, marks: readonly string[]) => {
     if (shown.em === undefined || shown.how !== 'build') return null;
-    const face = faceClasses(shown.face);
+    const face = classesOf(shown.face, marks);
     const natural = measure(shown.text, marks, shown.mono, shown.sup, undefined, face);
     const width = measure(shown.text, marks, shown.mono, shown.sup, shown.em, face);
     const fit = width / natural;
@@ -371,7 +393,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     // Drawn in its block's size (the abstract's, smaller), and measured in the body's.
     const box = boxOf(shown, marksOf(node));
     if (box) return size * box.width;
-    const face = faceClasses(shown.face);
+    const face = classesOf(shown.face, marksOf(node));
     return size * measure(shown.text, marksOf(node), shown.mono, shown.sup, undefined, face);
   };
   /**
@@ -426,7 +448,8 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
         shown.how === 'source'
           ? `pw-atom pw-${this.kind.type} pw-c pw-c-source`
           : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}${shown.sup ? ' pw-c-sup' : ''}`;
-      if (shown.how === 'build') dom.classList.add(...faceClasses(shown.face));
+      const face = classesOf(shown.face, marksOf(this.node));
+      if (shown.how === 'build') dom.classList.add(...face);
       // At the width the build set it, where it said (G1-F18): one box, its characters across it.
       const box = boxOf(shown, marksOf(this.node));
       dom.style.width = box ? `${box.em}em` : '';
@@ -434,10 +457,10 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
         dom.classList.add('pw-c-box');
         const fit = document.createElement('span');
         fit.className = 'pw-c-fit';
-        fit.replaceChildren(...lettersOf(shown.text, faceClasses(shown.face)));
+        fit.replaceChildren(...lettersOf(shown.text, face));
         if (Math.abs(box.fit - 1) > 0.002) fit.style.transform = `scaleX(${box.fit.toFixed(4)})`;
         dom.replaceChildren(fit);
-      } else dom.replaceChildren(...lettersOf(shown.text, faceClasses(shown.face)));
+      } else dom.replaceChildren(...lettersOf(shown.text, face));
       dom.title = src;
       if (shown.how === 'source') {
         dom.removeAttribute('role');

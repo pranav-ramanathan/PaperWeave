@@ -340,9 +340,11 @@ Why this shape:
 - Turning the offsets off gives a reflowable reading layout for free (3.4).
 
 **Lines are data.** A paragraph's element is `white-space: nowrap`; the layout gives it its line
-ends as widget decorations (a `<br>`, with an `aria-hidden` hyphen before it where the line ends
-in a hyphenation) and an inline decoration per line that sets `word-spacing`, which is how TeX
-justifies (one glue ratio per line). The browser never chooses a break. This is what makes
+ends as widget decorations (a `<br>`, with a hyphen before it where the line ends in a
+hyphenation) and an inline decoration per line that sets `word-spacing`, which is how TeX
+justifies (one glue ratio per line). A screen reader hears a hyphenated word whole, on the line
+it starts on: the hyphen says the rest of the word, and the next line's first piece of text is
+`aria-hidden`, its other words said after the break (A11Y-WORDS, `lines.ts` `goesOn`). The browser never chooses a break. This is what makes
 pinning possible at all: a settled paragraph is the same DOM with TeX's line ends in the
 decorations.
 

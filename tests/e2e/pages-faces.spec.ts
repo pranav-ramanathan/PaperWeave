@@ -27,7 +27,12 @@ import { atRest, person, run, signIn } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
-test.use({ viewport: { width: 1280, height: 900 } });
+test.use({
+  viewport: { width: 1280, height: 900 },
+  // Glyphs hinted, as CI's browser draws them (a stock headless shell hints fully, and sets each
+  // advance of a face it hints to a whole pixel; pages-sizes.spec.ts): checked here as drawn there.
+  launchOptions: { args: ['--font-render-hinting=full'] },
+});
 
 const VIEW = '[data-testid="pages-view"]';
 const ROOT = `${VIEW} .pg-root`;
@@ -165,7 +170,8 @@ const drawn = (page: Page): Promise<Drawn[]> =>
         const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         const range = document.createRange();
         for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-          if (n.parentElement?.closest('.katex, .pg-hy, [aria-hidden="true"]')) continue;
+          if (n.parentElement?.closest('.katex, .pg-hy, [aria-hidden="true"]:not(.pg-hy-next)'))
+            continue;
           const data = (n as Text).data;
           for (let i = 0; i < data.length; i++) {
             // A space is put on the row of the glyph before it: it is not a glyph of its own.
@@ -484,6 +490,109 @@ for (const breaker of ['tex', 'first-fit'] as const)
     const end = main.indexOf('than every') + 'than every'.length;
     await expect.poll(() => fileText(page)).toBe(main.slice(0, end) + 'Q' + main.slice(end));
   });
+
+// F27-SMALLCAPS: `\textsc{CellFormer}` was drawn in Latin Modern's roman capitals, its lowercase
+// letters as capitals at 0.82 em: its C and F 8% narrower than the PDF's small capitals (cmcsc10),
+// and its box squeezed its letters out to the PDF's width (scaleX(1.015)). It is drawn in the
+// served small capitals, whose advances are TeX's.
+/** The advance of each letter of CELLFORMER in cmcsc10, in ems (`tftopl cmcsc10.tfm`, CHARWD). */
+const CMCSC10: Record<string, number> = {
+  C: 0.786104,
+  e: 0.5577755,
+  l: 0.513331,
+  F: 0.712494,
+  o: 0.635553,
+  r: 0.602221,
+  m: 0.746664,
+};
+test('a \\textsc macro is drawn in the PDF\u2019s small capitals: each letter as wide as TeX set it, within 0.01 pt', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page } = await open(browser, 'cellformer');
+  // Each `\model{}`: each letter's advance as drawn, in the face, size and case of the part it is
+  // drawn in, in ems of the atom's size (a canvas: exact, where the layout rounds to 1/64 px).
+  const atoms = await page
+    .locator(`${GALLEY} .pw-c[title="\\\\model{}"]`)
+    .evaluateAll(async (all) => {
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.fontKerning = 'normal';
+      // A canvas measures in a face only once it is loaded, and does not load it: load each first.
+      const font = (cs: CSSStyleDeclaration) =>
+        `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      await Promise.all(
+        all.flatMap((e) =>
+          [e, ...e.querySelectorAll('*')].map((n) =>
+            document.fonts.load(font(getComputedStyle(n))),
+          ),
+        ),
+      );
+      // At 1000 px a canvas gives the face's own advances: at the page's size a browser may round
+      // each to whole pixels (hinting: CI's does, 82 px for TeX's 83.07).
+      const big = (cs: CSSStyleDeclaration) =>
+        `${cs.fontStyle} ${cs.fontWeight} 1000px ${cs.fontFamily}`;
+      return all.map((e, i) => {
+        const size = parseFloat(getComputedStyle(e).fontSize);
+        const letters = e.querySelector<HTMLElement>('.pw-c-fit') ?? (e as HTMLElement);
+        const advances: [string, number][] = [];
+        for (const n of letters.childNodes) {
+          const cs = getComputedStyle(n instanceof HTMLElement ? n : letters);
+          ctx.font = big(cs);
+          // A canvas has no `font-synthesis`: where the page makes no small capitals, none here.
+          ctx.fontVariantCaps = (
+            cs.fontSynthesisSmallCaps === 'none' ? 'normal' : cs.fontVariantCaps
+          ) as CanvasFontVariantCaps;
+          const scale = parseFloat(cs.fontSize) / size / 1000;
+          for (const c of n.textContent ?? '') {
+            const drawn = cs.textTransform === 'uppercase' ? c.toUpperCase() : c;
+            advances.push([c, ctx.measureText(drawn).width * scale]);
+          }
+        }
+        // And the whole, with its kerns: as the page lays it out (to 1/64 px), as the face sets it,
+        // and as the canvas sets it at the page's size, hinted or not as the page draws it (what
+        // the page measures, and fits).
+        const ls = getComputedStyle(letters);
+        const text = letters.textContent ?? '';
+        ctx.fontVariantCaps = 'normal';
+        ctx.font = big(ls);
+        const exact = (ctx.measureText(text).width * parseFloat(ls.fontSize)) / 1000;
+        ctx.font = font(ls);
+        ctx.textRendering =
+          ls.textRendering === 'geometricprecision' ? 'geometricPrecision' : 'auto';
+        return {
+          i,
+          text: e.textContent,
+          family: ls.fontFamily,
+          classes: `${(e as HTMLElement).className} > ${letters.className}`,
+          advances,
+          squeezed: letters.style.transform,
+          laid: letters.getBoundingClientRect().width,
+          exact,
+          set: ctx.measureText(text).width,
+        };
+      });
+    });
+  expect(atoms.length).toBeGreaterThanOrEqual(4);
+  // The paper is 11 pt: CELLFORMER is set at 10.95 pt (10 pt in the abstract): the larger is taken.
+  const PT = 10.95;
+  for (const a of atoms) {
+    const said = JSON.stringify({ ...a, advances: 0 });
+    expect(a.text).toBe('CellFormer');
+    expect(a.family).toMatch(/^"PW Latin Modern Caps"/);
+    const off = a.advances
+      .map(([c, em]) => ({ c, pt: Number(((em - CMCSC10[c]!) * PT).toFixed(4)) }))
+      .filter((x) => Math.abs(x.pt) >= 0.01);
+    expect(off, `letters not as wide as TeX set them: ${said}`).toEqual([]);
+    // Its box is the PDF's width, and that is the face's own width of it (0.01 pt a letter).
+    expect(Math.abs(a.laid - a.exact), said).toBeLessThanOrEqual((a.text!.length * 0.01 * 4) / 3);
+    // Its letters are fitted to the box by no more than the browser's rounding of them: none where
+    // it draws the face's advances, the whole pixels' shortfall where it rounds (at most half a
+    // pixel a letter).
+    const scale = a.squeezed ? Number(/^scaleX\(([\d.]+)\)$/.exec(a.squeezed)?.[1]) : 1;
+    expect(Math.abs(a.set - a.exact), said).toBeLessThanOrEqual(a.text!.length / 2);
+    expect(Math.abs(scale - a.laid / a.set), said).toBeLessThanOrEqual(0.001);
+  }
+});
 
 test('where TeX’s lines do not fit the face drawn, the paragraph is set on the page’s own lines, whole, and the status says which', async ({
   browser,

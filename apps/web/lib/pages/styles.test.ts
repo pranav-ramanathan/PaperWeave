@@ -62,6 +62,8 @@ test('other classes: the look decides the face, the capitals and the alignment',
   expect(ieee.heads[1].face.smallCaps).toBe(true);
   expect(ieee.heads[2].face.style).toBe('italic');
   expect(ieee.heads[2].face.weight).toBe(400);
+  // No small capitals are served beside Times: they are drawn from its capitals.
+  expect(styleVariables(ieee)['--pg-caps']).toBeUndefined();
 
   const ams = stylesFromLook({ look: looks['ams-multifile'].look });
   expect(ams.heads[1].face.smallCaps).toBe(true);
@@ -159,6 +161,8 @@ test('the variables the style sheet reads', () => {
   expect(parseFloat(v['--pg-size']!) * PT).toBeCloseTo(10.95, 6);
   // `\textsf` beside Computer Modern is Computer Modern's sans (G1-F27).
   expect(v['--pg-sans']).toMatch(/^"KaTeX_SansSerif"/);
+  // `\textsc` beside it is Latin Modern's small capitals, served (F27-SMALLCAPS).
+  expect(v['--pg-caps']).toMatch(/^"PW Latin Modern Caps"/);
 });
 
 test('the frame carries TeX’s word space for the breaker: the build’s, else Computer Modern’s', async () => {

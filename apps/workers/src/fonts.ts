@@ -57,6 +57,9 @@ export type FontSpec = {
 
 const LM = 'PW Latin Modern';
 const LM_MONO = 'PW Latin Modern Mono';
+/** Latin Modern's small capitals: a family of their own, as the page asks for them by name
+ * (`\textsc`, F27-SMALLCAPS); under the roman's name they would draw its text. */
+const LM_CAPS = 'PW Latin Modern Caps';
 const TERMES = 'PW TeX Gyre Termes';
 const HEROS = 'PW TeX Gyre Heros';
 const CURSOR = 'PW TeX Gyre Cursor';
@@ -161,7 +164,7 @@ export function texFontSpec(name: string): FontSpec | undefined {
     const design = Number(size);
     return {
       tex: bare,
-      family: mono ? LM_MONO : LM,
+      family: mono ? LM_MONO : face[0] === 'lmromancaps' ? LM_CAPS : LM,
       file: `${face[0]}${design}-${slotName}.otf`,
       weight: look.weight,
       style: face[2] === 'italic' ? 'italic' : look.style,

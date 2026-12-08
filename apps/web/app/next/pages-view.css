@@ -219,9 +219,21 @@
 .pg-l {
   white-space: pre;
 }
-/* A hyphen drawn by the style sheet, so that it is in no text: not found, copied or read. */
+/* A hyphen drawn by the style sheet, so that it is in no text: not found or copied. A screen
+   reader hears the rest of its word in its place, and then, from an empty element after the
+   break (so on the next line), the words of the next line's first piece, which is hidden from
+   it (lines.ts, `goesOn`): each word whole, once.
+   Where `content` takes no alternative text, the first declaration stands. */
 .pg-hy::before {
   content: '-';
+  content: '-' / attr(data-rest);
+}
+.pg-hy > [data-after]::before {
+  content: attr(data-after);
+  /* Unseen, taking no room, and on the next line with its words (no wrap is possible in it). */
+  font-size: 0;
+  line-height: 0;
+  white-space: pre;
 }
 /* A line end whose next line is in another slice: its margin moves the flow there. */
 .pg-jump {
