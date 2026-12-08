@@ -1,10 +1,11 @@
 // What a rewrite changes besides its wording. Two versions of a passage are compared for the
 // things a claim is made of: its numbers and units, whether it is negated, which way an effect
-// goes, how sure it is, what causes what, how much it covers, what it cites and whom it names.
+// goes, how sure it is, what causes what, how much it covers, what it cites, whom it names and
+// whom or what it was found in.
 // A difference in any of them is flagged, so that no edit changes a claim without saying so.
 // These are rules over text, not a model: they err on the side of flagging.
 
-export const CLAIM_RULES = 'claims-3';
+export const CLAIM_RULES = 'claims-4';
 export type ClaimChange = {
   kind:
     | 'number'
@@ -17,7 +18,8 @@ export type ClaimChange = {
     | 'novelty'
     | 'significance'
     | 'citation'
-    | 'name';
+    | 'name'
+    | 'subject';
   /** What the passage had of this kind, and what it has now. */
   was: string[];
   now: string[];
@@ -124,6 +126,18 @@ const SIGNIFICANCE = new Set(
   words(`significant significantly significance statistically insignificant p-value confidence
     marginal marginally substantial substantially negligible considerable considerably
     meaningful robust`),
+);
+/** Whom or what a finding is about, each with one form for singular and plural. */
+const SUBJECT: Record<string, string> = Object.fromEntries(
+  words(`mouse:mice rat human person:people patient participant volunteer child:children adult
+    infant adolescent man:men woman:women animal primate monkey macaque dog pig rabbit zebrafish
+    drosophila yeast bacterium:bacteria organoid cohort`).flatMap((pair) => {
+    const [one, many = `${one}s`] = pair.split(':');
+    return [
+      [one, one],
+      [many, one],
+    ];
+  }),
 );
 
 /** Capitalised only because a sentence starts with them: not taken for names. */
@@ -259,6 +273,7 @@ const CLAIM_WORDS = [
   SCOPE,
   NOVELTY,
   SIGNIFICANCE,
+  new Set(Object.keys(SUBJECT)),
 ];
 const WORD = /[\p{L}][\p{L}'’-]*/gu;
 /** "unstable" negates "stable" only if "stable" is a word in the passage, in either version. */
@@ -281,6 +296,7 @@ function facts(source: string, vocabulary: Set<string>) {
     significance: [],
     citation: [],
     name: [],
+    subject: [],
   };
   /** Operators in formulas, as a list of their own: reported as `direction`. */
   const operators: string[] = [];
@@ -365,6 +381,8 @@ function facts(source: string, vocabulary: Set<string>) {
     if (SCOPE.has(w)) out.scope.push(w);
     if (NOVELTY.has(w)) out.novelty.push(w);
     if (SIGNIFICANCE.has(w)) out.significance.push(w);
+    // Mice to patients changes what was found; "the mice … each mouse" does not.
+    if (SUBJECT[w] && !out.subject.includes(SUBJECT[w])) out.subject.push(SUBJECT[w]);
     // A name: a capital inside a sentence, or all capitals anywhere (an acronym).
     const starts = first || /[.!?:]\s*$/.test(letters.slice(0, m.index));
     first = false;
@@ -468,6 +486,7 @@ export function describeClaimChange(c: ClaimChange): string {
     significance: 'A claim of significance was added or removed',
     citation: 'What it cites or refers to differs',
     name: 'The names in it differ',
+    subject: 'Whom or what it was found in differs',
   }[c.kind];
   return `${what}: ${list(c.was)} → ${list(c.now)}.`;
 }
