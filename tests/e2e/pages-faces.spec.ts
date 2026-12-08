@@ -771,3 +771,25 @@ test('where TeX’s lines do not fit the face drawn, the paragraph is set on the
   expect(await unlike(page)).toContain('wider in the face drawn here');
   expect(await wrong(page)).toEqual([]);
 });
+
+// A view drawn again while one of the paper's faces is still on its way (Source, then Pages, with
+// the italic held back) is drawn, in the stand-in, and final. It waited on `document.fonts.ready`,
+// which waits for every face being loaded: with no end, and no page at all.
+test('a view drawn again while a face is still loading is drawn, and final', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  let release = () => {};
+  const released = new Promise<void>((r) => (release = r));
+  const { page } = await open(browser, 'boxfit', { before: (p) => slowItalic(p, released) });
+  expect(
+    await page.evaluate(() =>
+      [...document.fonts].filter((f) => f.status === 'loading').map((f) => f.style),
+    ),
+  ).toContain('italic');
+  await page.getByRole('button', { name: 'Source', exact: true }).click();
+  await page.getByRole('button', { name: 'Pages', exact: true }).click();
+  await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 30_000 });
+  release();
+});
