@@ -46,9 +46,12 @@ const HERE = import.meta.dirname;
 const CORPUS = join(HERE, '..', '..', 'research', 'pdf-edit', 'corpus2');
 const RESULTS = join(HERE, '..', '..', 'test-results');
 
-/** Two things, both named: the first is P36, the second a bug of the import, not of Pages. */
+/**
+ * Since #543 and #550 it opens in Pages, builds, and exports exactly, but no section's prose is
+ * reached on the page to type in: acmart's two columns (P15b, #554) are re-checked when it lands.
+ */
 const COPIED_PERTURBED =
-  'P36: every section is in an \\input file, which Pages does not draw; and the build fails: the import picks XeLaTeX (acmart.cls loads unicode-math under \\ifxetex), libertine then wants fontspec fonts';
+  'P15b (#554): none of the 16 sections is reached on the page to type in (acmart, two columns); it opens in Pages, builds, and exports exactly';
 
 type Paper = {
   name: string;
