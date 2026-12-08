@@ -16,7 +16,13 @@ import { MINI_CLASS } from './mini-editor';
 import { FRONT_CLASS } from './nodes/title';
 import { type ClassFile, classLook, sameAsClass, watchClass } from './classlooks';
 import { frameFromLook, type Frame } from './sheets';
-import { declareServedFaces, facesOf, loadFaces, type WantedFace } from './servedfonts';
+import {
+  declareServedFaces,
+  FACES_WAIT_MS,
+  facesOf,
+  loadFaces,
+  type WantedFace,
+} from './servedfonts';
 import {
   APPROXIMATE_FONTS,
   approximateNote,
@@ -228,16 +234,21 @@ function makeBar() {
  * most `FACES_WAIT_MS`, and never for ever.
  */
 async function facesReady(styles: PageStyles | undefined): Promise<WantedFace[]> {
-  await document.fonts.ready;
+  // Each wait is bounded too. `fonts.ready` waits for every face the page is loading, and a view
+  // drawn again while one of the paper's faces was still on its way (the italic, slow to come)
+  // waited for it with no end: the page stayed in the old view, or with none, and never final.
+  await within(document.fonts.ready);
   const css = getComputedStyle(document.documentElement);
   const first = (name: string) => css.getPropertyValue(name).split(',')[0].trim();
   const faces = [first('--pw-font-serif'), first('--pw-font-mono')].filter(Boolean);
   // Only the page's own faces: their fallbacks are the machine's, and asking for one that is
   // not there fails.
-  await Promise.all(
-    faces.flatMap((family) =>
-      ['400', 'italic 400', '700'].map((w) =>
-        document.fonts.load(`${w} 16px ${family}`).catch(() => []),
+  await within(
+    Promise.all(
+      faces.flatMap((family) =>
+        ['400', 'italic 400', '700'].map((w) =>
+          document.fonts.load(`${w} 16px ${family}`).catch(() => []),
+        ),
       ),
     ),
   );
@@ -245,6 +256,14 @@ async function facesReady(styles: PageStyles | undefined): Promise<WantedFace[]>
   if (!wanted.length) return [];
   if (!(await declareServedFaces(pageNonce()))) return wanted;
   return loadFaces(wanted);
+}
+
+/** `p`, or nothing once `FACES_WAIT_MS` have gone by. */
+function within(p: Promise<unknown>): Promise<unknown> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([p, new Promise((r) => (timer = setTimeout(r, FACES_WAIT_MS)))]).finally(() =>
+    clearTimeout(timer),
+  );
 }
 
 /**
