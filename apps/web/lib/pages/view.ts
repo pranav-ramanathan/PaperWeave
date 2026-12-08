@@ -1027,12 +1027,18 @@ function decorate(
   const { shift, width, firstLineInset } = laid.settled;
   // A single line's horizontal position is still known when earlier edits reflow it vertically.
   const measured = p.shown || firstLineInset;
-  const left = measured && shift ? `;left:${target(p.slice, f).x + shift}px` : '';
-  const wide = measured && width && laid.node.type.name === 'paragraph' ? `;width:${width}px` : '';
   // Every line of it ends in a jump (slices.ts): a line wider on the page than TeX's (a citation
   // drawn as its source) runs on past the column rather than wrap onto the next line's row
   // (`pg-set`, pages-view.css).
   const whole = p.jumps?.every((j, row) => row === 0 || j !== undefined);
+  // Not for a block split across columns whose lines may wrap (rows the build did not set, before
+  // the ones it did): its box is the text block's, from the first column, and a line in the second
+  // starts past an offset a column wide (`pg-x`, pages-view.css), which a column-wide box would
+  // wrap onto a row of its own.
+  const across = split && f.cols > 1 && !whole;
+  const left = measured && shift && !across ? `;left:${target(p.slice, f).x + shift}px` : '';
+  const wide =
+    measured && width && laid.node.type.name === 'paragraph' && !across ? `;width:${width}px` : '';
   const out = [
     Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
       class: `pg-b s${p.slice}${splitClass}${laid.flush ? ' pg-ni' : ''}${moved ? ' pg-settled' : ''}${whole ? ' pg-set' : ''}`,
