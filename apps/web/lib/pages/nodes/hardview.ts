@@ -247,6 +247,46 @@ export const envOf = (src: string) =>
   '';
 
 /**
+ * Why LaTeX typed in place of a block's own (`base`) is not saved, in words, or null. One block it
+ * stays: it stands alone (braces in pairs, every environment closed), and in the environment it
+ * was. A title block's field (`field`, P20) keeps its own command. The comments it ends in are
+ * nothing to TeX (G1-F16): `\end{proof} % edited` stands. (A formula's command is `contained`,
+ * checked against how the text around it is read; that check reads inline atoms and displays.
+ * This command names the block's own bytes and nothing else, and the server refuses it if they are
+ * not what was seen.) The head of a theorem drawn in place asks the same of its `\begin` line,
+ * read with its `\end` (features/theorems.ts, P32).
+ */
+export function refusedBlock(base: string, next: string, field = false): string | null {
+  const text = withoutTrailingComments(next).trim();
+  const name = base.trimStart().startsWith('\\begin') ? envOf(base) : '';
+  if (!text || !pasteable(text))
+    return 'This cannot stand alone: a brace or an environment that does not close. Fix it here, press Escape again to drop it, or edit it in the source.';
+  if (name && !(envOf(text) === name && text.endsWith(`\\end{${name}}`)))
+    return `Keep the block's own \\begin{${name}} and \\end{${name}}. Edit around it in the source.`;
+  const command = field ? (/^\\[a-zA-Z]+/.exec(base)?.[0] ?? '') : '';
+  if (command && !new RegExp(`^\\${command}(?![a-zA-Z])`).test(text))
+    return `Keep its own ${command}{…}. Edit around it in the source.`;
+  return null;
+}
+
+/** What is said when a comment `next` ends in would hide the text after it (`commentHides`). */
+export const COMMENT_HIDES =
+  'A comment at its end would hide the text after it on the same line. Edit it in the source.';
+
+/**
+ * Whether a comment that `next` ends in would hide text: a comment runs to the end of its line, so
+ * the text after what command `c` replaces must start on a line of its own, or the comment would
+ * take it too.
+ */
+export function commentHides(next: string, c: Command, ytext: Y.Text): boolean {
+  if (withoutTrailingComments(next) === next.trimEnd()) return false;
+  const to = ytext.doc && Y.createAbsolutePositionFromRelativePosition(c.to, ytext.doc)?.index;
+  if (to === undefined || to === null) return true;
+  const after = ytext.toString().charAt(to);
+  return !(after === '' || after === '\n' || after === '\r');
+}
+
+/**
  * Whether a raw block is one the build draws a rectangle for (blockrects.ts: an environment of its
  * own or a command that prints a block), not the preamble or the end of the document, which are
  * the paper's setup and keep their LaTeX as it is.
@@ -1678,27 +1718,13 @@ export function createHard(env: HardEnv): Hards {
       // The text under it changed since it was opened: the command would name the new text as its
       // own and overwrite it. Not that.
       if (this.baseNow(o) !== o.base) return CHANGED;
-      // TeX reads nothing in the comments it ends in (G1-F16): `\end{proof} % edited` stands.
-      const text = withoutTrailingComments(next).trim();
-      const name = o.base.trimStart().startsWith('\\begin') ? envOf(o.base) : '';
-      // One block it stays: closed, and in the environment it was. (A formula's command is
-      // `contained`, checked against how the text around it is read; that check reads inline
-      // atoms and displays. This command names the block's own bytes and nothing else, and the
-      // server refuses it if they are not what was seen.)
-      if (!text || !pasteable(text))
-        return 'This cannot stand alone: a brace or an environment that does not close. Fix it here, press Escape again to drop it, or edit it in the source.';
-      if (name && !(envOf(text) === name && text.endsWith(`\\end{${name}}`)))
-        return `Keep the block's own \\begin{${name}} and \\end{${name}}. Edit around it in the source.`;
-      // A title block's field stays that field (P20): its `\\title`, `\\author` or `\\keywords`.
-      const command = o.field ? (/^\\[a-zA-Z]+/.exec(o.base)?.[0] ?? '') : '';
-      if (command && !new RegExp(`^\\${command}(?![a-zA-Z])`).test(text))
-        return `Keep its own ${command}{…}. Edit around it in the source.`;
+      // One block it stays (`refusedBlock`); a title block's field stays that field (P20): its
+      // `\\title`, `\\author` or `\\keywords`.
+      const refused = refusedBlock(o.base, next, !!o.field);
+      if (refused) return refused;
       const c = this.commandFor(next);
       if (!c) return 'That block cannot be edited here. Edit it in the source.';
-      // A comment it ends in runs to the end of the line: the text after the block must start on
-      // a line of its own, or the comment would take it too.
-      if (withoutTrailingComments(next) !== next.trimEnd() && !lineEndsAt(c))
-        return 'A comment at its end would hide the text after it on the same line. Edit it in the source.';
+      if (commentHides(next, c, env.bridge.ytext)) return COMMENT_HIDES;
       const made: Command = { ...c, key: crypto.randomUUID() };
       try {
         const result = await env.run(made);
@@ -1728,15 +1754,6 @@ export function createHard(env: HardEnv): Hards {
       else toText(this.view, this.after() ?? pos + this.node.nodeSize, 1);
     }
   }
-
-  /** Whether the text after what a command replaces starts a new line (or there is none). */
-  const lineEndsAt = (c: Command) => {
-    const ytext = env.bridge.ytext;
-    const to = ytext.doc && Y.createAbsolutePositionFromRelativePosition(c.to, ytext.doc)?.index;
-    if (to === undefined || to === null) return false;
-    const after = ytext.toString().charAt(to);
-    return after === '' || after === '\n' || after === '\r';
-  };
 
   /**
    * A picture never covers a line of text (G1-F16). The layout keeps text and pictures apart

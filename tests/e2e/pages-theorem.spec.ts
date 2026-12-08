@@ -13,9 +13,10 @@
 // - a screen reader hears a group named by its head ("Theorem 3"), and a proof ending with "end
 //   of proof".
 //
-// The paper is fixtures/pages-theorem (article with amsthm). The bytes checked are the paper's
-// own, as its export gives them once the editor says they are saved. Runs only where the web
-// server was started with PAGES=1 (README.md, "Test slots").
+// The paper is fixtures/pages-theorem (article with amsthm, and a theorem style of its own for its
+// corollary, whose head is drawn as printed only when it is learned). The bytes checked are the
+// paper's own, as its export gives them once the editor says they are saved. Runs only where the
+// web server was started with PAGES=1 (README.md, "Test slots").
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -102,17 +103,24 @@ test('theorems and proofs: heads as printed, bodies typed in as prose, the Enter
   expect(await exported(page)).toBe(MAIN);
 
   // ---- Not a picture: no theorem is cut from the PDF.
-  for (const env of ['definition', 'lemma', 'theorem', 'proof'])
+  for (const env of ['definition', 'lemma', 'theorem', 'proof', 'corollary'])
     await expect(page.locator(`${GALLEY} [data-crop="${env}"]`)).toHaveCount(0);
 
   // ---- The heads as the build printed them, each at the start of its first line.
   const heads = page.locator(HEAD);
-  await expect(heads).toHaveText(['Definition 1.', 'Lemma 2 (Zorn).', 'Theorem 3.', 'Proof.']);
+  await expect(heads).toHaveText([
+    'Definition 1.',
+    'Lemma 2 (Zorn).',
+    'Theorem 3.',
+    'Proof.',
+    'Corollary 4:',
+  ]);
   for (const [i, words] of [
     [0, 'A chain is a set'],
     [1, 'Every partially ordered set'],
     [2, 'Every vector space'],
     [3, 'Apply the lemma'],
+    [4, 'Two spaces with bases'],
   ] as const) {
     const p = para(page, words);
     await expect(p.locator('.pg-thm-head')).toHaveCount(1);
@@ -127,6 +135,12 @@ test('theorems and proofs: heads as printed, bodies typed in as prose, the Enter
   expect(await face(label(2))).toBe('700 normal');
   expect(await face(heads.nth(1).locator('.pg-thm-note'))).toBe('400 normal');
   expect(await face(label(3))).toBe('400 italic');
+  // The paper's own style for its corollary (`\newtheoremstyle{aside}`): an italic head that ends
+  // in a colon, an upright body. amsthm's defaults for a corollary are a bold head that ends in a
+  // full stop and an italic body: drawn so ("Corollary 4:" above, these faces), the head is the
+  // build's, not the defaults'.
+  expect(await face(label(4))).toBe('400 italic');
+  expect(await face(para(page, 'Two spaces with bases'))).toBe('400 normal');
 
   // ---- The bodies in the printed font: italic for the lemma and the theorem, upright for the
   // definition and the proof, the closing words as any paragraph.
@@ -152,7 +166,7 @@ test('theorems and proofs: heads as printed, bodies typed in as prose, the Enter
   expect(q.y + q.height / 2, 'the mark is on the last line').toBeLessThan(last.y + last.height);
 
   // ---- What a screen reader hears: a group named by its head, holding its paragraphs.
-  for (const name of ['Definition 1', 'Lemma 2 (Zorn)', 'Theorem 3', 'Proof'])
+  for (const name of ['Definition 1', 'Lemma 2 (Zorn)', 'Theorem 3', 'Proof', 'Corollary 4'])
     await expect(page.getByRole('group', { name })).toHaveCount(1);
   expect(await owned(page.getByRole('group', { name: 'Theorem 3' }))).toEqual([
     'Every vector space h',

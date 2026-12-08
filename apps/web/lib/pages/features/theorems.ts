@@ -23,8 +23,10 @@ import { numbers, onNumbers } from '../../numbers';
 import { countedOf } from '../counted';
 import type { BlockRole, PagesFeature } from '../feature';
 import { type Mini, miniEditor } from '../mini-editor';
+import { COMMENT_HIDES, commentHides, refusedBlock } from '../nodes/hardview';
 import type { Numbered } from '../numbers';
 import { unprintedOf } from '../pageone';
+import { escapedWords, escapePercents } from '../percent';
 import { closesTheorem, opens, theoremsOf } from '../regions';
 import type { Face } from '../styles';
 import {
@@ -289,34 +291,55 @@ export const theorems: PagesFeature = {
         note ? `Editing the name of ${d.head.label}.` : `Editing LaTeX of ${named}.`,
       );
       mini.focus(note ? 'end' : 'start');
-      const leave = async (how: string) => {
-        const value = mini.value();
+      /**
+       * Save what was typed, as the picture of a block saves its LaTeX (hardview.ts `commit`): a
+       * bare `%` taken for a percent sign is written `\\%`; the `\\begin` line, read with its
+       * `\\end`, stands alone and stays in its environment (`refusedBlock`); a comment it ends in
+       * may not hide the words after it on its line (`commentHides`). Null once saved, else what
+       * is wrong, in words.
+       */
+      const save = async (typed: string, i: number): Promise<string | null> => {
+        const { text, lines } = escapePercents(typed);
+        // A name stands in its brackets alone: no bracket, no blank line, braces in pairs.
+        if (note && (/[\]\n]/.test(text) || !paired(text)))
+          return 'A name cannot hold “]”, a line break or an unpaired brace.';
+        const line = note ? src.slice(0, note.s) + text + src.slice(note.e) : text;
+        const end = `\n\\end{${d.env}}`;
+        const refused = refusedBlock(src + end, line + end);
+        if (refused) return refused;
         const doc = view.state.doc;
-        const i = indexOf(doc, begin);
-        const changed = value !== base;
-        if (changed && i >= 0 && env.editable() && source.run) {
-          // A name stands in its brackets alone: no bracket, no blank line, braces in pairs.
-          if (note && (/[\]\n]/.test(value) || !paired(value))) {
-            env.source.say?.('A name cannot hold “]”, a line break or an unpaired brace.');
+        const c = env.bridge.atomCommand(
+          view.state,
+          startOf(doc, i),
+          text,
+          note ? { at: note.s, end: note.e } : undefined,
+        );
+        if (!c) return 'That has moved. Edit it in the source.';
+        if (commentHides(text, c, env.bridge.ytext)) return COMMENT_HIDES;
+        try {
+          const r = await source.run!(c);
+          if (r === 'conflict')
+            return 'Someone changed this meanwhile. Look again, then try again.';
+        } catch {
+          return 'That edit could not be made. Check the connection and try again.';
+        }
+        if (lines.length) env.source.say?.(escapedWords(lines).trim());
+        return null;
+      };
+      // Refused once: Escape then drops what was typed, as a picture's field does.
+      let refused = false;
+      const leave = async (how: string) => {
+        const typed = mini.value();
+        const i = indexOf(view.state.doc, begin);
+        const dropping = how === 'escape' && refused;
+        if (typed !== base && !dropping && i >= 0 && env.editable() && source.run) {
+          const problem = await save(typed, i);
+          // Not saved: what was typed stays in its field, to be fixed, or dropped with Escape.
+          if (problem) {
+            refused = true;
+            env.source.say?.(problem);
             mini.stay();
             return;
-          }
-          const c = env.bridge.atomCommand(
-            view.state,
-            startOf(doc, i),
-            value,
-            note ? { at: note.s, end: note.e } : undefined,
-          );
-          if (!c) {
-            env.source.say?.('That has moved. Edit it in the source.');
-          } else {
-            try {
-              const r = await source.run(c);
-              if (r === 'conflict')
-                env.source.say?.('Someone changed this meanwhile. Look again, then try again.');
-            } catch {
-              env.source.say?.('That edit could not be made. Check the connection and try again.');
-            }
           }
         }
         if (field?.mini === mini) close();
