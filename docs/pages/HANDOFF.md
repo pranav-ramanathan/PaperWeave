@@ -164,6 +164,8 @@ said).
 - **F27-SMALLCAPS:** bold small capitals (`cmbxcsc`) and T1 small-caps widths.
 
 The orchestrator's running list of smaller follow-ups is in [`handoff/followups.md`](handoff/followups.md).
+To take over the coordinator's job (state, how it is done, and a prompt for a new agent), read
+[`handoff/NEXT-COORDINATOR.md`](handoff/NEXT-COORDINATOR.md).
 
 ## How any agent runs a gate
 
