@@ -86,7 +86,14 @@ import { sliceOf } from '../anchors';
 import { type AtomSaid, cut } from '../erase';
 import { Crops, cropState, type HardBlock, matchRects, type Rect } from '../crops';
 import { setFootnotes } from '../footmarks';
-import { noteDocOf, type PrintedNote, setPrinted } from '../feet';
+import {
+  drawnNotes,
+  noteDocOf,
+  type PrintedNote,
+  printedBuild,
+  printedNotes,
+  setPrinted,
+} from '../feet';
 import type { HardBuild, HardFeed } from '../hardfeed';
 import type { HeldEdits } from '../held';
 import { OVERLAP_SHARE } from '../honest';
@@ -386,12 +393,12 @@ export function createHard(env: HardEnv): Hards {
   const notesPrinted = new Map<string, Promise<PrintedNote>>();
   let feetGeneration = 0;
   /**
-   * The build whose notes drawn as text have been read as it printed them, and whether any note is
-   * drawn as text: until they are read, they are set on lines of the page's own, and the page has
-   * not caught up with the build (`caughtUp`).
+   * Whether a note is drawn as text whose lines are read from the build, and the build the notes
+   * were last looked at for (`drawFeet`): until what that build printed is read and the notes are
+   * drawn from it, they are on lines of the page's own, and the page has not caught up (`caughtUp`).
    */
-  let feetRead = '';
   let feetAsText = false;
+  let feetFor = '';
   const printedLinesOf = (k: string, doc: Promise<PdfDocLike>, pieces: readonly Rect[]) => {
     let job = notesPrinted.get(k);
     if (!job) {
@@ -551,8 +558,11 @@ export function createHard(env: HardEnv): Hards {
       made.rects === rects &&
       made.nodes.length === nodes.length &&
       made.nodes.every((n, i) => n === nodes[i] && made!.hashes[i] === hashes[i])
-    )
+    ) {
+      // A build with no new rectangles: its notes are still to be read for it (`caughtUp`).
+      if (feetFor !== (now()?.build ?? '')) drawFeet();
       return;
+    }
     made = { nodes, hashes, rects };
     // The place in the text is only used to order blocks that are alike: the document's order is
     // the file's.
@@ -676,6 +686,7 @@ export function createHard(env: HardEnv): Hards {
   let feetFrom = '';
   function drawFeet() {
     const b = now();
+    feetFor = b?.build ?? '';
     const from = [
       b?.build,
       b?.now,
@@ -777,10 +788,9 @@ export function createHard(env: HardEnv): Hards {
     feetAsText = asText;
     void Promise.all(printed).then((read) => {
       if (generation !== feetGeneration) return;
-      feetRead = b?.build ?? '';
-      setPrinted(env.bridge, new Map(read.filter((r) => r !== null)));
+      setPrinted(env.bridge, b?.build ?? '', new Map(read.filter((r) => r !== null)));
       // The page looks again at whether it has caught up (settle.ts watches `data-notes`).
-      env.root.dataset.notes = feetRead;
+      env.root.dataset.notes = b?.build ?? '';
     });
     for (const [node, v] of footViews)
       if (!keep.has(node)) {
@@ -2216,12 +2226,19 @@ export function createHard(env: HardEnv): Hards {
       return null;
     },
     // With no hard block on the page there is no picture to wait for.
-    // Nor, until what each title block printed is read, is the page caught up (P20); nor until
-    // the lines of the notes drawn as text are (P15c).
-    caughtUp: (build) =>
-      !env.feed ||
-      ((live.size === 0 || (now()?.build === build && ![...live].some((v) => v.reading()))) &&
-        (!feetAsText || feetRead === build)),
+    // Nor, until what each title block printed is read, is the page caught up (P20); nor, where a
+    // note is drawn as text, until it is drawn from what this build printed of it (P15c): read is
+    // not drawn, and before the notes are looked at for a build they are drawn on lines of their own.
+    caughtUp: (build) => {
+      if (!env.feed) return true;
+      if (live.size > 0 && (now()?.build !== build || [...live].some((v) => v.reading())))
+        return false;
+      const drawn = drawnNotes(env.bridge);
+      return (
+        (!feetAsText && !drawn.asText) ||
+        (printedBuild(env.bridge) === build && drawn.printed === printedNotes(env.bridge))
+      );
+    },
     destroy() {
       offPdf();
       offBibliography();
