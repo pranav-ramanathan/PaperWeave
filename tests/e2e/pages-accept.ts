@@ -162,7 +162,8 @@ export function plan(paper: File[], root: string): Section[] {
         if (at > 0 && /[\\A-Za-z@'`}-]/.test(t[at - 1])) continue;
         const words = r[0].split(' ');
         for (let w = 4; w <= Math.min(words.length, 8); w++) {
-          const phrase = words.slice(0, w).join(' ');
+          // Ends on its last word: a comma after it stays after the typed word.
+          const phrase = words.slice(0, w).join(' ').replace(/,$/, '');
           const end = at + phrase.length;
           if (!ok.slice(at, end).every(Boolean)) break;
           const after = l.text[end];
@@ -171,7 +172,7 @@ export function plan(paper: File[], root: string): Section[] {
           section.spots.push({
             file: l.file,
             offset: l.start + end,
-            phrase: phrase.replace(/,$/, ''),
+            phrase,
           });
           paragraph = true;
           break;

@@ -20,7 +20,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readZip } from '../../packages/server/src/archive';
-import { atRest, clickAfter, keysArrive, person, run, signIn, typingSaved } from './helpers';
+import { atRest, keysArrive, person, run, signIn, typingSaved } from './helpers';
 import { difference, folderFiles, inserted, plan, type Spot } from './pages-accept';
 import { importZip, zipOf } from './review-kit';
 
@@ -97,6 +97,8 @@ type Row = {
   edited: number;
   notReached: string[];
   noPlainProse: string[];
+  /** Build output the import sets aside by design: a .bbl beside a .bib (packages/server archive.ts). */
+  setAside: string[];
   a: 'exact' | 'differs' | 'not checked';
   aDiffs: string[];
   b: string;
@@ -172,10 +174,83 @@ const editorText = (page: Page) =>
 const shown = (page: Page, phrase: string) =>
   page.locator(GALLEY).evaluate((g, p) => (g.textContent ?? '').split(p).length - 1, phrase);
 
+/**
+ * Where the caret goes after a phrase shown once on the page: the end of its last word, measured
+ * on that word alone (a phrase can run over a line's end, and its box is then both lines), centred
+ * on the screen and still for two frames, with the galley's own text under the point. Then
+ * clicked, and the selection read back: the caret is in the page's text just after the phrase.
+ * Measured and clicked again if the text moved between the two.
+ */
+async function caretAfter(page: Page, phrase: string) {
+  const last = phrase.length - phrase.lastIndexOf(' ') - 1;
+  const place = () =>
+    page.locator(GALLEY).evaluate(
+      async (g, [p, last]) => {
+        const nodes: Text[] = [];
+        const walk = document.createTreeWalker(g, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) nodes.push(n as Text);
+        const text = nodes.map((n) => n.data).join('');
+        const end = text.indexOf(p as string) + (p as string).length;
+        /** The text node and offset at a place in the joined text (the end of a node, at its end). */
+        const at = (i: number) => {
+          let seen = 0;
+          for (const n of nodes) {
+            if (i <= seen + n.data.length) return { n, o: i - seen };
+            seen += n.data.length;
+          }
+          return null;
+        };
+        const a = at(end - (last as number) + 1);
+        const b = at(end);
+        if (!a || !b) return null;
+        const range = document.createRange();
+        range.setStart(a.n, a.o - 1);
+        range.setEnd(b.n, b.o);
+        a.n.parentElement!.scrollIntoView({ block: 'center' });
+        const box = () => {
+          const rs = range.getClientRects();
+          const r = rs[rs.length - 1];
+          return r ? { x: r.right - 1, y: r.top + r.height / 2 } : null;
+        };
+        const before = box();
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const now = box();
+        if (!before || !now || before.x !== now.x || before.y !== now.y) return null;
+        const under = document.elementFromPoint(now.x, now.y);
+        const host = b.n.parentElement!;
+        if (!under || !(host.contains(under) || under.contains(b.n))) return null;
+        return { ...now, end };
+      },
+      [phrase, last] as const,
+    );
+  /** Where the selection's focus is in the galley's joined text. */
+  const caret = () =>
+    page.locator(GALLEY).evaluate((g) => {
+      const s = getSelection();
+      if (!s?.focusNode || !g.contains(s.focusNode)) return -1;
+      const range = document.createRange();
+      range.setStart(g, 0);
+      range.setEnd(s.focusNode, s.focusOffset);
+      return range.toString().length;
+    });
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    let at: Awaited<ReturnType<typeof place>> = null;
+    await expect
+      .poll(async () => (at = await place()) !== null, {
+        message: `"${phrase}" on the page, still, with nothing over its end`,
+        timeout: 15_000,
+      })
+      .toBe(true);
+    await page.mouse.click(at!.x, at!.y);
+    if ((await caret()) === at!.end) return;
+  }
+  throw new Error(`the caret could not be put after "${phrase}" on the page`);
+}
+
 test.describe('Pages acceptance: any paper', () => {
   for (const paper of PAPERS) {
     test(paper.name, async ({ browser }) => {
-      if (paper.missing) test.fail(true, paper.missing);
+      if (paper.missing && !process.env.DIAG) test.fail(true, paper.missing);
       // Two builds of a long paper on a loaded machine, and a click per section.
       test.setTimeout(30 * 60_000);
       const started = Date.now();
@@ -191,6 +266,7 @@ test.describe('Pages acceptance: any paper', () => {
         edited: 0,
         notReached: [],
         noPlainProse: sections.filter((s) => !s.spots.length).map((s) => s.title),
+        setAside: [],
         a: 'not checked',
         aDiffs: [],
         b: 'not built',
@@ -233,7 +309,7 @@ test.describe('Pages acceptance: any paper', () => {
             row.notReached.push(`${section.title} (${section.file})`);
             continue;
           }
-          await clickAfter(page, GALLEY, spot.phrase);
+          await caretAfter(page, spot.phrase);
           await keysArrive(page, TYPED.length, () => page.keyboard.type(TYPED));
           typed.push(spot);
           row.edited++;
@@ -262,8 +338,9 @@ test.describe('Pages acceptance: any paper', () => {
         // (a) The saved files: the original bytes, with exactly the words typed.
         const res = await page.request.get(`/projects/${projectOf(page)}/export`);
         expect(res.status()).toBe(200);
-        const { entries } = await readZip(new Uint8Array(await res.body()));
-        const saved = new Map(entries.map((e) => [e.path, Buffer.from(e.bytes)]));
+        // readZip sets a .bbl beside a .bib apart (`bbl`): it is in the export all the same.
+        const { entries, bbl } = await readZip(new Uint8Array(await res.body()));
+        const saved = new Map([...entries, ...bbl].map((e) => [e.path, Buffer.from(e.bytes)]));
         for (const [path, bytes] of original) {
           const want = inserted(
             bytes,
@@ -271,7 +348,9 @@ test.describe('Pages acceptance: any paper', () => {
             TYPED,
           );
           const got = saved.get(path);
-          if (!got) row.aDiffs.push(`${path}: missing from the export`);
+          if (!got && /\.bbl$/i.test(path) && files.some((f) => /\.bib$/i.test(f.path)))
+            row.setAside.push(path);
+          else if (!got) row.aDiffs.push(`${path}: missing from the export`);
           else if (!got.equals(want))
             row.aDiffs.push(`${path}: ${difference(want.toString(), got.toString())}`);
         }
