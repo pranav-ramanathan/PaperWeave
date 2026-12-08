@@ -70,49 +70,46 @@ read-only pages; #530 had slowed the page-3 edit window), #532 CLAIMS-SUBJECT, #
 late unload no longer takes the open copy away; it could cut one person off from everyone's typing),
 #545 (P15c's status said "caught up" before the notes were drawn from the build).
 
-### What the acceptance check found (#546, run on main before #541)
+Later on 8 December: #537 P32 (theorems and proofs), #548 (two-column papers open in Pages), #549
+docs, #550 ENGINE-PICK (engine tests in .sty/.cls files no longer pick XeLaTeX), #551 (a structural
+edit made as its author leaves reaches the open copy), #552 ICML-REAL (the real ICML 2026 kit as
+acceptance rows, only with `ACCEPT_ICML_KIT=<dir>`; the kit is not committed, its licence is
+unclear), #553 ICML-TEXT (`\@`, `\/`, trailing `\label` print nothing; TeX logos; `\cref`/`\autoref`
+named from the .aux), #555 (the last Shift+Arrow before blur is kept), #556 (a resolved thread's
+mark changes when it is resolved), #547 (stricter natbib entries), #557 (pages-invariants: the
+co-author step waits for the reopened page to settle; it raced the build's printed labels), **#543
+P36-view** (a paper of several `\input`/`\include` files is one document in Pages; edits go to their
+own file; leaving with another file's unsent edits prompts; `\subfile` papers open in Source), and
+**#554 P15b** (two columns: column filling, wide floats as their PDF pictures, held floats).
 
-Six of the seven papers take a typed word in every section with every source byte exact, and build:
-amortized-evidence (amsart), iclr-main, lind-jepa (two columns, an algorithm `\input` in the body),
-adenkf (`\input`s in the preamble), dawn-thermal (two columns) and the ICML-style fixture ("Matches
-the PDF"). 75 words typed, none lost or misplaced. **Two columns do not break editing or saving**;
-they cost fidelity ("Approximate"). The one failure is copied-perturbed (acmart): its sections are
-all in `\input` files (needs P36-view) and the import picks XeLaTeX for it (ENGINE-PICK).
+### Where the five items stand (21:30 UTC, 8 December)
 
-### In flight: stopped at 19:04 UTC by the weekly usage limit (resets 13 December, 01:00 UTC)
+Items 1 to 4 are done. Item 5: the real ICML 2026 example paper, as shipped and split into
+`\input` section files, opens in Pages, takes a typed word in every section (7 of 7), exports
+byte-exact and builds (local run with the kit; CI has no kit). The one expected failure left is
+copied-perturbed (acmart sigconf, two columns, sections in `\input` files): it opens in Pages,
+builds and exports exactly, but none of its 16 sections is shown on the page to type in, with or
+without #554's columns. Its cause is open.
 
-Every agent and workflow stopped at the limit. Their work is pushed (unfinished work as WIP commits).
-After the reset, resume each agent with SendMessage if this session still exists; otherwise start a
-new agent on the branch with its brief and "your branch already has these commits".
+### In flight
 
-| Task                              | Branch (head)                           | Slot | PR   | State                                                                                                                                                                                                                                                                                                                            |
-| --------------------------------- | --------------------------------------- | ---- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P32 (theorems and proofs)         | `pages/p32-theorems` (4047a0b)          | E    | #537 | Done: review blocker fixed, main merged in, auto-merge on. Merges when CI is green.                                                                                                                                                                                                                                              |
-| CITE-AUX review follow-ups        | `pages/cite-aux-review` (0193bfc)       | A    | #547 | Done; auto-merge on.                                                                                                                                                                                                                                                                                                             |
-| P36-view (several files)          | `pages/p36-view` (aeefaaa)              | H    | #543 | All checks green. Its review round (bytes, tests, scope) did not finish: run it, fix what it confirms, then auto-merge. Then delete the multi-file rule in `opens.ts` and flip copied-perturbed's expected failure.                                                                                                              |
-| P15b-cols (two columns)           | `pages/p15b-cols` (c0a9c03 WIP)         | F    | —    | Being built; `tests/e2e/pages-columns.spec.ts` and the layout changes are WIP.                                                                                                                                                                                                                                                   |
-| Two-column rule out of `opens.ts` | `pages/opens-two-columns` (a35b9d6 WIP) | B    | —    | The fix is one deletion plus its tests. The WIP holds copies of #546's files (merged since): merge main in and drop the copies. Evidence: #546's table.                                                                                                                                                                          |
-| SYNC leave race                   | `pages/sync-leave-race` (3f16aba)       | D    | —    | A structural edit sent just before its author leaves reaches only the unloaded copy. Reproduced by #544's reviewers (`rv544-command-split-probe.patch` in the coordinator's scratchpad, and the fix idea: apply `done.update` to `documents.get(name)` too, or `catchUp`). Saved bytes are right; the open copy doesn't show it. |
-| ENGINE-PICK                       | `pages/engine-pick` (5a239f1)           | G    | —    | acmart's own class loads unicode-math inside `\ifxetex`; the import counts it and picks XeLaTeX, and the build fails. The agent had committed its fix and was running tests: check, open the PR.                                                                                                                                 |
-| ICML-REAL                         | `pages/icml-real` (1eb1b6d)             | A    | —    | The real ICML 2026 template (https://media.icml.cc/Conferences/ICML2026/Styles/icml2026.zip) as acceptance rows: as shipped, and split into `\input` files. Check its licence before committing the kit.                                                                                                                         |
+| Task                      | Branch                   | Slot | PR   | State                                                                                                   |
+| ------------------------- | ------------------------ | ---- | ---- | ------------------------------------------------------------------------------------------------------- |
+| ACCEPT flip               | `pages/accept-flip`      | —    | #558 | icml2026-split no longer expected to fail; copied-perturbed's reason says what fails. Auto-merge on.    |
+| copied-perturbed sections | `pages/copied-perturbed` | B    | —    | An agent is finding why no section is shown once on the page; fix plus removal of its expected failure. |
 
-The #537 review (4 lenses) confirmed only the blocker now fixed; 7 of its other findings were not
-verified before the limit (LOOK_VERSION not bumped; `\emph` in an italic head; missing theorem
-numbers; heads drawn as raw LaTeX with an optional argument; matchTheorems taking a body; proofs
-ending in a display; matchTheorems' cost). See `wf_c5780e79-c4b` in the coordinator's session, or
-review #537 again after it merges and fix what holds in a follow-up.
+### Next, in order
 
-If the agents are gone (a new session cannot resume them), each branch is on GitHub: read its last
-commits and its PR (if any), then start a new agent on the same branch with the same brief and "your
-branch already has these commits; continue from them".
-
-### Next, in order (as agents free up)
-
-1. Merge #537, #546, #547 as CI goes green; then the two-column rule's removal; then #543 after its
-   review; then P15b-cols.
-2. As items 2 and 3 land, flip their expected failures in `pages-accept.spec.ts`.
-3. When ACCEPT is green with no expected failures left, and the real ICML template rows pass, ask
-   the owner to try their own paper.
+1. Merge #558, then the copied-perturbed fix.
+2. Ask the owner to try their own ICML paper. Known gaps to tell them: `\onecolumn` in an appendix is
+   ignored; footnotes and the affiliation notice are not drawn; algorithms, tables and the
+   references are PDF pictures; ICML word gaps are narrower than the PDF's.
+3. Follow-ups (coordinator's scratch list): Pages draws no review-thread marks (`threads.spec:47`
+   with `PAGES=1`); `\cref` with an unknown name shows its key; the logo's size ratio is right only
+   at 10pt; #537's seven unverified review findings (LOOK_VERSION, `\emph` in an italic head,
+   missing theorem numbers, heads raw with an optional argument, matchTheorems taking a body,
+   proofs ending in a display, matchTheorems' cost); #543's nit on PaperUndo order and an oversized
+   edit to another file being retried rather than held.
 
 **Not to start:** anything in "Dropped" above; SEC-BUILD-READS and SEC-SYNC-ROLE (owner decisions);
 anything that changes required checks or `ci.yml`.
