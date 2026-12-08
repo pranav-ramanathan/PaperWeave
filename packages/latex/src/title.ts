@@ -32,12 +32,8 @@ export type FrontCommand = {
   plain: boolean;
 };
 
-/** `src` with comments blanked, so that offsets still hold and commented-out text is not found. */
-const live = (src: string) =>
-  src.replace(
-    /((?:^|[^\\])(?:\\\\)*)%.*$/gm,
-    (all, before: string) => before + ' '.repeat(all.length - before.length),
-  );
+/** Any of FIELDS' commands: a text without one has no front matter, and is not read further. */
+const ANY = new RegExp(COMMAND.source);
 
 /**
  * The title, author and keywords commands of a block of the source (the preamble, a command alone
@@ -46,10 +42,30 @@ const live = (src: string) =>
  * the top of the block (not inside a group, such as a definition's body), not in a comment, and
  * with its argument in braces that close. `\icmlauthor` is ICML's author; it is never plain.
  */
-export function frontCommands(src: string): FrontCommand[] {
-  const text = live(src);
-  const brace = groupEnds(text, { escapes: true, comments: true });
-  const bracket = groupEnds(text, { escapes: true, comments: true, open: '[', close: ']' });
+export function frontCommands(text: string): FrontCommand[] {
+  if (!ANY.test(text)) return [];
+  /**
+   * Where the group that opens at `at` ends, or -1: comments and escaped braces are passed over.
+   * It reads as the walk below counts depth, so one that does not close is the last one asked
+   * for: the walk is inside it from there on.
+   */
+  const brace = (at: number) => {
+    let depth = 0;
+    for (let j = at; j < text.length; j++) {
+      const c = text[j];
+      if (c === '\\') j++;
+      else if (c === '%') {
+        j = text.indexOf('\n', j);
+        if (j < 0) return -1;
+      } else if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) return j + 1;
+    }
+    return -1;
+  };
+  /** An option's end. Many may not close, each at the top of the block: these ends are memoized. */
+  let brackets: ((at: number) => number) | undefined;
+  const bracket = (at: number) =>
+    (brackets ??= groupEnds(text, { escapes: true, comments: true, open: '[', close: ']' }))(at);
   /** Past the spaces at `j`, and at most one line break: a blank line ends a command. */
   const space = (j: number) => {
     while (text[j] === ' ' || text[j] === '\t') j++;
@@ -63,18 +79,23 @@ export function frontCommands(src: string): FrontCommand[] {
     return j < 0 || text[j] === '\n';
   };
   const out: FrontCommand[] = [];
+  /** How deep in groups the walk is: a command inside one (a definition's body) is not run. */
+  let depth = 0;
   for (let k = 0; k < text.length; k++) {
     const c = text[k];
-    if (c === '{') {
-      // A group's inside is not the top of the block.
-      const g = brace(k);
-      if (g > 0) k = g - 1;
+    if (c === '%') {
+      // A comment, to the end of its line.
+      const nl = text.indexOf('\n', k);
+      if (nl < 0) break;
+      k = nl;
       continue;
     }
+    if (c === '{') depth++;
+    else if (c === '}') depth = Math.max(0, depth - 1);
     if (c !== '\\') continue;
     COMMAND.lastIndex = k;
     const m = COMMAND.exec(text);
-    if (!m || !lineStart(k)) {
+    if (!m || depth || !lineStart(k)) {
       // A backslash and the character after it: `\{` opens no group.
       k++;
       continue;
