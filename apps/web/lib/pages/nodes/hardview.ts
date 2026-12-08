@@ -97,6 +97,14 @@ import { percentWords, strayPercent } from '../percent';
 import { footMark, isFootnote, regionsOf, withoutTrailingComments } from '../regions';
 import { readScreen } from '../selection';
 import { type Frame, q } from '../sheets';
+import {
+  type CaptionPlace,
+  Figure,
+  FIGURE_CSS,
+  isFigure,
+  printedCaption,
+  type PrintedCaption,
+} from './float';
 import { titleFields, titleOf, titleText } from './title';
 import {
   drawHard,
@@ -142,6 +150,8 @@ export type HardEnv = {
   frame: Frame;
   /** Where an edit made on the page and not in the paper is held (held.ts, G1-F16). */
   held?: HeldEdits;
+  /** The person's one undo history, for the keys of a figure's caption (P29). */
+  undo?: { undo(): void; redo(): void; stop?(): void };
   /** The layout's row a place is on, and how many rows block `b` has (keys.ts `KeyLayout`). */
   rowAt?(pos: number): Row;
   rowsOf?(b: number): number;
@@ -254,7 +264,7 @@ export const NOT_DRAWN = 'Not drawn in Pages yet. Press Enter to edit its LaTeX.
 export function createHard(env: HardEnv): Hards {
   const style = document.createElement('style');
   style.nonce = env.nonce;
-  style.textContent = CSS;
+  style.textContent = CSS + FIGURE_CSS;
   document.head.append(style);
 
   const crops = new Crops();
@@ -326,6 +336,27 @@ export function createHard(env: HardEnv): Hards {
     const line = Number(url.searchParams.get('line'));
     if (fileId && line) showInEditor({ fileId, line });
   };
+  // ---- a figure's caption, as the build printed it (P29) --------------------------------------
+  /** The caption printed in a figure's one piece, by build and rectangle; null where none is. */
+  const captions = new Map<string, Promise<PrintedCaption | null>>();
+  const captionOf = (b: HardBuild, doc: Promise<PdfDocLike>, r: Rect) => {
+    const k = `${b.build}|${r.page}:${r.x},${r.y},${r.w},${r.h}`;
+    let job = captions.get(k);
+    if (!job) {
+      job = (async () => {
+        const page = await (await doc).getPage(r.page);
+        if (!page.getTextContent || !page.view) return null;
+        const { items } = await page.getTextContent();
+        const runs = items.filter((it): it is PdfRun => 'str' in it);
+        return printedCaption(runsIn({ view: page.view, items: runs }, r), r);
+      })();
+      job.catch(() => captions.delete(k));
+      captions.set(k, job);
+      if (captions.size > 64) captions.delete(captions.keys().next().value!);
+    }
+    return job;
+  };
+
   const live = new Set<HardView>();
   const byDom = new WeakMap<Node, HardView>();
   let open: HardView | null = null;
@@ -538,7 +569,9 @@ export function createHard(env: HardEnv): Hards {
       : 0;
     if (titleHeight) return clearOf(node) + Math.max(pictureH(node), titleHeight);
     if (stateOf(node) === 'source') return (env.rows(node) + 1) * env.lineH;
-    return clearOf(node) + pictureH(node) || env.lineH;
+    // A figure whose caption has more lines than the PDF printed is that much taller (P29).
+    const extra = [...live].find((v) => v.node === node)?.figure?.extra() ?? 0;
+    return clearOf(node) + pictureH(node) + extra || env.lineH;
   };
   /** The block's role in the layout: covered, or a picture set where the build put it. */
   const role = (node: PMNode): BlockRole | undefined => {
@@ -686,6 +719,8 @@ export function createHard(env: HardEnv): Hards {
 
   /** What is said on arriving at a picture, after its name (G1-F16). */
   const ARRIVED = ', picture from the PDF. Enter to edit its LaTeX.';
+  /** And at a figure: its bar (P29). */
+  const FIGURE_TOOLS = ' Tab for its caption, placement and description.';
   /** And at the reference list, drawn as its text (P52). */
   const LISTED = ', list from the PDF. Tab to go to its entries; Enter to edit its LaTeX.';
   /** What a block is in the status's "not saved" (held.ts): "table", "lemma", "title". */
@@ -724,6 +759,10 @@ export function createHard(env: HardEnv): Hards {
     open: OpenState | null = null;
     dead = false;
     private readonly drawing: Hard;
+    /** A figure's caption, bar and description (P29); null for any other block. */
+    figure: Figure | null = null;
+    /** What the caption was last set over: the build and piece it was read from. */
+    private captionFor = '';
     private readonly hint: HTMLElement;
     private readonly stop: () => void;
     near = true;
@@ -748,6 +787,36 @@ export function createHard(env: HardEnv): Hards {
       this.hint = document.createElement('div');
       this.hint.className = 'pg-hard-hint';
       this.dom.append(this.drawing.el, this.hint);
+      if (isFigure(envOfNode(node))) {
+        // A figure is a figure to a screen reader, named by its caption and described by its
+        // picture's description (P29): the box its picture is drawn in is none of its own.
+        this.dom.setAttribute('role', 'figure');
+        this.drawing.el.setAttribute('role', 'none');
+        this.figure = new Figure(
+          {
+            bridge: env.bridge,
+            view,
+            getPos,
+            editable: env.editable,
+            run: env.run,
+            say: env.say,
+            undo: env.undo,
+            printed: () => this.printed(),
+            openLatex: () => this.openAt('start'),
+            select: () => this.selectAgain(),
+            hold: () => this.selectQuietly(),
+            leave: (dir) => {
+              const pos = this.getPos();
+              if (pos === undefined || this.view.isDestroyed) return;
+              toText(this.view, dir > 0 ? pos + this.node.nodeSize : pos, dir);
+            },
+            resize: () => queueMicrotask(() => !this.dead && this.size()),
+          },
+          this.drawing.el,
+          node.attrs.src,
+        );
+        this.dom.setAttribute('aria-describedby', this.figure.said.id);
+      }
       this.dom.addEventListener('keydown', (e) => this.listKey(e));
       this.dom.addEventListener('click', (e) => this.listClick(e));
       this.stop =
@@ -904,11 +973,17 @@ export function createHard(env: HardEnv): Hards {
 
     /** What the PDF calls it: "Lemma 2.1", "Table 1", "Title" (hard.ts `printedName`). */
     printed() {
+      // A figure's, from its caption's head where that is read (P29): "Figure 1".
+      const head = this.captionAt?.printed.label;
+      if (head) return printedName(envOfNode(this.node), head);
       return printedName(envOfNode(this.node), this.pdfText());
     }
 
     /** Its name as it is said: its printed name and the start of what the PDF prints there. */
     spoken() {
+      // A figure is named by its caption as it is now (P29).
+      const named = this.figure?.name();
+      if (named) return named;
       const src: string = theoremOf(this.node)?.text ?? this.node.attrs.src;
       return spokenName(envOfNode(this.node), this.pdfText(), nameOf(this.node, src));
     }
@@ -932,6 +1007,7 @@ export function createHard(env: HardEnv): Hards {
       shownHeights.set(this.node, this.drawing.height());
       const state = this.drawing.state();
       this.dom.dataset.state = state;
+      this.caption(props);
       this.dom.dataset.crop = envOfNode(this.node);
       this.dom.setAttribute('aria-label', this.spoken());
       // The source already contains the new title while the PDF still has the previous one.
@@ -958,6 +1034,61 @@ export function createHard(env: HardEnv): Hards {
       const clear = clearOf(this.node);
       this.drawing.el.style.marginTop = clear ? `${clear}px` : '';
       this.hint.style.marginTop = title && clear ? `${clear}px` : '';
+    }
+
+    /** Where a figure's printed caption is, once read (P29): undefined until then. */
+    private captionAt: CaptionPlace | null | undefined = undefined;
+
+    /**
+     * A figure's caption set over the one the build printed (P29), once the PDF's text in its
+     * rectangle is read; until then, and where it has none, the PDF's own caption shows.
+     */
+    private caption(props: ReturnType<HardView['props']>) {
+      const f = this.figure;
+      if (!f) return;
+      const b = now();
+      const r = props.pieces?.length === 1 ? props.pieces[0]! : null;
+      if (!r || !b || !props.doc || this.drawing.state() === 'source') {
+        this.captionFor = '';
+        this.captionAt = undefined;
+        f.show(null);
+        return;
+      }
+      const k = `${b.build}|${r.page}:${r.x},${r.y},${r.w},${r.h}`;
+      if (this.captionFor === k) {
+        if (this.captionAt !== undefined) f.show(this.captionAt);
+        return;
+      }
+      this.captionFor = k;
+      captionOf(b, props.doc, r).then(
+        (printed) => {
+          if (this.dead || this.captionFor !== k) return;
+          this.captionAt = printed && { printed, rect: r, px: PX };
+          f.show(this.captionAt);
+          this.dom.setAttribute('aria-label', this.spoken());
+        },
+        () => {},
+      );
+    }
+
+    /** The figure the page's selection, the keyboard back on the page, nothing said (P29). */
+    private selectAgain() {
+      const pos = this.getPos();
+      if (pos === undefined || this.view.isDestroyed) return;
+      this.view.focus();
+      this.selectQuietly();
+    }
+
+    /** The figure the page's selection, quietly: its caption or bar has the keyboard (P29). */
+    private selectQuietly() {
+      const pos = this.getPos();
+      if (pos === undefined || this.view.isDestroyed) return;
+      arrived = this.node;
+      const sel = this.view.state.selection;
+      if (!(sel instanceof NodeSelection && sel.from === pos))
+        this.view.dispatch(
+          this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)),
+        );
     }
 
     update(node: PMNode) {
@@ -988,6 +1119,7 @@ export function createHard(env: HardEnv): Hards {
         }
         if (was !== node) queueMicrotask(() => !this.dead && this.size());
       }
+      this.figure?.update(node.attrs.src);
       this.draw();
       return true;
     }
@@ -1002,7 +1134,7 @@ export function createHard(env: HardEnv): Hards {
       env.say?.(
         this.title()
           ? 'Paper title. Enter to edit it.'
-          : `${this.spoken()}${this.entries().length ? LISTED : ARRIVED}`,
+          : `${this.spoken()}${this.entries().length ? LISTED : ARRIVED}${this.figure ? FIGURE_TOOLS : ''}`,
       );
     }
     deselectNode() {
@@ -1010,6 +1142,8 @@ export function createHard(env: HardEnv): Hards {
       if (arrived === this.node) arrived = null;
     }
     stopEvent(event: Event) {
+      // A figure's caption and bar are their own (P29).
+      if (this.figure?.contains(event.target)) return true;
       return !!this.open && event.target instanceof Node && this.dom.contains(event.target);
     }
     ignoreMutation() {
@@ -1026,6 +1160,7 @@ export function createHard(env: HardEnv): Hards {
         this.hold(o, o.changed, false);
       else if (!o?.busy) env.held?.release(this);
       o?.mini.destroy();
+      this.figure?.destroy();
       this.drawing.destroy();
     }
 
@@ -1532,7 +1667,7 @@ export function createHard(env: HardEnv): Hards {
     if (hv) {
       if (hv.open || !plain) return false;
       // The reference list: Tab goes to its entries (P52).
-      if (event.key === 'Tab' && !event.shiftKey && hv.enterList()) {
+      if (event.key === 'Tab' && !event.shiftKey && (hv.enterList() || hv.figure?.enterBar())) {
         event.preventDefault();
         refused = null;
         return true;

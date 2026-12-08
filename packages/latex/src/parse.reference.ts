@@ -6,6 +6,7 @@ import { ligatures as ligaturesIn, quoteShown, straightQuote } from './ligature.
 import { floatParts } from './floats.ts';
 import { CITES, MULTICITES, REFS } from './labels.ts';
 import { QUIET_BARE } from './quiet.ts';
+import { frontCommands } from './title.ts';
 
 export type Mark = 'emph' | 'textbf' | 'textit' | 'texttt';
 
@@ -70,9 +71,36 @@ export type Body =
        * so that its `&` and `\\` are never part of it.
        */
       cells?: Piece[][][];
+      /**
+       * The title, authors and keywords written in this block (P20a): the preamble, a command
+       * alone on its line, or `\\twocolumn[…]` (ICML). Present only where there is one.
+       */
+      front?: Field[];
     }
   | { kind: 'ws'; text: string }
   | { kind: 'error'; text: string; message: string };
+
+/**
+ * A title, author or keywords command of the front matter (P20a), as `frontCommands` (title.ts)
+ * finds it, at offsets from the block start.
+ */
+export type Field = {
+  name: 'title' | 'author' | 'keywords';
+  /** The command as written, without its backslash: `title`, `icmltitle`, `author`, ... */
+  command: string;
+  /** The whole command, from its backslash to its last closing brace. */
+  s: number;
+  e: number;
+  /**
+   * Its words as pieces, so that the page can edit them in place. They tile the inside of its
+   * braces with the braces themselves: a `pre` (`{`), the words, a `post` (`}`), as a caption's.
+   * Absent where the parser does not read them: the command is then one raw piece, `s` to `e`.
+   */
+  pieces?: Piece[];
+};
+
+/** A raw block: shown as its source, with the parts the page edits as words (P29a, P20a). */
+export type RawBody = Extract<Body, { kind: 'raw' }>;
 
 export type Block = { start: number; body: Body };
 export type Parsed = {
@@ -187,6 +215,22 @@ const ENV = /\{([^{}\\%\n]+)\}/y;
 const DOC = '\\begin{document}';
 /** The environments read as lists, at the top and nested in an item. */
 const LISTS: ReadonlySet<string> = new Set(['itemize', 'enumerate', 'description']);
+/**
+ * The commands alone on their line whose words are read as front matter (P20a, `frontCommands`).
+ * The preamble's and `\\twocolumn[…]`'s are read too.
+ */
+const FRONT: ReadonlySet<string> = new Set([
+  'title',
+  'icmltitle',
+  'author',
+  'icmlauthor',
+  'keywords',
+]);
+/**
+ * The atom an author's words may have, and still be read: `\\and`, between two names. Any other
+ * (`\\thanks`, `\\inst`, `\\\\`, a class's own block) leaves the author one raw piece.
+ */
+const AND = '\\and';
 /** The floats whose caption and table cells are read as words (P29a). */
 const FLOATS: ReadonlySet<string> = new Set(['figure', 'figure*', 'table', 'table*']);
 /**
@@ -237,7 +281,7 @@ export function parse(
     i = d + DOC.length;
     blocks.push({ start: 0, body: { kind: 'raw', text: src.slice(0, i), label: 'preamble' } });
   }
-  parseInto(blocks, src, i, transparent, !!options.ligatures, () => false);
+  parseInto(blocks, src, i, transparent, !!options.ligatures, () => false, d >= 0);
   return options.ligatures
     ? { src, blocks, transparent, ligatures: true }
     : { src, blocks, transparent };
@@ -321,6 +365,12 @@ function parseInto(
   ligatures: boolean,
   /** Called at each block boundary; returning true means the caller finished the list itself. */
   done: (at: number) => boolean,
+  /**
+   * `blocks[0]` is the preamble, just made: its title, authors and keywords are read (P20a). A
+   * reparse never asks: an edit in the preamble is parsed from scratch, and the preamble of one
+   * after it is the one it was.
+   */
+  preamble = false,
 ) {
   const n = src.length;
   /** Whether a bare `"` is straight (T1), read from the file the first time one is met. */
@@ -925,7 +975,7 @@ function parseInto(
     return n;
   };
 
-  const raw = (i: number, j: number, label: string): Body => ({
+  const raw = (i: number, j: number, label: string): RawBody => ({
     kind: 'raw',
     text: src.slice(i, j),
     label,
@@ -1042,6 +1092,50 @@ function parseInto(
   };
 
   /**
+   * The words inside the braces `[at, end)` (offsets from the block start `i`) as pieces: a `pre`
+   * (`{`), the words, a `post` (`}`). `inline` reads them to the closing brace; null if that is not
+   * where the reading ends, or it cannot read them (a blank line, a display, braces that do not
+   * close). A float's caption (P29a), and a title's, an author's or keywords' words (P20a).
+   */
+  const braced = (i: number, at: number, end: number): Piece[] | null => {
+    const pieces: Piece[] = [{ k: 'pre', s: at - 1, e: at, marks: [] }];
+    try {
+      if (inline(i + at, i, 1, [], pieces, false) !== i + end) return null;
+    } catch (err) {
+      if (err === ABORT || err instanceof Unbalanced) return null;
+      throw err;
+    }
+    pieces.push({ k: 'post', s: end, e: end + 1, marks: [] });
+    return pieces;
+  };
+
+  /**
+   * The title, authors and keywords of a raw block (P20a), where `frontCommands` finds them: the
+   * block is the one it always was, over the same text, and it carries each command as a field.
+   * A title's or keywords' words are read as a caption's are. An author's are read only where
+   * it is written the plain way (`\\author{…}`) and its words are words and `\\and`: anything
+   * else is a class's own markup, which the page cannot show as words, and the author stays one
+   * raw piece. So does a title that is not running text.
+   */
+  const front = (i: number, body: RawBody): Body => {
+    const found = frontCommands(body.text);
+    if (!found.length) return body;
+    body.front = found.map((f) => {
+      const field: Field = { name: f.name, command: f.command, s: f.s, e: f.e };
+      const author = f.name === 'author';
+      const pieces = author && !f.plain ? null : braced(i, f.at, f.end);
+      const words =
+        !author ||
+        pieces?.every(
+          (p) => p.k !== 'atom' || (p.type === 'raw' && body.text.slice(p.s, p.e) === AND),
+        );
+      if (pieces && words) field.pieces = pieces;
+      return field;
+    });
+    return body;
+  };
+
+  /**
    * A figure or table (P29a). It is the raw block it always was, over the same text, and it
    * carries the parts a person edits as words, where `floatParts` finds them: the caption's
    * (`caption`) and, in a table that is a plain grid, each cell's (`cells`). A part is read as
@@ -1064,14 +1158,10 @@ function parseInto(
      * `&`, `\\\\` or `\\end` after them. Null if that is not where the reading ends.
      */
     const part = (at: number, end: number, cell: boolean): Piece[] | null => {
-      const pieces: Piece[] = [{ k: 'pre', s: cell ? at : at - 1, e: at, marks: [] }];
+      if (!cell) return braced(i, at, end);
+      const pieces: Piece[] = [{ k: 'pre', s: at, e: at, marks: [] }];
       try {
-        const stop = inline(i + at, i, cell ? 0 : 1, [], pieces, false, cell);
-        if (!cell) {
-          if (stop !== i + end) return null;
-          pieces.push({ k: 'post', s: end, e: end + 1, marks: [] });
-          return pieces;
-        }
+        const stop = inline(i + at, i, 0, [], pieces, false, cell);
         // The cell's words end where `floatParts` says, before the spaces and line breaks
         // `inline` reads after them. The spaces on the same line are the cell's still, as a
         // paragraph's last spaces are its own, so that a space typed at its end stays there.
@@ -1218,10 +1308,14 @@ function parseInto(
         const e = unit(i);
         let k = e;
         while (isS(src[k])) k++;
-        if (k >= n || src[k] === '\n') return raw(i, e, name);
+        const alone = (j: number) => {
+          const body = raw(i, j, name);
+          return FRONT.has(name) ? front(i, body) : body;
+        };
+        if (k >= n || src[k] === '\n') return alone(e);
         if (src[k] === '%') {
           const le = lineEnd(k);
-          return raw(i, src[le - 1] === '\n' ? le - 1 : le, name);
+          return alone(src[le - 1] === '\n' ? le - 1 : le);
         }
       }
     }
@@ -1230,6 +1324,7 @@ function parseInto(
     return { kind: 'para', text: src.slice(i, end), pieces };
   };
 
+  if (preamble) front(0, blocks[0].body as RawBody);
   let i = from;
   while (i < n) {
     if (done(i)) return;
