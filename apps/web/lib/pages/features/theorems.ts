@@ -137,12 +137,14 @@ export const theorems: PagesFeature = {
     const ruler = document.createElement('div');
     ruler.className = 'pg-galley pg-probe';
     ruler.setAttribute('aria-hidden', 'true');
-    env.root.append(ruler);
     const widths = new Map<string, number>();
     const widthOf = (head: Head, faces: ThmFaces, gapPx: number | null) => {
       const k = `${env.version()}|${JSON.stringify(head)}|${JSON.stringify(faces)}|${gapPx}`;
       let w = widths.get(k);
       if (w === undefined) {
+        // In the page only while it measures, as the galley's own probe is (view.ts): a second
+        // galley left in it is one too many for whatever looks for the galley.
+        env.root.append(ruler);
         ruler.replaceChildren(headDom(head, faces));
         const el = ruler.firstElementChild as HTMLElement;
         el.style.width = 'auto';
@@ -154,6 +156,7 @@ export const theorems: PagesFeature = {
         ruler.replaceChildren(space);
         w += gapPx ?? space.getBoundingClientRect().width;
         ruler.replaceChildren();
+        ruler.remove();
         widths.set(k, w);
         if (widths.size > 200) widths.delete(widths.keys().next().value!);
       }

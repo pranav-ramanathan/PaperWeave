@@ -93,6 +93,12 @@ export type MathEnv = {
    * `pos` is just after it, where what the toolbar inserts goes (G1-F25).
    */
   left?(pos: number): void;
+  /**
+   * Whether the arrows pass over the block atom at `pos`: it prints nothing, or is drawn as part
+   * of something else (a theorem's `\end` line, P32). A formula left that way does not put the
+   * caret on it.
+   */
+  passed?(node: PMNode, pos: number): boolean;
 };
 
 export type Maths = {
@@ -1362,10 +1368,15 @@ export function createMaths(env: MathEnv): Maths {
       if (how === 'blur') return this.leftAt();
       // The caret goes beside the formula, on the side it left by, and the keyboard back to the text.
       const side = how === 'before' ? pos : pos + this.node.nodeSize;
-      const sel = Selection.near(
-        doc.resolve(Math.min(side, doc.content.size)),
-        how === 'before' ? -1 : 1,
-      );
+      const dir = how === 'before' ? -1 : 1;
+      let sel = Selection.near(doc.resolve(Math.min(side, doc.content.size)), dir);
+      // Not on a block the arrows pass over (a display last in a theorem: its `\end` line), but
+      // on the next place that way they stop at, as an arrow from the text goes (hardview.ts).
+      while (sel instanceof NodeSelection && env.passed?.(sel.node, sel.from)) {
+        const next = Selection.findFrom(doc.resolve(dir > 0 ? sel.to : sel.from), dir);
+        if (!next) break;
+        sel = next;
+      }
       this.view.focus();
       this.view.dispatch(this.view.state.tr.setSelection(sel).scrollIntoView());
       if (fromField && sel instanceof TextSelection && sel.empty && sel.head === side)
