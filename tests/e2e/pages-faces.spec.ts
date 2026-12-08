@@ -27,7 +27,12 @@ import { atRest, person, run, signIn } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
-test.use({ viewport: { width: 1280, height: 900 } });
+test.use({
+  viewport: { width: 1280, height: 900 },
+  // Glyphs hinted, as CI's browser draws them (a stock headless shell hints fully, and sets each
+  // advance of a face it hints to a whole pixel; pages-sizes.spec.ts): checked here as drawn there.
+  launchOptions: { args: ['--font-render-hinting=full'] },
+});
 
 const VIEW = '[data-testid="pages-view"]';
 const ROOT = `${VIEW} .pg-root`;
@@ -543,13 +548,16 @@ test('a \\textsc macro is drawn in the PDF\u2019s small capitals: each letter as
           }
         }
         // And the whole, with its kerns: as the page lays it out (to 1/64 px), as the face sets it,
-        // and as the canvas sets it at the page's size (what the page measures, and fits).
+        // and as the canvas sets it at the page's size, hinted or not as the page draws it (what
+        // the page measures, and fits).
         const ls = getComputedStyle(letters);
         const text = letters.textContent ?? '';
         ctx.fontVariantCaps = 'normal';
         ctx.font = big(ls);
         const exact = (ctx.measureText(text).width * parseFloat(ls.fontSize)) / 1000;
         ctx.font = font(ls);
+        ctx.textRendering =
+          ls.textRendering === 'geometricprecision' ? 'geometricPrecision' : 'auto';
         return {
           i,
           text: e.textContent,

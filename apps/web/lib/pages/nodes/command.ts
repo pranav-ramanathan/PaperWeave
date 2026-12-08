@@ -194,8 +194,7 @@ const CSS = `
    it), or the look's (--pg-sans: Helvetica beside Times). */
 /* Unhinted, at the size asked: KaTeX's faces are hinted, and where the browser hints glyphs (as
    CI's does) a hinted face is set at a whole pixel size with each advance rounded: Ward was 34 px
-   for its 33.2 and squeezed to scaleX(0.952). The served TeX faces are not hinted, and are drawn
-   as the rest of the text is. */
+   for its 33.2 and squeezed to scaleX(0.952). */
 .pw-c.pw-c-sf{font-family:var(--pg-sans,"KaTeX_SansSerif"),sans-serif;text-rendering:geometricPrecision}
 .pw-c.pw-c-tt{font-family:var(--pw-font-mono),monospace}
 .pw-c.pw-c-sc{font-variant-caps:small-caps}
@@ -204,8 +203,13 @@ const CSS = `
 .pw-c-scl{font-size:${SMALL_CAPS}em;text-transform:uppercase}
 /* Where the look serves them (Latin Modern's, --pg-caps: F27-SMALLCAPS), in TeX's small capitals
    themselves, whose lowercase letters are the small capitals: still small capitals to whoever
-   reads the style, but none made by the browser (the face has no small-caps feature to use). */
-.pw-c.pw-c-csc{font-family:var(--pg-caps),serif;font-synthesis:none}
+   reads the style, but none made by the browser (the face has no small-caps feature to use).
+   Unhinted, as the sans is: a browser that hints a served face too (CI's headless shell hints
+   fully) rounds each advance to a whole pixel, by a share that is not the same at every size,
+   and a box is fitted at the body's size. CELLFORMER was 89 px for TeX's 90.16 at the body's
+   14.55 px, fitted by scaleX(1.013); in the abstract, at 13.33 px, 82 px for 82.65, and that fit
+   drew it 83.07 wide. Unhinted, its advances are the face's at every size, and it needs none. */
+.pw-c.pw-c-csc{font-family:var(--pg-caps),serif;font-synthesis:none;text-rendering:geometricPrecision}
 .pw-c.pw-c-it{font-style:italic}
 .pw-c.pw-c-sl{font-style:oblique}
 .pw-c.pw-c-bf{font-weight:700}
