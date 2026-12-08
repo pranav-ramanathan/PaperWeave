@@ -5,8 +5,9 @@
 // the page refused, and the refusal itself said in a toolbar that had scrolled away. Runs only
 // where the web server was started with PAGES=1 (README.md, "Test slots").
 //
-// - (a) A paper with theorem environments, built and settled: each is the PDF's picture of it
-//   (G1-F8), and the list does not name them; nothing says "Appears after the next build".
+// - (a) A paper with theorem environments, built and settled: each is drawn as the PDF prints it
+//   (a picture of it from G1-F8, its own head and text since P32), and the list does not name
+//   them; nothing says "Appears after the next build".
 // - (b) A title made longer in Source, built and settled: the blocks after it are where the new
 //   PDF has them (since G1-F22 the pages break where the build's do), and the status says so.
 // - (c) article-basic, settled, as the fixture is (its `--` and quotes too): "Matches".
@@ -175,15 +176,15 @@ test('(a) a paper with theorem environments, built and settled, shows them as th
     },
   ]);
   await settled(page);
-  // G1-F8: each environment is the build's own picture of it, whole, and is counted as drawn as
-  // in the PDF; none is its LaTeX under a label. (pages-unsupported.spec.ts has the rest: a block
-  // the build drew nowhere is a place-holder, and then the status does not say "Matches".)
-  const crops = page.locator(`${GALLEY} [data-crop]`);
-  await expect
-    .poll(() => crops.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.state)), {
-      timeout: 60_000,
-    })
-    .toEqual(['fresh', 'fresh', 'fresh']);
+  // Each environment is drawn as the PDF prints it, and is counted as drawn as in the PDF; none
+  // is its LaTeX under a label. Until P32 each was the build's picture of it (G1-F8); now each is
+  // its head as printed and its text (pages-theorem.spec.ts has the rest).
+  await expect(page.locator(`${GALLEY} [data-crop]`)).toHaveCount(0);
+  await expect(page.locator(`${GALLEY} .pg-thm-head`)).toHaveText([
+    'Definition 1.',
+    'Theorem 1.',
+    'Proof.',
+  ]);
   await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…/);
   const { parts } = await said(page);
   expect(parts.join('\n')).not.toMatch(/(theorem|definition|proof) is (not drawn|drawn from)/);

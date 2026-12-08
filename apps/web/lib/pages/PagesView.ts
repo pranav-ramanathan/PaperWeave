@@ -157,6 +157,9 @@ const STATISTICS = new Set([
   'ms',
   'from',
   'columnChanges',
+  // A theorem's first head as printed, and the space after a head, stretched with its line (P32).
+  'sample',
+  'gap',
 ]);
 
 /**
