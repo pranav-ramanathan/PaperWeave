@@ -7,6 +7,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { readZip } from '../../packages/server/src/archive';
 import { atRest, person, run } from './helpers';
+import { lookHeldPaper } from './pages-drawn';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -117,4 +118,46 @@ test("a footnote's note is typed in as text, and its mark deleted takes exactly 
   await page.keyboard.press('ControlOrMeta+z');
   await savedAs(page, shorter);
   await expect(mark).toHaveCount(1);
+});
+
+test("a footnote's note being typed in is not drawn again under the keys as the paper’s look arrives", async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  // The paper's own look is held back until the note is being typed in: it arrives then, and the
+  // page is drawn again in it, a new view. Drawn again under the note, the note was taken down
+  // mid-word and the keys after it went nowhere (FIELDOPEN-PARTS, as P20 for a title).
+  const { page, release } = await lookHeldPaper(
+    browser,
+    { name: 'footnote look', files: [{ path: 'main.tex', text: MAIN }] },
+    'pages-footnotes-look',
+  );
+  const mark = page.locator(`${GALLEY} .pw-c.pw-c-sup`);
+  await expect(mark).toHaveCount(1);
+  await mark.dblclick();
+  const note = page.getByRole('textbox', { name: /^Footnote / });
+  await expect(note).toBeFocused();
+  await expect(note).toHaveText('Counts are from the morning walk.');
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'pending');
+  await page.locator(GALLEY).evaluate((el) => el.setAttribute('data-was', ''));
+  // A build of the typed text is not settled on while the test reads the page.
+  const buildLines = '**/builds/*/lines';
+  await page.route(buildLines, (route) => route.fulfill({ status: 202, json: { pending: true } }));
+  await page.keyboard.type(' Typed');
+  const arrived = page.waitForResponse('**/builds/*/look');
+  release();
+  await arrived;
+  await page.keyboard.type(' in place.');
+  // Not drawn again while the note has the keyboard: the note is the one typed in.
+  const typed = 'Counts are from the morning walk. Typed in place.';
+  await expect(note).toBeFocused();
+  await expect(note).toHaveText(typed);
+  await expect(page.locator(`${GALLEY}[data-was]`)).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(note).toHaveCount(0);
+  // Left, the page is drawn again in the paper's look.
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 60_000 });
+  await expect(page.locator(`${GALLEY}[data-was]`), 'the page was drawn again').toHaveCount(0);
+  await savedAs(page, MAIN.replace(NOTE, `\\footnote{${typed}}`));
+  await page.unroute(buildLines);
 });
