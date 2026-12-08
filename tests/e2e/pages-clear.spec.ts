@@ -324,7 +324,9 @@ test('after a failed build nothing overlaps, and everything is where it was', as
     'figure',
   ]);
 
-  // A bare % in a cell of the table, typed in its LaTeX on the page: the build fails.
+  // The row's end taken out of a cell of the table, in its LaTeX on the page: the next row runs
+  // into it and the build fails. (What the PhD student's bare `82%` did, hiding the `\\`; the box
+  // now writes a bare % left in it as `\%`, F29-PERCENT.)
   const press = async () => {
     const box = (await table.boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -338,23 +340,23 @@ test('after a failed build nothing overlaps, and everything is where it was', as
   await expect(field).toBeFocused();
   const src = await field.inputValue();
   expect(src).toContain('& 82 \\\\');
-  await field.fill(src.replace('& 82 \\\\', '& 82% \\\\'));
+  await field.fill(src.replace('& 82 \\\\', '& 82'));
   await page.keyboard.press('Escape');
   await expect(field).toHaveCount(0);
-  await expect.poll(() => fileText(page)).toContain('& 82% ');
+  await expect.poll(() => fileText(page)).toContain('& 82\n');
   await expect
     .poll(
       async () => {
         const b = (await builds(page)).latest;
         return b && b.id !== build ? b.status : 'waiting';
       },
-      { message: 'the build of the bare % fails', timeout: 180_000, intervals: [500] },
+      { message: "the build without the row's end fails", timeout: 180_000, intervals: [500] },
     )
     .toBe('failed');
 
   /** The failed-build state: nothing overlaps, and everything is where the good build had it. */
-  // The status names the build's first error, and where (G1-F31): the bare % comments out the
-  // row's end, and the next row's cells run on past the table's columns.
+  // The status names the build's first error, and where (G1-F31): without the row's end, the next
+  // row's cells run on past the table's columns.
   const FAILED_HERE =
     'The last build failed: Extra alignment tab has been changed to \\cr (main.tex, line 39).';
   const failed = async (when: string) => {
