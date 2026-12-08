@@ -158,17 +158,26 @@ export const cites: PagesFeature = {
     // Once it is in, what was measured in its stand-in is measured again (a box of the PDF's
     // width keeps its width, its letters are fitted to it anew; a command the PDF gave no width
     // is as wide as it is drawn, and its block is broken again), and the page laid out again,
-    // which has the status look again.
+    // which has the status look again. The same for the look's small capitals, where it serves
+    // them (`--pg-caps`, F27-SMALLCAPS: Latin Modern's, which nothing else draws in).
     let sansFor = '';
     let sansIn = false;
     let stopped = false;
+    const first = (name: string) =>
+      (getComputedStyle(root).getPropertyValue(name).split(',')[0] ?? '')
+        .trim()
+        .replace(/^["']|["']$/g, '');
     const loadSans = () => {
-      const named = getComputedStyle(root).getPropertyValue('--pg-sans').split(',')[0] ?? '';
-      const family = named.trim().replace(/^["']|["']$/g, '') || 'KaTeX_SansSerif';
+      const families = [first('--pg-sans') || 'KaTeX_SansSerif', first('--pg-caps')].filter(
+        Boolean,
+      );
+      const family = families.join(', ');
       if (family === sansFor) return;
       sansFor = family;
       sansIn = false;
-      const loading = document.fonts?.load(`16px "${family}"`) ?? Promise.resolve([]);
+      const loading = Promise.all(
+        families.map((f) => document.fonts?.load(`16px "${f}"`).catch(() => []) ?? []),
+      );
       void loading
         .catch(() => [])
         .then(() => {

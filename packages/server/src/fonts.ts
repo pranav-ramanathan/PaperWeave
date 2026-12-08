@@ -57,8 +57,9 @@ const stored = (row: Record<string, unknown>): StoredFont => ({
  * fontwarm.ts) and declared to the page by `/fonts/tex/faces.css`: the four faces of each
  * standard family at its 10 point design size, the one that answers to the family's own name.
  * Only these are declared, so that no two declarations share a family, weight and style (Latin
- * Modern's sans and small capitals are stored under the same family as its roman: declared
- * together, one would draw the other's text).
+ * Modern's sans is stored under the same family as its roman: declared together, one would draw
+ * the other's text). Its small capitals are a family of their own, "PW Latin Modern Caps", which
+ * the page asks for by name (`\textsc`, F27-SMALLCAPS).
  *
  * `first` are the faces of the checked-in class looks (packages/layout looks): Computer and
  * Latin Modern for article and amsart, Termes for IEEEtran. The worker makes them before it
@@ -66,13 +67,15 @@ const stored = (row: Record<string, unknown>): StoredFont => ({
  */
 export const STANDARD_TEX_FONTS: { first: readonly string[]; later: readonly string[] } = {
   first: [
-    // PW Latin Modern: roman, bold, italic, bold italic; and its typewriter.
+    // PW Latin Modern: roman, bold, italic, bold italic; its typewriter.
     'cmr10',
     'cmbx10',
     'cmti10',
     'cmbxti10',
     'cmtt10',
     'cmitt10',
+    // PW Latin Modern Caps: the small capitals.
+    'cmcsc10',
     // PW TeX Gyre Termes (Times).
     'ptmr8r',
     'ptmb8r',
