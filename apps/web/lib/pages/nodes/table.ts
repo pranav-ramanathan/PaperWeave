@@ -187,6 +187,8 @@ export class TableView {
   /** What it was last drawn as: the parts it has, its columns and its rules. */
   private shape = '';
   private place: TablePlace | null = null;
+  /** What it was last shown for (`show`). */
+  private shown = '';
   private label: string | null = null;
   private extraPx = 0;
   /** The cell the caret goes to once it is there (a row was added). */
@@ -253,8 +255,16 @@ export class TableView {
     return this.extraPx;
   }
 
-  /** Draw it over its picture (`place`), or show the picture (null). */
+  /**
+   * Draw it over its picture (`place`), or show the picture (null). The block is drawn again on
+   * every layout of the page around it (each key typed above it): with nothing changed for the
+   * table, nothing is done. Drawing reads its LaTeX again and measures it, which makes the browser
+   * lay the page out there and then, once for each table on the page.
+   */
   show(place: TablePlace | null) {
+    const key = JSON.stringify([place, this.env.editable(), this.env.printed()]);
+    if (key === this.shown) return;
+    this.shown = key;
     this.place = place;
     this.draw();
   }
