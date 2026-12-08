@@ -11,6 +11,7 @@ import {
   type LookPage,
   type PaperLook,
   sourceHeadings,
+  sourceTheorems,
 } from './look.ts';
 import { type Glue, parsePrelude, type Prelude } from './prelude.ts';
 import { FIXTURES } from './testutil.ts';
@@ -64,9 +65,10 @@ function input(name: string, withPrelude = true): LookInput {
     items: p.items.map(([str, x, y, w, size, font]) => ({ str, x, y, w, size, font })),
   }));
   const headings = texFiles(SOURCES[name]).flatMap((p) => sourceHeadings(readFileSync(p, 'utf8')));
+  const theorems = texFiles(SOURCES[name]).flatMap((p) => sourceTheorems(readFileSync(p, 'utf8')));
   const prelude = withPrelude && f.prelude ? parsePrelude(f.prelude) : undefined;
   if (withPrelude) expect(prelude, `${name}: the build's prelude line`).toBeDefined();
-  return { name, pages, fonts: f.fonts, prelude, headings };
+  return { name, pages, fonts: f.fonts, prelude, headings, theorems };
 }
 
 // TeX's own numbers for each paper, from the probe (probe/build/*/truth.txt: a separate pdfLaTeX
@@ -314,6 +316,51 @@ describe('heading styles, found by matching the source to the print', () => {
       { cmd: 'paragraph', title: 'Run in.' },
       // A tie is displayed as a no-break space.
       { cmd: 'subsection', title: 'B\u00a0c' },
+    ]);
+  });
+});
+
+describe('theorem styles, found by matching the source to the print (P32)', () => {
+  test('amsart: bold numbered heads, italic theorem bodies, upright definitions, italic "Proof."', () => {
+    const t = learnLook(input('ams-multifile')).theorems;
+    expect(t.lemma).toMatchObject({ word: 'Lemma', numbered: true, punct: '.', body: 'CMTI10' });
+    expect(t.theorem).toMatchObject({ word: 'Theorem', numbered: true, note: 'CMR10' });
+    expect(t.theorem.body).toBe('CMTI10');
+    expect(t.definition).toMatchObject({ word: 'Definition', numbered: true, body: 'CMR10' });
+    expect(t.proof).toMatchObject({ word: 'Proof', numbered: false, punct: '.', body: 'CMR10' });
+    for (const env of ['lemma', 'theorem', 'definition']) expect(t[env].head).toBe('CMBX10');
+    expect(t.proof.head).toBe('CMTI10');
+    // The first proof starts "Let $(i_1, …$": one word before a formula is too little to find it by.
+    expect(t.proof.found).toBe(1);
+  });
+
+  test('the source theorems: name, title, optional name, first words; formulas end the words', () => {
+    expect(
+      sourceTheorems(
+        [
+          '\\documentclass{article}',
+          '\\newtheorem{lemma}{Lemma}',
+          '\\newtheorem{obs}{Observation}',
+          '\\begin{document}',
+          '\\begin{lemma}[Zorn]\\label{l}',
+          'Every chain has $x$ a bound.',
+          '\\end{lemma}',
+          '',
+          '\\begin{obs}',
+          'Seen \\emph{twice}.',
+          '\\end{obs}',
+          '',
+          '\\begin{proof}',
+          '$x$ is enough.',
+          '\\end{proof}',
+          '\\end{document}',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual([
+      { env: 'lemma', title: 'Lemma', note: 'Zorn', words: 'Every chain has' },
+      { env: 'obs', title: 'Observation', note: '', words: 'Seen twice.' },
+      { env: 'proof', title: '', note: '', words: '' },
     ]);
   });
 });

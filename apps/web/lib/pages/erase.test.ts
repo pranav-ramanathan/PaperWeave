@@ -174,6 +174,31 @@ test('what the page does not show is not selected and not deleted: the key is re
   );
 });
 
+test("a theorem's head goes only with the whole: the key beside it is refused, in words (P32)", () => {
+  const begin = n.raw_block.create({ src: '\\begin{theorem}' });
+  const end = n.raw_block.create({ src: '\\end{theorem}' });
+  const doc = n.doc.create(null, [p('Before it.'), begin, p('Every space.'), end, p('After.')]);
+  const said = (node: PMNode): AtomSaid => ({
+    name: node === begin ? 'the head of Theorem 1' : 'the end of Theorem 1',
+    hidden: true,
+    whole: 'Theorem 1',
+  });
+  const back = editor(doc, startOf(doc, 2) + 1, said);
+  expect(back.press('Backspace')).toBe(true);
+  expect(back.press('Backspace')).toBe(true);
+  expect(back.view.state.doc.eq(doc), 'the head is still there').toBe(true);
+  expect(back.view.state.selection instanceof TextSelection).toBe(true);
+  expect(back.heard[0]).toBe(
+    'Backspace here would delete the head of Theorem 1, which goes only with the whole of Theorem 1: nothing was deleted. Edit it in Source.',
+  );
+  const fore = editor(doc, startOf(doc, 3) - 1, said);
+  expect(fore.press('Delete')).toBe(true);
+  expect(fore.view.state.doc.eq(doc), 'the end is still there').toBe(true);
+  expect(fore.heard).toEqual([
+    'Delete here would delete the end of Theorem 1, which goes only with the whole of Theorem 1: nothing was deleted. Edit it in Source.',
+  ]);
+});
+
 test('a picture of more than one block (a theorem) is not deleted by a key', () => {
   const doc = n.doc.create(null, [p('Before it.'), table(), p('After it.')]);
   const e = editor(doc, startOf(doc, 2) + 1, () => ({ name: 'Theorem 1', more: true }));

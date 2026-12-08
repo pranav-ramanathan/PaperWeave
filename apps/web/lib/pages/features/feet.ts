@@ -32,6 +32,7 @@ import {
   noteTypeOf,
   onPrinted,
   printedNotes,
+  setDrawn,
   setFeet,
 } from '../feet';
 import { footnotes, onFootnotes } from '../footmarks';
@@ -251,6 +252,8 @@ export const feet: PagesFeature = {
     };
 
     const draw = (view: EditorView) => {
+      // What the notes are set from as they are drawn now (`setOf`): told once they are drawn.
+      const printed = printedNotes(bridge);
       const n = env.layout.slices();
       type Part = NotePart & { pos: number; atom: PMNode; set: NoteSet };
       const slices: { k: number; parts: Part[]; baselines: number[][] }[] = [];
@@ -296,7 +299,8 @@ export const feet: PagesFeature = {
         ]),
         [...footnotes(bridge)].map(([k, v]) => k + v.mark),
       ]);
-      if (key === drawnFrom) return;
+      const drawn = { printed, asText: slices.length > 0 };
+      if (key === drawnFrom) return setDrawn(bridge, drawn);
       drawnFrom = key;
       const below = face().below;
       const counted = { m: null as Map<PMNode, number> | null };
@@ -359,6 +363,7 @@ export const feet: PagesFeature = {
       }
       spots = nextSpots;
       layer.replaceChildren(...out);
+      setDrawn(bridge, drawn);
       // After the galley: in the reading layout the notes come after the text.
       if (env.root.lastElementChild !== layer) env.root.append(layer);
     };
