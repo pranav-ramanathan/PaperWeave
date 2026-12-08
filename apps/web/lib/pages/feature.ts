@@ -23,12 +23,14 @@
 // A feature never edits view.ts: it says what it needs through this file's `FeatureEnv`, and
 // declares its own options on `PagesOptions` from its own module (see features/styles.ts).
 import type { Bridge } from '@paperweave/bridge';
+import type { Note, NotePart, NoteRules } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { Plugin, Transaction } from '@tiptap/pm/state';
 import type { Mapping } from '@tiptap/pm/transform';
 import type { EditorView, NodeViewConstructor } from '@tiptap/pm/view';
 import type { AtomSaid } from './erase';
 import type { KeyLayout } from './keys';
+import type { Line } from './lines';
 import type { Pin } from './settle';
 import type { Frame } from './sheets';
 import type { PagesOptions, PagesSource } from './view';
@@ -76,6 +78,18 @@ export type FeatureEnv = {
     placed(b: number): Placed;
     /** Some block is laid out on an estimate still (far.ts): the layout is not final. */
     rough(): boolean;
+    /**
+     * The notes at the foot of slice `k` (P15c: the paginator's `feet`), and where its text is on
+     * the sheets: the top of its slice and the bottom of its last row, from the first sheet's top
+     * (the same when it has no row), and its last row, and whether that row is where the build set
+     * it. Null past the last slice.
+     */
+    foot(k: number): {
+      feet: readonly NotePart[];
+      top: number;
+      bottom: number;
+      last: { b: number; row: number; fixed: boolean } | null;
+    } | null;
   };
   /** The features' word on a block (`MountedFeature.unlike`): the first that has one, or null. */
   unlike(node: PMNode): string | null;
@@ -203,6 +217,15 @@ export type FeatureLayout = {
    */
   footRoom?(): ReadonlyMap<number, number>;
   /**
+   * A footnote's note set at the foot of the page by the paginator (P15c), for an inline atom that
+   * is the mark of one: how many lines its text has, and on which slice the build set each, where
+   * it proved them. Null for an atom that is no such mark (its note is then drawn otherwise).
+   * Asked of every inline atom of every text block at every layout: answered from a cache.
+   */
+  note?(atom: PMNode): { lines: number; slices?: readonly number[] } | null;
+  /** How the notes are set at the foot (`Rules.notes`): the first feature that says. */
+  noteRules?(): NoteRules | undefined;
+  /**
    * Room, in pixels, that something drawn just after a block takes before the next block (a
    * callout under the paragraph its formula is in, G1-F19): the blocks below move down by it.
    */
@@ -305,6 +328,8 @@ export type Parts = {
   role: ((node: PMNode) => BlockRole | undefined)[];
   lead: ((node: PMNode) => number)[];
   footRoom: (() => ReadonlyMap<number, number>)[];
+  note: ((atom: PMNode) => { lines: number; slices?: readonly number[] } | null)[];
+  noteRules: (() => NoteRules | undefined)[];
   glueAfter: ((node: PMNode) => number)[];
   newParagraph: ((node: PMNode) => boolean)[];
   blockHeight: Map<string, (node: PMNode) => number>;
@@ -332,6 +357,8 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     role: [],
     lead: [],
     footRoom: [],
+    note: [],
+    noteRules: [],
     glueAfter: [],
     newParagraph: [],
     blockHeight: new Map(),
@@ -368,6 +395,8 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     if (m.layout?.role) parts.role.push(m.layout.role);
     if (m.layout?.lead) parts.lead.push(m.layout.lead);
     if (m.layout?.footRoom) parts.footRoom.push(m.layout.footRoom);
+    if (m.layout?.note) parts.note.push(m.layout.note);
+    if (m.layout?.noteRules) parts.noteRules.push(m.layout.noteRules);
     if (m.layout?.glueAfter) parts.glueAfter.push(m.layout.glueAfter);
     if (m.layout?.newParagraph) parts.newParagraph.push(m.layout.newParagraph);
     for (const [type, size] of Object.entries(m.layout?.blockHeight ?? {})) {
@@ -425,6 +454,58 @@ export function footRoomOf(parts: Pick<Parts, 'footRoom'>): Map<number, number> 
     for (const [slice, px] of room()) out.set(slice, Math.max(out.get(slice) ?? 0, px));
   return out;
 }
+
+/** How the notes are set at the foot of the page (P15c): the first feature's word, if any. */
+export function noteRulesOf(parts: Pick<Parts, 'noteRules'>): NoteRules | undefined {
+  for (const rules of parts.noteRules) {
+    const r = rules();
+    if (r) return r;
+  }
+  return undefined;
+}
+
+/**
+ * The notes of a text block's parts (a paragraph is one part, a list one per item), in the order
+ * of their marks: each on the row its mark's line is (P15c). Undefined where it has none.
+ */
+export function notesOf(
+  parts: Pick<Parts, 'note'>,
+  of: readonly { node: PMNode; lines: readonly Line[]; row: number }[],
+): Note[] | undefined {
+  if (!parts.note.length) return undefined;
+  let out: Note[] | undefined;
+  for (const part of of) {
+    // Not a block without an inline atom, nor one without a footnote in it: no walk of its text.
+    if (part.node.childCount < 2 && !part.node.firstChild?.isAtom) continue;
+    part.node.forEach((child, offset) => {
+      if (!child.isInline || !child.isAtom) return;
+      let said: { lines: number; slices?: readonly number[] } | null = null;
+      for (const note of parts.note) if ((said = note(child))) break;
+      if (!said) return;
+      let li = part.lines.findIndex((l) => offset < l.to);
+      if (li < 0) li = part.lines.length - 1;
+      (out ??= []).push({
+        row: part.row + Math.max(0, li),
+        lines: said.lines,
+        ...(said.slices && { slices: said.slices }),
+      });
+    });
+  }
+  return out;
+}
+
+/** Whether two blocks' notes are the same: the paginator knows a block by its object. */
+export const sameNotes = (a: readonly Note[] | undefined, b: readonly Note[] | undefined) =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.length === b.length &&
+    a.every(
+      (n, i) =>
+        n.row === b[i].row &&
+        n.lines === b[i].lines &&
+        (n.slices ?? []).join() === (b[i].slices ?? []).join(),
+    ));
 
 /** Room a heading's first line gives to what is drawn before its text: the features' sum. */
 export function leadOf(parts: Pick<Parts, 'lead'>, node: PMNode): number {

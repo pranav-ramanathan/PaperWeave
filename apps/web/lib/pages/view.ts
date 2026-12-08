@@ -52,8 +52,11 @@ import {
   glueAfterOf,
   leadOf,
   mountFeatures,
+  noteRulesOf,
+  notesOf,
   type Parts,
   roleOf,
+  sameNotes,
 } from './feature';
 import { namedBySource } from './erase';
 import { FEATURES } from './features';
@@ -598,7 +601,8 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
     had.space === want.space &&
     had.penalty === want.penalty &&
     had.at === want.at &&
-    had.changed === want.changed
+    had.changed === want.changed &&
+    sameNotes(had.notes, want.notes)
   )
     return had;
   let id = ctx.ids.get(node);
@@ -835,6 +839,8 @@ function lay(
                 penalty: laid.kind === 'heading' && node.attrs.level === 1 ? -300 : 0,
                 at,
                 changed,
+                // Its footnotes, set at the foot of the page their marks are on (P15c).
+                notes: notesOf(ctx.parts, laid.parts),
               },
           ctx,
         ),
@@ -845,7 +851,8 @@ function lay(
     return { blocks, units };
   };
 
-  const rules: Rules = { leading: f.lineH, club: f.club, widow: f.widow };
+  const notes = noteRulesOf(ctx.parts);
+  const rules: Rules = { leading: f.lineH, club: f.club, widow: f.widow, ...(notes && { notes }) };
   let { blocks, units } = measured(-1);
   const room = footRoomOf(ctx.parts);
   let placement = place(units, rules, f, before?.placement, room);
@@ -1499,6 +1506,26 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       },
       rough: () => now().rough >= 0,
       sync: () => farNow(),
+      foot(k) {
+        const { pag } = now().placement;
+        const c = pag.columns[k];
+        const s = pag.slices[k];
+        if (!c || !s) return null;
+        // The last row of the slice: the one before the next slice's first, or the paper's last.
+        const next = pag.columns[k + 1] ?? { block: pag.blocks.length, line: 0 };
+        const b = next.line > 0 ? next.block : next.block - 1;
+        const row = next.line > 0 ? next.line - 1 : b >= 0 ? (now().blocks[b]?.rows ?? 1) - 1 : 0;
+        const at = b >= c.block ? pag.places[b] : undefined;
+        const top = target(k, f).y;
+        return {
+          feet: c.feet ?? [],
+          top,
+          bottom: top + s.bottom - s.top,
+          last: at
+            ? { b, row, fixed: at.fixed !== undefined && row >= at.fixed && !pag.blocks[b].changed }
+            : null,
+        };
+      },
     },
     unlike(node) {
       for (const unlike of parts.unlike) {
