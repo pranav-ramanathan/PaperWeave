@@ -742,6 +742,38 @@ test('Ctrl+Home and Ctrl+End go to the start and the end of the text, with Shift
   expect((await selected()).trimEnd()).toMatch(/proposal is here\.$/);
 });
 
+test('the last Shift+Arrow before the editor loses focus is kept', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const page = await paper(browser, 'keys-blur-select', true);
+  const VISUAL = '.editor .visual .ProseMirror';
+  const selected = () => page.evaluate(() => getSelection()!.toString());
+  await selectWord(page, VISUAL, 'forty');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 'millisecond'.length; i++) await page.keyboard.press('Shift+ArrowRight');
+  await expect.poll(selected).toBe('millisecond');
+  // The editor hears of the browser's selection at selectionchange, a task of its own that a
+  // busy page runs after the keys and the focus moves that came after it (CI, job
+  // 147735300340). Here the last key's comes only once the text has lost the keyboard.
+  await page.evaluate(() => {
+    const hold = (e: Event) => e.stopImmediatePropagation();
+    document.addEventListener('selectionchange', hold, true);
+    (window as unknown as { release: () => void }).release = () =>
+      document.removeEventListener('selectionchange', hold, true);
+  });
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect.poll(selected).toBe('milliseconds');
+  await page.locator(VISUAL).blur();
+  await page.evaluate(() => (window as unknown as { release: () => void }).release());
+  // Given the keyboard back, the editor puts its own record of the selection on the screen:
+  // within 20 ms, and at its focus transaction. Two frames, for both to have happened.
+  await page.locator(VISUAL).focus();
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await expect.poll(selected).toBe('milliseconds');
+});
+
 // While it builds, Recompile is aria-disabled (not disabled) and keeps its name, so the keyboard
 // stays on it (apps/web/components/pdf-toolbar.tsx).
 test('Recompile keeps the keyboard while the PDF is built', async ({ browser }) => {

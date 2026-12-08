@@ -7,7 +7,15 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { isInlineComment, mayBecome, nameOf, rolesOf, setupSummary, unprintedOf } from './pageone';
+import {
+  hiddenInline,
+  isInlineComment,
+  mayBecome,
+  nameOf,
+  rolesOf,
+  setupSummary,
+  unprintedOf,
+} from './pageone';
 
 const FIXTURE = join(import.meta.dirname, '../../../../fixtures/article-basic/main.tex');
 const docOf = (src: string) => projector(schema)(model(parse(src)));
@@ -100,6 +108,23 @@ test('a comment on a line of its own is a block; one in a paragraph is an atom w
   });
   expect(inline).toHaveLength(1);
   expect(inline[0]!.attrs.src).toBe('% beside');
+});
+
+test('a label after the words, \\@ and \\/ in a paragraph print nothing: no width (ICML-TEXT)', () => {
+  const doc = docOf(
+    '\\begin{document}\n\nIn PDF\\@. Use \\emph{it}\\/ and \\LaTeX\\\\ now.\n  \\label{ass:x}\n\\end{document}\n',
+  );
+  const atoms: [string, boolean][] = [];
+  doc.descendants((n) => {
+    if (n.type.name === 'raw_inline') atoms.push([n.attrs.src, hiddenInline(n)]);
+  });
+  expect(atoms).toEqual([
+    ['\\@', true],
+    ['\\/', true],
+    ['\\LaTeX', false],
+    ['\\\\', false],
+    ['\\label{ass:x}', true],
+  ]);
 });
 
 test('the abstract: a heading box, then its paragraphs in the abstract style, then nothing', () => {

@@ -1804,6 +1804,9 @@ export class Session {
     await this.page.goto(back);
     await expect(this.page.locator(GALLEY)).toContainText('Gannet', { timeout: 60_000 });
     await this.page.evaluate(() => document.fonts.ready.then(() => null));
+    // The reopened page first draws a citation as its key and redraws the line when the build's
+    // printed label arrives; a click measured before that lands on the wrong word.
+    await atRest(this.page);
     this.caret = null;
     this.formula = null;
     // The page was opened again: the caret is put back after the word last clicked.
