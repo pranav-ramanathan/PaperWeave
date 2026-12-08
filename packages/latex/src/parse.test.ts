@@ -1656,9 +1656,10 @@ describe('front matter: the title, authors and keywords as pieces (P20a)', () =>
         }
       }
     }
-    // The fixtures' titles, plain authors and keywords are read (13 papers); the IEEE author
-    // (`\IEEEauthorblockN`) and the two elsarticle ones (`\author[a]`) are raw, and none else.
-    expect({ read, raw }).toEqual({ read: 29, raw: 3 });
+    // The fixtures' titles, plain authors and keywords are read (14 papers; pages-faces/boxfit's
+    // `\title` and `\author` are the 30th and 31st); the IEEE author (`\IEEEauthorblockN`) and the
+    // two elsarticle ones (`\author[a]`) are raw, and none else.
+    expect({ read, raw }).toEqual({ read: 31, raw: 3 });
   });
 
   test('random edits of the four templates’ front matter parse losslessly, as a full parse does', () => {

@@ -706,10 +706,12 @@ const pageSide = (page: Page): Promise<FidelityDrawn> =>
       const sheets = [...document.querySelectorAll(`${root} .pg-sheet`)].map((s) =>
         s.getBoundingClientRect(),
       );
+      // Hinted or not as the character is drawn (a command the build printed is drawn unhinted,
+      // BOX-FIT, and its ascent is then not a whole pixel).
       const below = new Map<string, number>();
       const baselineBelow = (el: Element) => {
         const cs = getComputedStyle(el);
-        const key = `${cs.fontStyle}|${cs.fontWeight}|${cs.fontSize}|${cs.fontFamily}`;
+        const key = `${cs.fontStyle}|${cs.fontWeight}|${cs.fontSize}|${cs.fontFamily}|${cs.textRendering}`;
         const known = below.get(key);
         if (known !== undefined) return known;
         const box = document.createElement('div');
@@ -720,6 +722,7 @@ const pageSide = (page: Page): Promise<FidelityDrawn> =>
           fontWeight: cs.fontWeight,
           fontSize: cs.fontSize,
           fontFamily: cs.fontFamily,
+          textRendering: cs.textRendering,
         });
         span.textContent = 'H';
         const mark = document.createElement('span');

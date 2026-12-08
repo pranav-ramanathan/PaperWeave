@@ -1,0 +1,33 @@
+% Pages faces fixture (BOX-FIT): built macros in the served roman, italic and bold, and citations,
+% in the abstract (10 pt), a section heading and the body (10.95 pt) of an 11 pt paper.
+% \tool prints in the text's own face (one run of the PDF with the words around it: no box);
+% \term and \stat in faces of their own (a run each: a box at the PDF's width).
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\newcommand{\tool}{Cartographer}
+\newcommand{\term}{\emph{stemness}}
+\newcommand{\stat}{\textbf{Velocity}}
+\title{Resistant States in Single-Cell Profiles}
+\author{S. Student}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Bulk measurements average away rare resistant populations. We present \tool{}, a
+method that scores each cell for \term{} and pools the scores per patient. On
+held-out patients, \tool{} separates responders from non-responders by \stat{}, and the
+scores agree with resistance measured in mice~\cite{holohan2013}.
+\end{abstract}
+
+\section{How \tool{} scores cells}
+
+Drug resistance is the main cause of treatment failure in solid tumours~\cite{holohan2013}.
+\tool{} scores each cell for \term{} with a small network, ranks them by \stat{}, and the scores of a
+patient's cells are pooled into one number for that patient~\cite{iorio2016}.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}
