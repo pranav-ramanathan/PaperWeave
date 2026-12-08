@@ -148,3 +148,61 @@ test('migration 0046 only adds a nullable column to builds: every row and column
   await t.pool.query("delete from schema_migrations where name like '0046%'");
   await migrate(t.pool);
 });
+
+test('migration 0047 only adds a nullable column to builds: every row and column is as it was', async () => {
+  const p = await paper();
+  const ready = await p.build('succeeded', 'ready', "now() - interval '1 minute'");
+  await t.pool.query(
+    `update builds set labels = '{"sec:a": {"number": "1", "page": "1"}}',
+       cites = '{"larson2014": "2"}' where id = $1`,
+    [ready],
+  );
+  const now = async () => ({
+    builds: (
+      await t.pool.query(
+        `select id, status, pdf_digest, lines_state, lines_digest, labels, cites from builds order by id`,
+      )
+    ).rows,
+    columns: (
+      await t.pool.query(
+        `select table_name, column_name, data_type, is_nullable, column_default
+         from information_schema.columns where table_schema = 'public'
+           and not (table_name = 'builds' and column_name = 'toc')
+         order by 1, 2`,
+      )
+    ).rows,
+  });
+  // The database as it was at 0046: no column, 0047 not recorded.
+  await t.pool.query('alter table builds drop column toc');
+  await t.pool.query("delete from schema_migrations where name like '0047%'");
+  const old = await now();
+  expect(old.builds.length).toBeGreaterThan(0);
+  await migrate(t.pool);
+  expect(await now()).toEqual(old);
+  // Null for every build made before it, and nullable: a build without a toc stays valid.
+  const added = (
+    await t.pool.query(
+      `select data_type, is_nullable, column_default from information_schema.columns
+       where table_name = 'builds' and column_name = 'toc'`,
+    )
+  ).rows;
+  expect(added).toEqual([{ data_type: 'jsonb', is_nullable: 'YES', column_default: null }]);
+  expect(
+    (await t.pool.query('select count(*)::int n from builds where toc is not null')).rows[0].n,
+  ).toBe(0);
+  // Usable, and running the migrations again changes nothing.
+  const toc = [{ level: 'section', number: '1', title: 'Intro' }];
+  await t.pool.query('update builds set toc = $2::jsonb where id = $1', [
+    ready,
+    JSON.stringify(toc),
+  ]);
+  await migrate(t.pool);
+  expect((await t.pool.query('select toc from builds where id = $1', [ready])).rows[0].toc).toEqual(
+    toc,
+  );
+  // The way back: drop the column, and what was there is as it was.
+  await t.pool.query('alter table builds drop column toc');
+  expect(await now()).toEqual(old);
+  await t.pool.query("delete from schema_migrations where name like '0047%'");
+  await migrate(t.pool);
+});

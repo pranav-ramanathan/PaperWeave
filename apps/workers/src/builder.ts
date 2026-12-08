@@ -65,9 +65,12 @@ import {
  * of only the files the paper uses would lack the bibliography for a venue that makes none.
  * '...-madebbl-cites': the label of each citation key is read from the .aux (CITE-AUX); a cached
  * build has none, so Pages would draw a citation in a paragraph with a footnote by its key.
+ * '...-cites-natbib-toc': natbib's labels are read from the .aux too, and the numbered headings of
+ * its table of contents (CITE-AUX); a cached build has neither, so Pages would draw a natbib
+ * citation the line map cannot prove by its key, and an unlabelled heading by its count.
  */
 const TEX_TEXT =
-  'utf8-biber-eps-glyphs-strings-forcedate-unicode-nullfont-csname-bbl-ended-unclosed-group-bibentry-minted-nobib-merged-opened-bibsaid-uncited-read-madebbl-cites';
+  'utf8-biber-eps-glyphs-strings-forcedate-unicode-nullfont-csname-bbl-ended-unclosed-group-bibentry-minted-nobib-merged-opened-bibsaid-uncited-read-madebbl-cites-natbib-toc';
 
 /**
  * Where each paper's last good build leaves what it made (BUILD_WARM_DIR; empty turns it off).
@@ -193,7 +196,7 @@ export function buildNext(
     // started from a built revision, or merged to the same text, shows that PDF without a build.
     const hit = (
       await db.query(
-        `select id, status, diagnostics, pdf_digest, synctex_digest, bbl_digest, log_digest, labels, cites, read from builds
+        `select id, status, diagnostics, pdf_digest, synctex_digest, bbl_digest, log_digest, labels, cites, toc, read from builds
          where project_id in ${familySql('$1')} and cache_key = $2 and status <> 'queued'
            and not coalesce(timed_out, false)
          order by created_at desc limit 1`,
@@ -212,6 +215,7 @@ export function buildNext(
         log_digest: hit.log_digest,
         labels: hit.labels && JSON.stringify(hit.labels),
         cites: hit.cites && JSON.stringify(hit.cites),
+        toc: hit.toc && JSON.stringify(hit.toc),
         read: hit.read && JSON.stringify(hit.read),
       });
       return true;
@@ -266,6 +270,7 @@ export function buildNext(
         log_digest: await store.put(Buffer.from(result.log, 'utf8')),
         labels: result.labels && JSON.stringify(result.labels),
         cites: result.cites && JSON.stringify(result.cites),
+        toc: result.toc && JSON.stringify(result.toc),
         read: result.read && JSON.stringify(result.read),
       });
     } catch (err) {

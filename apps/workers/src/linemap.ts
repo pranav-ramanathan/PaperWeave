@@ -5,7 +5,9 @@
 // The same blob carries the block rectangles (DESIGN 4.6, blockRects()): where each block the
 // page view cannot draw sits on the pages, from the same SyncTeX. And the label of each citation
 // key, which the builder read from the build's .aux (`builds.cites`, CITE-AUX): the page draws a
-// citation the map cannot prove with it (apps/web lib/pages/printed.ts `citedByLabel`).
+// citation the map cannot prove with it (apps/web lib/pages/printed.ts `citedByLabel`). natbib's
+// number, year and authors where natbib wrote them; and the numbered headings of the build's
+// table of contents (`builds.toc`), which the page draws an unlabelled heading's number from.
 //
 // Behind PAGES=1, like everything of Pages on the server.
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -16,8 +18,10 @@ import {
   lineMap,
   type LineMap,
   type LineMapPage,
+  type NatCite,
   parseSyncTeX,
   texText,
+  type TocEntry,
 } from '@paperweave/latex';
 import { type BlobStore, type Db, pagesEnabled, TEXT_FILE, transaction } from '@paperweave/server';
 import type pg from 'pg';
@@ -51,10 +55,15 @@ export async function pdfText(bytes: Uint8Array): Promise<LineMapPage[]> {
 }
 
 /**
- * What is stored for a build: its line map, its block rectangles, and the label of each citation
- * key from its .aux (absent for a build made before they were read).
+ * What is stored for a build: its line map, its block rectangles, and from its .aux the label of
+ * each citation key and the numbered headings of its table of contents (each absent for a build
+ * made before it was read; `toc` also where the build wrote several .aux files).
  */
-export type BuildMap = LineMap & { rects: BlockRect[]; cites?: Record<string, string> };
+export type BuildMap = LineMap & {
+  rects: BlockRect[];
+  cites?: Record<string, string | NatCite>;
+  toc?: TocEntry[];
+};
 
 /**
  * The line map of one stored build: its PDF, its SyncTeX (gzipped, as the builder stores it) and
@@ -134,18 +143,20 @@ export async function lineMapNext(pool: pg.Pool, store: BlobStore): Promise<bool
             return true;
           }
           // The same revision built again (a cached build): the same map. Not one made before
-          // the build's citation labels were read: its blob has none.
+          // the build's citation labels and headings were read: its blob has none.
           const hit = (
             await db.query(
               `select lines_digest from builds where project_id = $1 and revision_id = $2
                and pdf_digest = $3 and synctex_digest = $4 and lines_state = 'ready'
-               and cites is not distinct from $5::jsonb limit 1`,
+               and cites is not distinct from $5::jsonb and toc is not distinct from $6::jsonb
+               limit 1`,
               [
                 job.project_id,
                 job.revision_id,
                 job.pdf_digest,
                 job.synctex_digest,
                 job.cites == null ? null : JSON.stringify(job.cites),
+                job.toc == null ? null : JSON.stringify(job.toc),
               ],
             )
           ).rows[0];
@@ -156,6 +167,7 @@ export async function lineMapNext(pool: pg.Pool, store: BlobStore): Promise<bool
           step = 'map';
           const map: BuildMap = await mapBuild(db, store, job);
           if (job.cites) map.cites = job.cites;
+          if (job.toc) map.toc = job.toc;
           step = 'store';
           await finish('ready', await store.put(gzipSync(JSON.stringify(map))));
         } catch (err) {
