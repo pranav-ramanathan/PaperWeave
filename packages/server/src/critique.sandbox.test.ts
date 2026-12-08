@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import * as Y from 'yjs';
 import { readZip, writeZip } from './archive.ts';
 import { blobStore } from './blobs.ts';
+import { CLAIM_RULES } from './claims.ts';
 import { type Ask, MAX_PASSAGE, reviewPassage } from './critique.ts';
 import { setLanguageSettings } from './grammar.ts';
 import { exportZip, importZip, listFiles } from './import.ts';
@@ -155,7 +156,7 @@ test('a review sends the passage alone and comes back as proposals and questions
       reason: 'Says the same more directly.',
       status: 'open',
       origin: 'critique',
-      madeBy: 'test-model with claims-3',
+      madeBy: `test-model with ${CLAIM_RULES}`,
       evidence: ['shapiro2011'],
       author: 'reviewer@example.org',
     },
