@@ -6,7 +6,16 @@ import { matchRects, type Rect } from './crops';
 import type { HardBuild, HardFeed } from './hardfeed';
 import { fileStarts } from './nodes/filemark';
 import type { PagesHandle } from './PagesView';
-import { difference, editsOf, paperFeed, paperText, placesOf, relay, runHere } from './paper';
+import {
+  difference,
+  editsOf,
+  paperFeed,
+  paperText,
+  placesOf,
+  relay,
+  runHere,
+  sideAt,
+} from './paper';
 
 // A root that reads one file in the middle of a sentence and one between its paragraphs, which
 // reads a third. No text outside the commands has a `\`, `%` or brace.
@@ -73,6 +82,29 @@ test('an edit across the end of a file follows the rule of paper.ts', () => {
     'main.tex': 'Root opens, \\input{mid}d goes on.\n\n\\input{sec}\n\nRoot closes.\n',
   });
   expect(paper.ytext.toString()).toBe(paperOf(contents(texts), 'main.tex').text);
+});
+
+test("a key typed at the end of an included file's last paragraph goes into that file", () => {
+  // The section file has no newline at its end: its last paragraph ends where the root's text
+  // after the command begins.
+  const files = {
+    'main.tex': 'Intro.\n\\input{sec}\n\nRoot closes.\n',
+    'sec.tex': 'Section text.',
+  };
+  const texts = opened(files);
+  const paper = paperText('main.tex', texts);
+  const end = paper.ytext.toString().indexOf('text.') + 'text.'.length;
+  edit(paper.ytext, end, end, ' More');
+  edit(paper.ytext, end + 5, end + 5, '.');
+  expect(contents(texts)).toEqual({ ...files, 'sec.tex': 'Section text. More.' });
+  // At the start of its first paragraph, after the root's newline: the section's too.
+  const start = paper.ytext.toString().indexOf('Section');
+  edit(paper.ytext, start, start, 'The ');
+  expect(contents(texts)).toEqual({ ...files, 'sec.tex': 'The Section text. More.' });
+  // And the root's own text after the command is still the root's.
+  const root = paper.ytext.toString().indexOf('Root');
+  edit(paper.ytext, root, root, 'So ');
+  expect(texts.get('main.tex')!.toString()).toBe('Intro.\n\\input{sec}\n\nSo Root closes.\n');
 });
 
 test('a change made in a file elsewhere reaches the paper, and an edit after it lands right', () => {
@@ -151,7 +183,8 @@ test('random edits of the paper, and of the files, keep the paper the files read
         if (to < from) [from, to] = [to, from];
         if (r.int(2)) to = from;
         const before = contents(texts);
-        const routed = route(paperOf(before, 'main.tex'), { from, to, insert });
+        const was = paperOf(before, 'main.tex');
+        const routed = route(was, { from, to, insert }, sideAt(was.text, from));
         edit(paper.ytext, from, to, insert);
         expect(contents(texts), at).toEqual(applied(before, routed));
         expect(paper.ytext.toString(), at).toBe(paperOf(contents(texts), 'main.tex').text);

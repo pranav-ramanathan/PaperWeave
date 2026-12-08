@@ -24,13 +24,27 @@ import {
   type Edit,
   type Paper,
   paperOf,
+  type Side,
   route,
   toPaper,
   watchSaved,
 } from '@paperweave/bridge';
+import type { RestoreNote } from '@paperweave/server';
 import * as Y from 'yjs';
+import { atRisk } from '../leaving';
+import { RestoreWatch } from '../restored';
+import {
+  NO_ACCESS,
+  OVER_BUDGET,
+  PAUSE_MS,
+  PRESENCE_TOO_LARGE,
+  SIGNED_OUT,
+  TOO_MANY,
+  TRY_AGAIN,
+} from '../syncwords';
 import type { HardBuild, HardFeed } from './hardfeed';
 import { papers } from './nodes/filemark';
+import { readsSubfiles } from './opens';
 import type { PagesHandle, PagesPlace } from './PagesView';
 import type { PagesSource } from './view';
 
@@ -83,6 +97,15 @@ export function difference(a: string, b: string): Edit {
   if (e > 0 && e < a.length && high(a, a.length - 1 - e)) e--;
   return { from: s, to: a.length - e, insert: b.slice(s, b.length - e) };
 }
+
+/**
+ * Where a key typed where one file ends and the next begins goes (`route`'s side): to the text it
+ * follows, as it goes on a line of that file (the end of an included file's last paragraph, with
+ * no newline after it, is that file's); at the start of a line, to the text after it (the first
+ * paragraph of an included file is that file's).
+ */
+export const sideAt = (text: string, at: number): Side =>
+  at > 0 && text[at - 1] !== '\n' ? 'before' : 'after';
 
 /** A splice made in a shared text. */
 const splice = (t: Y.Text, e: Edit) => {
@@ -204,7 +227,7 @@ export function paperText(root: string, texts: Map<string, Y.Text>): PaperText {
     try {
       const each = new Map<Y.Text, Edit[]>();
       for (const e of editsOf(event.delta))
-        for (const [file, list] of Object.entries(route(paper, e))) {
+        for (const [file, list] of Object.entries(route(paper, e, sideAt(paper.text, e.from)))) {
           const t = texts.get(file)!;
           const real = list.filter((x) => x.from !== x.to || x.insert);
           if (real.length) each.set(t, [...(each.get(t) ?? []), ...real]);
@@ -428,6 +451,18 @@ function paperSource(own: PagesSource, text: PaperText, places: Places): PagesSo
   };
 }
 
+/** What the editor of the open file does for the other files of the paper (FileEditor). */
+export type PaperGuard = {
+  /** A file holds edits made before a restore: the page is shut until the person decides (`keep`). */
+  held(note: RestoreNote | null): void;
+  /** A file is no longer served to this person (deleted, taken out, access gone): the page is shut. */
+  refused(path: string): void;
+  /** The person's role, as a file's connection is told it. */
+  role(r: { role: string; canWrite: boolean }): void;
+  /** Files of the paper were added, removed or renamed. */
+  files(): void;
+};
+
 /** What `openPaper` needs of the editor of the open file. */
 export type PaperOpen = {
   projectId: string;
@@ -442,25 +477,48 @@ export type PaperOpen = {
   syncUrl: string;
   /** Who is signed in: a ticket for anyone else is not used. */
   user: string;
+  guard: PaperGuard;
+};
+
+/** The other files of the paper, as the editor's guards ask of them. */
+export type OpenedPaper = {
+  /** Every file opened for the paper is closed. */
+  stop(): void;
+  /** Whether a file of the paper has edits the server has not confirmed. */
+  unsaved(): boolean;
+  /** The file of the paper whose edits leaving now would lose (lib/leaving.ts, `atRisk`), if any. */
+  risky(): string | null;
+  /** The person applies the held edits to the restored paper: each held file connects again. */
+  keep(): void;
 };
 
 type Listed = { id: string; path: string; readonly: string | null };
 
+/** A file of the paper, on a connection of its own. */
+type Opened = {
+  path: string;
+  provider: HocuspocusProvider;
+  saving: ReturnType<typeof watchSaved>;
+  restores: RestoreWatch;
+  connected: boolean;
+  lastChange: number;
+};
+
 /**
  * What Pages edits for the open file: `use` is told once it is known. The open file's own source
- * (`own`) where the paper is that file alone, the root does not read it, or the paper could not be
- * opened; else the whole paper's, with the places to give the editor. Returns how to stop: every
- * file opened for the paper is closed.
+ * (`own`) where the paper is that file alone, the root does not read it, the paper is made of
+ * subfiles (lib/pages/opens.ts), or the paper could not be opened; else the whole paper's, with
+ * the places to give the editor. Each other file of the paper is connected as the editor connects
+ * its own: its unsent edits held after a restore made while away, the page shut when it is no
+ * longer served, and its edits that leaving would lose said to the editor's guards.
  */
 export function openPaper(
   o: PaperOpen,
   own: PagesSource,
   use: (source: PagesSource, places: Places | null) => void,
-): () => void {
+): OpenedPaper {
   let stopped = false;
-  const opened: { provider: HocuspocusProvider; saving: { destroy(): void } }[] = [];
-  /** The files opened here with edits the server has not confirmed. */
-  const unsaved = new Set<string>();
+  const opened: Opened[] = [];
   const texts = new Map<string, Y.Text>([[o.path, o.ytext]]);
   let text: PaperText | null = null;
   let told = false;
@@ -480,46 +538,99 @@ export function openPaper(
   const load = (path: string, id: string) =>
     new Promise<void>((arrived) => {
       const doc = new Y.Doc();
+      const restores = new RestoreWatch();
+      /** The last attempt to connect ended because no ticket could be fetched. */
+      let stumbled = false;
+      let gone = false;
       const provider = new HocuspocusProvider({
         url: o.syncUrl,
         name: id,
         document: doc,
         // As the editor's own connection: tried again within five seconds.
         ...({ maxDelay: 5000 } as object),
+        // As the editor's own ticket (FileEditor): see there for why each answer is taken so.
         token: async () => {
           const res = await fetch(`/api/sync-ticket?file=${id}`, {
             signal: AbortSignal.timeout(10_000),
           }).catch(() => null);
           const answer = res?.ok ? await res.json().catch(() => null) : null;
-          if (!answer?.ticket || answer.user !== o.user) throw new Error('no ticket this time');
-          return answer.ticket as string;
+          if (!answer) {
+            stumbled = true;
+            throw new Error('no ticket this time');
+          }
+          // Someone else has signed in on this browser: an empty ticket is refused.
+          if (answer.user !== o.user) return '';
+          const note: RestoreNote | null = answer.restore ?? null;
+          if (restores.ticket(answer.restored, note, saving.unsaved)) {
+            o.guard.held(note);
+            throw new Error('held until the person decides');
+          }
+          return (answer.ticket as string | undefined) ?? '';
         },
         onSynced: () => {
+          // The restore's news is the open editor's to say: its own connection hears of it.
+          restores.synced();
+          saving.reconnected();
           if (stopped || texts.has(path)) return arrived();
           const t = doc.getText('source');
           texts.set(path, t);
           text?.add(path, t);
           arrived();
         },
+        onAuthenticationFailed: ({ reason }) => {
+          if (restores.held !== null || gone) return;
+          if (!stumbled && reason !== TRY_AGAIN && reason !== TOO_MANY) return refuse();
+          stumbled = false;
+          // Not now, rather than no: closing the connection is what makes the next attempt.
+          setTimeout(() => {
+            if (!stopped) provider.configuration.websocketProvider.disconnect();
+          }, 1000);
+        },
         onStateless: ({ payload }) => {
           const reply = JSON.parse(payload);
-          if (reply && typeof reply === 'object' && 'saved' in reply) saving.answered(reply);
+          if (!reply || typeof reply !== 'object') return;
+          if ('saved' in reply) return saving.answered(reply);
+          if ('role' in reply) return o.guard.role(reply);
+          if ('files' in reply) return o.guard.files();
+          // A restore made while connected arrives as ordinary edits: seen, as the editor sees it.
+          if ('restored' in reply) restores.heard(reply.restored);
+        },
+        onClose: ({ event }) => {
+          if (event.reason === NO_ACCESS) return refuse();
+          // Not final (signed out, too many edits or windows lately): tried again after a pause.
+          if ([SIGNED_OUT, OVER_BUDGET, PRESENCE_TOO_LARGE, TOO_MANY].includes(event.reason))
+            setTimeout(() => {
+              if (!stopped) provider.configuration.websocketProvider.disconnect();
+            }, PAUSE_MS);
         },
       });
-      const saving = watchSaved(doc, {
-        send: (question) => provider.sendStateless(question),
-        ready: () => provider.synced,
-        say: (now) => void (now ? unsaved.add(path) : unsaved.delete(path)),
+      const refuse = () => {
+        gone = true;
+        if (!stopped) o.guard.refused(path);
+      };
+      const file: Opened = {
+        path,
+        provider,
+        restores,
+        connected: false,
+        lastChange: 0,
+        saving: watchSaved(doc, {
+          send: (question) => provider.sendStateless(question),
+          ready: () => provider.synced,
+          say: (now) => void (now && (file.lastChange = Date.now())),
+        }),
+      };
+      const saving = file.saving;
+      provider.on('authenticated', () => void (file.connected = true));
+      provider.on('status', ({ status }: { status: string }) => {
+        if (status !== 'connected') file.connected = false;
+        // As the editor's: a connection closed while this one should be open is asked for again.
+        const socket = provider.configuration.websocketProvider;
+        if (status === 'disconnected' && !stopped && !gone && !socket.shouldConnect)
+          void socket.connect();
       });
-      opened.push({ provider, saving });
+      opened.push(file);
     });
-
-  // Leaving with an edit of another file of the paper not yet saved is asked about, as the
-  // editor asks about its own file's.
-  const leaving = (e: BeforeUnloadEvent) => {
-    if (unsaved.size) e.preventDefault();
-  };
-  addEventListener('beforeunload', leaving);
 
   const alone = () => {
     close();
@@ -555,6 +666,8 @@ export function openPaper(
       );
       const named = new Set(paperOf(all, o.root).runs.map((r) => r.file));
       if (named.size > MAX_FILES || (texts.size > 1 && !named.has(o.path))) return alone();
+      // A subfile is a document of its own, which the paper does not take apart (opens.ts).
+      if ([...named].some((p) => readsSubfiles(all[p]!))) return alone();
       const want = [...named].filter((p) => !texts.has(p));
       if (!want.length) {
         // The open file alone (a paper of one file), or a file the root does not read.
@@ -570,11 +683,29 @@ export function openPaper(
     tell(paperSource(own, text, places), places);
   })();
 
-  return () => {
-    stopped = true;
-    clearTimeout(waiting);
-    removeEventListener('beforeunload', leaving);
-    text?.destroy();
-    close();
+  return {
+    stop() {
+      stopped = true;
+      clearTimeout(waiting);
+      text?.destroy();
+      close();
+    },
+    unsaved: () => opened.some((f) => f.saving.unsaved),
+    risky: () =>
+      opened.find((f) =>
+        atRisk({
+          unsaved: f.saving.unsaved,
+          connected: f.connected,
+          sinceChange: Date.now() - f.lastChange,
+        }),
+      )?.path ?? null,
+    keep() {
+      for (const f of opened) {
+        if (f.restores.held === null) continue;
+        f.restores.keep();
+        // A fresh connection, made once this one has closed (see 'status' above).
+        f.provider.configuration.websocketProvider.disconnect();
+      }
+    },
   };
 }

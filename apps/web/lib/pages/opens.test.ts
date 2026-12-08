@@ -43,7 +43,9 @@ describe('sourceFirst: which papers open in Source, and why', () => {
   it('opens papers made of subfiles in Source: each subfile is a document of its own', () => {
     expect(sourceFirst(main('real-biblatex-subfiles'))).toBe(SUBFILES);
     expect(sourceFirst(paper('\\documentclass{article}', '\\subfile{intro}'))).toBe(SUBFILES);
-    expect(sourceFirst(paper('\\documentclass{article}', '\\input{a}\n\\subfile{b}'))).toBe(SUBFILES);
+    expect(sourceFirst(paper('\\documentclass{article}', '\\input{a}\n\\subfile{b}'))).toBe(
+      SUBFILES,
+    );
     expect(sourceFirst(paper('\\documentclass{article}', '% \\subfile{old}'))).toBeNull();
   });
 
