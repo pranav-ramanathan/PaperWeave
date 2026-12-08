@@ -15,6 +15,7 @@ test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1'
 
 const REPO = join(import.meta.dirname, '..', '..');
 const VIEW = '[data-testid="pages-view"]';
+const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
 const OPENED = /^Opened in Source/;
 
 /** A folder of fixtures/, as the files of a paper. */
@@ -72,6 +73,11 @@ test('a paper made of subfiles opens in Source and says why; Pages chosen by han
   await page.keyboard.press('ControlOrMeta+Shift+L');
   await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
+  // Pages shows the root alone: no subfile's text is put in place of its command, as one of
+  // `\input` would be (lib/pages/paper.ts), and so no file's mark.
+  await expect(page.locator(GALLEY)).toContainText('\\subfile{intro}\\subfile{sections/model}');
+  await expect(page.locator(`${GALLEY} .pg-filemark`)).toHaveCount(0);
+  await expect(page.locator(GALLEY)).not.toContainText('A greenhouse has many zones');
   await page.reload();
   await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);

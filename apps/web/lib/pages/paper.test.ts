@@ -347,6 +347,9 @@ test('a mark stands where each included file starts, at its first letter', () =>
     { file: 'sec.tex', at: p.text.indexOf('Section') },
     { file: 'deep.tex', at: p.text.indexOf('Deep') },
   ]);
+  // A file that begins with a blank line: its mark is at its first letter, not before the blank.
+  const q = paperOf({ ...FILES, 'mid.tex': '\n  middle words\n' }, 'main.tex');
+  expect(fileStarts(q)[0]).toEqual({ file: 'mid.tex', at: q.text.indexOf('middle') });
 });
 
 test('the pictures of the build are matched to the blocks of every file of the paper', () => {

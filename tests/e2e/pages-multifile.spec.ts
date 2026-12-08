@@ -11,7 +11,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { readZip } from '../../packages/server/src/archive';
 import { builds, GALLEY, ROOT, settledOn, VIEW } from './pages-drawn';
-import { clickAfter, person, run } from './helpers';
+import { clickAfter, person, run, signIn, SYNC_SOCKET } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -32,11 +32,11 @@ const MAIN = [
   '',
 ].join('\n');
 const MIDDLE = 'words that live in a file of their own\n';
+// No newline at its end: its last paragraph ends where the root's text after the command begins.
 const METHOD = [
   '\\section{Method}',
   'The method file holds this whole paragraph, which is long enough to wrap onto a second line',
   'of the page when it is set in the article class at its usual size.',
-  '',
 ].join('\n');
 const FILES = {
   'main.tex': MAIN,
@@ -120,6 +120,12 @@ test('a paper of several files is one document in Pages: keys saved into the fil
   };
   await savedAs(page, want, 'the word is saved into the method file alone');
 
+  // ---- At the end of the included file's last paragraph, which ends the file: that file's.
+  await clickAfter(page, GALLEY, 'size.');
+  await page.keyboard.type(' Done.');
+  want = { ...want, 'sections/method.tex': `${want['sections/method.tex']} Done.` };
+  await savedAs(page, want, "typed at the end of the method file's paragraph, saved into it");
+
   // ---- Across the end of one file and the root's text after it: from just after "their" in the
   // middle file to just after "an" of the root's " and", replaced by one letter. Each file loses
   // its own part (" own\n" and " an"), and the letter goes to the file the stretch starts in.
@@ -145,6 +151,7 @@ test('a paper of several files is one document in Pages: keys saved into the fil
     'The root file starts the paper here',
     'in a file of theirXd the root file ends',
     'The method file holds truly this whole paragraph',
+    'at its usual size. Done.',
     'The root file closes the paper',
   ];
   await wholePaper(page, after);
@@ -166,4 +173,132 @@ test('a paper of several files is one document in Pages: keys saved into the fil
     { ...want, 'main.tex': want['main.tex'].replace('closes the', 'closes quietly the') },
     'typed from the included file, the word is saved into the root',
   );
+});
+
+/** The paper, opened in Pages at its root, every file's words on the page. */
+async function openedInPages(page: Page, email: string, name: string) {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signInWithPaper(
+    page,
+    email,
+    `${name} ${run}`,
+    Object.entries(FILES).map(([path, text]) => ({ path, text })),
+  );
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
+  await inPages(page);
+  await wholePaper(page, ['The root file starts the paper here', 'The method file holds']);
+}
+
+test('leaving with an unsent edit of another file of the paper asks first, as for the open file', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-multifile-leave');
+  // The sync service can be taken away (not the browser's network, so a link still opens the next
+  // page in the app), as recover.spec.ts does for the open file.
+  let up = true;
+  const open = new Set<{ close: () => unknown }>();
+  await page.routeWebSocket(SYNC_SOCKET, (ws) => {
+    if (!up) return ws.close();
+    open.add(ws);
+    ws.connectToServer();
+  });
+  await openedInPages(page, email, 'pages-multifile-leave');
+  up = false;
+  for (const ws of open) await ws.close();
+
+  // Typed in the method file, which the open file (main.tex) reads: only the method file has it.
+  await clickAfter(page, GALLEY, 'holds');
+  await page.keyboard.type(' truly');
+  await expect(page.locator(GALLEY)).toContainText('holds truly this');
+  const url = page.url();
+  const asked: string[] = [];
+  page.on('dialog', (d) => {
+    asked.push(d.message());
+    void d.dismiss();
+  });
+  await page
+    .getByRole('navigation', { name: 'Files' })
+    .getByRole('link', { name: 'sections/middle.tex' })
+    .click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toBe(
+    'What you typed in sections/method.tex has not been saved yet. If you leave this page now it will be lost. Leave anyway?',
+  );
+  expect(page.url()).toBe(url);
+  await expect(page.locator(GALLEY)).toContainText('holds truly this');
+
+  // The service back: the edit is saved, into the method file alone.
+  up = true;
+  await savedAs(
+    page,
+    { ...FILES, 'sections/method.tex': METHOD.replace('holds this', 'holds truly this') },
+    'the edit kept by staying is saved',
+  );
+});
+
+test("another file's edits made offline across a restore are held until the person decides", async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-multifile-restore');
+  await openedInPages(page, email, 'pages-multifile-restore');
+  const overview = `/projects/${projectOf(page)}/overview`;
+  // The same person, in another browser, keeps the paper as it is and later restores it.
+  const elsewhere = await (await browser.newContext()).newPage();
+  await elsewhere.goto('/sign-in');
+  await signIn(elsewhere, email);
+  await elsewhere.goto(overview);
+  await elsewhere.getByLabel('Name for the paper as it is now').fill('Good');
+  await elsewhere.getByRole('button', { name: 'Save revision' }).click();
+  await expect(elsewhere.getByRole('status')).toHaveText('Saved as revision 1.');
+
+  // A word in the method file, saved; then offline, another, unsent.
+  await clickAfter(page, GALLEY, 'holds');
+  await page.keyboard.type(' truly');
+  const truly = METHOD.replace('holds this', 'holds truly this');
+  await savedAs(page, { ...FILES, 'sections/method.tex': truly }, 'the first word is saved');
+  await page.context().setOffline(true);
+  await clickAfter(page, GALLEY, 'truly');
+  await page.keyboard.type(' offline');
+  await expect(page.locator(GALLEY)).toContainText('holds truly offline this');
+
+  // Restored meanwhile, to the paper before either word.
+  await elsewhere.goto(overview);
+  await elsewhere.getByRole('button', { name: 'Restore revision 1' }).click();
+  await expect(elsewhere.getByRole('status')).toContainText('Restored.');
+  await page.context().setOffline(false);
+
+  // Back: the word typed offline is held, the page is shut, and the paper is the restored one.
+  await expect(
+    page.getByText(
+      'This paper was restored to an earlier revision while you were offline. Your edits from before that are not saved.',
+    ),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(GALLEY)).toHaveAttribute('contenteditable', 'false');
+  expect(await exported(page)).toEqual(FILES);
+
+  // Applied: the word goes into the restored method file, and the page takes keys again.
+  await page.getByRole('button', { name: /Apply my edits/ }).click();
+  // Where in the restored text the word lands is the merge's (as for the open file's held edits,
+  // recover.spec.ts): every other file is its restored bytes, and the method file is too, with the
+  // word once.
+  const space = (t: string) => t.replace(/\s+/g, ' ');
+  await expect
+    .poll(
+      async () => {
+        const now = await exported(page);
+        const method = now['sections/method.tex'] ?? '';
+        return {
+          ...now,
+          'sections/method.tex':
+            method.split('offline').length === 2 ? space(method.replace('offline', '')) : method,
+        };
+      },
+      { message: 'the held word is applied to the restored method file', timeout: 30_000 },
+    )
+    .toEqual({ ...FILES, 'sections/method.tex': space(METHOD) });
+  await expect(page.locator(GALLEY)).toHaveAttribute('contenteditable', 'true');
+  await elsewhere.context().close();
 });

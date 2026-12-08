@@ -518,6 +518,8 @@ export function openPaper(
   use: (source: PagesSource, places: Places | null) => void,
 ): OpenedPaper {
   let stopped = false;
+  /** Whether the files should be connected: false only while the browser says it is offline. */
+  let wantOpen = true;
   const opened: Opened[] = [];
   const texts = new Map<string, Y.Text>([[o.path, o.ytext]]);
   let text: PaperText | null = null;
@@ -626,11 +628,27 @@ export function openPaper(
         if (status !== 'connected') file.connected = false;
         // As the editor's: a connection closed while this one should be open is asked for again.
         const socket = provider.configuration.websocketProvider;
-        if (status === 'disconnected' && !stopped && !gone && !socket.shouldConnect)
+        if (status === 'disconnected' && wantOpen && !stopped && !gone && !socket.shouldConnect)
           void socket.connect();
       });
       opened.push(file);
     });
+
+  // As the editor's: offline is said at once (an open socket can sit silent for long after the
+  // network goes), and each file connects again the moment it is back.
+  const offline = () => {
+    wantOpen = false;
+    for (const f of opened) {
+      f.connected = false;
+      f.provider.configuration.websocketProvider.disconnect();
+    }
+  };
+  const online = () => {
+    wantOpen = true;
+    for (const f of opened) void f.provider.configuration.websocketProvider.connect();
+  };
+  addEventListener('offline', offline);
+  addEventListener('online', online);
 
   const alone = () => {
     close();
@@ -687,6 +705,8 @@ export function openPaper(
     stop() {
       stopped = true;
       clearTimeout(waiting);
+      removeEventListener('offline', offline);
+      removeEventListener('online', online);
       text?.destroy();
       close();
     },
