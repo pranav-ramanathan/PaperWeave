@@ -1,6 +1,7 @@
 // Labels and the references to them: where they are in the source, and what number LaTeX gave
 // each label in a compiled build.
 import { type Find, finder, groupEnds } from './scan.ts';
+import { ligatured } from './ligature.ts';
 
 /** A `\label{key}`. Offsets are into the source text; `keyAt` is where the key itself starts. */
 export type LabelDef = { key: string; at: number; end: number; keyAt: number };
@@ -493,13 +494,15 @@ const LETTERS: Record<string, string> = {
 
 /**
  * The text a short piece of a reference (an author list, a year) prints: ties are spaces, accents
- * are put on their letters, `\natexlab{a}` is its letter and braces go. Undefined where anything
- * else is in it: a macro whose printing is not known here is not guessed, and maths (`$`, `^`,
- * `_`) is not text: it prints in another face, raised or lowered, which a run of text cannot be
- * drawn as, so a part with maths in it is left out and the citation is left to the PDF.
+ * are put on their letters, `\natexlab{a}` is its letter, dashes and quotes are TeX's ligatures
+ * (ligature.ts) and braces go. Undefined where anything else is in it: a macro whose printing is
+ * not known here is not guessed, and maths (`$`, `^`, `_`) is not text: it prints in another
+ * face, raised or lowered, which a run of text cannot be drawn as, so a part with maths in it is
+ * left out and the citation is left to the PDF. Nor are a bare `#`, `%` or `&`, which TeX does not
+ * print as themselves, or a bare `"`, whose glyph depends on the font encoding.
  */
 export function bibText(tex: string): string | undefined {
-  if (/(?<!\\)[$^_]/.test(tex)) return undefined;
+  if (/(?<!\\)[$^_#%&"]/.test(tex)) return undefined;
   let s = tex.replace(/\\natexlab\s*\{([^{}]*)\}/g, '$1');
   // An accent on a letter, braced or not: \"u, \"{u}, {\"u}; on a dotless i: \'{\i}.
   s = s.replace(
@@ -510,9 +513,12 @@ export function bibText(tex: string): string | undefined {
       return letter + ACCENTS[accent];
     },
   );
-  s = s.replace(/\\([a-zA-Z]+)(?![a-zA-Z])\s*/g, (all, name: string) => LETTERS[name] ?? all);
+  s = s.replace(/\\([a-zA-Z]+)(?![a-zA-Z])\s*/g, (all, name: string) =>
+    Object.hasOwn(LETTERS, name) ? LETTERS[name] : all,
+  );
   s = s.replace(/\\([&%$#_])/g, '$1');
-  s = s.replace(/---/g, '—').replace(/--/g, '–');
+  // Before the braces go: `'{}'` is two single quotes, not a double one.
+  s = ligatured(s, false);
   s = s.replace(/[{}]/g, '').replace(/~/g, ' ');
   if (s.includes('\\')) return undefined;
   return s.normalize('NFC').replace(/\s+/g, ' ').trim();
@@ -521,9 +527,9 @@ export function bibText(tex: string): string | undefined {
 /**
  * The entries natbib writes, one per key (CITE-AUX): `\bibcite{key}{{1}{2014}{{Larson
  * et~al.}}{{Larson, Smith, and Jones}}}`, read as text (`bibText`). A key whose number is not plain
- * text is left out, as is a part of one that is not (the rest is kept). The plain `\bibcite{key}{2}`
- * of LaTeX's own bibliography is `auxCites`'s; what the PDF prints of these parts, and around them,
- * the page reads from the PDF (printed.ts).
+ * text is left out, as is a part of one that is not (the rest is kept), and a value that is not
+ * natbib's groups alone. The plain `\bibcite{key}{2}` of LaTeX's own bibliography is `auxCites`'s;
+ * what the PDF prints of these parts, and around them, the page reads from the PDF (printed.ts).
  */
 export function auxNatbib(aux: string): Record<string, NatCite> {
   const out: Record<string, NatCite> = {};
@@ -532,6 +538,8 @@ export function auxNatbib(aux: string): Record<string, NatCite> {
     const value = key && group(aux, key.end);
     const k = key?.body.trim();
     if (!k || !value || !value.body.trimStart().startsWith('{')) continue;
+    // natbib's groups and nothing else, at least the number and the year: `{{Wor}20}` is the
+    // label "Wor20" of LaTeX's own bibliography (alpha), not natbib's number "Wor".
     const parts: string[] = [];
     let at = value.body.indexOf('{');
     while (parts.length < 4) {
@@ -541,6 +549,7 @@ export function auxNatbib(aux: string): Record<string, NatCite> {
       at = g.end;
       while (/\s/.test(value.body[at] ?? '')) at++;
     }
+    if (parts.length < 2 || at < value.body.length) continue;
     const number = parts[0]?.trim();
     if (!number || /[\\{}\s]/.test(number)) continue;
     const entry: NatCite = { number };

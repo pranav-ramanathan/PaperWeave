@@ -53,3 +53,9 @@ export function ligatures(
   if (at < run.length) out.push([from + at, to]);
   return out;
 }
+
+/** The text `s` prints: each ligature as its one character (`straight` as for `ligatures`). */
+export const ligatured = (s: string, straight: boolean): string =>
+  ligatures(s, 0, s.length, straight)
+    .map((r) => r[2] ?? s.slice(r[0], r[1]))
+    .join('');

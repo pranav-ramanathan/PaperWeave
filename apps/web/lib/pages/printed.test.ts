@@ -593,4 +593,32 @@ describe('printedRuns: citation labels from the .aux', () => {
     const edited = SRC2.replace('Rural parents', 'Rural families');
     expect(said(SRC2, [line1('[1]')], { k: '1', l: '2' }, edited)).toEqual([['\\cite{k}', '[1]']]);
   });
+
+  // Review of #542: under natbib's longnamesfirst the first citation of a key prints its long
+  // author list, which the page cannot tell from the others. Read from the paper's LaTeX.
+  test("natbib's longnamesfirst: a key whose author lists differ is left to the PDF", () => {
+    const src = SRC2.replace('\\cite{k}', '\\citet{k}').replace('\\cite{l}', '\\citet{l}');
+    const words = [
+      ...line1('Knuth').words.slice(0, 5),
+      w('(1984)', 1),
+      ...line1('').words.slice(5),
+    ];
+    const b = built(src, [{ ...line1(''), words }, line2]);
+    const cites = {
+      k: { number: '1', year: '1984', short: 'Knuth' },
+      l: { number: '2', year: '2014', short: 'Larson et al.', long: 'Larson, Smith, and Jones' },
+    };
+    const said = (paper?: string) =>
+      [...printedRuns({ ...b.map, cites }, b.pages, here(src), 'main.tex', paper)].map(([k, r]) => [
+        k,
+        r.text,
+      ]);
+    expect(said()).toEqual([
+      ['\\citet{k}', 'Knuth (1984)'],
+      ['\\citet{l}', 'Larson et al. (2014)'],
+    ]);
+    expect(said(`\\usepackage[longnamesfirst]{natbib}\n${src}`)).toEqual([
+      ['\\citet{k}', 'Knuth (1984)'],
+    ]);
+  });
 });
