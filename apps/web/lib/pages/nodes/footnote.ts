@@ -31,6 +31,12 @@ import type { MiniExit } from '../mini-editor';
 /** The class of an open note's box. */
 export const NOTE_CLASS = 'pw-fn-note';
 
+/**
+ * The class of every part typed in an editor of its own (`partEditor`): a note, a caption, a table's
+ * cell, a title block's field. One with the keyboard is an open field (PagesView.ts `fieldOpen`).
+ */
+export const PART_CLASS = 'pw-part-editor';
+
 export const NOTE_CSS = `
 .pw-c.pw-fn-open{position:relative}
 /* A block's own box clips what is drawn below its last line; off while a note in it is open. */
@@ -165,7 +171,7 @@ export function partEditor(o: PartOptions, first: Note): PartEditor {
       editable: () => o.editable(),
       ...(o.nodeViews ? { nodeViews: o.nodeViews } : {}),
       attributes: {
-        class: o.className,
+        class: `${PART_CLASS} ${o.className}`,
         role: 'textbox',
         'aria-label': o.label,
         'aria-multiline': 'false',

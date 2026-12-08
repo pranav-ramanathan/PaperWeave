@@ -72,6 +72,52 @@ export async function settledPaper(
 }
 
 /**
+ * A paper imported and open in Pages with its own look held back until `release`: its build has
+ * succeeded, its line map is made and the page is settled on it, drawn in the class's checked-in
+ * look (`data-look` pending). The look arrives when the test says, to land while a field is open
+ * (P20, FIELDOPEN-PARTS).
+ */
+export async function lookHeldPaper(
+  browser: Parameters<typeof person>[0],
+  paper: { name: string; files: { path: string; text: string | Buffer }[] },
+  who: string,
+): Promise<{ page: Page; release: () => void }> {
+  const { page, email } = await person(browser, who);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  let release = () => {};
+  const look = new Promise<void>((r) => (release = r));
+  await page.route('**/projects/*/builds/*/look', async (route) => {
+    await look;
+    await route.fallback();
+  });
+  await signInWithPaper(page, email, `${who} ${run}`, paper.files);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
+  let build = '';
+  await expect
+    .poll(
+      async () => {
+        const b = (await builds(page)).latest;
+        if (b?.status !== 'succeeded' || b.stale) return b?.status ?? 'waiting';
+        await mapBuilds();
+        const res = await page.request.get(`/projects/${projectOf(page)}/builds/${b.id}/lines`);
+        if (res.status() !== 200) return `no line map yet (${res.status()})`;
+        build = b.id;
+        return 'mapped';
+      },
+      {
+        message: 'the paper has built, and the build has a line map',
+        timeout: 240_000,
+        intervals: [500],
+      },
+    )
+    .toBe('mapped');
+  await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 90_000 });
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'pending');
+  return { page, release };
+}
+
+/**
  * The paper open in Pages on `page` is settled on its latest build (see `settledPaper`); `after`:
  * a build later than that one, of the text as it is now. `pictures`: the blocks that must be drawn
  * from the build (every one, unless a spec names those it is about).

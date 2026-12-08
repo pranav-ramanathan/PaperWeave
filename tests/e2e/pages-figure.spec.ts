@@ -12,7 +12,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { readZip } from '../../packages/server/src/archive';
 import { atRest } from './helpers';
-import { GALLEY, settledPaper, VIEW } from './pages-drawn';
+import { GALLEY, lookHeldPaper, settledPaper, VIEW } from './pages-drawn';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
@@ -199,4 +199,54 @@ test('a figure: its caption typed in place, its description, its placement, and 
   await savedAs(page, want);
   await expect(page.locator(`${GALLEY} > [data-crop="figure"]`)).toHaveCount(1);
   await atRest(page);
+});
+
+test('a caption being typed in is not drawn again under the keys as the paper’s look arrives', async ({
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  // The paper's own look is held back until the caption is being typed in: it arrives then, and
+  // the page is drawn again in it, a new view. Drawn again under the caption, the caption was taken
+  // down mid-word and the keys after it went nowhere (FIELDOPEN-PARTS, as P20 for a title).
+  const { page, release } = await lookHeldPaper(
+    browser,
+    {
+      name: 'figure look',
+      files: [
+        { path: 'main.tex', text: MAIN },
+        { path: 'dot.png', text: PNG },
+      ],
+    },
+    'pages-figure-look',
+  );
+  const caption = page.getByRole('textbox', { name: 'Caption of Figure 1' });
+  await expect(caption).toHaveText('Counts at the site by morning.', { timeout: 60_000 });
+  await caption.click();
+  await expect(caption).toBeFocused();
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'pending');
+  await page.locator(GALLEY).evaluate((el) => el.setAttribute('data-was', ''));
+  // A build of the typed text is not settled on while the test reads the page.
+  const buildLines = '**/builds/*/lines';
+  await page.route(buildLines, (route) => route.fulfill({ status: 202, json: { pending: true } }));
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Early');
+  const arrived = page.waitForResponse('**/builds/*/look');
+  release();
+  await arrived;
+  await page.keyboard.type(' ones were higher.');
+  // Not drawn again while the caption has the keyboard: the caption is the one typed in.
+  const typed = 'Counts at the site by morning. Early ones were higher.';
+  await expect(caption).toBeFocused();
+  await expect(caption).toHaveText(typed);
+  await expect(page.locator(`${GALLEY}[data-was]`)).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  // Left, the page is drawn again in the paper's look, with the caption as typed.
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 60_000 });
+  await expect(page.locator(`${GALLEY}[data-was]`), 'the page was drawn again').toHaveCount(0);
+  await expect(caption).toHaveText(typed);
+  await savedAs(
+    page,
+    MAIN.replace('\\caption{Counts at the site by morning.}', `\\caption{${typed}}`),
+  );
+  await page.unroute(buildLines);
 });
