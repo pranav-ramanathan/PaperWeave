@@ -81,6 +81,38 @@ describe('paginateSettled', () => {
     expect(where(pag, blocks).slice(1)).toEqual(['title@0/20', 'left@0/60', 'right@1/60']);
   });
 
+  test('a figure LaTeX set at the head of the next column stays there while the paragraph written after it is typed in (P15b)', () => {
+    // DAWN's page 1: the abstract ends low in the left column, the teaser figure (written after
+    // it, `[t]`) heads the right column, and the Introduction goes on in the left column under the
+    // abstract, then on in the right column under the figure.
+    const fig: Block = { id: 'fig', kind: 'box', height: 50, float: true, at: rows(1, 0, 1) };
+    const built = [
+      text('a', 4, { at: rows(0, 0, 4) }),
+      fig,
+      heading('h'),
+      text('p', 7, { at: [...rows(0, 62, 3), ...rows(1, 50, 4)] }),
+      text('q', 1, { at: rows(1, 90, 1) }),
+    ];
+    const settled = paginateSettled(built, RULES, SHAPE);
+    expect(settled.places[1].apart).toBe(true);
+    expect(where(settled, built)).toEqual(['a@0/0', 'fig@1/0', 'h@0/52', 'p@0/62', 'q@1/90']);
+    // A word typed in "p": it is new, and where its rows go is the page builder's until the next
+    // build. The figure is still where the build set it, and "h" and "p" go on where the abstract
+    // ended, not under the figure in the right column (its next proven text, "q", is below it).
+    const typed = [...built.slice(0, 3), text('p', 7, { changed: true }), built[4]];
+    const pag = paginateSettled(typed, RULES, SHAPE);
+    expect(pag.places[1].apart).toBe(true);
+    expect(where(pag, typed)).toEqual(['a@0/0', 'fig@1/0', 'h@0/52', 'p@0/62', 'q@1/90']);
+    expect(pag.places[3].splits).toEqual([3]);
+    // A box that is no float (a display LaTeX could not move) is set in reading order, as before:
+    // the paragraph after it goes on under it.
+    const box: Block = { ...fig, float: undefined };
+    const fixed = [built[0], box, ...typed.slice(2)];
+    const inOrder = paginateSettled(fixed, RULES, SHAPE);
+    expect(inOrder.places[1].apart).toBeUndefined();
+    expect(where(inOrder, fixed).slice(0, 3)).toEqual(['a@0/0', 'fig@1/0', 'h@1/62']);
+  });
+
   test('proven rows are where the build set them, the glue and line heights aside', () => {
     // TeX's lines are 9.5 apart, not the look's 10, and the build put "b" lower than the glue
     // would: the rows are the build's all the same.

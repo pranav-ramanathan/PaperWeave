@@ -643,11 +643,13 @@ export function createHard(env: HardEnv): Hards {
     const r = pieces[0]!;
     const fullWidth = r.fit === 'text' || envOfNode(node) === 'twocolumn';
     const span = one && fullWidth && env.frame.cols > 1 ? env.frame.cols : 1;
+    const what = envOfNode(node);
     return {
       kind: 'box',
       height: height(node),
       preserveHeight: true,
       ...(span > 1 ? { span } : {}),
+      ...(isFigure(what) || isTable(what) ? { float: true } : {}),
       ...(one ? { at: { page: r.page, x: r.x, y: r.y } } : {}),
     };
   };
