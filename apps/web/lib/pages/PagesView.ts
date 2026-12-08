@@ -308,7 +308,10 @@ export type PagesHandle = {
   land: (at: PagesPlace | null, how?: 'nearest' | 'third') => void;
   /** What a comment or a proposal made now is about (`Mounted.stretch`, G1-F30). */
   stretch: () => SourceRange | Refused | null;
-  /** Select a stretch of the file's text on the page, scrolled to, with the keyboard (G1-F30). */
+  /**
+   * Select a stretch of the file's text on the page, scrolled to, with the keyboard (G1-F30).
+   * While no view is drawn, the stretch is the `start` of the next one.
+   */
   select: (from: number, to: number) => void;
 };
 
@@ -543,13 +546,15 @@ export function PagesView({
     onScreen.current = null;
     setDrawn(undefined);
     mounted.current = null;
-    if (handle?.current)
-      Object.assign(handle.current, {
+    const at = handle?.current;
+    if (at)
+      Object.assign(at, {
         read: () => null,
         held: () => null,
         land: () => {},
         stretch: () => null,
-        select: () => {},
+        // Selected once a view is drawn again (`start`).
+        select: (from: number, to: number) => void (at.start = { anchor: from, head: to }),
       });
   };
 

@@ -303,6 +303,16 @@ export const sourceText = (page: Page) =>
 export const showSource = (page: Page) =>
   page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Source' }).click();
 
+/**
+ * The drawn paper on a file's page: Pages where the web server was started with PAGES=1 (the old
+ * visual view is hidden behind it then), else the old visual view. The same as pages-drawn's
+ * GALLEY with PAGES on.
+ */
+export const PAPER =
+  process.env.PAGES === '1'
+    ? '[data-testid="pages-view"] .pg-galley:not(.pg-probe)'
+    : '.editor .visual .ProseMirror';
+
 /** On a file's page, switch to the visual view. */
 export const showVisual = (page: Page) =>
   page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Visual' }).click();

@@ -2,7 +2,16 @@
 // rejects; a proposal about text that has changed says so. Needs the services and the sync
 // server.
 import { expect, type Page, test } from '@playwright/test';
-import { audit, clickAfter, person, run, selectWord, showSource, typingSaved } from './helpers';
+import {
+  audit,
+  clickAfter,
+  PAPER,
+  person,
+  run,
+  selectWord,
+  showSource,
+  typingSaved,
+} from './helpers';
 import {
   allowModel,
   drawer,
@@ -24,7 +33,7 @@ const MAIN = [
   '\\end{document}',
   '',
 ].join('\n');
-const VISUAL = '.editor .visual .ProseMirror';
+const VISUAL = PAPER;
 const SOURCE = '.editor .cm-content';
 const panel = (page: Page) => page.getByRole('region', { name: 'Proposed changes' });
 /** How the Review drawer names a person: the part of their address before the @. */

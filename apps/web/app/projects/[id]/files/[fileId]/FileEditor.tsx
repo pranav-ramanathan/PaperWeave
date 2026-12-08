@@ -526,7 +526,11 @@ export default function FileEditor(props: {
     held: () => null,
     land: () => {},
     stretch: () => null,
-    select: () => {},
+    // Asked for before Pages is drawn ("Show in the text" as the file arrives): the view selects
+    // it once it is there, as it takes the toggle's place.
+    select: (from, to) => {
+      pagesHandle.current.start = { anchor: from, head: to };
+    },
   });
   /** The file is shut, as the editors are while it has not arrived. */
   const [locked, setLockedState] = useState(true);
