@@ -3,9 +3,9 @@
 // is drawn as text at the foot of the page its mark is on, under the footnote rule, in the order the
 // PDF prints them, each row on the PDF's baseline within the fidelity suite's tolerance (measured as
 // pages-fidelity measures a row's baseline). A press on a note opens it there for typing, and what
-// is typed is saved as only the note's bytes. A note that grows by a line takes a line more at the
-// foot: the page's text ends a line sooner, and nothing is drawn under anything. And axe finds
-// nothing wrong. Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
+// is typed is saved as only the note's bytes. A note that grows past the room its page has left
+// takes it from the page: a row of the text, or of the note split at its foot, goes on to the next
+// page, and nothing is drawn under anything or below the text block. And axe finds nothing wrong. Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -197,6 +197,23 @@ async function clear(page: Page) {
     ).toBeGreaterThan(rule.bottom);
   }
   expect(overlapping(await everything(page))).toEqual([]);
+  // Above the page number, on every sheet.
+  const folios = await page.locator(`${VIEW} .pg-sheet`).evaluateAll(
+    (sheets, PX) =>
+      sheets.map((s) => {
+        const top = s.getBoundingClientRect().top;
+        const folio = s.querySelector('.pg-folio');
+        return {
+          sheet: Number((s as HTMLElement).dataset.page),
+          top: folio ? (folio.getBoundingClientRect().top - top) / PX : Infinity,
+        };
+      }),
+    PX,
+  );
+  for (const r of rows) {
+    const folio = folios.find((f) => f.sheet === r.sheet)!;
+    expect(r.bottom, `page ${r.sheet}: “${r.text}” above the page number`).toBeLessThan(folio.top);
+  }
 }
 
 test('footnotes: drawn at the foot of their page as the PDF prints them, and typed in there', async ({
@@ -273,7 +290,11 @@ test('footnotes: drawn at the foot of their page as the PDF prints them, and typ
 
   // Typed at its end: saved as only the note's bytes.
   await page.keyboard.press('End');
-  const more = ' Headers are counted with the payload, since they go over the same link.';
+  // Three lines more: more than the room left at the foot of its page.
+  const more =
+    ' Headers are counted with the payload, since they go over the same link, and so are the' +
+    ' acknowledgements each copy sends back once it has applied an edit, which are small but as' +
+    ' many as the edits; a copy that was offline sends them all at once when it is back.';
   await page.keyboard.type(more);
   const typed = MAIN.replace(NOTE, NOTE.replace(/\}$/, `${more}}`));
   await expect.poll(() => exported(page), { timeout: 15_000 }).toBe(typed);
@@ -285,19 +306,20 @@ test('footnotes: drawn at the foot of their page as the PDF prints them, and typ
   await expect(editor).toHaveCount(0);
   await expect(page.locator(GALLEY)).toBeFocused();
 
-  // The note is a line longer at the foot of its page, which was full: a row of the page's text,
-  // or of the note split at its foot, goes on to the next page, as the paginator decides.
-  // Nothing is under anything, as laid out before the build of the new text and once it is in.
+  // The note is longer at the foot of its page, by more than the room the page had left: a row
+  // of the page's text, or of the note split at its foot, goes on to the next page, as the
+  // paginator decides. Nothing is under anything, or below the page's text block, as laid out
+  // before the build of the new text and once it is in.
   await expect
     .poll(async () => (await drawnNotes(page)).rows.filter((r) => r.note === 'Footnote 2').length)
-    .toBe(before + 1);
+    .toBeGreaterThan(before + 1);
   await atRest(page);
   expect(await others()).toBeLessThan(full);
   await clear(page);
   await settledOn(page, build);
-  expect((await drawnNotes(page)).rows.filter((r) => r.note === 'Footnote 2').length).toBe(
-    before + 1,
-  );
+  expect(
+    (await drawnNotes(page)).rows.filter((r) => r.note === 'Footnote 2').length,
+  ).toBeGreaterThan(before + 1);
   expect(await others()).toBeLessThan(full);
   await clear(page);
   expect(await exported(page)).toBe(typed);

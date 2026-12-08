@@ -368,9 +368,8 @@ export function paginateSettled(
     });
   /**
    * Lay blocks out by the page builder from row `line` of block `b`, below what is in the slice
-   * being filled: up to the end (null), or to a slice that starts in step with the build (its notes
-   * held over too: `feetAsBuilt`), whose
-   * block and line are returned. A float among them is laid out where it is written, as any box;
+   * being filled: up to the end (null), or to a slice that starts in step with the build, its
+   * notes held over too (`feetAsBuilt`), whose block and line are returned. A float among them is laid out where it is written, as any box;
    * the floats set apart before them keep their room (the page builder's column starts below one
    * at the slice's head, and ends above one further down).
    */
