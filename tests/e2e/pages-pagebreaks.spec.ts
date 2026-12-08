@@ -33,6 +33,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { declaredTheorems } from '../../packages/latex/src/envs.ts';
+import { THEOREM_LIKE } from '../../packages/latex/src/parse.ts';
 import { drawn, GALLEY, norm, settledPaper, STATUS, VIEW } from './pages-drawn';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -182,9 +184,17 @@ for (const paper of PAPERS)
     }
 
     // ---- Every line the build proves is on the sheet of its page, its baseline in its row.
-    // (Not the lines inside a theorem or a float: those are in its picture.)
+    // (Not the lines inside a float: those are in its picture. A theorem's are, since P32 draws
+    // it as text: the build still has its rectangle, which the page does not show.)
+    const theorems = new Set([
+      ...THEOREM_LIKE,
+      ...declaredTheorems(
+        Object.fromEntries(paper.files.map((f) => [f.path, f.text.toString('utf8')])),
+      ),
+    ]);
+    const picture = (r: { env: string }) => r.env !== 'footnote' && !theorems.has(r.env);
     const pictured = (b: { from: number }) =>
-      map.rects.some((r) => r.env !== 'footnote' && b.from >= r.from && b.from < r.to);
+      map.rects.some((r) => picture(r) && b.from >= r.from && b.from < r.to);
     const proven = map.blocks.filter((b) => !pictured(b)).flatMap((b) => b.lines);
     expect(proven.length, 'the line map proves some lines').toBeGreaterThan(0);
     for (const p of sheets) {
@@ -202,7 +212,7 @@ for (const paper of PAPERS)
 
     // ---- Every picture once, on the sheet and at the place of its rectangle.
     const blocks = [...new Map(map.rects.map((r) => [r.n, r])).values()]
-      .filter((r) => r.env !== 'footnote')
+      .filter(picture)
       .sort((a, b) => a.from - b.from);
     const pictures = await page
       .locator(`${GALLEY} > [data-crop]:not(.pg-covered)`)

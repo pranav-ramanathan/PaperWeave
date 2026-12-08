@@ -24,6 +24,7 @@ import { countedOf } from '../counted';
 import type { BlockRole, PagesFeature } from '../feature';
 import { type Mini, miniEditor } from '../mini-editor';
 import type { Numbered } from '../numbers';
+import { unprintedOf } from '../pageone';
 import { closesTheorem, opens, theoremsOf } from '../regions';
 import type { Face } from '../styles';
 import {
@@ -73,6 +74,12 @@ type Info = {
   roles: Map<PMNode, BlockRole>;
   /** The theorem each body block is in (the innermost). */
   owner: Map<number, Drawn>;
+};
+
+/** A block that prints nothing and takes no room: a `\label`, a comment. */
+const quiet = (node: PMNode) => {
+  const k = unprintedOf(node);
+  return k === 'label' || k === 'comment';
 };
 
 export const theorems: PagesFeature = {
@@ -167,13 +174,19 @@ export const theorems: PagesFeature = {
         const head = headOf(t, numberOf(doc, t.first), look, titles.get(t.env));
         const isPara = (i: number) =>
           i > t.first && i < t.last && doc.child(i).type.name === 'paragraph';
+        // A `\label` or a comment between the `\begin` and the first words (`\begin{lemma}
+        // \label{l}`) prints nothing: the head is still at the start of the first paragraph.
+        let a = t.first + 1;
+        while (a < t.last && quiet(doc.child(a))) a++;
+        let z = t.last - 1;
+        while (z > t.first && quiet(doc.child(z))) z--;
         const proof = defaultKind(t.env) === 'proof';
         const d: Drawn = {
           ...t,
           head,
           faces,
-          headPara: isPara(t.first + 1) ? t.first + 1 : -1,
-          lastPara: isPara(t.last - 1) ? t.last - 1 : -1,
+          headPara: isPara(a) ? a : -1,
+          lastPara: isPara(z) ? z : -1,
           lead: (look?.indent ?? 0) + widthOf(head, faces, look?.gap ?? null),
           proof,
         };
@@ -566,7 +579,12 @@ function leaveAtEnd(view: EditorView, info: Info): boolean {
   const para = $h.parent;
   if (para.type.name !== 'paragraph' || para.content.size) return false;
   const i = $h.index(0);
-  const d = info.theorems.find((t) => t.last === i + 1);
+  // The last of its body, but for what prints nothing (a `\label`, a comment).
+  const last = (t: Drawn) => {
+    for (let k = i + 1; k < t.last; k++) if (!quiet(state.doc.child(k))) return false;
+    return i > t.first && i < t.last;
+  };
+  const d = info.theorems.findLast(last);
   if (!d) return false;
   const end = state.doc.child(d.last);
   view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, startOf(state.doc, d.last))));
