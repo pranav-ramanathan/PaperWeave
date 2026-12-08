@@ -314,8 +314,8 @@ export const PAPER =
     : '.editor .visual .ProseMirror';
 
 /**
- * On a file's page, Pages chosen by hand where the paper opened in Source, as a person does (two
- * columns, several files: lib/pages/opens.ts); a paper open in Pages is left as it is. Once the
+ * On a file's page, Pages chosen by hand where the paper opened in Source, as a person does
+ * (several files: lib/pages/opens.ts); a paper open in Pages is left as it is. Once the
  * editor is made, which has chosen the view it opens in, so that the click is heard.
  */
 export async function choosePages(page: Page) {

@@ -35,6 +35,7 @@ export const maths: PagesFeature = {
         env.relayout('rebreak');
       },
       left: env.toolsAfter,
+      passed: (node, pos) => !!env.atomSaid(node, pos).hidden,
     });
     // The macros the formulas are drawn with are the paper's as they were when the page was made
     // (FileEditor's `macros`). One the file's text defines differently now is drawn the old way,

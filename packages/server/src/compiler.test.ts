@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { describeImport, papers, summarizeImport } from './import.ts';
 
@@ -31,30 +33,80 @@ test('a package loaded by the paper own class or style, through RequirePackage',
   ).toBe('xelatex');
 });
 
-test('a class that loads a package only under XeTeX or LuaTeX (acmart) is built with pdfLaTeX', () => {
-  // acmart.cls, as a paper ships it: unicode-math in the branch for the Unicode engines only.
-  const acmart = [
-    '\\LoadClass{article}',
-    '\\ifPDFTeX',
-    '  \\RequirePackage[tt=false, type1=true]{libertine}',
-    '\\else',
-    '  \\RequirePackage{unicode-math}',
-    '\\fi',
-  ].join('\n');
+// acmart.cls 2.16 loads unicode-math this way; the paper builds with pdfLaTeX.
+const acmartShape =
+  '\\LoadClass{article}\n\\newif\\if@new\n\\if@new\n  \\ifxetex\n    \\RequirePackage{unicode-math}\n  \\else\n    \\ifluatex\n      \\RequirePackage{unicode-math}\n    \\else\n      \\RequirePackage[T1]{fontenc}\n    \\fi\n  \\fi\n\\fi\n';
+const ownClass = (cls: string, pre = '') => ({
+  'main.tex': `\\documentclass{my}\n${pre}\n\\begin{document}Hi.\\end{document}\n`,
+  'my.cls': cls,
+});
+
+test('a package a class or style loads only under one engine does not choose the engine', () => {
+  expect(compiler(ownClass(acmartShape))).toBe('pdflatex');
+  for (const guard of [
+    '\\iftutex',
+    '\\ifXeTeX',
+    '\\ifLuaTeX',
+    '\\ifdefined\\directlua',
+    '\\ifx\\XeTeXversion\\undefined\\else',
+    '\\ifPDFTeX\\RequirePackage[T1]{fontenc}\\else',
+  ])
+    expect(compiler(ownClass(`${guard}\n  \\RequirePackage{fontspec}\n\\fi\n`)), guard).toBe(
+      'pdflatex',
+    );
   expect(
     compiler({
-      'main.tex': '\\documentclass[sigconf]{acmart}\n\\begin{document}Hi.\\end{document}\n',
-      'acmart.cls': acmart,
+      'main.tex': doc('\\usepackage{my}'),
+      'my.sty': '\\ifluatex\\RequirePackage{luacode}\\fi\n',
     }),
   ).toBe('pdflatex');
-  // The paper's own preamble still decides, whatever its class tests.
+  // A name declared or defined is not a test, and a macro with braced branches has no \fi.
+  for (const cls of [
+    '\\newif\\ifxetex\n\\ifx\\XeTeXversion\\undefined\\else\\xetextrue\\fi\n\\ifxetex\\RequirePackage{fontspec}\\fi\n',
+    '\\let\\ifPDF\\ifPDFTeX\n\\ifxetex\\RequirePackage{fontspec}\\fi\n',
+    '\\ifxetex\n  \\newcommand{\\iflang}[1]{#1}\\ifthenelse{\\boolean{x}}{}{}\n  \\RequirePackage{fontspec}\n\\fi\n',
+  ])
+    expect(compiler(ownClass(cls)), cls).toBe('pdflatex');
+});
+
+test('the paper own preamble still chooses, and so does a class that loads the package outside the test', () => {
+  expect(compiler(ownClass(acmartShape, '\\usepackage{fontspec}'))).toBe('xelatex');
+  expect(
+    compiler(
+      ownClass('\\ifxetex\\setmainfont{Libertinus Serif}\\fi\n\\RequirePackage{fontspec}\n'),
+    ),
+  ).toBe('xelatex');
+  // A test whose \fi is not found is not cut.
+  expect(compiler(ownClass('\\ifxetex\n\\RequirePackage{fontspec}\n'))).toBe('xelatex');
+});
+
+test('a style that stops with an error under some engine still chooses by what it loads under the others', () => {
+  // fontsetup.sty and spark-otf.sty, in TeX Live, have these shapes.
   expect(
     compiler({
-      'main.tex':
-        '\\documentclass{acmart}\n\\usepackage{fontspec}\n\\begin{document}Hi.\\end{document}\n',
-      'acmart.cls': acmart,
+      'main.tex': doc('\\usepackage{my}'),
+      'my.sty':
+        '\\iftutex\n  \\RequirePackage{fontspec}\n\\else\n  \\PackageError{my}{Use Unicode-compliant TeX-engines}{}\n\\fi\n',
     }),
   ).toBe('xelatex');
+  expect(
+    compiler({
+      'main.tex': doc('\\usepackage{my}'),
+      'my.sty':
+        '\\ifxetex\\else\\ifluatex\\else\n  \\@latex@error{XeLaTeX or LuaLaTeX only}\\@ehc\n\\fi\\fi\n\\ifluatex\\RequirePackage{luacode}\\fi\n',
+    }),
+  ).toBe('lualatex');
+});
+
+test('copied-perturbed, which ships acmart.cls 2.16, builds with pdfLaTeX as its 00README.json says', () => {
+  const dir = join(import.meta.dirname, '../../../research/pdf-edit/corpus2/copied-perturbed');
+  const entries = readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((p) => statSync(join(dir, p)).isFile())
+    .map((path) => ({ path, bytes: readFileSync(join(dir, path)) }));
+  expect(JSON.parse(readFileSync(join(dir, '00README.json'), 'utf8')).process.compiler).toBe(
+    'pdflatex',
+  );
+  expect(describeImport(entries).report.compiler).toBe('pdflatex');
 });
 
 test('a commented-out package does not count', () => {

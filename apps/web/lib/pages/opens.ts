@@ -2,8 +2,8 @@
 // Source, with its real PDF beside the code, and the status says why in one line (FileEditor).
 // The person can still switch to Pages (Mod+Shift+L), and that choice is kept for the file.
 //
-// The rule, read from the paper's root file: its text is in other files. It is one line, to be
-// taken out when its milestone lands (P36). Two columns (P15b) open in Pages.
+// The rule, read from the paper's root file: its text is in other files (until P36). Two columns
+// open in Pages: they edit byte-exactly and build there (tests/e2e/pages-accept.spec.ts).
 
 /** Why a paper opens in Source, in words that follow "Opened in Source: ", or null: in Pages. */
 export function sourceFirst(root: string): string | null {

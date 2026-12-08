@@ -351,7 +351,7 @@ function frozenOf(typing: Typing, para: Para): Line[] {
  * The text styles a feature may set a block in (`TextStyle.tag`), and the copy of the galley's
  * element each is measured from: the style sheet gives the face, as it does the body's.
  */
-const FONT_PROBES: Record<string, string> = { abstract: 'p.pg-abs' };
+const FONT_PROBES: Record<string, string> = { abstract: 'p.pg-abs', 'thm-it': 'p.pg-thm-it' };
 
 const fontOfStyle = (cs: CSSStyleDeclaration) =>
   `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
@@ -417,10 +417,13 @@ function readFonts(root: HTMLElement): Fonts {
       let font = cache.get(key);
       if (font === undefined) {
         const cs = bases.get(tag) ?? bases.get('p')!;
-        const italic = marks.includes('emph') || marks.includes('textit');
+        // `\emph` in italic text (a theorem's body, P32) is upright, as TeX sets it.
+        const upright = cs.fontStyle === 'italic' && marks.includes('emph');
+        const italic = !upright && (marks.includes('emph') || marks.includes('textit'));
         const weight = marks.includes('textbf') ? bold : cs.fontWeight;
         const family = marks.includes('texttt') ? mono : cs.fontFamily;
-        font = `${italic ? 'italic' : cs.fontStyle} ${weight} ${cs.fontSize} ${family}`;
+        const style = upright ? 'normal' : italic ? 'italic' : cs.fontStyle;
+        font = `${style} ${weight} ${cs.fontSize} ${family}`;
         cache.set(key, font);
       }
       return font;

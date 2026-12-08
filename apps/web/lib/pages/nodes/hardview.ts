@@ -86,7 +86,14 @@ import { sliceOf } from '../anchors';
 import { type AtomSaid, cut } from '../erase';
 import { Crops, cropState, type HardBlock, matchRects, type Rect } from '../crops';
 import { setFootnotes } from '../footmarks';
-import { noteDocOf, type PrintedNote, setPrinted } from '../feet';
+import {
+  drawnNotes,
+  noteDocOf,
+  type PrintedNote,
+  printedBuild,
+  printedNotes,
+  setPrinted,
+} from '../feet';
 import type { HardBuild, HardFeed } from '../hardfeed';
 import type { HeldEdits } from '../held';
 import { OVERLAP_SHARE } from '../honest';
@@ -95,7 +102,13 @@ import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import { isFootnoteText, unprintedOf } from '../pageone';
 import { type PdfDocLike, PdfDocs } from '../pdfdoc';
 import { escapedWords, escapePercents, percentWords, strayPercent } from '../percent';
-import { footMark, isFootnote, regionsOf, withoutTrailingComments } from '../regions';
+import {
+  footMark,
+  isFootnote,
+  regionsOf,
+  theoremRegions,
+  withoutTrailingComments,
+} from '../regions';
 import { readScreen } from '../selection';
 import { type Frame, q } from '../sheets';
 import {
@@ -148,6 +161,11 @@ export type HardEnv = {
   resize(): void;
   /** The theorem names of the paper (regions.ts `theoremsOf`). */
   theorems: ReadonlySet<string>;
+  /**
+   * Theorems are drawn in place (P32, features/theorems.ts): their `\begin` and `\end` blocks
+   * are not pictures, and nothing of their bodies is covered.
+   */
+  inPlace?: boolean;
   /** The page's shape: where a footnote's picture goes on its sheet. */
   frame: Frame;
   /** Where an edit made on the page and not in the paper is held (held.ts, G1-F16). */
@@ -235,6 +253,46 @@ export const envOf = (src: string) =>
   /^\s*\\([a-zA-Z]+)/.exec(src)?.[1] ??
   sizedVerbatimAt(src)?.name ??
   '';
+
+/**
+ * Why LaTeX typed in place of a block's own (`base`) is not saved, in words, or null. One block it
+ * stays: it stands alone (braces in pairs, every environment closed), and in the environment it
+ * was. A title block's field (`field`, P20) keeps its own command. The comments it ends in are
+ * nothing to TeX (G1-F16): `\end{proof} % edited` stands. (A formula's command is `contained`,
+ * checked against how the text around it is read; that check reads inline atoms and displays.
+ * This command names the block's own bytes and nothing else, and the server refuses it if they are
+ * not what was seen.) The head of a theorem drawn in place asks the same of its `\begin` line,
+ * read with its `\end` (features/theorems.ts, P32).
+ */
+export function refusedBlock(base: string, next: string, field = false): string | null {
+  const text = withoutTrailingComments(next).trim();
+  const name = base.trimStart().startsWith('\\begin') ? envOf(base) : '';
+  if (!text || !pasteable(text))
+    return 'This cannot stand alone: a brace or an environment that does not close. Fix it here, press Escape again to drop it, or edit it in the source.';
+  if (name && !(envOf(text) === name && text.endsWith(`\\end{${name}}`)))
+    return `Keep the block's own \\begin{${name}} and \\end{${name}}. Edit around it in the source.`;
+  const command = field ? (/^\\[a-zA-Z]+/.exec(base)?.[0] ?? '') : '';
+  if (command && !new RegExp(`^\\${command}(?![a-zA-Z])`).test(text))
+    return `Keep its own ${command}{…}. Edit around it in the source.`;
+  return null;
+}
+
+/** What is said when a comment `next` ends in would hide the text after it (`commentHides`). */
+export const COMMENT_HIDES =
+  'A comment at its end would hide the text after it on the same line. Edit it in the source.';
+
+/**
+ * Whether a comment that `next` ends in would hide text: a comment runs to the end of its line, so
+ * the text after what command `c` replaces must start on a line of its own, or the comment would
+ * take it too.
+ */
+export function commentHides(next: string, c: Command, ytext: Y.Text): boolean {
+  if (withoutTrailingComments(next) === next.trimEnd()) return false;
+  const to = ytext.doc && Y.createAbsolutePositionFromRelativePosition(c.to, ytext.doc)?.index;
+  if (to === undefined || to === null) return true;
+  const after = ytext.toString().charAt(to);
+  return !(after === '' || after === '\n' || after === '\r');
+}
 
 /**
  * Whether a raw block is one the build draws a rectangle for (blockrects.ts: an environment of its
@@ -386,12 +444,12 @@ export function createHard(env: HardEnv): Hards {
   const notesPrinted = new Map<string, Promise<PrintedNote>>();
   let feetGeneration = 0;
   /**
-   * The build whose notes drawn as text have been read as it printed them, and whether any note is
-   * drawn as text: until they are read, they are set on lines of the page's own, and the page has
-   * not caught up with the build (`caughtUp`).
+   * Whether a note is drawn as text whose lines are read from the build, and the build the notes
+   * were last looked at for (`drawFeet`): until what that build printed is read and the notes are
+   * drawn from it, they are on lines of the page's own, and the page has not caught up (`caughtUp`).
    */
-  let feetRead = '';
   let feetAsText = false;
+  let feetFor = '';
   const printedLinesOf = (k: string, doc: Promise<PdfDocLike>, pieces: readonly Rect[]) => {
     let job = notesPrinted.get(k);
     if (!job) {
@@ -457,6 +515,10 @@ export function createHard(env: HardEnv): Hards {
   /** The footnotes of the text, in order, with where each is and the block it is in. */
   let feet: { node: PMNode; pos: number; block: PMNode }[] = [];
   let read: PMNode | null = null;
+  /** The `\begin` and `\end` blocks of theorems drawn in place (`HardEnv.inPlace`). */
+  let inPlace = new WeakSet<PMNode>();
+  /** A block the build draws a rectangle for, and that is shown as its picture here. */
+  const hardHere = (node: PMNode) => isHard(node) && !inPlace.has(node);
   /**
    * The theorems and footnotes of a document. A theorem's LaTeX is the bridge's: while the
    * bridge's model is not this document (an edit on its way in), the theorems of the blocks that
@@ -470,7 +532,13 @@ export function createHard(env: HardEnv): Hards {
     const was = theorems;
     theorems = new Map();
     covers = new Map();
-    for (const r of regionsOf(doc, env.theorems)) {
+    inPlace = new WeakSet();
+    if (env.inPlace)
+      for (const r of theoremRegions(doc, env.theorems)) {
+        inPlace.add(doc.child(r.first));
+        inPlace.add(doc.child(r.last));
+      }
+    for (const r of env.inPlace ? [] : regionsOf(doc, env.theorems)) {
       const begin = doc.child(r.first);
       const nodes: PMNode[] = [];
       for (let i = r.first; i <= r.last; i++) nodes.push(doc.child(i));
@@ -535,7 +603,7 @@ export function createHard(env: HardEnv): Hards {
     const nodes: PMNode[] = [];
     const at: number[] = [];
     doc.forEach((node, start) => {
-      if (!isHard(node) || covers.has(node)) return;
+      if (!hardHere(node) || covers.has(node)) return;
       nodes.push(node);
       at.push(start);
     });
@@ -551,8 +619,11 @@ export function createHard(env: HardEnv): Hards {
       made.rects === rects &&
       made.nodes.length === nodes.length &&
       made.nodes.every((n, i) => n === nodes[i] && made!.hashes[i] === hashes[i])
-    )
+    ) {
+      // A build with no new rectangles: its notes are still to be read for it (`caughtUp`).
+      if (feetFor !== (now()?.build ?? '')) drawFeet();
       return;
+    }
     made = { nodes, hashes, rects };
     // The place in the text is only used to order blocks that are alike: the document's order is
     // the file's.
@@ -607,7 +678,7 @@ export function createHard(env: HardEnv): Hards {
   const draftRows = (v: HardView) =>
     Math.max(v.open!.mini.value().split('\n').length, v.open!.rows);
   const height = (node: PMNode) => {
-    if (!isHard(node)) return env.rows(node) * env.lineH;
+    if (!hardHere(node)) return env.rows(node) * env.lineH;
     if (open && open.node === node && open.open) {
       // A field's LaTeX opened over its part of the picture (P20): as tall as both reach.
       const at = open.open.inPlace;
@@ -635,7 +706,7 @@ export function createHard(env: HardEnv): Hards {
   /** The block's role in the layout: covered, or a picture set where the build put it. */
   const role = (node: PMNode): BlockRole | undefined => {
     if (covered(node)) return { kind: 'unprinted' };
-    if (!isHard(node) || covers.has(node)) return undefined;
+    if (!hardHere(node) || covers.has(node)) return undefined;
     const pieces = piecesOf(node);
     if (!pieces || stateOf(node) === 'source') return undefined;
     // A picture in pieces (across a page) is set as the layout can: one box goes on one page.
@@ -678,6 +749,7 @@ export function createHard(env: HardEnv): Hards {
   let feetFrom = '';
   function drawFeet() {
     const b = now();
+    feetFor = b?.build ?? '';
     const from = [
       b?.build,
       b?.now,
@@ -779,10 +851,9 @@ export function createHard(env: HardEnv): Hards {
     feetAsText = asText;
     void Promise.all(printed).then((read) => {
       if (generation !== feetGeneration) return;
-      feetRead = b?.build ?? '';
-      setPrinted(env.bridge, new Map(read.filter((r) => r !== null)));
+      setPrinted(env.bridge, b?.build ?? '', new Map(read.filter((r) => r !== null)));
       // The page looks again at whether it has caught up (settle.ts watches `data-notes`).
-      env.root.dataset.notes = feetRead;
+      env.root.dataset.notes = b?.build ?? '';
     });
     for (const [node, v] of footViews)
       if (!keep.has(node)) {
@@ -1737,27 +1808,13 @@ export function createHard(env: HardEnv): Hards {
       // The text under it changed since it was opened: the command would name the new text as its
       // own and overwrite it. Not that.
       if (this.baseNow(o) !== o.base) return CHANGED;
-      // TeX reads nothing in the comments it ends in (G1-F16): `\end{proof} % edited` stands.
-      const text = withoutTrailingComments(next).trim();
-      const name = o.base.trimStart().startsWith('\\begin') ? envOf(o.base) : '';
-      // One block it stays: closed, and in the environment it was. (A formula's command is
-      // `contained`, checked against how the text around it is read; that check reads inline
-      // atoms and displays. This command names the block's own bytes and nothing else, and the
-      // server refuses it if they are not what was seen.)
-      if (!text || !pasteable(text))
-        return 'This cannot stand alone: a brace or an environment that does not close. Fix it here, press Escape again to drop it, or edit it in the source.';
-      if (name && !(envOf(text) === name && text.endsWith(`\\end{${name}}`)))
-        return `Keep the block's own \\begin{${name}} and \\end{${name}}. Edit around it in the source.`;
-      // A title block's field stays that field (P20): its `\\title`, `\\author` or `\\keywords`.
-      const command = o.field ? (/^\\[a-zA-Z]+/.exec(o.base)?.[0] ?? '') : '';
-      if (command && !new RegExp(`^\\${command}(?![a-zA-Z])`).test(text))
-        return `Keep its own ${command}{…}. Edit around it in the source.`;
+      // One block it stays (`refusedBlock`); a title block's field stays that field (P20): its
+      // `\\title`, `\\author` or `\\keywords`.
+      const refused = refusedBlock(o.base, next, !!o.field);
+      if (refused) return refused;
       const c = this.commandFor(next);
       if (!c) return 'That block cannot be edited here. Edit it in the source.';
-      // A comment it ends in runs to the end of the line: the text after the block must start on
-      // a line of its own, or the comment would take it too.
-      if (withoutTrailingComments(next) !== next.trimEnd() && !lineEndsAt(c))
-        return 'A comment at its end would hide the text after it on the same line. Edit it in the source.';
+      if (commentHides(next, c, env.bridge.ytext)) return COMMENT_HIDES;
       const made: Command = { ...c, key: crypto.randomUUID() };
       try {
         const result = await env.run(made);
@@ -1787,15 +1844,6 @@ export function createHard(env: HardEnv): Hards {
       else toText(this.view, this.after() ?? pos + this.node.nodeSize, 1);
     }
   }
-
-  /** Whether the text after what a command replaces starts a new line (or there is none). */
-  const lineEndsAt = (c: Command) => {
-    const ytext = env.bridge.ytext;
-    const to = ytext.doc && Y.createAbsolutePositionFromRelativePosition(c.to, ytext.doc)?.index;
-    if (to === undefined || to === null) return false;
-    const after = ytext.toString().charAt(to);
-    return after === '' || after === '\n' || after === '\r';
-  };
 
   /**
    * A picture never covers a line of text (G1-F16). The layout keeps text and pictures apart
@@ -1837,7 +1885,8 @@ export function createHard(env: HardEnv): Hards {
   };
 
   /** Whether the arrows pass over a top-level block: it prints nothing, or a picture covers it. */
-  const passed = (node: PMNode) => !!unprintedOf(node) || (covers.has(node) && covered(node));
+  const passed = (node: PMNode) =>
+    !!unprintedOf(node) || inPlace.has(node) || (covers.has(node) && covered(node));
 
   /** The first top-level block from index `i` on, that way, that the arrows stop at; or -1. */
   const nextBlock = (doc: PMNode, i: number, dir: 1 | -1) => {
@@ -2193,6 +2242,8 @@ export function createHard(env: HardEnv): Hards {
       if (node.type.name !== 'raw_block') return undefined;
       const doc = env.doc();
       readDoc(doc);
+      // A theorem's `\begin` or `\end` drawn in place is named where it is drawn (P32).
+      if (inPlace.has(node)) return undefined;
       const src = String(node.attrs.src ?? '');
       // What a picture covers, and what prints nothing: the page shows nothing of it.
       if (passed(node)) return { name: cut(src), hidden: true };
@@ -2205,7 +2256,7 @@ export function createHard(env: HardEnv): Hards {
     },
     unlike(node) {
       if (covers.has(node) && covered(node)) return null;
-      if (!isHard(node)) return null;
+      if (!hardHere(node)) return null;
       const what = envOfNode(node) || 'block';
       const state = stateOf(node);
       if (state === 'source') return `${article(what)} is not drawn in Pages yet`;
@@ -2221,12 +2272,19 @@ export function createHard(env: HardEnv): Hards {
       return null;
     },
     // With no hard block on the page there is no picture to wait for.
-    // Nor, until what each title block printed is read, is the page caught up (P20); nor until
-    // the lines of the notes drawn as text are (P15c).
-    caughtUp: (build) =>
-      !env.feed ||
-      ((live.size === 0 || (now()?.build === build && ![...live].some((v) => v.reading()))) &&
-        (!feetAsText || feetRead === build)),
+    // Nor, until what each title block printed is read, is the page caught up (P20); nor, where a
+    // note is drawn as text, until it is drawn from what this build printed of it (P15c): read is
+    // not drawn, and before the notes are looked at for a build they are drawn on lines of their own.
+    caughtUp: (build) => {
+      if (!env.feed) return true;
+      if (live.size > 0 && (now()?.build !== build || [...live].some((v) => v.reading())))
+        return false;
+      const drawn = drawnNotes(env.bridge);
+      return (
+        (!feetAsText && !drawn.asText) ||
+        (printedBuild(env.bridge) === build && drawn.printed === printedNotes(env.bridge))
+      );
+    },
     destroy() {
       offPdf();
       offBibliography();

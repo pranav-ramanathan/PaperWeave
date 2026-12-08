@@ -1,8 +1,9 @@
 // A paper Pages can't lay out well yet opens in Source, with its real PDF beside the code, and the
-// status says why in one line (lib/pages/opens.ts): a root file that reads other files (until P36).
-// A one-column article, and since P15b a two-column paper, still opens in Pages. Pages chosen by
-// hand for such a file stays chosen after a reload. Runs only where the web server was started with
-// PAGES=1 (README.md, "Test slots").
+// status says why in one line (lib/pages/opens.ts): a root file that reads other files (until
+// P36). Pages chosen by hand for such a file stays chosen after a reload. A one-column article,
+// and a two-column paper (which edits byte-exactly and builds in Pages: pages-accept.spec.ts),
+// open in Pages. Runs only where the web server was started with PAGES=1 (README.md, "Test
+// slots").
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
@@ -43,6 +44,22 @@ async function inSource(page: Page, why: string) {
   );
 }
 
+test('a two-column paper opens in Pages, saying nothing of Source', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const { page, email } = await person(browser, 'pages-fallback-two');
+  // One file, as ICML's papers start their columns (the IEEE template reads its sections from
+  // other files, and so opens in Source for that).
+  await signInWithPaper(page, email, `Fallback two columns ${run}`, [
+    {
+      path: 'main.tex',
+      text: '\\documentclass{article}\n\\begin{document}\n\\twocolumn[\\section*{Two columns}]\nText in two columns.\n\\end{document}\n',
+    },
+  ]);
+  await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible();
+  await expect(page.locator('.editor .source .cm-content')).toBeAttached();
+  await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
+});
+
 test('a paper in several files opens in Source and says why; Pages chosen by hand stays after a reload', async ({
   browser,
 }) => {
@@ -57,16 +74,6 @@ test('a paper in several files opens in Source and says why; Pages chosen by han
   await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
   await page.reload();
   await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
-});
-
-// acmart's sigconf, in one file. (The IEEE template reads its sections from other files.)
-test('a two-column paper opens in Pages, saying nothing of Source (P15b)', async ({ browser }) => {
-  test.setTimeout(150_000);
-  const { page, email } = await person(browser, 'pages-fallback-two');
-  await signInWithPaper(page, email, `Fallback two columns ${run}`, fixture('real-acm'));
-  await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible();
-  await expect(page.locator('.editor .source .cm-content')).toBeAttached();
   await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
 });
 

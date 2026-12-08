@@ -16,6 +16,8 @@
 // - An atom the page does not show (a `\label` under a heading, the preamble; what a theorem's
 //   picture covers) is not selected, since a selection nobody can see is no warning: the key is
 //   refused, and the page says what it would have deleted.
+// - A part that goes only with its whole (a theorem's head, its end: P32) is not selected either:
+//   the key is refused, and the page says so.
 // - A picture of more than one block (a theorem: its `\begin`, its body, its `\end`) is not
 //   deleted by a key: the selection is its first block only, and deleting that alone leaves an
 //   environment that does not close.
@@ -41,6 +43,11 @@ export type AtomSaid = {
   hidden?: boolean;
   /** It is more than the one block selected (a theorem): a key does not delete it. */
   more?: boolean;
+  /**
+   * It goes only with the whole it is part of, named here (a theorem's head or its end, P32): it is
+   * never selected, and a key beside it is refused.
+   */
+  whole?: string;
 };
 
 export type EraseEnv = {
@@ -137,6 +144,12 @@ export function eraseKey(view: EditorView, event: KeyboardEvent, env: EraseEnv):
   const node = doc.nodeAt(pos)!;
   const said = env.atom(node, pos);
   event.preventDefault();
+  if (said.whole) {
+    env.say?.(
+      `${key} here would delete ${said.name}, which goes only with the whole of ${said.whole}: nothing was deleted. Edit it in Source.`,
+    );
+    return true;
+  }
   if (said.hidden || !NodeSelection.isSelectable(node)) {
     env.say?.(
       `${key} here would delete ${said.name}, which the page does not show: nothing was deleted. Edit it in Source.`,

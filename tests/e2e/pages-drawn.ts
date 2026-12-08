@@ -274,7 +274,8 @@ export async function drawn(page: Page): Promise<Drawn[]> {
         if (el.nodeType === 3) return el.nodeValue ?? '';
         if (!(el instanceof Element) || el.classList.contains('katex-mathml')) return '';
         return (
-          [...el.childNodes].map(words).join('') + (el.classList.contains('pg-hnum') ? ' ' : '')
+          [...el.childNodes].map(words).join('') +
+          (el.classList.contains('pg-hnum') || el.classList.contains('pg-thm-head') ? ' ' : '')
         );
       };
       const out: Omit<Drawn, 'top' | 'bottom'>[] & { top: number; bottom: number }[] = [];
@@ -346,7 +347,8 @@ export async function drawn(page: Page): Promise<Drawn[]> {
         // side: a piece whose middle is below the row so far starts the next row.
         let row: { top: number; bottom: number; left: number; right: number; text: string } | null =
           null;
-        const number = el.querySelector('.pg-hnum');
+        // A heading's number, a theorem's head (P32): drawn at the start of the first row.
+        const number = el.querySelector('.pg-hnum, .pg-thm-head');
         for (const piece of pieces) {
           for (const r of piece.getClientRects()) {
             if (r.height <= 1 || r.width <= 0) continue;
