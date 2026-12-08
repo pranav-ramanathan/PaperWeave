@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { newPaper, person, run, signIn } from './helpers';
+import { person, run } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -47,9 +47,14 @@ async function inSource(page: Page, why: string) {
 test('a two-column paper opens in Pages, saying nothing of Source', async ({ browser }) => {
   test.setTimeout(150_000);
   const { page, email } = await person(browser, 'pages-fallback-two');
-  await page.goto('/sign-in');
-  await signIn(page, email);
-  await newPaper(page, `Fallback two columns ${run}`, 'ieee');
+  // One file, as ICML's papers start their columns (the IEEE template reads its sections from
+  // other files, and so opens in Source for that).
+  await signInWithPaper(page, email, `Fallback two columns ${run}`, [
+    {
+      path: 'main.tex',
+      text: '\\documentclass{article}\n\\begin{document}\n\\twocolumn[\\section*{Two columns}]\nText in two columns.\n\\end{document}\n',
+    },
+  ]);
   await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible();
   await expect(page.locator('.editor .source .cm-content')).toBeAttached();
   await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
