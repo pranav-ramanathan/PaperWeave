@@ -46,10 +46,6 @@ const HERE = import.meta.dirname;
 const CORPUS = join(HERE, '..', '..', 'research', 'pdf-edit', 'corpus2');
 const RESULTS = join(HERE, '..', '..', 'test-results');
 
-/** Two things, both named: the first is P36, the second a bug of the import, not of Pages. */
-const COPIED_PERTURBED =
-  'P36: every section is in an \\input file, which Pages does not draw; and the build fails: the import picks XeLaTeX (acmart.cls loads unicode-math under \\ifxetex), libertine then wants fontspec fonts';
-
 type Paper = {
   name: string;
   dir: string;
@@ -71,7 +67,6 @@ const PAPERS: Paper[] = [
     dir: join(CORPUS, 'copied-perturbed'),
     root: 'main.tex',
     kind: 'acmart sigconf, two columns, sections in \\input files',
-    missing: COPIED_PERTURBED,
   },
   {
     name: 'iclr-main',
