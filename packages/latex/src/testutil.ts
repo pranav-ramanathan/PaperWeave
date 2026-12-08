@@ -81,7 +81,11 @@ export function assertNoSplitPair(p: Parsed) {
   };
   for (const b of p.blocks) {
     if (split(b.start)) throw new Error(`block starts inside a surrogate pair at ${b.start}`);
-    for (const piece of [...textblocks(b.body), ...floatParts(b.body)].flat())
+    for (const piece of [
+      ...textblocks(b.body),
+      ...floatParts(b.body),
+      ...fieldParts(b.body),
+    ].flat())
       for (const at of [piece.s, piece.e])
         if (split(b.start + at)) throw new Error(`piece boundary inside a pair at ${b.start + at}`);
   }
@@ -113,6 +117,39 @@ function assertPartsTile(body: Body, at: number) {
     }
   }
   if (q > body.text.length) throw new Error(`float parts end at ${at}+${q}, past the block`);
+}
+
+/** The words of a block's title, authors and keywords that are read (P20a), in order. */
+const fieldParts = (body: Body): Piece[][] =>
+  body.kind === 'raw' ? (body.front ?? []).flatMap((f) => (f.pieces ? [f.pieces] : [])) : [];
+
+/**
+ * Throws unless each field of a block's front matter (P20a) is in the block, after the one before
+ * it, and its words, where they are read, tile the inside of its command's braces: a `pre` (`{`),
+ * its words, a `post` (`}`).
+ */
+function assertFieldsTile(body: Body, at: number) {
+  if (body.kind !== 'raw' || !body.front) return;
+  let q = 0;
+  for (const f of body.front) {
+    if (f.s < q || f.e <= f.s || f.e > body.text.length)
+      throw new Error(`front matter field at ${at}+${f.s} is out of place`);
+    q = f.e;
+    const pieces = f.pieces;
+    if (!pieces) continue;
+    const pre = pieces[0];
+    const post = pieces[pieces.length - 1];
+    if (pre.k !== 'pre' || body.text.slice(pre.s, pre.e) !== '{' || pre.s <= f.s)
+      throw new Error(`field at ${at}+${f.s} does not start with its brace`);
+    if (post.k !== 'post' || body.text.slice(post.s, post.e) !== '}' || post.e > f.e)
+      throw new Error(`field at ${at}+${f.s} does not end with its brace`);
+    let p = pre.s;
+    for (const n of pieces) {
+      if (n.s !== p || n.e < n.s) throw new Error(`field piece gap at ${at}+${p}`);
+      p = n.e;
+      assertNoteTiles(n, at);
+    }
+  }
 }
 
 /** Throws unless a footnote's note (P27) tiles its atom: a `pre`, its words, a `post`. */
@@ -149,6 +186,7 @@ export function assertLossless(p: Parsed) {
       if (q !== b.body.text.length) throw new Error(`pieces end at ${at}+${q}`);
     }
     assertPartsTile(b.body, at);
+    assertFieldsTile(b.body, at);
     at += b.body.text.length;
   }
   if (at !== p.src.length) throw new Error(`blocks end at ${at} of ${p.src.length}`);
