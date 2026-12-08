@@ -15,8 +15,6 @@ import { atRest } from './helpers';
 import { GALLEY, settledPaper, VIEW } from './pages-drawn';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
-// CI's browser draws glyphs hinted; so does this run, wherever it is.
-test.use({ launchOptions: { args: ['--font-render-hinting=full'] } });
 
 const SAID = `${VIEW} .pg-said`;
 
