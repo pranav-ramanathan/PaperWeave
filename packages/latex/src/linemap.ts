@@ -194,7 +194,9 @@ function pdfLines(sync: SyncTeX, pages: LineMapPage[]) {
       let best: PdfLine | null = null;
       for (const l of here)
         if (
-          x >= l.x - OVERHANG &&
+          // Starting in the line's box; or left of it and reaching into it: a list item's label
+          // set in the same font as its text, which the PDF's text gives as one piece with it.
+          (x >= l.x - OVERHANG || x + it.width > l.x + OVERHANG) &&
           x <= l.x + l.w + OVERHANG &&
           y >= l.y - l.h - 1 &&
           y <= l.y + l.d + 1 &&
@@ -431,11 +433,14 @@ function mapBlock(
   // a heading, a page's head and foot) comes before its first text. Cut at the earliest place the
   // first text can be read. If a formula, citation or reference comes first, it must print on
   // that same line.
+  // An item's label (its \item, and what opens the list before the first) prints on the line its
+  // first text does, or left of it: the same cut.
   const head0 = segs[0];
-  if (head0.lo === 0 || U.slice(0, head0.lo).every((u) => u.prints)) {
+  const label = kind === 'item' && U.slice(0, head0.lo).every((u) => !u.prints);
+  if (head0.lo === 0 || label || U.slice(0, head0.lo).every((u) => u.prints)) {
     let at = -1;
     for (let p = 0; p < P.length && at < 0; p++) if (matchAt(U, head0.lo, head0.hi, P, p)) at = p;
-    if (at >= 0 && P[at].line > 0 && (head0.lo === 0 || at > lineStart[P[at].line])) {
+    if (at >= 0 && P[at].line > 0 && (head0.lo === 0 || label || at > lineStart[P[at].line])) {
       lines = lines.slice(P[at].line);
       read();
     }
@@ -497,7 +502,7 @@ function mapBlock(
     if (m?.end === P.length) [tail.left, tail.at, tail.end] = [tail.right, m.at, m.end];
   }
   const pinned = (s: Seg | undefined) => !!s && s.left === s.right;
-  const lead = head.lo === 0 ? head.left : 0;
+  const lead = head.lo === 0 || label ? head.left : 0;
   if (!pinned(tail) || P[tail.end - 1].line !== lines.length - 1)
     return fail(
       tail.hi === U.length

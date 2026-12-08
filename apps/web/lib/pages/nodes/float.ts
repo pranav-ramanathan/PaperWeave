@@ -167,6 +167,13 @@ export type CaptionPlace = {
   rect: { y: number; h: number };
   /** CSS pixels to a point. */
   px: number;
+  /**
+   * The figure is as the build printed it. Its caption is then set over the printed one only in
+   * as many lines as the PDF has: in more (a macro drawn as its LaTeX, wider than what TeX set),
+   * the figure would be taller than its picture, over the text the build set under it (P15b, a
+   * float set where the build set it), so the PDF's own caption shows.
+   */
+  fresh?: boolean;
 };
 
 /**
@@ -445,7 +452,10 @@ export class Figure {
       this.cap.style.minHeight = `${Math.max(0, room)}px`;
       const text = this.part!.view.dom;
       const rows = Math.round(text.offsetHeight / lineH);
-      extra = Math.max(0, rows - p.printed.lines) * lineH;
+      if (p.fresh && rows > p.printed.lines && !this.cap.contains(document.activeElement)) {
+        this.cap.hidden = true;
+        this.captionButton.hidden = true;
+      } else extra = Math.max(0, rows - p.printed.lines) * lineH;
     }
     this.host.style.paddingBottom = extra ? `${extra}px` : '';
     if (Math.abs(extra - this.extraPx) >= 0.5) {

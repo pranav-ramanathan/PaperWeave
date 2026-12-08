@@ -1,7 +1,7 @@
 // A paper Pages can't lay out well yet opens in Source, with its real PDF beside the code, and the
-// status says why in one line (lib/pages/opens.ts): two columns (until P15b), or a root file that
-// reads other files (until P36). A one-column article still opens in Pages. Pages chosen by hand
-// for such a file stays chosen after a reload. Runs only where the web server was started with
+// status says why in one line (lib/pages/opens.ts): a root file that reads other files (until P36).
+// A one-column article, and since P15b a two-column paper, still opens in Pages. Pages chosen by
+// hand for such a file stays chosen after a reload. Runs only where the web server was started with
 // PAGES=1 (README.md, "Test slots").
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -43,15 +43,13 @@ async function inSource(page: Page, why: string) {
   );
 }
 
-test('a two-column paper opens in Source and says why; Pages chosen by hand stays after a reload', async ({
+test('a paper in several files opens in Source and says why; Pages chosen by hand stays after a reload', async ({
   browser,
 }) => {
   test.setTimeout(150_000);
-  const { page, email } = await person(browser, 'pages-fallback-two');
-  await page.goto('/sign-in');
-  await signIn(page, email);
-  await newPaper(page, `Fallback two columns ${run}`, 'ieee');
-  await inSource(page, 'this paper has two columns, which Pages doesn’t lay out yet');
+  const { page, email } = await person(browser, 'pages-fallback-files');
+  await signInWithPaper(page, email, `Fallback files ${run}`, fixture('ams-multifile'));
+  await inSource(page, 'this paper is split across several files, which Pages doesn’t handle yet');
 
   // By hand, to Pages: the reason goes, and after a reload the file opens in Pages again.
   await page.keyboard.press('ControlOrMeta+Shift+L');
@@ -62,11 +60,14 @@ test('a two-column paper opens in Source and says why; Pages chosen by hand stay
   await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
 });
 
-test('a paper in several files opens in Source and says why', async ({ browser }) => {
+test('a two-column paper opens in Pages, saying nothing of Source (P15b)', async ({ browser }) => {
   test.setTimeout(150_000);
-  const { page, email } = await person(browser, 'pages-fallback-files');
-  await signInWithPaper(page, email, `Fallback files ${run}`, fixture('ams-multifile'));
-  await inSource(page, 'this paper is split across several files, which Pages doesn’t handle yet');
+  const { page, email } = await person(browser, 'pages-fallback-two');
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await newPaper(page, `Fallback two columns ${run}`, 'ieee');
+  await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
 });
 
 test('a one-column article still opens in Pages, saying nothing of Source', async ({ browser }) => {

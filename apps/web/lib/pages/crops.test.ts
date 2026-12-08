@@ -58,6 +58,25 @@ describe('matchRects', () => {
     expect(out).toEqual([null]);
   });
 
+  test('a title across the columns, with lines set in one column under it, is the part across them (P15b)', () => {
+    // acmart sigconf: \maketitle sets the title and authors across the page, then "Abstract" and
+    // the keywords in the left column, with the abstract's text between them.
+    const title = { env: 'maketitle', page: 1, x: 54, w: 504 };
+    const rects = [
+      rect(1, 100, 'a', { ...title, y: 544, w: 240, h: 35, fit: 'column' }),
+      rect(1, 100, 'a', { ...title, y: 84, h: 134, fit: 'text' }),
+      rect(1, 100, 'a', { ...title, y: 222, w: 240, h: 8, fit: 'column' }),
+    ];
+    const [g] = matchRects([block(100, 'a', 'maketitle')], rects);
+    expect(g!.map((r) => [r.y, r.w])).toEqual([[84, 504]]);
+    // Across two pages, every piece stays.
+    const [h] = matchRects(
+      [block(100, 'a', 'maketitle')],
+      [rect(1, 100, 'a', { ...title, y: 84, fit: 'text' }), rect(1, 100, 'a', { page: 2 })],
+    );
+    expect(h!.map((r) => r.page)).toEqual([1, 2]);
+  });
+
   test('the pieces of a block that crosses a page come together, by page', () => {
     const rects = [rect(1, 100, 'a', { page: 2 }), rect(1, 100, 'a', { page: 1 })];
     const [g] = matchRects([block(100, 'a')], rects);

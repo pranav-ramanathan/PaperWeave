@@ -58,9 +58,8 @@ function paper(dir: string) {
 const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
 
 /** The paper open in Pages: its main.tex, in the Pages view (chosen, if it opened in Source). */
-async function openInPages(page: Page, who: string, files: { path: string; text: Buffer }[]) {
-  const { email } = { email: who };
-  await signInWithPaper(page, email, `${who} ${run}`, files);
+async function openInPages(page: Page, email: string, files: { path: string; text: Buffer }[]) {
+  await signInWithPaper(page, email, `Columns ${run}`, files);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
   const pages = page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Pages' });
@@ -152,7 +151,11 @@ async function drawnRows(page: Page): Promise<Row[]> {
       const bottom = (r.bottom - sheet.r.top) / PX;
       const text = piece.textContent ?? '';
       const same = rows.find(
-        (o) => o.sheet === sheet.n && o.col === col && (top + bottom) / 2 > o.top && (top + bottom) / 2 < o.bottom,
+        (o) =>
+          o.sheet === sheet.n &&
+          o.col === col &&
+          (top + bottom) / 2 > o.top &&
+          (top + bottom) / 2 < o.bottom,
       );
       if (same) same.text += text;
       else rows.push({ sheet: sheet.n, col, top, bottom, text });
@@ -178,8 +181,7 @@ function misplaced(rows: Row[], printed: Printed[]) {
     if (!lines.length) continue;
     checked++;
     const here = lines.find(
-      (l) =>
-        l.page === row.sheet && l.col === row.col && l.y > row.top - 1 && l.y < row.bottom + 1,
+      (l) => l.page === row.sheet && l.col === row.col && l.y > row.top - 1 && l.y < row.bottom + 1,
     );
     if (!here)
       wrong.push(
@@ -197,8 +199,8 @@ test('DAWN, in two columns: each row where the PDF prints it, the wide figure a 
   test.setTimeout(900_000);
   const files = paper('heldout/dawn-thermal');
   const main = files.find((f) => f.path === 'main.tex')!.text.toString();
-  const { page } = await person(browser, 'pages-columns-dawn');
-  await openInPages(page, (await person(browser, 'pages-columns-dawn-owner')).email, files);
+  const { page, email } = await person(browser, 'pages-columns-dawn');
+  await openInPages(page, email, files);
   const { build, map } = await settledOn(page);
   await expect(page.locator(STATUS)).not.toHaveText(/hidden/);
   const printed = await printedLines(page, build);
@@ -240,11 +242,17 @@ test('DAWN, in two columns: each row where the PDF prints it, the wide figure a 
   expect(at.canvas, 'the figure is drawn from the PDF').not.toBeNull();
   const c = at.canvas!;
   for (const [k, want] of Object.entries({ x: wide.x, y: wide.y, w: wide.w, h: wide.h }))
-    expect(Math.abs(c[k as 'x'] - want), `the figure's ${k}: ${c[k as 'x']} pt, the PDF's ${want} pt`).toBeLessThanOrEqual(1.5);
+    expect(
+      Math.abs(c[k as 'x'] - want),
+      `the figure's ${k}: ${c[k as 'x']} pt, the PDF's ${want} pt`,
+    ).toBeLessThanOrEqual(1.5);
   const under = rows.filter(
     (r) => r.sheet === 2 && Math.min(r.bottom, at.box.bottom) - Math.max(r.top, at.box.top) >= 4,
   );
-  expect(under.map((r) => r.text.slice(0, 30)), 'rows under the figure').toEqual([]);
+  expect(
+    under.map((r) => r.text.slice(0, 30)),
+    'rows under the figure',
+  ).toEqual([]);
 
   // ---- A word typed at the end of a line in the right column of page 1.
   const word = 'guessing';
@@ -265,12 +273,14 @@ test('DAWN, in two columns: each row where the PDF prints it, the wide figure a 
 test('Copied and Perturbed (acmart, sigconf) builds, and opens in Pages', async ({ browser }) => {
   test.setTimeout(600_000);
   const files = paper('copied-perturbed');
-  const { page } = await person(browser, 'pages-columns-acm');
-  await openInPages(page, (await person(browser, 'pages-columns-acm-owner')).email, files);
+  const { page, email } = await person(browser, 'pages-columns-acm');
+  await openInPages(page, email, files);
   const { status } = await built(page);
   expect(status, 'the paper builds (with pdfLaTeX: its class tests the engine)').toBe('succeeded');
   // The title block, drawn from the build.
-  await expect(page.locator(`${GALLEY} > [data-crop="maketitle"] canvas.pg-hard-crop`)).toBeVisible({
-    timeout: 120_000,
-  });
+  await expect(page.locator(`${GALLEY} > [data-crop="maketitle"] canvas.pg-hard-crop`)).toBeVisible(
+    {
+      timeout: 120_000,
+    },
+  );
 });
