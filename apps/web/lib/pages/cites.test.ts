@@ -241,6 +241,7 @@ describe('any other inline command (G1)', () => {
       says: '\\LaTeX',
       mono: false,
       em: 2.07,
+      logo: true,
     });
     expect(commandShown('\\TeX', logos).text).toBe('TeX');
     expect(commandShown('\\LaTeXe', logos).text).toBe('LaTeX2ε');

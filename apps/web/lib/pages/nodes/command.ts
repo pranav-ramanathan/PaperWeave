@@ -32,6 +32,7 @@ import type * as Y from 'yjs';
 import type { HeldEdits } from '../held';
 import { faceClasses, type MacroFace } from '../macroface';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
+import { LOGO_CSS, logoNodes } from '../logo';
 import { NOTE_CSS, type NoteBox, openNote } from './footnote';
 
 /** What an atom shows, and where that came from. */
@@ -49,6 +50,8 @@ export type Shown = {
   sup?: boolean;
   /** How wide the build set it, in ems of its size (printed.ts `Run.em`, G1-F18). */
   em?: number;
+  /** It is one of TeX's logos: drawn as the kernel sets it (logo.ts), spelled as `text`. */
+  logo?: boolean;
   /**
    * The face the build set it in, read from its LaTeX (macroface.ts, G1-F27): absent where its
    * LaTeX says nothing of one; null where it says one the page cannot draw (a size, a family
@@ -161,7 +164,9 @@ const FACE_MARKS = { textbf: 1, textit: 1, emph: 1, texttt: 1 };
  * of lowercase letters is a span the style sheet draws as capitals at `SMALL_CAPS` (`pw-c-scl`).
  * The text is unchanged: it is what is read out, found and copied.
  */
-export function lettersOf(text: string, face: readonly string[]): Node[] {
+export function lettersOf(text: string, face: readonly string[], logo = false): Node[] {
+  const drawn = logo ? logoNodes(text) : null;
+  if (drawn) return drawn;
   // In the served small capitals (`pw-c-csc`), the letters are drawn as they are: its lowercase
   // letters are the small capitals.
   if (!face.includes('pw-c-sc') || face.includes('pw-c-csc'))
@@ -292,7 +297,7 @@ type OpenState = {
 export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const style = document.createElement('style');
   style.nonce = env.nonce;
-  style.textContent = CSS + NOTE_CSS;
+  style.textContent = CSS + NOTE_CSS + LOGO_CSS;
   document.head.append(style);
 
   const probe = document.createElement('div');
@@ -332,19 +337,20 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     sup = false,
     em?: number,
     face: readonly string[] = [],
+    logo = false,
   ) => {
     const v = env.version();
     if (v !== sizesFor) {
       sizes.clear();
       sizesFor = v;
     }
-    const k = `${marks.join(',')}${mono ? ',mono' : ''}${sup ? ',sup' : ''}${em === undefined ? '' : `,${em}em`}${face.length ? `,${face.join(',')}` : ''}|${text}`;
+    const k = `${marks.join(',')}${mono ? ',mono' : ''}${sup ? ',sup' : ''}${em === undefined ? '' : `,${em}em`}${face.length ? `,${face.join(',')}` : ''}${logo ? ',logo' : ''}|${text}`;
     let n = sizes.get(k);
     if (n === undefined) {
       const holder = document.createElement('span');
       holder.className = sup ? 'pw-c pw-c-sup' : 'pw-c';
       holder.classList.add(...face);
-      holder.replaceChildren(...lettersOf(text, face));
+      holder.replaceChildren(...lettersOf(text, face, logo));
       if (em !== undefined) {
         holder.classList.add('pw-c-box');
         holder.style.width = `${em}em`;
@@ -380,8 +386,8 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const boxOf = (shown: Shown, marks: readonly string[]) => {
     if (shown.em === undefined || shown.how !== 'build') return null;
     const face = classesOf(shown.face, marks);
-    const natural = measure(shown.text, marks, shown.mono, shown.sup, undefined, face);
-    const width = measure(shown.text, marks, shown.mono, shown.sup, shown.em, face);
+    const natural = measure(shown.text, marks, shown.mono, shown.sup, undefined, face, shown.logo);
+    const width = measure(shown.text, marks, shown.mono, shown.sup, shown.em, face, shown.logo);
     const fit = width / natural;
     return natural > 0 && fit > 2 / 3 && fit < 1.5 ? { em: shown.em, width, fit } : null;
   };
@@ -406,7 +412,9 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     const box = boxOf(shown, marksOf(node));
     if (box) return size * box.width;
     const face = classesOf(shown.face, marksOf(node));
-    return size * measure(shown.text, marksOf(node), shown.mono, shown.sup, undefined, face);
+    return (
+      size * measure(shown.text, marksOf(node), shown.mono, shown.sup, undefined, face, shown.logo)
+    );
   };
   /**
    * Why an atom the build printed is not drawn as the PDF has it (G1-F27), or null: a face its
@@ -485,10 +493,10 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
         dom.classList.add('pw-c-box');
         const fit = document.createElement('span');
         fit.className = 'pw-c-fit';
-        fit.replaceChildren(...lettersOf(shown.text, face));
+        fit.replaceChildren(...lettersOf(shown.text, face, shown.logo));
         fit.style.transform = fitOf(box.fit);
         dom.replaceChildren(fit);
-      } else dom.replaceChildren(...lettersOf(shown.text, face));
+      } else dom.replaceChildren(...lettersOf(shown.text, face, shown.logo));
       dom.title = src;
       if (shown.how === 'source') {
         dom.removeAttribute('role');

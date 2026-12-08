@@ -46,9 +46,10 @@ export function commandShown(
   const run = runs.get(src);
   if (!run) return { text: src, how: 'source', says: src };
   // A logo's raised and lowered letters are off its line, so the PDF's line has "LTEX" for
-  // `\LaTeX`: its spelling is known, and its width is still the PDF's (`em`).
+  // `\LaTeX`: its spelling is known, and it is drawn as the kernel sets it (logo.ts).
   const logo = logoOf(src)?.replace(/2e$/, '2ε');
   const shown: Shown = { text: logo ?? run.text, how: 'build', says: src, mono: run.mono };
+  if (logo) shown.logo = true;
   if (run.em !== undefined) shown.em = run.em;
   const face = commandFace(src, macros);
   if (face !== undefined) shown.face = face;
