@@ -385,6 +385,8 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     const fit = width / natural;
     return natural > 0 && fit > 2 / 3 && fit < 1.5 ? { em: shown.em, width, fit } : null;
   };
+  /** The transform that fits a box's letters to it: none within 0.2%. */
+  const fitOf = (fit: number) => (Math.abs(fit - 1) > 0.002 ? `scaleX(${fit.toFixed(4)})` : '');
   const fieldWidth = (draft: string) =>
     Math.min(env.colW, Math.max(FIELD_MIN, Math.ceil(env.source(draft || ' ')) + 2 * PAD + 2));
   /** The kind that draws this node, if one does. */
@@ -448,6 +450,22 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       this.show();
     }
 
+    /**
+     * Fitted again, where a box's fit is not what its letters now measure: drawn again then (a
+     * face it is drawn in has arrived since it was drawn in the face's stand-in).
+     */
+    refit() {
+      const shown = this.kind.shown(this.node.attrs.src, this.node);
+      if (shown.how !== 'build' || shown.em === undefined) return;
+      const box = boxOf(shown, marksOf(this.node));
+      const fit = this.dom.querySelector<HTMLElement>(':scope > .pw-c-fit');
+      if (!box || !fit) {
+        if (!box !== !fit) this.show();
+        return;
+      }
+      if (fit.style.transform !== fitOf(box.fit)) this.show();
+    }
+
     /** The atom drawn: what the build printed, or its key. */
     show() {
       const src: string = this.node.attrs.src;
@@ -468,7 +486,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
         const fit = document.createElement('span');
         fit.className = 'pw-c-fit';
         fit.replaceChildren(...lettersOf(shown.text, face));
-        if (Math.abs(box.fit - 1) > 0.002) fit.style.transform = `scaleX(${box.fit.toFixed(4)})`;
+        fit.style.transform = fitOf(box.fit);
         dom.replaceChildren(fit);
       } else dom.replaceChildren(...lettersOf(shown.text, face));
       dom.title = src;
@@ -832,6 +850,23 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     },
   });
 
+  /**
+   * A face of the page has arrived (BOX-FIT). A box's fit is measured when it is drawn, and a face
+   * nothing has drawn in yet is not loaded: the served italic and bold, `font-display: block`,
+   * are asked for when the first atom in them is drawn, and that atom is measured in the face's
+   * stand-in. On CI (no Latin Modern of the machine's) `\emph{stemness}` was measured 59.66 px for
+   * its box of 56.13, fitted by scaleX(0.9408), and kept that fit once the italic was in: drawn
+   * 52.76 px in the body and 48.39 in the abstract. (Where the machine has Latin Modern, it stands
+   * in with nearly the served one's widths.) The view lays the text out again for such a face
+   * (view.ts `fontsChanged`), but an atom is drawn once: here what was measured is measured again,
+   * and each box whose fit has changed is drawn again.
+   */
+  const arrived = () => {
+    sizes.clear();
+    for (const a of live) if (!a.open && !a.noteBox) a.refit();
+  };
+  document.fonts?.addEventListener('loadingdone', arrived);
+
   const owned = kinds.filter((k) => !k.draws);
   // One shared node view and width for each type, whichever of its kinds draws the node.
   const shared = [...new Set(kinds.filter((k) => k.draws).map((k) => k.type))];
@@ -860,6 +895,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       for (const a of live) if (!a.open && !a.noteBox) a.show();
     },
     destroy() {
+      document.fonts?.removeEventListener('loadingdone', arrived);
       for (const a of [...live]) a.destroy();
       style.remove();
       probe.remove();
