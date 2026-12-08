@@ -249,9 +249,12 @@ async function caretAfter(page: Page, phrase: string) {
   throw new Error(`the caret could not be put after "${phrase}" on the page`);
 }
 
+// @extended: about 25 minutes in all on a loaded 4-core machine, so ordinary pull requests leave it
+// out of pages-part (ci.yml); it runs on main, nightly, manual and ci:full runs, and in repeat
+// when this spec changes.
 test.describe('Pages acceptance: any paper', () => {
   for (const paper of PAPERS) {
-    test(paper.name, async ({ browser }) => {
+    test(paper.name, { tag: '@extended' }, async ({ browser }) => {
       if (paper.missing) test.fail(true, paper.missing);
       // Two builds of a long paper on a loaded machine, and a click per section.
       test.setTimeout(30 * 60_000);
