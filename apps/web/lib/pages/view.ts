@@ -1067,7 +1067,11 @@ function decorate(
       out.push(
         Decoration.node(part.pos - 1, part.pos - 1 + part.node.nodeSize, {
           ...(jump === null ? {} : { style: `margin-top:${jump}px` }),
-          ...(rightItem ? { class: 'pg-list-right' } : {}),
+          // Its lines start past an offset a column wide, the offset and a line as wide as the
+          // item's box from the list's indent: a line drawn a hair wider (TeX's line, justified)
+          // would wrap under the offset, into the first column. Its lines are broken already, so
+          // it runs on instead (`pg-set`).
+          ...(rightItem ? { class: 'pg-list-right pg-set' } : {}),
         }),
       );
     out.push(
