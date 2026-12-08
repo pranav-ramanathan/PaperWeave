@@ -385,6 +385,13 @@ export function createHard(env: HardEnv): Hards {
   /** The lines of a note in its pieces, by build, note and rectangles: the note's own size only. */
   const notesPrinted = new Map<string, Promise<PrintedNote>>();
   let feetGeneration = 0;
+  /**
+   * The build whose notes drawn as text have been read as it printed them, and whether any note is
+   * drawn as text: until they are read, they are set on lines of the page's own, and the page has
+   * not caught up with the build (`caughtUp`).
+   */
+  let feetRead = '';
+  let feetAsText = false;
   const printedLinesOf = (k: string, doc: Promise<PdfDocLike>, pieces: readonly Rect[]) => {
     let job = notesPrinted.get(k);
     if (!job) {
@@ -689,6 +696,7 @@ export function createHard(env: HardEnv): Hards {
     const printed: Promise<[string, PrintedNote] | null>[] = [];
     let marked_ = false;
     const generation = ++feetGeneration;
+    let asText = false;
     for (const { node, block } of feet) {
       const pieces = piecesOf(node);
       const state = cropState({
@@ -716,6 +724,7 @@ export function createHard(env: HardEnv): Hards {
       // paginator sets it: no picture, and no room kept here. Where the build printed it as the
       // text has it now, the lines it printed are read, for the note to be set on them.
       if (marked && !covered(block) && noteDocOf(String(node.attrs.src))) {
+        asText = true;
         if (doc && state === 'fresh')
           printed.push(
             printedLinesOf(
@@ -765,9 +774,13 @@ export function createHard(env: HardEnv): Hards {
       const take = q(f.y + f.colH - r.y * PX + env.lineH / 2);
       if (take > 0) next.set(slice, Math.max(next.get(slice) ?? 0, take));
     }
+    feetAsText = asText;
     void Promise.all(printed).then((read) => {
       if (generation !== feetGeneration) return;
+      feetRead = b?.build ?? '';
       setPrinted(env.bridge, new Map(read.filter((r) => r !== null)));
+      // The page looks again at whether it has caught up (settle.ts watches `data-notes`).
+      env.root.dataset.notes = feetRead;
     });
     for (const [node, v] of footViews)
       if (!keep.has(node)) {
@@ -2198,11 +2211,12 @@ export function createHard(env: HardEnv): Hards {
       return null;
     },
     // With no hard block on the page there is no picture to wait for.
-    // Nor, until what each title block printed is read, is the page caught up (P20).
+    // Nor, until what each title block printed is read, is the page caught up (P20); nor until
+    // the lines of the notes drawn as text are (P15c).
     caughtUp: (build) =>
       !env.feed ||
-      live.size === 0 ||
-      (now()?.build === build && ![...live].some((v) => v.reading())),
+      ((live.size === 0 || (now()?.build === build && ![...live].some((v) => v.reading()))) &&
+        (!feetAsText || feetRead === build)),
     destroy() {
       offPdf();
       offBibliography();

@@ -5,7 +5,8 @@
 // pages-fidelity measures a row's baseline). A press on a note opens it there for typing, and what
 // is typed is saved as only the note's bytes. A note that grows past the room its page has left
 // takes it from the page: a row of the text, or of the note split at its foot, goes on to the next
-// page, and nothing is drawn under anything or below the text block. And axe finds nothing wrong. Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
+// page, and nothing is drawn under anything or below the text block. And axe finds nothing wrong.
+// Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
