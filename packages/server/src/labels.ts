@@ -263,6 +263,18 @@ export async function paperProse(
   return proseOf(pool, store, projectId);
 }
 
+/** The text of the paper's root file, or null without one: whether it opens in Pages reads it. */
+export async function rootText(
+  pool: pg.Pool,
+  store: BlobStore,
+  userId: string,
+  projectId: string,
+): Promise<string | null> {
+  await authorize(pool, userId, id(projectId), 'project.read');
+  const files = await texFiles(pool, store, projectId, false, '\\.(tex|ltx|sty|cls)$');
+  return files.find((f) => f.root)?.text ?? null;
+}
+
 /** `paperProse` for a caller that has already checked the person's access. */
 export async function proseOf(pool: Db, store: BlobStore, projectId: string): Promise<string[]> {
   const files = await texFiles(pool, store, projectId, false, '\\.(tex|ltx|sty|cls)$');
