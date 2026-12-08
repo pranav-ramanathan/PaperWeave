@@ -363,7 +363,11 @@ for (const paper of PAPERS)
       await expect(page.locator(GALLEY)).toBeFocused();
     }
     // ---- A float is a block where it is drawn: a click on it selects it, not the text beside it.
-    const float = page.locator(`${GALLEY} > [data-crop="table"]:not(.pg-covered) canvas`).first();
+    // (A simple table is drawn as a table over its picture, which is then hidden (P30): the click
+    // is on what is drawn in the picture's box.)
+    const float = page
+      .locator(`${GALLEY} > [data-crop="table"]:not(.pg-covered) .pg-hard:has(canvas)`)
+      .first();
     if (await float.count()) {
       await float.scrollIntoViewIfNeeded();
       await float.click();
