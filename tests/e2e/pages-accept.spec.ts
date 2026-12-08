@@ -24,7 +24,15 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readZip } from '../../packages/server/src/archive';
 import { atRest, keysArrive, person, run, signIn, typingSaved } from './helpers';
-import { difference, folderFiles, inserted, plan, type Spot } from './pages-accept';
+import {
+  difference,
+  type File,
+  folderFiles,
+  inserted,
+  plan,
+  split,
+  type Spot,
+} from './pages-accept';
 import { importZip, zipOf } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -42,7 +50,15 @@ const RESULTS = join(HERE, '..', '..', 'test-results');
 const COPIED_PERTURBED =
   'P36: every section is in an \\input file, which Pages does not draw; and the build fails: the import picks XeLaTeX (acmart.cls loads unicode-math under \\ifxetex), libertine then wants fontspec fonts';
 
-type Paper = { name: string; dir: string; root: string; kind: string; missing?: string };
+type Paper = {
+  name: string;
+  dir: string;
+  root: string;
+  kind: string;
+  missing?: string;
+  /** The files, where they are not the folder's as they are. */
+  files?: () => File[];
+};
 const PAPERS: Paper[] = [
   {
     name: 'amortized-evidence',
@@ -88,6 +104,44 @@ const PAPERS: Paper[] = [
     kind: 'article, two columns by \\twocolumn[…] as ICML does (no icml2026.sty)',
   },
 ];
+
+/**
+ * The real ICML 2026 kit (media.icml.cc/Conferences/ICML2026/Styles/icml2026.zip), unzipped, when
+ * ACCEPT_ICML_KIT names its folder. It is not in the repo: the kit states no licence for
+ * icml2026.sty, example_paper.tex or the algorithm styles, so it is fetched, not checked in. Only
+ * the files its build needs are uploaded (example_paper.pdf is the kit's own output).
+ */
+const KIT = process.env.ACCEPT_ICML_KIT;
+const KIT_FILES = [
+  'algorithm.sty',
+  'algorithmic.sty',
+  'example_paper.bib',
+  'example_paper.tex',
+  'fancyhdr.sty',
+  'icml2026.bst',
+  'icml2026.sty',
+  'icml_numpapers.pdf',
+];
+const kit = () => folderFiles(KIT!).filter((f) => KIT_FILES.includes(f.path));
+if (KIT)
+  PAPERS.push(
+    {
+      name: 'icml2026',
+      dir: KIT,
+      root: 'example_paper.tex',
+      kind: 'the real icml2026.sty example paper, as shipped',
+      files: kit,
+    },
+    {
+      name: 'icml2026-split',
+      dir: KIT,
+      root: 'example_paper.tex',
+      kind: 'the real icml2026.sty example paper, each section in a sections/*.tex \\input file',
+      missing:
+        'P36-view (#543): every section is in an \\input file, which Pages does not draw yet',
+      files: () => split(kit(), 'example_paper.tex'),
+    },
+  );
 
 type Row = {
   paper: string;
@@ -259,7 +313,7 @@ test.describe('Pages acceptance: any paper', () => {
       // Two builds of a long paper on a loaded machine, and a click per section.
       test.setTimeout(30 * 60_000);
       const started = Date.now();
-      const files = folderFiles(paper.dir);
+      const files = paper.files ? paper.files() : folderFiles(paper.dir);
       const original = new Map(files.map((f) => [f.path, f.bytes]));
       const sections = plan(files, paper.root);
       const row: Row = {
