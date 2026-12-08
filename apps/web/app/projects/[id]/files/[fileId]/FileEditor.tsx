@@ -218,20 +218,22 @@ const toBase64 = (bytes: Uint8Array) =>
 const fromBase64 = (text: string) =>
   Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
 
-// Which view this person last chose, kept in this browser. Storage can be shut (private
-// windows, a setting): then nothing is remembered and nothing breaks.
+// Which view this person last chose, kept in this browser: for any file, and for each file (read
+// only for a paper that opens in Source, `sourceFirst`). Storage can be shut (private windows, a
+// setting): then nothing is remembered and nothing breaks.
 const VIEW = 'paperweave.view';
-const chosenView = (): Mode | null => {
+const chosenView = (file?: string): Mode | null => {
   try {
-    const v = localStorage.getItem(VIEW);
+    const v = localStorage.getItem(file ? `${VIEW}.${file}` : VIEW);
     return v === 'visual' || v === 'source' ? v : null;
   } catch {
     return null;
   }
 };
-const rememberView = (m: Mode) => {
+const rememberView = (m: Mode, file: string) => {
   try {
     localStorage.setItem(VIEW, m);
+    localStorage.setItem(`${VIEW}.${file}`, m);
   } catch {
     // Shut: nothing is remembered.
   }
@@ -436,6 +438,8 @@ export default function FileEditor(props: {
   pages: boolean;
   /** A file of definitions: its visual view shows it, but it is edited in source. */
   sourceOnly: boolean;
+  /** Why this paper opens in Source though Pages is on (lib/pages/opens.ts), or null. */
+  sourceFirst: string | null;
   /** The paper's own macros, so that formulas written with them are drawn as formulas. */
   macros: Record<string, string>;
   /** Environments the paper declares with \\newtheorem: prose in the visual view. */
@@ -452,7 +456,14 @@ export default function FileEditor(props: {
   const host = useRef<HTMLDivElement>(null);
   const visualHost = useRef<HTMLDivElement>(null);
   const live = useRef<{ view: EditorView; visual: Visual | null; undo: Y.UndoManager }>(null);
-  const [mode, setMode] = useState<Mode>(props.visual && !sourceOnly ? 'visual' : 'source');
+  // A paper Pages can't lay out well yet opens in Source, saying why, unless Pages was chosen for
+  // this file by hand (below, once the browser's storage can be read).
+  const fellBack = props.pages && props.visual && !sourceOnly && !!props.sourceFirst;
+  const [mode, setMode] = useState<Mode>(
+    props.visual && !sourceOnly && !fellBack ? 'visual' : 'source',
+  );
+  /** Why the paper opened in Source, said until the person chooses a view by hand. */
+  const [why, setWhy] = useState(fellBack ? props.sourceFirst : null);
   // The toolbar's line of news: a store drawn by `Note` alone (lib/note.ts says why).
   const [notes] = useState(noteStore);
   const setNote = notes.set;
@@ -498,14 +509,15 @@ export default function FileEditor(props: {
         return;
       e.preventDefault();
       const next: Mode = modeNow.current === 'source' ? 'visual' : 'source';
-      rememberView(next);
+      rememberView(next, fileId);
+      setWhy(null);
       setSelRect(null);
       if (next === 'source') setFindOpen(null);
       switchTo.current(next);
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [pagesOn]);
+  }, [pagesOn, fileId]);
   /** What Pages edits (the shared text and the person's history), once the editors exist. */
   const [pagesSource, setPagesSource] = useState<PagesSource | null>(null);
   /**
@@ -526,7 +538,11 @@ export default function FileEditor(props: {
     held: () => null,
     land: () => {},
     stretch: () => null,
-    select: () => {},
+    // Asked for before Pages is drawn ("Show in the text" as the file arrives): the view selects
+    // it once it is there, as it takes the toggle's place.
+    select: (from, to) => {
+      pagesHandle.current.start = { anchor: from, head: to };
+    },
   });
   /** The file is shut, as the editors are while it has not arrived. */
   const [locked, setLockedState] = useState(true);
@@ -881,10 +897,15 @@ export default function FileEditor(props: {
   useEffect(() => () => setBibliography({ entries: {}, known: false }), []);
   // Until the editors exist there is no selection to carry: a click just changes the view.
   const switchTo = useRef<(next: Mode) => void>(setMode);
-  // Open in the view this person last chose. After the first draw, which the server made
-  // without knowing it.
+  // Open in the view this person last chose: for this file if it opened in Source (`fellBack`),
+  // else for any. After the first draw, which the server made without knowing it.
   useLayoutEffect(() => {
-    if (props.visual && !sourceOnly && chosenView() === 'source') setMode('source');
+    const chosen = props.visual && !sourceOnly ? chosenView(fellBack ? fileId : undefined) : null;
+    if (fellBack && chosen) setWhy(null);
+    if (!chosen || chosen === modeNow.current) return;
+    // Read by the editors as they are made, before the view is drawn again.
+    modeNow.current = chosen;
+    setMode(chosen);
   }, []); // once: later changes are the person's own
   const [sync, setSync] = useState<Sync>({
     connected: false,
@@ -2432,7 +2453,8 @@ export default function FileEditor(props: {
   const changes = about && restoreChanges(projectId, about);
   /** "Edit in Source", for a selection on the page that a review cannot anchor at (G1-F30). */
   const toSource = () => {
-    rememberView('source');
+    rememberView('source', fileId);
+    setWhy(null);
     setSelRect(null);
     setFindOpen(null);
     if (modeNow.current !== 'source') switchTo.current('source');
@@ -2602,7 +2624,8 @@ export default function FileEditor(props: {
                     : undefined
                 }
                 onClick={() => {
-                  rememberView(m);
+                  rememberView(m, fileId);
+                  setWhy(null);
                   setSelRect(null);
                   if (m === 'source') setFindOpen(null);
                   if (mode !== m) switchTo.current(m);
@@ -2744,6 +2767,14 @@ export default function FileEditor(props: {
           </span>
         )}
       </div>
+      {/* Why the paper opened in Source (lib/pages/opens.ts), where Pages says its status. */}
+      {why && mode === 'source' && (
+        <div className="pages-bar">
+          <div className="pg-status" role="status">
+            {`Opened in Source: ${why}. Switch to Pages with ${shortcutLabel('Mod+Shift+L', apple)}.`}
+          </div>
+        </div>
+      )}
       {/* "Skip to the text" lands here; in Pages the keyboard goes on into the text, at its caret
           (the page's own group and its bar came first, two Tabs short of the text). */}
       <div

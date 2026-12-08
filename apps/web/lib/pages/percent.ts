@@ -3,7 +3,8 @@
 // TeX reads nothing after it on its line. `82% \\` hides the row's end, the next row runs into it,
 // and the build fails with errors on the lines after it ("Extra alignment tab", "Misplaced
 // \noalign"), none on the line with the `%` (phd-student, third G1 run). The box says so while it
-// is typed, and one key writes `\%` in its place.
+// is typed, and one key writes `\%` in its place. Left with one still there, the box writes `\%` in
+// its place as the edit is saved, and says so (F29-PERCENT).
 //
 // A `%` is taken for a percent sign when it hides something that matters on its line: it comes
 // right after a digit (`82%`, `width=50%`), or what it hides has a column (`&`) or a row's end
@@ -34,3 +35,22 @@ export function strayPercent(latex: string): StrayPercent | null {
 /** What the box says of it. */
 export const percentWords = (p: StrayPercent) =>
   `Write \\% for a percent sign: the % on line ${p.line} hides the rest of that line from LaTeX. Ctrl+. writes \\% there.`;
+
+/** `latex` with each bare `%` taken for a percent sign written `\%`, and the lines they were on. */
+export function escapePercents(latex: string): { text: string; lines: number[] } {
+  const lines: number[] = [];
+  let text = latex;
+  for (let p = strayPercent(text); p; p = strayPercent(text)) {
+    text = `${text.slice(0, p.at)}\\${text.slice(p.at)}`;
+    lines.push(p.line);
+  }
+  return { text, lines };
+}
+
+/** What is said of them once the edit is saved: empty when there were none. */
+export function escapedWords(lines: number[]) {
+  if (lines.length === 0) return '';
+  const at = [...new Set(lines)];
+  const where = `${at.length === 1 ? 'line' : 'lines'} ${at.join(', ')}`;
+  return ` \\% was written for ${lines.length === 1 ? 'the' : 'each'} percent sign on ${where}.`;
+}

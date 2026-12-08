@@ -8,7 +8,7 @@ import type { BlockRect } from '../../packages/latex/src/blockrects.ts';
 import type { LineMap } from '../../packages/latex/src/linemap.ts';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { atRest, person, run } from './helpers';
+import { atRest, choosePages, person, run } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 export const VIEW = '[data-testid="pages-view"]';
@@ -68,7 +68,55 @@ export async function settledPaper(
   await signInWithPaper(page, email, `${who} ${run}`, paper.files);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
+  // A paper in two columns or several files opens in Source (lib/pages/opens.ts).
+  await choosePages(page);
   return { page, email, ...(await settledOn(page, '', pictures)) };
+}
+
+/**
+ * A paper imported and open in Pages with its own look held back until `release`: its build has
+ * succeeded, its line map is made and the page is settled on it, drawn in the class's checked-in
+ * look (`data-look` pending). The look arrives when the test says, to land while a field is open
+ * (P20, FIELDOPEN-PARTS).
+ */
+export async function lookHeldPaper(
+  browser: Parameters<typeof person>[0],
+  paper: { name: string; files: { path: string; text: string | Buffer }[] },
+  who: string,
+): Promise<{ page: Page; release: () => void }> {
+  const { page, email } = await person(browser, who);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  let release = () => {};
+  const look = new Promise<void>((r) => (release = r));
+  await page.route('**/projects/*/builds/*/look', async (route) => {
+    await look;
+    await route.fallback();
+  });
+  await signInWithPaper(page, email, `${who} ${run}`, paper.files);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
+  let build = '';
+  await expect
+    .poll(
+      async () => {
+        const b = (await builds(page)).latest;
+        if (b?.status !== 'succeeded' || b.stale) return b?.status ?? 'waiting';
+        await mapBuilds();
+        const res = await page.request.get(`/projects/${projectOf(page)}/builds/${b.id}/lines`);
+        if (res.status() !== 200) return `no line map yet (${res.status()})`;
+        build = b.id;
+        return 'mapped';
+      },
+      {
+        message: 'the paper has built, and the build has a line map',
+        timeout: 240_000,
+        intervals: [500],
+      },
+    )
+    .toBe('mapped');
+  await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 90_000 });
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'pending');
+  return { page, release };
 }
 
 /**

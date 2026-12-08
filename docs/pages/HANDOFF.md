@@ -1,6 +1,6 @@
 # PaperWeave Pages: hand-off
 
-_7 December 2026. This copy in the repo is the one an agent starts from. The same text, with images
+_8 December 2026 (in flight and what next updated; the rest as of 7 December). This copy in the repo is the one an agent starts from. The same text, with images
 in place, is in the Pages Hand-off doc._
 
 Pages is the editable view that looks like the compiled PDF. All of milestone 1 is built behind the
@@ -53,7 +53,6 @@ three more fixes are queued. A fourth persona run comes after them.
 **Known rough edges at hand-off:**
 
 - The fixes in flight are not on `main` yet.
-- Screen readers read a hyphenated word line by line ("be" / "low…").
 - A citation in a paragraph with a footnote is drawn as its key; the status says "Approximate".
 - Two columns, other classes, multi-file papers and margin comments are later milestones.
 
@@ -86,58 +85,87 @@ from the third persona run, on the one-column papers M1 covers.
 
 ## In flight
 
-_7 December, evening. The owner handed Pages to one coordinating agent and asked for M1–M4 to be
+_8 December, afternoon. The owner handed Pages to one coordinating agent and asked for M1–M4 to be
 built end to end, with the gates (G1 run 4, G2, G3, G4) run at the end, once everything is in._
 
 **How work runs now (owner, 7 December):**
 
-- Every PR gets auto-merge as soon as it is opened. It lands when the required checks are green.
+- Every PR gets auto-merge once the coordinator has read its diff and every changed test line. It
+  lands when the required checks are green. Where GitHub refuses auto-merge ("clean" or "unstable"
+  because of a check that is not required), the coordinator merges at the verified head SHA.
 - Failures of checks that are not required (`pages-perf`, `timing`, `repeat`, `slow`, `tex-image`)
-  do not hold a PR.
+  do not hold a PR. A `repeat` failure in a test the PR itself changed is still read: on #526 it was
+  a real race.
 - **Tests stay lean:** before a push, an agent runs lint, typecheck and only the specs its change
   touches; CI runs the rest. Each feature still comes with a test that fails before it.
 - At most 4 open PRs, 2 agents and 3 browser runs at once.
 
-All G1 fix PRs are merged (#480, #484, #486–#488, #494–#497), and so are the owner's ICML two-column
-drafts (#498–#501) and #502. Since the takeover: #503 (G1-INV-RECHECK, 30 of 30), #504 (QUOTES),
-#506 (F27-INDENT), #507 (P28 nested lists), #508 (Page Down), #510 (CITE-AUX), #511 (P52 reference
-list), #512 (F24-NORM), #513 (F18-NUMBERS), #514 (P27 footnotes), #516 (LINEMAP-FOOTNOTE),
-#518 (P29a floats), #519 (P15c footnotes in the paginator) and #520 (HARDFEED-POKE) are merged.
+**Merged since 7 December evening:** #505 (CHARTS), #515 (F27-SMALLCAPS), #520 (HARDFEED-POKE),
+#521 (docs), #522 (A11Y-WORDS: a hyphenated word is said whole, once), #523 (HINTING-LOCAL: local
+e2e runs draw glyphs hinted, as CI does), #524 (P29 figures: caption typed in place, float bar),
+#525 (P20a: title, authors, keywords as pieces), #527 (BOX-FIT: printed atoms drawn unhinted and
+re-fitted when a served face arrives), #526 (P20: the title block drawn and edited in place;
+`\twocolumn[` titles no longer clipped by `blockrects`) and #528 (P30: simple tables drawn in the
+class's style, cells edited in place, rows added, `%` in a cell saved as `\%`), #529 (docs), #530
+(REVIEW-SELECT: a read-only reviewer's selection in Pages counts for comments and proposals; "Show
+in the text" pressed early selects it later), #531 (its `selectionchange` listener only on
+read-only pages: #530 had made the page-3 edit window slow), #532 (CLAIMS-SUBJECT: the claims check
+flags mice → patients), #533 (FIELDOPEN-PARTS: a focused cell, caption or note holds the redraw as
+a title field does) and #534 (F29-PERCENT: a bare `%` left in a LaTeX box is saved as `\%`, and
+said).
 
-| Item                            | What                                                                                                                                                                                                                                                                                                      | State                                                                                                                                                                           |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CHARTS (#505, `pages/charts`)   | `charts.sandbox`/`submit.sandbox` time out at 61 s: `docker load` returns with 0.8–1.5 GB of the TeX image not yet on disk, and each of the first containers waits for it on unmount; on a slow runner the chart drawings hit their 60 s limit. Fix: `sync` after the load in `.github/actions/tex-image` | Waits for the owner's yes (a CI change)                                                                                                                                         |
-| F27-SMALLCAPS (#515)            | `\textsc` drawn in Latin Modern's own small capitals, served as "PW Latin Modern Caps"                                                                                                                                                                                                                    | Red on CI only: each letter is right, but the `\model{}` box is 83.07 px against 82.65 px (the F–o kern missing from the width it is stretched to). An agent is root-causing it |
-| A11Y-WORDS (`pages/a11y-words`) | A screen reader hears whole words, not the line pieces                                                                                                                                                                                                                                                    | Agent building                                                                                                                                                                  |
+| Item                          | What                                                                                                       | State          |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------- |
+| P15c-VIEW (`pages/p15c-view`) | Footnotes drawn at the foot of each page's column, opened there; the paginator leaves the notes their room | Agent building |
+| P32 (`pages/p32-theorems`)    | Theorems and proofs: the head as printed, the body as editable prose, the end mark                         | Agent building |
 
 **Known on `main`:**
 
-- **HARDFEED-POKE is in (#520):** the hard blocks' pictures are asked for when the build is heard,
-  and the status looks again when the printed text arrives last. After an edit, heard to at rest:
-  median 1311 ms before, 351 ms after. A fresh open still takes 0.6–1 s (the first PDF read and draw).
-- `lib/pages/lines.test.ts` ("frozen: typing at a paragraph's end…") takes 5.1 s alone against its
-  5 s limit and timed out in 2 of 4 loaded full runs. Look at what it does, not the limit.
-- `pages-faces.spec`'s `unlike()` reads "Show which" before the status settles: the race #510 fixed
-  in `pages-cite-aux`. Use `atRest` and wait for the button there too.
-- `files.spec.ts:314` (rename, `summary` click did not open the row) failed once on #515's CI; 20 of
-  20 on `main` and on the branch locally. Watch it.
-- **The sandbox's 60 s outer limit** includes the Docker setup, so a slow runner spends the
-  build's time before TeX starts. A design question for the owner, raised in #505.
-- **The `repeat` job proposal** (making it required) waits for the owner. CI settings are not
-  changed without the owner's yes.
+- **CI shards stop at the first failure** (`--max-failures=1`). A red shard hides every test after
+  it, so an agent runs the full `pages-*` set locally before pushing a fix for one.
+- **Local runs differ from CI in fonts:** this machine has TeX's Latin Modern installed, CI has
+  none, so a served face that has not loaded yet falls back to a near-identical face here and a
+  different one on CI. `pages-faces.spec` sets a fontconfig without the local Latin Modern for this.
+- `lib/pages/lines.test.ts` ("frozen: typing at a paragraph's end…") takes about 5 s against its
+  5 s limit and times out under load. Look at what it does, not the limit.
+- **The sandbox's 60 s outer limit** includes the Docker setup. A design question for the owner,
+  raised in #505.
+- **The `repeat` job proposal** (making it required) and adding `threads.spec.ts` and
+  `proposals.spec.ts` to the `pages-part` job wait for the owner. CI settings are not changed
+  without the owner's yes.
 
 **Left open by merged work** (each to become a task or go into its milestone's suite):
 
+- **BOX-FIT:** an atom in a bold heading is measured at the body's weight (`\tool{}` in a
+  `\section`: laid out 122.3 px, drawn 141.8). The block's face, not only its size, has to reach
+  the atom widths (`view.ts`, `feature.ts`, each `inlineWidth`). New task HEADING-ATOM-FACE.
+- **P20:** IEEE keywords (an environment) are not drawn as text; the amsart abstract is drawn above
+  the title when its source puts `\maketitle` after it; several unread authors stay picture; font
+  weight is guessed from widths; there is no ICML fixture with matched front matter.
+- **P29 and P30:** a field that loses a line keeps its room until the next build. Tables with
+  `\multicolumn`, `\multirow`, nested tabulars, `p{}`/`X` columns, `\cline`/`\cmidrule`, or an
+  unfound printed head (IEEE's "TABLE I") stay a picture, and every table is its picture in the
+  reading layout. A cell is reached with two clicks (select, then click), not one as DESIGN 3.2
+  says; the bar has no column, alignment or rule tools; rows sit 2–3 px and the caption 5 px lower
+  than in the PDF. A figure whose caption gains a line can lose that height if the page asks for
+  heights before updating its blocks (the bug fixed for tables).
+- **CELL-SELECTALL (small, cosmetic):** Ctrl+A then typing in a table cell drops the space
+  before the next `&` (`3 & 12& 38`). The parser keeps a cell's trailing spaces as its own text, so
+  that a space typed at its end stays; select-all covers them. Valid LaTeX that prints the same.
+- **SYNC-COPY is still on `main`:** "a connection … is on a copy that is not the open one" shows
+  in 4 of the last 6 `main` runs, about once per job, once right after `editor-shell.spec:231`
+  (another file opened quickly).
+- **REVIEW-SPECS (C):** thread and proposal marks are not drawn in Pages: P39a and P40a.
 - **CITE-AUX:** unlabelled section numbers from the `.aux` toc; citations with several keys or a
   note; natbib and biblatex labels.
 - **P52:** a hand-written `thebibliography` is still a picture; biblatex is untested.
 - **P27:** notes at the page foot (P15c's paginator is in; the view does not draw them yet);
-  formulas and citations in a note are drawn as LaTeX; no bold or italic keys inside a note.
+  formulas and citations in a note are drawn as LaTeX.
 - **F27-SMALLCAPS:** bold small capitals (`cmbxcsc`) and T1 small-caps widths.
-- **F18:** equation numbers (`nodes/math.ts`) read the build's numbers the same way the headings did;
-  check for the same Source gap.
 
 The orchestrator's running list of smaller follow-ups is in [`handoff/followups.md`](handoff/followups.md).
+To take over the coordinator's job (state, how it is done, and a prompt for a new agent), read
+[`handoff/NEXT-COORDINATOR.md`](handoff/NEXT-COORDINATOR.md).
 
 ## How any agent runs a gate
 
@@ -185,10 +213,13 @@ are in `tasks/edges.txt`. The original 73-task graph is `tasks/tasks.json` and
 
 ## What next
 
-1. M2 follows the critical path: P20a next (copy P29a's float-part pattern), then P20 and the G2
-   suite, with P32, P29 and P30 (use `bridge.floatPart`) alongside, the P15c view (draw each
-   column's `feet`, `Block.notes`, `Rules.notes` from the look), and the small M2 fixes: A11Y-WORDS
-   (in flight), F27-FIELD, F27-SQUEEZE, F29-PERCENT, REVIEW-SPECS, UI-SHOTS-OFF.
+1. M2: P20a, P20, P29, P30, REVIEW-SELECT, FIELDOPEN-PARTS and F29-PERCENT are in. In flight:
+   the P15c view and P32. Next: HEADING-ATOM-FACE (after P15c, which changes `view.ts` and
+   `feature.ts`), F27-FIELD, F27-SQUEEZE, then the G2 suite. F27-SQUEEZE is not a one-line change:
+   a floor of half a space makes those blocks `tooWide`, so they fall back to the page's own
+   breaks; G1-F18 chose 3/4 to keep lines with inline formulas on TeX's. It needs the fidelity
+   numbers before and after. UI-SHOTS-OFF needs a `ci.yml` job (ui-shots runs in no CI job): the
+   owner's call.
 2. Then M3 and M4 in task-graph order.
 3. The gates run at the end, once everything is in: G1 run 4, G2, G3, G4, each by
    [`gates/RUNBOOK.md`](gates/RUNBOOK.md), with the call written in `gates/G<n>.md`.
@@ -196,8 +227,7 @@ are in `tasks/edges.txt`. The original 73-task graph is `tasks/tasks.json` and
 Lesson from 7 December: open a PR as soon as one fix works, and let CI do the checking. Stacking
 fixes on one local branch for hours produced no PR at all.
 
-**Can start now, beside G1** (they touch no Pages product code): REVIEW-SPECS, UI-SHOTS-OFF,
-CLAIMS-SUBJECT and SYNC-COPY.
+**Can start now** (they touch no Pages product code): SYNC-COPY.
 
 **Decisions waiting on the owner:**
 
@@ -207,7 +237,6 @@ CLAIMS-SUBJECT and SYNC-COPY.
 | Put the role in the signed sync ticket (SEC-SYNC-ROLE) | A viewer's write over the live socket is dropped by the op parser, not by a role check | Before G3                                                                     |
 | Run M3 beside M2?                                      | In series, G3 waits for G2                                                             | In series, until two rounds pass cleanly                                      |
 | An open formula field on a settled line (F27-SQUEEZE)  | Re-break the line, or keep TeX's breaks and overflow honestly                          | Keep TeX's breaks; say "Approximate" while the field is open                  |
-| A bare `%` in a table cell (F29-PERCENT)               | Refuse to leave the box, or offer `\%`                                                 | Offer `\%` on leaving, and say so                                             |
 | "Matches" while a picture's box is open (#486)         | Blocks after an open box sit lower than in the PDF                                     | Say "Editing Figure 1" in the status, as F29 does for tables                  |
 
 ## Lessons from G1

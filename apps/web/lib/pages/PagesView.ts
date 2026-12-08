@@ -13,7 +13,7 @@ import { onBuilds } from './settle';
 import { lookShown } from './honest';
 import { type HardFeed, hardFeed } from './hardfeed';
 import { MINI_CLASS } from './mini-editor';
-import { FRONT_CLASS } from './nodes/title';
+import { PART_CLASS } from './nodes/footnote';
 import { type ClassFile, classLook, sameAsClass, watchClass } from './classlooks';
 import { frameFromLook, type Frame } from './sheets';
 import {
@@ -39,23 +39,24 @@ import { keepStuck } from './stuck';
 const SAID_MS = 4000;
 
 /**
- * Whether a field is open in the view under `host`: a formula's or a hard block's LaTeX, or one of
- * a title block's fields with the keyboard (P20). The title, the authors and the keywords are
- * typed in place, and drawing the view again took the field down mid-word: the keys after it went
- * nowhere, and the new view matched the half-typed title against the old build's print, found it
- * nowhere and showed the picture.
+ * Whether a field is open in the view under `host`: a formula's or a hard block's LaTeX, or a part
+ * typed in an editor of its own with the keyboard (footnote.ts `partEditor`): a title block's field
+ * (P20), a table's cell, a figure's caption or a note (FIELDOPEN-PARTS). These are typed in place,
+ * and drawing the view again took the field down mid-word: the keys after it went nowhere (and the
+ * new view matched a half-typed title against the old build's print, found it nowhere and showed
+ * the picture).
  */
 const fieldOpen = (host: HTMLElement) => {
   if (host.querySelector(`.${MINI_CLASS}`)) return true;
   const at = document.activeElement;
-  return !!at && host.contains(at) && !!at.closest(`.${FRONT_CLASS}`);
+  return !!at && host.contains(at) && !!at.closest(`.${PART_CLASS}`);
 };
 
 /**
  * `go`, once no field is open under `host`: as a field closes (it leaves the page), or as the
- * keyboard leaves a title block's field (nothing in the page changes then). Where the keyboard
- * went is looked at once it has landed: a Tab from the title to an author is still in a field.
- * Returns how to stop waiting.
+ * keyboard leaves a part's field (nothing in the page changes then). Where the keyboard went is
+ * looked at once it has landed: a Tab from the title to an author, or from a cell to the next, is
+ * still in a field. Returns how to stop waiting.
  */
 const whenNoField = (host: HTMLElement, go: () => void) => {
   let timer = 0;
@@ -308,7 +309,10 @@ export type PagesHandle = {
   land: (at: PagesPlace | null, how?: 'nearest' | 'third') => void;
   /** What a comment or a proposal made now is about (`Mounted.stretch`, G1-F30). */
   stretch: () => SourceRange | Refused | null;
-  /** Select a stretch of the file's text on the page, scrolled to, with the keyboard (G1-F30). */
+  /**
+   * Select a stretch of the file's text on the page, scrolled to, with the keyboard (G1-F30).
+   * While no view is drawn, the stretch is the `start` of the next one.
+   */
   select: (from: number, to: number) => void;
 };
 
@@ -543,13 +547,15 @@ export function PagesView({
     onScreen.current = null;
     setDrawn(undefined);
     mounted.current = null;
-    if (handle?.current)
-      Object.assign(handle.current, {
+    const at = handle?.current;
+    if (at)
+      Object.assign(at, {
         read: () => null,
         held: () => null,
         land: () => {},
         stretch: () => null,
-        select: () => {},
+        // Selected once a view is drawn again (`start`).
+        select: (from: number, to: number) => void (at.start = { anchor: from, head: to }),
       });
   };
 

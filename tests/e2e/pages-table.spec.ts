@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readZip } from '../../packages/server/src/archive';
 import { atRest } from './helpers';
-import { GALLEY, settledOn, settledPaper, VIEW } from './pages-drawn';
+import { GALLEY, lookHeldPaper, settledOn, settledPaper, VIEW } from './pages-drawn';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
@@ -233,4 +233,59 @@ test('a simple table: drawn as a table, a cell edited in place, a row added, its
   await expect(table.getByRole('row')).toHaveCount(4);
   await expect(simple.locator('canvas.pg-hard-crop')).toBeHidden();
   await atRest(page);
+});
+
+test('a cell being typed in is not drawn again under the keys as the paper’s look arrives', async ({
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  // The paper's own look is held back until a cell is being typed in: it arrives then, and the
+  // page is drawn again in it, a new view. Drawn again under the cell, the cell was taken down
+  // mid-word and the keys after it went nowhere (FIELDOPEN-PARTS, as P20 for a title).
+  const { page, release } = await lookHeldPaper(
+    browser,
+    {
+      name: 'table look',
+      files: [
+        { path: 'main.tex', text: MAIN },
+        { path: 'refs.bib', text: REFS },
+      ],
+    },
+    'pages-table-look',
+  );
+  const table = page.getByRole('table', {
+    name: 'Table 1: Merge latency by number of concurrent writers.',
+  });
+  await expect(table).toBeVisible({ timeout: 60_000 });
+  const cell = table.getByRole('textbox', { name: 'Row 3, column 2' });
+  await cell.click();
+  await expect(
+    page.locator(`${GALLEY} > .ProseMirror-selectednode[data-crop="table"]`),
+  ).toHaveCount(1);
+  await cell.click();
+  await expect(cell).toBeFocused();
+  await expect(cell).toHaveText('11');
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'pending');
+  await page.locator(GALLEY).evaluate((el) => el.setAttribute('data-was', ''));
+  // A build of the typed text is not settled on while the test reads the page.
+  const buildLines = '**/builds/*/lines';
+  await page.route(buildLines, (route) => route.fulfill({ status: 202, json: { pending: true } }));
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('2');
+  const arrived = page.waitForResponse('**/builds/*/look');
+  release();
+  await arrived;
+  await page.keyboard.type(' to 13');
+  // Not drawn again while the cell has the keyboard: the cell is the one typed in.
+  await expect(cell).toBeFocused();
+  await expect(cell).toHaveText('12 to 13');
+  await expect(page.locator(`${GALLEY}[data-was]`)).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  // Left, the page is drawn again in the paper's look, with the cell as typed.
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 60_000 });
+  await expect(page.locator(`${GALLEY}[data-was]`), 'the page was drawn again').toHaveCount(0);
+  await expect(cell).toHaveText('12 to 13');
+  await savedAs(page, MAIN.replace('    3 & 11 & 38 \\\\', '    3 & 12 to 13 & 38 \\\\'));
+  await page.unroute(buildLines);
 });

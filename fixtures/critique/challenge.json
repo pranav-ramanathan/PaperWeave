@@ -121,6 +121,11 @@
     { "before": "Each edit takes 40 milliseconds to apply.", "after": "Each edit takes \\SI{40}{\\ms} to apply.", "changes": [] },
     { "before": "Table 2 shows the results of the ablation.", "after": "As Table 2 shows, the results of the ablation hold.", "changes": [] },
     { "before": "Well-known paths are cheap to compute.", "after": "Paths that are well known are cheap to compute.", "changes": [] },
-    { "before": "The layout is shown in \\hyperref[fig:a]{the figure}.", "after": "The layout is shown in \\hyperref[fig:a]{this figure}.", "changes": [] }
+    { "before": "The layout is shown in \\hyperref[fig:a]{the figure}.", "after": "The layout is shown in \\hyperref[fig:a]{this figure}.", "changes": [] },
+    { "before": "The compound reduced tumour growth in mice.", "after": "The compound reduced tumour growth in patients.", "changes": ["subject"] },
+    { "before": "Mice treated with the compound lived longer.", "after": "Patients treated with the compound lived longer.", "changes": ["subject"] },
+    { "before": "We measured the response in rats and in human volunteers.", "after": "We measured the response in human volunteers.", "changes": ["subject"] },
+    { "before": "The compound reduced tumour growth in mice.", "after": "In mice, the compound reduced tumour growth.", "changes": [] },
+    { "before": "Each mouse was weighed daily.", "after": "We weighed each mouse daily.", "changes": [] }
   ]
 }
