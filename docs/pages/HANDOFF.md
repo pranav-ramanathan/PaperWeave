@@ -106,11 +106,18 @@ e2e runs draw glyphs hinted, as CI does), #524 (P29 figures: caption typed in pl
 #525 (P20a: title, authors, keywords as pieces), #527 (BOX-FIT: printed atoms drawn unhinted and
 re-fitted when a served face arrives), #526 (P20: the title block drawn and edited in place;
 `\twocolumn[` titles no longer clipped by `blockrects`) and #528 (P30: simple tables drawn in the
-class's style, cells edited in place, rows added, `%` in a cell saved as `\%`).
+class's style, cells edited in place, rows added, `%` in a cell saved as `\%`), #529 (docs), #530
+(REVIEW-SELECT: a read-only reviewer's selection in Pages counts for comments and proposals; "Show
+in the text" pressed early selects it later), #531 (its `selectionchange` listener only on
+read-only pages: #530 had made the page-3 edit window slow), #532 (CLAIMS-SUBJECT: the claims check
+flags mice → patients), #533 (FIELDOPEN-PARTS: a focused cell, caption or note holds the redraw as
+a title field does) and #534 (F29-PERCENT: a bare `%` left in a LaTeX box is saved as `\%`, and
+said).
 
-| Item                                  | What                                                                                                                                                                                  | State          |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| REVIEW-SELECT (`pages/review-select`) | Fixes A and B found by REVIEW-SPECS: a read-only reviewer's selection in Pages counts for comments and proposals; "Show in the text" pressed before the text arrives selects it later | Agent building |
+| Item                          | What                                                                                                       | State          |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------- |
+| P15c-VIEW (`pages/p15c-view`) | Footnotes drawn at the foot of each page's column, opened there; the paginator leaves the notes their room | Agent building |
+| P32 (`pages/p32-theorems`)    | Theorems and proofs: the head as printed, the body as editable prose, the end mark                         | Agent building |
 
 **Known on `main`:**
 
@@ -142,10 +149,12 @@ class's style, cells edited in place, rows added, `%` in a cell saved as `\%`).
   says; the bar has no column, alignment or rule tools; rows sit 2–3 px and the caption 5 px lower
   than in the PDF. A figure whose caption gains a line can lose that height if the page asks for
   heights before updating its blocks (the bug fixed for tables).
-- **FIELDOPEN-PARTS (new, small):** a focused table cell or figure caption does not count as an
-  open field in `PagesView.ts` `fieldOpen`, so the paper's look arriving mid-typing redraws the
-  view and the caret is lost (the race P20 fixed for title fields). One selector, plus a test like
-  P20's "a title being typed in is not drawn again…".
+- **CELL-SELECTALL (small, cosmetic):** Ctrl+A then typing in a table cell drops the space
+  before the next `&` (`3 & 12& 38`). The parser keeps a cell's trailing spaces as its own text, so
+  that a space typed at its end stays; select-all covers them. Valid LaTeX that prints the same.
+- **SYNC-COPY is still on `main`:** "a connection … is on a copy that is not the open one" shows
+  in 4 of the last 6 `main` runs, about once per job, once right after `editor-shell.spec:231`
+  (another file opened quickly).
 - **REVIEW-SPECS (C):** thread and proposal marks are not drawn in Pages: P39a and P40a.
 - **CITE-AUX:** unlabelled section numbers from the `.aux` toc; citations with several keys or a
   note; natbib and biblatex labels.
@@ -202,12 +211,13 @@ are in `tasks/edges.txt`. The original 73-task graph is `tasks/tasks.json` and
 
 ## What next
 
-1. M2: P20a, P20, P29 and P30 are in. Next: REVIEW-SELECT (in flight), the P15c view (draw each
-   column's `feet`, `Block.notes`, `Rules.notes` from the look), P32, FIELDOPEN-PARTS,
-   HEADING-ATOM-FACE and the
-   small M2 fixes F27-FIELD, F27-SQUEEZE and UI-SHOTS-OFF, then the G2 suite. F29-PERCENT's table
-   half is done by P30 (`%` in a cell is saved as `\%`); what is left of it is a bare `%` typed in
-   a table's LaTeX box.
+1. M2: P20a, P20, P29, P30, REVIEW-SELECT, FIELDOPEN-PARTS and F29-PERCENT are in. In flight:
+   the P15c view and P32. Next: HEADING-ATOM-FACE (after P15c, which changes `view.ts` and
+   `feature.ts`), F27-FIELD, F27-SQUEEZE, then the G2 suite. F27-SQUEEZE is not a one-line change:
+   a floor of half a space makes those blocks `tooWide`, so they fall back to the page's own
+   breaks; G1-F18 chose 3/4 to keep lines with inline formulas on TeX's. It needs the fidelity
+   numbers before and after. UI-SHOTS-OFF needs a `ci.yml` job (ui-shots runs in no CI job): the
+   owner's call.
 2. Then M3 and M4 in task-graph order.
 3. The gates run at the end, once everything is in: G1 run 4, G2, G3, G4, each by
    [`gates/RUNBOOK.md`](gates/RUNBOOK.md), with the call written in `gates/G<n>.md`.
@@ -215,7 +225,7 @@ are in `tasks/edges.txt`. The original 73-task graph is `tasks/tasks.json` and
 Lesson from 7 December: open a PR as soon as one fix works, and let CI do the checking. Stacking
 fixes on one local branch for hours produced no PR at all.
 
-**Can start now** (they touch no Pages product code): UI-SHOTS-OFF, CLAIMS-SUBJECT and SYNC-COPY.
+**Can start now** (they touch no Pages product code): SYNC-COPY.
 
 **Decisions waiting on the owner:**
 
@@ -225,7 +235,6 @@ fixes on one local branch for hours produced no PR at all.
 | Put the role in the signed sync ticket (SEC-SYNC-ROLE) | A viewer's write over the live socket is dropped by the op parser, not by a role check | Before G3                                                                     |
 | Run M3 beside M2?                                      | In series, G3 waits for G2                                                             | In series, until two rounds pass cleanly                                      |
 | An open formula field on a settled line (F27-SQUEEZE)  | Re-break the line, or keep TeX's breaks and overflow honestly                          | Keep TeX's breaks; say "Approximate" while the field is open                  |
-| A bare `%` in a table's LaTeX box (F29-PERCENT)        | Refuse to leave the box, or offer `\%` (cells now write `\%` themselves, P30)          | Offer `\%` on leaving, and say so                                             |
 | "Matches" while a picture's box is open (#486)         | Blocks after an open box sit lower than in the PDF                                     | Say "Editing Figure 1" in the status, as F29 does for tables                  |
 
 ## Lessons from G1
