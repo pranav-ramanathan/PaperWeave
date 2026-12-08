@@ -1174,13 +1174,14 @@ test('structural edits made as their author leaves reach whoever has the file op
   // must their author on coming back, who asks again and is told they were made.
   //
   // Each edit's first look at the database is held until the file has been opened again.
-  let gate: { release: () => void; hits: number; armed: boolean } | null = null;
+  /** The edits held, each a way to let it go on. */
   const holding: (() => void)[] = [];
+  const gate = { hits: 0, armed: false };
   const held = new Proxy(t.pool, {
     get(pool, key) {
       if (key !== 'query') return Reflect.get(pool, key, pool);
       return async (...args: unknown[]) => {
-        if (gate?.armed && String(args[0]).includes('join project_members m')) {
+        if (gate.armed && String(args[0]).includes('join project_members m')) {
           gate.hits++;
           await new Promise<void>((r) => holding.push(r));
         }
@@ -1216,9 +1217,9 @@ test('structural edits made as their author leaves reach whoever has the file op
       });
     };
     const commands = [command('Hello.', '\\emph{Hello.}'), command('article', 'report')];
-    gate = { hits: 0, armed: true };
+    gate.armed = true;
     for (const c of commands) author.provider.sendStateless(c);
-    await until('both edits to reach the database', () => gate!.hits === 2);
+    await until('both edits to reach the database', () => gate.hits === 2);
     gate.armed = false;
     // Their author goes, the last one there: the file is unloaded at once. Someone opens it
     // again, and types.
