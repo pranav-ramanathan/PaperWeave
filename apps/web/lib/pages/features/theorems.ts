@@ -424,6 +424,12 @@ export const theorems: PagesFeature = {
     let dead = false;
     const refresh = () => {
       if (dead) return;
+      // A paper with no theorem has no head to draw again: the text is not counted for one (it is
+      // counted when a theorem is drawn, `numberOf`), and nothing is laid out again.
+      if (!theoremsIn(env.view().state.doc, names).length) {
+        numbered = null;
+        return;
+      }
       // Laid out again only where a head changed: a number, or a `\newtheorem` title.
       const drawn = () => {
         const doc = env.view().state.doc;
