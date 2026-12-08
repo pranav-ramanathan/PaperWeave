@@ -1,6 +1,7 @@
-// Pages, what M1 doesn't draw takes its PDF room (G1-F8). A footnote, a table and the title are
-// not drawn by the page itself yet (that is M2: P27, P30, P20); theorem environments were not
-// either until P32, which draws them as text (pages-theorem.spec.ts), so they are no crops here. The
+// Pages, what M1 doesn't draw takes its PDF room (G1-F8). A table and the title are not drawn by
+// the page itself yet (that is M2: P30, P20). Theorem environments were not either until P32, which
+// draws them as text (pages-theorem.spec.ts), so they are no crops here; a note in running text is
+// drawn as text at the foot of its page since P15c, and is checked so here. The
 // mathematician of the G1 run saw them as raw `\begin{lemma}` slabs saying "Appears after the next
 // build", with the text pinned to the PDF's baselines drawn over them; keyboard-sr found the title
 // and the table named "LaTeX: maketitle, 1 lines" and cut off at 400%. Here, on a trimmed copy of
@@ -45,9 +46,10 @@ const MAIN = readFileSync(
 
 /**
  * What the build of the fixture prints that the page does not draw itself, in reading order.
- * (Until P32 its definition, lemma, proof, theorem, corollary and remark too.)
+ * (Until P32 its definition, lemma, proof, theorem, corollary and remark too; until P15c its
+ * footnote.)
  */
-const UNDRAWN = ['maketitle', 'table', 'footnote'];
+const UNDRAWN = ['maketitle', 'table'];
 /** The theorems of the fixture: drawn by the page as text since P32, each by its head. */
 const THEOREMS = [
   'Definition 1.1.',
@@ -345,7 +347,7 @@ async function wrong(page: Page) {
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join('; ')}`);
 }
 
-test('a footnote, a table and the title: their own room before the build, then crops of the PDF where it put them; the theorems as text', async ({
+test('a table and the title: their own room before the build, then crops of the PDF where it put them; the theorems as text, the footnote as text at its foot', async ({
   browser,
 }) => {
   test.setTimeout(420_000);
@@ -382,6 +384,10 @@ test('a footnote, a table and the title: their own room before the build, then c
       { message: 'every block is its picture', timeout: 60_000 },
     )
     .toEqual([...UNDRAWN].sort());
+  // The footnote is no picture: it is drawn as text at the foot of its page (P15c).
+  await expect(page.locator(`${VIEW} .pg-fnl [role="note"]`)).toHaveText(
+    /Gaussian and independent of the signal\./,
+  );
   const after = await shown(page);
   expect(after.placeholders).toEqual([]);
   // The theorems are no crops: each is drawn as text, its head as the PDF prints it (P32).

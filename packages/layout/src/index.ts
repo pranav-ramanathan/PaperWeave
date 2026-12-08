@@ -9,6 +9,7 @@ export {
   type PageShape,
   type Shape,
   type ColumnStart,
+  Foot,
   type Note,
   type NotePart,
   type NoteRules,

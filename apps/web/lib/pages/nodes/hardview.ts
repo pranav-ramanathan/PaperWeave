@@ -81,11 +81,12 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { bibliography, onBibliography } from '../../bibliography';
 import { builds, onPdf, pdfNow } from '../../pdfstate';
 import { showInEditor } from '../../pdfsync';
-import { linesOf, type PdfRun, type PrintedList, printedList, runsIn } from '../biblist';
+import { lineText, linesOf, type PdfRun, type PrintedList, printedList, runsIn } from '../biblist';
 import { sliceOf } from '../anchors';
 import { type AtomSaid, cut } from '../erase';
 import { Crops, cropState, type HardBlock, matchRects, type Rect } from '../crops';
 import { setFootnotes } from '../footmarks';
+import { noteDocOf, type PrintedNote, setPrinted } from '../feet';
 import type { HardBuild, HardFeed } from '../hardfeed';
 import type { HeldEdits } from '../held';
 import { OVERLAP_SHARE } from '../honest';
@@ -431,6 +432,47 @@ export function createHard(env: HardEnv): Hards {
     return job;
   };
 
+  // ---- what the build printed of a note drawn as text (P15c) --------------------------------
+  /** The lines of a note in its pieces, by build, note and rectangles: the note's own size only. */
+  const notesPrinted = new Map<string, Promise<PrintedNote>>();
+  let feetGeneration = 0;
+  /**
+   * The build whose notes drawn as text have been read as it printed them, and whether any note is
+   * drawn as text: until they are read, they are set on lines of the page's own, and the page has
+   * not caught up with the build (`caughtUp`).
+   */
+  let feetRead = '';
+  let feetAsText = false;
+  const printedLinesOf = (k: string, doc: Promise<PdfDocLike>, pieces: readonly Rect[]) => {
+    let job = notesPrinted.get(k);
+    if (!job) {
+      job = (async () => {
+        const out: PrintedNote = { pieces: [] };
+        for (const r of pieces) {
+          const page = await (await doc).getPage(r.page);
+          if (!page.getTextContent || !page.view) return { pieces: [] };
+          const { items } = await page.getTextContent();
+          const runs = items.filter((it): it is PdfRun => 'str' in it);
+          const lines = linesOf(runsIn({ view: page.view, items: runs }, r));
+          // Not the mark where it stands raised on a line of its own.
+          const size = Math.max(0, ...lines.map((l) => l.size));
+          out.pieces.push({
+            page: r.page,
+            x: r.x,
+            lines: lines
+              .filter((l) => l.size >= 0.8 * size)
+              .map((l) => ({ y: l.y, text: lineText(l) })),
+          });
+        }
+        return out;
+      })();
+      job.catch(() => notesPrinted.delete(k));
+      notesPrinted.set(k, job);
+      if (notesPrinted.size > 64) notesPrinted.delete(notesPrinted.keys().next().value!);
+    }
+    return job;
+  };
+
   const live = new Set<HardView>();
   const byDom = new WeakMap<Node, HardView>();
   let open: HardView | null = null;
@@ -463,8 +505,8 @@ export function createHard(env: HardEnv): Hards {
   let theorems = new Map<PMNode, Theorem>();
   /** The blocks a theorem covers (its body and `\end`), and the `\begin` block of that theorem. */
   let covers = new Map<PMNode, PMNode>();
-  /** The footnotes of the text, in order, with where each is. */
-  let feet: { node: PMNode; pos: number }[] = [];
+  /** The footnotes of the text, in order, with where each is and the block it is in. */
+  let feet: { node: PMNode; pos: number; block: PMNode }[] = [];
   let read: PMNode | null = null;
   /** The `\begin` and `\end` blocks of theorems drawn in place (`HardEnv.inPlace`). */
   let inPlace = new WeakSet<PMNode>();
@@ -531,7 +573,7 @@ export function createHard(env: HardEnv): Hards {
         });
         footOf.set(block, mine);
       }
-      for (const f of mine) feet.push({ node: f.node, pos: start + f.pos });
+      for (const f of mine) feet.push({ node: f.node, pos: start + f.pos, block });
     });
   };
   /** The footnotes of each top-level block, from its start: read once for each block. */
@@ -711,7 +753,12 @@ export function createHard(env: HardEnv): Hards {
     const next = new Map<number, number>();
     const marks = new Map<string, { mark: string | null; text: string }>();
     const keep = new Set<PMNode>();
-    for (const { node } of feet) {
+    /** The notes drawn as text at the foot (P15c, features/feet.ts): the lines the build printed. */
+    const printed: Promise<[string, PrintedNote] | null>[] = [];
+    let marked_ = false;
+    const generation = ++feetGeneration;
+    let asText = false;
+    for (const { node, block } of feet) {
       const pieces = piecesOf(node);
       const state = cropState({
         pieces,
@@ -719,11 +766,40 @@ export function createHard(env: HardEnv): Hards {
         build: b?.now ?? 'done',
       });
       if (!pieces || state === 'source' || !b) continue;
-      keep.add(node);
       const marked = isFootnote(node);
       const r = pieces[0]!;
       const doc = (docs.open(b.build, b.pdf), docs.doc(b.build) ?? null);
       doc?.catch(() => {});
+      // What its mark is, as the PDF prints it, for the mark in the text.
+      if (doc && marked) {
+        marked_ = true;
+        void crops.text(b.build, doc, r).then(
+          (text) => {
+            marks.set(node.attrs.src, { mark: footMark(text), text });
+            setFootnotes(env.bridge, new Map(marks));
+          },
+          () => {},
+        );
+      }
+      // A note in running text is drawn as text at the foot of its mark's page (P15c), where the
+      // paginator sets it: no picture, and no room kept here. Where the build printed it as the
+      // text has it now, the lines it printed are read, for the note to be set on them.
+      if (marked && !covered(block) && noteDocOf(String(node.attrs.src))) {
+        asText = true;
+        if (doc && state === 'fresh')
+          printed.push(
+            printedLinesOf(
+              `${b.build}|${hashOf(node)}|${pieces.map((p) => p.n).join()}`,
+              doc,
+              pieces,
+            ).then(
+              (lines) => [String(node.attrs.src), lines] as [string, PrintedNote],
+              () => null,
+            ),
+          );
+        continue;
+      }
+      keep.add(node);
       const props = {
         build: b.build,
         doc,
@@ -758,16 +834,15 @@ export function createHard(env: HardEnv): Hards {
       const slice = sliceOf({ page: r.page, x: r.x, y: r.y, width: 0 }, f);
       const take = q(f.y + f.colH - r.y * PX + env.lineH / 2);
       if (take > 0) next.set(slice, Math.max(next.get(slice) ?? 0, take));
-      // What its mark is, as the PDF prints it, for the mark in the text.
-      if (doc && marked)
-        void crops.text(b.build, doc, r).then(
-          (text) => {
-            marks.set(node.attrs.src, { mark: footMark(text), text });
-            setFootnotes(env.bridge, new Map(marks));
-          },
-          () => {},
-        );
     }
+    feetAsText = asText;
+    void Promise.all(printed).then((read) => {
+      if (generation !== feetGeneration) return;
+      feetRead = b?.build ?? '';
+      setPrinted(env.bridge, new Map(read.filter((r) => r !== null)));
+      // The page looks again at whether it has caught up (settle.ts watches `data-notes`).
+      env.root.dataset.notes = feetRead;
+    });
     for (const [node, v] of footViews)
       if (!keep.has(node)) {
         v.destroy();
@@ -775,7 +850,7 @@ export function createHard(env: HardEnv): Hards {
       }
     const same = next.size === room.size && [...next].every(([k, v]) => room.get(k) === v);
     room = next;
-    if (![...keep].some(isFootnote)) setFootnotes(env.bridge, new Map());
+    if (!marked_) setFootnotes(env.bridge, new Map());
     if (!same) queueMicrotask(() => env.resize());
   }
 
@@ -2182,11 +2257,12 @@ export function createHard(env: HardEnv): Hards {
       return null;
     },
     // With no hard block on the page there is no picture to wait for.
-    // Nor, until what each title block printed is read, is the page caught up (P20).
+    // Nor, until what each title block printed is read, is the page caught up (P20); nor until
+    // the lines of the notes drawn as text are (P15c).
     caughtUp: (build) =>
       !env.feed ||
-      live.size === 0 ||
-      (now()?.build === build && ![...live].some((v) => v.reading())),
+      ((live.size === 0 || (now()?.build === build && ![...live].some((v) => v.reading()))) &&
+        (!feetAsText || feetRead === build)),
     destroy() {
       offPdf();
       offBibliography();

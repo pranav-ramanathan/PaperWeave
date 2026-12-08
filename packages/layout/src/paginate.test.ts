@@ -12,6 +12,7 @@ import {
   pageCost,
   sliceOfLine,
 } from './paginate.ts';
+import { paginateSettled } from './settled.ts';
 import { type HeadingStyle, INF_PENALTY } from './types.ts';
 
 const N = Number(process.env.FUZZ ?? 1500);
@@ -1203,5 +1204,128 @@ describe('article-footnotes: twelve notes, on the pages the PDF has them', () =>
       ),
     );
     expect(got).toEqual(want);
+  });
+
+  // Settled on its build (settled.ts, P15c's view): every row where the PDF has it. The notes are
+  // where the build set them where it says (`Note.slices`), and come as TeX's insertions where it
+  // does not; where a paragraph changed, the pages after it are the page builder's, and its notes
+  // take their room there.
+  const anchored = (proven: boolean): Block[] =>
+    blocks.map((b, i) => ({
+      ...b,
+      at: PDF[i].baselines.map(([page, y]) => ({ slice: page - 1, top: y - top - L })),
+      ...(b.notes && {
+        notes: b.notes.map((n, k) => ({
+          ...n,
+          ...(proven && { slices: PDF[i].notes![k].lines.map(([page]) => page - 1) }),
+        })),
+      }),
+    }));
+  const notesByPage = (p: Pagination) =>
+    p.columns.flatMap((c, s) =>
+      (c.feet ?? []).flatMap((part) =>
+        Array.from(
+          { length: part.to - part.from },
+          (_, j) => `${s + 1}: ${part.block}.${part.note}.${part.from + j}`,
+        ),
+      ),
+    );
+  const pdfNotes = PDF.flatMap((b, i) =>
+    (b.notes ?? []).flatMap((n, k) => n.lines.map(([page], line) => `${page}: ${i}.${k}.${line}`)),
+  );
+
+  test('settled: every note line on the page the build set it on, in order', () => {
+    const settled = paginateSettled(anchored(true), rules, shape);
+    expect(settled.slices).toHaveLength(3);
+    expect(notesByPage(settled)).toEqual(pdfNotes);
+    // The part of note 6 held over heads page 2's notes.
+    expect(settled.columns[1].feet![0]).toEqual({ block: 6, note: 1, from: 6, to: 8 });
+  });
+
+  test('settled: a paragraph the build did not prove, between two it did, leaves its notes their room', () => {
+    // Block 6 (note 6's paragraph) is not on the build's lines (its line ends could not be read):
+    // it waits between the proven blocks around it and is cut where the page builder may cut.
+    const flowing = (slices?: number[]) => {
+      const blocks = anchored(true);
+      // The rows of block 7 on page 2 a pixel higher than rows set from the page's head reach
+      // (TeX's \topskip), as the view has them: block 6's rows there reach it by a pixel.
+      blocks[7] = { ...blocks[7]!, at: blocks[7]!.at!.map((a) => a && { ...a, top: a.top - 1 }) };
+      const rest = { ...blocks[6]! };
+      delete rest.at;
+      blocks[6] = slices
+        ? { ...rest, notes: rest.notes!.map((n, k) => (k === 1 ? { ...n, slices } : n)) }
+        : rest;
+      return paginateSettled(blocks, rules, shape);
+    };
+    const p = flowing();
+    // Page 1 ends where the PDF's does, above its notes, and every note is where the PDF has it.
+    expect([p.columns[1].block, p.columns[1].line]).toEqual([6, 4]);
+    expect(notesByPage(p)).toEqual(pdfNotes);
+    for (const [k, c] of p.columns.entries()) {
+      const room = (c.feet ?? []).reduce(
+        (h, part) => h + noteHeight(notes, part.to - part.from),
+        notes.skip,
+      );
+      expect(p.slices[k].bottom - p.slices[k].top + room, `page ${k + 1}`).toBeLessThanOrEqual(
+        shape.rest.height + notes.shrink + EPS,
+      );
+    }
+    // A note is split where the build split it (here after 5 lines), not where TeX's rule would
+    // split it for the rows as they are set here (after 6).
+    const q = flowing([0, 0, 0, 0, 0, 1, 1, 1]);
+    expect(q.columns[0].feet!.find((part) => part.block === 6 && part.note === 1)).toEqual({
+      block: 6,
+      note: 1,
+      from: 0,
+      to: 5,
+    });
+    expect(q.columns[1].feet![0]).toEqual({ block: 6, note: 1, from: 5, to: 8 });
+  });
+
+  test("settled without the build's word on the notes: TeX's insertions on the build's rows", () => {
+    expect(notesByPage(paginateSettled(anchored(false), rules, shape))).toEqual(pdfNotes);
+  });
+
+  test('a note that grows by a line on a full page: the note split at its foot gives way, and no page is over', () => {
+    const grown = anchored(true);
+    // Note 1 (block 1, mark on row 1) is typed in until it has a line more: its paragraph changed.
+    // Note 6 is split at page 1's foot where the build split it, after 6 lines: now 5 fit there.
+    grown[1] = { ...grown[1], changed: true, notes: [{ row: 1, lines: 3 }] };
+    const p = paginateSettled(grown, rules, shape);
+    for (const [k, c] of p.columns.entries()) {
+      const room = (c.feet ?? []).reduce(
+        (h, part) => h + noteHeight(notes, part.to - part.from),
+        notes.skip,
+      );
+      expect(p.slices[k].bottom - p.slices[k].top + room, `page ${k + 1}`).toBeLessThanOrEqual(
+        shape.rest.height + notes.shrink + EPS,
+      );
+    }
+    expect(notesByPage(p)).toHaveLength(pdfNotes.length + 1);
+  });
+
+  test('a note that grows takes its room: the page ends sooner, and no page is over', () => {
+    const grown = anchored(true);
+    // Note 1 (block 1, mark on row 1) is typed in until it has 12 lines: its paragraph changed.
+    grown[1] = { ...grown[1], changed: true, notes: [{ row: 1, lines: 12 }] };
+    const p = paginateSettled(grown, rules, shape);
+    const before = paginateSettled(anchored(true), rules, shape);
+    // Page 1 holds fewer of the text's rows: the next page starts sooner.
+    const start = (q: Pagination) => [q.columns[1].block, q.columns[1].line];
+    expect(start(p)).not.toEqual(start(before));
+    const rows = (q: Pagination, k: number) => q.slices[k].bottom - q.slices[k].top;
+    expect(rows(p, 0)).toBeLessThan(rows(before, 0));
+    // On every page the rows and the notes under them fit the column (the notes' glue may shrink).
+    for (const [k, c] of p.columns.entries()) {
+      const feet = c.feet ?? [];
+      if (!feet.length) continue;
+      const room = feet.reduce((h, part) => h + noteHeight(notes, part.to - part.from), notes.skip);
+      expect(rows(p, k) + room, `page ${k + 1}`).toBeLessThanOrEqual(
+        shape.rest.height + notes.shrink + EPS,
+      );
+    }
+    // Every line of every note is somewhere, once, in order.
+    const lines = (q: Pagination) => notesByPage(q).map((l) => l.replace(/^\d+: /, ''));
+    expect(lines(p)).toHaveLength(pdfNotes.length + 10);
   });
 });

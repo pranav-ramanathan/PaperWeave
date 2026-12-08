@@ -1,0 +1,221 @@
+import { describe, expect, test } from 'vitest';
+import { type AuxCite, citeByForm, citeForms, citeParts, noteText } from './citeform';
+
+// What pdflatex printed and pdf.js read for each citation of three small papers (CITE-AUX), and
+// the .aux of each. Each citation is drawn from the others (left out of what is learnt): what the
+// page would draw for it if the line map could not prove its paragraph.
+const PLAIN: Record<string, AuxCite> = { knuth1984: '1', lamport1978: '2', larson2014: '3' };
+const PLAIN_PRINTED: [string, string][] = [
+  ['\\cite{knuth1984}', '[1]'],
+  ['\\cite{knuth1984,larson2014}', '[1, 3]'],
+  ['\\cite[p.~3]{lamport1978}', '[2, p. 3]'],
+  ['\\cite[p.~3]{knuth1984,larson2014}', '[1, 3, p. 3]'],
+];
+// natbib with plainnat: author-year in square brackets.
+const NAT: Record<string, AuxCite> = {
+  knuth1984: { number: '1', year: '1984', short: 'Knuth' },
+  lamport1978: { number: '2', year: '1978', short: 'Lamport' },
+  larson2014: {
+    number: '3',
+    year: '2014',
+    short: 'Larson et al.',
+    long: 'Larson, Smith, and Jones',
+  },
+  mueller2001: { number: '4', year: '2001', short: 'Müller' },
+};
+const NAT_PRINTED: [string, string][] = [
+  ['\\citep{knuth1984}', '[Knuth, 1984]'],
+  ['\\citep{knuth1984,larson2014}', '[Knuth, 1984, Larson et al., 2014]'],
+  ['\\citep[p.~3]{lamport1978}', '[Lamport, 1978, p. 3]'],
+  // pdf.js reads the umlaut as its own character before the letter.
+  ['\\citep[see][p.~3]{knuth1984,mueller2001}', '[see Knuth, 1984, M¨uller, 2001, p. 3]'],
+  ['\\citet{larson2014}', 'Larson et al. [2014]'],
+  ['\\citet[p.~3]{larson2014}', 'Larson et al. [2014, p. 3]'],
+  ['\\citet{knuth1984,larson2014}', 'Knuth [1984], Larson et al. [2014]'],
+  ['\\cite{knuth1984}', 'Knuth [1984]'],
+];
+
+const forms = (printed: [string, string][], cites: Record<string, AuxCite>) =>
+  citeForms(printed, cites);
+const without = (printed: [string, string][], src: string) => printed.filter(([s]) => s !== src);
+
+describe('citeParts and noteText', () => {
+  test('the command, its notes and its keys', () => {
+    expect(citeParts('\\cite{a}')).toEqual({ cmd: 'cite', keys: ['a'] });
+    expect(citeParts('\\cite[p.~3]{a, b}')).toEqual({
+      cmd: 'cite',
+      keys: ['a', 'b'],
+      post: 'p.~3',
+    });
+    expect(citeParts('\\citep[see][]{a}')).toEqual({ cmd: 'citep', keys: ['a'], pre: 'see' });
+    expect(citeParts('\\citet*[see][p.~3]{a}')).toEqual({
+      cmd: 'citet*',
+      keys: ['a'],
+      pre: 'see',
+      post: 'p.~3',
+    });
+    for (const odd of ['\\cite{a,}', '\\cite{}', '\\cite{\\x}', '\\cites{a}{b}', '\\cite{a}x'])
+      expect(citeParts(odd), odd).toBeNull();
+  });
+  test('a note as printed; nothing for a macro or an empty note', () => {
+    expect(noteText('p.~3')).toBe('p. 3');
+    expect(noteText('pp.~3--5')).toBe('pp. 3–5');
+    expect(noteText('')).toBeUndefined();
+    expect(noteText('\\S~3')).toBeUndefined();
+    expect(noteText('$x$')).toBeUndefined();
+  });
+});
+
+describe('a citation drawn in the form proven citations of its command print', () => {
+  test("LaTeX's \\cite: several keys and a note, each from the others", () => {
+    for (const [src, printed] of PLAIN_PRINTED.slice(1))
+      expect(citeByForm(src, forms(without(PLAIN_PRINTED, src), PLAIN), PLAIN), src).toBe(printed);
+    // Keys and a note no proven citation had together.
+    expect(
+      citeByForm('\\cite[Ch.~2]{lamport1978,larson2014}', forms(PLAIN_PRINTED, PLAIN), PLAIN),
+    ).toBe('[2, 3, Ch. 2]');
+  });
+
+  test('natbib author-year: \\citep and \\citet with several keys and notes', () => {
+    // The only \\cite, the only citation with a pre note, and the only \\citet with a note or with
+    // several keys are learnt from, not drawn: left out, that piece is not known.
+    const ONLY = [
+      '\\cite{knuth1984}',
+      '\\citep[see][p.~3]{knuth1984,mueller2001}',
+      '\\citet[p.~3]{larson2014}',
+      '\\citet{knuth1984,larson2014}',
+    ];
+    for (const [src, printed] of NAT_PRINTED) {
+      const drawn = citeByForm(src, forms(without(NAT_PRINTED, src), NAT), NAT);
+      expect(drawn, src).toBe(ONLY.includes(src) ? undefined : printed);
+    }
+    const all = forms(NAT_PRINTED, NAT);
+    expect(citeByForm('\\citep[cf.][Ch.~2]{lamport1978,mueller2001}', all, NAT)).toBe(
+      '[cf. Lamport, 1978, Müller, 2001, Ch. 2]',
+    );
+    expect(citeByForm('\\citep{mueller2001}', all, NAT)).toBe('[Müller, 2001]');
+    expect(citeByForm('\\citet{lamport1978}', all, NAT)).toBe('Lamport [1978]');
+    expect(citeByForm('\\cite{larson2014}', all, NAT)).toBe('Larson et al. [2014]');
+    // A command the PDF never proved: nothing.
+    expect(citeByForm('\\citeauthor{larson2014}', all, NAT)).toBeUndefined();
+  });
+
+  // Review of #542: a starred natbib command prints the long author list, and the short one
+  // where the entry has none (natbib's own fallback). Learnt from a one-author key, the form read
+  // "short (year)", and \citet*{larson2014} was drawn "Larson et al. (2014)". What a real build
+  // printed, with natbib round and plainnat:
+  test("natbib's starred commands print the long author list, or the short one where there is none", () => {
+    const printed: [string, string][] = [
+      ['\\citet*{knuth1984}', 'Knuth (1984)'],
+      ['\\citeauthor*{knuth1984}', 'Knuth'],
+      ['\\citep*{knuth1984,larson2014}', '(Knuth, 1984; Larson, Smith, and Jones, 2014)'],
+    ];
+    const f = forms(printed, NAT);
+    expect(citeByForm('\\citet*{larson2014}', f, NAT)).toBe('Larson, Smith, and Jones (2014)');
+    expect(citeByForm('\\citeauthor*{larson2014}', f, NAT)).toBe('Larson, Smith, and Jones');
+    expect(citeByForm('\\citep*{larson2014}', f, NAT)).toBe('(Larson, Smith, and Jones, 2014)');
+    // Learnt the other way round, a one-author key prints its short list.
+    const long = forms([['\\citet*{larson2014}', 'Larson, Smith, and Jones (2014)']], NAT);
+    expect(citeByForm('\\citet*{lamport1978}', long, NAT)).toBe('Lamport (1978)');
+    // The unstarred commands still print the short list.
+    const short = forms([['\\citet{knuth1984}', 'Knuth (1984)']], NAT);
+    expect(citeByForm('\\citet{larson2014}', short, NAT)).toBe('Larson et al. (2014)');
+  });
+
+  test("natbib's \\citet puts a pre note inside the brackets: not drawn from \\citep's", () => {
+    const printed: [string, string][] = [
+      ...NAT_PRINTED,
+      ['\\citet[see][]{larson2014}', 'Larson et al. [see 2014]'],
+    ];
+    expect(citeByForm('\\citet[see][]{knuth1984}', forms(printed, NAT), NAT)).toBeUndefined();
+    // ...while its post note still is.
+    expect(citeByForm('\\citet[p.~9]{knuth1984}', forms(printed, NAT), NAT)).toBe(
+      'Knuth [1984, p. 9]',
+    );
+  });
+
+  test('IEEEtran brackets each key: the marks between keys are learnt, not assumed', () => {
+    const printed: [string, string][] = [['\\cite{a,b}', '[1], [2]']];
+    const cites = { a: '1', b: '2', c: '4' };
+    expect(citeByForm('\\cite{b,c}', forms(printed, cites), cites)).toBe('[2], [4]');
+    expect(citeByForm('\\cite{c}', forms(printed, cites), cites)).toBe('[4]');
+  });
+
+  test('a piece no proven citation has is not drawn', () => {
+    const one = forms([['\\cite{knuth1984}', '[1]']], PLAIN);
+    expect(citeByForm('\\cite{larson2014}', one, PLAIN)).toBe('[3]');
+    expect(citeByForm('\\cite{knuth1984,larson2014}', one, PLAIN)).toBeUndefined();
+    expect(citeByForm('\\cite[p.~3]{larson2014}', one, PLAIN)).toBeUndefined();
+    expect(
+      citeByForm('\\cite[\\S 3]{larson2014}', forms(PLAIN_PRINTED, PLAIN), PLAIN),
+    ).toBeUndefined();
+    expect(citeByForm('\\cite{nokey}', forms(PLAIN_PRINTED, PLAIN), PLAIN)).toBeUndefined();
+  });
+
+  test('proven citations that disagree: that piece is not known', () => {
+    const odd: [string, string][] = [
+      ...PLAIN_PRINTED,
+      ['\\cite{lamport1978,larson2014}', '[2; 3]'],
+    ];
+    const f = forms(odd, PLAIN);
+    expect(citeByForm('\\cite{knuth1984,lamport1978}', f, PLAIN)).toBeUndefined();
+    expect(citeByForm('\\cite[p.~4]{knuth1984}', f, PLAIN)).toBe('[1, p. 4]');
+    // A word or a number around a label that is not one of its parts: not a form at all.
+    expect(
+      citeByForm('\\cite{lamport1978}', forms([['\\cite{knuth1984}', 'Knuth [1]']], PLAIN), PLAIN),
+    ).toBeUndefined();
+    expect(
+      citeByForm('\\cite{lamport1978}', forms([['\\cite{knuth1984}', '[7]']], PLAIN), PLAIN),
+    ).toBeUndefined();
+  });
+
+  test('the cite package sorts and compresses: several keys only in order and with no run of three', () => {
+    const cites = { k: '1', l: '2', m: '3', n: '4' };
+    // Its proven "[1–4]" is no form; "[1, 3]" is.
+    const f = forms(
+      [
+        ['\\cite{n,l,m,k}', '[1–4]'],
+        ['\\cite{k,m}', '[1, 3]'],
+      ],
+      cites,
+    );
+    expect(citeByForm('\\cite{k,l}', f, cites)).toBe('[1, 2]');
+    expect(citeByForm('\\cite{l,k}', f, cites)).toBeUndefined();
+    expect(citeByForm('\\cite{k,l,m}', f, cites)).toBeUndefined();
+    // A paper whose proven citations keep the order, and a run of three: drawn as written.
+    const kept = forms(
+      [
+        ['\\cite{m,k}', '[3, 1]'],
+        ['\\cite{l,m,n}', '[2, 3, 4]'],
+      ],
+      cites,
+    );
+    expect(citeByForm('\\cite{l,k}', kept, cites)).toBe('[2, 1]');
+    expect(citeByForm('\\cite{k,l,m}', kept, cites)).toBe('[1, 2, 3]');
+  });
+
+  test("natbib merges one author's years: not drawn", () => {
+    const cites: Record<string, AuxCite> = {
+      ...NAT,
+      knuth1986: { number: '5', year: '1986', short: 'Knuth' },
+    };
+    expect(
+      citeByForm('\\citep{knuth1984,knuth1986}', forms(NAT_PRINTED, cites), cites),
+    ).toBeUndefined();
+  });
+
+  test('nothing proven, odd labels: nothing', () => {
+    expect(forms([], PLAIN).size).toBe(0);
+    const odd = { a: '', b: 7 as unknown as string, c: { year: '1' } as unknown as AuxCite };
+    expect(
+      forms(
+        [
+          ['\\cite{a}', '[1]'],
+          ['\\cite{b}', '[7]'],
+          ['\\cite{c}', '[1]'],
+        ],
+        odd,
+      ).size,
+    ).toBe(0);
+  });
+});
