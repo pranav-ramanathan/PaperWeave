@@ -214,3 +214,42 @@ export function difference(want: string, got: string): string {
     `  got  …${show(got.slice(Math.max(0, i - 60), got.length - j + 60))}…`,
   ].join('\n');
 }
+
+/**
+ * The paper as most real papers are written: each `\section` of the root's body, from its line
+ * up to the next section's line (or to `\bibliography`, `\appendix` or `\end{document}`, which
+ * stay in the root), moved to sections/<n>.tex and pulled in with `\input{sections/<n>}` on a
+ * line of its own. The bytes are only moved: the root with each input put back is the original.
+ */
+export function split(paper: File[], root: string): File[] {
+  const text = paper.find((f) => f.path === root)!.bytes.toString('latin1');
+  const ls = text.split('\n');
+  const begin = ls.findIndex((l) => code(l).includes('\\begin{document}'));
+  const stop = /^\s*\\(?:bibliography|appendix|end\{document\}|newpage\s*\\appendix)/;
+  const out: string[] = [];
+  const parts: File[] = [];
+  let part: string[] | null = null;
+  const close = () => {
+    if (!part) return;
+    const name = `sections/${parts.length + 1}`;
+    parts.push({ path: `${name}.tex`, bytes: Buffer.from(part.join('\n') + '\n', 'latin1') });
+    out.push(`\\input{${name}}`);
+    part = null;
+  };
+  ls.forEach((l, i) => {
+    if (i > begin && SECTION.test(code(l))) {
+      close();
+      part = [l];
+    } else if (part && stop.test(code(l))) {
+      close();
+      out.push(l);
+    } else (part ?? out).push(l);
+  });
+  close();
+  return [
+    ...paper.map((f) =>
+      f.path === root ? { path: root, bytes: Buffer.from(out.join('\n'), 'latin1') } : f,
+    ),
+    ...parts,
+  ];
+}
