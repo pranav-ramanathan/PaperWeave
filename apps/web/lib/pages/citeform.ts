@@ -1,0 +1,339 @@
+// Pages: what a citation prints, from the build's .aux and from what the PDF proved of other
+// citations (CITE-AUX). printed.ts reads a citation the line map proves straight from the PDF.
+// This is for the others: a citation in a paragraph the map cannot prove.
+//
+// The .aux gives each key its parts (`\bibcite`): a label ("2", "Lam78") under LaTeX's own
+// bibliography, or natbib's number, year, short and long author lists (apps/workers, labels.ts).
+// What a command prints around and between those parts depends on the class, the package and its
+// options: "[1, 2, p. 3]" under LaTeX's \cite, "[1], [2]" in IEEEtran, "(Knuth, 1984; Lamport,
+// 1978)" or "Knuth [1984]" under natbib. None of that is guessed here. It is read from the
+// citations of the same command that the PDF did prove: each is spelt as literal marks and the
+// parts of its keys and notes, and that spelling is the command's form:
+//
+//   open, [pre note, before-keys], unit of key 1, between, unit of key 2, ..., [after-keys, post note], close
+//
+// A unit is the key's parts in the order the PDF printed them, with the marks between them
+// (natbib's \citet: short, " [", year). Each piece of the form is known only from a proven
+// citation that has it (`between` from one with several keys, `after-keys` from one with a note),
+// and every proven citation of the command must agree with every piece: one that does not, and
+// that piece is not known. A citation is drawn from the form only when every piece it needs is
+// known. Marks never hold a letter or a digit, so an author's name or a number printed by a
+// macro the .aux does not hold is never taken for one.
+//
+// Packages that sort or compress several keys ("[1–4]" for 3, 2, 4, 1) are not modelled: several
+// keys are drawn only in increasing order with no run of three, unless a proven citation of the
+// command shows otherwise; natbib's merging of one author's years ("Knuth, 1984, 1986") is never
+// drawn. biblatex writes no labels to the .aux (only `\abx@aux@cite`), so its citations are left
+// to the line map.
+//
+// Pure: no DOM, no network.
+// Not in the package's index; the spelling the line map compares the PDF and the source in.
+import { canon } from '../../../../packages/latex/src/linemap.ts';
+
+/** What the .aux says of a key: LaTeX's label, or natbib's parts (labels.ts `NatCite`). */
+export type AuxCite = string | { number: string; year?: string; short?: string; long?: string };
+
+/** A citation command as written: its name (with any star), its notes and its keys. */
+export type CiteParts = { cmd: string; pre?: string; post?: string; keys: string[] };
+
+const NOTE = String.raw`\[([^\[\]]*)\]\s*`;
+const CITE = new RegExp(String.raw`^\\([a-zA-Z]+\*?)\s*(?:${NOTE})?(?:${NOTE})?\{([^{}\\%]*)\}$`);
+
+/**
+ * The parts of `\cmd[pre][post]{a,b}`: one note is the post note, two are pre and post. An empty
+ * post note after a pre note is none (natbib's `\citep[see][]{a}`). Null for anything else.
+ */
+export function citeParts(src: string): CiteParts | null {
+  const m = CITE.exec(src);
+  if (!m) return null;
+  const [, cmd, one, two, list] = m;
+  const keys = list.split(',').map((k) => k.trim());
+  if (keys.some((k) => !k || /\s/.test(k))) return null;
+  if (two === undefined) return { cmd, keys, ...(one === undefined ? {} : { post: one }) };
+  return { cmd, keys, pre: one, ...(two.trim() ? { post: two } : {}) };
+}
+
+/**
+ * The text a note prints: ties are spaces, `--` an en dash. Undefined for an empty note, and for
+ * any macro, group or special character: what those print is not known here.
+ */
+export function noteText(tex: string): string | undefined {
+  if (/[\\{}$%&#^_]/.test(tex)) return undefined;
+  const s = tex
+    .replace(/---/g, '—')
+    .replace(/--/g, '–')
+    .replace(/~/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return s || undefined;
+}
+
+/** The parts of a key the PDF may print, by name. */
+type Fields = Record<string, string>;
+/**
+ * The order a tie between two parts that spell the same text is settled in. natbib's starred
+ * commands (`\citet*`, `\citep*`, `\citeauthor*`) print the long author list, the others the
+ * short one; for a one-author entry the two are the same text.
+ */
+const priority = (cmd: string) =>
+  cmd.endsWith('*')
+    ? ['label', 'long', 'short', 'year', 'number']
+    : ['label', 'short', 'long', 'year', 'number'];
+function fieldsOf(c: AuxCite | undefined): Fields | null {
+  if (typeof c === 'string') return c ? { label: c } : null;
+  if (!c || typeof c !== 'object' || typeof c.number !== 'string' || !c.number) return null;
+  const out: Fields = { number: c.number };
+  for (const f of ['year', 'short', 'long'] as const) {
+    const v = c[f];
+    if (typeof v === 'string' && v) out[f] = v;
+  }
+  // natbib prints the short list where an entry has no long one (its \bibcite's fourth group is
+  // empty for one author), so a starred command prints the short list there.
+  if (out.long === undefined && out.short !== undefined) out.long = out.short;
+  return out;
+}
+
+/** How many characters of `text` from `at` spell `value`, as the line map compares them; else 0. */
+function spells(text: string, at: number, value: string): number {
+  const want = canon(value);
+  if (!want || /\s/.test(text[at] ?? ' ')) return 0;
+  let got = '';
+  for (let q = at; q < text.length; q++) {
+    got += canon(text[q]);
+    if (got.length > want.length || !want.startsWith(got)) return 0;
+    if (got === want && !/\s/.test(text[q])) return q + 1 - at;
+  }
+  return 0;
+}
+
+type Token = { lit: string } | { key: number; field: string } | { note: 'pre' | 'post' };
+
+/**
+ * A printed citation spelt as marks and the parts of its keys and notes, keys in their order.
+ * Null where a letter or digit is not one of those parts, or a key or note is not printed.
+ */
+function spell(
+  text: string,
+  keys: readonly Fields[],
+  notes: { pre?: string; post?: string },
+  order: readonly string[],
+): Token[] | null {
+  const out: Token[] = [];
+  let lit = '';
+  let cur = -1;
+  const used = { pre: false, post: false };
+  for (let at = 0; at < text.length;) {
+    let best: { len: number; token: Token } | null = null;
+    const offer = (len: number, token: Token) => {
+      if (len > (best?.len ?? 0)) best = { len, token };
+    };
+    if (notes.pre !== undefined && !used.pre && cur < 0)
+      offer(spells(text, at, notes.pre), { note: 'pre' });
+    if (notes.post !== undefined && !used.post && cur === keys.length - 1)
+      offer(spells(text, at, notes.post), { note: 'post' });
+    for (const k of [cur, cur + 1])
+      if (k >= 0 && k < keys.length && !(k === cur && used.post))
+        for (const f of order)
+          if (keys[k][f] !== undefined) offer(spells(text, at, keys[k][f]), { key: k, field: f });
+    const found = best as { len: number; token: Token } | null;
+    if (found) {
+      if (lit) out.push({ lit });
+      lit = '';
+      out.push(found.token);
+      if ('note' in found.token) used[found.token.note] = true;
+      if ('key' in found.token) cur = found.token.key;
+      at += found.len;
+      continue;
+    }
+    if (/[\p{L}\p{N}]/u.test(text[at])) return null;
+    lit += text[at++];
+  }
+  if (lit) out.push({ lit });
+  if (cur !== keys.length - 1) return null;
+  if ((notes.pre !== undefined && !used.pre) || (notes.post !== undefined && !used.post))
+    return null;
+  return out;
+}
+
+/** A command's form, as one proven citation shows it; the pieces it has no word on are absent. */
+type Shape = {
+  open: string;
+  fields: string[];
+  inner: string[];
+  close: string;
+  between?: string;
+  beforeKeys?: string;
+  afterKeys?: string;
+};
+
+/** The form a spelt citation shows, or null where its tokens are not in that order. */
+function shapeOf(tokens: Token[], keys: number, notes: { pre: boolean; post: boolean }) {
+  let i = 0;
+  const lit = () => {
+    const t = tokens[i];
+    if (t && 'lit' in t) {
+      i++;
+      return t.lit;
+    }
+    return '';
+  };
+  const shape: Shape = { open: lit(), fields: [], inner: [], close: '' };
+  if (notes.pre) {
+    const t = tokens[i];
+    if (!t || !('note' in t) || t.note !== 'pre') return null;
+    i++;
+    shape.beforeKeys = lit();
+  }
+  for (let k = 0; k < keys; k++) {
+    const fields: string[] = [];
+    const inner: string[] = [];
+    let after = '';
+    for (;;) {
+      const t = tokens[i];
+      if (!t || !('key' in t) || t.key !== k) break;
+      if (fields.length) inner.push(after);
+      fields.push(t.field);
+      i++;
+      after = lit();
+    }
+    if (!fields.length) return null;
+    if (k === 0) [shape.fields, shape.inner] = [fields, inner];
+    else if (fields.join() !== shape.fields.join() || inner.join('\0') !== shape.inner.join('\0'))
+      return null;
+    if (k < keys - 1) {
+      if (shape.between !== undefined && shape.between !== after) return null;
+      shape.between = after;
+    } else if (notes.post) {
+      const t = tokens[i];
+      if (!t || !('note' in t) || t.note !== 'post') return null;
+      i++;
+      shape.afterKeys = after;
+      shape.close = lit();
+    } else shape.close = after;
+  }
+  return i === tokens.length ? shape : null;
+}
+
+/** What is known of one command's form: each piece, or `false` where proven citations disagree. */
+type Form = {
+  base?: { open: string; fields: string[]; inner: string[]; close: string } | false;
+  between?: string | false;
+  beforeKeys?: string | false;
+  afterKeys?: string | false;
+  /** A proven citation kept its keys out of increasing order, or a run of three uncompressed. */
+  keepsOrder?: boolean;
+  keepsRuns?: boolean;
+};
+
+const PIECES = ['between', 'beforeKeys', 'afterKeys'] as const;
+
+/** The order a sorting package would put a key in: its number, where it has one. */
+const rankOf = (f: Fields) => {
+  const n = f.number ?? f.label;
+  return n !== undefined && /^\d+$/.test(n) ? Number(n) : undefined;
+};
+const increasing = (r: number[]) => r.every((n, i) => i === 0 || n > r[i - 1]);
+const runOfThree = (r: number[]) =>
+  r.some((n, i) => i >= 2 && r[i - 1] === n - 1 && r[i - 2] === n - 2);
+
+/**
+ * Each command's form, from the citations the PDF proved (`proven`: by their LaTeX, what they
+ * printed) and the parts of their keys (`cites`).
+ */
+export function citeForms(
+  proven: Iterable<readonly [string, string]>,
+  cites: Readonly<Record<string, AuxCite>>,
+): Map<string, Form> {
+  const forms = new Map<string, Form>();
+  for (const [src, text] of proven) {
+    const parts = citeParts(src);
+    if (!parts) continue;
+    const keys = parts.keys.map((k) => (Object.hasOwn(cites, k) ? fieldsOf(cites[k]) : null));
+    if (keys.some((k) => !k)) continue;
+    const pre = parts.pre === undefined ? undefined : noteText(parts.pre);
+    const post = parts.post === undefined ? undefined : noteText(parts.post);
+    // A note this page cannot spell says nothing of the form.
+    if ((parts.pre !== undefined && !pre) || (parts.post !== undefined && !post)) continue;
+    const form = forms.get(parts.cmd) ?? {};
+    forms.set(parts.cmd, form);
+    const tokens = spell(text, keys as Fields[], { pre, post }, priority(parts.cmd));
+    const shape =
+      tokens && shapeOf(tokens, keys.length, { pre: pre !== undefined, post: post !== undefined });
+    if (!shape) {
+      // Not printed as any form would print it. With one key: every piece it has is in doubt.
+      // With several, it was sorted, compressed or merged (which `citeByForm` never draws), so it
+      // says nothing of the pieces.
+      if (keys.length === 1) {
+        if (!pre && !post) form.base = false;
+        if (pre) form.beforeKeys = false;
+        if (post) form.afterKeys = false;
+      }
+      continue;
+    }
+    const base = { open: shape.open, fields: shape.fields, inner: shape.inner, close: shape.close };
+    if (form.base === undefined) form.base = base;
+    else if (form.base && JSON.stringify(form.base) !== JSON.stringify(base)) form.base = false;
+    for (const piece of PIECES) {
+      const got = shape[piece];
+      if (got === undefined) continue;
+      if (form[piece] === undefined) form[piece] = got;
+      else if (form[piece] !== got) form[piece] = false;
+    }
+    const ranks = (keys as Fields[]).map(rankOf);
+    if (keys.length > 1 && ranks.every((r) => r !== undefined)) {
+      if (!increasing(ranks as number[])) form.keepsOrder = true;
+      if (runOfThree(ranks as number[])) form.keepsRuns = true;
+    }
+  }
+  return forms;
+}
+
+/**
+ * What the citation `src` prints by its command's form (`citeForms`) and its keys' parts, or
+ * undefined where a piece it needs is not known.
+ */
+export function citeByForm(
+  src: string,
+  forms: ReadonlyMap<string, Form>,
+  cites: Readonly<Record<string, AuxCite>>,
+): string | undefined {
+  const parts = citeParts(src);
+  const form = parts && forms.get(parts.cmd);
+  const base = form?.base;
+  if (!parts || !form || !base) return undefined;
+  const keys: Fields[] = [];
+  for (const k of parts.keys) {
+    const f = Object.hasOwn(cites, k) ? fieldsOf(cites[k]) : null;
+    if (!f || base.fields.some((name) => f[name] === undefined)) return undefined;
+    keys.push(f);
+  }
+  let between = '';
+  if (keys.length > 1) {
+    if (typeof form.between !== 'string') return undefined;
+    between = form.between;
+    const ranks = keys.map(rankOf);
+    if (ranks.every((r) => r !== undefined)) {
+      if (!form.keepsOrder && !increasing(ranks as number[])) return undefined;
+      if (!form.keepsRuns && runOfThree(ranks as number[])) return undefined;
+    }
+    // natbib prints one author's years together ("Knuth, 1984, 1986"): not drawn.
+    const names = base.fields.filter((f) => f === 'short' || f === 'long');
+    for (let i = 1; i < keys.length; i++)
+      if (names.some((f) => keys[i][f] === keys[i - 1][f])) return undefined;
+  }
+  let pre = '';
+  if (parts.pre !== undefined) {
+    const note = noteText(parts.pre);
+    if (note === undefined || typeof form.beforeKeys !== 'string') return undefined;
+    pre = note + form.beforeKeys;
+  }
+  let post = '';
+  if (parts.post !== undefined) {
+    const note = noteText(parts.post);
+    if (note === undefined || typeof form.afterKeys !== 'string') return undefined;
+    post = form.afterKeys + note;
+  }
+  const unit = (f: Fields) =>
+    base.fields.map((name, i) => (i ? base.inner[i - 1] : '') + f[name]).join('');
+  return base.open + pre + keys.map(unit).join(between) + post + base.close;
+}

@@ -345,6 +345,74 @@ test.skipIf(sandbox)(
   },
 );
 
+// CITE-AUX: a natbib paper (tests/e2e/fixtures/cite-natbib). The build keeps natbib's number, year
+// and authors of each key from its .aux, the map carries them, and reading them changes nothing
+// the build makes: the PDF and SyncTeX stored are those of a direct compile().
+test.skipIf(sandbox)(
+  "a natbib paper: the build keeps natbib's labels from its .aux, and the PDF is what compile() makes",
+  async () => {
+    const dir = join(REPO, 'tests/e2e/fixtures/cite-natbib');
+    const t = await testDb();
+    const store = blobStore(TEST_ENV);
+    const out = mkdtempSync(join(tmpdir(), 'paperweave-natbib-'));
+    try {
+      const owner = await t.signIn('lines-natbib@example.org');
+      const zip = await writeZip(
+        Object.entries(files(dir)).map(([path, bytes]) => ({ path, bytes: Buffer.from(bytes) })),
+      );
+      const [project] = await importZip(t.pool, store, owner.id, zip, 'Cite natbib');
+      const id = await requestBuild(t.pool, owner.id, project.id);
+      expect(await buildNext(t.pool, store, imageId())).toBe(true);
+      const row = async () =>
+        (
+          await t.pool.query(
+            `select b.status, b.cites, b.pdf_digest, b.synctex_digest, b.lines_digest,
+               r.created_at from builds b join revisions r on r.id = b.revision_id where b.id = $1`,
+            [id],
+          )
+        ).rows[0];
+      const built = await row();
+      expect(built.status).toBe('succeeded');
+      const cites = {
+        knuth1984: { number: '1', year: '1984', short: 'Knuth' },
+        lamport1978: { number: '2', year: '1978', short: 'Lamport' },
+        larson2014: {
+          number: '3',
+          year: '2014',
+          short: 'Larson et al.',
+          long: 'Larson, Smith, and Jones',
+        },
+      };
+      expect(built.cites).toEqual(cites);
+      vi.stubEnv('PAGES', '1');
+      expect(await lineMapNext(t.pool, store)).toBe(true);
+      const map: BuildMap = JSON.parse(
+        gunzipSync((await store.get((await row()).lines_digest))!).toString(),
+      );
+      expect(map.cites).toEqual(cites);
+      const direct = await compile(
+        dir,
+        'main.tex',
+        out,
+        300,
+        'pdflatex',
+        Math.floor(new Date(built.created_at).getTime() / 1000),
+      );
+      expect(direct.cites).toEqual(cites);
+      const digest = (path: string) =>
+        createHash('sha256')
+          .update(readFileSync(join(out, path)))
+          .digest('hex');
+      expect(digest(direct.pdf!)).toBe(built.pdf_digest);
+      expect(digest(direct.synctex!)).toBe(built.synctex_digest);
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(out, { recursive: true, force: true });
+      await t.close();
+    }
+  },
+);
+
 // Block rectangles (P10): the TikZ and IEEE fixtures and the corpus papers.
 const FIXTURES: (Paper & { columns: number })[] = [
   { name: 'real-tikz', dir: join(REPO, 'fixtures/real-tikz'), root: 'main.tex', columns: 1 },
