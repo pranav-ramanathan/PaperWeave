@@ -252,6 +252,37 @@ describe('two columns', () => {
     });
   });
 
+  test("\\twocolumn[…]'s title, set taller than the box TeX says holds it, is all in the rectangle", () => {
+    // As pdfTeX wrote it for this paper (pages.spec's): the title's line, 12 pt high and 3.35
+    // deep, in a vertical box tagged with the `]`, whose own height is 7.33 pt. The line is not a
+    // picture the PDF scales: its letters are where it is set, and its rectangle was the top
+    // 7.33 pt of them.
+    const src = [
+      '\\documentclass[twocolumn]{article}',
+      '\\begin{document}',
+      '\\twocolumn[',
+      '\\icmltitle{Two columns on a page}',
+      '',
+      '\\vskip 12pt',
+      ']',
+      '',
+      'Text.',
+      '\\end{document}',
+    ].join('\n');
+    const title = [
+      `[1,7:${at(72, 107.33)}:${size(464, 7.33, 0)}`,
+      ...H(7, 72, 112, 464, 12, 3.35, X(7, 200, 112), X(7, 300, 112)),
+      ']',
+    ];
+    const page = [...title, ...cols([filler(9, 200, 3, 72, 220)], [filler(9, 200, 3, 316, 220)])];
+    const [r, ...more] = rects(src, [page]);
+    expect(more).toEqual([]);
+    expect(r).toMatchObject({ env: 'twocolumn', x: 72, w: 464, fit: 'text' });
+    // The whole line: from its top to its depth.
+    expect(r.y).toBeCloseTo(100, 1);
+    expect(r.y + r.h).toBeCloseTo(115.35, 1);
+  });
+
   test('a listing that goes on in the next column has a rectangle in each', () => {
     const src = [
       '\\begin{lstlisting}',
