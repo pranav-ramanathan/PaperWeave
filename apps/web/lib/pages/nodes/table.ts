@@ -122,6 +122,8 @@ export function rulesOf(src: string, table: Table): Rule[] | null {
   return out;
 }
 
+// In the reading layout (a narrow window) the table is its picture, scaled to the column as every
+// picture is there: its cells, set on one line each, would run past a column of 320 px.
 export const TABLE_CSS = `
 .pg-hard-wrap .pg-tab{position:absolute;top:0;left:0;right:0;z-index:1;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;background:#fff;color:inherit;text-indent:0;white-space:normal;word-spacing:normal!important;letter-spacing:normal;font:400 var(--pg-size)/var(--pg-line) var(--pages-font-body,var(--pw-font-serif)),serif}
 .pg-hard-wrap .pg-tab[data-left]{align-items:flex-start}
@@ -140,8 +142,9 @@ export const TABLE_CSS = `
 .pg-tab .pg-tab-text p::before{content:var(--pg-tab-label,"")}
 .pg-tab .pg-tab-after{font-size:0;line-height:0}
 .pg-tab .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.9em;color:#14325c}
-.pg-root[data-reading] .pg-hard-wrap .pg-tab{position:static}
-.pg-root[data-reading] .pg-tab-on .pg-hard-body{display:none}
+.pg-root[data-reading] .pg-hard-wrap .pg-tab{display:none}
+.pg-root[data-reading] .pg-hard-wrap .pg-tab-on{padding-bottom:0!important}
+.pg-root[data-reading] .pg-hard-wrap .pg-tab-on .pg-hard-body canvas{visibility:visible}
 `;
 
 /** Where the table's picture is: the PDF's text in it, and its height in pixels. */
