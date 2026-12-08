@@ -167,6 +167,24 @@ test('the review mark moves with every comment and proposal, and with nothing el
   expect(typed.review).toBe(after.review);
 });
 
+// A page takes the marks before it reads, and keeps them as what it has read (lib/builds.ts). A
+// mark that came back to an earlier value would then hide a change: the page read while the
+// thread was resolved, got the thread opened again, and the second resolve gave the very mark it
+// had kept, so it never read again. A reviewer writing a reply was not told it was resolved.
+test('the review mark never comes back to a value it had: resolve, open again, resolve', async () => {
+  const started = await startThread(t.pool, store, users.owner.id, project, file, {
+    ...(await ends('Latency')),
+    body: 'Which latency?',
+  });
+  const seen = [(await marks()).review];
+  for (const status of ['resolved', 'open', 'resolved', 'open'] as const) {
+    await setThreadStatus(t.pool, users.owner.id, project, started.id, status);
+    const now = (await marks()).review;
+    expect(seen, `${status} after ${seen.length - 1} changes`).not.toContain(now);
+    seen.push(now);
+  }
+});
+
 test('the review mark moves when a comment is changed and when it is deleted', async () => {
   const started = await startThread(t.pool, store, users.owner.id, project, file, {
     ...(await ends('Nothing else')),

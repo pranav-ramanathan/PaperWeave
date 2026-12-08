@@ -395,20 +395,40 @@ const plain = (tex: string) =>
     .trim();
 
 /**
+ * What a build's .aux says of one label: its number and page, as `\ref` and `\pageref` print
+ * them; and the counter `\cref` names it by (cleveref's own entry, `[algorithm][1][]1`) and the
+ * one `\autoref` does (hyperref's anchor, `algorithm.1`), where the paper loads those packages.
+ */
+export type AuxLabel = { number: string; page: string; cref?: string; autoref?: string };
+
+/**
  * The number and page LaTeX gave each label, read from a build's .aux files. This is what `\ref`
  * prints in the PDF of that build.
  */
-export function auxLabels(aux: string): Record<string, { number: string; page: string }> {
-  const out: Record<string, { number: string; page: string }> = {};
+export function auxLabels(aux: string): Record<string, AuxLabel> {
+  const out: Record<string, AuxLabel> = {};
+  const crefs: Record<string, string> = {};
   for (const m of aux.matchAll(/\\newlabel\{/g)) {
     const key = group(aux, m.index + m[0].length - 1);
     const value = key && group(aux, key.end);
     const number = value && group(value.body, 0);
     const page = number && group(value.body, number.end);
-    // cleveref keeps a second entry per label, for its own use.
-    if (!key || !number || key.body.endsWith('@cref')) continue;
-    out[key.body] = { number: plain(number.body), page: page ? plain(page.body) : '' };
+    if (!key || !number) continue;
+    // cleveref keeps a second entry per label, for its own use: the counter is its first [...].
+    if (key.body.endsWith('@cref')) {
+      const type = /^\[([^\]]+)\]/.exec(number.body)?.[1];
+      if (type) crefs[key.body.slice(0, -'@cref'.length)] = type;
+      continue;
+    }
+    const label: AuxLabel = { number: plain(number.body), page: page ? plain(page.body) : '' };
+    // hyperref's entry: {number}{page}{title}{anchor}{}, the anchor `counter.number`.
+    const title = page && group(value.body, page.end);
+    const anchor = title && group(value.body, title.end);
+    const counter = anchor && /^([a-zA-Z*]+)\./.exec(anchor.body)?.[1];
+    if (counter) label.autoref = counter;
+    out[key.body] = label;
   }
+  for (const [key, type] of Object.entries(crefs)) if (out[key]) out[key].cref = type;
   return out;
 }
 
@@ -427,6 +447,110 @@ export function auxCites(aux: string): Record<string, string> {
     const label = value?.body.trim();
     if (!key?.body.trim() || !label || /[\\{}]/.test(label)) continue;
     out[key.body.trim()] = label;
+  }
+  return out;
+}
+
+/**
+ * What natbib's `\bibcite{key}{{num}{year}{{short}}{{long}}}` says of one key, as the text it
+ * prints: the reference's number, its year (with any letter, `2014a`), the short author list
+ * ("Larson et al.") and the long one (absent where the entry has none, as for one author).
+ */
+export type NatCite = { number: string; year?: string; short?: string; long?: string };
+
+/** A combining mark for each of TeX's accent commands. */
+const ACCENTS: Record<string, string> = {
+  '"': '̈',
+  "'": '́',
+  '`': '̀',
+  '^': '̂',
+  '~': '̃',
+  '=': '̄',
+  '.': '̇',
+  u: '̆',
+  v: '̌',
+  H: '̋',
+  c: '̧',
+  k: '̨',
+  r: '̊',
+};
+/** The letters TeX names by a command. */
+const LETTERS: Record<string, string> = {
+  ss: 'ß',
+  o: 'ø',
+  O: 'Ø',
+  ae: 'æ',
+  AE: 'Æ',
+  oe: 'œ',
+  OE: 'Œ',
+  aa: 'å',
+  AA: 'Å',
+  l: 'ł',
+  L: 'Ł',
+  i: 'ı',
+  j: 'ȷ',
+};
+
+/**
+ * The text a short piece of a reference (an author list, a year) prints: ties are spaces, accents
+ * are put on their letters, `\natexlab{a}` is its letter and braces go. Undefined where anything
+ * else is in it: a macro whose printing is not known here is not guessed, and maths (`$`, `^`,
+ * `_`) is not text: it prints in another face, raised or lowered, which a run of text cannot be
+ * drawn as, so a part with maths in it is left out and the citation is left to the PDF.
+ */
+export function bibText(tex: string): string | undefined {
+  if (/(?<!\\)[$^_]/.test(tex)) return undefined;
+  let s = tex.replace(/\\natexlab\s*\{([^{}]*)\}/g, '$1');
+  // An accent on a letter, braced or not: \"u, \"{u}, {\"u}; on a dotless i: \'{\i}.
+  s = s.replace(
+    /\\(["'`^~=.]|[uvHckr](?![a-zA-Z]))\s*(?:\{\s*(\\[ij](?![a-zA-Z])|[a-zA-Z])\s*\}|(\\[ij](?![a-zA-Z])|[a-zA-Z]))/g,
+    (_, accent: string, a?: string, b?: string) => {
+      const base = a ?? b ?? '';
+      const letter = base.startsWith('\\') ? base.slice(1) : base;
+      return letter + ACCENTS[accent];
+    },
+  );
+  s = s.replace(/\\([a-zA-Z]+)(?![a-zA-Z])\s*/g, (all, name: string) => LETTERS[name] ?? all);
+  s = s.replace(/\\([&%$#_])/g, '$1');
+  s = s.replace(/---/g, '—').replace(/--/g, '–');
+  s = s.replace(/[{}]/g, '').replace(/~/g, ' ');
+  if (s.includes('\\')) return undefined;
+  return s.normalize('NFC').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * The entries natbib writes, one per key (CITE-AUX): `\bibcite{key}{{1}{2014}{{Larson
+ * et~al.}}{{Larson, Smith, and Jones}}}`, read as text (`bibText`). A key whose number is not plain
+ * text is left out, as is a part of one that is not (the rest is kept). The plain `\bibcite{key}{2}`
+ * of LaTeX's own bibliography is `auxCites`'s; what the PDF prints of these parts, and around them,
+ * the page reads from the PDF (printed.ts).
+ */
+export function auxNatbib(aux: string): Record<string, NatCite> {
+  const out: Record<string, NatCite> = {};
+  for (const m of aux.matchAll(/\\bibcite\{/g)) {
+    const key = group(aux, m.index + m[0].length - 1);
+    const value = key && group(aux, key.end);
+    const k = key?.body.trim();
+    if (!k || !value || !value.body.trimStart().startsWith('{')) continue;
+    const parts: string[] = [];
+    let at = value.body.indexOf('{');
+    while (parts.length < 4) {
+      const g = group(value.body, at);
+      if (!g) break;
+      parts.push(g.body);
+      at = g.end;
+      while (/\s/.test(value.body[at] ?? '')) at++;
+    }
+    const number = parts[0]?.trim();
+    if (!number || /[\\{}\s]/.test(number)) continue;
+    const entry: NatCite = { number };
+    const year = parts[1] === undefined ? undefined : bibText(parts[1]);
+    const short = parts[2] === undefined ? undefined : bibText(parts[2]);
+    const long = parts[3] === undefined ? undefined : bibText(parts[3]);
+    if (year) entry.year = year;
+    if (short) entry.short = short;
+    if (long) entry.long = long;
+    out[k] = entry;
   }
   return out;
 }

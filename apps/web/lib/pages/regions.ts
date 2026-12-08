@@ -2,11 +2,11 @@
 //
 // A theorem (`lemma`, `proof`, a paper's own `\newtheorem`) is prose to the parser: its `\begin`
 // line is a raw block, its body is paragraphs and displays, its `\end` line is another raw block.
-// TeX prints it as one block with a look of its own (a head and a number, an end mark) that the
-// page does not draw until P32. Until then the page shows the whole environment as the build
-// printed it, a picture cut from the PDF, as it shows a TikZ figure: the `\begin` block stands for
-// the theorem (it is drawn as the picture, and opens into the theorem's LaTeX), and the blocks of
-// its body and its `\end` are covered by the picture (no room, not shown).
+// TeX prints it as one block with a look of its own (a head and a number, an end mark). Until P32
+// the page showed the whole environment as the build printed it, a picture cut from the PDF, as it
+// shows a TikZ figure. Now it is drawn in place (features/theorems.ts, nodes/theorem.ts), and
+// `theoremRegions` finds what it draws: each theorem's `\begin` and `\end`, nested ones too.
+// `regionsOf`, the outermost ones as pictures, stays for hardview without `inPlace` (its tests).
 //
 // The build finds the same span (packages/latex/src/blockrects.ts): from the start of the
 // `\begin` to the end of the `\end`, outermost theorems only.
@@ -70,6 +70,15 @@ const closes = (node: PMNode, name: string) =>
   node.type.name === 'raw_block' &&
   withoutTrailingComments(String(node.attrs.src ?? '')).trim() === `\\end{${name}}`;
 
+/** Whether a top-level block is the `\end` line of any theorem of `theorems` (P32). */
+export function closesTheorem(node: PMNode, theorems: ReadonlySet<string>): boolean {
+  if (node.type.name !== 'raw_block') return false;
+  const m = /^\\end\s*\{([^{}]+)\}$/.exec(
+    withoutTrailingComments(String(node.attrs.src ?? '')).trim(),
+  );
+  return !!m && theorems.has(m[1]!);
+}
+
 /**
  * The theorems of a document, outermost only (one inside another is part of its picture), in
  * order. One that is not closed is none: its blocks are drawn as they are.
@@ -89,6 +98,22 @@ export function regionsOf(doc: PMNode, theorems: ReadonlySet<string>): Region[] 
         break;
       }
     }
+  }
+  return out;
+}
+
+/**
+ * Every theorem of a document, nested ones too (P32: each is drawn in place, its body in its own
+ * look), in the order they end. One that is not closed is none.
+ */
+export function theoremRegions(doc: PMNode, theorems: ReadonlySet<string>): Region[] {
+  const out: Region[] = [];
+  const open: { env: string; first: number }[] = [];
+  for (let i = 0; i < doc.childCount; i++) {
+    const n = doc.child(i);
+    const env = opens(n, theorems);
+    if (env) open.push({ env, first: i });
+    else if (open.length && closes(n, open.at(-1)!.env)) out.push({ ...open.pop()!, last: i });
   }
   return out;
 }

@@ -4,8 +4,8 @@
 // Before each layout the build's rectangles are matched to the blocks about to be laid out.
 //
 // G1-F8: what M1 does not draw takes its PDF room. A picture is set where the build put it; a
-// theorem is one picture of the whole environment (regions.ts); a footnote's text is its picture
-// at the foot of its page, whose room the text keeps out of (`footRoom`).
+// footnote's text is its picture at the foot of its page, whose room the text keeps out of
+// (`footRoom`). A theorem is no longer a picture: it is drawn in place (P32, features/theorems.ts).
 import type { PagesFeature } from '../feature';
 import type { HardFeed } from '../hardfeed';
 import { createHard } from '../nodes/hardview';
@@ -40,6 +40,8 @@ export const hard: PagesFeature = {
       rows: env.sourceRows,
       resize: () => env.relayout('rebreak'),
       theorems: theoremsOf(source.prose),
+      // Drawn in place by the theorems feature (P32), not as pictures.
+      inPlace: true,
       frame: f,
       held: source.held,
       undo: {

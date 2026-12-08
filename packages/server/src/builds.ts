@@ -243,6 +243,13 @@ type RequestOpts = {
  * started, replied to, resolved or reattached; a proposal made, revised, decided or reattached).
  * A page that has seen the same marks has nothing new to read.
  *
+ * A mark never comes back to a value it had before. A page keeps the marks it took before a read
+ * as what it has read (lib/builds.ts), and the read may have seen a later state; a mark that
+ * returned to that earlier value would hide the change from it. Counts alone came back: a thread
+ * resolved, opened again and resolved gave the first resolve's mark twice. So each thread also
+ * gives its `xmin`, the transaction that last wrote its row, which every resolve, reopen and
+ * reattach changes, and which no later write gives again.
+ *
  * Two statements, the person's place in the paper being asked with the first: a poll is made by
  * every open editor every few seconds, and each statement is a trip to the database.
  */
@@ -286,7 +293,8 @@ export async function latestBuilds(
          || (select coalesce(max(greatest(c.edited_at, c.deleted_at))::text, '')
              from thread_comments c join threads t on t.id = c.thread_id
              where t.project_id = p.id) || '.'
-         || (select md5(coalesce(string_agg(t.id || md5(t.anchor_from || t.anchor_to), ',' order by t.id), ''))
+         || (select md5(coalesce(string_agg(
+               t.id || t.xmin::text || md5(t.anchor_from || t.anchor_to), ',' order by t.id), ''))
              from threads t where t.project_id = p.id) || '.'
          || (select md5(coalesce(string_agg(
                p2.id || p2.status || md5(p2.replacement) || md5(p2.expected) || p2.reason

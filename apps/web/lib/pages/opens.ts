@@ -2,17 +2,20 @@
 // Source, with its real PDF beside the code, and the status says why in one line (FileEditor).
 // The person can still switch to Pages (Mod+Shift+L), and that choice is kept for the file.
 //
-// The rule, read from the paper's root file: it has two columns. The condition is one line, to be
-// taken out when its milestone lands (P15b). A paper in several files opens in Pages, which shows
-// it as one document (lib/pages/paper.ts, P36).
+// The rule, read from the paper's root file: it reads `\subfile`s. A subfile is a whole document of
+// its own (`\documentclass[main.tex]{subfiles}`, `\begin{document}`…`\end{document}`), which the
+// paper of several files (lib/pages/paper.ts) does not take apart. A paper whose text is in
+// `\input`/`\include` files opens in Pages, which shows it as one document (P36), and two columns
+// open in Pages: they edit byte-exactly and build there (tests/e2e/pages-accept.spec.ts).
 
-/** Two columns: `twocolumn` (an option, or `\twocolumn`), IEEEtran unless `onecolumn`, acmart's sigconf and sigplan. */
-const TWO_COLUMNS =
-  /\\twocolumn(?![a-zA-Z])|\\documentclass\s*\[[^\]]*\b(?:twocolumn|sigconf|sigplan)\b|\\documentclass\s*(?:\[(?![^\]]*\bonecolumn\b)[^\]]*\])?\s*\{IEEEtran\}/;
+/** The text without its comments. */
+const live = (tex: string) => tex.replace(/(?<!\\)%.*/g, '');
+
+/** Whether `tex` reads a `\subfile`, outside its comments. */
+export const readsSubfiles = (tex: string) => /\\subfile(?![a-zA-Z])/.test(live(tex));
 
 /** Why a paper opens in Source, in words that follow "Opened in Source: ", or null: in Pages. */
 export function sourceFirst(root: string): string | null {
-  const tex = root.replace(/(?<!\\)%.*/g, '');
-  if (TWO_COLUMNS.test(tex)) return 'this paper has two columns, which Pages doesn’t lay out yet'; // P15b
+  if (readsSubfiles(root)) return 'this paper is made of subfiles, which Pages doesn’t handle yet';
   return null;
 }

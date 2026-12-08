@@ -5,7 +5,7 @@ import { sourceFirst } from './opens';
 
 const REPO = join(import.meta.dirname, '..', '..', '..', '..');
 const main = (fixture: string) => readFileSync(join(REPO, 'fixtures', fixture, 'main.tex'), 'utf8');
-const TWO = 'this paper has two columns, which Pages doesn’t lay out yet';
+const SUBFILES = 'this paper is made of subfiles, which Pages doesn’t handle yet';
 const paper = (head: string, body = 'Text.') =>
   `${head}\n\\begin{document}\n${body}\n\\end{document}\n`;
 
@@ -20,30 +20,43 @@ describe('sourceFirst: which papers open in Source, and why', () => {
     expect(sourceFirst(paper('\\documentclass{article}', '\\includegraphics{a.png}'))).toBeNull();
   });
 
-  it('opens two-column papers in Source', () => {
-    expect(sourceFirst(paper('\\documentclass[twocolumn]{article}'))).toBe(TWO);
-    expect(sourceFirst(paper('\\documentclass[11pt, twocolumn]{article}'))).toBe(TWO);
-    expect(sourceFirst(paper('\\documentclass{article}', '\\twocolumn[\\title{T}]'))).toBe(TWO);
-    expect(sourceFirst(paper('\\documentclass[conference]{IEEEtran}'))).toBe(TWO);
-    expect(sourceFirst(paper('\\documentclass{IEEEtran}'))).toBe(TWO);
-    expect(sourceFirst(main('real-acm'))).toBe(TWO);
-    // Two columns and several files: two columns is said.
-    expect(sourceFirst(main('ieee-multifile'))).toBe(TWO);
+  it('opens two-column, one-file papers in Pages', () => {
+    // Two columns edit byte-exactly and build in Pages (tests/e2e/pages-accept.spec.ts: ICML's
+    // \twocolumn[…], CVPR's twocolumn option), so they open there.
+    expect(sourceFirst(paper('\\documentclass[twocolumn]{article}'))).toBeNull();
+    expect(sourceFirst(paper('\\documentclass[11pt, twocolumn]{article}'))).toBeNull();
+    expect(sourceFirst(paper('\\documentclass{article}', '\\twocolumn[\\title{T}]'))).toBeNull();
+    expect(sourceFirst(paper('\\documentclass[conference]{IEEEtran}'))).toBeNull();
+    expect(sourceFirst(paper('\\documentclass{IEEEtran}'))).toBeNull();
+    expect(sourceFirst(main('real-acm'))).toBeNull();
   });
 
   it('opens papers whose text is in several files in Pages, which shows them as one document', () => {
     expect(sourceFirst(main('ams-multifile'))).toBeNull();
-    expect(sourceFirst(main('real-biblatex-subfiles'))).toBeNull();
+    // Two columns and several files.
+    expect(sourceFirst(main('ieee-multifile'))).toBeNull();
     expect(sourceFirst(paper('\\documentclass{article}', '\\include{intro}'))).toBeNull();
     expect(sourceFirst(paper('\\documentclass{article}', '\\input{intro}'))).toBeNull();
     expect(sourceFirst('\\documentclass{article}\n\\input{body}\n')).toBeNull();
+  });
+
+  it('opens papers made of subfiles in Source: each subfile is a document of its own', () => {
+    expect(sourceFirst(main('real-biblatex-subfiles'))).toBe(SUBFILES);
+    expect(sourceFirst(paper('\\documentclass{article}', '\\subfile{intro}'))).toBe(SUBFILES);
+    expect(sourceFirst(paper('\\documentclass{article}', '\\input{a}\n\\subfile{b}'))).toBe(SUBFILES);
+    expect(sourceFirst(paper('\\documentclass{article}', '% \\subfile{old}'))).toBeNull();
+  });
+
+  it('opens a one-file paper that inputs its macros in the preamble in Pages', () => {
+    // A file of macros read in the preamble (ICLR's \input{math_commands.tex}) leaves the text,
+    // which is what Pages draws, in the one file.
+    expect(sourceFirst(paper('\\documentclass{article}\n\\input macros'))).toBeNull();
+    expect(sourceFirst(paper('\\documentclass{article}\n\\input{math_commands.tex}'))).toBeNull();
     expect(sourceFirst(paper('\\documentclass{article}\n\\input{macros}'))).toBeNull();
   });
 
   it('reads no comment', () => {
-    expect(
-      sourceFirst(paper('% \\documentclass[twocolumn]{article}\n\\documentclass{article}')),
-    ).toBeNull();
+    expect(sourceFirst(paper('\\documentclass{article}', '% \\include{old}'))).toBeNull();
     expect(sourceFirst(paper('\\documentclass{article}', '% \\input{old}\n50\\% done'))).toBeNull();
   });
 });

@@ -322,10 +322,17 @@ export async function startSync(opts: {
         console.error(`could not look up who may use ${documentName}:`, (err as Error).message);
         return connection.close({ code: 1013, reason: TRY_AGAIN });
       }
+      // They have gone while they were looked up (opened another file, closed the tab). If they
+      // were the only one there the file has been unloaded meanwhile: their copy is not the open
+      // one, and that is not a fault. There is nobody to tell anything.
+      if (!connection.document.hasConnection(connection)) return;
       // The page was made for the role its person had when it loaded. That may be a while ago.
       tellRole(connection, context.role);
       if (server.hocuspocus.documents.get(documentName) !== connection.document) {
-        // Not seen to happen. If it did, this person would see nobody else's edits.
+        // Should not happen now that only the open copy is unloaded (see `unloadDocument` below).
+        // If it did, this person would see nobody else's edits. Closed, the editor connects
+        // again onto the open copy; what it typed was saved, and reaches the open copy from the
+        // log (see beforeSync), or is sent again.
         console.error(`a connection to ${documentName} is on a copy that is not the open one`);
         counts.editsOffTheOpenCopy++;
         return connection.webSocket.close(4409, 'stale');
@@ -399,7 +406,11 @@ export async function startSync(opts: {
         // The author is answered first, with the edit, so that it is theirs to undo. Then it goes
         // to everyone with the file open, the author included, for whom it changes nothing more.
         answer({ result: 'applied', update: Buffer.from(done.update).toString('base64url') });
-        Y.applyUpdate(document, done.update);
+        // The library does not wait for this before it deals with the author leaving. If they
+        // were the last one there, the copy asked on has been unloaded meanwhile, and the file may
+        // have been read again before the edit was saved: the edit goes to whichever copy is
+        // open now. (The log has it; a copy read after it was saved already has it.)
+        Y.applyUpdate(server.hocuspocus.documents.get(documentName) ?? document, done.update);
       } catch (err) {
         if (!(err instanceof AppError) && !(err instanceof SyntaxError))
           console.error(`command on ${documentName} failed:`, (err as Error).message);
@@ -504,6 +515,17 @@ export async function startSync(opts: {
     },
   });
 
+  // The library unloads a file once its last connection's leaving has been dealt with, which
+  // waits for the edits that connection sent to be saved. It unloads by the file's name: if
+  // another connection, gone at the same time with nothing waiting, had already unloaded that
+  // copy, and someone has opened the file again since, the late unload took the new copy out of
+  // `documents`. Whoever was on it then saw nothing of the people who opened the file after
+  // them. Only the copy that is open is unloaded. (@hocuspocus/server 4.10 checks the same.)
+  const unloadDocument = server.hocuspocus.unloadDocument.bind(server.hocuspocus);
+  server.hocuspocus.unloadDocument = async (document) => {
+    if (server.hocuspocus.documents.get(document.name) !== document) return;
+    return unloadDocument(document);
+  };
   /**
    * Look again at what one connection may do: set whether it may write, tell its editor if its
    * role changed, and close it for good if its person is off the paper. True if it was closed.

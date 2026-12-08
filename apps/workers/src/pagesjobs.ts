@@ -21,6 +21,8 @@ import {
   parsePrelude,
   type SourceHeading,
   sourceHeadings,
+  type SourceTheorem,
+  sourceTheorems,
 } from '@paperweave/latex';
 import { type BlobStore, type Db, pagesEnabled, TEXT_FILE, transaction } from '@paperweave/server';
 import type pg from 'pg';
@@ -161,14 +163,17 @@ export async function makeLook(
   files: Record<string, Uint8Array>,
 ): Promise<PaperLook> {
   const headings: SourceHeading[] = [];
+  const theorems: SourceTheorem[] = [];
   for (const [path, bytes] of Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!/\.(tex|ltx)$/i.test(path) || !TEXT_FILE.test(path)) continue;
     const decoded = decodeFile(bytes);
-    if (decoded.editable) headings.push(...sourceHeadings(decoded.text));
+    if (!decoded.editable) continue;
+    headings.push(...sourceHeadings(decoded.text));
+    theorems.push(...sourceTheorems(decoded.text));
   }
   const { pages, fonts } = await lookPdf(pdf);
   const prelude = log === undefined ? undefined : parsePrelude(log);
-  return learnLook({ name, pages, fonts, prelude, headings });
+  return learnLook({ name, pages, fonts, prelude, headings, theorems });
 }
 
 /**

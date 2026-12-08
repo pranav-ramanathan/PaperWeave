@@ -13,7 +13,7 @@ import { isFootnote } from '../regions';
 import { type Kind, oneAtom, type Shown } from './command';
 
 /** The number each footnote of a document has, counted as `article` counts them. */
-function numbers(doc: PMNode): Map<PMNode, number> {
+export function numbers(doc: PMNode): Map<PMNode, number> {
   const out = new Map<PMNode, number>();
   let n = 0;
   doc.descendants((node) => {

@@ -30,13 +30,22 @@
 // The answer has the shape of `paginate`'s, with `Place.fixed` on the blocks set where the build
 // set them, so that the view (apps/web/lib/pages/slices.ts) can place every row. It is laid out
 // whole each time: a settled paper's pages cost no search where the build gave them.
+//
+// Footnotes (P15c) go at the foot of the slice their mark's row is set in, each slice's in its
+// `ColumnStart.feet`. Those of a block set where the build set it, whose lines the build proved
+// (`Note.slices`), are where the build set them, a note it split across two pages included; the
+// others come as TeX's insertions do (paginate.ts `Foot`): split, or held over to the next slice,
+// where they come first. The room they take is taken from the slice's rows the page builder sets.
 import {
   type Anchor,
   type Block,
   buildColumn,
   check,
+  Foot,
   isBox,
   type ColumnStart,
+  type Note,
+  type NotePart,
   type Pagination,
   paginate,
   penaltyAt,
@@ -196,10 +205,84 @@ export function paginateSettled(
   let mark: Anchor | null = null;
   /** The slice being filled starts below a float, and nothing is set in it yet. */
   let below = false;
+  // The notes at the foot of the slice being filled (`Foot`), and the parts of notes the build set
+  // on later slices, by slice: they come first there.
+  let foot = new Foot(blocks, rules, height(0));
+  const later = new Map<number, NotePart[]>();
+  /** The slice being filled is done: its notes are its feet, and what it holds over goes on. */
+  const footDone = (to: number) => {
+    if (foot.feet.length) columns[k].feet = foot.feet;
+    const held = foot.wait;
+    foot = new Foot(blocks, rules, height(to));
+    if (held.length) columns[to].held = held;
+    for (const part of held) foot.arrive(part, 0);
+    for (const [s, parts] of [...later].sort((a, b) => a[0] - b[0]))
+      if (s <= to) {
+        for (const part of parts) foot.put(part);
+        later.delete(s);
+      }
+  };
+  /**
+   * Where the build set the lines of note `i` of block `b`, by slice, where that is to be followed
+   * at foot `f`, below rows `natural` high: on a row the build proved; or where the build began
+   * the note on this slice and set no more of it here than TeX's rule would now (a row that flows,
+   * where the rule for the rows as set here can split the note a line from where the build did;
+   * not after a change above has left less room). Else null: the rule sets it.
+   */
+  const builds = (f: Foot, b: number, i: number, note: Note, natural: number, proven: boolean) => {
+    const at = note.slices?.length === note.lines ? note.slices : null;
+    if (!at || proven) return at;
+    if (at[0] !== k) return null;
+    const probe = f.clone();
+    probe.arrive({ block: b, note: i, from: 0, to: note.lines }, natural);
+    const tex = probe.feet.length > f.feet.length ? probe.feet.at(-1)!.to : 0;
+    return at.filter((s) => s === k).length <= tex ? at : null;
+  };
+  /** The notes marked on row `line` of block `b`, just set: its bottom is `y` on the slice. */
+  const notesOf = (b: number, line: number, proven: boolean) => {
+    for (const [i, note] of (blocks[b].notes ?? []).entries()) {
+      if (note.row !== line) continue;
+      const at = builds(foot, b, i, note, y, proven);
+      if (!at) {
+        foot.arrive({ block: b, note: i, from: 0, to: note.lines }, y);
+        continue;
+      }
+      // Where the build set its lines: a part on each slice it set some on.
+      for (let from = 0; from < at.length;) {
+        let to = from + 1;
+        while (to < at.length && at[to] === at[from]) to++;
+        const part = { block: b, note: i, from, to };
+        if (at[from] <= k) foot.put(part);
+        else later.set(at[from], [...(later.get(at[from]) ?? []), part]);
+        from = to;
+      }
+    }
+  };
+  /**
+   * How far down the slice being filled its text may go once `rows` are set on it below `from`:
+   * TeX's page goal, less the room of the notes at its foot and of those marked on these rows (as
+   * `notesOf` would set them), the notes' glue shrunk as far as it may.
+   */
+  const goalWith = (rows: [number, number][], from: number) => {
+    const f = foot.clone();
+    let natural = from;
+    rows.forEach(([w, r], i) => {
+      if (r === 0 && !(empty && i === 0)) natural += blocks[w].space ?? 0;
+      natural += rowHeight(blocks[w], rules);
+      for (const [ni, note] of (blocks[w].notes ?? []).entries()) {
+        if (note.row !== r) continue;
+        const at = builds(f, w, ni, note, natural, false);
+        if (at) f.put({ block: w, note: ni, from: 0, to: at.filter((s) => s === k).length });
+        else f.arrive({ block: w, note: ni, from: 0, to: note.lines }, natural);
+      }
+    });
+    return f.goal + f.shrink;
+  };
   /** Slice `to` (and any before it not yet started) starts with row `line` of block `b`. */
   const open = (to: number, b: number, line: number) => {
     while (columns.length <= to) columns.push({ block: b, line, seen: n });
     if (to > k) {
+      footDone(to);
       // Below the floats set at the slice's head already (one, or one under another): the glue
       // above what comes next is kept.
       const head = clearOf(done, to, 0);
@@ -231,6 +314,7 @@ export function paginateSettled(
     lastH = room ?? rowHeight(blocks[b], rules);
     y += lastH;
     empty = false;
+    notesOf(b, line, false);
   };
   /** Set block `b`'s rows from `from` on where the build set them (one it did not prove, below). */
   const fix = (b: number, from: number) => {
@@ -248,6 +332,7 @@ export function paginateSettled(
       empty = false;
       below = false;
       mark = a;
+      notesOf(b, r, true);
     }
     places[b].fixed = from;
   };
@@ -274,10 +359,17 @@ export function paginateSettled(
     const before = line > 0 ? at[line - 1] : null;
     return line === 0 || (!!before && before.slice < s);
   };
+  /** The notes at the foot of the slice being filled so far are as the build set them there. */
+  const feetAsBuilt = () =>
+    foot.feet.every((part) => {
+      const at = blocks[part.block].notes?.[part.note]?.slices;
+      for (let l = part.from; l < part.to; l++) if (at?.[l] !== k) return false;
+      return true;
+    });
   /**
    * Lay blocks out by the page builder from row `line` of block `b`, below what is in the slice
-   * being filled: up to the end (null), or to a slice that starts in step with the build, whose
-   * block and line are returned. A float among them is laid out where it is written, as any box;
+   * being filled: up to the end (null), or to a slice that starts in step with the build, its
+   * notes held over too (`feetAsBuilt`), whose block and line are returned. A float among them is laid out where it is written, as any box;
    * the floats set apart before them keep their room (the page builder's column starts below one
    * at the slice's head, and ends above one further down).
    */
@@ -287,17 +379,20 @@ export function paginateSettled(
       if (b >= n) return null;
       open(k, b, line);
       let used = empty ? 0 : y;
-      let foot = used;
+      let bottom = used;
       // What is set so far ends in a float's room, or less than a line above one: a block goes
       // on below that float (it says where it is: `stack`). The rows of a block cannot be set
       // apart from each other: one cut here goes on in the next slice (this one is full).
       const clear = clearOf(done, k, used);
-      if (clear <= used + FIT) foot = footOf(done, k, used);
+      if (clear <= used + FIT) bottom = footOf(done, k, used);
       else if (line === 0 && clear < height(k) - FIT) {
         [y, empty, below, used] = [clear, false, true, clear];
-        foot = footOf(done, k, used);
+        bottom = footOf(done, k, used);
       }
-      const next = buildColumn(flowing, b, line, foot, rules, used);
+      // The notes at this slice's foot so far take their room from it too.
+      const notes = foot.clone();
+      notes.goal -= height(k) - bottom;
+      const next = buildColumn(flowing, b, line, bottom, rules, used, [], notes);
       for (let i = b; i <= next.block && i < n; i++) {
         if (spanning[i]) continue;
         const from = i === b ? line : 0;
@@ -307,7 +402,7 @@ export function paginateSettled(
       if (next.block >= n) return null;
       open(k + 1, next.block, next.line);
       [b, line] = [next.block, next.line];
-      if (inStep(b, line, k)) return [b, line];
+      if (inStep(b, line, k) && feetAsBuilt()) return [b, line];
     }
   };
   /** The rows of the blocks waiting, in order: [block, row]. */
@@ -441,10 +536,13 @@ export function paginateSettled(
     const foot = footOf(floats, k, used);
     /** Whether rows [i, end) can start `to`'s slice: whole blocks only, under a float. */
     const starts = (i: number) => legal(i) && !(head > 0 && at(i)[1] !== 0);
-    const tail = (i: number) => tall(rows.slice(i), head === 0) <= to.top - head + FIT;
+    // TeX sets a slice's first baseline at \topskip, a little higher in its row than a row here
+    // has it: rows set from the head reach the build's next row a pixel lower than its own did.
+    const tail = (i: number) =>
+      tall(rows.slice(i), head === 0) <= to.top - head + (head === 0 ? SHARE * rules.leading : FIT);
     const kept = (i: number) => {
       const h = tall(rows.slice(0, i), empty);
-      return h === 0 || used + h <= foot + FIT;
+      return h === 0 || used + h <= Math.min(foot, goalWith(rows.slice(0, i), used)) + FIT;
     };
     let cut = -1;
     let fallback = -1;
@@ -462,15 +560,20 @@ export function paginateSettled(
     if (cut < 0) return false;
     const here = rows.slice(0, cut);
     const there = rows.slice(cut);
-    const squeeze = !kept(cut) && fits(here, foot - used);
+    // The room on this slice, the notes at its foot left theirs.
+    const bottom = Math.min(foot, goalWith(here, used));
+    const squeeze = !kept(cut) && fits(here, bottom - used);
     if (!kept(cut) && !squeeze) {
       // Kept here, they would run into the room drawn at this slice's foot (it is shorter than
-      // the column: a footnote's picture is there).
-      const past = used + tall(here, empty) - height(k);
+      // the column: a footnote's picture is there), or into the notes set at its foot (TeX's
+      // page would be overfull).
+      const end = used + tall(here, empty);
+      const past = end - height(k);
       if (height(k) < shape.rest.height - FIT && past > SHARE * rules.leading + FIT) return false;
+      if (end > bottom + FIT) return false;
     }
     if (!tail(cut) && !fits(there, to.top - head)) return false;
-    if (squeeze) fit(here, used, foot, 0, empty);
+    if (squeeze) fit(here, used, bottom, 0, empty);
     else here.forEach(([w, r]) => stack(w, r));
     open(to.slice, ...at(cut));
     if (!there.length) return true;
@@ -527,6 +630,15 @@ export function paginateSettled(
   for (const f of done)
     while (columns.length <= f.slice) columns.push({ block: n, line: 0, seen: n });
   if (!columns.length) columns.push({ block: 0, line: 0, seen: n });
+  // The notes still to set after the text: on the slices the build set them on, or on slices of
+  // their own (LaTeX's \clearpage), as many as they take.
+  while (foot.wait.length || later.size) {
+    const to = foot.wait.length ? k + 1 : Math.max(k + 1, Math.min(...later.keys()));
+    while (columns.length <= to) columns.push({ block: n, line: 0, seen: n });
+    footDone(to);
+    k = to;
+  }
+  if (foot.feet.length) columns[k].feet = foot.feet;
   return finish(blocks, rules, shape, columns, places, columnHeads);
 }
 
