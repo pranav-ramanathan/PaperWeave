@@ -1963,6 +1963,11 @@ export function createVisual(opts: {
       handleDOMEvents: {
         blur: () => {
           closeSlash();
+          // The editor stops following the browser's selection when the keyboard leaves, and
+          // writes its own record back when the keyboard returns. That record can be a key
+          // behind (it hears of a moved caret at selectionchange, which can come late on a busy
+          // page): Shift and an arrow, then away and back, and the last key's move was undone.
+          catchUp();
           return false;
         },
         mousedown: () => {
