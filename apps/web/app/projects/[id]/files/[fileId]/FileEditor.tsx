@@ -2665,13 +2665,17 @@ export default function FileEditor(props: {
               <Tool
                 name="Undo"
                 icon={Undo2}
-                onClick={() => live.current?.undo.undo()}
+                onClick={() =>
+                  (pagesOn && mode === 'visual' ? pagesSource : live.current)?.undo.undo()
+                }
                 shortcut={KEYS.undo}
               />
               <Tool
                 name="Redo"
                 icon={Redo2}
-                onClick={() => live.current?.undo.redo()}
+                onClick={() =>
+                  (pagesOn && mode === 'visual' ? pagesSource : live.current)?.undo.redo()
+                }
                 shortcut={KEYS.redo}
               />
               <Tool
