@@ -234,9 +234,10 @@ export const settle: PagesFeature = {
         // is a transaction, but the view can also stop being behind without one (far.ts `mark`).
         // And when what the builds printed has caught up with one (cites.ts `data-printed`): a build
         // that printed nothing new draws nothing again, and the status, last looked at before, was
-        // otherwise looked at again only at the build pane's next poll, up to 5 s later.
+        // otherwise looked at again only at the build pane's next poll, up to 5 s later. So too when
+        // the lines the build printed the notes at the foot in are read (hardview.ts `data-notes`).
         // (One element is observed once: observed again, it would forget the first attribute.)
-        const on = ['data-reading', 'data-printed'];
+        const on = ['data-reading', 'data-printed', 'data-notes'];
         const pending = marked === root ? [...on, 'data-pending'] : on;
         reading.observe(root, { attributes: true, attributeFilter: pending });
         if (marked !== root)
