@@ -25,6 +25,10 @@ const TOKENS = [
   // A float's caption and a simple table's cells are read with them too (P29a).
   ...['\\begin{figure}', '\\end{figure}', '\\begin{table}', '\\end{table}', '\\caption{'],
   ...['\\begin{tabular}{ll}', '\\end{tabular}', '&', ' & ', '\\hline', '\\multicolumn{2}{c}{'],
+  // A title's, an author's and keywords' words are read with them too (P20a), in the preamble
+  // and alone on a line.
+  ...['\n\\title{', '\n\\author{', '\n\\author[a]{', '\n\\keywords{', '\\and ', '\\thanks{'],
+  ...['\n\\icmltitle{', '\n\\begin{document}\n'],
 ];
 const tokens = (r: Rng, n: number) =>
   Array.from({ length: n }, () => r.pick(TOKENS)).join(r.int(3) === 0 ? ' ' : '');

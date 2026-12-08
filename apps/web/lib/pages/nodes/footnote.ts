@@ -16,7 +16,7 @@
 // Leaving, as from any open construct (DESIGN 3.1): Escape, Enter, Tab or an arrow past either end
 // puts the caret beside the mark; a click elsewhere leaves it where it was clicked. Nothing waits
 // for the leaving: every key was written when it was typed. Undo is the person's one history.
-import type { Bridge } from '@paperweave/bridge';
+import type { Bridge, Note } from '@paperweave/bridge';
 import { diff } from '@paperweave/bridge';
 import { baseKeymap } from '@tiptap/pm/commands';
 import { keymap } from '@tiptap/pm/keymap';
@@ -69,36 +69,44 @@ export type NoteBox = {
 };
 
 /**
- * Open the note of the footnote whose mark is at `getPos()`, or null where it has none (its words
- * are not running text). The box is the caller's to put in the page, under the mark.
+ * A part of the text typed in an editor of its own, as a note is (P27), or a figure's caption
+ * (P29): its words as the bridge reads them (`now`, asked again for every edit), each key a splice
+ * of their bytes and nothing else (`noteFilter`, `noteApplied`). The keys that leave it call
+ * `exit` (Escape; Enter, Tab and Down or Right past the end, after; Shift+Tab and Up or Left past
+ * the start, before); undo is the person's one history.
  */
-export function openNote(o: NoteOptions): NoteBox | null {
-  const noteNow = () => {
-    const pos = o.getPos();
-    return pos === undefined || o.view.isDestroyed ? null : o.bridge.note(o.view.state, pos);
-  };
-  const first = noteNow();
-  if (!first) return null;
+export type PartOptions = {
+  bridge: Bridge;
+  /** The part as the text has it now; null where it is no such part now. */
+  now(): Note | null;
+  editable(): boolean;
+  say?(message: string): void;
+  undo?: { undo(): void; redo(): void };
+  /** Its accessible name and class. */
+  label: string;
+  className: string;
+  /** Whether it is still in use: a transaction after it was left is dropped. */
+  live(): boolean;
+  exit(how: MiniExit): boolean;
+  /** An edit of its words was written. */
+  applied?(): void;
+};
 
-  const dom = document.createElement('div');
-  dom.className = NOTE_CLASS;
-  // A press in the box is the box's: not a press beside the text (view.ts), which would move the
-  // page's caret and take the keyboard back.
-  dom.addEventListener('mousedown', (e) => e.stopPropagation());
-  let done = false;
-  /** Leave the note. After the key that leaves is the editor's no more: its view goes then. */
-  const exit = (how: MiniExit) => {
-    if (done) return true;
-    done = true;
-    queueMicrotask(() => o.onExit(how));
-    return true;
-  };
+export type PartEditor = {
+  view: EditorView;
+  /** Draw it as the text has it now (a co-author's change, an undo); false: it is no part now. */
+  sync(): boolean;
+  focus(at: 'start' | 'end'): void;
+};
+
+export function partEditor(o: PartOptions, first: Note): PartEditor {
   const atStart = (state: EditorState) => state.selection.empty && state.selection.from <= 1;
   const atEnd = (state: EditorState) =>
     state.selection.empty && state.selection.to >= state.doc.content.size - 1;
   const undo = () => (o.undo?.undo(), true);
   const redo = () => (o.undo?.redo(), true);
   const compile = () => (requestCompile(), true);
+  const exit = o.exit;
 
   const view: EditorView = new EditorView(
     { mount: document.createElement('div') },
@@ -138,28 +146,91 @@ export function openNote(o: NoteOptions): NoteBox | null {
       }),
       editable: () => o.editable(),
       attributes: {
-        class: 'pw-fn-text',
+        class: o.className,
         role: 'textbox',
-        'aria-label': `Footnote ${o.mark}`,
+        'aria-label': o.label,
         'aria-multiline': 'false',
         spellcheck: 'true',
       },
       dispatchTransaction(tr: Transaction) {
-        if (done) return;
+        if (!o.live()) return;
         if (!tr.docChanged) {
           view.updateState(view.state.apply(tr));
           return;
         }
-        const note = noteNow();
+        const note = o.now();
         if (!note || !o.editable()) return;
         if (!o.bridge.noteFilter(note, tr, view.state)) return;
         view.updateState(view.state.apply(tr));
         o.bridge.noteApplied(tr);
-        // The paragraph is laid out again with the mark's new text: the box follows the mark.
-        requestAnimationFrame(() => !done && box.place());
+        o.applied?.();
       },
     },
   );
+  return {
+    view,
+    sync() {
+      const note = o.now();
+      if (!note) return false;
+      const d = diff(view.state.doc, note.doc);
+      if (d) {
+        const tr = view.state.tr.step(new ReplaceStep(d.a, d.endA, note.doc.slice(d.a, d.endB)));
+        view.updateState(view.state.apply(tr));
+      }
+      return true;
+    },
+    focus(at) {
+      view.focus();
+      const { doc } = view.state;
+      const pos = at === 'start' ? 1 : doc.content.size - 1;
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, pos)));
+    },
+  };
+}
+
+/**
+ * Open the note of the footnote whose mark is at `getPos()`, or null where it has none (its words
+ * are not running text). The box is the caller's to put in the page, under the mark.
+ */
+export function openNote(o: NoteOptions): NoteBox | null {
+  const noteNow = () => {
+    const pos = o.getPos();
+    return pos === undefined || o.view.isDestroyed ? null : o.bridge.note(o.view.state, pos);
+  };
+  const first = noteNow();
+  if (!first) return null;
+
+  const dom = document.createElement('div');
+  dom.className = NOTE_CLASS;
+  // A press in the box is the box's: not a press beside the text (view.ts), which would move the
+  // page's caret and take the keyboard back.
+  dom.addEventListener('mousedown', (e) => e.stopPropagation());
+  let done = false;
+  /** Leave the note. After the key that leaves is the editor's no more: its view goes then. */
+  const exit = (how: MiniExit) => {
+    if (done) return true;
+    done = true;
+    queueMicrotask(() => o.onExit(how));
+    return true;
+  };
+
+  const part = partEditor(
+    {
+      bridge: o.bridge,
+      now: noteNow,
+      editable: o.editable,
+      say: o.say,
+      undo: o.undo,
+      label: `Footnote ${o.mark}`,
+      className: 'pw-fn-text',
+      live: () => !done,
+      exit,
+      // The paragraph is laid out again with the mark's new text: the box follows the mark.
+      applied: () => requestAnimationFrame(() => !done && box.place()),
+    },
+    first,
+  );
+  const { view } = part;
   dom.append(view.dom);
   view.dom.addEventListener('focusout', (e) => {
     const next = e.relatedTarget as Node | null;
@@ -170,20 +241,9 @@ export function openNote(o: NoteOptions): NoteBox | null {
 
   const box: NoteBox = {
     dom,
-    focus(at) {
-      view.focus();
-      const { doc } = view.state;
-      const pos = at === 'start' ? 1 : doc.content.size - 1;
-      view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, pos)));
-    },
+    focus: part.focus,
     sync() {
-      const note = noteNow();
-      if (!note) return false;
-      const d = diff(view.state.doc, note.doc);
-      if (d) {
-        const tr = view.state.tr.step(new ReplaceStep(d.a, d.endA, note.doc.slice(d.a, d.endB)));
-        view.updateState(view.state.apply(tr));
-      }
+      if (!part.sync()) return false;
       requestAnimationFrame(() => !done && box.place());
       return true;
     },
