@@ -396,20 +396,40 @@ const plain = (tex: string) =>
     .trim();
 
 /**
+ * What a build's .aux says of one label: its number and page, as `\ref` and `\pageref` print
+ * them; and the counter `\cref` names it by (cleveref's own entry, `[algorithm][1][]1`) and the
+ * one `\autoref` does (hyperref's anchor, `algorithm.1`), where the paper loads those packages.
+ */
+export type AuxLabel = { number: string; page: string; cref?: string; autoref?: string };
+
+/**
  * The number and page LaTeX gave each label, read from a build's .aux files. This is what `\ref`
  * prints in the PDF of that build.
  */
-export function auxLabels(aux: string): Record<string, { number: string; page: string }> {
-  const out: Record<string, { number: string; page: string }> = {};
+export function auxLabels(aux: string): Record<string, AuxLabel> {
+  const out: Record<string, AuxLabel> = {};
+  const crefs: Record<string, string> = {};
   for (const m of aux.matchAll(/\\newlabel\{/g)) {
     const key = group(aux, m.index + m[0].length - 1);
     const value = key && group(aux, key.end);
     const number = value && group(value.body, 0);
     const page = number && group(value.body, number.end);
-    // cleveref keeps a second entry per label, for its own use.
-    if (!key || !number || key.body.endsWith('@cref')) continue;
-    out[key.body] = { number: plain(number.body), page: page ? plain(page.body) : '' };
+    if (!key || !number) continue;
+    // cleveref keeps a second entry per label, for its own use: the counter is its first [...].
+    if (key.body.endsWith('@cref')) {
+      const type = /^\[([^\]]+)\]/.exec(number.body)?.[1];
+      if (type) crefs[key.body.slice(0, -'@cref'.length)] = type;
+      continue;
+    }
+    const label: AuxLabel = { number: plain(number.body), page: page ? plain(page.body) : '' };
+    // hyperref's entry: {number}{page}{title}{anchor}{}, the anchor `counter.number`.
+    const title = page && group(value.body, page.end);
+    const anchor = title && group(value.body, title.end);
+    const counter = anchor && /^([a-zA-Z*]+)\./.exec(anchor.body)?.[1];
+    if (counter) label.autoref = counter;
+    out[key.body] = label;
   }
+  for (const [key, type] of Object.entries(crefs)) if (out[key]) out[key].cref = type;
   return out;
 }
 

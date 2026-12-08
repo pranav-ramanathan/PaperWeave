@@ -70,9 +70,11 @@ import {
  * '...-natbib-strict': only natbib's own groups are read as its entries, and their text has TeX's
  * curly quotes and no bare `#%&"` or JavaScript property names; a cached build keeps an alpha
  * label such as `{Wor}20` as natbib's number "Wor", and straight quotes.
+ * '...-crefs': the counter `\cref` and `\autoref` name each label by is read from the .aux
+ * (ICML-TEXT); a cached build has none, so Pages would draw such a reference by its key.
  */
 const TEX_TEXT =
-  'utf8-biber-eps-glyphs-strings-forcedate-unicode-nullfont-csname-bbl-ended-unclosed-group-bibentry-minted-nobib-merged-opened-bibsaid-uncited-read-madebbl-cites-natbib-strict';
+  'utf8-biber-eps-glyphs-strings-forcedate-unicode-nullfont-csname-bbl-ended-unclosed-group-bibentry-minted-nobib-merged-opened-bibsaid-uncited-read-madebbl-cites-natbib-strict-crefs';
 
 /**
  * Where each paper's last good build leaves what it made (BUILD_WARM_DIR; empty turns it off).

@@ -98,11 +98,47 @@ const ENGINE_OF: Record<string, Compiler> = {
 };
 const LOADS =
   /\\(?:usepackage|RequirePackage|documentclass|LoadClass)\*?(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g;
+// A test of which engine runs, as classes and styles write it: iftex's switches, or \ifx and
+// \ifdefined on a primitive only one engine has.
+const ENGINE_TEST =
+  /^\\(?:if(?:xetex|luatex|tutex|XeTeX|LuaTeX|PDFTeX|pdftex|xetexorluatex)|if(?:x|defined)\s*\\(?:XeTeXversion|XeTeXrevision|directlua|luatexversion|pdftexversion))(?![A-Za-z@])/;
+// A conditional, or \fi. Not a name being declared or defined (`\newif\iffoo`, `\let\ifa\ifb`,
+// `\def\iffoo`, `{\iffoo}`), nor a macro whose branches are braced (`\ifthenelse{`, `\ifbool{`).
+const CONDITIONAL =
+  /(?<!\\(?:newif|[gex]?def|let(?:\s*\\[A-Za-z@]+\s*=?)?)\s*)\\(?:fi(?![A-Za-z@])|if[A-Za-z@]*(?![A-Za-z@{}[*]))/g;
+const ERROR =
+  /\\(?:PackageError|ClassError|GenericError|@latex@error|errmessage|msg_(?:error|fatal|critical):)/;
+
+/**
+ * A class or style without its engine tests, each cut from the test to the \fi that ends it:
+ * what it loads there, it loads under one engine only (acmart.cls loads unicode-math under
+ * XeTeX and LuaTeX, and builds with pdfLaTeX). A test whose \fi is not found is kept, and a file
+ * whose engine tests stop with an error under some engine is kept whole: it does not build on
+ * every engine, so what it loads under the others chooses.
+ */
+function outsideEngineTests(text: string): string {
+  let kept = '';
+  let from = 0; // where the text not yet kept or cut starts
+  let open = 0; // where the engine test being read starts
+  let depth = 0; // conditionals open since it, itself included
+  for (const m of text.matchAll(CONDITIONAL)) {
+    if (m[0] !== '\\fi') {
+      if (depth) depth++;
+      else if (ENGINE_TEST.test(text.slice(m.index, m.index + 40))) [open, depth] = [m.index, 1];
+    } else if (depth && --depth === 0) {
+      if (ERROR.test(text.slice(open, m.index))) return text;
+      kept += text.slice(from, open);
+      from = m.index + m[0].length;
+    }
+  }
+  return kept + text.slice(from);
+}
 
 /**
  * `% !TEX program = xelatex`, or else packages that only work on one engine, loaded in the
  * preamble: the root's, the files it reads before \begin{document}, and the paper's own
- * styles and classes those load. Comments do not count.
+ * styles and classes those load. Comments do not count, nor what a style or class loads only
+ * under one engine.
  */
 function compilerFor(texts: Record<string, string>, root: string, graph: Graph): Compiler {
   const magic = /^%\s*!TEX\s+(?:TS-)?program\s*=\s*(\w+)/im.exec(texts[root])?.[1].toLowerCase();
@@ -132,7 +168,11 @@ function compilerFor(texts: Record<string, string>, root: string, graph: Graph):
       }
   };
   scan(body < 0 ? rootText : rootText.slice(0, body));
-  for (const p of scanned) if (p !== root) scan(uncomment(texts[p] ?? ''));
+  for (const p of scanned)
+    if (p !== root) {
+      const text = uncomment(texts[p] ?? '');
+      scan(/\.(sty|cls)$/.test(p) ? outsideEngineTests(text) : text);
+    }
   return found.has('lualatex') ? 'lualatex' : found.has('xelatex') ? 'xelatex' : 'pdflatex';
 }
 

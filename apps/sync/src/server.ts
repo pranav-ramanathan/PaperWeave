@@ -406,7 +406,11 @@ export async function startSync(opts: {
         // The author is answered first, with the edit, so that it is theirs to undo. Then it goes
         // to everyone with the file open, the author included, for whom it changes nothing more.
         answer({ result: 'applied', update: Buffer.from(done.update).toString('base64url') });
-        Y.applyUpdate(document, done.update);
+        // The library does not wait for this before it deals with the author leaving. If they
+        // were the last one there, the copy asked on has been unloaded meanwhile, and the file may
+        // have been read again before the edit was saved: the edit goes to whichever copy is
+        // open now. (The log has it; a copy read after it was saved already has it.)
+        Y.applyUpdate(server.hocuspocus.documents.get(documentName) ?? document, done.update);
       } catch (err) {
         if (!(err instanceof AppError) && !(err instanceof SyntaxError))
           console.error(`command on ${documentName} failed:`, (err as Error).message);
