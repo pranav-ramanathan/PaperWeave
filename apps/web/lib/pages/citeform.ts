@@ -23,12 +23,16 @@
 // Packages that sort or compress several keys ("[1–4]" for 3, 2, 4, 1) are not modelled: several
 // keys are drawn only in increasing order with no run of three, unless a proven citation of the
 // command shows otherwise; natbib's merging of one author's years ("Knuth, 1984, 1986") is never
-// drawn. biblatex writes no labels to the .aux (only `\abx@aux@cite`), so its citations are left
+// drawn. Nor is a key whose author lists differ under natbib's `longnamesfirst`, where its first
+// citation prints the long one (`drawableCites`), or a command that capitalises (`\Citet`).
+// biblatex writes no labels to the .aux (only `\abx@aux@cite`), so its citations are left
 // to the line map.
 //
 // Pure: no DOM, no network.
 // Not in the package's index; the spelling the line map compares the PDF and the source in.
 import { canon } from '../../../../packages/latex/src/linemap.ts';
+// Not in the package's index either; what TeX's ligatures print.
+import { ligatured } from '../../../../packages/latex/src/ligature.ts';
 
 /** What the .aux says of a key: LaTeX's label, or natbib's parts (labels.ts `NatCite`). */
 export type AuxCite = string | { number: string; year?: string; short?: string; long?: string };
@@ -54,17 +58,13 @@ export function citeParts(src: string): CiteParts | null {
 }
 
 /**
- * The text a note prints: ties are spaces, `--` an en dash. Undefined for an empty note, and for
- * any macro, group or special character: what those print is not known here.
+ * The text a note prints: ties are spaces, dashes and quotes TeX's ligatures (ligature.ts).
+ * Undefined for an empty note, and for any macro, group or special character: what those print is
+ * not known here (a bare `"` prints by the font encoding).
  */
 export function noteText(tex: string): string | undefined {
-  if (/[\\{}$%&#^_]/.test(tex)) return undefined;
-  const s = tex
-    .replace(/---/g, '—')
-    .replace(/--/g, '–')
-    .replace(/~/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  if (/[\\{}$%&#^_"]/.test(tex)) return undefined;
+  const s = ligatured(tex, false).replace(/~/g, ' ').replace(/\s+/g, ' ').trim();
   return s || undefined;
 }
 
@@ -289,6 +289,33 @@ export function citeForms(
 }
 
 /**
+ * The keys of `cites` a citation may be drawn with, in the paper whose LaTeX is `paper`. Under
+ * natbib's `longnamesfirst` option, a key's first citation prints its long author list and the
+ * later ones the short list, but for the keys `\shortcites` names, which print the short list
+ * throughout. Which citation is a key's first is the PDF's to say, so with the option set, a key
+ * whose two lists differ is left out: it is not drawn, and its proven citations say nothing of a
+ * form. The option is read from any line of `paper` that is not a comment: `\usepackage` of
+ * natbib, or `\documentclass`, which passes its options on.
+ */
+export function drawableCites(
+  cites: Readonly<Record<string, AuxCite>>,
+  paper = '',
+): Readonly<Record<string, AuxCite>> {
+  if (!/^[^%\n]*\blongnamesfirst\b/m.test(paper)) return cites;
+  const named = new Set(
+    [...paper.matchAll(/^[^%\n]*?\\shortcites\s*\{([^{}]*)\}/gm)].flatMap((m) =>
+      m[1]!.split(',').map((k) => k.trim()),
+    ),
+  );
+  return Object.fromEntries(
+    Object.entries(cites).filter(([k, c]) => {
+      const f = fieldsOf(c);
+      return named.has(k) || !f || f.long === f.short;
+    }),
+  );
+}
+
+/**
  * What the citation `src` prints by its command's form (`citeForms`) and its keys' parts, or
  * undefined where a piece it needs is not known.
  */
@@ -298,9 +325,13 @@ export function citeByForm(
   cites: Readonly<Record<string, AuxCite>>,
 ): string | undefined {
   const parts = citeParts(src);
-  const form = parts && forms.get(parts.cmd);
+  // natbib's \Citet, \Citep, \Citealt, \Citealp and \Citeauthor print each author list with a
+  // capital first letter (\NAT@Up), which the .aux does not hold; a command named with a capital
+  // is, by that convention, left to the PDF.
+  if (!parts || /^[A-Z]/.test(parts.cmd)) return undefined;
+  const form = forms.get(parts.cmd);
   const base = form?.base;
-  if (!parts || !form || !base) return undefined;
+  if (!form || !base) return undefined;
   const keys: Fields[] = [];
   for (const k of parts.keys) {
     const f = Object.hasOwn(cites, k) ? fieldsOf(cites[k]) : null;

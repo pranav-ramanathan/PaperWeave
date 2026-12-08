@@ -38,7 +38,7 @@ import { type LineMap, type Piece, quietOf } from '@paperweave/latex';
 // Not in the package's index; the spelling the line map compares the PDF and the source in.
 import { canon } from '../../../../packages/latex/src/linemap.ts';
 import { asBuilt, carry, type Here } from './carry';
-import { type AuxCite, citeByForm, citeForms } from './citeform';
+import { type AuxCite, citeByForm, citeForms, drawableCites } from './citeform';
 
 /** A text item of a page as pdf.js gives it: `transform[4]`, `transform[5]` is its origin. */
 export type PageItem = {
@@ -209,13 +209,14 @@ export function printedAtoms(
  * A citation or reference printed twice with different results keeps the first: the page cannot
  * tell which one a copy of it is. Any other command printed twice with different results is not
  * said at all. A citation of one key that no proven run reads prints its label from the .aux
- * (`citedByLabel`).
+ * (`citedByLabel`); `paper`, the file's LaTeX, says which keys may be (citeform.ts `drawableCites`).
  */
 export function printedRuns(
   map: LabelledMap,
   pages: readonly (PageText | undefined)[],
   here: readonly Here<unknown>[],
   file?: string | null,
+  paper?: string,
 ): Map<string, Run> {
   const out = new Map<string, Run>();
   const unsure = new Set<string>();
@@ -241,7 +242,8 @@ export function printedRuns(
     out.set(src, { text: run.text, mono: run.mono });
   }
   for (const src of unsure) out.delete(src);
-  for (const [src, run] of citedByLabel(map, here, out, file)) if (!out.has(src)) out.set(src, run);
+  for (const [src, run] of citedByLabel(map, here, out, file, paper))
+    if (!out.has(src)) out.set(src, run);
   return out;
 }
 
@@ -259,10 +261,11 @@ export function citedByLabel(
   here: readonly Here<unknown>[],
   proven: ReadonlyMap<string, Run>,
   file?: string | null,
+  paper?: string,
 ): Map<string, Run> {
   const out = new Map<string, Run>();
-  const cites = map.cites;
-  if (!cites || typeof cites !== 'object') return out;
+  if (!map.cites || typeof map.cites !== 'object') return out;
+  const cites = drawableCites(map.cites, paper);
   const forms = citeForms(
     [...proven].map(([src, run]) => [src, run.text] as const),
     cites,

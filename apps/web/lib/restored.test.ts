@@ -8,6 +8,7 @@ import {
   restoreChanges,
   restoreHistory,
   restoredWords,
+  RestoreWatch,
   whyGone,
 } from './restored';
 
@@ -158,4 +159,28 @@ test('edits held across a restore or a merge are told which it was', () => {
     'This paper was changed by a merge while you were offline. Your edits from before that are not saved.',
   );
   expect(applyWords(note({ merge }))).toBe('Apply my edits to the merged paper');
+});
+
+test("a connection's unsent edits are held after a restore made while it was away, until kept", () => {
+  const w = new RestoreWatch();
+  // The first ticket: nothing is held, whatever is unsent (the text it loads is the restored one).
+  expect(w.ticket(2, note({ number: 2 }), true)).toBe(false);
+  expect(w.synced()).toBeNull();
+  expect(w.seen).toBe(2);
+  // Away with nothing unsent: not held, and the restore is news once synced.
+  expect(w.ticket(3, note({ number: 3 }), false)).toBe(false);
+  expect(w.synced()?.number).toBe(3);
+  // Away with an unsent edit: held, and held again on every attempt until the person decides.
+  expect(w.ticket(4, note({ number: 4 }), true)).toBe(true);
+  expect(w.held).toBe(4);
+  expect(w.ticket(4, note({ number: 4 }), true)).toBe(true);
+  w.keep();
+  expect([w.held, w.seen]).toEqual([null, 4]);
+  expect(w.ticket(4, note({ number: 4 }), true)).toBe(false);
+  // Nothing held: keeping changes nothing.
+  w.keep();
+  expect(w.seen).toBe(4);
+  // A restore made while connected is seen, and said once.
+  expect(w.heard(5)).toBe(true);
+  expect(w.heard(5)).toBe(false);
 });

@@ -64,8 +64,8 @@ import { wordAt } from '../../../../../lib/pdfword';
 import { onFiles, refreshFiles } from '../../../../../lib/paperfiles';
 import {
   goneWords,
-  isNews,
   type Left,
+  RestoreWatch,
   eventName,
   restoreChanges,
   restoreHistory,
@@ -82,6 +82,17 @@ import {
   type PagesSource,
 } from '../../../../../lib/pages';
 import { type Held, type HeldEdits, heldEdits, notSavedWords } from '../../../../../lib/pages/held';
+import { type OpenedPaper, openPaper, relay } from '../../../../../lib/pages/paper';
+import {
+  NO_ACCESS,
+  OVER_BUDGET,
+  PAUSE_MS,
+  PRESENCE_TOO_LARGE,
+  SIGNED_OUT,
+  TOO_LARGE,
+  TOO_MANY,
+  TRY_AGAIN,
+} from '../../../../../lib/syncwords';
 import { findIn, piecesOf } from '../../../../../lib/pages/shown';
 import type { Refused } from '../../../../../lib/pages/stretch';
 import { PagesPdfButton } from '../../../../../components/pages-pdf';
@@ -161,24 +172,8 @@ const marks = StateField.define<DecorationSet>({
 
 // Must match TEXT in packages/server/src/sync.ts.
 const TEXT = 'source';
-// Must match the reason apps/sync/src/server.ts gives when it closes a file.
-const NO_ACCESS = 'no-access';
-/** The sync server's word for an edit it will not take for its size. */
-const TOO_LARGE = 'too-large';
-/** Its word for closing a connection whose person has sent too many edits lately. */
-const OVER_BUDGET = 'over-budget';
-/** Its word for closing a connection that sent more presence (names, cursors) than it reads. */
-const PRESENCE_TOO_LARGE = 'presence-too-large';
-/** Its word for a person who has this file open in too many windows already. Not final. */
-const TOO_MANY = 'too-many';
 /** The longest name shown, and sent: the sync server keeps no more of one. */
 const NAME_MAX = 80;
-/** How long to wait before connecting again after that: the budget is given back as time goes. */
-const PAUSE_MS = 10_000;
-/** Its word, when a connection is turned away, for "not now" as against "no". */
-const TRY_AGAIN = 'try-again';
-/** Its word for closing a connection whose sign-in has ended. */
-const SIGNED_OUT = 'signed-out';
 // Presence colours, chosen to stay readable on white. People are told apart by name as well.
 const COLOURS = ['#1f5fbf', '#8a4b00', '#1a7f55', '#9b2d86', '#b3261e', '#5b5bd6'];
 const colourFor = (name: string) =>
@@ -432,6 +427,8 @@ export default function FileEditor(props: {
   role: string;
   user: string;
   syncUrl: string;
+  /** The paper's root file, by its path: Pages shows the whole paper it reads (lib/pages/paper.ts). */
+  root: string | null;
   /** Whether this file has a visual view at all. */
   visual: boolean;
   /** `PAGES` is on: Pages shows in the place of the visual view, at the full width. */
@@ -544,6 +541,8 @@ export default function FileEditor(props: {
       pagesHandle.current.start = { anchor: from, head: to };
     },
   });
+  /** Pages' handle, of the paper where Pages shows a paper of several files (lib/pages/paper.ts). */
+  const [paperView] = useState(() => relay(pagesHandle.current));
   /** The file is shut, as the editors are while it has not arrived. */
   const [locked, setLockedState] = useState(true);
   useEffect(() => {
@@ -1012,32 +1011,18 @@ export default function FileEditor(props: {
         // were made to text that is no longer there. They are held until the person decides.
         // `null` is not a restore: the file is gone or this person has lost access. The ticket is
         // returned, and the sync server refuses it, which locks the editor (see refuse).
-        if (
-          restored != null &&
-          restoreSeen !== null &&
-          restored !== restoreSeen &&
-          saving.unsaved
-        ) {
-          restoreHeld = restored;
-          if (note) setRestore(note);
-          update({ held: true });
-          setLocked(true);
+        if (restores.ticket(restored, note, saving.unsaved)) {
+          hold(note);
           // Thrown, not sent: the connection attempt ends here, without bothering the server.
           throw new Error('held until the person decides');
-        }
-        // Only offered: it counts as seen once this connection has synced. If the attempt dies
-        // first, edits typed meanwhile are still held back from the restored text.
-        if (restored != null) {
-          restoreOffered = restored;
-          offeredNote = note;
         }
         return ticket ?? '';
       },
       onSynced: () => {
         // Back from being away to a paper that was restored meanwhile, with nothing of their own
         // unsent: the text in front of them has changed all the same, and they are told.
-        if (offeredNote && isNews(offeredNote.number, restoreSeen)) setRestore(offeredNote);
-        restoreSeen = Math.max(restoreSeen ?? 0, restoreOffered ?? 0);
+        const news = restores.synced();
+        if (news) setRestore(news);
         // Synced with nothing unsent: a pause that was for the reconnect's own payload (what an
         // idle tab sends when it connects) is over. With edits unsent, the saved-check ends it.
         setSync((s) => ({ ...s, loaded: true, paused: saving.unsaved ? s.paused : false }));
@@ -1074,7 +1059,7 @@ export default function FileEditor(props: {
         saving.reconnected();
       },
       onAuthenticationFailed: ({ reason }) => {
-        if (restoreHeld !== null || oversized) return;
+        if (restores.held !== null || oversized) return;
         // Too many windows: not a refusal of the person, which is final. Tried again later.
         if (reason === TOO_MANY) return crowd();
         // "Try again" is the server saying it could not find out yet whether this person may
@@ -1100,8 +1085,7 @@ export default function FileEditor(props: {
         if ('restored' in reply) {
           // Said to the person too, unless this is a restore the editor already knew of (the
           // button pressed twice; the server's listener catching up).
-          if (reply.restore && isNews(reply.restored, restoreSeen)) setRestore(reply.restore);
-          restoreSeen = Math.max(restoreSeen ?? 0, reply.restored);
+          if (restores.heard(reply.restored) && reply.restore) setRestore(reply.restore);
           // A restore brings files back, takes files out and gives files the names they had.
           void refreshFiles(projectId, user);
           return;
@@ -1183,12 +1167,21 @@ export default function FileEditor(props: {
         setTyping(now);
       },
     });
-    /** The paper's newest restore when this tab last connected, and one found since, if held. */
-    let restoreSeen: number | null = null;
-    /** The newest restore the last ticket named: seen only once the connection has synced. */
-    let restoreOffered: number | null = null;
-    let offeredNote: RestoreNote | null = null;
-    let restoreHeld: number | null = null;
+    /** The paper's restores, as this tab's connection knows of them (lib/restored.ts). */
+    const restores = new RestoreWatch();
+    /** Another file of the paper on the page holds edits made before a restore (lib/pages/paper.ts). */
+    let paperHeld = false;
+    /** Another file of the paper on the page is no longer served: the page stays shut. */
+    let paperGone = false;
+    /** The other files of the paper on the page, once Pages shows one (lib/pages/paper.ts). */
+    let paper: OpenedPaper = { stop() {}, unsaved: () => false, risky: () => null, keep() {} };
+    const holding = () => restores.held !== null || paperHeld;
+    /** Unsent edits are held back from a restored paper: shut until the person decides. */
+    const hold = (note: RestoreNote | null) => {
+      if (note) setRestore(note);
+      update({ held: true });
+      setLocked(true);
+    };
     /** Whether this tab should be connected: false only while the browser says it is offline. */
     let wantOpen = true;
     /** The last attempt to connect ended because no ticket could be fetched. */
@@ -1789,8 +1782,43 @@ export default function FileEditor(props: {
     // Like the source view, shut until the file has arrived.
     visual?.editor.setEditable(false);
     live.current = { view, visual, undo };
+    // In Pages, the root, or a file it reads, is shown as the whole paper (lib/pages/paper.ts).
+    const toPages = (own: PagesSource) => {
+      if (!pagesOn) return setPagesSource(own);
+      const open = {
+        projectId,
+        fileId,
+        path: props.path,
+        root: props.root,
+        ytext: text,
+        arrived: (go: () => void) =>
+          synced.current.yes ? go() : void synced.current.waiting.push(go),
+        syncUrl,
+        user,
+        // The other files of the paper, guarded as this file is.
+        guard: {
+          held: (note: RestoreNote | null) => {
+            paperHeld = true;
+            hold(note);
+          },
+          refused: (other: string) => {
+            paperGone = true;
+            setLocked(true);
+            setNote(
+              `${other} is no longer yours to edit in this paper, so the page is read-only. Reload it to see the paper as it is now.`,
+            );
+          },
+          role: (r: Role) => roleIs(r),
+          files: () => void refreshFiles(projectId, user),
+        },
+      };
+      paper = openPaper(open, own, (source, places) => {
+        paperView.use(places);
+        setPagesSource(source);
+      });
+    };
     if (visual)
-      setPagesSource({
+      toPages({
         ytext: text,
         undo,
         prose: prose.current,
@@ -2212,7 +2240,8 @@ export default function FileEditor(props: {
       update({ role: role === props.role ? null : { now: role, lost } });
       if (lost) setLocked(true);
       // Given back what they had: open again, unless something else is holding it shut.
-      else if (lowered && arrived && !gone && !oversized && restoreHeld === null) setLocked(false);
+      else if (lowered && arrived && !gone && !paperGone && !oversized && !holding())
+        setLocked(false);
       lowered = lost;
     };
     // "Apply my edits": connect again, and the held edits merge into the restored text.
@@ -2222,10 +2251,11 @@ export default function FileEditor(props: {
       location.reload();
     };
     keepEdits.current = () => {
-      restoreSeen = restoreHeld;
-      restoreHeld = null;
+      restores.keep();
+      paperHeld = false;
+      paper.keep();
       update({ held: false });
-      setLocked(false);
+      setLocked(paperGone);
       // A fresh connection, made once this one has closed.
       socket.disconnect();
     };
@@ -2235,16 +2265,21 @@ export default function FileEditor(props: {
     // A link or a jump to another file does not reach beforeunload: the page is swapped in the
     // browser and this editor, with the only copy of what the server lacks, is thrown away.
     let agreed = 0;
+    /** The file whose edits leaving now would lose: this one, or another of the paper on the page. */
     const risky = () =>
-      !discarding &&
-      atRisk({
-        unsaved: saving.unsaved,
-        connected: connectedNow,
-        sinceChange: Date.now() - lastChange,
-      });
+      discarding
+        ? null
+        : atRisk({
+              unsaved: saving.unsaved,
+              connected: connectedNow,
+              sinceChange: Date.now() - lastChange,
+            })
+          ? pathNow.current
+          : paper.risky();
     mayLeave.current = () => {
-      if (!risky()) return true;
-      if (!window.confirm(LEAVE(pathNow.current))) return false;
+      const lost = risky();
+      if (!lost) return true;
+      if (!window.confirm(LEAVE(lost))) return false;
       agreed = Date.now();
       return true;
     };
@@ -2274,7 +2309,7 @@ export default function FileEditor(props: {
       } else if (samePage(location.href, here.href)) {
         here = place();
       } else if (risky()) {
-        if (window.confirm(LEAVE(pathNow.current))) {
+        if (window.confirm(LEAVE(risky()!))) {
           agreed = Date.now();
           return;
         }
@@ -2293,7 +2328,7 @@ export default function FileEditor(props: {
     wentTo(went);
     const warn = (e: BeforeUnloadEvent) => {
       // Not again straight after the person has said to leave.
-      const unsaved = saving.unsaved || heldNow.current.list.length > 0;
+      const unsaved = saving.unsaved || paper.unsaved() || heldNow.current.list.length > 0;
       if (unsaved && !discarding && Date.now() - agreed > 10_000) e.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
@@ -2343,6 +2378,7 @@ export default function FileEditor(props: {
       waiting.clear();
       // The awareness listener reaches the editor through this; provider.destroy() below fires it.
       live.current = null;
+      paper.stop();
       setPagesSource(null);
       heldNow.current = { board: null, list: [] };
       setHeldList([]);
@@ -2658,13 +2694,17 @@ export default function FileEditor(props: {
               <Tool
                 name="Undo"
                 icon={Undo2}
-                onClick={() => live.current?.undo.undo()}
+                onClick={() =>
+                  (pagesOn && mode === 'visual' ? pagesSource : live.current)?.undo.undo()
+                }
                 shortcut={KEYS.undo}
               />
               <Tool
                 name="Redo"
                 icon={Redo2}
-                onClick={() => live.current?.undo.redo()}
+                onClick={() =>
+                  (pagesOn && mode === 'visual' ? pagesSource : live.current)?.undo.redo()
+                }
                 shortcut={KEYS.redo}
               />
               <Tool
@@ -2795,7 +2835,7 @@ export default function FileEditor(props: {
             source={pagesSource}
             editable={canWrite && !locked}
             label={`${path}, pages`}
-            handle={pagesHandle}
+            handle={paperView.handle}
             projectId={projectId}
             path={path}
           />

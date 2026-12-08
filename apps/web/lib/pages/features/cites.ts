@@ -203,6 +203,7 @@ export const cites: PagesFeature = {
         feed = printedFeed({
           here: () => textBlocks(env.bridge, view.state.doc),
           file: () => source.path ?? null,
+          paper: () => source.ytext.toString(),
           told(build, differs) {
             printedBy = build;
             // The look may have named another sans (Helvetica beside Times): asked for.

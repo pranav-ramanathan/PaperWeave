@@ -107,6 +107,8 @@ export function printedFeed(
   o: {
     here(): Here<unknown>[];
     file(): string | null;
+    /** The file's LaTeX: its preamble says which citations may be drawn from the .aux. */
+    paper?(): string;
     told(build: string, changed: boolean): void;
     /** Where the builds are heard from; the build pane's, unless a test says otherwise. */
     builds?: (tell: (h: Heard | null) => void) => () => void;
@@ -153,7 +155,7 @@ export function printedFeed(
       const pages = await deps.pages(`${base}/pdf`, wanted).catch(() => null);
       if (stopped || asking !== build) return;
       // The text blocks are read again: they are the ones the print is carried to.
-      finish(build, pages ? printedRuns(map, pages, o.here(), o.file()) : new Map());
+      finish(build, pages ? printedRuns(map, pages, o.here(), o.file(), o.paper?.()) : new Map());
     };
     deps.fetch(`${base}/lines`).then(
       (res) =>

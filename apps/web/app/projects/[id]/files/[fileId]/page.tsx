@@ -70,6 +70,7 @@ async function FilePage({
       path={file.path}
       canWrite={file.canWrite}
       role={project.role}
+      root={project.root}
       canComment={can(project.role, 'comment.write')}
       canReview={canReview}
       members={members
