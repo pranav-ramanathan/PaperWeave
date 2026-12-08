@@ -325,6 +325,26 @@ test('DAWN, in two columns: each row where the PDF prints it, the wide figure a 
   expect(wide.fit).toBe('text');
   inPlace(await pictureAt(page, `${GALLEY} > [data-crop="figure*"]`), wide, rows);
 
+  // ---- Figure 1's caption (its \dawn{} drawn as LaTeX, in more lines than the PDF has): the PDF's
+  // own shows, as the build is fresh, and the bar's Caption button still puts the caret in it.
+  const fig1 = page.locator(`${GALLEY} > [data-crop="figure"]`).first();
+  const caption = fig1.getByRole('textbox', { name: 'Caption of Figure 1' });
+  await expect(caption).toBeHidden();
+  await fig1.locator('canvas.pg-hard-crop').first().click();
+  await expect(
+    page.locator(`${GALLEY} > .ProseMirror-selectednode[data-crop="figure"]`),
+  ).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  const bar = page.getByRole('toolbar', { name: 'Figure 1' });
+  await expect(bar.getByRole('button', { name: 'LaTeX' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(bar.getByRole('button', { name: 'Caption' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(caption).toBeVisible();
+  await expect(caption).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(caption).not.toBeFocused();
+
   // ---- A word typed at the end of a line in the right column of page 1.
   const word = 'guessing';
   const line = rows.find((r) => r.sheet === 1 && r.col === 1 && r.text.includes(word));
