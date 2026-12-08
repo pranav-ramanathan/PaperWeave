@@ -355,35 +355,33 @@ const after = (page: Page, word: string) =>
     [GALLEY, word] as const,
   );
 
-/** Where the file has theorems, proofs and lemmas: pictures of the PDF on the page (G1-F16's). */
-const pictured = (main: string) =>
-  [...main.matchAll(/\\begin\{(theorem|proof|lemma)\}[\s\S]*?\\end\{\1\}/g)].map((m) => [
-    m.index,
-    m.index + m[0].length,
-  ]);
-
 /**
  * Words to click after: on every row of every paragraph and list as drawn, its last word of four
- * letters or more that is written once in the file and drawn once, and is not in a picture.
+ * letters or more that is written once in the file and drawn once, and is not drawn by a command's
+ * box (an atom: a click there selects the box or goes beside it, as "hybrids" of
+ * `\todo{write out the hybrids}` does). Until P32 the theorems, proofs and lemmas were left out,
+ * as pictures of the PDF on the page (G1-F16's); they are text now, and their words are clicked as
+ * any.
  */
 async function wordsOf(page: Page, main: string) {
-  const boxes = pictured(main);
-  const galley = await page.locator(GALLEY).evaluate((e) => e.textContent ?? '');
+  const [galley, atoms] = await page
+    .locator(GALLEY)
+    .evaluate((e) => [
+      e.textContent ?? '',
+      [...e.querySelectorAll('.pw-c')].map((a) => a.textContent ?? '').join(' '),
+    ]);
   const once = (text: string, w: string) => {
     const re = new RegExp(`(?<!\\p{L})${w}(?!\\p{L})`, 'gu');
     return (text.match(re) ?? []).length === 1;
   };
+  const free = (w: string) => !new RegExp(`(?<!\\p{L})${w}(?!\\p{L})`, 'u').test(atoms!);
   const out: string[] = [];
   for (const b of await drawn(page))
     for (const r of b.rows) {
       const words = r.text.split(/[^\p{L}]+/u).filter((w) => w.length >= 4);
-      const free = (x: string) => {
-        const at = main.search(new RegExp(`(?<!\\p{L})${x}(?!\\p{L})`, 'u'));
-        return !boxes.some(([a, b]) => at >= a && at < b);
-      };
       const w = words
         .reverse()
-        .find((x) => once(main, x) && once(galley, x) && free(x) && !out.includes(x));
+        .find((x) => once(main, x) && once(galley!, x) && free(x) && !out.includes(x));
       if (w) out.push(w);
     }
   return out;

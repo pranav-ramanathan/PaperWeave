@@ -423,7 +423,9 @@ test('after a numbered display is inserted, the next sentence is a paragraph rig
   test.setTimeout(300_000);
   const { page, email } = await person(browser, 'pages-keys-display');
   await open(page, email, 'Filtering', FILTER, 'Closing words');
-  await painted(page, 1);
+  // The definition is drawn as the build printed it: its head as text since P32 (until then, a
+  // picture, and this waited for it to be painted).
+  await expect(page.locator(`${GALLEY} .pg-thm-head`)).toHaveText(['Definition 1.1.']);
   const before = await exported(page);
 
   // At the end of the paragraph before Definition 1.1: a numbered display.
@@ -522,38 +524,43 @@ test('a table asked for while a formula is open goes in after that formula, not 
   );
 });
 
-const LEMMAS = [
+// Two pictures one after the other. (Until P32 a proof between two lemmas, each a picture: a
+// theorem is drawn as text now, pages-theorem.spec.ts. Two tables are pictures still.)
+const TABLES = [
   '\\documentclass{article}',
-  '\\usepackage{amsthm}',
-  '\\newtheorem{lemma}{Lemma}',
   '\\begin{document}',
   '\\section{Results}',
   'Opening words come first.',
   '',
-  '\\begin{lemma}',
-  'Every bounded sequence has a limit point.',
-  '\\end{lemma}',
+  '\\begin{table}[h]',
+  '\\centering',
+  '\\begin{tabular}{lr}',
+  'Bounded & 12 \\\\',
+  'Unbounded & 3 \\\\',
+  '\\end{tabular}',
+  '\\caption{Sequences.}',
+  '\\end{table}',
   '',
-  '\\begin{proof}',
-  'Halve the interval again and again.',
-  '\\end{proof}',
-  '',
-  '\\begin{lemma}',
-  'The gain is bounded.',
-  '\\end{lemma}',
+  '\\begin{table}[h]',
+  '\\centering',
+  '\\begin{tabular}{lr}',
+  'Gain & 0.4 \\\\',
+  '\\end{tabular}',
+  '\\caption{Gains.}',
+  '\\end{table}',
   '',
   'Closing words stay put.',
   '\\end{document}',
   '',
 ].join('\n');
 
-test('after Escape from a proof’s LaTeX, a key typed on the next picture is not lost in silence, and typing goes on in the text', async ({
+test('after Escape from a picture’s LaTeX, a key typed on the next picture is not lost in silence, and typing goes on in the text', async ({
   browser,
 }) => {
   test.setTimeout(300_000);
   const { page, email } = await person(browser, 'pages-keys-picture');
-  await open(page, email, 'Lemmas', LEMMAS, 'Closing words');
-  await painted(page, 3);
+  await open(page, email, 'Tables', TABLES, 'Closing words');
+  await painted(page, 2);
   const before = await exported(page);
   const selected = () =>
     page
@@ -562,28 +569,28 @@ test('after Escape from a proof’s LaTeX, a key typed on the next picture is no
         els.map((e) => /^\w+( \d+)?/.exec(e.getAttribute('aria-label') ?? '')?.[0]),
       );
 
-  // The proof: a click selects it, Enter opens its LaTeX, Escape leaves it.
-  const proof = page.locator(`${GALLEY} .pg-hard-wrap[data-crop="proof"] canvas`).first();
-  const at = (await proof.boundingBox())!;
+  // The first table: a click selects it, Enter opens its LaTeX, Escape leaves it.
+  const first = page.locator(`${GALLEY} .pg-hard-wrap[data-crop="table"] canvas`).first();
+  const at = (await first.boundingBox())!;
   await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
-  await expect.poll(selected).toEqual(['Proof']);
+  await expect.poll(selected).toEqual(['Table 1']);
   await page.keyboard.press('Enter');
   const mini = page.locator(`${GALLEY} .pw-mini`);
   await expect(mini).toBeFocused();
-  await expect(mini).toHaveValue(/^\\begin\{proof\}/);
+  await expect(mini).toHaveValue(/^\\begin\{table\}/);
   await page.keyboard.press('Escape');
   await expect(mini).toHaveCount(0);
   await expect(page.locator(GALLEY)).toBeFocused();
 
-  // The keyboard is on the next stop, Lemma 2's picture, and that is said.
-  await expect.poll(selected).toEqual(['Lemma 2']);
-  await expect(page.locator(SAID)).toContainText('Lemma 2');
+  // The keyboard is on the next stop, Table 2's picture, and that is said.
+  await expect.poll(selected).toEqual(['Table 2']);
+  await expect(page.locator(SAID)).toContainText('Table 2');
   // Keys typed there are not typed, and the page says so, and how a picture is edited.
   await page.keyboard.type('Kx', { delay: 40 });
   await expect(page.locator(SAID)).toHaveText(
-    'Press Enter to edit Lemma 2. Pictures are edited with Enter: nothing was typed.',
+    'Press Enter to edit Table 2. Pictures are edited with Enter: nothing was typed.',
   );
-  await expect.poll(selected).toEqual(['Lemma 2']);
+  await expect.poll(selected).toEqual(['Table 2']);
   // On into the text: what is typed there is typed.
   await page.keyboard.press('ArrowDown');
   await expect.poll(async () => (await aroundCaret(page))?.after).toBe('Closing words stay put.');

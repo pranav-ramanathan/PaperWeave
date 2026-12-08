@@ -9,7 +9,11 @@
 // the box held; and under the default `tex` breaker a results sentence was hidden under a table.
 //
 // On fixtures/theorems (the mathematician's paper, trimmed) and a paper like the PI reviewer's (a
-// `\textsc` macro in the paragraph right before a table):
+// `\textsc` macro in the paragraph right before a table). Since P32 the theorems and the proof of
+// fixtures/theorems are drawn as text (pages-theorem.spec.ts): its pictures are the title (drawn
+// in place, P20) and the table, and what was tried on the proof and the lemma is tried on the
+// table. The arrows through the theorems never stop on their `\begin` or `\end`, which print
+// nothing.
 //
 // - a click on the centre of each picture (and high and low on one, at two scroll positions)
 //   selects that picture, outlined, and Enter opens its own `\begin`; a key typed on it changes
@@ -50,16 +54,13 @@ const THEOREMS = readFileSync(
   'utf8',
 );
 
-/** The pictures of fixtures/theorems in reading order, and the name each is said by. */
+/**
+ * The pictures of fixtures/theorems in reading order, and the name each is said by. (Until P32
+ * its definition, lemma, proof, theorem, corollary and remark were pictures too.)
+ */
 const PICTURES: [env: string, name: string][] = [
   ['maketitle', 'Title'],
-  ['definition', 'Definition 1.1'],
   ['table', 'Table 1'],
-  ['lemma', 'Lemma 2.1'],
-  ['proof', 'Proof'],
-  ['theorem', 'Theorem 2.2'],
-  ['corollary', 'Corollary 2.3'],
-  ['remark', 'Remark 2.4'],
 ];
 
 /**
@@ -249,12 +250,19 @@ const where = (page: Page): Promise<Where> =>
         return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
       };
       const active = document.activeElement;
+      // A display formula arrowed into is open in its LaTeX (math.ts, `armed`): the arrows go
+      // through its lines there and leave it from its first or last (mini-editor.ts).
+      const formula = active?.matches('.pw-m-d > .pw-mini')
+        ? (active as HTMLTextAreaElement)
+        : null;
       const focus =
         active === galley
           ? 'galley'
-          : active?.matches('.pw-mini')
-            ? 'field'
-            : `${active?.tagName.toLowerCase()}.${active?.className}`;
+          : formula
+            ? 'formula'
+            : active?.matches('.pw-mini')
+              ? 'field'
+              : `${active?.tagName.toLowerCase()}.${active?.className}`;
       const said = document.querySelector(saidSel)?.textContent ?? '';
       if (sel)
         return {
@@ -284,7 +292,9 @@ const where = (page: Page): Promise<Where> =>
       return {
         picture: null,
         text: (block?.textContent ?? '').trim().slice(0, 40),
-        caret: `${(node?.textContent ?? '').slice(0, 20)}@${s?.focusOffset ?? 0}`,
+        caret: formula
+          ? `LaTeX@${formula.selectionStart}`
+          : `${(node?.textContent ?? '').slice(0, 20)}@${s?.focusOffset ?? 0}`,
         drawn,
         focus,
         said,
@@ -513,22 +523,22 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
       await expect(page.locator(MINI)).toHaveCount(0);
       await expect(page.locator(GALLEY)).toBeFocused();
     }
-    // The Definition, high, in the middle and low, from two scroll positions: the hit is the
-    // picture as drawn, whatever was clicked before and however the page is scrolled.
+    // The table, high, in the middle and low, from two scroll positions: the hit is the picture
+    // as drawn, whatever was clicked before and however the page is scrolled.
     for (const [frac, block] of [
       [0.2, 'start'],
       [0.65, 'end'],
       [0.9, 'center'],
     ] as const) {
       await clickText(page, 'Closing words');
-      await picture(page, 'definition').evaluate((c, block) => c.scrollIntoView({ block }), block);
+      await picture(page, 'table').evaluate((c, block) => c.scrollIntoView({ block }), block);
       await atRest(page);
-      const box = (await picture(page, 'definition').boundingBox())!;
+      const box = (await picture(page, 'table').boundingBox())!;
       await page.mouse.click(box.x + box.width / 2, box.y + box.height * frac);
-      await expect.poll(async () => (await where(page)).picture, `at ${frac}`).toBe('definition');
+      await expect.poll(async () => (await where(page)).picture, `at ${frac}`).toBe('table');
       await page.keyboard.type('XX');
       await expect(page.locator(SAID)).toHaveText(
-        'Press Enter to edit Definition 1.1. Pictures are edited with Enter: nothing was typed.',
+        'Press Enter to edit Table 1. Pictures are edited with Enter: nothing was typed.',
       );
     }
     // Nothing typed went anywhere.
@@ -557,11 +567,16 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     const stops = (walk: Where[]) =>
       walk.filter((w, i) => w.picture && !(i > 0 && same(walk[i - 1]!, w))).map((w) => w.picture);
     expect(stops(down)).toEqual(PICTURES.map(([env]) => env));
-    // Never a stop where nothing is drawn (a covered `\end`, a label), and the keyboard stays.
+    // Never a stop where nothing is drawn (a covered `\end`, a label), and the keyboard stays: in
+    // the text, or in the LaTeX of the lemma's display formula, drawn since P32 and open while
+    // the arrows go through its lines, as any display is.
     for (const w of down) {
       expect(w.drawn, JSON.stringify(w)).toBe(true);
-      expect(w.focus).toBe('galley');
+      expect(['galley', 'formula'], JSON.stringify(w)).toContain(w.focus);
     }
+    expect(down.some((w) => w.focus === 'formula' && w.said === 'Editing LaTeX of equation.')).toBe(
+      true,
+    );
     // Each arrival is said, once, by what the PDF prints there.
     for (const [env, name] of PICTURES) {
       const arrived = down.find((w) => w.picture === env)!;
@@ -582,28 +597,33 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     expect(stops(up)).toEqual(PICTURES.map(([env]) => env).reverse());
     for (const w of up) expect(w.drawn, JSON.stringify(w)).toBe(true);
 
-    // Left and Right: from the start of the text after the Definition onto it, on to the end of
+    // Left and Right: from the start of the heading after the table onto it, on to the end of
     // the text before it, and back.
-    await clickText(page, 'The constants of the filter');
+    await clickText(page, 'Main result');
+    await page.keyboard.press('Home');
     at = await where(page);
     at = await press(page, 'ArrowLeft', at);
-    expect(at.picture).toBe('definition');
+    expect(at.picture).toBe('table');
     at = await press(page, 'ArrowLeft', at);
-    expect(at.text ?? '').toContain('Let the signal');
-    at = await press(page, 'ArrowRight', at);
-    expect(at.picture).toBe('definition');
-    at = await press(page, 'ArrowRight', at);
     expect(at.text ?? '').toContain('The constants of the filter');
-    // From the Proof: down to the Theorem and back, never an invisible `\end{lemma}`.
-    await clickPicture(page, 'proof');
+    at = await press(page, 'ArrowRight', at);
+    expect(at.picture).toBe('table');
+    at = await press(page, 'ArrowRight', at);
+    expect(at.text ?? '').toContain('Main result');
+    // Through the Proof and the Theorem, drawn as text since P32: down from the proof's lines into
+    // the Theorem's first, up from the Corollary's first into the Theorem's last, never onto an
+    // invisible `\end{proof}`, `\begin{theorem}`, `\end{theorem}` or `\begin{corollary}`.
+    await clickText(page, 'Expand the square');
     at = await where(page);
-    at = await press(page, 'ArrowDown', at);
-    expect(at.picture).toBe('theorem');
-    at = await press(page, 'ArrowUp', at);
-    expect(at.picture).toBe('proof');
-    at = await press(page, 'ArrowUp', at);
-    expect(at.picture).toBe('lemma');
-    expect(at.drawn).toBe(true);
+    for (let i = 0; i < 6 && /^Proof\./.test(at.text ?? ''); i++)
+      at = await press(page, 'ArrowDown', at);
+    expect([at.picture, at.drawn]).toEqual([null, true]);
+    expect(at.text ?? '').toMatch(/^Theorem 2\.2 \(Uniform bound\)\./);
+    await clickText(page, 'Under the hypotheses');
+    await page.keyboard.press('Home');
+    at = await press(page, 'ArrowUp', await where(page));
+    expect([at.picture, at.drawn]).toEqual([null, true]);
+    expect(at.text ?? '').toMatch(/^Theorem 2\.2 \(Uniform bound\)\./);
     expect(await fileText(page)).toBe(THEOREMS);
     expect(await wrong(page)).toEqual([]);
   });
@@ -665,35 +685,9 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     // The edit is built, and the page settled on that build, before the next picture is clicked.
     await redrawn(page, 'table');
 
-    // The proof, with a trailing comment: valid LaTeX, saved as typed.
-    await select(page, 'proof');
-    await page.keyboard.press('Enter');
-    await expect(page.locator(MINI)).toBeFocused();
-    await page.keyboard.press(documentEnd);
-    await page.keyboard.type(' % edited in pages');
-    await page.keyboard.press('Escape');
-    await expect(page.locator(MINI)).toHaveCount(0);
-    await expect(page.locator(GALLEY)).toBeFocused();
-    want = want.replace('\\end{proof}', '\\end{proof} % edited in pages');
-    await expect.poll(() => fileText(page)).toBe(want);
-    // What comes after the proof is the Theorem's picture: the keyboard is on it.
-    expect((await where(page)).picture).toBe('theorem');
-    await redrawn(page, 'proof');
-
-    // The lemma, with a brace that does not close: refused, held, never "All edits saved"; a
-    // second Escape drops it and leaves the file as it was.
-    await select(page, 'lemma');
-    // The comment after the proof is a block that prints nothing, and with it after them Chrome
-    // holds a selected lemma or proof to be no selection: when the page is given the focus (as it
-    // is before every key sent here) it puts a caret at the start of the page instead. That is
-    // never taken for the person's: a key that does nothing leaves the lemma selected, whether
-    // the screen is read at the key (the first after a press) or when the browser says the
-    // selection changed (the second). Taken, it put the caret in the first heading, and the Enter
-    // below split it.
-    for (const read of ['at the key', 'when told']) {
-      await page.keyboard.press('Shift');
-      expect((await where(page)).picture, `Shift, read ${read}`).toBe('lemma');
-    }
+    // The table, with a brace that does not close: refused, held, never "All edits saved"; a
+    // second Escape drops it and leaves the file as it was. (Until P32, the lemma's picture.)
+    await select(page, 'table');
     await page.keyboard.press('Enter');
     await expect(page.locator(MINI)).toBeFocused();
     await page.keyboard.press(documentEnd);
@@ -707,6 +701,34 @@ test.describe('picture blocks behave like blocks (G1-F16)', () => {
     await expect(page.locator(MINI)).toHaveCount(0);
     await expect(page.locator(GALLEY)).toBeFocused();
     await expect(saveStatus(page)).toHaveText('All edits saved.', { timeout: 15_000 });
+    expect(await fileText(page)).toBe(want);
+
+    // The table again, with a trailing comment: valid LaTeX, saved as typed. (Until P32 this was
+    // the proof's picture.)
+    await select(page, 'table');
+    await page.keyboard.press('Enter');
+    await expect(page.locator(MINI)).toBeFocused();
+    await page.keyboard.press(documentEnd);
+    await page.keyboard.type(' % edited in pages');
+    await page.keyboard.press('Escape');
+    await expect(page.locator(MINI)).toHaveCount(0);
+    await expect(page.locator(GALLEY)).toBeFocused();
+    want = want.replace('\\end{table}', '\\end{table} % edited in pages');
+    await expect.poll(() => fileText(page)).toBe(want);
+    // What comes after the table is the heading: the keyboard is in it.
+    expect((await where(page)).text ?? '').toContain('Main result');
+    await redrawn(page, 'table');
+    // The comment after the table is a block that prints nothing, and with it after them Chrome
+    // holds a selected picture to be no selection: when the page is given the focus (as it is
+    // before every key sent here) it puts a caret at the start of the page instead. That is never
+    // taken for the person's: a key that does nothing leaves the table selected, whether the
+    // screen is read at the key (the first after a press) or when the browser says the selection
+    // changed (the second).
+    await select(page, 'table');
+    for (const read of ['at the key', 'when told']) {
+      await page.keyboard.press('Shift');
+      expect((await where(page)).picture, `Shift, read ${read}`).toBe('table');
+    }
     expect(await fileText(page)).toBe(want);
     expect(await wrong(page)).toEqual([]);
   });
