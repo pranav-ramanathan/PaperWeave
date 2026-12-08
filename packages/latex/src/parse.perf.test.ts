@@ -70,3 +70,27 @@ test('parse is fast on a table float of many cells, and on floats whose parts ne
     if (src.includes('a & $b$')) expect(body.kind === 'raw' && body.cells?.length).toBe(5819);
   }
 });
+
+test('parse is fast on a preamble of many titles and authors, and on ones that never close', () => {
+  const doc = '\\begin{document}\nText.\n';
+  for (const src of [
+    // 1883 authors, each read as words (P20a).
+    `${repeat('\\author{A. Writer \\and B. Writer}\n', 64_000)}${doc}`,
+    `${repeat('\\title{', 64_000)}\n${doc}`,
+    `\\title{${repeat('x $', 64_000)}}\n${doc}`,
+    `${repeat('\\author[', 64_000)}\n${doc}`,
+    `${repeat('\\title{\n', 64_000)}${doc}`,
+    // Alone on their lines in the document, and in an ICML title block that never closes.
+    `\\begin{document}\n${repeat('\\title{A \\emph{title}}\n', 64_000)}`,
+    `\\begin{document}\n\\twocolumn[\n${repeat('\\icmltitle{\n', 64_000)}`,
+  ]) {
+    const t = performance.now();
+    const p = parse(src);
+    expect(performance.now() - t, src.slice(0, 60)).toBeLessThan(BOUND_MS);
+    assertLossless(p);
+    // The authors are read as fields: the time is that of reading them.
+    const body = p.blocks[0].body;
+    if (src.startsWith('\\author{A.'))
+      expect(body.kind === 'raw' && body.front?.filter((f) => f.pieces).length).toBe(1883);
+  }
+});

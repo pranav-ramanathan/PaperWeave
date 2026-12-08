@@ -75,7 +75,13 @@ test('keeps a multiline two-column title together and leaves the body editable',
   const parsed = parse(`${title}\n\nBody text follows.\n`);
   assertLossless(parsed);
   expect(parsed.blocks.map(({ body }) => body.kind)).toEqual(['raw', 'ws', 'para', 'ws']);
-  expect(parsed.blocks[0].body).toEqual({ kind: 'raw', label: 'twocolumn', text: title });
+  // The block is the one it was; it carries its title and author now (P20a).
+  const { front, ...block } = parsed.blocks[0].body as Extract<Body, { kind: 'raw' }>;
+  expect(block).toEqual({ kind: 'raw', label: 'twocolumn', text: title });
+  expect(front!.map((f) => [title.slice(f.s, f.e), !!f.pieces])).toEqual([
+    ['\\icmltitle{A title with ] in it}', true],
+    ['\\icmlauthor{A. Writer}{lab}', false],
+  ]);
 });
 
 test('random input parses losslessly and never throws', () => {
@@ -115,6 +121,21 @@ test('incremental reparse equals a full parse after every edit', () => {
       }
     }
   }
+});
+
+test('an edit that closes a `\\twocolumn[` far below it reads the title block again', () => {
+  // A `\twocolumn[` whose bracket does not close is a paragraph; the look-ahead that said so ran
+  // past blank lines to the next heading, so an edit up to there can close it (ICML, P20a).
+  const src =
+    '\\twocolumn[\n\\icmltitle{T}\n\n\\icmlsetsymbol{equal}{*}\n\none\n\ntwo\n\nthree\n\n' +
+    '\\icmlkeywords{a\n\n\\vskip 1in\n]\n\nBody.\n\n\\section{Next}\nMore.\n';
+  const next = src.replace('{a', '{a}');
+  expect(parse(src).blocks[0].body.kind).toBe('para');
+  const full = parse(next);
+  expect(full.blocks[0].body).toMatchObject({ kind: 'raw', label: 'twocolumn' });
+  expect(JSON.stringify(reparse(parse(src), next).blocks)).toBe(JSON.stringify(full.blocks));
+  // And one that opens it again.
+  expect(JSON.stringify(reparse(full, src).blocks)).toBe(JSON.stringify(parse(src).blocks));
 });
 
 test('reparse told how far each end is unchanged gives what it gives when not told', () => {
@@ -1361,6 +1382,318 @@ describe('floats: the caption and the cells of a simple table as pieces (P29a)',
     }
     // Most of the tables the edits start from were read as cells, not left raw.
     expect(read).toBeGreaterThan(N / 20);
+  });
+});
+
+/** The ICML 2025 template's front matter (the fixtures have none; #498–#501 drew its title). */
+const ICML = String.raw`\documentclass{article}
+\usepackage{microtype}
+\usepackage{icml2025}
+
+\icmltitlerunning{Instructions for ICML 2025}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Submission and Formatting Instructions for \\
+           International Conference on Machine Learning (ICML 2025)}
+
+\icmlsetsymbol{equal}{*}
+
+\begin{icmlauthorlist}
+\icmlauthor{Firstname1 Lastname1}{equal,yyy}
+\icmlauthor{Firstname2 Lastname2}{equal,yyy,comp}
+\end{icmlauthorlist}
+
+\icmlaffiliation{yyy}{Department of XXX, University of YYY, Location, Country}
+\icmlcorrespondingauthor{Firstname1 Lastname1}{first1.last1@xxx.edu}
+\icmlkeywords{Machine Learning, ICML}
+
+\vskip 0.3in
+]
+
+\printAffiliationsAndNotice{\icmlEqualContribution}
+
+\begin{abstract}
+This document provides a basic paper template and submission guidelines.
+\end{abstract}
+
+\section{Electronic Submission}
+Submission to ICML 2025 will be entirely electronic.
+\end{document}
+`;
+
+describe('front matter: the title, authors and keywords as pieces (P20a)', () => {
+  /**
+   * The front matter of the raw block labelled `label` in `src`, checked lossless: each field as
+   * `command: words` (the words inside its braces) where it is read, or `command raw: source`
+   * (the whole command) where it is one raw piece.
+   */
+  const front = (src: string, label: string) => {
+    const parsed = parse(src);
+    assertLossless(parsed);
+    const block = parsed.blocks.find((b) => b.body.kind === 'raw' && b.body.label === label);
+    if (!block || block.body.kind !== 'raw') throw new Error(`no ${label} block`);
+    const { text, front: fields = [] } = block.body;
+    return fields.map((f) =>
+      f.pieces
+        ? `${f.command}: ${text.slice(f.pieces[0].e, f.pieces[f.pieces.length - 1].s)}`
+        : `${f.command} raw: ${text.slice(f.s, f.e)}`,
+    );
+  };
+  /** The pieces of field `k` of the block labelled `label`, as `k:"source"`. */
+  const pieces = (src: string, label: string, k = 0) => {
+    const body = parse(src).blocks.find(
+      (b) => b.body.kind === 'raw' && b.body.label === label,
+    )!.body;
+    if (body.kind !== 'raw') throw new Error('not raw');
+    return body.front![k].pieces!.map((q) => `${q.k}:${JSON.stringify(body.text.slice(q.s, q.e))}`);
+  };
+  /** The kinds and labels of the blocks of `src` after `\maketitle` or the title, without spaces. */
+  const shape = (src: string) =>
+    parse(src)
+      .blocks.filter((b) => b.body.kind !== 'ws')
+      .map((b) => (b.body.kind === 'raw' ? `raw ${b.body.label}` : b.body.kind));
+
+  test('article: the title and the authors between `\\and` are words; the preamble stays one block', () => {
+    const src = texts['article-basic/main.tex'];
+    expect(front(src, 'preamble')).toEqual([
+      'title: A Small Study of Merge Latency',
+      'author: A. Researcher \\and B. Colleague',
+    ]);
+    // `\and` is one raw piece between the names; `{` and `}` are the field's pre and post.
+    expect(pieces(src, 'preamble', 1)).toEqual([
+      'pre:"{"',
+      'text:"A."',
+      'text:" "',
+      'text:"Researcher"',
+      'text:" "',
+      'atom:"\\\\and"',
+      'text:" "',
+      'text:"B."',
+      'text:" "',
+      'text:"Colleague"',
+      'post:"}"',
+    ]);
+    // The preamble is the block it was, over the same text; `\date{}` is no field.
+    const p = parse(src);
+    expect(p.blocks[0].body.text).toBe(src.slice(0, src.indexOf('\\begin{document}') + 16));
+    expect(shape(src).slice(0, 6)).toEqual([
+      'raw preamble',
+      'raw maketitle',
+      'raw abstract',
+      'para',
+      'raw end',
+      'heading',
+    ]);
+  });
+
+  test('amsart: title, author and keywords in the preamble; address and email are not read', () => {
+    const src = texts['ams-multifile/main.tex'];
+    expect(front(src, 'preamble')).toEqual([
+      'title: Convergence of Splice Sequences',
+      'author: A. Mathematician',
+      'keywords: splices, convergence',
+    ]);
+    // The abstract before `\maketitle` is prose, as it was.
+    expect(shape(src).slice(0, 5)).toEqual([
+      'raw preamble',
+      'raw abstract',
+      'para',
+      'raw end',
+      'raw maketitle',
+    ]);
+  });
+
+  test("IEEEtran: the title is words with its line break; the author's blocks are one raw piece", () => {
+    const src = texts['ieee-multifile/main.tex'];
+    expect(front(src, 'title')).toEqual([
+      'title: Byte-Preserving Visual Editing\\\\of Structured Source',
+    ]);
+    expect(pieces(src, 'title')).toEqual([
+      'pre:"{"',
+      'text:"Byte-Preserving"',
+      'text:" "',
+      'text:"Visual"',
+      'text:" "',
+      'text:"Editing"',
+      'atom:"\\\\\\\\"',
+      'text:"of"',
+      'text:" "',
+      'text:"Structured"',
+      'text:" "',
+      'text:"Source"',
+      'post:"}"',
+    ]);
+    const author = src.slice(src.indexOf('\\author{'), src.indexOf('\n\n\\maketitle'));
+    expect(front(src, 'author')).toEqual([`author raw: ${author}`]);
+    // The abstract and the keywords are prose between their `\begin` and `\end` lines.
+    expect(shape(src).slice(0, 10)).toEqual([
+      'raw preamble',
+      'raw title',
+      'raw author',
+      'raw maketitle',
+      'raw abstract',
+      'para',
+      'raw end',
+      'raw IEEEkeywords',
+      'para',
+      'raw end',
+    ]);
+  });
+
+  test("ICML: the title in `\\twocolumn[…]` is words; the class's own authors are raw pieces", () => {
+    expect(front(ICML, 'twocolumn')).toEqual([
+      'icmltitle: Submission and Formatting Instructions for \\\\\n' +
+        '           International Conference on Machine Learning (ICML 2025)',
+      'icmlauthor raw: \\icmlauthor{Firstname1 Lastname1}{equal,yyy}',
+      'icmlauthor raw: \\icmlauthor{Firstname2 Lastname2}{equal,yyy,comp}',
+    ]);
+    // The running title in the preamble is not the title.
+    expect(front(ICML, 'preamble')).toEqual([]);
+    const fields = parse(ICML).blocks.find(
+      (b) => b.body.kind === 'raw' && b.body.label === 'twocolumn',
+    )!.body as Extract<Body, { kind: 'raw' }>;
+    expect(fields.front!.map((f) => f.name)).toEqual(['title', 'author', 'author']);
+  });
+
+  test('a title, an author or keywords alone on a line of the document are fields of that block', () => {
+    // acmart writes them after `\begin{document}`, one command to a line.
+    expect(front(texts['real-acm/main.tex'], 'title')).toEqual([
+      'title: Reading Receipts for Shared Notebooks',
+    ]);
+    expect(front(texts['real-acm/main.tex'], 'keywords')).toEqual([
+      'keywords: notebooks, awareness, collaboration',
+    ]);
+    expect(front('\\begin{document}\n\\author{Ines Carvalho}\n', 'author')).toEqual([
+      'author: Ines Carvalho',
+    ]);
+    // A short title is the class's: the long one is the field's words.
+    expect(front('\\title[Short]{A \\emph{long} title}\n', 'title')).toEqual([
+      'title: A \\emph{long} title',
+    ]);
+  });
+
+  test('author markup the parser does not understand stays one raw piece', () => {
+    for (const author of [
+      // A class's own forms.
+      '\\author[a]{Maren Olsen}',
+      '\\author*{Maren Olsen}',
+      '\\author{Maren Olsen}{Example Institute}',
+      '\\author{\\IEEEauthorblockN{First Author}\n\\IEEEauthorblockA{Example University}}',
+      '\\author{Ilse Brandt\\inst{1} \\and Joao Pires\\inst{2}}',
+      // A note, an affiliation on a line of its own, a formula, an address.
+      '\\author{A. Writer\\thanks{Funded by nobody.}}',
+      '\\author{A. Writer\\\\ Example University}',
+      '\\author{A. Writer $^1$}',
+      '\\author{A. Writer \\orcid{0000-0000}}',
+      '\\author{A. Writer \\and{} B. Writer}',
+      // Not running text at all.
+      '\\author{A. Writer\n\nB. Writer}',
+      '\\author{see \\[x\\]}',
+    ]) {
+      const src = `\\documentclass{article}\n${author}\n\\begin{document}\nText.\n`;
+      expect(front(src, 'preamble'), author).toEqual([`${author.slice(1, 7)} raw: ${author}`]);
+    }
+  });
+
+  test('a title or keywords that are not running text are one raw piece too', () => {
+    for (const cmd of ['\\title{one\n\ntwo}', '\\title{see $$x$$}', '\\keywords{a \\section{b}}']) {
+      const src = `${cmd}\n\\begin{document}\n`;
+      expect(front(src, 'preamble'), cmd).toEqual([
+        `${cmd.slice(1, cmd.indexOf('{'))} raw: ${cmd}`,
+      ]);
+    }
+  });
+
+  test('what only looks like a title is no field', () => {
+    for (const pre of [
+      '\\newcommand{\\title}[1]{x}',
+      '\\renewcommand\\title[1]{x}',
+      '\\def\\title#1{x}',
+      '\\let\\title\\relax',
+      '% \\title{commented out}',
+      '{\\title{in a group}}',
+      '\\newcommand{\\settitle}{\n\\title{in a definition}\n}',
+      '\\makeatletter \\title{not at the start of its line}',
+      '\\titlerunning{Running}\n\\authorrunning{A. W.}',
+      '\\title',
+      '\\title{never closed',
+      '\\title\n\n{after a blank line}',
+    ]) {
+      const src = `${pre}\n\\begin{document}\nText.\n`;
+      const p = parse(src);
+      assertLossless(p);
+      expect(p.blocks[0].body, pre).toEqual({
+        kind: 'raw',
+        label: 'preamble',
+        text: src.slice(0, src.indexOf('\\begin{document}') + 16),
+      });
+    }
+    // In a paragraph a title command is an atom, as before.
+    const para = parse('\\begin{document}\n\\title{A}\\author{B}\n');
+    expect(para.blocks.filter((b) => b.body.kind !== 'ws').map((b) => b.body.kind)).toEqual([
+      'raw',
+      'para',
+    ]);
+  });
+
+  test('every fixture: front matter is found where its commands start their lines, nowhere else', () => {
+    let read = 0;
+    let raw = 0;
+    for (const [path, text] of Object.entries(texts)) {
+      const parsed = parse(text);
+      for (const b of parsed.blocks) {
+        if (b.body.kind !== 'raw' || !b.body.front) continue;
+        expect(['preamble', 'title', 'author', 'keywords', 'twocolumn'], path).toContain(
+          b.body.label,
+        );
+        for (const f of b.body.front) {
+          const cmd = b.body.text.slice(f.s, f.e);
+          expect(cmd.startsWith(`\\${f.command}`), path).toBe(true);
+          if (f.pieces) read++;
+          else raw++;
+        }
+      }
+    }
+    // The fixtures' titles, plain authors and keywords are read (13 papers); the IEEE author
+    // (`\IEEEauthorblockN`) and the two elsarticle ones (`\author[a]`) are raw, and none else.
+    expect({ read, raw }).toEqual({ read: 29, raw: 3 });
+  });
+
+  test('random edits of the four templates’ front matter parse losslessly, as a full parse does', () => {
+    const bits = [
+      ...['\\title{', '\\author{', '\\keywords{', '\\and ', '\\thanks{', '\\\\', '}', '{', '\n'],
+      ...['\n\n', '%', '$x$', '$', '\\emph{', '[', ']', '\\author[a]{', '\\icmltitle{', ' ', '~'],
+      ...['word', '\\begin{document}', '\\def\\title', '\\IEEEauthorblockN{', '\\inst{1}'],
+    ];
+    const bases = [
+      texts['article-basic/main.tex'],
+      texts['ams-multifile/main.tex'],
+      texts['ieee-multifile/main.tex'],
+      ICML,
+    ];
+    let fields = 0;
+    for (let seed = 0; seed < Math.ceil(N / 10); seed++) {
+      const r = rng(15_000 + seed);
+      let src = bases[seed % 4];
+      // Edits near the front matter: before the first `\section`.
+      const head = src.indexOf('\\section');
+      let inc = parse(src);
+      for (let step = 0; step < 10; step++) {
+        const at = r.int(head + 1);
+        src = src.slice(0, at) + r.pick(bits) + src.slice(at + r.int(3));
+        inc = reparse(inc, src);
+        const full = parse(src);
+        assertLossless(full);
+        expect(JSON.stringify(inc.blocks), `seed ${seed} step ${step}`).toBe(
+          JSON.stringify(full.blocks),
+        );
+        fields += full.blocks.filter((b) => b.body.kind === 'raw' && b.body.front).length;
+      }
+    }
+    // Most texts keep a block with front matter in it.
+    expect(fields).toBeGreaterThan(N / 2);
   });
 });
 

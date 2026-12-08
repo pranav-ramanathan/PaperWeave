@@ -216,15 +216,24 @@ export function noteOf(m: Model, doc: PMNode, pos: number): Model | null {
 
 /** Which part of a float a person types in (P29a): its caption, or a cell of its table. */
 export type FloatPart = 'caption' | { row: number; column: number };
+/**
+ * A field of a block's front matter a person types in (P20a): the title, an author or the
+ * keywords, by its place in the block's `front`.
+ */
+export type TitlePart = { field: number };
+/** A part of a raw block that is typed in as words. */
+export type Part = FloatPart | TitlePart;
 
 /**
  * A part of the figure or table that is the block at `pos` (P29a), as a model of its own: one
  * text block, the part's pieces, at the source offsets of the float's block, as `noteOf` gives a
  * footnote's note. Its `pre` and `post` keep every edit inside the part: a caption's braces, or a
  * cell's own words, never its `&` or `\\`. Null where the block at `pos` is no float, or the parser
- * did not read that part as words (a table that is not a plain grid has no cells).
+ * did not read that part as words (a table that is not a plain grid has no cells). A title, an
+ * author or the keywords of the block (P20a) are parts in the same way, inside their braces; one
+ * written in a class's own markup is not read as words, and has none.
  */
-export function partOf(m: Model, doc: PMNode, pos: number, which: FloatPart): Model | null {
+export function partOf(m: Model, doc: PMNode, pos: number, which: Part): Model | null {
   const node = doc.nodeAt(pos);
   const $p = doc.resolve(pos);
   if (!node || node.type.name !== 'raw_block' || $p.depth) return null;
@@ -235,11 +244,16 @@ export function partOf(m: Model, doc: PMNode, pos: number, which: FloatPart): Mo
 }
 
 /** The part `which` of the float whose block starts at `start` (see `partOf`), or null. */
-export function partAt(m: Model, start: number, which: FloatPart): Model | null {
+export function partAt(m: Model, start: number, which: Part): Model | null {
   const block = m.blocks.find((b) => b.start === start);
   const body = block?.body;
   if (body?.kind !== 'raw') return null;
-  const pieces = which === 'caption' ? body.caption : body.cells?.[which.row]?.[which.column];
+  const pieces =
+    which === 'caption'
+      ? body.caption
+      : 'field' in which
+        ? body.front?.[which.field]?.pieces
+        : body.cells?.[which.row]?.[which.column];
   if (!pieces) return null;
   const part: Body = { kind: 'para', text: body.text, pieces };
   return { parsed: m.parsed, blocks: [{ start, body: part }], phantom: null };

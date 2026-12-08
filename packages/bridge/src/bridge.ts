@@ -22,6 +22,7 @@ import { formulaText, needs, pasteable } from './clipboard.ts';
 import {
   type FloatPart,
   locate,
+  type Part,
   model,
   type Model,
   noteOf,
@@ -66,7 +67,7 @@ export type CommandResult = 'applied' | 'duplicate' | 'conflict';
  * as a document of their own (one paragraph), and the model its edits are translated against
  * (`noteOf`, `partOf`).
  */
-export type Note = { doc: PMNode; model: Model; part?: FloatPart };
+export type Note = { doc: PMNode; model: Model; part?: Part };
 
 export class Bridge {
   /**
@@ -275,6 +276,18 @@ export class Bridge {
   }
 
   /**
+   * The title, an author or the keywords that is field `field` of the block at `pos` of the
+   * visual document (P20a): the preamble, the command's own line, or ICML's `\\twocolumn[…]`. Null
+   * where the parser did not read it as words (an author in a class's own markup, `\\thanks`, a
+   * title with a blank line in it). Typed in as a caption is: every edit a splice inside its braces.
+   */
+  titlePart(state: EditorState, pos: number, field: number): Note | null {
+    const which = { field };
+    const m = partOf(this.model, state.doc, pos, which);
+    return m && { doc: this.project(m), model: m, part: which };
+  }
+
+  /**
    * Decide whether a transaction of a note's own editor may go ahead (as `filter` does for the
    * page's): it is translated against the note's model, so that what it writes is a splice of the
    * note's words. It must leave the note one paragraph (a blank line would end the footnote's
@@ -316,10 +329,10 @@ export class Bridge {
   }
 
   /**
-   * Whether the text with `edits` made reads the float's part (P29a) as `doc`: the parse of that
-   * text has the part, and it shows what was typed. Without this a space typed before a cell's
-   * words would be in the file and not in the cell, and the next letter typed after it would go
-   * after the words.
+   * Whether the text with `edits` made reads the float's part (P29a), or the field (P20a), as
+   * `doc`: the parse of that text has the part, and it shows what was typed. Without this a space
+   * typed before a cell's words would be in the file and not in the cell, and the next letter
+   * typed after it would go after the words.
    */
   private reads(note: Note, edits: Edit[], doc: PMNode): boolean {
     let next = this.model.parsed.src;
