@@ -1247,7 +1247,11 @@ describe('article-footnotes: twelve notes, on the pages the PDF has them', () =>
     // it waits between the proven blocks around it and is cut where the page builder may cut.
     const flowing = (slices?: number[]) => {
       const blocks = anchored(true);
-      const { at: _, ...rest } = blocks[6]!;
+      // The rows of block 7 on page 2 a pixel higher than rows set from the page's head reach
+      // (TeX's \topskip), as the view has them: block 6's rows there reach it by a pixel.
+      blocks[7] = { ...blocks[7]!, at: blocks[7]!.at!.map((a) => a && { ...a, top: a.top - 1 }) };
+      const rest = { ...blocks[6]! };
+      delete rest.at;
       blocks[6] = slices
         ? { ...rest, notes: rest.notes!.map((n, k) => (k === 1 ? { ...n, slices } : n)) }
         : rest;
@@ -1280,6 +1284,24 @@ describe('article-footnotes: twelve notes, on the pages the PDF has them', () =>
 
   test("settled without the build's word on the notes: TeX's insertions on the build's rows", () => {
     expect(notesByPage(paginateSettled(anchored(false), rules, shape))).toEqual(pdfNotes);
+  });
+
+  test('a note that grows by a line on a full page: the note split at its foot gives way, and no page is over', () => {
+    const grown = anchored(true);
+    // Note 1 (block 1, mark on row 1) is typed in until it has a line more: its paragraph changed.
+    // Note 6 is split at page 1's foot where the build split it, after 6 lines: now 5 fit there.
+    grown[1] = { ...grown[1], changed: true, notes: [{ row: 1, lines: 3 }] };
+    const p = paginateSettled(grown, rules, shape);
+    for (const [k, c] of p.columns.entries()) {
+      const room = (c.feet ?? []).reduce(
+        (h, part) => h + noteHeight(notes, part.to - part.from),
+        notes.skip,
+      );
+      expect(p.slices[k].bottom - p.slices[k].top + room, `page ${k + 1}`).toBeLessThanOrEqual(
+        shape.rest.height + notes.shrink + EPS,
+      );
+    }
+    expect(notesByPage(p)).toHaveLength(pdfNotes.length + 1);
   });
 
   test('a note that grows takes its room: the page ends sooner, and no page is over', () => {

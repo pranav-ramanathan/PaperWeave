@@ -44,6 +44,7 @@ import {
   Foot,
   isBox,
   type ColumnStart,
+  type Note,
   type NotePart,
   type Pagination,
   paginate,
@@ -221,15 +222,27 @@ export function paginateSettled(
         later.delete(s);
       }
   };
+  /**
+   * Where the build set the lines of note `i` of block `b`, by slice, where that is to be followed
+   * at foot `f`, below rows `natural` high: on a row the build proved; or where the build began
+   * the note on this slice and set no more of it here than TeX's rule would now (a row that flows,
+   * where the rule for the rows as set here can split the note a line from where the build did;
+   * not after a change above has left less room). Else null: the rule sets it.
+   */
+  const builds = (f: Foot, b: number, i: number, note: Note, natural: number, proven: boolean) => {
+    const at = note.slices?.length === note.lines ? note.slices : null;
+    if (!at || proven) return at;
+    if (at[0] !== k) return null;
+    const probe = f.clone();
+    probe.arrive({ block: b, note: i, from: 0, to: note.lines }, natural);
+    const tex = probe.feet.length > f.feet.length ? probe.feet.at(-1)!.to : 0;
+    return at.filter((s) => s === k).length <= tex ? at : null;
+  };
   /** The notes marked on row `line` of block `b`, just set: its bottom is `y` on the slice. */
   const notesOf = (b: number, line: number, proven: boolean) => {
     for (const [i, note] of (blocks[b].notes ?? []).entries()) {
       if (note.row !== line) continue;
-      // Where the build set its lines, if it says: on a row it proved, or one set on the slice the
-      // build began the note on (a row that flows, or that `fix` stacks, where TeX's rule for the
-      // rows as set here can split the note a line from where the build did).
-      const at =
-        note.slices?.length === note.lines && (proven || note.slices[0] === k) ? note.slices : null;
+      const at = builds(foot, b, i, note, y, proven);
       if (!at) {
         foot.arrive({ block: b, note: i, from: 0, to: note.lines }, y);
         continue;
@@ -258,7 +271,7 @@ export function paginateSettled(
       natural += rowHeight(blocks[w], rules);
       for (const [ni, note] of (blocks[w].notes ?? []).entries()) {
         if (note.row !== r) continue;
-        const at = note.slices?.length === note.lines && note.slices[0] === k ? note.slices : null;
+        const at = builds(f, w, ni, note, natural, false);
         if (at) f.put({ block: w, note: ni, from: 0, to: at.filter((s) => s === k).length });
         else f.arrive({ block: w, note: ni, from: 0, to: note.lines }, natural);
       }
@@ -346,9 +359,17 @@ export function paginateSettled(
     const before = line > 0 ? at[line - 1] : null;
     return line === 0 || (!!before && before.slice < s);
   };
+  /** The notes at the foot of the slice being filled so far are as the build set them there. */
+  const feetAsBuilt = () =>
+    foot.feet.every((part) => {
+      const at = blocks[part.block].notes?.[part.note]?.slices;
+      for (let l = part.from; l < part.to; l++) if (at?.[l] !== k) return false;
+      return true;
+    });
   /**
    * Lay blocks out by the page builder from row `line` of block `b`, below what is in the slice
-   * being filled: up to the end (null), or to a slice that starts in step with the build, whose
+   * being filled: up to the end (null), or to a slice that starts in step with the build (its notes
+   * held over too: `feetAsBuilt`), whose
    * block and line are returned. A float among them is laid out where it is written, as any box;
    * the floats set apart before them keep their room (the page builder's column starts below one
    * at the slice's head, and ends above one further down).
@@ -382,7 +403,7 @@ export function paginateSettled(
       if (next.block >= n) return null;
       open(k + 1, next.block, next.line);
       [b, line] = [next.block, next.line];
-      if (inStep(b, line, k)) return [b, line];
+      if (inStep(b, line, k) && feetAsBuilt()) return [b, line];
     }
   };
   /** The rows of the blocks waiting, in order: [block, row]. */
@@ -516,7 +537,10 @@ export function paginateSettled(
     const foot = footOf(floats, k, used);
     /** Whether rows [i, end) can start `to`'s slice: whole blocks only, under a float. */
     const starts = (i: number) => legal(i) && !(head > 0 && at(i)[1] !== 0);
-    const tail = (i: number) => tall(rows.slice(i), head === 0) <= to.top - head + FIT;
+    // TeX sets a slice's first baseline at \topskip, a little higher in its row than a row here
+    // has it: rows set from the head reach the build's next row a pixel lower than its own did.
+    const tail = (i: number) =>
+      tall(rows.slice(i), head === 0) <= to.top - head + (head === 0 ? SHARE * rules.leading : FIT);
     const kept = (i: number) => {
       const h = tall(rows.slice(0, i), empty);
       return h === 0 || used + h <= Math.min(foot, goalWith(rows.slice(0, i), used)) + FIT;
@@ -537,15 +561,20 @@ export function paginateSettled(
     if (cut < 0) return false;
     const here = rows.slice(0, cut);
     const there = rows.slice(cut);
-    const squeeze = !kept(cut) && fits(here, foot - used);
+    // The room on this slice, the notes at its foot left theirs.
+    const bottom = Math.min(foot, goalWith(here, used));
+    const squeeze = !kept(cut) && fits(here, bottom - used);
     if (!kept(cut) && !squeeze) {
       // Kept here, they would run into the room drawn at this slice's foot (it is shorter than
-      // the column: a footnote's picture is there).
-      const past = used + tall(here, empty) - height(k);
+      // the column: a footnote's picture is there), or into the notes set at its foot (TeX's
+      // page would be overfull).
+      const end = used + tall(here, empty);
+      const past = end - height(k);
       if (height(k) < shape.rest.height - FIT && past > SHARE * rules.leading + FIT) return false;
+      if (end > bottom + FIT) return false;
     }
     if (!tail(cut) && !fits(there, to.top - head)) return false;
-    if (squeeze) fit(here, used, foot, 0, empty);
+    if (squeeze) fit(here, used, bottom, 0, empty);
     else here.forEach(([w, r]) => stack(w, r));
     open(to.slice, ...at(cut));
     if (!there.length) return true;

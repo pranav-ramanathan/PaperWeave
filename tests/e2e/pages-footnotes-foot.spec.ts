@@ -21,7 +21,6 @@ import {
   norm,
   overlapping,
   PX,
-  ROOT,
   settledOn,
   settledPaper,
   VIEW,
@@ -253,15 +252,24 @@ test('footnotes: drawn at the foot of their page as the PDF prints them, and typ
   const rowBox = (await row.boundingBox())!;
   const before = seen.rows.filter((r) => r.note === 'Footnote 2').length;
   const pageOf2 = seen.rows.find((r) => r.note === 'Footnote 2')!.sheet;
-  const textRows = (await drawn(page)).filter((t) => t.sheet === pageOf2).length;
+  /** The rows on note 2's page other than note 2's own: the text's, and the other notes'. */
+  const others = async () =>
+    (await drawn(page)).filter((t) => t.sheet === pageOf2).length +
+    (await drawnNotes(page)).rows.filter((r) => r.sheet === pageOf2 && r.note !== 'Footnote 2')
+      .length;
+  const full = await others();
   await row.click({ position: { x: rowBox.width - 2, y: rowBox.height / 2 } });
   const editor = page.getByRole('textbox', { name: 'Footnote 2' });
   await expect(editor).toBeFocused();
   await expect(editor).toHaveText('Message sizes are counted after compression, as they are sent.');
   // Over the note at the foot, in its type: not under the mark.
+  // (Its mark stays drawn: the editor's first row is the mark's, from its column's left edge.)
   const box = (await editor.boundingBox())!;
-  expect(Math.abs(box.y - rowBox.y)).toBeLessThan(2);
-  expect(Math.abs(box.x + box.width - (rowBox.x + rowBox.width))).toBeLessThan(2);
+  const markBox = (await page
+    .locator(`${VIEW} .pg-fnl [aria-label="Footnote 2"] .pg-fnm`)
+    .boundingBox())!;
+  expect(Math.abs(box.y - markBox.y)).toBeLessThan(2);
+  expect(Math.abs(box.x - markBox.x)).toBeLessThan(2);
 
   // Typed at its end: saved as only the note's bytes.
   await page.keyboard.press('End');
@@ -277,18 +285,20 @@ test('footnotes: drawn at the foot of their page as the PDF prints them, and typ
   await expect(editor).toHaveCount(0);
   await expect(page.locator(GALLEY)).toBeFocused();
 
-  // The note is a line longer at the foot, and its page's text a line shorter: nothing is under
-  // anything, as laid out now and once the build of the new text is in.
+  // The note is a line longer at the foot of its page, which was full: a row of the page's text,
+  // or of the note split at its foot, goes on to the next page, as the paginator decides.
+  // Nothing is under anything, as laid out before the build of the new text and once it is in.
   await expect
     .poll(async () => (await drawnNotes(page)).rows.filter((r) => r.note === 'Footnote 2').length)
     .toBe(before + 1);
   await atRest(page);
+  expect(await others()).toBeLessThan(full);
   await clear(page);
   await settledOn(page, build);
-  await expect(page.locator(ROOT)).toHaveAttribute('data-settled', /./);
-  const after = await drawnNotes(page);
-  expect(after.rows.filter((r) => r.note === 'Footnote 2').length).toBe(before + 1);
-  expect((await drawn(page)).filter((t) => t.sheet === pageOf2).length).toBeLessThan(textRows);
+  expect((await drawnNotes(page)).rows.filter((r) => r.note === 'Footnote 2').length).toBe(
+    before + 1,
+  );
+  expect(await others()).toBeLessThan(full);
   await clear(page);
   expect(await exported(page)).toBe(typed);
 });

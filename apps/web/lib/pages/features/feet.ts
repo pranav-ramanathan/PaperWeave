@@ -387,7 +387,7 @@ export const feet: PagesFeature = {
     const rect = (pos: number): FootSpot | null => {
       const s = spots.get(pos);
       if (!s) return null;
-      const r = env.root.getBoundingClientRect();
+      const r = layer.getBoundingClientRect();
       return {
         layer,
         box: new DOMRect(r.left + s.left, r.top + s.top, f.colW, s.bottom - s.top),
