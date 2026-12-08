@@ -14,7 +14,7 @@ import { projector, schema } from '@paperweave/bridge';
 import type { NoteRules, SpaceGlue } from '@paperweave/layout';
 import { DEFAULT_TRANSPARENT, parse } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import type { DecorationSet, EditorView } from '@tiptap/pm/view';
+import type { EditorView } from '@tiptap/pm/view';
 import type { End } from './carry';
 import { type Frame, PX } from './sheets';
 import { nominal } from './styles';
@@ -151,7 +151,7 @@ export function noteEnds(text: string, lines: readonly string[]): End[] | null {
   // The note's letters and digits, each with where it is in the text.
   const at: number[] = [];
   let letters = '';
-  for (let i = 0; i < text.length; ) {
+  for (let i = 0; i < text.length;) {
     const c = String.fromCodePoint(text.codePointAt(i)!);
     const n = norm(c);
     for (const ch of n) {
@@ -206,7 +206,10 @@ export const printedNotes = (bridge: Bridge): ReadonlyMap<string, PrintedNote> =
 /** What the build printed of the notes was read again (hardview.ts). */
 export function setPrinted(bridge: Bridge, next: ReadonlyMap<string, PrintedNote>) {
   const had = printedNotes(bridge);
-  if (had.size === next.size && [...next].every(([k, v]) => JSON.stringify(had.get(k)) === JSON.stringify(v)))
+  if (
+    had.size === next.size &&
+    [...next].every(([k, v]) => JSON.stringify(had.get(k)) === JSON.stringify(v))
+  )
     return;
   printedBy.set(bridge, next);
   for (const f of [...(printedListeners.get(bridge) ?? [])]) f();
@@ -225,8 +228,12 @@ export function onPrinted(bridge: Bridge, f: () => void): () => void {
 export type FootSpot = {
   /** The layer the notes are drawn in, which the editor goes in. */
   layer: HTMLElement;
-  /** The box of the note's text as drawn (its first line's row to its last's). */
+  /** The box of the note's text as drawn on its first page: its column, its first row to its last. */
   box: DOMRect;
+  /** Its type, in CSS pixels: size, leading, and the room of the mark before its first line. */
+  size: number;
+  leading: number;
+  indent: number;
 };
 
 /** What the notes at the foot give a note's editor. */
@@ -235,8 +242,6 @@ export type Feet = {
   spot(pos: number): FootSpot | null;
   /** The note whose mark is at `pos` is open in `editor` (null: closed): its drawing makes way. */
   opened(pos: number, editor: EditorView | null): void;
-  /** The note's lines in its editor, as they are drawn at the foot. */
-  lines(doc: PMNode): DecorationSet | null;
 };
 
 const feetBy = new WeakMap<Bridge, Feet>();

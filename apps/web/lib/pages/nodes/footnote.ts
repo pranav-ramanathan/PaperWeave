@@ -5,12 +5,13 @@
 // nothing else (`Bridge.note`, `noteFilter`). The mark stays one atom of its paragraph, drawn as
 // before (footmark.ts): deleting it deletes the whole `\footnote{…}`, said and one undo (erase.ts).
 //
-// Where the note is drawn, until the paginator puts notes at the foot of the page (P15c): Enter on
-// the selected mark, or a double click on it, opens its note in a box under the mark's line, as wide
-// as the column, in the footnote's smaller type. The box is an editor of its own (the bridge's
+// Where the note is drawn: Enter on the selected mark, a double click on it, or a press on the note
+// at the foot of the page, opens it there, over the note as it is drawn (P15c, features/feet.ts), in
+// its type and its column: the lines drawn make way while it is open, and the page is laid out again
+// as it grows. Where it is drawn nowhere (the page has no foot for it yet), the box is under the
+// mark's line, as wide as the column, in the footnote's smaller type. The box is an editor of its own (the bridge's
 // schema, one paragraph): the page's lines are not moved by it (the mark is as wide as before),
-// and the build's text at the foot of the page is left as the PDF has it until the next build.
-// A footnote whose note is not running text (a list in it, a display) opens into its LaTeX, as
+// // A footnote whose note is not running text (a list in it, a display) opens into its LaTeX, as
 // every footnote did (command.ts).
 //
 // Leaving, as from any open construct (DESIGN 3.1): Escape, Enter, Tab or an arrow past either end
@@ -26,6 +27,7 @@ import { type EditorProps, EditorView } from '@tiptap/pm/view';
 import { VISUAL_SHORTCUTS } from '../../visual';
 import { requestCompile } from '../../workspace-bus';
 import { erasePlugin, namedBySource } from '../erase';
+import { feetOf } from '../feet';
 import type { MiniExit } from '../mini-editor';
 
 /** The class of an open note's box. */
@@ -41,6 +43,10 @@ export const NOTE_CSS = `
 .${NOTE_CLASS} .pw-fn-text{outline:none;white-space:pre-wrap;min-height:1.25em}
 .${NOTE_CLASS} .pw-fn-text p{margin:0;padding:0;text-indent:0;white-space:pre-wrap}
 .${NOTE_CLASS} .pw-fn-text .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.9em;color:#14325c}
+/* At the foot of the page, over the note as it is drawn: its type, its column, its mark's room. */
+.${NOTE_CLASS}.pw-fn-foot{padding:0;border-radius:0;box-shadow:0 0 0 1.5px #2f6fd0;text-align:justify;font-size:var(--pw-fn-size);line-height:var(--pw-fn-line);font-kerning:normal;font-variant-ligatures:normal}
+.${NOTE_CLASS}.pw-fn-foot .pw-fn-text{min-height:0;text-indent:var(--pw-fn-indent)}
+.${NOTE_CLASS}.pw-fn-foot .pw-fn-text p{text-indent:var(--pw-fn-indent)}
 `;
 
 export type NoteOptions = {
@@ -63,7 +69,7 @@ export type NoteBox = {
   focus(at: 'start' | 'end'): void;
   /** Draw the note as the text has it now (a co-author's change, an undo); false: it is no note now. */
   sync(): boolean;
-  /** Put the box under the mark, as wide as the column. */
+  /** Put the box over the note at the foot of the page, or under the mark, as wide as the column. */
   place(): void;
   destroy(): void;
 };
@@ -258,6 +264,8 @@ export function openNote(o: NoteOptions): NoteBox | null {
       queueMicrotask(() => void (!dom.contains(document.activeElement) && exit('blur')));
   });
 
+  /** The note at the foot it is open over (its mark's place then), which makes way for it. */
+  let openAt: number | null = null;
   const box: NoteBox = {
     dom,
     focus: part.focus,
@@ -269,6 +277,29 @@ export function openNote(o: NoteOptions): NoteBox | null {
     place() {
       const mark = dom.parentElement;
       if (!mark || !mark.isConnected) return;
+      const pos = o.getPos();
+      const foot = pos === undefined ? null : feetOf(o.bridge);
+      const spot = foot?.spot(pos!) ?? null;
+      dom.classList.toggle('pw-fn-foot', !!spot);
+      if (spot) {
+        const at = mark.getBoundingClientRect();
+        dom.style.setProperty('--pw-fn-room', `${spot.box.width}px`);
+        dom.style.setProperty('--pw-fn-size', `${spot.size}px`);
+        dom.style.setProperty('--pw-fn-line', `${spot.leading}px`);
+        dom.style.setProperty('--pw-fn-indent', `${spot.indent}px`);
+        dom.style.left = `${spot.box.left - at.left}px`;
+        dom.style.top = `${spot.box.top - at.top}px`;
+        if (openAt !== pos) {
+          if (openAt !== null) foot!.opened(openAt, null);
+          openAt = pos!;
+          foot!.opened(pos!, view);
+        }
+        return;
+      }
+      if (openAt !== null) {
+        feetOf(o.bridge)?.opened(openAt, null);
+        openAt = null;
+      }
       const col = (mark.closest('.pg-b') ?? o.view.dom).getBoundingClientRect();
       const at = mark.getBoundingClientRect();
       // Below the line the mark is raised in (its own box is the raised mark's).
@@ -280,6 +311,8 @@ export function openNote(o: NoteOptions): NoteBox | null {
     },
     destroy() {
       done = true;
+      if (openAt !== null) feetOf(o.bridge)?.opened(openAt, null);
+      openAt = null;
       view.destroy();
       dom.remove();
     },
