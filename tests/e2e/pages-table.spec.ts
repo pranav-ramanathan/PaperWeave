@@ -270,8 +270,9 @@ test('a cell being typed in is not drawn again under the keys as the paper’s l
   // A build of the typed text is not settled on while the test reads the page.
   const buildLines = '**/builds/*/lines';
   await page.route(buildLines, (route) => route.fulfill({ status: 202, json: { pending: true } }));
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.type('12');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('2');
   const arrived = page.waitForResponse('**/builds/*/look');
   release();
   await arrived;
