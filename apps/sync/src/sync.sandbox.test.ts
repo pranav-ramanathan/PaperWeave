@@ -1167,6 +1167,99 @@ test('a copy of a file unloaded late does not take the open copy with it', async
   }
 });
 
+test('structural edits made as their author leaves reach whoever has the file open, and the author on return', async () => {
+  // The library does not wait for a structural edit before it deals with its author leaving.
+  // Edits still being made when the last person goes are made after the file has been unloaded.
+  // They are in the log; whoever has opened the file again since must have them as well, and so
+  // must their author on coming back, who asks again and is told they were made.
+  //
+  // Each edit's first look at the database is held until the file has been opened again.
+  let gate: { release: () => void; hits: number; armed: boolean } | null = null;
+  const holding: (() => void)[] = [];
+  const held = new Proxy(t.pool, {
+    get(pool, key) {
+      if (key !== 'query') return Reflect.get(pool, key, pool);
+      return async (...args: unknown[]) => {
+        if (gate?.armed && String(args[0]).includes('join project_members m')) {
+          gate.hits++;
+          await new Promise<void>((r) => holding.push(r));
+        }
+        return (pool.query as (...a: unknown[]) => unknown)(...args);
+      };
+    },
+  });
+  const server = await startSync({
+    pool: held,
+    store,
+    secret: SECRET,
+    port: sync.port + 670,
+    databaseUrl: t.url,
+    metricsToken: METRICS_TOKEN,
+  });
+  const metric = (name: string) => metricOn(server.port, name);
+  try {
+    const { project, file } = await paper();
+    const author = client(users.owner, file, server.port);
+    await saved(author);
+    const at = (i: number) =>
+      Buffer.from(
+        Y.encodeRelativePosition(Y.createRelativePositionFromTypeIndex(author.text, i)),
+      ).toString('base64url');
+    const command = (expected: string, replacement: string) => {
+      const from = author.text.toString().indexOf(expected);
+      return JSON.stringify({
+        key: crypto.randomUUID(),
+        from: at(from),
+        to: at(from + expected.length),
+        expected,
+        replacement,
+      });
+    };
+    const commands = [command('Hello.', '\\emph{Hello.}'), command('article', 'report')];
+    gate = { hits: 0, armed: true };
+    for (const c of commands) author.provider.sendStateless(c);
+    await until('both edits to reach the database', () => gate!.hits === 2);
+    gate.armed = false;
+    // Their author goes, the last one there: the file is unloaded at once. Someone opens it
+    // again, and types.
+    author.socket.disconnect();
+    await until(
+      'the author to have left',
+      async () => (await metric('disconnections_total')) === 1,
+    );
+    const other = client(users.editor, file, server.port);
+    await saved(other);
+    other.text.insert(other.text.toString().indexOf('\\end{document}'), 'More.\n');
+    await saved(other);
+    // Now the edits are made, after the copy they were asked on has gone.
+    for (const release of holding.splice(0)) release();
+    const final =
+      '\\documentclass{report}\r\n\\begin{document}\r\n\\emph{Hello.}\r\nMore.\r\n\\end{document}\r\n';
+    await until('the edits to be in the log', async () => (await stored(project)) === final);
+    await until(
+      'the person with the file open to have them',
+      () => other.text.toString().replaceAll('\n', '\r\n') === final,
+      5000,
+    );
+    // The author comes back and asks again, as the editor does under the same key until it is
+    // answered: each was made, once, and the author has them.
+    await author.socket.connect();
+    await saved(author);
+    author.state.replies.length = 0;
+    for (const c of commands) author.provider.sendStateless(c);
+    await until('the answers', () => author.state.replies.filter((r) => r.result).length === 2);
+    expect(author.state.replies.flatMap((r) => r.result ?? [])).toEqual(['duplicate', 'duplicate']);
+    await until(
+      'the author to have them',
+      () => author.text.toString().replaceAll('\n', '\r\n') === final,
+      5000,
+    );
+    expect(await stored(project)).toBe(final);
+  } finally {
+    await server.stop();
+  }
+});
+
 test('someone who leaves while being let in is not taken for someone on a stale copy', async () => {
   // A connection is looked at once more after the file has been read (`connected`), and that
   // takes a moment. Someone who closes the file meanwhile (opens another, closes the tab) was
