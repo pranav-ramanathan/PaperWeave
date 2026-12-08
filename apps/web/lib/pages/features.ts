@@ -17,6 +17,7 @@ import { pageOne } from './features/pageone';
 import { reading } from './features/reading';
 import { settle } from './features/settle';
 import { styles } from './features/styles';
+import { theorems } from './features/theorems';
 
 export const FEATURES: readonly PagesFeature[] = [
   // -- The look: before anything is measured. New ones at the end of this group.
@@ -31,6 +32,7 @@ export const FEATURES: readonly PagesFeature[] = [
   hard,
   cites,
   erase,
+  theorems,
   // -- Headings: what is drawn before their text. New ones at the end of this group.
   headings,
   // -- Page one: what is not printed, and the abstract. New ones at the end of this group.

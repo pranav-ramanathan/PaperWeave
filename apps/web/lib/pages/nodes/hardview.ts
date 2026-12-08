@@ -94,7 +94,13 @@ import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import { isFootnoteText, unprintedOf } from '../pageone';
 import { type PdfDocLike, PdfDocs } from '../pdfdoc';
 import { percentWords, strayPercent } from '../percent';
-import { footMark, isFootnote, regionsOf, withoutTrailingComments } from '../regions';
+import {
+  footMark,
+  isFootnote,
+  regionsOf,
+  theoremRegions,
+  withoutTrailingComments,
+} from '../regions';
 import { readScreen } from '../selection';
 import { type Frame, q } from '../sheets';
 import {
@@ -147,6 +153,11 @@ export type HardEnv = {
   resize(): void;
   /** The theorem names of the paper (regions.ts `theoremsOf`). */
   theorems: ReadonlySet<string>;
+  /**
+   * Theorems are drawn in place (P32, features/theorems.ts): their `\begin` and `\end` blocks
+   * are not pictures, and nothing of their bodies is covered.
+   */
+  inPlace?: boolean;
   /** The page's shape: where a footnote's picture goes on its sheet. */
   frame: Frame;
   /** Where an edit made on the page and not in the paper is held (held.ts, G1-F16). */
@@ -415,6 +426,10 @@ export function createHard(env: HardEnv): Hards {
   /** The footnotes of the text, in order, with where each is. */
   let feet: { node: PMNode; pos: number }[] = [];
   let read: PMNode | null = null;
+  /** The `\begin` and `\end` blocks of theorems drawn in place (`HardEnv.inPlace`). */
+  let inPlace = new WeakSet<PMNode>();
+  /** A block the build draws a rectangle for, and that is shown as its picture here. */
+  const hardHere = (node: PMNode) => isHard(node) && !inPlace.has(node);
   /**
    * The theorems and footnotes of a document. A theorem's LaTeX is the bridge's: while the
    * bridge's model is not this document (an edit on its way in), the theorems of the blocks that
@@ -428,7 +443,13 @@ export function createHard(env: HardEnv): Hards {
     const was = theorems;
     theorems = new Map();
     covers = new Map();
-    for (const r of regionsOf(doc, env.theorems)) {
+    inPlace = new WeakSet();
+    if (env.inPlace)
+      for (const r of theoremRegions(doc, env.theorems)) {
+        inPlace.add(doc.child(r.first));
+        inPlace.add(doc.child(r.last));
+      }
+    for (const r of env.inPlace ? [] : regionsOf(doc, env.theorems)) {
       const begin = doc.child(r.first);
       const nodes: PMNode[] = [];
       for (let i = r.first; i <= r.last; i++) nodes.push(doc.child(i));
@@ -493,7 +514,7 @@ export function createHard(env: HardEnv): Hards {
     const nodes: PMNode[] = [];
     const at: number[] = [];
     doc.forEach((node, start) => {
-      if (!isHard(node) || covers.has(node)) return;
+      if (!hardHere(node) || covers.has(node)) return;
       nodes.push(node);
       at.push(start);
     });
@@ -565,7 +586,7 @@ export function createHard(env: HardEnv): Hards {
   const draftRows = (v: HardView) =>
     Math.max(v.open!.mini.value().split('\n').length, v.open!.rows);
   const height = (node: PMNode) => {
-    if (!isHard(node)) return env.rows(node) * env.lineH;
+    if (!hardHere(node)) return env.rows(node) * env.lineH;
     if (open && open.node === node && open.open) {
       // A field's LaTeX opened over its part of the picture (P20): as tall as both reach.
       const at = open.open.inPlace;
@@ -593,7 +614,7 @@ export function createHard(env: HardEnv): Hards {
   /** The block's role in the layout: covered, or a picture set where the build put it. */
   const role = (node: PMNode): BlockRole | undefined => {
     if (covered(node)) return { kind: 'unprinted' };
-    if (!isHard(node) || covers.has(node)) return undefined;
+    if (!hardHere(node) || covers.has(node)) return undefined;
     const pieces = piecesOf(node);
     if (!pieces || stateOf(node) === 'source') return undefined;
     // A picture in pieces (across a page) is set as the layout can: one box goes on one page.
@@ -1752,7 +1773,8 @@ export function createHard(env: HardEnv): Hards {
   };
 
   /** Whether the arrows pass over a top-level block: it prints nothing, or a picture covers it. */
-  const passed = (node: PMNode) => !!unprintedOf(node) || (covers.has(node) && covered(node));
+  const passed = (node: PMNode) =>
+    !!unprintedOf(node) || inPlace.has(node) || (covers.has(node) && covered(node));
 
   /** The first top-level block from index `i` on, that way, that the arrows stop at; or -1. */
   const nextBlock = (doc: PMNode, i: number, dir: 1 | -1) => {
@@ -2108,6 +2130,8 @@ export function createHard(env: HardEnv): Hards {
       if (node.type.name !== 'raw_block') return undefined;
       const doc = env.doc();
       readDoc(doc);
+      // A theorem's `\begin` or `\end` drawn in place is named where it is drawn (P32).
+      if (inPlace.has(node)) return undefined;
       const src = String(node.attrs.src ?? '');
       // What a picture covers, and what prints nothing: the page shows nothing of it.
       if (passed(node)) return { name: cut(src), hidden: true };
@@ -2120,7 +2144,7 @@ export function createHard(env: HardEnv): Hards {
     },
     unlike(node) {
       if (covers.has(node) && covered(node)) return null;
-      if (!isHard(node)) return null;
+      if (!hardHere(node)) return null;
       const what = envOfNode(node) || 'block';
       const state = stateOf(node);
       if (state === 'source') return `${article(what)} is not drawn in Pages yet`;

@@ -176,8 +176,10 @@ export function guard(tail: string, next: string) {
 
 const breakBefore = (src: string, at: number) =>
   at === 0 || /(^|\n)[ \t]*\n[ \t]*$/.test(src.slice(Math.max(0, at - 200), at));
+// A paragraph needs no blank line before the `\end` line of the environment it is in (a theorem's
+// last paragraph, P32): the `\end` ends it.
 const breakAfter = (src: string, at: number) =>
-  at >= src.length || /^[ \t]*\n[ \t]*(\n|$)/.test(src.slice(at, at + 200));
+  at >= src.length || /^[ \t]*\n[ \t]*(\n|$|\\end\{)/.test(src.slice(at, at + 200));
 
 const hasBlank = (ws: string) => /\n[ \t]*\n/.test(ws);
 const TOP_WHOLE = /^\\begin\{([^{}]+)\}[\s\S]*\\end\{([^{}]+)\}$/;

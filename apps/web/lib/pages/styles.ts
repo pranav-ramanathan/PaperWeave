@@ -166,6 +166,22 @@ export type HeadType = {
   from: 'look' | 'default';
 };
 
+/**
+ * How a theorem-like environment was printed (P32), as the look learned it from the build: its
+ * head's words, number and punctuation, the faces of its head, its optional name and its body,
+ * and where the head starts and how far after it the body does. Lengths in CSS pixels.
+ */
+export type TheoremType = {
+  word: string;
+  numbered: boolean;
+  punct: string;
+  head: Face;
+  note: Face;
+  body: Face;
+  indent: number;
+  gap: number | null;
+};
+
 /** A block set in a smaller size (captions, the abstract, footnotes). */
 export type SmallType = { size: number; lineH: number; from: 'default' };
 
@@ -178,13 +194,15 @@ export type PageStyles = {
   footnote: SmallType;
   /** The left indent of a list's text and its label's width, as the view lays lists out. */
   list: { indent: number; label: number };
+  /** Each theorem-like environment the build printed, by name (P32); none where it printed none. */
+  theorems: Record<string, TheoremType>;
   /** True when any face in use is a stand-in: Pages shows "approximate fonts" (D7). */
   approximate: boolean;
 };
 
 /** What of a look the styles are made from, as `frameFromLook` takes it. */
 export type StyleInput = {
-  look: Pick<Look, 'body' | 'leading' | 'headings'>;
+  look: Pick<Look, 'body' | 'leading' | 'headings'> & { theorems?: ServedTheorems };
   report?: { what: string; tex: number | null }[];
 };
 
@@ -244,6 +262,18 @@ export function stylesFromLook(file: StyleInput): PageStyles {
 
   const sizePx = size * PX;
   const faces = [bodyFace, ...Object.values(heads).map((h) => h.face)];
+  const theorems: Record<string, TheoremType> = {};
+  for (const [env, t] of Object.entries(look.theorems ?? {}))
+    theorems[env] = {
+      word: t.word,
+      numbered: t.numbered,
+      punct: t.punct,
+      head: { ...faceOf(t.head), smallCaps: faceOf(t.head).smallCaps || t.smallCaps },
+      note: t.note ? faceOf(t.note) : bodyFace,
+      body: faceOf(t.body),
+      indent: q(t.indent * PX),
+      gap: t.gap === null ? null : q(t.gap * PX),
+    };
   return {
     body: { face: bodyFace, size: sizePx, lineH: q(leading * PX) },
     heads,
@@ -252,6 +282,7 @@ export function stylesFromLook(file: StyleInput): PageStyles {
     abstract: { ...smaller(small), margin: q(1.5 * small * PX) },
     footnote: smaller(foot),
     list: { indent: q(2.5 * sizePx), label: q(2 * sizePx) },
+    theorems,
     approximate: look.body.type === 'Type3' || faces.some((f) => !f.exact),
   };
 }
@@ -320,6 +351,22 @@ export function applyStyles(root: HTMLElement, s: PageStyles): void {
 /** TeX points to PDF points. */
 const BP = 72 / 72.27;
 
+/** A look's theorems as served (packages/latex `TheoremStyle`): what is read of them here. */
+export type ServedTheorems = Record<
+  string,
+  {
+    word: string;
+    numbered: boolean;
+    punct: string;
+    head: string;
+    smallCaps: boolean;
+    note: string | null;
+    body: string;
+    indent: number;
+    gap: number | null;
+  }
+>;
+
 /**
  * A look as `builds/[buildId]/look` serves it (packages/latex `PaperLook`): the numbers of a
  * `Look`, and what it says about itself. Typed by what is read here, not imported, so that the
@@ -338,6 +385,8 @@ export type ServedLook = Pick<
   | 'folio'
   | 'headings'
 > & {
+  /** How each theorem-like environment was printed (P32); absent from looks made before it. */
+  theorems?: ServedTheorems;
   confidence: 'high' | 'low';
   reasons: string[];
   usable: boolean;

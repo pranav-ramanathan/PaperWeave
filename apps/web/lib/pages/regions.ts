@@ -70,6 +70,15 @@ const closes = (node: PMNode, name: string) =>
   node.type.name === 'raw_block' &&
   withoutTrailingComments(String(node.attrs.src ?? '')).trim() === `\\end{${name}}`;
 
+/** Whether a top-level block is the `\end` line of any theorem of `theorems` (P32). */
+export function closesTheorem(node: PMNode, theorems: ReadonlySet<string>): boolean {
+  if (node.type.name !== 'raw_block') return false;
+  const m = /^\\end\s*\{([^{}]+)\}$/.exec(
+    withoutTrailingComments(String(node.attrs.src ?? '')).trim(),
+  );
+  return !!m && theorems.has(m[1]!);
+}
+
 /**
  * The theorems of a document, outermost only (one inside another is part of its picture), in
  * order. One that is not closed is none: its blocks are drawn as they are.
@@ -89,6 +98,22 @@ export function regionsOf(doc: PMNode, theorems: ReadonlySet<string>): Region[] 
         break;
       }
     }
+  }
+  return out;
+}
+
+/**
+ * Every theorem of a document, nested ones too (P32: each is drawn in place, its body in its own
+ * look), in the order they end. One that is not closed is none.
+ */
+export function theoremRegions(doc: PMNode, theorems: ReadonlySet<string>): Region[] {
+  const out: Region[] = [];
+  const open: { env: string; first: number }[] = [];
+  for (let i = 0; i < doc.childCount; i++) {
+    const n = doc.child(i);
+    const env = opens(n, theorems);
+    if (env) open.push({ env, first: i });
+    else if (open.length && closes(n, open.at(-1)!.env)) out.push({ ...open.pop()!, last: i });
   }
   return out;
 }

@@ -9,6 +9,7 @@
 // - the proof's end mark at the end of its last line, at the right edge, as the PDF puts it;
 // - Enter inside adds a paragraph inside; Enter twice at the end leaves it; the optional name
 //   ("[Zorn]") is text in the head, typed in place; the rest of the head opens the `\begin` line;
+//   the head goes only with the whole (Backspace before the body deletes nothing);
 // - a screen reader hears a group named by its head ("Theorem 3"), and a proof ending with "end
 //   of proof".
 //
@@ -70,13 +71,17 @@ const face = (l: Locator) =>
     return `${cs.fontWeight} ${cs.fontStyle}`;
   });
 
-/** The paragraphs a theorem's group holds, by their first words. */
+/** The paragraphs a theorem's group holds, by their first words (the head is the group's name). */
 const owned = (group: Locator) =>
   group.evaluate((g) =>
     (g.getAttribute('aria-owns') ?? '')
       .split(/\s+/)
       .filter(Boolean)
-      .map((id) => (document.getElementById(id)?.textContent ?? '').slice(0, 20)),
+      .map((id) => {
+        const p = document.getElementById(id)?.cloneNode(true) as HTMLElement | undefined;
+        p?.querySelectorAll('.pg-thm-head').forEach((h) => h.remove());
+        return (p?.textContent ?? '').slice(0, 20);
+      }),
   );
 
 /** Put the caret at the end of the paragraph that holds `words`. */
@@ -201,6 +206,16 @@ test('theorems and proofs: heads as printed, bodies typed in as prose, the Enter
   await expect(latex).toHaveValue('\\begin{theorem}');
   await page.keyboard.press('Escape');
   await expect(latex).toHaveCount(0);
+  expect(await exported(page)).toBe(want);
+
+  // ---- The head goes only with the whole: Backspace at the start of the body deletes nothing.
+  await para(page, 'Every vector space').getByText('Every vector space').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Backspace');
+  await expect(page.locator(`${VIEW} .pg-said`)).toHaveText(
+    'Backspace here would delete the head of Theorem 3, which goes only with the whole of Theorem 3: nothing was deleted. Edit it in Source.',
+  );
+  await expect(heads.nth(2)).toHaveText('Theorem 3.');
   expect(await exported(page)).toBe(want);
   expect(await wrong(page)).toEqual([]);
   await atRest(page);
