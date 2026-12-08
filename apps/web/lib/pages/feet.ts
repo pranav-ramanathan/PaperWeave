@@ -196,22 +196,34 @@ export type PrintedNote = {
   pieces: { page: number; x: number; lines: { y: number; text: string }[] }[];
 };
 
-const printedBy = new WeakMap<Bridge, ReadonlyMap<string, PrintedNote>>();
+/** The notes a build printed, as it read the text now, by their LaTeX; and which build that is. */
+type Printed = { build: string; notes: ReadonlyMap<string, PrintedNote> };
+/** Nothing read yet: one map, for each asking (a new one each time would be a change each time). */
+const NONE: Printed = { build: '', notes: new Map() };
+const printedBy = new WeakMap<Bridge, Printed>();
 const printedListeners = new WeakMap<Bridge, Set<() => void>>();
 
-/** The notes the latest build printed, as it read the text now, by their LaTeX. */
+/** The notes the latest build read printed, as it read the text now, by their LaTeX. */
 export const printedNotes = (bridge: Bridge): ReadonlyMap<string, PrintedNote> =>
-  printedBy.get(bridge) ?? new Map();
+  (printedBy.get(bridge) ?? NONE).notes;
 
-/** What the build printed of the notes was read again (hardview.ts). */
-export function setPrinted(bridge: Bridge, next: ReadonlyMap<string, PrintedNote>) {
-  const had = printedNotes(bridge);
+/** The build those notes were read from ('' before one is). */
+export const printedBuild = (bridge: Bridge): string => (printedBy.get(bridge) ?? NONE).build;
+
+/**
+ * What `build` printed of the notes was read (hardview.ts). The notes are set again only when what
+ * it printed differs; a build that printed them as the one before is only said to be theirs now.
+ */
+export function setPrinted(bridge: Bridge, build: string, next: ReadonlyMap<string, PrintedNote>) {
+  const had = printedBy.get(bridge) ?? NONE;
   if (
-    had.size === next.size &&
-    [...next].every(([k, v]) => JSON.stringify(had.get(k)) === JSON.stringify(v))
-  )
+    had.notes.size === next.size &&
+    [...next].every(([k, v]) => JSON.stringify(had.notes.get(k)) === JSON.stringify(v))
+  ) {
+    if (had.build !== build) printedBy.set(bridge, { build, notes: had.notes });
     return;
-  printedBy.set(bridge, next);
+  }
+  printedBy.set(bridge, { build, notes: next });
   for (const f of [...(printedListeners.get(bridge) ?? [])]) f();
 }
 
@@ -220,6 +232,25 @@ export function onPrinted(bridge: Bridge, f: () => void): () => void {
   if (!set) printedListeners.set(bridge, (set = new Set()));
   set.add(f);
   return () => void set.delete(f);
+}
+
+// ---------------------------------------------------------------- what was last drawn
+
+/**
+ * What the notes at the foot were last drawn from (features/feet.ts): the notes the build printed
+ * that they were set on (`printedNotes`, as it was then; null before a first drawing), and whether
+ * any note was drawn as text. The page has caught up with a build only once its notes are drawn
+ * from what that build printed (hardview.ts `caughtUp`): read is not yet drawn.
+ */
+export type DrawnNotes = { printed: ReadonlyMap<string, PrintedNote> | null; asText: boolean };
+
+const drawnBy = new WeakMap<Bridge, DrawnNotes>();
+
+export const drawnNotes = (bridge: Bridge): DrawnNotes =>
+  drawnBy.get(bridge) ?? { printed: null, asText: false };
+
+export function setDrawn(bridge: Bridge, drawn: DrawnNotes) {
+  drawnBy.set(bridge, drawn);
 }
 
 // ---------------------------------------------------------------- where each note is drawn
