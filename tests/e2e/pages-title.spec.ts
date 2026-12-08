@@ -84,10 +84,13 @@ async function toEnd(page: Page, field: Locator) {
   await page.keyboard.press('ControlOrMeta+End');
 }
 
-/** The title is drawn as text over the line the PDF printed it on, in the picture's room. */
+/**
+ * A field is drawn in the block's room: its lines' middle in it, and its foot. (Its first line's
+ * box may start a little above the picture: a line's box is taller than its ink.)
+ */
 async function drawnOver(block: Locator, field: Locator) {
   const [b, f] = [await box(block), await box(field)];
-  expect(f.y, 'the field is in the block').toBeGreaterThanOrEqual(b.y - 1);
+  expect(f.y + f.height / 2, 'the field is in the block').toBeGreaterThan(b.y);
   expect(f.y + f.height, 'the field is in the block').toBeLessThanOrEqual(b.y + b.height + 1);
 }
 

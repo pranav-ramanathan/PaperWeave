@@ -20,7 +20,7 @@ import type { Bridge, Note } from '@paperweave/bridge';
 import { diff } from '@paperweave/bridge';
 import { baseKeymap } from '@tiptap/pm/commands';
 import { keymap } from '@tiptap/pm/keymap';
-import { EditorState, TextSelection, type Transaction } from '@tiptap/pm/state';
+import { EditorState, Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { ReplaceStep } from '@tiptap/pm/transform';
 import { type EditorProps, EditorView } from '@tiptap/pm/view';
 import { VISUAL_SHORTCUTS } from '../../visual';
@@ -109,6 +109,18 @@ export function partEditor(o: PartOptions, first: Note): PartEditor {
   const redo = () => (o.undo?.redo(), true);
   const compile = () => (requestCompile(), true);
   const exit = o.exit;
+  /**
+   * Ctrl+Home and Ctrl+End go to the start and the end of the part, not of the page: left to the
+   * browser, they took the caret out of the part to the end of the page's text (P20).
+   */
+  const edge =
+    (end: boolean, extend: boolean) =>
+    (state: EditorState, dispatch?: (tr: Transaction) => void) => {
+      const to = end ? Selection.atEnd(state.doc) : Selection.atStart(state.doc);
+      const sel = extend ? TextSelection.create(state.doc, state.selection.anchor, to.head) : to;
+      dispatch?.(state.tr.setSelection(sel).scrollIntoView());
+      return true;
+    };
 
   const view: EditorView = new EditorView(
     { mount: document.createElement('div') },
@@ -126,6 +138,10 @@ export function partEditor(o: PartOptions, first: Note): PartEditor {
             ArrowRight: (state) => atEnd(state) && exit('after'),
             ArrowUp: (state, _d, v) => !!v?.endOfTextblock('up') && exit('before'),
             ArrowDown: (state, _d, v) => !!v?.endOfTextblock('down') && exit('after'),
+            'Mod-Home': edge(false, false),
+            'Mod-End': edge(true, false),
+            'Shift-Mod-Home': edge(false, true),
+            'Shift-Mod-End': edge(true, true),
             [VISUAL_SHORTCUTS.undo]: undo,
             'Mod-y': redo,
             [VISUAL_SHORTCUTS.redo]: redo,

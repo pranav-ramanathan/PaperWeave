@@ -27,7 +27,7 @@ const docOf = (src: string): { doc: PMNode; m: ReturnType<typeof model> } => {
     m.blocks.map((b) =>
       b.body.kind === 'raw'
         ? schema.node('raw_block', { src: b.body.text, label: b.body.label })
-        : schema.node('paragraph', null, b.body.text ? schema.text(b.body.text) : null),
+        : schema.node('paragraph', null, b.body.text ? schema.text(b.body.text) : undefined),
     ),
   );
   return { doc, m };
