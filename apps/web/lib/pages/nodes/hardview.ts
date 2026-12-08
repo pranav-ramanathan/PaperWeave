@@ -1190,6 +1190,9 @@ export function createHard(env: HardEnv): Hards {
       this.figure?.update(node.attrs.src);
       this.table?.update(node.attrs.src);
       this.draw();
+      // The layout asked this block's height by its new node before the view had it (`height`
+      // finds the view by its node): where it is taller than its picture, it is asked again.
+      if (was !== node && this.table?.extra()) queueMicrotask(() => !this.dead && this.size());
       return true;
     }
 

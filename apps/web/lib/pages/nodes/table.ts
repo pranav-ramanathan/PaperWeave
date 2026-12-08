@@ -19,13 +19,18 @@
 //   picture (hardview.ts); a click in a cell of the selected table puts the caret there. Tab,
 //   Enter and an arrow past a cell's end go to the next cell (the caption counts as one, in
 //   reading order), and past the last, to the text after the table; Shift+Tab and an arrow past
-//   its start go back; Escape gives the table back, selected.
+//   its start go back; Escape gives the table back, selected. The spaces after a cell's words
+//   on its line are its own in the text (P29a), but not where the caret goes: End, a click past
+//   the words and an arrow stop at their end, so that Backspace there deletes what is seen.
 // - **The bar.** Shown on the selected table; Tab from the table goes into it. LaTeX opens the
 //   source under the table, as Enter does; Escape comes back to the table drawn as cells. "Add a
 //   row" puts an empty row after the last (`tableEdit`), with the caret in its first cell. A row
 //   added makes the table that much taller until the next build draws it.
 import type { FloatPart, Note } from '@paperweave/bridge';
 import { floatParts, type Table, tableEdit } from '@paperweave/latex';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { TextSelection, type Transaction } from '@tiptap/pm/state';
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import type { MiniExit } from '../mini-editor';
 import { blockChange, type FigureEnv } from './float';
 import { type PartEditor, partEditor } from './footnote';
@@ -133,6 +138,7 @@ export const TABLE_CSS = `
 .pg-tab .pg-tab-text{display:inline-block;vertical-align:top;max-width:100%;text-align:justify;text-align-last:left;outline:none;white-space:pre-wrap;min-height:1em;border-radius:2px}
 .pg-tab .pg-tab-text p{margin:0;padding:0;text-indent:0;white-space:pre-wrap}
 .pg-tab .pg-tab-text p::before{content:var(--pg-tab-label,"")}
+.pg-tab .pg-tab-after{font-size:0;line-height:0}
 .pg-tab .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.9em;color:#14325c}
 .pg-root[data-reading] .pg-hard-wrap .pg-tab{position:static}
 .pg-root[data-reading] .pg-tab-on .pg-hard-body{display:none}
@@ -446,6 +452,7 @@ export class TableView {
         first,
       ),
     };
+    if (which !== 'caption') wordsOnly(slot.part.view, () => this.exit(slot, 'after'));
     slot.part.view.dom.addEventListener('focus', () => {
       // The caret came into a cell: the table is the page's selection, quietly, and what is
       // typed here is an undo step of its own.
@@ -502,6 +509,59 @@ export class TableView {
       this.draw();
     } else this.want = null;
   }
+}
+
+/** Where a cell's words end in its editor: before the spaces after them. */
+const wordsEnd = (doc: PMNode) => {
+  const last = doc.firstChild?.lastChild;
+  const spaces = last?.isText ? /[ \t]*$/.exec(last.text!)![0].length : 0;
+  return doc.content.size - 1 - spaces;
+};
+
+/**
+ * Keep a cell's caret in its words (`wordsEnd`): a move past them stops at their end, End goes
+ * there, and Right there leaves the cell (`after`). The spaces after them take no room, so that a
+ * column is aligned on its words, as TeX aligns it. What is typed moves the caret as it would.
+ */
+function wordsOnly(view: EditorView, after: () => void) {
+  const dispatch = view.props.dispatchTransaction!;
+  const toEnd = () =>
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.create(view.state.doc, wordsEnd(view.state.doc))),
+    );
+  view.setProps({
+    dispatchTransaction(tr: Transaction) {
+      const end = wordsEnd(tr.doc);
+      const past = !tr.docChanged && tr.selection.empty && tr.selection.head > end;
+      if (past) tr.setSelection(TextSelection.create(tr.doc, end));
+      dispatch.call(view, tr);
+      // A move the browser made (a click past the words) is put where the editor has it.
+      if (past && view.hasFocus()) {
+        const at = view.domAtPos(end);
+        document.getSelection()?.collapse(at.node, at.offset);
+      }
+    },
+    decorations(state) {
+      const end = wordsEnd(state.doc);
+      const size = state.doc.content.size - 1;
+      return end < size
+        ? DecorationSet.create(state.doc, [Decoration.inline(end, size, { class: 'pg-tab-after' })])
+        : null;
+    },
+  });
+  view.dom.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+      const sel = view.state.selection;
+      if (e.key === 'End') toEnd();
+      else if (e.key !== 'ArrowRight' || !sel.empty || sel.head < wordsEnd(view.state.doc)) return;
+      else after();
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true,
+  );
 }
 
 const same = (a: FloatPart, b: FloatPart) =>
