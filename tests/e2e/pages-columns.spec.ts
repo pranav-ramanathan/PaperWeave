@@ -383,16 +383,18 @@ test('Copied and Perturbed (acmart, sigconf): it builds, its title is a picture 
   const { page, email } = await person(browser, 'pages-columns-acm');
   await openInPages(page, email, files);
   // (Its acknowledgements environment is drawn as its LaTeX: only the title need be a picture.)
-  // Its status names 3 lines hidden on page 1, as it did before: acmart's first `\author`, after a
+  // Its status names 7 lines hidden on page 1. Three, as before: acmart's first `\author`, after a
   // comment line, is read as a paragraph, and its `\affiliation`, drawn as its LaTeX, keeps that
-  // LaTeX's line breaks: four rows, where the layout counted one. That is the front matter of a
-  // class other than `article` (M4, as pages-fidelity.spec.ts has acmart), not its columns; it is
-  // held to as it is, so that a change to it is seen.
+  // LaTeX's line breaks: four rows, where the layout counted one. Four more since the whole paper
+  // opens (more than 30 files, #560): the abstract, in a file of its own, is drawn now, and its
+  // last four lines are under a picture of the front matter after it. That is the front matter of
+  // a class other than `article` (M4, as pages-fidelity.spec.ts has acmart), not its columns; it
+  // is held to as it is, so that a change to it is seen.
   const { build, map } = await settledOn(
     page,
     '',
     '[data-crop="maketitle"]',
-    /^3 lines are hidden, the first on page 1: “”\./,
+    /^7 lines are hidden, the first on page 1: “”\./,
   );
 
   // ---- The title, across both columns: the part of what \maketitle printed that spans them.
