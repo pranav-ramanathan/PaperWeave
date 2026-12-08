@@ -996,22 +996,25 @@ const roughOf = (laid: Laid) => !!laid.rough || laid.parts.some((part) => part.r
 function decorateFar(laid: Laid, p: Placement['blocks'][number], f: Frame): Decoration {
   return Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
     class: `pg-b pg-far s${p.slice}${laid.flush ? ' pg-ni' : ''}`,
-    style: placeOf(p, f),
+    style: placeOf(p, f, laid.node.type.name === 'frozen'),
   });
 }
 
 /**
  * A block's box where the layout put it. Set where a build set it (slices.ts): a padding less
- * than nothing is a margin, and its lines start where TeX's do.
+ * than nothing is a margin, and its lines start where TeX's do. So is the room above a block that
+ * draws its own box (`boxed`: a paragraph that is not valid LaTeX yet, framed and washed): as its
+ * padding, the frame would be drawn round the floats over that room (P15b: a figure and a table
+ * at a page's head, held there, and the damaged paragraph after them set below them).
  */
-const placeOf = (p: Placement['blocks'][number], f: Frame) =>
+const placeOf = (p: Placement['blocks'][number], f: Frame, boxed = false) =>
   p.apart
     ? // A float: out of the flow, where the build set it (slices.ts `Placed.apart`). Above the
       // boxes of the blocks in the flow (G1-F26): the first block set below a float at the head
       // of a page has the float's room as its padding, and its box was over the float, so a
       // click on the table, or on its "This did not compile", went to the equation below it.
       `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${f.colW + ((p.span ?? 1) - 1) * (f.colW + f.colGap)}px;height:${p.height}px;padding-top:0;z-index:1`
-    : p.pad < 0
+    : p.pad < 0 || (boxed && p.pad > 0)
       ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
       : `height:${p.height}px;padding-top:${p.pad}px`;
 
@@ -1025,7 +1028,7 @@ function decorate(
 ): Decoration[] {
   const split = p.splits.length > 0;
   const splitClass = split ? (f.cols > 1 ? ' pg-x pg-multicolumn' : ' pg-x') : '';
-  const where = placeOf(p, f);
+  const where = placeOf(p, f, laid.node.type.name === 'frozen');
   // A paragraph's box is TeX's line box too: as wide as its lines (the abstract's is narrower).
   const { shift, width, firstLineInset } = laid.settled;
   // A single line's horizontal position is still known when earlier edits reflow it vertically.
