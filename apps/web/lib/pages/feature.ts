@@ -80,16 +80,10 @@ export type FeatureEnv = {
     rough(): boolean;
     /**
      * The notes at the foot of slice `k` (P15c: the paginator's `feet`), and where its text is on
-     * the sheets: the top of its slice and the bottom of its last row, from the first sheet's top
-     * (the same when it has no row), and its last row, and whether that row is where the build set
-     * it. Null past the last slice.
+     * the sheets: the top of the slice and the bottom of its last row, from the first sheet's top
+     * (the same when it has no row). Null past the last slice.
      */
-    foot(k: number): {
-      feet: readonly NotePart[];
-      top: number;
-      bottom: number;
-      last: { b: number; row: number; fixed: boolean } | null;
-    } | null;
+    foot(k: number): { feet: readonly NotePart[]; top: number; bottom: number } | null;
   };
   /** The features' word on a block (`MountedFeature.unlike`): the first that has one, or null. */
   unlike(node: PMNode): string | null;

@@ -216,10 +216,10 @@ test('footnotes: drawn at the foot of their page as the PDF prints them, and typ
   expect(seen.rows.map((r) => [r.sheet, norm(r.text)])).toEqual(
     pdf.map((r) => [r.sheet, norm(r.text)]),
   );
-  const off = seen.rows.map((r, i) => Math.abs(r.y - pdf[i]!.y));
-  expect(
-    off.filter((d) => d > TOLERANCE_PT).map((d, i) => `${seen.rows[i]!.text}: ${d.toFixed(2)} pt`),
-  ).toEqual([]);
+  const off = seen.rows
+    .map((r, i) => ({ text: r.text, d: Math.abs(r.y - pdf[i]!.y) }))
+    .filter((r) => r.d > TOLERANCE_PT);
+  expect(off.map((r) => `${r.text}: ${r.d.toFixed(2)} pt`)).toEqual([]);
   // Each note on the page of its mark (a note split by a page break goes on, "continued", after).
   const notes = [...new Set(seen.rows.map((r) => r.note))].filter((n) => !/continued$/.test(n));
   expect(notes).toHaveLength(12);

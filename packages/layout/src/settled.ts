@@ -225,7 +225,11 @@ export function paginateSettled(
   const notesOf = (b: number, line: number, proven: boolean) => {
     for (const [i, note] of (blocks[b].notes ?? []).entries()) {
       if (note.row !== line) continue;
-      const at = proven && note.slices?.length === note.lines ? note.slices : null;
+      // Where the build set its lines, if it says: on a row it proved, or one set on the slice the
+      // build began the note on (a row that flows, or that `fix` stacks, where TeX's rule for the
+      // rows as set here can split the note a line from where the build did).
+      const at =
+        note.slices?.length === note.lines && (proven || note.slices[0] === k) ? note.slices : null;
       if (!at) {
         foot.arrive({ block: b, note: i, from: 0, to: note.lines }, y);
         continue;
@@ -240,6 +244,26 @@ export function paginateSettled(
         from = to;
       }
     }
+  };
+  /**
+   * How far down the slice being filled its text may go once `rows` are set on it below `from`:
+   * TeX's page goal, less the room of the notes at its foot and of those marked on these rows (as
+   * `notesOf` would set them), the notes' glue shrunk as far as it may.
+   */
+  const goalWith = (rows: [number, number][], from: number) => {
+    const f = foot.clone();
+    let natural = from;
+    rows.forEach(([w, r], i) => {
+      if (r === 0 && !(empty && i === 0)) natural += blocks[w].space ?? 0;
+      natural += rowHeight(blocks[w], rules);
+      for (const [ni, note] of (blocks[w].notes ?? []).entries()) {
+        if (note.row !== r) continue;
+        const at = note.slices?.length === note.lines && note.slices[0] === k ? note.slices : null;
+        if (at) f.put({ block: w, note: ni, from: 0, to: at.filter((s) => s === k).length });
+        else f.arrive({ block: w, note: ni, from: 0, to: note.lines }, natural);
+      }
+    });
+    return f.goal + f.shrink;
   };
   /** Slice `to` (and any before it not yet started) starts with row `line` of block `b`. */
   const open = (to: number, b: number, line: number) => {
@@ -495,7 +519,7 @@ export function paginateSettled(
     const tail = (i: number) => tall(rows.slice(i), head === 0) <= to.top - head + FIT;
     const kept = (i: number) => {
       const h = tall(rows.slice(0, i), empty);
-      return h === 0 || used + h <= foot + FIT;
+      return h === 0 || used + h <= Math.min(foot, goalWith(rows.slice(0, i), used)) + FIT;
     };
     let cut = -1;
     let fallback = -1;

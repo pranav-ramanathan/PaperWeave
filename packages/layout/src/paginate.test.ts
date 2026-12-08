@@ -1242,6 +1242,42 @@ describe('article-footnotes: twelve notes, on the pages the PDF has them', () =>
     expect(settled.columns[1].feet![0]).toEqual({ block: 6, note: 1, from: 6, to: 8 });
   });
 
+  test('settled: a paragraph the build did not prove, between two it did, leaves its notes their room', () => {
+    // Block 6 (note 6's paragraph) is not on the build's lines (its line ends could not be read):
+    // it waits between the proven blocks around it and is cut where the page builder may cut.
+    const flowing = (slices?: number[]) => {
+      const blocks = anchored(true);
+      const { at: _, ...rest } = blocks[6]!;
+      blocks[6] = slices
+        ? { ...rest, notes: rest.notes!.map((n, k) => (k === 1 ? { ...n, slices } : n)) }
+        : rest;
+      return paginateSettled(blocks, rules, shape);
+    };
+    const p = flowing();
+    // Page 1 ends where the PDF's does, above its notes, and every note is where the PDF has it.
+    expect([p.columns[1].block, p.columns[1].line]).toEqual([6, 4]);
+    expect(notesByPage(p)).toEqual(pdfNotes);
+    for (const [k, c] of p.columns.entries()) {
+      const room = (c.feet ?? []).reduce(
+        (h, part) => h + noteHeight(notes, part.to - part.from),
+        notes.skip,
+      );
+      expect(p.slices[k].bottom - p.slices[k].top + room, `page ${k + 1}`).toBeLessThanOrEqual(
+        shape.rest.height + notes.shrink + EPS,
+      );
+    }
+    // A note is split where the build split it (here after 5 lines), not where TeX's rule would
+    // split it for the rows as they are set here (after 6).
+    const q = flowing([0, 0, 0, 0, 0, 1, 1, 1]);
+    expect(q.columns[0].feet!.find((part) => part.block === 6 && part.note === 1)).toEqual({
+      block: 6,
+      note: 1,
+      from: 0,
+      to: 5,
+    });
+    expect(q.columns[1].feet![0]).toEqual({ block: 6, note: 1, from: 5, to: 8 });
+  });
+
   test("settled without the build's word on the notes: TeX's insertions on the build's rows", () => {
     expect(notesByPage(paginateSettled(anchored(false), rules, shape))).toEqual(pdfNotes);
   });

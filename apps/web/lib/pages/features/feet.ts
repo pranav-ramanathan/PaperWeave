@@ -263,20 +263,22 @@ export const feet: PagesFeature = {
           if (note) parts.push({ ...p, ...note });
         }
         if (!parts.length) continue;
-        // On the build's baselines where the page's text is where the build set it, and every
-        // line here is one the build printed on this slice.
+        // On the build's baselines where every line here is one the build printed on this slice,
+        // and the page's text ends above them by \skip\footins at least (shrunk as far as it may).
+        const page = Math.floor(k / f.cols);
+        const pdfY = (p: Part, l: number) => page * (f.pageH + f.gap) + p.set.printed![l]!.y * PX;
         const pdf =
-          !!foot.last?.fixed &&
           parts.every((p) => {
             for (let l = p.from; l < p.to; l++) if (p.set.slices?.[l] !== k) return false;
             return true;
-          });
-        const page = Math.floor(k / f.cols);
+          }) &&
+          foot.bottom + rules.skip - rules.shrink <=
+            pdfY(parts[0]!, parts[0]!.from) - rules.sep + 0.5;
         let y = foot.bottom + rules.skip + rules.sep;
         const baselines = parts.map((p) => {
           const out: number[] = [];
           for (let l = p.from; l < p.to; l++) {
-            out.push(pdf ? page * (f.pageH + f.gap) + p.set.printed![l]!.y * PX : y);
+            out.push(pdf ? pdfY(p, l) : y);
             y += rules.leading;
           }
           return out;
