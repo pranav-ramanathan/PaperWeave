@@ -62,14 +62,13 @@ async function exported(page: Page): Promise<Record<string, string>> {
 const savedAs = (page: Page, want: Record<string, string>, message: string) =>
   expect.poll(() => exported(page), { message, timeout: 30_000 }).toEqual(want);
 
-/**
- * The open file in Pages: chosen by hand where the paper opened in Source, as a person does (a
- * paper of several files may open there, lib/pages/opens.ts); a file open in Pages is left so.
- */
+/** The open file is in Pages, as a paper of several files opens: lib/pages/opens.ts sends it to Source no more. */
 async function inPages(page: Page) {
   await expect(page.locator('.editor .source .cm-content')).toBeAttached();
-  const pages = page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Pages' });
-  if ((await pages.getAttribute('aria-pressed')) !== 'true') await pages.click();
+  await expect(
+    page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Pages' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('status').filter({ hasText: /^Opened in Source/ })).toHaveCount(0);
   await expect(page.locator(VIEW)).toBeVisible();
 }
 

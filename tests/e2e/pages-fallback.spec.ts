@@ -1,8 +1,7 @@
 // A paper Pages can't lay out well yet opens in Source, with its real PDF beside the code, and the
-// status says why in one line (lib/pages/opens.ts): two columns (until P15b), or a root file that
-// reads other files (until P36). A one-column article still opens in Pages. Pages chosen by hand
-// for such a file stays chosen after a reload. Runs only where the web server was started with
-// PAGES=1 (README.md, "Test slots").
+// status says why in one line (lib/pages/opens.ts): two columns (until P15b). A one-column article
+// still opens in Pages. Pages chosen by hand for such a file stays chosen after a reload. Runs only
+// where the web server was started with PAGES=1 (README.md, "Test slots").
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
@@ -60,13 +59,6 @@ test('a two-column paper opens in Source and says why; Pages chosen by hand stay
   await page.reload();
   await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
-});
-
-test('a paper in several files opens in Source and says why', async ({ browser }) => {
-  test.setTimeout(150_000);
-  const { page, email } = await person(browser, 'pages-fallback-files');
-  await signInWithPaper(page, email, `Fallback files ${run}`, fixture('ams-multifile'));
-  await inSource(page, 'this paper is split across several files, which Pages doesn’t handle yet');
 });
 
 test('a one-column article still opens in Pages, saying nothing of Source', async ({ browser }) => {
