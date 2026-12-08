@@ -93,7 +93,7 @@ import type { Row } from '../keys';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import { isFootnoteText, unprintedOf } from '../pageone';
 import { type PdfDocLike, PdfDocs } from '../pdfdoc';
-import { percentWords, strayPercent } from '../percent';
+import { escapedWords, escapePercents, percentWords, strayPercent } from '../percent';
 import { footMark, isFootnote, regionsOf, withoutTrailingComments } from '../regions';
 import { readScreen } from '../selection';
 import { type Frame, q } from '../sheets';
@@ -1600,10 +1600,13 @@ export function createHard(env: HardEnv): Hards {
     async leave(how: MiniExit) {
       const o = this.open;
       if (!o || o.busy || this.dead) return;
-      const next = o.mini.value();
+      const typed = o.mini.value();
       // A second Escape after a refusal drops what was typed.
       const dropping = how === 'escape' && o.refused;
-      if (next === o.base || dropping) return this.close(how);
+      if (typed === o.base || dropping) return this.close(how);
+      // A bare `%` still hiding the rest of its line is written `\%` as it is saved, and said:
+      // saved as typed, the row it hides breaks the build (F29-PERCENT).
+      const { text: next, lines: escaped } = escapePercents(typed);
       const what = o.field && fieldWhat(o.field.name);
       const printed = what ? `The ${what}` : this.printed();
       o.busy = true;
@@ -1632,14 +1635,16 @@ export function createHard(env: HardEnv): Hards {
         // after it all the same, never to the page (G1-F16).
         env.held?.release(this);
         if (how !== 'blur' && back && !this.view.isDestroyed) toText(this.view, back.pos, 1);
-        env.say?.(`${printed} saved. It is shown as its LaTeX until the next build.`);
+        env.say?.(
+          `${printed} saved. It is shown as its LaTeX until the next build.${escapedWords(escaped)}`,
+        );
         return;
       }
       this.close(how);
       // Where the keyboard is now, when that is a picture (the next stop after this one).
       const on = how === 'blur' ? null : selectedView(this.view);
       env.say?.(
-        `${printed} saved. Its picture is redrawn after the next build.${on ? ` The keyboard is on ${refName(on.printed())}: Enter edits it.` : ''}`,
+        `${printed} saved. Its picture is redrawn after the next build.${escapedWords(escaped)}${on ? ` The keyboard is on ${refName(on.printed())}: Enter edits it.` : ''}`,
       );
     }
 

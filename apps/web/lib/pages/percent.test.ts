@@ -1,7 +1,7 @@
 // A bare `%` in a box's LaTeX (percent.ts, G1-F29): flagged where it hides what matters on its line,
 // never where it is a comment of the writer's own.
 import { describe, expect, test } from 'vitest';
-import { percentWords, strayPercent } from './percent';
+import { escapedWords, escapePercents, percentWords, strayPercent } from './percent';
 
 const TABLE = String.raw`\begin{table}[h]
   \centering
@@ -39,5 +39,26 @@ describe('strayPercent', () => {
     expect(percentWords({ at: 0, line: 4 })).toBe(
       'Write \\% for a percent sign: the % on line 4 hides the rest of that line from LaTeX. Ctrl+. writes \\% there.',
     );
+  });
+});
+
+describe('escapePercents', () => {
+  test('each bare % taken for a percent sign is written \\%, and its line kept', () => {
+    const latex = row(String.raw`    5 & 82% & 61% \\`);
+    expect(escapePercents(latex)).toEqual({
+      text: row(String.raw`    5 & 82\% & 61\% \\`),
+      lines: [4, 4],
+    });
+    expect(escapePercents(String.raw`\includegraphics[width=50%]{plot}`).text).toBe(
+      String.raw`\includegraphics[width=50\%]{plot}`,
+    );
+    expect(escapedWords([4, 4, 6])).toBe(' \\% was written for each percent sign on lines 4, 6.');
+    expect(escapedWords([4])).toBe(' \\% was written for the percent sign on line 4.');
+  });
+
+  test("a comment of the writer's own is left as it is, and nothing is said", () => {
+    const latex = row(String.raw`    5 & 82 \\ % checked`);
+    expect(escapePercents(latex)).toEqual({ text: latex, lines: [] });
+    expect(escapedWords([])).toBe('');
   });
 });
