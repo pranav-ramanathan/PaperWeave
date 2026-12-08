@@ -13,7 +13,9 @@ const TWO_COLUMNS =
 export function sourceFirst(root: string): string | null {
   const tex = root.replace(/(?<!\\)%.*/g, '');
   if (TWO_COLUMNS.test(tex)) return 'this paper has two columns, which Pages doesn’t lay out yet'; // P15b
-  if (/\\(?:input|include|subfile)(?![a-zA-Z])/.test(tex))
+  // From \begin{document} on (all of it without one): \input{macros} in the preamble is one file.
+  const body = tex.slice(Math.max(0, tex.indexOf('\\begin{document}')));
+  if (/\\(?:input|include|subfile)(?![a-zA-Z])/.test(body))
     return 'this paper is split across several files, which Pages doesn’t handle yet'; // P36
   return null;
 }

@@ -36,7 +36,17 @@ describe('sourceFirst: which papers open in Source, and why', () => {
     expect(sourceFirst(main('ams-multifile'))).toBe(FILES);
     expect(sourceFirst(main('real-biblatex-subfiles'))).toBe(FILES);
     expect(sourceFirst(paper('\\documentclass{article}', '\\include{intro}'))).toBe(FILES);
-    expect(sourceFirst(paper('\\documentclass{article}\n\\input macros'))).toBe(FILES);
+    expect(sourceFirst(paper('\\documentclass{article}', '\\input{intro}'))).toBe(FILES);
+    // No \begin{document}: the whole root is read.
+    expect(sourceFirst('\\documentclass{article}\n\\input{body}\n')).toBe(FILES);
+  });
+
+  it('opens a one-file paper that inputs its macros in the preamble in Pages', () => {
+    // A file of macros read in the preamble (ICLR's \input{math_commands.tex}) leaves the text,
+    // which is what Pages draws, in the one file.
+    expect(sourceFirst(paper('\\documentclass{article}\n\\input macros'))).toBeNull();
+    expect(sourceFirst(paper('\\documentclass{article}\n\\input{math_commands.tex}'))).toBeNull();
+    expect(sourceFirst(paper('\\documentclass{article}\n\\input{macros}'))).toBeNull();
   });
 
   it('reads no comment', () => {
