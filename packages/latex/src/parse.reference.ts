@@ -215,9 +215,16 @@ const ENV = /\{([^{}\\%\n]+)\}/y;
 const DOC = '\\begin{document}';
 /** The environments read as lists, at the top and nested in an item. */
 const LISTS: ReadonlySet<string> = new Set(['itemize', 'enumerate', 'description']);
-/** The blocks whose title, authors and keywords are read (P20a), by label (`frontCommands`). */
+/**
+ * The commands alone on their line whose words are read as front matter (P20a, `frontCommands`).
+ * The preamble's and `\\twocolumn[…]`'s are read too.
+ */
 const FRONT: ReadonlySet<string> = new Set([
-  ...['preamble', 'title', 'icmltitle', 'author', 'icmlauthor', 'keywords', 'twocolumn'],
+  'title',
+  'icmltitle',
+  'author',
+  'icmlauthor',
+  'keywords',
 ]);
 /**
  * The atom an author's words may have, and still be read: `\\and`, between two names. Any other

@@ -329,10 +329,10 @@ export class Bridge {
   }
 
   /**
-   * Whether the text with `edits` made reads the float's part (P29a), or the field (P20a), as `doc`: the parse of that
-   * text has the part, and it shows what was typed. Without this a space typed before a cell's
-   * words would be in the file and not in the cell, and the next letter typed after it would go
-   * after the words.
+   * Whether the text with `edits` made reads the float's part (P29a), or the field (P20a), as
+   * `doc`: the parse of that text has the part, and it shows what was typed. Without this a space
+   * typed before a cell's words would be in the file and not in the cell, and the next letter
+   * typed after it would go after the words.
    */
   private reads(note: Note, edits: Edit[], doc: PMNode): boolean {
     let next = this.model.parsed.src;
