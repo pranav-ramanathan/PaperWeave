@@ -72,7 +72,7 @@ test('a flag says what was there and what is there now', () => {
 });
 
 test('the rules have a version', () => {
-  expect(CLAIM_RULES).toBe('claims-3');
+  expect(CLAIM_RULES).toBe('claims-4');
 });
 
 test('what a number or a direction is about decides whether it moved', () => {
@@ -197,4 +197,15 @@ test('references: the key of \\hyperref is what is referred to', () => {
   expect(
     kinds('See \\hyperref[fig:a]{the figure}.', 'See \\hyperref[fig:a]{this figure}.'),
   ).toEqual([]);
+});
+
+test('subjects: what a finding was found in is part of the claim', () => {
+  const [subject] = claimChanges('It helped mice.', 'It helped patients.');
+  expect(describeClaimChange(subject)).toBe(
+    'Whom or what it was found in differs: mouse → patient.',
+  );
+  // Singular and plural are one subject, and saying it twice adds nothing.
+  expect(
+    claimChanges('The mice gained weight.', 'Each mouse gained weight; the mice ate.'),
+  ).toEqual([{ kind: 'scope', was: [], now: ['each'] }]);
 });
