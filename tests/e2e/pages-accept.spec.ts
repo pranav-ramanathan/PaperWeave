@@ -137,8 +137,6 @@ if (KIT)
       dir: KIT,
       root: 'example_paper.tex',
       kind: 'the real icml2026.sty example paper, each section in a sections/*.tex \\input file',
-      missing:
-        'P36-view (#543): every section is in an \\input file, which Pages does not draw yet',
       files: () => split(kit(), 'example_paper.tex'),
     },
   );
