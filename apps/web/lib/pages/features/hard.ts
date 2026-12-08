@@ -41,6 +41,11 @@ export const hard: PagesFeature = {
       theorems: theoremsOf(source.prose),
       frame: f,
       held: source.held,
+      undo: {
+        undo: () => source.undo.undo(),
+        redo: () => source.undo.redo(),
+        stop: () => source.undo.stopCapturing(),
+      },
       rowAt: (pos) => env.layout.rowAt(pos),
       rowsOf: (b) => env.layout.rows(b),
     });
