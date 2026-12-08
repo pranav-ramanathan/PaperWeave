@@ -123,11 +123,49 @@ export const keyOf = (fields: readonly FrontField[], f: FrontField) =>
 
 // ---- matched to the print ----------------------------------------------------------------------
 
+/** The class of a field's box: the field, and the text typed in it, are inside it. */
+export const FRONT_CLASS = 'pg-front';
+
 /** A printed line of the block, and the piece of the block's picture it is in. */
 export type FrontLine = PrintedLine & { piece: number };
 
 /** Where a field was printed: its lines (`from` to `to`), and the run its words start at. */
 export type FrontMatch = { from: number; to: number; run: number };
+
+/**
+ * Where the fields were found in the last few prints (`FrontPrint.key`), by field (`keyOf`). A
+ * print is a build's: once its title was found in it, it is where that build printed the title,
+ * whatever the title is typed into since. A block matched again before the next build (its view
+ * drawn again, a field gone and back) is set where it was, not taken for the picture because the
+ * words typed since are not the ones printed.
+ */
+const FOUND = new Map<string, Map<string, FrontMatch>>();
+
+/**
+ * The fields found in `print`: by their words (`matchFront`) where the title is found that way;
+ * else where they were found in that print before, as the text was then.
+ */
+export function foundIn(
+  key: string,
+  lines: readonly PrintedLine[],
+  fields: readonly FrontField[],
+): Map<FrontField, FrontMatch> {
+  const found = matchFront(lines, fields);
+  if ([...found.keys()].some((f) => f.name === 'title')) {
+    FOUND.delete(key);
+    FOUND.set(key, new Map([...found].map(([f, m]) => [keyOf(fields, f), m])));
+    if (FOUND.size > 16) FOUND.delete(FOUND.keys().next().value!);
+    return found;
+  }
+  const before = FOUND.get(key);
+  if (!before) return found;
+  const out = new Map<FrontField, FrontMatch>();
+  for (const f of fields) {
+    const m = before.get(keyOf(fields, f));
+    if (m) out.set(f, m);
+  }
+  return out;
+}
 
 /**
  * Each field with words, found in order among the block's printed lines: lines whose letters and
@@ -458,7 +496,7 @@ export class Front {
   /** Each field found in the print drawn over it, where the title is found; else none. */
   private match(print: FrontPrint) {
     const fields = this.env.fields();
-    const found = matchFront(print.lines, fields);
+    const found = foundIn(print.key, print.lines, fields);
     if (![...found.keys()].some((f) => f.name === 'title')) return;
     for (const f of fields) {
       const m = found.get(f);
@@ -505,7 +543,7 @@ export class Front {
     const note = this.noteOf(key);
     if (!note) return null;
     const box = document.createElement('div');
-    box.className = 'pg-front';
+    box.className = FRONT_CLASS;
     box.dataset.field = f.name;
     // The title is the paper's heading (DESIGN 3.2).
     if (f.name === 'title') {

@@ -246,6 +246,68 @@ The body of the paper stays unchanged.
   );
 });
 
+test('a title being typed in is not drawn again under the keys as the paper’s look arrives', async ({
+  browser,
+}) => {
+  const main = String.raw`\documentclass{article}
+\title{The original paper title}
+\author{Ada Example}
+\date{}
+\begin{document}
+\maketitle
+
+The body of the paper stays unchanged.
+\end{document}
+`;
+  const { page, email } = await person(browser, 'pages-title-look');
+  // The paper's own look is held back until the title is being typed in: it arrives then, and the
+  // page is drawn again in it, a new view (CI, 1 run in 5: the field was taken down mid-word, the
+  // keys after it went nowhere, and the new view showed the picture).
+  let showLook = () => {};
+  const look = new Promise<void>((r) => (showLook = r));
+  await page.route('**/projects/*/builds/*/look', async (route) => {
+    await look;
+    await route.fallback();
+  });
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await openPaper(page, await zipOf('Title look', main));
+
+  const title = page.locator(`${GALLEY} [data-crop="maketitle"]`);
+  const field = title.getByRole('textbox', { name: 'Paper title' });
+  await field.click({ timeout: 60_000 });
+  await expect(field).toHaveText('The original paper title');
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'pending');
+  await page.locator(GALLEY).evaluate((el) => el.setAttribute('data-was', ''));
+  const buildLines = '**/builds/*/lines';
+  await page.route(buildLines, (route) => route.fulfill({ status: 202, json: { pending: true } }));
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('A & B');
+  const arrived = page.waitForResponse('**/builds/*/look');
+  showLook();
+  await arrived;
+  await page.keyboard.type(' in practice');
+  // Not drawn again while the field has the keyboard: the field is the one typed in.
+  await expect(field).toBeFocused();
+  await expect(field).toHaveText('A & B in practice');
+  await expect(page.locator(`${GALLEY}[data-was]`)).toHaveCount(1);
+  await field.press('Escape');
+  // Left, the page is drawn again in the paper's look, and the title is still drawn as the text
+  // typed, where the build printed it, until a build prints it.
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 60_000 });
+  await expect(page.locator(`${GALLEY}[data-was]`), 'the page was drawn again').toHaveCount(0);
+  await expect(title.getByRole('heading', { name: 'A & B in practice' })).toBeVisible();
+  await expect(field).toHaveText('A & B in practice');
+  await page.unroute(buildLines);
+  await expect(title.getByRole('img', { name: /A & B in practice.*Ada Example/ })).toBeVisible({
+    timeout: 60_000,
+  });
+  await typingSaved(page);
+  expect((await downloaded(page)).toString()).toBe(
+    main.replace('The original paper title', String.raw`A \& B in practice`),
+  );
+});
+
 test('typing, deleting, Enter and undo on the pages write what the source view writes', async ({
   browser,
 }) => {

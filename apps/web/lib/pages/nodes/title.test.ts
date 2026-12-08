@@ -5,7 +5,7 @@ import { model } from '@paperweave/bridge';
 import { parse } from '@paperweave/latex';
 import { expect, test } from 'vitest';
 import { linesOf, type PrintedRun } from '../biblist';
-import { type FrontField, frontOf, lettersOf, matchFront, placeOf } from './title';
+import { type FrontField, foundIn, frontOf, lettersOf, matchFront, placeOf } from './title';
 import { schema } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 
@@ -139,6 +139,28 @@ test('article: the title and both authors found on their lines, centred', () => 
   expect(t.left).toBeCloseTo(125.8, 0);
   expect(t.width).toBeCloseTo(358.66, 0);
   expect(placeOf(lines, found.get(authors)!, rect, authors.words!).centred).toBe(true);
+});
+
+test('a title typed into since its build is still found where that build printed it', () => {
+  // The view drawn again while the title is ahead of the build (the paper's look arriving, a field
+  // gone and back): its words are no longer the printed ones, and it was shown as the picture.
+  const lines = linesOf([
+    run('The original paper title', 220.4, 184.5, 17.22, 170.2),
+    run('Ada Example', 268.1, 214.8, 11.96, 60.3),
+  ]);
+  const before = [field('title', 'The original paper title'), field('author', 'Ada Example')];
+  const at = foundIn('build-1|1:0,0,10,10', lines, before);
+  expect([...at.values()]).toEqual([
+    { from: 0, to: 0, run: 0 },
+    { from: 1, to: 1, run: 0 },
+  ]);
+  const typed = [field('title', 'A & B in pra'), field('author', 'Ada Example')];
+  expect(matchFront(lines, typed).has(typed[0]!)).toBe(false);
+  const again = foundIn('build-1|1:0,0,10,10', lines, typed);
+  expect(again.get(typed[0]!)).toEqual({ from: 0, to: 0, run: 0 });
+  expect(again.get(typed[1]!)).toEqual({ from: 1, to: 1, run: 0 });
+  // Another print (another build) is matched by the words alone: it never held the title.
+  expect(foundIn('build-2|1:0,0,10,10', lines, typed).has(typed[0]!)).toBe(false);
 });
 
 test('IEEEtran: a title on two lines steps as they do; the author in markup is not looked for', () => {
