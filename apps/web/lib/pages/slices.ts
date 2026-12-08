@@ -244,6 +244,24 @@ function placeSet(block: Block, pag: Pagination, b: number, g: number, rules: Ru
 export const jumpAt = (p: Placed, row: number) =>
   p.jumps ? (p.jumps[row] ?? null) : (p.splits.find((s) => s.row === row)?.jump ?? null);
 
+/**
+ * The margin above each item of a split list after the first (null for none): the jump in the
+ * flow before its row, and what the item before it rose above its own top. An item that goes on
+ * at the head of the next column beside it ends above where it began, but its box in the browser
+ * is never less than nothing high: without that, the next item would start at its top.
+ */
+export function itemMargins(p: Placed, items: { row: number; lines: number }[], lh: number) {
+  let rose = 0;
+  return items.map((it, i) => {
+    const own = i > 0 ? jumpAt(p, it.row) : null;
+    let h = 0;
+    for (let li = 0; li < it.lines; li++) h += lh + (li > 0 ? (jumpAt(p, it.row + li) ?? 0) : 0);
+    const margin = own === null && rose === 0 ? null : (own ?? 0) + rose;
+    rose = Math.min(0, h);
+    return margin;
+  });
+}
+
 /** The slice a block's row is in, and the row that slice starts with (0 for its first). */
 export function sliceOfRow(p: Placed, row: number) {
   let slice = p.slice;

@@ -98,7 +98,16 @@ import { pressOf } from './press';
 import { readScreen } from './selection';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
-import { jumpAt, place, type Placement, rowBox, sliceOfRow, sliceRules, target } from './slices';
+import {
+  itemMargins,
+  jumpAt,
+  place,
+  type Placement,
+  rowBox,
+  sliceOfRow,
+  sliceRules,
+  target,
+} from './slices';
 import type { HeldEdits } from './held';
 import { altTool, type Held, hold, type PagesTool, TOOL_KEYS, whereHeld } from './tools';
 import { type Refused, refusedWords, type SourceRange, stretchOf } from './stretch';
@@ -1030,9 +1039,14 @@ function decorate(
       ...(pinned ? { 'data-pinned': '' } : {}),
     }),
   ];
+  // A list item after the first starts where its row goes by the margin above it.
+  const margins = itemMargins(
+    p,
+    laid.parts.map((part) => ({ row: part.row, lines: part.lines.length })),
+    laid.lh,
+  );
   laid.parts.forEach((part, i) => {
-    // A list item after the first starts where its row goes by the margin above it.
-    const jump = i > 0 ? jumpAt(p, part.row) : null;
+    const jump = margins[i];
     const rightItem =
       split &&
       f.cols > 1 &&

@@ -3,7 +3,7 @@ import { type Block, sliceOfLine } from '@paperweave/layout';
 import { expect, test } from 'vitest';
 import { breakLines, keepLines, type Measure, type Para, widthOf } from './lines';
 import { ARTICLE, type Frame, q } from './sheets';
-import { jumpAt, offset, place, rowBox, sliceOfRow, target } from './slices';
+import { itemMargins, jumpAt, offset, place, rowBox, sliceOfRow, target } from './slices';
 
 // A font where every character is 7 px wide and a space 3 px: widths are easy to check.
 const measure: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 3 : 7), 0);
@@ -133,6 +133,48 @@ test('every slice starts a whole number of columns down the galley', () => {
       if (next) expect(pag.slices[k].bottom - pag.slices[k].top).toBeLessThanOrEqual(f.colH + 1e-6);
     }
   }
+});
+
+// P15b: a list whose item goes on at the head of the next column, beside it. The item's later
+// rows are moved there by a jump in the flow that goes up (view.ts, decorate), so the item's own
+// lines end above its top; a box in the browser is never less than nothing high, so the next item
+// began at that item's top, over the lines of the one before it (DAWN's page 2 in two columns).
+test('the items after a list item that goes on into the next column start where their rows are', () => {
+  const f = { ...ARTICLE, cols: 2, colH: 10 * ARTICLE.lineH };
+  const lh = f.lineH;
+  const blocks: Block[] = [
+    { id: 'prose', kind: 'text', lines: 5, changed: true },
+    { id: 'list', kind: 'text', lines: 12, changed: true },
+  ];
+  const p = place(blocks, rules, f).blocks[1];
+  expect(p.splits).toHaveLength(1);
+  const r = p.splits[0].row;
+  expect(r).toBeGreaterThan(1);
+  expect(r).toBeLessThan(8);
+  expect(p.splits[0].jump).toBeLessThan(0);
+  // Its second item has the column's last row and the next column's first two.
+  const items = [
+    { row: 0, lines: r - 1 },
+    { row: r - 1, lines: 3 },
+    { row: r + 2, lines: 2 },
+    { row: r + 4, lines: 12 - (r + 4) },
+  ];
+  const margins = itemMargins(p, items, lh);
+  // As the browser lays the items out: each below the one before, by its margin, and no item's
+  // box less than nothing high.
+  let bottom = p.top + offset(p.slice, f).y + p.pad;
+  items.forEach((it, i) => {
+    const top = bottom + (i > 0 ? (margins[i] ?? 0) : 0);
+    let y = top;
+    for (let li = 0; li < it.lines; li++) {
+      if (li > 0) y += lh + (jumpAt(p, it.row + li) ?? 0);
+      expect(y, `row ${it.row + li}, item ${i + 1}`).toBeCloseTo(
+        rowBox(p, it.row + li, lh, f).y,
+        6,
+      );
+    }
+    bottom = top + Math.max(0, y + lh - top);
+  });
 });
 
 test('the rows of a split block are shown at the head of the slice they are in', () => {
