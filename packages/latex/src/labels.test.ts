@@ -255,14 +255,26 @@ test('odd and missing .aux text: natbib entries', () => {
     // A number that is not plain text is no entry; a part that is not is left out.
     '\\bibcite{macro}{{\\relax 3}{2001}{{A}}{{}}}',
     '\\bibcite{unknown}{{4}{2002}{{\\foo{B}}}{{}}}',
+    // Review of #542: only what natbib writes, its groups and nothing else, with at least the
+    // number and the year. A lone group is not natbib's (it writes all four).
     '\\bibcite{short}{{5}}',
+    '\\bibcite{after}{{8}{2005}{{E}}{{}}x}',
     '\\bibcite{}{{6}{2003}{{C}}{{}}}',
     '\\bibcite{broken}{{7}{2004}{{D}',
   ].join('\n');
   expect(auxNatbib(aux)).toEqual({
     unknown: { number: '4', year: '2002' },
-    short: { number: '5' },
   });
+});
+
+// Review of #542: `alpha` keeps a braced author's letters in a group: the label "Wor20" is
+// written `\bibcite{who2020}{{Wor}20}`. Read as natbib's groups, it was the number "Wor", and the
+// page drew that where the PDF prints "[Wor20]".
+test("a label of LaTeX's own bibliography that starts with a group is not natbib's", () => {
+  const aux = '\\bibcite{who2020}{{Wor}20}';
+  expect(auxNatbib(aux)).toEqual({});
+  // Nor a plain label: what its braces print is not known here, so it is left to the PDF.
+  expect(auxCites(aux)).toEqual({});
 });
 
 test('the text of a piece of a reference: ties, accents, letters, dashes; nothing guessed', () => {
@@ -281,4 +293,26 @@ test('the text of a piece of a reference: ties, accents, letters, dashes; nothin
   // Escaped, they are the characters themselves.
   expect(bibText('Smith \\$ Co and A\\_B')).toBe('Smith $ Co and A_B');
   expect(bibText('\\emph{x}')).toBeUndefined();
+});
+
+// Review of #542: a macro named as a property every object has is no letter of TeX's. It was read
+// as JavaScript's function, and the function's source was stored as the text.
+test('a macro named like an object property is not a letter', () => {
+  expect(bibText('\\toString')).toBeUndefined();
+  expect(bibText('A \\constructor{} B')).toBeUndefined();
+});
+
+// Review of #542: bare `#`, `%` and `&` do not print as themselves (a parameter, a comment, an
+// alignment tab), and what a bare `"` prints depends on the font encoding (ligature.ts).
+test('bare special characters are not guessed', () => {
+  expect(bibText('Smith & Wesson')).toBeUndefined();
+  expect(bibText('A#B')).toBeUndefined();
+  expect(bibText('50% Group')).toBeUndefined();
+  expect(bibText('"Bud" Smith')).toBeUndefined();
+});
+
+// Review of #542: TeX prints curly quotes at ` and ', and one double quote for two (ligature.ts).
+test('quotes are the curly ones TeX prints', () => {
+  expect(bibText("O'Brien and D`Arcy")).toBe('O’Brien and D‘Arcy');
+  expect(bibText("``Bud'' Smith")).toBe('“Bud” Smith');
 });

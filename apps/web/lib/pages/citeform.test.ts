@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { type AuxCite, citeByForm, citeForms, citeParts, noteText } from './citeform';
+import {
+  type AuxCite,
+  citeByForm,
+  citeForms,
+  citeParts,
+  drawableCites,
+  noteText,
+} from './citeform';
 
 // What pdflatex printed and pdf.js read for each citation of three small papers (CITE-AUX), and
 // the .aux of each. Each citation is drawn from the others (left out of what is learnt): what the
@@ -63,6 +70,10 @@ describe('citeParts and noteText', () => {
     expect(noteText('')).toBeUndefined();
     expect(noteText('\\S~3')).toBeUndefined();
     expect(noteText('$x$')).toBeUndefined();
+    // Review of #542: TeX prints curly quotes (ligature.ts), and a bare `"` by the font encoding.
+    expect(noteText("Knuth's view")).toBe('Knuth’s view');
+    expect(noteText("the ``ideal'' case")).toBe('the “ideal” case');
+    expect(noteText('the "ideal" case')).toBeUndefined();
   });
 });
 
@@ -120,6 +131,47 @@ describe('a citation drawn in the form proven citations of its command print', (
     // The unstarred commands still print the short list.
     const short = forms([['\\citet{knuth1984}', 'Knuth (1984)']], NAT);
     expect(citeByForm('\\citet{larson2014}', short, NAT)).toBe('Larson et al. (2014)');
+  });
+
+  // Review of #542: natbib's capitalised commands print the first letter of each author list as a
+  // capital (\NAT@Up), which the .aux does not hold: "van Dijk" is printed "Van Dijk". Left to
+  // the PDF, as is any command named with a capital (the convention for one that capitalises).
+  test("natbib's capitalised commands are left to the PDF", () => {
+    const cites: Record<string, AuxCite> = {
+      ...NAT,
+      vandijk2001: { number: '5', year: '2001', short: 'van Dijk' },
+    };
+    const printed: [string, string][] = [
+      ['\\Citet{knuth1984}', 'Knuth (1984)'],
+      ['\\Citep{knuth1984}', '(Knuth, 1984)'],
+      ['\\Citeauthor{knuth1984}', 'Knuth'],
+    ];
+    const f = forms(printed, cites);
+    for (const cmd of ['Citet', 'Citep', 'Citeauthor'])
+      expect(citeByForm(`\\${cmd}{vandijk2001}`, f, cites), cmd).toBeUndefined();
+  });
+
+  // Review of #542: under natbib's longnamesfirst, a key's first citation prints its long author
+  // list and the later ones its short list; which one is first is the PDF's to say. A key whose
+  // lists differ is left to the PDF there, but for those \shortcites names (short throughout).
+  test("natbib's longnamesfirst: a key whose lists differ is not drawn, unless \\shortcites names it", () => {
+    const paper = '\\documentclass{article}\n\\usepackage[round,longnamesfirst]{natbib}\n';
+    const printed: [string, string][] = [
+      // The first citation of larson2014, in the long list: it says nothing of the form.
+      ['\\citet{larson2014}', 'Larson, Smith, and Jones (2014)'],
+      ['\\citet{knuth1984}', 'Knuth (1984)'],
+    ];
+    const cites = drawableCites(NAT, paper);
+    const f = forms(printed, cites);
+    expect(citeByForm('\\citet{larson2014}', f, cites)).toBeUndefined();
+    expect(citeByForm('\\citet{lamport1978}', f, cites)).toBe('Lamport (1978)');
+    const named = drawableCites(NAT, `${paper}\\shortcites{lamport1978, larson2014}\n`);
+    expect(citeByForm('\\citet{larson2014}', forms(printed.slice(1), named), named)).toBe(
+      'Larson et al. (2014)',
+    );
+    // Without the option, or with it only in a comment, every key is drawn.
+    expect(drawableCites(NAT, '\\usepackage[round]{natbib}')).toBe(NAT);
+    expect(drawableCites(NAT, '% \\usepackage[longnamesfirst]{natbib}')).toBe(NAT);
   });
 
   test("natbib's \\citet puts a pre note inside the brackets: not drawn from \\citep's", () => {
