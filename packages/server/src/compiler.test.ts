@@ -31,6 +31,32 @@ test('a package loaded by the paper own class or style, through RequirePackage',
   ).toBe('xelatex');
 });
 
+test('a class that loads a package only under XeTeX or LuaTeX (acmart) is built with pdfLaTeX', () => {
+  // acmart.cls, as a paper ships it: unicode-math in the branch for the Unicode engines only.
+  const acmart = [
+    '\\LoadClass{article}',
+    '\\ifPDFTeX',
+    '  \\RequirePackage[tt=false, type1=true]{libertine}',
+    '\\else',
+    '  \\RequirePackage{unicode-math}',
+    '\\fi',
+  ].join('\n');
+  expect(
+    compiler({
+      'main.tex': '\\documentclass[sigconf]{acmart}\n\\begin{document}Hi.\\end{document}\n',
+      'acmart.cls': acmart,
+    }),
+  ).toBe('pdflatex');
+  // The paper's own preamble still decides, whatever its class tests.
+  expect(
+    compiler({
+      'main.tex':
+        '\\documentclass{acmart}\n\\usepackage{fontspec}\n\\begin{document}Hi.\\end{document}\n',
+      'acmart.cls': acmart,
+    }),
+  ).toBe('xelatex');
+});
+
 test('a commented-out package does not count', () => {
   expect(compiler({ 'main.tex': doc('% \\usepackage{fontspec}') })).toBe('pdflatex');
   expect(compiler({ 'main.tex': doc('\\input{p}'), 'p.tex': '% \\usepackage{fontspec}\n' })).toBe(

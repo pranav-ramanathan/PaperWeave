@@ -98,6 +98,8 @@ const ENGINE_OF: Record<string, Compiler> = {
 };
 const LOADS =
   /\\(?:usepackage|RequirePackage|documentclass|LoadClass)\*?(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g;
+/** A test of the engine running the file: `\ifPDFTeX`, `\ifxetex`, `\ifluatex`, `\iftutex`... */
+const ENGINE_TEST = /\\if(?:PDFTeX|pdftex|XeTeX|xetex|LuaTeX|luatex|tutex|TUTeX)(?![a-zA-Z])/;
 
 /**
  * `% !TEX program = xelatex`, or else packages that only work on one engine, loaded in the
@@ -132,7 +134,14 @@ function compilerFor(texts: Record<string, string>, root: string, graph: Graph):
       }
   };
   scan(body < 0 ? rootText : rootText.slice(0, body));
-  for (const p of scanned) if (p !== root) scan(uncomment(texts[p] ?? ''));
+  for (const p of scanned) {
+    if (p === root) continue;
+    const text = uncomment(texts[p] ?? '');
+    // A class or style that asks which engine runs it (acmart's \ifPDFTeX) loads its packages for
+    // each engine: what it loads under one does not say the paper needs that one.
+    if (/\.(sty|cls)$/.test(p) && ENGINE_TEST.test(text)) continue;
+    scan(text);
+  }
   return found.has('lualatex') ? 'lualatex' : found.has('xelatex') ? 'xelatex' : 'pdflatex';
 }
 
