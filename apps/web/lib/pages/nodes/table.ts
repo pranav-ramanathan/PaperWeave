@@ -156,6 +156,7 @@ type Read = {
   columns: Column[];
   rules: Rule[];
   label: string | null;
+  caption: boolean;
   captionAbove: boolean;
   centred: boolean;
 };
@@ -226,11 +227,6 @@ export class TableView {
     this.bar.append(this.latexButton, this.rowButton);
     this.root.append(this.bar);
     host.append(this.root);
-  }
-
-  /** Whether it is drawn as a table now (not its picture). */
-  shown(): boolean {
-    return !this.root.hidden;
   }
 
   /** Whether an event's target is one of its parts or its bar (not the page's to handle). */
@@ -311,6 +307,7 @@ export class TableView {
       columns,
       rules,
       label,
+      caption: !!f.caption,
       captionAbove: !!f.caption && f.caption.at < table.spec.at,
       centred: /\\centering(?![a-zA-Z])|\\begin\{center\}/.test(this.src.slice(0, table.spec.at)),
     };
@@ -329,7 +326,7 @@ export class TableView {
       r.rules,
       r.captionAbove,
       r.centred,
-      !!floatParts(this.src)?.caption,
+      r.caption,
     ]);
     if (shape !== this.shape) this.make(r, shape);
     else if (this.slots.some((s) => !s.part.sync())) {
@@ -413,7 +410,7 @@ export class TableView {
     grid.append(body);
     this.grid = grid;
 
-    const caption = this.now('caption') && document.createElement('div');
+    const caption = r.caption ? document.createElement('div') : null;
     if (caption) {
       caption.className = 'pg-tab-cap';
       const slot = this.slot('caption', 'Caption');
