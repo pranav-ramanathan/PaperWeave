@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { newPaper, person, run, signIn } from './helpers';
+import { person, run } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -60,13 +60,13 @@ test('a paper in several files opens in Source and says why; Pages chosen by han
   await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
 });
 
+// acmart's sigconf, in one file. (The IEEE template reads its sections from other files.)
 test('a two-column paper opens in Pages, saying nothing of Source (P15b)', async ({ browser }) => {
   test.setTimeout(150_000);
   const { page, email } = await person(browser, 'pages-fallback-two');
-  await page.goto('/sign-in');
-  await signIn(page, email);
-  await newPaper(page, `Fallback two columns ${run}`, 'ieee');
+  await signInWithPaper(page, email, `Fallback two columns ${run}`, fixture('real-acm'));
   await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible();
+  await expect(page.locator('.editor .source .cm-content')).toBeAttached();
   await expect(page.getByRole('status').filter({ hasText: OPENED })).toHaveCount(0);
 });
 
