@@ -5,7 +5,8 @@
 // The same blob carries the block rectangles (DESIGN 4.6, blockRects()): where each block the
 // page view cannot draw sits on the pages, from the same SyncTeX. And the label of each citation
 // key, which the builder read from the build's .aux (`builds.cites`, CITE-AUX): the page draws a
-// citation the map cannot prove with it (apps/web lib/pages/printed.ts `citedByLabel`).
+// citation the map cannot prove with it (apps/web lib/pages/printed.ts `citedByLabel`); natbib's
+// number, year and authors where natbib wrote them.
 //
 // Behind PAGES=1, like everything of Pages on the server.
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -16,6 +17,7 @@ import {
   lineMap,
   type LineMap,
   type LineMapPage,
+  type NatCite,
   parseSyncTeX,
   texText,
 } from '@paperweave/latex';
@@ -54,7 +56,10 @@ export async function pdfText(bytes: Uint8Array): Promise<LineMapPage[]> {
  * What is stored for a build: its line map, its block rectangles, and the label of each citation
  * key from its .aux (absent for a build made before they were read).
  */
-export type BuildMap = LineMap & { rects: BlockRect[]; cites?: Record<string, string> };
+export type BuildMap = LineMap & {
+  rects: BlockRect[];
+  cites?: Record<string, string | NatCite>;
+};
 
 /**
  * The line map of one stored build: its PDF, its SyncTeX (gzipped, as the builder stores it) and

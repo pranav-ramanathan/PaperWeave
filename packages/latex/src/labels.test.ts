@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { auxCites, auxLabels, citeIndex, labelIndex } from './labels.ts';
+import { auxCites, auxLabels, auxNatbib, bibText, citeIndex, labelIndex } from './labels.ts';
 import { fixtureFiles } from './testutil.ts';
 
 const text = (path: string) => Buffer.from(fixtureFiles()[path]).toString();
@@ -213,4 +213,65 @@ test('a label given as an option of a listing is a label', () => {
   // Citations are not affected.
   const src = '\\begin{lstlisting}[label={lst:a}]\nx\n\\end{lstlisting} \\cite{k}';
   expect(citeIndex(src).map((c) => c.key)).toEqual(['k']);
+});
+
+// CITE-AUX: what natbib's \bibcite says of each key, as text. The .aux of a real pdflatex build
+// with natbib and plainnat (four references, one with three authors, one with an umlaut).
+test("natbib's labels are read from the .aux as the text they print", () => {
+  const aux = [
+    '\\relax ',
+    '\\citation{knuth1984}',
+    '\\bibstyle{plainnat}',
+    '\\bibdata{refs}',
+    '\\bibcite{knuth1984}{{1}{1984}{{Knuth}}{{}}}',
+    '\\bibcite{lamport1978}{{2}{1978}{{Lamport}}{{}}}',
+    '\\bibcite{larson2014}{{3}{2014}{{Larson et~al.}}{{Larson, Smith, and Jones}}}',
+    '\\bibcite{mueller2001}{{4}{2001}{{M{\\"u}ller}}{{}}}',
+    // Two papers of one author in one year: natbib's letter.
+    '\\bibcite{knuth1986a}{{5}{1986{\\natexlab{a}}}{{Knuth}}{{}}}',
+    '\\gdef \\@abspage@last{1}',
+  ].join('\n');
+  expect(auxNatbib(aux)).toEqual({
+    knuth1984: { number: '1', year: '1984', short: 'Knuth' },
+    lamport1978: { number: '2', year: '1978', short: 'Lamport' },
+    larson2014: {
+      number: '3',
+      year: '2014',
+      short: 'Larson et al.',
+      long: 'Larson, Smith, and Jones',
+    },
+    mueller2001: { number: '4', year: '2001', short: 'Müller' },
+    knuth1986a: { number: '5', year: '1986a', short: 'Knuth' },
+  });
+  // Plain labels are auxCites's, and natbib's are not plain labels.
+  expect(auxCites(aux)).toEqual({});
+});
+
+test('odd and missing .aux text: natbib entries', () => {
+  expect(auxNatbib('')).toEqual({});
+  const aux = [
+    // LaTeX's own bibliography: one plain label, not natbib's groups.
+    '\\bibcite{plain}{2}',
+    // A number that is not plain text is no entry; a part that is not is left out.
+    '\\bibcite{macro}{{\\relax 3}{2001}{{A}}{{}}}',
+    '\\bibcite{unknown}{{4}{2002}{{\\foo{B}}}{{}}}',
+    '\\bibcite{short}{{5}}',
+    '\\bibcite{}{{6}{2003}{{C}}{{}}}',
+    '\\bibcite{broken}{{7}{2004}{{D}',
+  ].join('\n');
+  expect(auxNatbib(aux)).toEqual({
+    unknown: { number: '4', year: '2002' },
+    short: { number: '5' },
+  });
+});
+
+test('the text of a piece of a reference: ties, accents, letters, dashes; nothing guessed', () => {
+  expect(bibText('Larson et~al.')).toBe('Larson et al.');
+  expect(bibText('M{\\"u}ller and M\\"uller and M\\"{u}ller')).toBe('Müller and Müller and Müller');
+  expect(bibText("Garc{\\'\\i}a and \\v{S}ediv\\'y")).toBe('García and Šedivý');
+  expect(bibText('{\\c{C}}elik, Gau\\ss{} and {\\O}stergaard')).toBe('Çelik, Gauß and Østergaard');
+  expect(bibText('1984--1986 {\\natexlab{b}}')).toBe('1984–1986 b');
+  expect(bibText('Smith \\& Wesson')).toBe('Smith & Wesson');
+  expect(bibText('\\textsc{Knuth}')).toBeUndefined();
+  expect(bibText('\\emph{x}')).toBeUndefined();
 });
