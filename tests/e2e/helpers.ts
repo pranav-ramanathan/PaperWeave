@@ -664,6 +664,46 @@ async function measureAfter(page: Page, within: string, word: string, scroll = t
   );
 }
 
+/**
+ * What Pages says, outside the page: one indicator in the editor's toolbar row (PagesView, the
+ * owner's decision of 9 December: "notes leave the sheet; one indicator stays outside the sheet").
+ * In it, the status's words (`.pg-status`, a live region, its state in `data-state`), what the page
+ * said last (`.pg-said`, an edit refused, with its Undo where it has one), an edit held, and the
+ * button that opens the details (`.pg-indicator`): what is not drawn as in the PDF (`.pg-unlike`),
+ * a failed build's line (`.pg-error`), the notes on the paper's look (`.pages-note`) and its setup.
+ */
+export const PAGES_BAR = '[role="toolbar"][aria-label="Editor tools"] .pages-bar';
+export const PAGES_STATUS = `${PAGES_BAR} .pg-status`;
+export const PAGES_SAID = `${PAGES_BAR} .pg-said`;
+export const PAGES_DETAILS = `${PAGES_BAR} .pg-details`;
+
+/** Open the indicator's details (where they are not open). */
+export async function openDetails(page: Page) {
+  const toggle = page.locator(`${PAGES_BAR} .pg-indicator`);
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(page.locator(PAGES_DETAILS)).toBeVisible();
+}
+
+/** Close the indicator's details (where they are open). */
+export async function closeDetails(page: Page) {
+  const toggle = page.locator(`${PAGES_BAR} .pg-indicator`);
+  if ((await toggle.getAttribute('aria-expanded')) === 'true') await toggle.click();
+  await expect(page.locator(PAGES_DETAILS)).toBeHidden();
+}
+
+/**
+ * The parts of the page the indicator's details name as not drawn as in the PDF (what "Show which"
+ * listed before), read with the details opened and shut again as they were.
+ */
+export async function partsListed(page: Page): Promise<string[]> {
+  const toggle = page.locator(`${PAGES_BAR} .pg-indicator`);
+  const open = (await toggle.getAttribute('aria-expanded')) === 'true';
+  if (!open) await openDetails(page);
+  const parts = await page.locator(`${PAGES_DETAILS} .pg-unlike li`).allTextContents();
+  if (!open) await closeDetails(page);
+  return parts;
+}
+
 /** Everything axe can check against WCAG 2.1 A and AA on the page as it stands. */
 export async function audit(page: Page, what: string) {
   expect(await axeFound(page, what)).toEqual([]);
@@ -703,7 +743,10 @@ export async function atRest(page: Page, { held = false }: { held?: boolean } = 
           const view = document.querySelector('[data-testid="pages-view"]');
           if (!view) return 'at rest';
           const root = view.querySelector('.pg-root');
-          const status = view.querySelector('.pg-status');
+          // Pages' status: one indicator in the editor's toolbar row (PAGES_BAR), never on the page.
+          const status =
+            document.querySelector('[role="toolbar"] .pages-bar .pg-status') ??
+            view.querySelector('.pg-status');
           const pdf = status?.getAttribute('data-pdf');
           if (!root) return 'not drawn yet';
           if (pdf === 'building') return 'a build is running';
