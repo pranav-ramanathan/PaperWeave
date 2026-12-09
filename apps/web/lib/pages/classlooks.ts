@@ -41,13 +41,11 @@ const FILES = new Map<string, readonly ClassFile[]>([
  * drawn on the default page until its own look comes, not in another paper's page.
  */
 export function classFile(source: string): ClassFile | null {
-  const m = /^[^%\n]*\\documentclass\s*(?:\[([^\]]*)\])?\s*\{\s*([A-Za-z0-9_-]+)\s*\}/m.exec(
-    source,
-  );
-  const files = m ? FILES.get(m[2]) : undefined;
-  if (!m || !files) return null;
+  const cls = documentClass(source);
+  const files = cls ? FILES.get(cls.name) : undefined;
+  if (!cls || !files) return null;
   const options = new Set(
-    (m[1] ?? '')
+    cls.options
       .split(',')
       .map((o) => o.trim())
       .filter(Boolean),
@@ -60,6 +58,14 @@ export function classFile(source: string): ClassFile | null {
         SAMPLE_OPTIONS[f].length === options.size && SAMPLE_OPTIONS[f].every((o) => options.has(o)),
     ) ?? null
   );
+}
+
+/** The class a text's `\documentclass` line names, and its options as written; null for none. */
+export function documentClass(source: string): { name: string; options: string } | null {
+  const m = /^[^%\n]*\\documentclass\s*(?:\[([^\]]*)\])?\s*\{\s*([A-Za-z0-9_-]+)\s*\}/m.exec(
+    source,
+  );
+  return m ? { name: m[2]!, options: m[1] ?? '' } : null;
 }
 
 /** The checked-in look of a class, or null when there is none (or the files are not merged yet). */

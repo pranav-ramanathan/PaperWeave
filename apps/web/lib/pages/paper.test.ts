@@ -1,7 +1,7 @@
 import { type Edit, paperOf, route } from '@paperweave/bridge';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import * as Y from 'yjs';
 import { rng } from '../../../../packages/latex/src/testutil.ts';
 import { matchRects, type Rect } from './crops';
@@ -12,13 +12,50 @@ import {
   difference,
   editsOf,
   MAX_FILES,
+  openPaper,
   paperFeed,
   paperText,
+  type Places,
   placesOf,
   relay,
   runHere,
   sideAt,
+  WAIT_MS,
 } from './paper';
+import type { PagesSource } from './view';
+
+// The sync server, as `openPaper` meets it: each file's connection is made, and its text arrives
+// only where a test says it does (`arrives`). Else it never does, as for a second tab of a paper
+// whose person has used up their connections (the server turns each one away as "too many").
+// `closed` is each connection the page let go of again.
+const arrives = new Map<string, string>();
+const connected: string[] = [];
+const closed: string[] = [];
+vi.mock('@hocuspocus/provider', () => ({
+  HocuspocusProvider: class {
+    configuration = {
+      websocketProvider: { connect() {}, disconnect() {}, shouldConnect: true },
+    };
+    synced = false;
+    name: string;
+    constructor(c: { name: string; document: Y.Doc; onSynced(): void }) {
+      this.name = c.name;
+      connected.push(c.name);
+      const text = arrives.get(c.name);
+      if (text === undefined) return;
+      queueMicrotask(() => {
+        c.document.getText('source').insert(0, text);
+        this.synced = true;
+        c.onSynced();
+      });
+    }
+    on() {}
+    sendStateless() {}
+    destroy() {
+      closed.push(this.name);
+    }
+  },
+}));
 
 // A root that reads one file in the middle of a sentence and one between its paragraphs, which
 // reads a third. No text outside the commands has a `\`, `%` or brace.
@@ -403,4 +440,263 @@ test('a real paper with each section and each table in a file of its own is open
   expect(named.size).toBeLessThanOrEqual(MAX_FILES);
   // Room under the sync server's 64 connections a person (apps/sync/src/server.ts) for other tabs.
   expect(64 - MAX_FILES).toBeGreaterThanOrEqual(16);
+});
+
+// ---- Opening the paper: the page is told what it shows, and why where it is the open file alone.
+
+/** What the page is told: the source it shows, and the places to give the editor where whole. */
+type Told = { source: PagesSource; whole: boolean; places: Places | null };
+/**
+ * `openPaper` at `path` (the root, main.tex, unless said) of `files`, the server listing them all;
+ * what the page is told.
+ */
+function openAt(files: Record<string, string>, path = 'main.tex') {
+  const listed = Object.keys(files).map((path) => ({ path, id: `id:${path}`, readonly: null }));
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('removeEventListener', () => {});
+  vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ files: listed }) }));
+  const ytext = opened({ [path]: files[path]! }).get(path)!;
+  const own: PagesSource = { ytext, undo: new Y.UndoManager(ytext) };
+  const told: Told[] = [];
+  const guard = { held() {}, refused() {}, role() {}, files() {} };
+  const paper = openPaper(
+    {
+      projectId: 'p',
+      fileId: `id:${path}`,
+      path,
+      root: 'main.tex',
+      ytext,
+      arrived: (go) => go(),
+      syncUrl: 'ws://sync',
+      user: 'u',
+      guard,
+    },
+    own,
+    (source, places) => told.push({ source, whole: places !== null, places }),
+  );
+  return { own, told, stop: () => paper.stop() };
+}
+
+/** A root that reads `n - 1` files, one paragraph each. */
+function paperOfMany(n: number) {
+  const files: Record<string, string> = {};
+  const parts = Array.from({ length: n - 1 }, (_, i) => `p${i + 1}`);
+  files['main.tex'] = `Root.\n\n${parts.map((p) => `\\input{${p}}\n\n`).join('')}`;
+  for (const p of parts) files[`${p}.tex`] = `Part ${p}.\n`;
+  return files;
+}
+
+/** Every file of `files` arrives once its connection is made. */
+const arriveAll = (files: Record<string, string>) => {
+  for (const [p, t] of Object.entries(files)) arrives.set(`id:${p}`, t);
+};
+/** The connections held now: each one made, less each one let go of. */
+const live = () => {
+  const out = [...connected];
+  for (const c of closed) out.splice(out.indexOf(c), 1);
+  return out;
+};
+/** The page is told to show the open file alone, with no note: `own` itself, no `alone` on it. */
+const silent = (told: Told[], own: PagesSource) => {
+  expect(told).toHaveLength(1);
+  expect(told[0]!.whole).toBe(false);
+  expect(told[0]!.source).toBe(own);
+  expect(told[0]!.source).not.toHaveProperty('alone');
+};
+const TOO_MANY =
+  'Pages shows this file alone: the paper read more than 48 files when it was opened, more than Pages opens at once. Source shows the whole paper.';
+const LATE =
+  'Pages shows this file alone: the paper’s other files didn’t open in time (it may be open in too many tabs). Source shows the whole paper.';
+
+afterEach(() => {
+  arrives.clear();
+  connected.length = 0;
+  closed.length = 0;
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+test('a paper of more files than Pages opens is the open file alone, and the page is told why', async () => {
+  const files = paperOfMany(MAX_FILES + 1);
+  arriveAll(files);
+  const { own, told, stop } = openAt(files);
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  expect(told[0]!.whole).toBe(false);
+  expect(told[0]!.source).toEqual({ ...own, alone: TOO_MANY });
+  // Not one of its files was opened: the root names too many before any is asked for.
+  expect(connected).toEqual([]);
+  stop();
+});
+
+test('a second tab whose files never arrive shows the open file alone once WAIT_MS is over, and says why', async () => {
+  vi.useFakeTimers();
+  // The server turns each of the files' connections away (the person's are used up): none arrives.
+  const { own, told, stop } = openAt(FILES);
+  await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+  expect(connected).toEqual(['id:mid.tex', 'id:sec.tex']);
+  expect(told).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(told).toHaveLength(1);
+  expect(told[0]!.whole).toBe(false);
+  expect(told[0]!.source).toEqual({ ...own, alone: LATE });
+  stop();
+});
+
+test('a file the root reads, whose root arrives and the others never do, is shown alone with why', async () => {
+  vi.useFakeTimers();
+  arrives.set('id:main.tex', FILES['main.tex']!);
+  const { own, told, stop } = openAt(FILES, 'mid.tex');
+  await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+  expect(connected).toEqual(['id:main.tex', 'id:sec.tex']);
+  expect(told).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(told).toHaveLength(1);
+  expect(told[0]!.whole).toBe(false);
+  expect(told[0]!.source).toEqual({ ...own, alone: LATE });
+  stop();
+});
+
+test('a file whose root never arrives is shown alone once WAIT_MS is over, with no word of why', async () => {
+  // Whether the paper reads the open file is not known: it may be a file of no paper.
+  vi.useFakeTimers();
+  const { own, told, stop } = openAt(FILES, 'mid.tex');
+  await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+  expect(connected).toEqual(['id:main.tex']);
+  expect(told).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  silent(told, own);
+  stop();
+});
+
+test('a root of one file is that file alone, with no word of why', async () => {
+  const { own, told, stop } = openAt({ 'main.tex': 'A paper of one file.\n' });
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  silent(told, own);
+  stop();
+});
+
+test('a root that reads subfiles is the open file alone, with no word of why', async () => {
+  const files = {
+    'main.tex': 'Root.\n\n\\input{mid}\n\n\\subfile{ch1}\n',
+    'mid.tex': 'middle words\n',
+    'ch1.tex': 'A chapter.\n',
+  };
+  arriveAll(files);
+  const { own, told, stop } = openAt(files);
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  silent(told, own);
+  stop();
+});
+
+test('a file the root does not read is shown alone with no word of why, under MAX_FILES', async () => {
+  const files = { ...FILES, 'other.tex': 'Read by no file.\n' };
+  arriveAll(files);
+  const { own, told, stop } = openAt(files, 'other.tex');
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  silent(told, own);
+  // Every file the paper reads was read to know that none names this one (a file can be named by
+  // any of them, deep.tex by sec.tex), and each was let go of before the page was told.
+  expect(connected).toEqual(['id:main.tex', 'id:mid.tex', 'id:sec.tex', 'id:deep.tex']);
+  expect([...closed].sort()).toEqual([...connected].sort());
+  stop();
+});
+
+test('a file the root does not read is shown alone with no word of why, over MAX_FILES', async () => {
+  // The paper reads too many files, but this one is not among them: that is not why.
+  const files = { ...paperOfMany(MAX_FILES + 1), 'other.tex': 'Read by no file.\n' };
+  arriveAll(files);
+  const { own, told, stop } = openAt(files, 'other.tex');
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  silent(told, own);
+  expect(connected).toEqual(['id:main.tex']);
+  expect(closed).toEqual(['id:main.tex']);
+  stop();
+});
+
+test('a file read through a file the root reads opens with the whole paper, its places its own', async () => {
+  // main.tex reads sec.tex, which reads deep.tex: deep.tex is named only once sec.tex is here.
+  arriveAll(FILES);
+  const { told, stop } = openAt(FILES, 'deep.tex');
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  const paper = paperOf(FILES, 'main.tex').text;
+  expect(told[0]!.whole).toBe(true);
+  expect(told[0]!.source.ytext.toString()).toBe(paper);
+  expect(told[0]!.source).not.toHaveProperty('alone');
+  // Places of the open file are deep.tex's, at its place in the paper; the root's are none.
+  const places = told[0]!.places!;
+  const d = paper.indexOf('Deep text');
+  expect(places.fromOpen({ anchor: 0, head: 4 })).toEqual({ anchor: d, head: d + 4 });
+  expect(places.toOpen({ anchor: d, head: d + 4 })).toEqual({ anchor: 0, head: 4 });
+  const r = paper.indexOf('Root closes');
+  expect(places.toOpen({ anchor: r, head: r })).toBeNull();
+  // The files read before deep.tex was named were let go of as their texts arrived, and are
+  // connected again now that it is: the page edits them, each on one connection.
+  const three = ['id:main.tex', 'id:mid.tex', 'id:sec.tex'];
+  expect(connected).toEqual([...three, ...three]);
+  expect(closed).toEqual(three);
+  expect(live()).toEqual(three);
+  stop();
+});
+
+test('a file the paper does not read holds only the connections still on their way while it finds out', async () => {
+  // A paper of 34 files (corpus2's copied-perturbed reads 34), one of which never arrives.
+  vi.useFakeTimers();
+  const files = { ...paperOfMany(34), 'other.tex': 'Read by no file.\n' };
+  arriveAll(files);
+  arrives.delete('id:p7.tex');
+  const { own, told, stop } = openAt(files, 'other.tex');
+  await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+  expect(told).toEqual([]);
+  expect(connected).toHaveLength(34);
+  // Each file's connection was let go of once its text was here: the one still on its way is held.
+  expect(live()).toEqual(['id:p7.tex']);
+  await vi.advanceTimersByTimeAsync(1);
+  silent(told, own);
+  expect(live()).toEqual([]);
+  stop();
+});
+
+test('a file read through another, one of whose own files never arrives, is shown alone with why', async () => {
+  // deep.tex reads deeper.tex, which never arrives. deep.tex is known to be in the paper once
+  // sec.tex is here, so the note says why.
+  vi.useFakeTimers();
+  const files: Record<string, string> = {
+    ...FILES,
+    'deep.tex': 'Deep text.\n\\input{deeper}\n',
+    'deeper.tex': 'Deeper.\n',
+  };
+  for (const p of ['main.tex', 'mid.tex', 'sec.tex']) arrives.set(`id:${p}`, files[p]!);
+  const { own, told, stop } = openAt(files, 'deep.tex');
+  await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+  expect(connected).toEqual(['id:main.tex', 'id:mid.tex', 'id:sec.tex', 'id:deeper.tex']);
+  expect(told).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(told).toHaveLength(1);
+  expect(told[0]!.whole).toBe(false);
+  expect(told[0]!.source).toEqual({ ...own, alone: LATE });
+  stop();
+});
+
+test('a file read through another that never arrives is shown alone once WAIT_MS is over, with no word of why', async () => {
+  // Only the root arrives: whether sec.tex reads deep.tex is never known.
+  vi.useFakeTimers();
+  arrives.set('id:main.tex', FILES['main.tex']!);
+  const { own, told, stop } = openAt(FILES, 'deep.tex');
+  await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+  expect(connected).toEqual(['id:main.tex', 'id:mid.tex', 'id:sec.tex']);
+  expect(told).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  silent(told, own);
+  stop();
+});
+
+test('a paper of as many files as Pages opens, all arrived, is shown whole with no word of being alone', async () => {
+  const files = paperOfMany(MAX_FILES);
+  arriveAll(files);
+  const { told, stop } = openAt(files);
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  expect(told[0]!.whole).toBe(true);
+  expect(told[0]!.source.alone).toBeUndefined();
+  expect(connected).toHaveLength(MAX_FILES - 1);
+  stop();
 });
