@@ -3,7 +3,7 @@
 // (look.ts `tex`, with the headings it measures on the PDF), the served look's report (styles.ts
 // `reportOf`) and the frame (sheets.ts). Lengths: TeX points in, CSS pixels out.
 import { expect, test } from 'vitest';
-import { learnLook } from '../../../../packages/latex/src/look.ts';
+import { headingKey, learnLook } from '../../../../packages/latex/src/look.ts';
 import { parsePrelude } from '../../../../packages/latex/src/prelude.ts';
 import { ARTICLE, type Frame, frameFromLook, q } from './sheets';
 import { spaceBetween, type Stacked } from './spacing';
@@ -133,6 +133,37 @@ test('a heading is where the PDF has it, baseline to baseline, above and below',
     expect((text.depth + above + head.base) / PX).toBeCloseTo(want[0]!, 1);
     expect((head.depth + below + text.base) / PX).toBeCloseTo(want[1]!, 1);
   }
+});
+
+test('a heading the PDF set apart from the others keeps its own gap: the first after an abstract', () => {
+  // CVPR's abstract ends with \vspace*{12pt}: its Introduction stands 12pt lower than the commonest.
+  const look = spacedLook();
+  look.headings.section!.each = [
+    { key: 'introduction', above: 40.6, below: 19.4 },
+    { key: 'method', above: null, below: 19.9 },
+    // A title the paper has twice, with two gaps: neither is its own.
+    { key: 'results', above: 27.1, below: 19.4 },
+    { key: 'results', above: 31.1, below: 19.4 },
+  ];
+  const f = frameOf(look);
+  const text = rows(f, 'text');
+  const at = (key: string | undefined) => {
+    const head = rows(f, 'heading', { level: 1, key });
+    return [
+      (text.depth + spaceBetween(text, head, f) + head.base) / PX,
+      (head.depth + spaceBetween(head, text, f) + text.base) / PX,
+    ];
+  };
+  expect(at(headingKey('Introduction'))[0]).toBeCloseTo(40.6, 1);
+  // Where the PDF showed none of its own, or another title: the commonest.
+  expect(at('method')[0]).toBeCloseTo(28.6, 1);
+  expect(at('method')[1]).toBeCloseTo(19.9, 1);
+  expect(at('results')[0]).toBeCloseTo(28.6, 1);
+  expect(at('conclusion')).toEqual(at(undefined));
+  expect(at(undefined)[0]).toBeCloseTo(28.6, 1);
+  // Another level does not take a section's.
+  const sub = rows(f, 'heading', { level: 2, key: 'introduction' });
+  expect((text.depth + spaceBetween(text, sub, f) + sub.base) / PX).toBeCloseTo(25.1, 1);
 });
 
 test("a column holds what TeX's holds: its first baseline to its last, and a line", () => {

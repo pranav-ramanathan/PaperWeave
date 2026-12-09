@@ -26,6 +26,12 @@ export type HeadShape = {
    * (spacing.ts).
    */
   pitch: { above: number | null; below: number | null };
+  /**
+   * The same for one heading of the level, by its title (`headingKey`), where the PDF set it
+   * apart from the others (the look's `each`): the first after an abstract that ends with space
+   * of its own. A title the paper has twice with different gaps is not here.
+   */
+  own: Map<string, { above: number | null; below: number | null }>;
 };
 
 /**
@@ -196,12 +202,22 @@ export function frameFromLook(file: {
     const gaps = look.headings[(['section', 'subsection', 'subsubsection'] as const)[level - 1]];
     const px = (pt: number | null | undefined) =>
       typeof pt === 'number' && pt > 0 ? pt * PX : null;
+    const own = new Map<string, { above: number | null; below: number | null }>();
+    const twice = new Set<string>();
+    for (const h of gaps?.each ?? []) {
+      const mine = { above: px(h.above), below: gaps?.runIn ? null : px(h.below) };
+      const had = own.get(h.key);
+      if (had && (had.above !== mine.above || had.below !== mine.below)) twice.add(h.key);
+      own.set(h.key, mine);
+    }
+    for (const key of twice) own.delete(key);
     return {
       size: s * PX,
       lineH: q(1.2 * s * PX),
       above: q(above * PX),
       below: q(below * PX),
       pitch: { above: px(gaps?.above), below: gaps?.runIn ? null : px(gaps?.below) },
+      own,
     };
   };
   const skip = (what: string) => {

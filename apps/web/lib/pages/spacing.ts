@@ -12,7 +12,9 @@
 // - above a display: \abovedisplayskip; below it, \belowdisplayskip, and \parskip where the text
 //   after it starts a new paragraph in the source;
 // - around a heading: what the PDF shows (the look measures it, baseline to baseline: the
-//   class's skip and \parskip with it).
+//   class's skip and \parskip with it), the heading's own where the PDF set it apart from the
+//   others of its level (CVPR's abstract ends with \vspace*{12pt}, so its Introduction stands
+//   12pt lower than every other section), else the commonest.
 //
 // A display keeps half a line above and below it, as the view set before; only the \parskip of a
 // paragraph that starts after it is added. TeX takes \abovedisplayshortskip and
@@ -36,6 +38,8 @@ export type Stacked = {
   kind: 'text' | 'heading' | 'list' | 'display' | 'box';
   /** A heading's level (1 is `\section`). */
   level?: number;
+  /** A heading's title as the look keys it (`headingKey`), for its own gaps. */
+  key?: string;
   /** Its first row's baseline, below the row's top. */
   base: number;
   /** Its last row's foot, below that row's baseline. */
@@ -50,13 +54,16 @@ export function spaceBetween(prev: Stacked | null, next: Stacked, f: Frame): num
   // The PDF's baseline-to-baseline distance, less what the rows already hold of it.
   const pitched = (pitch: number | null, fallback: number) =>
     pitch === null ? fallback : q(Math.max(0, pitch - prev.depth - next.base));
+  // A heading's own gap where the PDF showed one, else its level's commonest.
+  const own = (b: Stacked) =>
+    b.key === undefined ? undefined : headOf(f, b.level ?? 1).own.get(b.key);
   if (next.kind === 'heading') {
     const h = headOf(f, next.level ?? 1);
-    return pitched(h.pitch.above, h.above);
+    return pitched(own(next)?.above ?? h.pitch.above, h.above);
   }
   if (prev.kind === 'heading') {
     const h = headOf(f, prev.level ?? 1);
-    return pitched(h.pitch.below, h.below);
+    return pitched(own(prev)?.below ?? h.pitch.below, h.below);
   }
   const s = f.skips;
   const par = s.par ?? 0;

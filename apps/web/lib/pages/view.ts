@@ -28,7 +28,7 @@ import {
   toSrc,
 } from '@paperweave/bridge';
 import { type Block, quietEnd, type Rules } from '@paperweave/layout';
-import { DEFAULT_TRANSPARENT } from '@paperweave/latex';
+import { DEFAULT_TRANSPARENT, headingKey } from '@paperweave/latex';
 import { baseKeymap } from '@tiptap/pm/commands';
 import { keymap } from '@tiptap/pm/keymap';
 import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model';
@@ -476,6 +476,7 @@ function stackedOf(
   return {
     kind: heading ? 'heading' : name === 'list' ? 'list' : 'text',
     level: heading ? laid.node.attrs.level : undefined,
+    key: heading ? headingKey(laid.node.textContent) : undefined,
     base,
     depth: laid.lh - base,
     newPar: name === 'paragraph' ? newPar() : undefined,

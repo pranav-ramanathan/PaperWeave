@@ -117,7 +117,17 @@ export type HeadingStyle = {
   below: number | null;
   belowAgree?: number;
   numberSample: string[];
+  /**
+   * Each heading of the kind found, in the source's order, with its own gaps: from the line above
+   * it and to the line below, where that line is in its column and inside the text block and the
+   * heading's line is in the kind's font (else null). A heading can stand apart from the kind's
+   * commonest (`above`, `below`), as the first after an abstract that ends with space of its own.
+   */
+  each?: HeadingGaps[];
 };
+
+/** One heading's own gaps, baseline to baseline in PDF points, by its title (`headingKey`). */
+export type HeadingGaps = { key: string; above: number | null; below: number | null };
 
 export type HeadingCmd = 'section' | 'subsection' | 'subsubsection' | 'paragraph';
 
@@ -261,6 +271,9 @@ function pageName(w: number, h: number): string {
 
 /** Lowercase letters and digits only: how a title and a printed line are compared. */
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** A heading's title as a printed line is matched by it: its first 40 letters and digits. */
+export const headingKey = (title: string) => norm(title).slice(0, 40);
 
 // ---------------------------------------------------------------- the source's headings
 
@@ -770,7 +783,7 @@ export function learnLook(input: LookInput): PaperLook {
       : null;
 
   // ---- headings: the printed lines that match the source's heading titles
-  const headings = matchHeadings(input.headings ?? [], lines, columns, fonts);
+  const headings = matchHeadings(input.headings ?? [], lines, columns, fonts, blockTopY);
   // ---- theorems: the printed lines that start with a head and go on with a theorem's body
   const theorems = matchTheorems(input.theorems ?? [], lines, columns, fonts);
 
@@ -870,18 +883,23 @@ function matchHeadings(
   lines: Line[],
   cols: ColumnBox[],
   fonts: Record<string, LookFont>,
+  blockTopY: number | null,
 ): Partial<Record<HeadingCmd, HeadingStyle>> {
   const kinds: HeadingCmd[] = ['section', 'subsection', 'subsubsection', 'paragraph'];
   const sorted = [...lines].sort((a, b) => a.page - b.page || b.y - a.y);
   const inCol = (l: Line) => cols.findIndex((c) => l.x0 >= c.left - 1 && l.x1 <= c.right + 1.5);
-  type Found = Omit<HeadingStyle, 'found' | 'numberSample'> & { cmd: string; number: string };
+  type Found = Omit<HeadingStyle, 'found' | 'numberSample' | 'each'> & {
+    cmd: string;
+    number: string;
+    own: HeadingGaps;
+  };
   const found: Found[] = [];
   for (const w of wanted) {
     if (!(kinds as string[]).includes(w.cmd)) continue;
-    const key = norm(w.title);
+    const key = headingKey(w.title);
     if (key.length < 3) continue;
     const hit = sorted.find(
-      (l) => !l.used && norm(l.text.replace(/^[\dIVXA-Z.]+\s+/, '')).startsWith(key.slice(0, 40)),
+      (l) => !l.used && norm(l.text.replace(/^[\dIVXA-Z.]+\s+/, '')).startsWith(key),
     );
     if (!hit) continue;
     hit.used = true;
@@ -903,6 +921,11 @@ function matchHeadings(
       Math.abs((hit.x0 + hit.x1) / 2 - (cols[c].left + cols[c].right) / 2) < 3 &&
       hit.x0 - cols[c].left > 6;
     const letters = hit.text.replace(/[^A-Za-z]/g, '');
+    const gap = (l: Line | undefined) => (l ? r2(round(Math.abs(l.y - hit.y), 0.1)) : null);
+    // Its own: a line of its column inside the text block, not one across the columns (a title)
+    // nor a running head above the block.
+    const ownLine = (l: Line | undefined) =>
+      l && c >= 0 && inCol(l) === c && (blockTopY === null || l.y <= blockTopY + 1) ? l : undefined;
     found.push({
       cmd: w.cmd,
       font: fonts[hit.key.slice(0, at)]?.name ?? hit.key.slice(0, at),
@@ -914,8 +937,9 @@ function matchHeadings(
       number,
       align: centred ? 'centre' : 'left',
       runIn,
-      above: above ? r2(round(above.y - hit.y, 0.1)) : null,
-      below: below && !runIn ? r2(round(hit.y - below.y, 0.1)) : null,
+      above: gap(above),
+      below: runIn ? null : gap(below),
+      own: { key, above: gap(ownLine(above)), below: runIn ? null : gap(ownLine(below)) },
     });
   }
   const out: Partial<Record<HeadingCmd, HeadingStyle>> = {};
@@ -957,6 +981,11 @@ function matchHeadings(
       'below',
     ] as const)
       set(k);
+    // A line in another font only starts with the title (a list item's "Experiments on ..."): its
+    // gaps are not the heading's.
+    style.each = hs.map((h) =>
+      h.font === style.font ? h.own : { key: h.own.key, above: null, below: null },
+    );
     out[cmd] = style;
   }
   return out;

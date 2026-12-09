@@ -4,6 +4,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
 import type { Look as LayoutLook } from '../../layout/src/types.ts';
 import {
+  headingKey,
   learnLook,
   type LookFont,
   type LookInput,
@@ -304,6 +305,51 @@ describe('heading styles, found by matching the source to the print', () => {
   test('acmart: paragraphs run in', () => {
     const h = learnLook(input('copied-perturbed')).headings;
     expect(h.paragraph).toMatchObject({ runIn: true });
+  });
+
+  test("each heading's own gaps: CVPR's abstract ends with \\vspace*{12pt}, above its Introduction", () => {
+    const s = learnLook(input('lind-jepa')).headings.section!;
+    const own = (title: string) => s.each!.find((h) => h.key === headingKey(title))!;
+    // cvpr.sty: \endabstract is \vspace*{12pt}, and a section's skip above is 10pt plus or minus
+    // 2pt, so the Introduction stands 12pt (11.96 PDF points) further down than the others.
+    expect(own('Introduction').above! - s.above!).toBeGreaterThan(11.96 - 2);
+    expect(own('Introduction').above! - s.above!).toBeLessThan(11.96 + 2);
+    expect(Math.abs(own('Related Work').above! - s.above!)).toBeLessThan(2);
+    // Below each: the class's 7pt and a line, give or take the column's stretch.
+    expect(own('Introduction').below! - s.below!).toBeLessThan(1);
+    // One for each section found, in the source's order.
+    expect(s.each).toHaveLength(s.found);
+    expect(s.each![0].key).toBe('introduction');
+  });
+
+  test("a line that only starts with a heading's title gives it no gaps of its own", () => {
+    // "Experiments" is first found as the list item "• Experiments on four image-goal control",
+    // in the body's font, not the sections'.
+    const s = learnLook(input('lind-jepa')).headings.section!;
+    expect(s.each!.find((h) => h.key === 'experiments')).toEqual({
+      key: 'experiments',
+      above: null,
+      below: null,
+    });
+  });
+
+  test("a heading's own gaps are to lines of its column: not a caption across both", () => {
+    // acmart: the appendix's "Experimental Setup" is printed under Figure 7's caption, which runs
+    // across both columns; the line below it is its column's.
+    const s = learnLook(input('copied-perturbed')).headings.subsection!;
+    const own = s.each!.find((h) => h.key === 'experimentalsetup')!;
+    expect(own.above).toBeNull();
+    expect(own.below).toBeCloseTo(13.7, 1);
+  });
+
+  test("a heading's own gaps are to lines inside the text block: not a running head", () => {
+    // article-basic's "Results" starts page 2. A running head over the text block there, in the
+    // body's font, is not the line above it.
+    const i = input('article-basic');
+    const body = i.pages[1].items.find((it) => it.y < 690 && it.str.length > 3)!;
+    i.pages[1].items.push({ ...body, str: 'A running head', y: 740 });
+    const s = learnLook(i).headings.section!;
+    expect(s.each!.find((h) => h.key === 'results')!.above).toBeNull();
   });
 
   test('the source headings: command and title as displayed, formulas left out', () => {
