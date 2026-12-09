@@ -66,8 +66,12 @@ const ASKED = { name: 'paper: asked for by the page' };
 export const MAX_FILES = 48;
 /** How long the files of the paper have to arrive before the page shows the open file alone. */
 export const WAIT_MS = 30_000;
-/** Why the page shows the open file alone, said above the pages (`PagesSource.alone`). */
-export const ALONE_TOO_MANY = `Pages shows this file alone: the paper reads more than ${MAX_FILES} files, more than Pages opens at once. Source shows the whole paper.`;
+/**
+ * Why the page shows the open file alone, said above the pages (`PagesSource.alone`). Said once,
+ * when the paper is opened: it is not redone when a file is later taken out, so it says what the
+ * paper read then.
+ */
+export const ALONE_TOO_MANY = `Pages shows this file alone: the paper read more than ${MAX_FILES} files when it was opened, more than Pages opens at once. Source shows the whole paper.`;
 export const ALONE_LATE =
   'Pages shows this file alone: the paper’s other files didn’t open in time (it may be open in too many tabs). Source shows the whole paper.';
 
@@ -683,8 +687,10 @@ export function openPaper(
     const ids = new Map((listed ?? []).filter((f) => !f.readonly).map((f) => [f.path, f.id]));
     if (!ids.has(o.root) || !ids.has(o.path)) return alone();
     // A file that does not arrive (its connection refused, the server away) leaves the page on the
-    // open file alone, rather than on nothing.
-    waiting = setTimeout(() => alone(ALONE_LATE), WAIT_MS);
+    // open file alone, rather than on nothing. The note says why only once the paper is known to
+    // read the open file: one it does not read is shown alone either way.
+    let read = false;
+    waiting = setTimeout(() => alone(read ? ALONE_LATE : undefined), WAIT_MS);
     // The files the paper reads, opened until none more is named: each file's own commands are
     // read once its text is here.
     for (;;) {
@@ -693,7 +699,8 @@ export function openPaper(
         [...ids.keys()].map((p) => [p, texts.get(p)?.toString() ?? '']),
       );
       const named = new Set(paperOf(all, o.root).runs.map((r) => r.file));
-      if (named.size > MAX_FILES) return alone(ALONE_TOO_MANY);
+      read ||= named.has(o.path);
+      if (named.size > MAX_FILES) return alone(named.has(o.path) ? ALONE_TOO_MANY : undefined);
       if (texts.size > 1 && !named.has(o.path)) return alone();
       // A subfile is a document of its own, which the paper does not take apart (opens.ts).
       if ([...named].some((p) => readsSubfiles(all[p]!))) return alone();

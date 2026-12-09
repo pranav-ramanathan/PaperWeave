@@ -58,7 +58,7 @@ test('a paper of more files than Pages opens at once shows the open file alone, 
   await openAtRoot(page, email, MAX_FILES + 1);
 
   await expect(page.getByRole('status').filter({ hasText: ALONE })).toHaveText(
-    'Pages shows this file alone: the paper reads more than 48 files, more than Pages opens at once. Source shows the whole paper.',
+    'Pages shows this file alone: the paper read more than 48 files when it was opened, more than Pages opens at once. Source shows the whole paper.',
   );
   // The root alone: no other file's words, and no mark where one would start.
   await expect(page.locator(`${GALLEY} .pg-filemark`)).toHaveCount(0);

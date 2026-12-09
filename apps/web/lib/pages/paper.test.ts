@@ -9,8 +9,6 @@ import type { HardBuild, HardFeed } from './hardfeed';
 import { fileStarts } from './nodes/filemark';
 import type { PagesHandle } from './PagesView';
 import {
-  ALONE_LATE,
-  ALONE_TOO_MANY,
   difference,
   editsOf,
   MAX_FILES,
@@ -439,21 +437,24 @@ test('a real paper with each section and each table in a file of its own is open
 
 // ---- Opening the paper: the page is told what it shows, and why where it is the open file alone.
 
-/** `openPaper` at the root of `files`, the server listing them all; what the page is told. */
-function openAt(files: Record<string, string>) {
+/**
+ * `openPaper` at `path` (the root, main.tex, unless said) of `files`, the server listing them all;
+ * what the page is told.
+ */
+function openAt(files: Record<string, string>, path = 'main.tex') {
   const listed = Object.keys(files).map((path) => ({ path, id: `id:${path}`, readonly: null }));
   vi.stubGlobal('addEventListener', () => {});
   vi.stubGlobal('removeEventListener', () => {});
   vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ files: listed }) }));
-  const ytext = opened({ 'main.tex': files['main.tex']! }).get('main.tex')!;
+  const ytext = opened({ [path]: files[path]! }).get(path)!;
   const own: PagesSource = { ytext, undo: new Y.UndoManager(ytext) };
   const told: { source: PagesSource; whole: boolean }[] = [];
   const guard = { held() {}, refused() {}, role() {}, files() {} };
   const paper = openPaper(
     {
       projectId: 'p',
-      fileId: 'id:main.tex',
-      path: 'main.tex',
+      fileId: `id:${path}`,
+      path,
       root: 'main.tex',
       ytext,
       arrived: (go) => go(),
@@ -476,6 +477,22 @@ function paperOfMany(n: number) {
   return files;
 }
 
+/** Every file of `files` arrives once its connection is made. */
+const arriveAll = (files: Record<string, string>) => {
+  for (const [p, t] of Object.entries(files)) arrives.set(`id:${p}`, t);
+};
+/** The page is told to show the open file alone, with no note: `own` itself, no `alone` on it. */
+const silent = (told: { source: PagesSource; whole: boolean }[], own: PagesSource) => {
+  expect(told).toHaveLength(1);
+  expect(told[0]!.whole).toBe(false);
+  expect(told[0]!.source).toBe(own);
+  expect(told[0]!.source).not.toHaveProperty('alone');
+};
+const TOO_MANY =
+  'Pages shows this file alone: the paper read more than 48 files when it was opened, more than Pages opens at once. Source shows the whole paper.';
+const LATE =
+  'Pages shows this file alone: the paper’s other files didn’t open in time (it may be open in too many tabs). Source shows the whole paper.';
+
 afterEach(() => {
   arrives.clear();
   connected.length = 0;
@@ -485,11 +502,11 @@ afterEach(() => {
 
 test('a paper of more files than Pages opens is the open file alone, and the page is told why', async () => {
   const files = paperOfMany(MAX_FILES + 1);
-  for (const [p, t] of Object.entries(files)) arrives.set(`id:${p}`, t);
+  arriveAll(files);
   const { own, told, stop } = openAt(files);
   await vi.waitFor(() => expect(told).toHaveLength(1));
   expect(told[0]!.whole).toBe(false);
-  expect(told[0]!.source).toEqual({ ...own, alone: ALONE_TOO_MANY });
+  expect(told[0]!.source).toEqual({ ...own, alone: TOO_MANY });
   // Not one of its files was opened: the root names too many before any is asked for.
   expect(connected).toEqual([]);
   stop();
@@ -505,13 +522,79 @@ test('a second tab whose files never arrive shows the open file alone once WAIT_
   await vi.advanceTimersByTimeAsync(1);
   expect(told).toHaveLength(1);
   expect(told[0]!.whole).toBe(false);
-  expect(told[0]!.source).toEqual({ ...own, alone: ALONE_LATE });
+  expect(told[0]!.source).toEqual({ ...own, alone: LATE });
+  stop();
+});
+
+test('a file the root reads, whose root arrives and the others never do, is shown alone with why', async () => {
+  vi.useFakeTimers();
+  arrives.set('id:main.tex', FILES['main.tex']!);
+  const { own, told, stop } = openAt(FILES, 'mid.tex');
+  await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+  expect(connected).toEqual(['id:main.tex', 'id:sec.tex']);
+  expect(told).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(told).toHaveLength(1);
+  expect(told[0]!.whole).toBe(false);
+  expect(told[0]!.source).toEqual({ ...own, alone: LATE });
+  stop();
+});
+
+test('a file whose root never arrives is shown alone once WAIT_MS is over, with no word of why', async () => {
+  // Whether the paper reads the open file is not known: it may be a file of no paper.
+  vi.useFakeTimers();
+  const { own, told, stop } = openAt(FILES, 'mid.tex');
+  await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+  expect(connected).toEqual(['id:main.tex']);
+  expect(told).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  silent(told, own);
+  stop();
+});
+
+test('a root of one file is that file alone, with no word of why', async () => {
+  const { own, told, stop } = openAt({ 'main.tex': 'A paper of one file.\n' });
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  silent(told, own);
+  stop();
+});
+
+test('a root that reads subfiles is the open file alone, with no word of why', async () => {
+  const files = {
+    'main.tex': 'Root.\n\n\\input{mid}\n\n\\subfile{ch1}\n',
+    'mid.tex': 'middle words\n',
+    'ch1.tex': 'A chapter.\n',
+  };
+  arriveAll(files);
+  const { own, told, stop } = openAt(files);
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  silent(told, own);
+  stop();
+});
+
+test('a file the root does not read is shown alone with no word of why, under MAX_FILES', async () => {
+  const files = { ...FILES, 'other.tex': 'Read by no file.\n' };
+  arriveAll(files);
+  const { own, told, stop } = openAt(files, 'other.tex');
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  silent(told, own);
+  stop();
+});
+
+test('a file the root does not read is shown alone with no word of why, over MAX_FILES', async () => {
+  // The paper reads too many files, but this one is not among them: that is not why.
+  const files = { ...paperOfMany(MAX_FILES + 1), 'other.tex': 'Read by no file.\n' };
+  arriveAll(files);
+  const { own, told, stop } = openAt(files, 'other.tex');
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  silent(told, own);
+  expect(connected).toEqual(['id:main.tex']);
   stop();
 });
 
 test('a paper of as many files as Pages opens, all arrived, is shown whole with no word of being alone', async () => {
   const files = paperOfMany(MAX_FILES);
-  for (const [p, t] of Object.entries(files)) arrives.set(`id:${p}`, t);
+  arriveAll(files);
   const { told, stop } = openAt(files);
   await vi.waitFor(() => expect(told).toHaveLength(1));
   expect(told[0]!.whole).toBe(true);
