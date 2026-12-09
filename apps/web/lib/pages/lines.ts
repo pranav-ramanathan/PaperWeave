@@ -845,12 +845,9 @@ function lineEnd(hyphen: boolean, jump: number | null, soft: boolean, said: Said
 
 /**
  * Widths measured with a canvas in the fonts the page draws with, cached per font for short
- * strings: a paragraph being typed in asks for the same words again at every key. At the face's
- * own advances, as a line's characters are drawn (pages-view.css, `.pg-l`); `hinted`: as the
- * browser draws a face it hints, each advance a whole pixel where it hints (the LaTeX the page
- * draws in a text's stead, view.ts `latex`).
+ * strings: a paragraph being typed in asks for the same words again at every key.
  */
-export function canvasMeasure(hinted = false): Measure & { clear(): void } {
+export function canvasMeasure(): Measure & { clear(): void } {
   const ctx = document.createElement('canvas').getContext('2d')!;
   const cache = new Map<FontKey, Map<string, number>>();
   // The canvas writes `font` back in its own spelling, so what was set is remembered here.
@@ -862,7 +859,6 @@ export function canvasMeasure(hinted = false): Measure & { clear(): void } {
     if (w === undefined) {
       if (set !== font) ctx.font = set = font;
       ctx.fontKerning = 'normal';
-      ctx.textRendering = hinted ? 'auto' : 'geometricPrecision';
       w = ctx.measureText(text).width;
       // Words come back again and again; a whole line seldom does, and would only fill the cache.
       if (text.length <= 24) words.set(text, w);

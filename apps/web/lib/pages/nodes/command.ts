@@ -128,11 +128,8 @@ export type Atoms = {
   >;
   /** What an atom shows has changed (a build, the bibliography): draw them all again. */
   redraw(): void;
-  /**
-   * Why an atom the build printed is not drawn as the PDF has it (its face, its width), or null.
-   * `width`: only where it is drawn wider or narrower than the PDF set it (feature.ts `unlike`).
-   */
-  notAsBuilt(node: PMNode, width?: boolean): string | null;
+  /** Why an atom the build printed is not drawn as the PDF has it (its face, its width), or null. */
+  notAsBuilt(node: PMNode): string | null;
   /** A face arrived: what was measured in its stand-in is measured again, and drawn again. */
   facesArrived(): void;
   destroy(): void;
@@ -203,7 +200,7 @@ const CSS = `
    51.44; \\cite's [1] was 15 px at both sizes, and given 13.75 there. KaTeX's sans was 34 px for
    its 33.2 (G1-F27), CELLFORMER's small capitals 89 px for 90.16 (F27-SMALLCAPS). Unhinted, the
    same as the formulas (math.ts). Not LaTeX drawn in its stead, nor the field a command is
-   typed in: they are measured hinted, as they are drawn (view.ts, latex).
+   typed in: they are measured as the text around them is, hinted where it is (view.ts).
    Unhinted, a face's ascent and descent are not whole pixels either, and an inline box of the
    line's height set by them sits up to a pixel off the line's own: each line with a \\ref or a
    footnote's mark was 1 px (0.74 pt) taller than TeX's (phd-student, pages-fidelity). So the
@@ -424,17 +421,15 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
    * LaTeX names that the page cannot draw, or characters that are not as wide in the face drawn
    * as the PDF set them (by more than `FIT`: another face or size, as small capitals drawn in
    * roman were 20% narrower than the PDF's). Only for an atom the build printed: one drawn by
-   * its key or its LaTeX is said so by its feature. With `width`, not for one in a box: it is
-   * as wide as the PDF set it, whatever its face, and a line too wide around it is the text's.
+   * its key or its LaTeX is said so by its feature.
    */
-  const notAsBuilt = (node: PMNode, width = false): string | null => {
+  const notAsBuilt = (node: PMNode): string | null => {
     const kind = kindOf(node);
     if (!kind) return null;
     if (current && current.node === node && current.open) return null;
     const shown = kind.shown(node.attrs.src, node);
     if (shown.how !== 'build') return null;
     const box = boxOf(shown, marksOf(node));
-    if (width && box) return null;
     if (shown.face === null || (box && Math.abs(box.fit - 1) > FIT))
       return `${node.attrs.src} is drawn in another face or size than in the PDF`;
     return null;

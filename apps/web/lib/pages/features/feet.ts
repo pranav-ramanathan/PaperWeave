@@ -57,10 +57,6 @@ const CSS = `
   font:var(--pg-body-style,normal) var(--pg-body-weight,400) var(--pg-fn-size)/var(--pg-fn-line) var(--pages-font-body,var(--pw-font-serif)),serif;
   font-kerning:normal;font-variant-ligatures:normal;font-feature-settings:normal}
 .pg-fnl .pg-fnr[hidden]{display:none}
-/* A note's characters at the face's own advances, as its lines are measured and set (lines.ts,
-   canvasMeasure) and as the text's are drawn (pages-view.css, .pg-l). Its row is placed by its
-   baseline, read from a row drawn so (face, below). */
-.pg-fnl .pg-fnr{text-rendering:geometricPrecision}
 .pg-fnl .pg-fnm{text-align:right}
 .pg-fnl .pg-fnm sup{font-size:75%;line-height:0}
 .pg-fnl .pg-fnr i{font-style:italic}

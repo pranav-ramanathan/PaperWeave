@@ -198,8 +198,7 @@
   font-size: inherit;
 }
 /* What the page cannot draw yet is its LaTeX (P22, P25 draw it): measured in this face, so it
-   takes no word spacing and no padding. Hinted, as the browser draws a face, and measured so
-   (view.ts, `latex`). */
+   takes no word spacing and no padding. */
 .pg-galley .pw-atom {
   font:
     400 var(--pg-size) / var(--pg-line) var(--pw-font-mono),
@@ -219,19 +218,6 @@
 }
 .pg-l {
   white-space: pre;
-}
-/* A line's characters at the face's own advances, as TeX sets them and the page measures them
-   (lines.ts `canvasMeasure`). A browser that hints a face (CI's headless shell) rounds each
-   advance to a whole pixel: Times's 0.5 em at 13.28 px was 7 px for 6.64, a word ~5% wider than
-   TeX's, and a line justified to TeX's end gave it back from its spaces (ICML: 0.07 em where the
-   PDF has 0.21). Unhinted, a face's ascent is not a whole pixel either, and a box of the line's
-   height would sit up to a pixel off the block's own row: so the characters take no height in
-   the line (line-height 0), as a command's already do (command.ts), and the rows, the baseline
-   in them and the page's breaks are the block's, hinted, as before. Atoms draw themselves. */
-.pg-galley .pg-l:not(.pw-atom, .pw-c, .pw-m),
-.pg-galley .pg-hy {
-  text-rendering: geometricPrecision;
-  line-height: 0;
 }
 /* A hyphen drawn by the style sheet, so that it is in no text: not found or copied. A screen
    reader hears the rest of its word in its place, and then, from an empty element after the

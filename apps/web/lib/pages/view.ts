@@ -252,11 +252,6 @@ const familyName = (name: string) =>
 type Ctx = {
   f: Frame;
   measure: ReturnType<typeof canvasMeasure>;
-  /**
-   * The LaTeX the page draws in a text's stead (an atom's, a block's), measured as it is drawn:
-   * hinted, where the text is not (pages-view.css, `.pw-atom`).
-   */
-  latex: ReturnType<typeof canvasMeasure>;
   fonts: Fonts;
   /** Changes when the fonts do: every cached line is then stale. */
   version: number;
@@ -467,7 +462,7 @@ function boxRows(node: PMNode, ctx: Ctx, width = ctx.f.colW) {
   let rows = 0;
   for (const text of src.split('\n')) {
     const para: Para = { text, runs: [{ from: 0, to: text.length, font: ctx.fonts.atom }] };
-    rows += breakLines(para, { width, indent: 0, justify: false }, ctx.latex).length;
+    rows += breakLines(para, { width, indent: 0, justify: false }, ctx.measure).length;
   }
   rows = Math.max(1, rows);
   ctx.rows.set(node, { version: ctx.version, width, rows });
@@ -545,7 +540,7 @@ function partOf(
     (marks) => ctx.fonts.of(tag, marks),
     (atom) => {
       const sized = ctx.parts.inlineWidth.get(atom.type.name);
-      return sized ? sized(atom, scale) : ctx.latex(atom.attrs.src ?? '', ctx.fonts.atom);
+      return sized ? sized(atom, scale) : ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom);
     },
   );
   const kept = hold?.(pos, para, set) ?? null;
@@ -1532,7 +1527,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     bridge,
     editable: () => editable,
     view: () => view,
-    sourceWidth: (text) => ctx.latex(text, ctx.fonts.atom),
+    sourceWidth: (text) => ctx.measure(text, ctx.fonts.atom),
     sourceRows: (node) => boxRows(node, ctx),
     face: (tag) => ({
       width: (text) => ctx.measure(text, ctx.fonts.of(tag, [])),
@@ -1645,7 +1640,6 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const ctx: Ctx = {
     f,
     measure: canvasMeasure(),
-    latex: canvasMeasure(true),
     fonts: readFonts(root),
     version: 0,
     mathsVersion: 0,
@@ -1680,7 +1674,6 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         if (told && ('remeasure' in told || 'policy' in told)) {
           if ('remeasure' in told) {
             ctx.measure.clear();
-            ctx.latex.clear();
             ctx.charW.clear();
             ctx.fonts = readFonts(root);
           } else ctx.policy = told.policy;
