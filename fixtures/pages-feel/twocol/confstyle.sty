@@ -1,0 +1,69 @@
+% A two-column conference style written for tests/e2e/pages-feel.spec.ts, in our own words. It sets
+% the lengths ICML's style sets (the official kit is not in the repo: it states no licence to
+% redistribute it), so that the check runs on a page with the same measure as the owner's paper:
+% US letter, a text block of 6.75 by 9 inches in two columns 0.25 inch apart, Times at 10 points on
+% 12, no paragraph indent and 6 points between paragraphs, tight lists, small section gaps, a title
+% between two rules across both columns, and a running head over a rule.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{confstyle}[2026/12/09 two-column conference style for the Pages feel check]
+
+\RequirePackage{times}
+\RequirePackage{fancyhdr}
+\RequirePackage{natbib}
+
+% The page.
+\oddsidemargin -0.23in
+\evensidemargin -0.23in
+\setlength\textheight{9.0in}
+\setlength\textwidth{6.75in}
+\setlength\columnsep{0.25in}
+\setlength\headheight{10pt}
+\setlength\headsep{10pt}
+\setlength\footskip{25pt}
+\addtolength{\topmargin}{-20pt}
+\addtolength{\topmargin}{-0.29in}
+
+% Paragraphs: flush left, set apart by 6 points.
+\parindent 0pt
+\parskip 6pt
+
+% Lists, a little tighter than the class's.
+\topsep 4pt plus 1pt minus 2pt
+\partopsep 1pt plus 0.5pt minus 0.5pt
+\itemsep 2pt plus 1pt minus 0.5pt
+\parsep 2pt plus 1pt minus 0.5pt
+\makeatletter
+\def\@listi{\leftmargin\leftmargini
+  \topsep 4pt plus 1pt minus 2pt
+  \parsep 2pt plus 1pt minus 0.5pt
+  \itemsep \parsep}
+\let\@listI\@listi
+\@listi
+
+% Headings: bold, flush left, with small gaps.
+\renewcommand\section{\@startsection{section}{1}{\z@}{-0.12in}{0.02in}%
+  {\large\bf\raggedright}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-0.10in}{0.01in}%
+  {\normalsize\bf\raggedright}}
+
+% The title, across both columns between a heavy rule and a light one. Its words are the paper's
+% title field (the parser reads \icmltitle as one, as it does in ICML's own kit).
+\newcommand{\conf@toprule}{\hrule height4pt \vskip 0.25in \vskip -\parskip}
+\newcommand{\conf@bottomrule}{\vskip 0.29in \vskip -\parskip \hrule height1pt \vskip 0.09in}
+\newcommand{\icmltitle}[1]{{\centering\baselineskip 18pt
+  \conf@toprule{\Large\bf #1\par}\conf@bottomrule}}
+
+% The abstract: its heading centred, its text set in from both sides.
+\renewenvironment{abstract}
+  {\centerline{\large\bf Abstract}\vspace{-0.12in}\begin{quote}}
+  {\par\end{quote}\vskip 0.12in}
+
+% A running head over a rule, and the page number at the foot.
+\newcommand{\runninghead}[1]{\gdef\conf@head{#1}}
+\gdef\conf@head{}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{\small\bf\conf@head}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{1pt}
+\makeatother

@@ -333,6 +333,12 @@ export function reparse(prev: Parsed, src: string): Parsed {
     reach = h.index;
   const kb = ob.findIndex((b) => b.start + b.body.text.length > reach);
   if (kb >= 0) k = Math.min(k, kb);
+  // A `\twocolumn[` whose bracket does not close (ICML's title block, P20a) was decided by a
+  // look-ahead that runs past blank lines to the next heading: an edit up to there can close it.
+  for (let j = k - 1; j >= 0 && ob[j].body.kind !== 'heading'; j--) {
+    const t = ob[j].body.text;
+    if (t.startsWith('\\twocolumn') && !t.endsWith(']')) k = j;
+  }
   // A frozen block was decided by scanning to the end of the file, so any edit can change it.
   const err = ob.findIndex((b) => b.body.kind === 'error');
   if (err >= 0) k = Math.min(k, err);
@@ -520,7 +526,7 @@ function parseInto(
     return -1;
   };
   /** Index after the [optional argument] opening at i, or -1 if it is not one. */
-  const bracket = (i: number) => {
+  const bracket = (i: number, multiline = false) => {
     let j = i + 1;
     while (j < n) {
       const c = src[j];
@@ -533,7 +539,7 @@ function parseInto(
         if (g < 0) return -1;
         j = g;
       } else if (c === ']') return j + 1;
-      else if (c === '\n' && blankAt(j)) return -1;
+      else if (!multiline && c === '\n' && blankAt(j)) return -1;
       else j++;
     }
     return -1;
@@ -1262,6 +1268,13 @@ function parseInto(
         }
         pieces.push({ k: 'post', s: close - i, e: close + 1 - i, marks: [] });
         return { kind: 'heading', level: HEAD[name], text: src.slice(i, close + 1), pieces };
+      }
+      if (name === 'twocolumn') {
+        let k = j;
+        while (isW(src[k])) k++;
+        // The optional body spans both columns and may contain whole paragraphs.
+        const close = src[k] === '[' ? bracket(k, true) : -1;
+        if (close >= 0) return front(i, raw(i, close, name));
       }
       const begin = envAt(i, 'begin');
       if (begin) {
