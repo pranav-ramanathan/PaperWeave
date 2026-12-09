@@ -45,6 +45,7 @@ import {
   type Block,
   buildColumn,
   check,
+  emptyColumn,
   Foot,
   isBox,
   type ColumnStart,
@@ -422,6 +423,12 @@ export function paginateSettled(
     done = done.filter((f) => held[f.b] || f.b < b);
     for (;;) {
       if (b >= n) return null;
+      // A page of one column (after `\onecolumn`) sets nothing in its other columns.
+      if (emptyColumn(blocks, shape, k, b, line)) {
+        open(k + 1, b, line);
+        if (inStep(b, line, k) && feetAsBuilt()) return [b, line];
+        continue;
+      }
       open(k, b, line);
       let used = empty ? 0 : y;
       let bottom = used;

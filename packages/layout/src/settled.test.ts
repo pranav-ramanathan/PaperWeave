@@ -342,6 +342,31 @@ describe('paginateSettled', () => {
     expect(tooLong.places[2].slice).toBe(3);
   });
 
+  test('after \\onecolumn, text that flows starts a sheet and keeps to its first column; the build holds again there', () => {
+    // Two columns a sheet, ten lines each. b changed; c and d are set across the whole text.
+    const TWO: Shape = { ...SHAPE, cols: 2 };
+    const blocks = [
+      text('a', 9, { at: rows(0, 0, 9) }),
+      text('b', 1, { changed: true }),
+      text('c', 4, { whole: true, at: rows(2, 0, 4) }),
+      text('d', 15, { whole: true, changed: true }),
+    ];
+    // b ends in the first column of sheet 0: c starts sheet 1, where the build set it.
+    const pag = paginateSettled(blocks, RULES, TWO);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'b@0/90', 'c@2/0', 'd@2/40']);
+    expect(pag.places[2].fixed).toBe(0);
+    // d, typed in, goes on in the first column of sheet 2; sheet 1's second column is empty.
+    expect(pag.places[3]).toEqual({ slice: 2, splits: [6, 6] });
+    expect(sliceOfLine(pag, 3, 6)).toBe(4);
+    expect(pag.columns.map((c) => [c.block, c.line])).toEqual([
+      [0, 0],
+      [2, 0],
+      [2, 0],
+      [3, 6],
+      [3, 6],
+    ]);
+  });
+
   test('blocks before the changed one keep the build places; it flows from the last one set', () => {
     const blocks = [
       text('a', 4, { at: rows(0, 0, 4, 9.5) }),

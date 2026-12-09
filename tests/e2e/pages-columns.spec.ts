@@ -49,10 +49,11 @@ test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1'
 test.use({ viewport: { width: 1280, height: 900 } });
 
 const CORPUS = join(import.meta.dirname, '..', '..', 'research', 'pdf-edit', 'corpus2');
+const FIXTURES = join(import.meta.dirname, '..', '..', 'fixtures');
 
 /** A paper of the corpus as its author has it: every file of its folder but the corpus's notes. */
-function paper(dir: string) {
-  const root = join(CORPUS, dir);
+function paper(dir: string, from = CORPUS) {
+  const root = join(from, dir);
   const files: { path: string; text: Buffer }[] = [];
   const walk = (d: string) => {
     for (const name of readdirSync(d).sort()) {
@@ -139,14 +140,16 @@ async function printedLines(page: Page, build: string): Promise<Printed[]> {
 }
 
 /**
- * A row of text Pages draws: its sheet, its column, its top and bottom, in points, and whether it
- * is a heading's.
+ * A row of text Pages draws: its sheet, its column, its top and bottom and its left and right
+ * edges, in points, and whether it is a heading's.
  */
 type Row = {
   sheet: number;
   col: number;
   top: number;
   bottom: number;
+  left: number;
+  right: number;
   text: string;
   heading: boolean;
 };
@@ -170,6 +173,8 @@ async function drawnRows(page: Page): Promise<Row[]> {
       const col = r.left - sheet.r.left < sheet.r.width / 2 ? 0 : 1;
       const top = (r.top - sheet.r.top) / PX;
       const bottom = (r.bottom - sheet.r.top) / PX;
+      const left = (r.left - sheet.r.left) / PX;
+      const right = (r.right - sheet.r.left) / PX;
       const text = piece.textContent ?? '';
       const heading = !!piece.closest('h1, h2, h3, h4, h5, h6');
       const same = rows.find(
@@ -179,8 +184,11 @@ async function drawnRows(page: Page): Promise<Row[]> {
           (top + bottom) / 2 > o.top &&
           (top + bottom) / 2 < o.bottom,
       );
-      if (same) same.text += text;
-      else rows.push({ sheet: sheet.n, col, top, bottom, text, heading });
+      if (same) {
+        same.text += text;
+        same.left = Math.min(same.left, left);
+        same.right = Math.max(same.right, right);
+      } else rows.push({ sheet: sheet.n, col, top, bottom, left, right, text, heading });
     }
     return rows;
     type Row = {
@@ -188,6 +196,8 @@ async function drawnRows(page: Page): Promise<Row[]> {
       col: number;
       top: number;
       bottom: number;
+      left: number;
+      right: number;
       text: string;
       heading: boolean;
     };
@@ -207,17 +217,18 @@ function isLine(row: string, line: string) {
 }
 
 /**
- * The rows drawn on pages 1 and 2 that are not where the PDF prints their line: in another column
- * or on another page, or at another height (unless `height` is false: between builds). A heading
- * is held to its column only: the build proves no heading's line, and Pages sets it from the
- * block before it (a run-in one, `\paragraph`, on a row of its own above its paragraph, in one
- * column or two). `checked` counts the rows that are lines of the PDF, `of` the rows there are.
+ * The rows drawn on pages 1 and 2 (or the `sheets` given) that are not where the PDF prints their
+ * line: in another column or on another page, or at another height (unless `height` is false:
+ * between builds). A heading is held to its column only: the build proves no heading's line, and
+ * Pages sets it from the block before it (a run-in one, `\paragraph`, on a row of its own above
+ * its paragraph, in one column or two). `checked` counts the rows that are lines of the PDF, `of`
+ * the rows there are.
  */
-function misplaced(rows: Row[], printed: Printed[], height = true) {
+function misplaced(rows: Row[], printed: Printed[], height = true, sheets = [1, 2]) {
   const wrong: string[] = [];
   let checked = 0;
   let of = 0;
-  for (const row of rows.filter((r) => r.sheet <= 2)) {
+  for (const row of rows.filter((r) => sheets.includes(r.sheet))) {
     const text = norm(row.text);
     if (text.length < 6) continue;
     of++;
@@ -422,4 +433,74 @@ test('Copied and Perturbed (acmart, sigconf): it builds, its title is a picture 
     (await built(page, build)).status,
     'it builds with pdfLaTeX: its class tests the engine',
   ).toBe('succeeded');
+});
+
+// ICML's template ends with `\newpage \appendix \onecolumn`: the appendix starts a page and is set
+// in one column across the whole text. Pages ignored `\onecolumn`: the appendix was laid out in
+// the narrow column, its TeX lines (as wide as the text) cut at the column's edge, and the real
+// ICML 2026 paper's status said lines were hidden there. Between builds the page builder set the
+// appendix on the page the two columns ended on, in its columns.
+//
+// The fixture (fixtures/pages-columns/icml-appendix, letter paper, one inch margins: the text is
+// 468 pt wide, from 72 pt) ends its two columns in the first column of page 2; its appendix fills
+// page 3 and goes on to page 4, a paragraph across the two.
+test('ICML’s appendix after \\onecolumn: a new page, then one column across the whole text, settled and between builds', async ({
+  browser,
+}) => {
+  test.setTimeout(900_000);
+  const files = paper('pages-columns/icml-appendix', FIXTURES);
+  const main = files.find((f) => f.path === 'main.tex')!.text.toString();
+  const { page, email } = await person(browser, 'pages-columns-onecolumn');
+  await openInPages(page, email, files);
+  const { build } = await settledOn(page);
+  await expect(page.locator(STATUS)).not.toHaveText(/hidden/);
+  const printed = await printedLines(page, build);
+  const first = printed.find((l) => norm(l.text).startsWith(norm('Every bound below is')))!;
+  expect(first && { page: first.page, col: first.col }).toEqual({ page: 3, col: 0 });
+  expect(printed.filter((l) => l.page === 2 && l.col === 1 && norm(l.text).length > 6)).toEqual([]);
+
+  /** The appendix's rows (pages 3 and 4): none in a second column, nor in page 2's, and nearly
+   * all of a page's as wide as the text (a paragraph's last line and the heading are not). */
+  const across = (rows: Row[]) => {
+    const app = rows.filter((r) => r.sheet >= 3);
+    expect(app.filter((r) => r.col !== 0).map((r) => r.text.slice(0, 30))).toEqual([]);
+    expect(
+      rows.filter((r) => r.sheet === 2 && r.col === 1).map((r) => r.text.slice(0, 30)),
+    ).toEqual([]);
+    const page3 = app.filter((r) => r.sheet === 3);
+    expect(page3.length, 'rows on page 3').toBeGreaterThan(40);
+    const wide = page3.filter((r) => r.left < 72 + 20 && r.right > 540 - 10);
+    expect(wide.length, 'rows on page 3 as wide as the text').toBeGreaterThanOrEqual(
+      0.8 * page3.length,
+    );
+  };
+
+  // ---- Settled on the build: each row of the appendix where the PDF prints it.
+  const rows = await drawnRows(page);
+  const { wrong, checked, of } = misplaced(rows, printed, true, [3, 4]);
+  expect(wrong, 'rows of pages 3 and 4 not where the PDF prints them').toEqual([]);
+  expect(of, 'rows on pages 3 and 4').toBeGreaterThan(60);
+  expect(checked, 'rows of pages 3 and 4 held to the PDF').toBeGreaterThanOrEqual(0.9 * of);
+  across(rows);
+
+  // ---- Between builds (the next build's line map held back), a word typed in its first
+  // paragraph: the page builder sets the appendix from there, on page 3, across the text.
+  await page.route('**/builds/*/lines', (route) =>
+    route.fulfill({ status: 202, json: { pending: true } }),
+  );
+  await clickAfter(page, GALLEY, 'Lipschitz');
+  await page.keyboard.type(' Kestrel', { delay: 20 });
+  const want = main.replace('Lipschitz in', 'Lipschitz Kestrel in');
+  expect(want).not.toBe(main);
+  await savedBytes(page, want, () => exported(page), { within: 30_000 });
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  await atRest(page, { held: true });
+  await expect(page.locator(STATUS)).not.toHaveText(/hidden/);
+  const live = await drawnRows(page);
+  const typed = live.find((r) => r.text.includes('Kestrel'));
+  expect(typed && { sheet: typed.sheet, col: typed.col }).toEqual({ sheet: 3, col: 0 });
+  // (Where the page builder ends page 3 is its own, not TeX's: a line may go over, or back.)
+  expect([...new Set(live.filter((r) => r.sheet >= 3).map((r) => r.sheet))]).toEqual([3, 4]);
+  across(live);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });

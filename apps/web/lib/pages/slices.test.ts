@@ -1,8 +1,10 @@
 // The pure parts of the Pages view: line breaking (lines.ts) and the grid of slices (slices.ts).
+import { schema } from '@paperweave/bridge';
 import { type Block, sliceOfLine } from '@paperweave/layout';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { expect, test } from 'vitest';
 import { breakLines, keepLines, type Measure, type Para, widthOf } from './lines';
-import { ARTICLE, type Frame, q } from './sheets';
+import { ARTICLE, columnSwitch, type Frame, q } from './sheets';
 import { itemMargins, jumpAt, offset, place, rowBox, sliceOfRow, target } from './slices';
 
 // A font where every character is 7 px wide and a space 3 px: widths are easy to check.
@@ -104,6 +106,53 @@ test('a paragraph split into the second column starts below the spanning title',
   expect(rowBox(prose, split.row, f.lineH, f).y).toBeCloseTo(target(1, f).y + room);
   const previous = rowBox(prose, split.row - 1, f.lineH, f).y;
   expect(previous + f.lineH + split.jump).toBeCloseTo(target(1, f).y + room);
+});
+
+// ICML's appendix: `\newpage \appendix \onecolumn`, then one column across the whole text.
+test('after \\onecolumn a paragraph that runs onto the next sheet jumps once, over the empty second column', () => {
+  const f = { ...ARTICLE, cols: 2, colH: 10 * ARTICLE.lineH };
+  const lh = f.lineH;
+  const blocks: Block[] = [
+    { id: 'body', kind: 'text', lines: 5, changed: true },
+    { id: 'appendix', kind: 'text', lines: 15, changed: true, whole: true },
+    { id: 'after', kind: 'text', lines: 1, changed: true, whole: true },
+  ];
+  const { blocks: placed, slices } = place(blocks, rules, f);
+  const app = placed[1];
+  expect(slices).toBe(5);
+  // Sheet 1, first column; then sheet 2's, in one jump from its tenth row.
+  expect(app.slice).toBe(2);
+  expect(app.splits).toEqual([{ row: 10, slice: 4, jump: expect.any(Number), head: 0 }]);
+  expect(rowBox(app, 0, lh, f)).toMatchObject({ x: f.x, y: target(2, f).y });
+  expect(rowBox(app, 9, lh, f).y + lh + app.splits[0].jump).toBeCloseTo(target(4, f).y, 6);
+  expect(rowBox(app, 10, lh, f)).toMatchObject({ x: f.x, y: target(4, f).y });
+  // The galley goes on below its last row, in slice 4.
+  expect(placed[2].top + placed[2].pad).toBeCloseTo(4 * f.colH + 5 * lh, 6);
+});
+
+test('a block switches to one column across the text after \\onecolumn, and back after \\twocolumn', () => {
+  const raw = (src: string, label = '') => schema.nodes.raw_block!.create({ src, label });
+  const inline = (src: string) => schema.nodes.raw_inline!.create({ src });
+  const para = (...kids: PMNode[]) => schema.nodes.paragraph!.create(null, kids);
+  // ICML's: the commands of a paragraph of their own.
+  const icml = para(
+    inline('% APPENDIX'),
+    schema.text(' '),
+    inline('\\newpage'),
+    schema.text(' '),
+    inline('\\appendix'),
+    schema.text(' '),
+    inline('\\onecolumn'),
+  );
+  expect(columnSwitch(icml)).toBe('one');
+  expect(columnSwitch(raw('\\onecolumn', 'onecolumn'))).toBe('one');
+  expect(columnSwitch(raw('\\twocolumn'))).toBe('two');
+  expect(columnSwitch(raw('\\twocolumn[\n\\icmltitle{A}\n]', 'twocolumn'))).toBe('two');
+  // Not in a comment, a verbatim, another command's name, or text.
+  expect(columnSwitch(raw('% \\onecolumn for the appendix', 'comment'))).toBeNull();
+  expect(columnSwitch(raw('\\begin{verbatim}\n\\onecolumn\n\\end{verbatim}'))).toBeNull();
+  expect(columnSwitch(raw('\\onecolumnfoo'))).toBeNull();
+  expect(columnSwitch(para(schema.text('the onecolumn option')))).toBeNull();
 });
 
 test('every slice starts a whole number of columns down the galley', () => {

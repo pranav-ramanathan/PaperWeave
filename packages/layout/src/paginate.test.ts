@@ -316,6 +316,91 @@ describe('pages', () => {
   });
 });
 
+describe('a page across the whole text (\\onecolumn) in a paper of two columns', () => {
+  // Two columns a sheet, ten lines each: slices 2p and 2p + 1 are sheet p's columns.
+  const shape: Shape = { first: [], rest: { x: 72, y: 72, height: 120 }, cols: 2 };
+  const text = (id: string, lines: number, more: Partial<Block> = {}): Block => ({
+    id,
+    kind: 'text',
+    lines,
+    ...more,
+  });
+  const starts = (pag: Pagination) => pag.columns.map((c) => [c.block, c.line]);
+
+  test('it starts a sheet, in its first column; its other column is empty', () => {
+    // The two-column text ends in the first column of sheet 0: the appendix is on sheet 1, not
+    // in sheet 0's second column, and it runs across sheets 1 and 2 in their first columns.
+    const pag = paginate([text('body', 5), text('app', 15, { whole: true })], RULES, shape);
+    expect(starts(pag)).toEqual([
+      [0, 0],
+      [1, 0], // empty
+      [1, 0],
+      [1, 10], // empty
+      [1, 10],
+    ]);
+    expect(pag.places[1]).toEqual({ slice: 2, splits: [10, 10] });
+    expect([0, 9, 10, 14].map((l) => sliceOfLine(pag, 1, l))).toEqual([2, 2, 4, 4]);
+    for (const k of [1, 3]) expect(pag.slices[k].bottom).toBe(pag.slices[k].top);
+    expect(pag.slices[0].bottom).toBe(60);
+    expect(pag.slices[2]).toMatchObject({ top: 60, bottom: 180 });
+  });
+
+  test('ending in the second column, it starts the next sheet; \\twocolumn starts a sheet too', () => {
+    const blocks = [
+      text('body', 15),
+      text('app', 3, { whole: true }),
+      { id: 'lbl', kind: 'box', height: 0, space: 0, whole: true } as Block,
+      text('back', 12),
+    ];
+    const pag = paginate(blocks, RULES, shape);
+    expect(starts(pag)).toEqual([
+      [0, 0],
+      [0, 10],
+      [1, 0],
+      [3, 0], // empty: the columns start on a sheet of their own
+      [3, 0],
+      [3, 10],
+    ]);
+  });
+
+  test('it is laid out again after an edit as it is from scratch', () => {
+    for (let seed = 0; seed < N; seed++) {
+      const r = rng(seed + 3_000_000);
+      // Runs of blocks in two columns and across the whole text, in turn.
+      let whole = false;
+      const runs = (bs: Block[]) =>
+        bs.map((b) => {
+          if (!r.int(8)) whole = !whole;
+          return whole ? { ...b, whole } : b;
+        });
+      let doc = runs(Array.from({ length: 5 + r.int(60) }, () => randomBlock(r)));
+      let prev = paginate(doc, RULES, shape);
+      for (let step = 0; step < 3; step++) {
+        doc = edit(r, doc);
+        if (r.int(3) === 0 && doc.length) {
+          const i = r.int(doc.length);
+          doc[i] = { ...doc[i], whole: !doc[i].whole };
+        }
+        const what = `seed ${seed + 3_000_000} step ${step}`;
+        const inc = paginate(doc, RULES, shape, prev);
+        const scratch = paginate(doc, RULES, shape);
+        for (const k of ['slices', 'places', 'tops', 'columns'] as const)
+          if (JSON.stringify(inc[k]) !== JSON.stringify(scratch[k]))
+            throw new Error(`${what}: ${k} differ from a layout from scratch`);
+        // A block across the whole text has its rows in first columns only, and a second column
+        // starts nothing of it.
+        doc.forEach((b, i) => {
+          if (!b.whole) return;
+          for (let l = 0; l < (b.kind === 'box' ? 1 : b.lines!); l++)
+            if (sliceOfLine(inc, i, l) % 2)
+              throw new Error(`${what}: block ${i} in a second column`);
+        });
+        prev = inc;
+      }
+    }
+  });
+});
+
 describe('property: every line is in exactly one slice, in order', () => {
   test(`${N} seeded documents`, () => {
     let pages = 0;

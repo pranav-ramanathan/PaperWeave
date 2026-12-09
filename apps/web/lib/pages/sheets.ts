@@ -2,6 +2,7 @@
 // "Sheets, column rules, page numbers and running heads are a layer behind the text,
 // `aria-hidden`"). Nothing here is in the document or the accessibility tree.
 import type { Look, SpaceGlue } from '@paperweave/layout';
+import type { Node as PMNode } from '@tiptap/pm/model';
 
 /** Points to CSS pixels. */
 export const PX = 96 / 72;
@@ -241,6 +242,45 @@ export const ARTICLE: Frame = frameFromLook({
     { what: 'body size (\\f@size, nominal)', tex: 10.95 },
   ],
 });
+
+/** `\onecolumn` or `\twocolumn`, wherever it stands in a command's LaTeX. */
+const SWITCH = /\\(one|two)column(?![A-Za-z@])/g;
+
+/**
+ * Whether a block of the document switches a paper of several columns to one column across the
+ * whole text from the next block on (`\onecolumn`: 'one'), or back to its columns (`\twocolumn`:
+ * 'two'), and null if it does neither: a command on a line of its own, or among the commands of a
+ * paragraph (ICML's appendix: `\newpage \appendix \onecolumn`). The last one counts. Not one in a
+ * comment, nor in an environment drawn as its LaTeX (a `verbatim`).
+ */
+export function columnSwitch(node: PMNode): 'one' | 'two' | null {
+  const raws: string[] = [];
+  if (node.type.name === 'raw_block') raws.push(node.attrs.src ?? '');
+  else if (node.type.name === 'paragraph')
+    node.forEach((child) => {
+      if (child.type.name === 'raw_inline') raws.push(child.attrs.src ?? '');
+    });
+  let last: 'one' | 'two' | null = null;
+  for (const src of raws) {
+    const code = src.replace(/(?<!\\)%.*$/gm, '');
+    if (/^\s*\\begin\s*\{/.test(code)) continue;
+    for (const m of code.matchAll(SWITCH)) last = m[1] as 'one' | 'two';
+  }
+  return last;
+}
+
+const wide = new WeakMap<Frame, Frame>();
+/** The frame of a page set across the whole text (after `\onecolumn`): one column, as wide as all
+ * of `f`'s columns and the gaps between them. The same object for the same frame. */
+export function wholeOf(f: Frame): Frame {
+  let w = wide.get(f);
+  if (!w)
+    wide.set(
+      f,
+      (w = { ...f, colW: f.cols * f.colW + (f.cols - 1) * f.colGap, colGap: 0, cols: 1 }),
+    );
+  return w;
+}
 
 /** The heading shape of a level, the deepest given standing for those below it. */
 export const headOf = (f: Frame, level: number) =>
