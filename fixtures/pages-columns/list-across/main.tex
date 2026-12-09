@@ -1,0 +1,87 @@
+% Two columns as ICML's template sets them (\twocolumn[...] around a one-line title, no class
+% option, the affiliation notice a \footnotetext without a mark at the foot of the first column,
+% lists indented 2em as icml2026.sty indents them), and a list whose second item starts near the
+% foot of the first column and goes on at the head of the second (tests/e2e/pages-columns.spec.ts).
+% The text is made up.
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+
+\makeatletter
+\newcommand{\printAffiliationsAndNotice}[1]{{\let\thefootnote\relax\footnotetext{%
+  \hspace*{-\footnotesep}#1Example University, Example City. Correspondence to: Ada Example.\ \\
+  Preliminary work. Under review.}}}
+\makeatother
+\setlength{\leftmargini}{2em}
+
+\begin{document}
+
+\twocolumn[
+\begin{center}
+  {\Large\bfseries Revisiting the HP Protein Folding Problem\par}
+  \vspace{1em}
+  Ada Example \quad Ben Sample\par
+  \vspace{1.5em}
+\end{center}
+]
+
+\printAffiliationsAndNotice{}
+
+\section{Introduction}
+
+A chain of hydrophobic and polar beads folds on a square lattice so that as many hydrophobic
+beads as it can touch each other without being next to each other along the chain. The problem
+is hard in general, and every exact method we know of takes time that grows quickly with the
+length of the chain. Short chains are another matter: a careful search settles them in seconds.
+
+The search keeps a partial fold and adds one bead at a time. Each new bead goes on a free site
+beside the last one, so a fold of twenty beads is one path among a few million. A bound on the
+contacts that the rest of the chain can still make cuts most of those paths before they are
+grown, and the bound is cheap to keep up to date as the fold grows.
+
+We count a contact once for each pair of hydrophobic beads on neighbouring sites. The best fold
+has the most contacts, and many chains have several best folds that are mirror images or turns
+of one another. We keep one of each such family, so the counts below are of distinct folds.
+
+The chains we use are the standard benchmark set, from ten to fifty beads, together with a few
+thousand random chains of each length. The random chains are drawn with the same share of
+hydrophobic beads as the benchmark, so that both sets are equally hard for the search.
+
+The search follows a small set of rules, which hold for every chain in every run:
+\begin{itemize}
+\item Each bead goes on a free site of the lattice next to the bead before it, and never on a
+  site that another bead of the chain has already taken.
+\item A partial fold is dropped as soon as the contacts it has made, added to the most contacts
+  the beads still to come could make, fall short of the best fold found so far. The most the
+  beads still to come could make is counted from the hydrophobic beads among them and from the
+  free sites around the beads already placed, and it never counts a site twice. The bound is
+  kept as the fold grows: placing a bead takes away the sites it covers and adds the contacts it
+  makes, so that the work for each new bead does not grow with the length of the chain. Folds
+  that are mirror images or turns of a fold already searched are not searched again, and the
+  first two beads are always placed in the same direction, which leaves an eighth of the paths
+  to grow. When two partial folds reach the same set of sites with the same last bead, only the
+  one with more contacts is kept.
+\item The search stops when every path has been grown or dropped.
+\end{itemize}
+
+The bound is the heart of the method. Without it the search grows every path, and a chain of
+thirty beads takes hours. With it the same chain takes under a second, because nearly all of the
+paths are dropped within a few beads of their start. The tighter the bound, the earlier a path is
+dropped, and the cost of keeping it tight is small next to the paths it saves.
+
+We compare the search with two baselines. The first grows every path and keeps the best fold;
+it is exact but slow. The second is a greedy fold that places each bead where it makes the most
+contacts at once; it is fast but often far from the best fold. Our search is as exact as the
+first and, on chains of up to forty beads, about as fast as the second.
+
+\section{Results}
+
+On the benchmark set the search finds the best known fold of every chain, and for six chains it
+finds a fold with one more contact than any reported before. On the random chains it finishes
+every chain of up to forty beads within a minute, and most of them within a second. The time
+grows with the length of the chain, but far more slowly than the number of paths does.
+
+The greedy baseline reaches the best fold on a third of the short chains and on almost none of
+the long ones. It is faster than our search on every chain, but the folds it finds have on
+average four contacts fewer than the best on chains of thirty beads or more.
+
+\end{document}

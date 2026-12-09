@@ -1117,22 +1117,26 @@ function decorate(
     laid.parts.map((part) => ({ row: part.row, lines: part.lines.length })),
     laid.lh,
   );
+  const splitList = split && f.cols > 1 && laid.node.type.name === 'list';
   laid.parts.forEach((part, i) => {
     const jump = margins[i];
-    const rightItem =
-      split &&
-      f.cols > 1 &&
-      laid.node.type.name === 'list' &&
-      target(sliceOfRow(p, part.row).slice, f).col > 0;
-    if (jump !== null || rightItem)
+    const column = (li: number) => target(sliceOfRow(p, part.row + li).slice, f).col;
+    // An item with rows in a later column than the first: each of them starts past an offset a
+    // column wide, the offset and a line as wide as the item's box from the list's indent. A line
+    // drawn a hair wider (TeX's line, justified: ICML's list indent is 2em, the page's 2.5em)
+    // would wrap under the offset, into the first column, over the rows there, and every row of
+    // the item after it would be a row lower, over the next item. Its lines are broken already,
+    // so it runs on instead (`pg-set`). That holds for an item that starts in the first column
+    // and goes on in the next too (ICML's page 1 with a one-line title: the page builder split
+    // its list inside an item, at the foot of the first column). Such an item keeps its marker
+    // where it is; one that starts in a later column has it drawn beside its first row there.
+    const rightItem = splitList && column(0) > 0;
+    const goesOn = rightItem || (splitList && part.lines.some((_, li) => column(li) > 0));
+    if (jump !== null || goesOn)
       out.push(
         Decoration.node(part.pos - 1, part.pos - 1 + part.node.nodeSize, {
           ...(jump === null ? {} : { style: `margin-top:${jump}px` }),
-          // Its lines start past an offset a column wide, the offset and a line as wide as the
-          // item's box from the list's indent: a line drawn a hair wider (TeX's line, justified)
-          // would wrap under the offset, into the first column. Its lines are broken already, so
-          // it runs on instead (`pg-set`).
-          ...(rightItem ? { class: 'pg-list-right pg-set' } : {}),
+          ...(goesOn ? { class: rightItem ? 'pg-list-right pg-set' : 'pg-set' } : {}),
         }),
       );
     out.push(
@@ -1144,7 +1148,7 @@ function decorate(
           split,
           width: part.width,
           jumpBefore: (li) => jumpAt(p, part.row + li),
-          column: (li) => target(sliceOfRow(p, part.row + li).slice, f).col,
+          column,
         },
         part.para,
       ),
