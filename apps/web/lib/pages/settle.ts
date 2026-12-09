@@ -36,10 +36,8 @@ import {
   type Measure,
   type Para,
   type Setting,
-  SHRINK,
-  slackOf,
+  texLine,
   tooWide,
-  widthOf,
 } from './lines';
 
 // ------------------------------------------------------------------ What the builds are
@@ -77,15 +75,13 @@ function bodyFont(para: Para): FontKey | null {
   return best;
 }
 
-const fontAt = (para: Para, at: number) =>
-  para.runs.find((r) => r.from < at && r.to >= at && r.atom === undefined)?.font ?? '';
-
 /**
  * A text block's lines on TeX's line ends (`ends`: where each line but the last ends, in the
- * block's content), each drawn with one word spacing that makes it fill the column as TeX's
- * does: stretched, or shrunk by at most `SHRINK` (lines.ts) of a space where the page sets it wider than
- * TeX's did (`tooWide` says where that is not enough). Null if the ends are not ends this text can have (a line that would start with a
- * space or be empty, a hyphen after a space): the block is then not pinned.
+ * block's content), each fitted to the column as TeX fitted it (lines.ts `texLine`): its word
+ * spaces stretched or shrunk as far as TeX lets a space go, and what they cannot take out of its
+ * letters, within a few percent (`tooWide` says where that is not enough). Null if the ends are
+ * not ends this text can have (a line that would start with a space or be empty, a hyphen after
+ * a space): the block is then not pinned.
  */
 export function pinnedLines(
   para: Para,
@@ -96,7 +92,7 @@ export function pinnedLines(
   const { text } = para;
   const n = text.length;
   const body = bodyFont(para);
-  const least = body ? -SHRINK * measure(' ', body) : 0;
+  const face = body ? measure(' ', body) : 0;
   const all = [...ends, { to: n, hyphen: false }];
   const lines: Line[] = [];
   let from = 0;
@@ -108,16 +104,8 @@ export function pinnedLines(
     while (!last && to - trail > from && text[to - trail - 1] === ' ') trail++;
     if (!last && trail === to - from) return null;
     if (hyphen && trail > 0) return null;
-    const natural =
-      widthOf(para, from, to - trail, measure) + (hyphen ? measure('-', fontAt(para, to)) : 0);
     const avail = set.width - (li === 0 ? set.indent : 0);
-    // Room left at the line's end, as lines.ts leaves it: a little per box the line is drawn in.
-    const slack = slackOf(para, from, to - trail);
-    const fit = (set.justify && !last) || natural > avail - slack;
-    let gaps = 0;
-    for (let c = from; c < to - trail; c++) if (isGap(text[c])) gaps++;
-    const space = fit && gaps ? Math.max(least, (avail - natural - slack) / gaps) : 0;
-    lines.push({ from, to, trail, hyphen, space, natural });
+    lines.push(texLine(para, from, to, trail, hyphen, avail, set.justify && !last, measure, face));
     from = to;
   }
   return lines;

@@ -9,7 +9,7 @@ import { describe, expect, test } from 'vitest';
 import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
 import { carry, contentOffset, type Here, printedSpan } from './carry';
 import { AHEAD, BUILDING, MATCHES, pageStatus } from './honest';
-import type { Measure, Para, Setting } from './lines';
+import { ATOM, FIT, type Line, type Measure, type Para, type Setting } from './lines';
 import {
   type Heard,
   heardBuilds,
@@ -185,16 +185,18 @@ const set: Setting = { width: 200, indent: 14, justify: true };
 
 describe('pinnedLines', () => {
   test("lines end where TeX's do, justified to the column but the last", () => {
-    const p = para('one two three four five six seven');
+    const p = para('one two three four five sixty seven');
     const ends = [
       { to: 14, hyphen: false },
-      { to: 24, hyphen: false },
+      { to: 30, hyphen: false },
     ];
-    const lines = pinnedLines(p, ends, set, measure)!;
+    // A column the lines nearly fill: their spaces stretch, by half a space.
+    const narrow = { ...set, width: 100 };
+    const lines = pinnedLines(p, ends, narrow, measure)!;
     expect(lines.map((l) => p.text.slice(l.from, l.to))).toEqual([
       'one two three ',
-      'four five ',
-      'six seven',
+      'four five sixty ',
+      'seven',
     ]);
     expect(lines.map((l) => l.trail)).toEqual([1, 1, 0]);
     // The first line fills the width less the indent; the second the whole width.
@@ -203,8 +205,9 @@ describe('pinnedLines', () => {
       const gaps = p.text.slice(l.from, l.to - l.trail).split(' ').length - 1;
       return l.natural + l.space * gaps;
     };
-    expect(filled(0)).toBeCloseTo(200 - 14 - 0.02, 5);
-    expect(filled(1)).toBeCloseTo(200 - 0.02, 5);
+    expect(filled(0)).toBeCloseTo(100 - 14 - 0.02, 5);
+    expect(filled(1)).toBeCloseTo(100 - 0.02, 5);
+    expect(lines.map((l) => l.fit)).toEqual([undefined, undefined, undefined]);
     expect(lines[2].space).toBe(0);
   });
 
@@ -215,35 +218,108 @@ describe('pinnedLines', () => {
     expect(lines[0].natural).toBe(measure('alpha beta ga', 'f') + measure('-', 'f'));
   });
 
-  test('a line set wider than its column is shrunk, by at most three quarters of a space', () => {
+  // A line as the page draws it: each word space is the face's space at the letters' size and the
+  // spacing added to it; the letters (all of this font's line) at the share `fit` of their size.
+  const gapOf = (l: Line) => (l.fit ?? 1) * 3 + l.space;
+  const widthDrawn = (p: Para, l: Line) => {
+    const gaps = [...p.text.slice(l.from, l.to - l.trail)].filter((c) => c === ' ').length;
+    const fixed = l.fixed ?? 0;
+    return (l.fit ?? 1) * (l.natural - fixed) + fixed + gaps * l.space;
+  };
+
+  test("a TeX line wider than its column keeps word spaces of two thirds of the face's; its letters give the rest (line-fit)", () => {
+    // "aaaaaaaaaaaaa bbbbbbbbbbbbb cccc" is 216 px with two gaps of 3 px: in 211.98 px (212 less
+    // the line's slack) each gap would have to give 2.01 px, two thirds of a space. TeX never
+    // shrinks a space below two thirds of itself (owner's ICML paper, edit 1: the landed line
+    // was drawn "will bealmostentirelyelectronic,").
     const p = para('aaaaaaaaaaaaa bbbbbbbbbbbbb cccc dd');
-    const lines = pinnedLines(
+    const [line] = pinnedLines(
+      p,
+      [{ to: 33, hyphen: false }],
+      { ...set, width: 212, indent: 0 },
+      measure,
+    )!;
+    expect(gapOf(line)).toBeGreaterThanOrEqual(2);
+    expect(gapOf(line)).toBeLessThan(2.01);
+    // The letters are drawn a little smaller, by less than 1%, and the line fills its column.
+    expect(line.fit).toBeLessThan(1);
+    expect(line.fit).toBeGreaterThan(0.99);
+    expect(widthDrawn(p, line)).toBeCloseTo(212 - 0.02, 6);
+  });
+
+  test('a line no space or letter may fit: the least spaces and letters, too wide (G1-F18)', () => {
+    const p = para('aaaaaaaaaaaaa bbbbbbbbbbbbb cccc dd');
+    const [line] = pinnedLines(
       p,
       [{ to: 33, hyphen: false }],
       { ...set, width: 150, indent: 0 },
       measure,
     )!;
-    expect(lines[0].natural).toBeGreaterThan(150);
-    expect(lines[0].space).toBe(-2.25);
+    expect(line.natural).toBeGreaterThan(150);
+    expect(gapOf(line)).toBeCloseTo(2, 9);
+    expect(line.fit).toBe(1 - FIT);
+    expect(tooWide(p, [line], { ...set, width: 150, indent: 0 })).toBe(true);
   });
 
-  test('lines too wide for their room even shrunk are too wide: the block is not pinned (G1-F18)', () => {
-    // "aaaaaaaaaaaaa bbbbbbbbbbbbb cccc" is 216 px with two gaps, each of which may give 2.25 px.
+  test('lines too wide for their room even fitted are too wide: the block is not pinned (G1-F18)', () => {
+    // 216 px, two gaps: at the least it is 0.97 * 216 + 2 * (2 - 0.97 * 3) = 207.70 px.
     const p = para('aaaaaaaaaaaaa bbbbbbbbbbbbb cccc dd');
     const ends = [{ to: 33, hyphen: false }];
     const at = (width: number) => ({ ...set, width, indent: 0 });
-    const fits = pinnedLines(p, ends, at(212), measure)!;
-    expect(fits[0].space).toBeCloseTo(-2.01, 5);
-    expect(tooWide(p, fits, at(212))).toBe(false);
-    // 1 px less room: shrunk by all it may be, it is still half a pixel wider than the column.
-    const over = pinnedLines(p, ends, at(211), measure)!;
-    expect(over[0].space).toBe(-2.25);
-    expect(tooWide(p, over, at(211))).toBe(true);
+    const fits = pinnedLines(p, ends, at(208), measure)!;
+    expect(gapOf(fits[0])).toBeGreaterThanOrEqual(2);
+    expect(gapOf(fits[0])).toBeLessThan(2.01);
+    expect(widthDrawn(p, fits[0])).toBeCloseTo(208 - 0.02, 6);
+    expect(tooWide(p, fits, at(208))).toBe(false);
+    // 1 px less room: fitted by all it may be, it is still 0.7 px wider than the column.
+    const over = pinnedLines(p, ends, at(207), measure)!;
+    expect(widthDrawn(p, over[0])).toBeCloseTo(207.7, 6);
+    expect(tooWide(p, over, at(207))).toBe(true);
     // The first line's room is less its indent; the last line too may be too wide.
-    expect(tooWide(p, fits, { ...at(212), indent: 14 })).toBe(true);
+    expect(tooWide(p, fits, { ...at(208), indent: 14 })).toBe(true);
     const last = pinnedLines(p, [], at(200), measure)!;
     expect(tooWide(p, last, at(200))).toBe(true);
     expect(tooWide(p, last, at(260))).toBe(false);
+  });
+
+  test("a loose TeX line: word spaces at most twice the face's, letters at most 3% larger (line-fit)", () => {
+    // "aa bb" is 31 px with one gap; justified to 59.98 px its space would be 32 px, ten times
+    // the face's. TeX's line ended there with room to spare (a forced break, a word that would
+    // not fit): drawn with spaces of twice the face's at most, it ends short of the column.
+    const p = para('aa bb cc dd');
+    const [line] = pinnedLines(
+      p,
+      [{ to: 6, hyphen: false }],
+      { ...set, width: 60, indent: 0 },
+      measure,
+    )!;
+    expect(gapOf(line)).toBeLessThanOrEqual(6 + 1e-9);
+    expect(line.fit).toBe(1 + FIT);
+    expect(widthDrawn(p, line)).toBeLessThan(60);
+  });
+
+  test('a hyphen and an atom are drawn at their own size: only the letters are fitted', () => {
+    // An atom 30 px wide, then letters; the line ends inside a word, with a 7 px hyphen.
+    const text = `${ATOM} aaaaaaaaaa bbbbbbbbbbbbbbb ccccc`;
+    const p: Para = {
+      text,
+      runs: [
+        { from: 0, to: 1, font: '', atom: 30 },
+        { from: 1, to: text.length, font: 'f' },
+      ],
+    };
+    // "￼ aaaaaaaaaa bbbbbbbbbbbbbbb cc-": 30 + 3 + 70 + 3 + 105 + 3 + 14 + 7 = 235 px, three gaps.
+    const [line] = pinnedLines(
+      p,
+      [{ to: 31, hyphen: true }],
+      { ...set, width: 228, indent: 0 },
+      measure,
+    )!;
+    expect(line.natural).toBe(235);
+    expect(line.fixed).toBe(37);
+    expect(gapOf(line)).toBeGreaterThanOrEqual(2);
+    expect(gapOf(line)).toBeLessThan(2.01);
+    expect(widthDrawn(p, line)).toBeCloseTo(228 - 0.04, 6);
   });
 
   test('ends this text cannot have are refused: the block is then not pinned', () => {
