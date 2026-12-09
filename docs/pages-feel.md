@@ -114,11 +114,12 @@ FEEL_ICML_KIT=/path/to/icml2027 ...   # adds the real kit's row
 
 ## Main's numbers
 
-The first baseline is `main` at 28ba13f (9 December 2026), before any fix for the owner's goal.
+The first baseline is `main` at f563f2c (9 December 2026). It has the first fix for the owner's
+goal, #569 (a settled two-column paper stays on the PDF's lines), and none after it.
 
 | #   | article | twocol | icml2027-kit |
 | --- | ------- | ------ | ------------ |
-| 1   | 0       | 13     | 15           |
+| 1   | 0       | 4      | 15           |
 | 2   | 0       | 22     | 25           |
 | 3   | 0       | 0      | 406          |
 | 4   | 2       | 654    | 1254         |
@@ -127,14 +128,18 @@ The first baseline is `main` at 28ba13f (9 December 2026), before any fix for th
 | 7   | 0       | 23     | 320          |
 | 8   | 0       | 36     | 858          |
 | 9   | 8       | 24     | 4            |
-| 10  | 131     | 695    | 257          |
+| 10  | 14      | 3      | 257          |
 | 11  | 0       | 1      | 0            |
 | 12  | 0       | 1      | 1            |
 | 13  | 0       | 2      | 0            |
-| 14  | 242     | 1031   | 474          |
-| 15  | 10      | 51     | 48           |
+| 14  | 111     | 429    | 474          |
+| 15  | 3       | 7      | 48           |
 | 16  | 0       | 11     | 13           |
-| 17  | 0       | 11     | 10           |
+| 17  | 0       | 9      | 10           |
+
+On `main` just before #569 (44aa903), eight of these numbers were higher. #569 brought them
+down: article 10 from 131 to 14, 14 from 242 to 111 and 15 from 10 to 3; twocol 1 from 13 to 4,
+10 from 695 to 3, 14 from 1031 to 429, 15 from 51 to 7 and 17 from 11 to 9.
 
 REPEAT_NOTE
 
@@ -145,33 +150,37 @@ The article (one column):
 - **5.** On every rest, 11 lines are not where the PDF has them. The last line of a paragraph
   ends 2.2 to 3.8 pt short of the PDF's. Headings sit 1.4 to 4.2 pt off their baselines. Page
   numbers are 1.05 pt low.
-- **9, 10.** While typing, the lines below the caret (and, at a page's foot, the ones above it)
-  move by about 0.8 pt. When the typed words reach the next page, the lines after them jump by 13
-  to 15 pt.
-- **14, 15.** When a build lands, lines outside the edited paragraph move by about 0.8 pt again,
-  or are drawn anew. Lines that the page kept on one page while typing move to the next.
+- **9, 10.** While typing at a page's foot, the lines above the caret move by about 0.75 pt. When
+  the typed words reach the next page, the lines after them jump by 13 to 15 pt.
+- **14, 15.** Three of the six landings move or redraw lines outside the edited paragraph. After a
+  sentence is deleted, 50 lines of page 1 are drawn anew; after the undos, 43 lines move by
+  13.6 pt. A line that the page kept on one page while typing moves to another page when the build
+  lands.
 
 The two-column paper:
 
-- **1, 2.** The list's first item is drawn into the line above it ("on while editing:"), at rest
-  and in every edit. In one landing, the reference list is drawn over the last line before it.
+- **1, 2.** The list covers the line above it ("on while editing:") at rest and in every edit
+  (2). While typing near it, its first item is drawn over that line (1). In one landing, the
+  reference list is drawn over the last line before it (1, 2).
 - **4.** In every moment, 26 to 30 lines have word spaces out of range. Most are the abstract's,
   whose spaces are 2.1 to 2.2 times the face's.
 - **5, 8.** The running head ("Notes on Drawn Pages") is not drawn. The paragraph with the
   citation does not match the PDF, because the citation is drawn as its key.
 - **7.** The citation is drawn as its key, "marlow2019", in every moment.
-- **9, 10.** While typing, lines above and below the caret move by 6 to 15 pt.
+- **9, 10.** While typing, lines above the caret move by 6 to 14 pt (9). Below the caret, lines
+  move by whole lines, except three headings, which move by 2.8, 7.9 and 33 pt (10).
 - **11, 13.** A click right after the maths "8" at the end of a line puts the caret one line down,
   after "most.Here". The word typed there lands in the wrong place.
 - **12, 13.** Enter in a paragraph draws the new paragraph 17.96 pt too close (over the line
   above it). Backspace then joins the lines, but the saved file has lost the line break between
   "most." and "Here", so it prints "most.Here".
-- **14, 15.** Every landing moves lines outside the edited paragraph (by up to 31 pt after a
-  sentence is added to the abstract), and moves some of them to another column or page.
+- **14, 15.** Seven of the 11 landings move lines outside the edited paragraph: by 6 pt after
+  typing at a column's foot, by 12 pt after a sentence is deleted, and by up to 16 pt (130 lines)
+  after the title is retyped. Four landings move a line at a column's foot to another column.
 - **16.** The page's line breaker breaks 11 of the 17 body paragraphs differently from TeX
   (`microtype` is on), so each of them rebreaks when the build lands.
-- **17.** Every build lands in two steps: the new build's citations are drawn next to the old
-  build's lines. Three parts of the page each ask for the build's line map on their own: the
+- **17.** Nine of the 11 builds land in two steps: the new build's citations are drawn next to
+  the old build's lines. Three parts of the page each ask for the build's line map on their own: the
   lines (`apps/web/lib/pages/settle.ts:351`), the citations (`printedfeed.ts:157`) and the
   pictures (`hardfeed.ts:102`). Each part is drawn when its own answer comes.
 
