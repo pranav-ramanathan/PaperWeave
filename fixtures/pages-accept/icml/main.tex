@@ -1,8 +1,9 @@
 % An ICML-style paper for tests/e2e/pages-accept.spec.ts. icml2026.sty is neither in the repo nor
 % in the TeX image, so this is article with ICML's parts: two columns started as ICML's template
-% starts them, by \twocolumn[...] around the title block (no class option); the abstract,
-% sections, a theorem, a figure across both columns, an algorithm in verbatim, a footnote and
-% natbib references.
+% starts them, by \twocolumn[...] around the title block (no class option); the affiliation
+% notice at the foot of the first column, made as icml2026.sty makes it; the abstract, sections,
+% a theorem, a figure across both columns, an algorithm in verbatim, footnotes and natbib
+% references.
 \documentclass[10pt,letterpaper]{article}
 \usepackage[margin=0.75in]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
@@ -10,6 +11,18 @@
 \usepackage{tikz}
 
 \newtheorem{theorem}{Theorem}
+
+% ICML's affiliations and notice, as icml2026.sty makes them: \icmlaffiliation and
+% \icmlcorrespondingauthor are kept, and \printAffiliationsAndNotice prints them, with the
+% notice, as a footnote without a mark at the foot of the first column.
+\makeatletter
+\newcommand{\icml@affils}{}
+\newcommand{\icmlaffiliation}[2]{\g@addto@macro\icml@affils{\textsuperscript{#1}#2. }}
+\newcommand{\icmlcorrespondingauthor}[2]{\gdef\icml@corr{#1 \textless{}#2\textgreater{}}}
+\newcommand{\printAffiliationsAndNotice}[1]{{\let\thefootnote\relax\footnotetext{%
+  \hspace*{-\footnotesep}#1\icml@affils Correspondence to: \icml@corr.\ \\
+  Preliminary work. Under review by the International Conference on Machine Learning (ICML).}}}
+\makeatother
 
 \begin{document}
 
@@ -22,7 +35,12 @@
   {\small \textsuperscript{1}Example University \quad \textsuperscript{2}Sample Institute\par}
   \vspace{1.5em}
 \end{center}
+\icmlaffiliation{1}{Example University, Example City, Country}
+\icmlaffiliation{2}{Sample Institute, Sample Town, Country}
+\icmlcorrespondingauthor{Ada Example}{ada@example.org}
 ]
+
+\printAffiliationsAndNotice{}
 
 \begin{abstract}
 We study sparse routing in small language models and show that a simple gate keeps most of the
@@ -89,7 +107,7 @@ shows.
 \section{Conclusion}
 
 Sparse routing pays at small sizes too. A gate of one linear map is enough, and it costs nothing
-to train.
+to train.\footnote{The code and the six models will be released with the final version.}
 
 \begin{thebibliography}{2}
 \bibitem[Fedus et~al.(2022)]{fedus2022}

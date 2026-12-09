@@ -14,6 +14,7 @@ import {
   printedNotes,
   setDrawn,
   setPrinted,
+  ruledFeet,
 } from './feet';
 import type { Frame } from './sheets';
 
@@ -90,4 +91,16 @@ test('what the notes at the foot were last drawn from: nothing, until they are d
   const printed = printedNotes(bridge);
   setDrawn(bridge, { printed, asText: true });
   expect(drawnNotes(bridge).printed).toBe(printed);
+});
+
+test("a column's notes have article's rule above them, but for a class whose \\footnoterule is empty", () => {
+  // IEEEtran.cls: \def\footnoterule{}, in a conference paper and a journal one.
+  expect(ruledFeet('\\documentclass[conference]{IEEEtran}\n\\begin{document}\n')).toBe(false);
+  expect(ruledFeet('% IEEE\n\\documentclass[journal, 10pt]{IEEEtran}\n')).toBe(false);
+  // Article and the classes built on it (ICML's paper is an article) keep the rule.
+  expect(ruledFeet('\\documentclass{article}\n\\usepackage{icml2026}\n')).toBe(true);
+  expect(ruledFeet('\\documentclass[sigconf]{acmart}\n')).toBe(true);
+  // A class line put out of use is not the class; a file with none (a section) keeps the rule.
+  expect(ruledFeet('% \\documentclass{IEEEtran}\n\\documentclass{article}\n')).toBe(true);
+  expect(ruledFeet('\\section{Method}\nText.\n')).toBe(true);
 });

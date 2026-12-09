@@ -8,7 +8,9 @@
 //   reads them (footnote.ts);
 // - the line ends the PDF printed a note with (`noteEnds`), from the lines of its text that
 //   hardview.ts reads where the build set it (`setPrinted`);
-// - where each note is drawn, for its editor to open there in place (`setFeet`, `feetOf`).
+// - where each note is drawn, for its editor to open there in place (`setFeet`, `feetOf`);
+// - where the notes drawn as the build's pictures are (`setFootPictures`), for the rule above a
+//   column's notes to go above them too; and whether the class draws that rule (`ruledFeet`).
 import type { Bridge, Model } from '@paperweave/bridge';
 import { projector, schema } from '@paperweave/bridge';
 import type { NoteRules, SpaceGlue } from '@paperweave/layout';
@@ -16,6 +18,7 @@ import { DEFAULT_TRANSPARENT, parse } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { EditorView } from '@tiptap/pm/view';
 import type { End } from './carry';
+import { documentClass } from './classlooks';
 import { type Frame, PX } from './sheets';
 import { nominal } from './styles';
 
@@ -61,6 +64,18 @@ export function noteRulesOf(f: Frame): NoteRules {
     split: 100,
   };
 }
+
+/**
+ * Classes whose `\footnoterule` is empty, so that no rule is drawn above their notes: IEEEtran.cls
+ * has `\def\footnoterule{}` ("The IEEE does not use footnote rules").
+ */
+const UNRULED = new Set(['IEEEtran']);
+
+/**
+ * Whether a column's notes have `\footnoterule` above them, by the class the paper's
+ * `\documentclass` names. Every class but those in `UNRULED` is drawn with article's rule.
+ */
+export const ruledFeet = (source: string) => !UNRULED.has(documentClass(source)?.name ?? '');
 
 /** The type a note is drawn in, in CSS pixels. */
 export type NoteType = {
@@ -283,3 +298,34 @@ export function setFeet(bridge: Bridge, feet: Feet | null) {
 }
 
 export const feetOf = (bridge: Bridge): Feet | null => feetBy.get(bridge) ?? null;
+
+// ---------------------------------------------------------------- the notes drawn as pictures
+
+/**
+ * The notes at the foot drawn as the build's pictures of them (hardview.ts): a `\footnotetext`,
+ * ICML's affiliation notice (`\printAffiliationsAndNotice`, a `\footnotetext` without a mark), a
+ * note that is not running text. By slice, the top of the highest, in pixels from the top of the
+ * first sheet. TeX draws `\footnoterule` once a column, above its first note, whether the page
+ * draws that note as text or as its picture (features/feet.ts).
+ */
+const picturedBy = new WeakMap<Bridge, ReadonlyMap<number, number>>();
+const picturedListeners = new WeakMap<Bridge, Set<() => void>>();
+const NO_PICTURES: ReadonlyMap<number, number> = new Map();
+
+export const footPictures = (bridge: Bridge): ReadonlyMap<number, number> =>
+  picturedBy.get(bridge) ?? NO_PICTURES;
+
+/** Where the notes drawn as pictures now are (hardview.ts): said only when it changes. */
+export function setFootPictures(bridge: Bridge, tops: ReadonlyMap<number, number>) {
+  const had = footPictures(bridge);
+  if (had.size === tops.size && [...tops].every(([k, y]) => had.get(k) === y)) return;
+  picturedBy.set(bridge, tops);
+  for (const f of [...(picturedListeners.get(bridge) ?? [])]) f();
+}
+
+export function onFootPictures(bridge: Bridge, f: () => void): () => void {
+  let set = picturedListeners.get(bridge);
+  if (!set) picturedListeners.set(bridge, (set = new Set()));
+  set.add(f);
+  return () => void set.delete(f);
+}
