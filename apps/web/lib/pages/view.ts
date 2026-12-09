@@ -1891,7 +1891,13 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const typingOf = (old: EditorState, state: EditorState): Typing | null => {
     const $head = state.selection.$head;
     if (!$head.parent.inlineContent) return null;
-    const was = ctx.texts.get(old.selection.$head.parent);
+    // Its lines before: those of the block that started where it starts, if one did (a block
+    // joined to the one before it by Backspace goes on from that one's lines), else of the block
+    // the caret was in. Only lines whose text the change left alone are kept (`frozenOf`).
+    const at = $head.start();
+    const $at = at <= old.doc.content.size ? old.doc.resolve(at) : null;
+    const from = $at?.parent.inlineContent && $at.start() === at ? $at.parent : null;
+    const was = ctx.texts.get(from ?? old.selection.$head.parent);
     return was ? { node: $head.parent, offset: $head.parentOffset, was } : null;
   };
 

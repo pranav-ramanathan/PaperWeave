@@ -93,9 +93,15 @@ export function agreement(
     return out;
   }
   const metrics = new TableMetrics([table(tfm)]);
-  // The canvas measures the served face drawn at the frame's size, in pixels.
+  // The canvas measures the served face drawn at the frame's size, in pixels. Its space is TeX's
+  // (\fontdimen2), which the font table has no character for (its slot 32 is another glyph); TeX
+  // neither kerns nor ligates across a space.
+  const space = metrics.space({ name: tfm, size: 1 }).width;
   const measure = (text: string, font: string) =>
-    metrics.width(text, { name: font, size: 1 }) * frame.size;
+    text
+      .split(/[ \u00a0]/)
+      .reduce((w, word, i) => w + (i ? space : 0) + metrics.width(word, { name: font, size: 1 }), 0) *
+    frame.size;
   const PX = 96 / 72;
   const colLeft = (x: number) =>
     frame.cols === 1 || x < (frame.x + frame.colW + frame.colGap / 2) / PX;
