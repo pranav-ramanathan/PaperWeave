@@ -1,0 +1,84 @@
+% A paper set in Times on ICML's two columns (icml2026.sty loads times; this is article with its
+% page), for tests/e2e/pages-faces.spec.ts: the word spaces of each justified line as TeX set them.
+% No microtype, so each line's glyphs are the font's own and its spaces TeX's glue.
+\documentclass[10pt,letterpaper,twocolumn]{article}
+\usepackage[textwidth=6.75in,textheight=9in,columnsep=0.25in]{geometry}
+\usepackage{times}
+
+\title{Measuring the Cost of Small Models}
+\author{Ada Example \and Ben Sample}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+
+Small language models are cheap to serve, but their quality falls quickly as the number of
+parameters goes down. A common answer is to train them longer, on more tokens, and to accept that
+the training budget grows while the serving budget stays small. This paper asks a narrower
+question: for a fixed budget of training compute, how should the parameters of a small model be
+spent between its width, its depth and the size of its vocabulary?
+
+We study models between ten and one hundred million parameters, trained on the same mixture of
+web text, books and code. Each model is trained to the same number of tokens, and each is measured
+on held out text from every part of the mixture. The results are reported as perplexity, and as
+the share of the compute that each part of the model used during training and during inference.
+
+The main finding is simple to state. Depth pays for itself only up to a point, and that point
+comes earlier for small models than for large ones. Past it, the same parameters are better spent
+on width, and the gain is largest on code and smallest on books. A wider vocabulary helps on every
+part of the mixture, but its cost in memory grows faster than its benefit once the embedding
+table holds more than a third of the parameters~\cite{example}.
+
+\section{Method}
+
+Every model in this study is a decoder with the same attention and feed forward blocks. The only
+choices that change between models are the number of layers, the width of each layer and the
+number of entries in the vocabulary. We hold the learning rate schedule, the batch size and the
+optimizer fixed, so that the comparison is between shapes and not between training recipes.
+
+For each shape we train three models from different random seeds and report the mean of the
+three. The spread between seeds is small next to the differences between shapes, and it is shown
+as a shaded band in every figure. Where two shapes differ by less than the spread, we say that
+they are the same and do not rank them.
+
+The compute of a model is counted as the number of floating point operations in a forward and a
+backward pass, summed over every token it was trained on. Memory is counted as the number of bytes
+needed to hold the weights and the optimizer state, which for the optimizer we use is three times
+the bytes of the weights alone.
+
+\section{Results}
+
+Across the whole range of sizes, models with between eight and twelve layers reach the lowest
+perplexity for their compute. Shallower models lose on every part of the mixture, and the loss is
+worst on code, where long range structure matters most. Deeper models lose less, but they are
+slower to serve, since each layer adds to the time it takes to produce a single token.
+
+Width behaves differently. Doubling the width of a model with a fixed number of layers lowers its
+perplexity on every part of the mixture, and the gain does not level off within the range we
+studied. The cost is that the model needs four times the compute for each token, so the gain must
+be weighed against a smaller number of training tokens for the same budget.
+
+The vocabulary is the cheapest lever of the three. Growing it from sixteen to sixty four thousand
+entries lowers the perplexity of every model, and costs almost nothing in compute. It does cost
+memory, and for the smallest models the embedding table becomes the largest part of the weights.
+We find that the best vocabulary for a model of a given size is close to the one that gives the
+embedding table a quarter of its parameters.
+
+\section{Discussion}
+
+These results suggest a recipe for small models that differs from the one used for large ones.
+Instead of adding layers until the model is deep enough, one should fix a moderate depth, spend
+the rest of the budget on width, and choose a vocabulary that keeps the embedding table in
+proportion. The recipe is not new in its parts, but we have not seen it measured at these sizes.
+
+There are limits to what we have shown. All of our models were trained on the same mixture, and
+the balance between depth and width may move for a mixture with more code or more dialogue. We
+also measured only perplexity, and a model that is better at predicting the next token is not
+always better at the tasks people use it for. We leave both questions for later work.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}

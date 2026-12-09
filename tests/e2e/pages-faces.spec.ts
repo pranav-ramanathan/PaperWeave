@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
 import { canon } from '../../packages/latex/src/linemap.ts';
+import { type FontTable, TableMetrics } from '../../packages/layout/src/metrics.ts';
 import { writeZip } from '../../packages/server/src/archive';
 import { atRest, person, run, signIn } from './helpers';
 import { importZip } from './start';
@@ -67,7 +68,7 @@ const VIEW = '[data-testid="pages-view"]';
 const ROOT = `${VIEW} .pg-root`;
 const GALLEY = `${VIEW} .pg-galley.ProseMirror`;
 
-type Paper = 'ward-t1' | 'ward-ot1' | 'cellformer' | 'boxfit';
+type Paper = 'ward-t1' | 'ward-ot1' | 'cellformer' | 'boxfit' | 'times';
 const FIXTURES = join(import.meta.dirname, '..', '..', 'fixtures', 'pages-faces');
 const mainOf = (paper: Paper) => readFileSync(join(FIXTURES, paper, 'main.tex'), 'utf8');
 
@@ -619,6 +620,109 @@ test('a \\textsc macro is drawn in the PDF\u2019s small capitals: each letter as
     expect(Math.abs(a.set - a.exact), said).toBeLessThanOrEqual(a.text!.length / 2);
     expect(Math.abs(scale - a.laid / a.set), said).toBeLessThanOrEqual(0.001);
   }
+});
+
+// ICML-GAPS: in the ICML 2026 paper (Times) the word spaces of many lines were half the PDF's or
+// less (0.07 em for its 0.21). The browser hinted the served Termes and rounded each advance to a
+// whole pixel, mostly up (0.5 em at 13.28 px is 7 px for 6.64): each word was drawn about 5% wider
+// than TeX set it, and a line justified to TeX's end gave that back from its spaces. The galley
+// draws, and the page measures, each glyph at the face's own advance.
+test('a paper in Times: each justified line\u2019s word spaces are the PDF\u2019s, within 0.01 em', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, build } = await open(browser, 'times');
+  // The PDF's full lines in the body's roman (Times at 10 pt): each line's width and its words. A
+  // line's word space is what its width leaves after TeX's widths of its words (ptmr7t, with its
+  // ligatures and kerns), shared between its spaces: no microtype here, so that is TeX's glue. Only
+  // lines justified to the column: a paragraph's last is set at its glue's natural width, wider
+  // after a sentence's end, where the page draws one space.
+  const PT = 72 / 72.27;
+  const ptmr7t = join(
+    import.meta.dirname,
+    '../../packages/layout/src/fixtures/metrics/ptmr7t.json',
+  );
+  const tex = new TableMetrics([JSON.parse(readFileSync(ptmr7t, 'utf8')) as FontTable]);
+  const key = (text: string) =>
+    text
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]/gu, '');
+  const bytes = await (
+    await page.request.get(`/projects/${projectOf(page)}/builds/${build}/pdf`)
+  ).body();
+  const rows: { text: string; width: number; space: number }[] = [];
+  for (const p of await pdfText(new Uint8Array(bytes))) {
+    // The items of a row of a column, the spaces between them too.
+    const at = new Map<string, typeof p.items>();
+    for (const it of p.items) {
+      if (!it.str) continue;
+      const k = `${it.transform[4] < p.view[2] / 2}:${Math.round(it.transform[5])}`;
+      at.set(k, [...(at.get(k) ?? []), it]);
+    }
+    for (const items of at.values()) {
+      if (items.some((it) => Math.abs(it.transform[3] - 10 * PT) > 0.01)) continue;
+      items.sort((a, b) => a.transform[4] - b.transform[4]);
+      const text = items.map((it) => it.str).join('');
+      const words = text.trim().split(/\s+/);
+      if (words.length < 4) continue;
+      const glyphs = items.filter((it) => it.str.trim());
+      const last = glyphs.at(-1)!;
+      const width = last.transform[4] + last.width - glyphs[0].transform[4];
+      const set = words.reduce((w, word) => w + tex.width(word, { name: 'ptmr7t', size: 10 }), 0);
+      rows.push({ text, width, space: (width - set * PT) / (words.length - 1) / (10 * PT) });
+    }
+  }
+  // Most lines are justified: their width is the column's.
+  const column = rows.map((r) => r.width).sort((a, b) => a - b)[rows.length >> 1];
+  const printed = new Map(
+    rows.filter((r) => Math.abs(r.width - column) < 0.1).map((r) => [key(r.text), r.space]),
+  );
+  // The page's lines in the body's roman: each word's box as laid out, and the mean space between.
+  const lines = await page.locator(`${GALLEY} .pg-l`).evaluateAll((all) =>
+    all.flatMap((line) => {
+      const size = parseFloat(getComputedStyle(line).fontSize);
+      const words: { l: number; r: number }[] = [];
+      let open: { l: number; r: number } | null = null;
+      let roman = true;
+      const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
+        const cs = getComputedStyle(n.parentElement!);
+        if (cs.fontStyle !== 'normal' || cs.fontWeight !== '400' || cs.fontSize !== `${size}px`)
+          roman = false;
+        for (const m of n.data.matchAll(/\s+|\S+/g)) {
+          if (/\s/.test(m[0])) {
+            if (open) words.push(open);
+            open = null;
+            continue;
+          }
+          const range = document.createRange();
+          range.setStart(n, m.index);
+          range.setEnd(n, m.index + m[0].length);
+          const r = range.getBoundingClientRect();
+          if (open) open.r = r.right;
+          else open = { l: r.left, r: r.right };
+        }
+      }
+      if (open) words.push(open);
+      if (!roman || words.length < 4) return [];
+      const spaces = words.slice(1).map((w, i) => w.l - words[i].r);
+      return [
+        {
+          text: line.textContent ?? '',
+          space: spaces.reduce((a, b) => a + b, 0) / spaces.length / size,
+        },
+      ];
+    }),
+  );
+  const pairs = lines
+    .filter((l) => printed.has(key(l.text)))
+    .map((l) => ({ ...l, pdf: printed.get(key(l.text))! }));
+  expect(pairs.length, JSON.stringify(lines.slice(0, 5))).toBeGreaterThan(50);
+  const off = pairs
+    .filter((l) => Math.abs(l.space - l.pdf) > 0.01)
+    .map((l) => `${l.space.toFixed(3)} em drawn, ${l.pdf.toFixed(3)} in the PDF: ${l.text}`);
+  expect(off, `${off.length} of ${pairs.length} lines`).toEqual([]);
 });
 
 // BOX-FIT: an atom is measured once, in a probe at the body's size. A box's fit (`scaleX`) is that

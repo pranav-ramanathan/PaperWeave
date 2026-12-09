@@ -859,6 +859,8 @@ export function canvasMeasure(): Measure & { clear(): void } {
     if (w === undefined) {
       if (set !== font) ctx.font = set = font;
       ctx.fontKerning = 'normal';
+      // The face's own advances, as the galley draws them (pages-view.css `.pg-galley`).
+      ctx.textRendering = 'geometricPrecision';
       w = ctx.measureText(text).width;
       // Words come back again and again; a whole line seldom does, and would only fill the cache.
       if (text.length <= 24) words.set(text, w);

@@ -86,6 +86,11 @@
     serif;
   font-kerning: normal;
   font-variant-ligatures: normal;
+  /* Each glyph at the face's own advance, as TeX sets it (canvasMeasure measures so too). A
+     browser that hints a face (CI's headless shell, Linux) rounds each advance to a whole pixel:
+     Times's 0.5 em at 13.28 px is 7 px for 6.64, a word ~5% wider than TeX's, and a line
+     justified to TeX's end gave it back from its spaces (ICML: 0.07 em for the PDF's 0.21). */
+  text-rendering: geometricPrecision;
   /* Lines are elements that do not wrap, in blocks that do (lines.ts): the browser wraps only
      where two lines cannot share a row, and never chooses a line end itself. */
   white-space: pre-wrap;
