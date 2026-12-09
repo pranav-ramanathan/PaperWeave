@@ -6,7 +6,7 @@
 // Only the standard faces are declared (STANDARD_TEX_FONTS), so no two share a family, weight and
 // style. They are free fonts, so no sign-in is asked for. Until every one of them is stored (a
 // worker still making them), the answer is not kept by the browser; once they all are, for an
-// hour: the fonts of a name never change once stored. Behind PAGES=1.
+// hour: the fonts of a name never change once stored. Behind the Pages switch (on unless PAGES=0).
 import { createHash } from 'node:crypto';
 import { fontFaceCss, pagesEnabled, sharedFonts, standardTexFonts } from '@paperweave/server';
 import { db } from '../../../../lib/server';

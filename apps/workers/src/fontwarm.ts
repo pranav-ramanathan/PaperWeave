@@ -13,7 +13,7 @@
 //
 // A font that cannot be made (not in the image, a licence that does not allow it) is said in the
 // log and left out: the page then draws that face in its stand-in and says so (D7). Nothing here
-// stops the worker. Behind PAGES=1, like every Pages job.
+// stops the worker. Behind the Pages switch (on unless PAGES=0), like every Pages job.
 import { type BlobStore, type Db, STANDARD_TEX_FONTS, type StoredFont } from '@paperweave/server';
 import { ensureTexFont } from './fonts.ts';
 

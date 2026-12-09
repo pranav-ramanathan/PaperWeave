@@ -10,7 +10,7 @@
 // allows this is made at all; the fonts under the GPL with an exception for PDF files (URW's
 // Type 1 files, CM-Super, txfonts) are not in this table, so they are never served.
 //
-// Behind PAGES=1 where it is run; this file only makes fonts.
+// Behind the Pages switch (on unless PAGES=0) where it is run; this file only makes fonts.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
