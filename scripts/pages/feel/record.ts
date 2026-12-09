@@ -100,7 +100,9 @@ export function installRecorder() {
   const canvas = document.createElement('canvas').getContext('2d')!;
   const fontCache = new Map<string, { space: number; ascent: number; descent: number }>();
   const faceOf = (cs: CSSStyleDeclaration) => {
-    const key = `${cs.fontStyle} ${cs.fontVariant} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    // (Its variant is left out: the page turns ligatures off, `none`, which a font shorthand does
+    // not take.)
+    const key = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     let f = fontCache.get(key);
     if (!f) {
       canvas.font = key;
@@ -111,17 +113,22 @@ export function installRecorder() {
         descent: m.fontBoundingBoxDescent,
       };
       // A face still loading measures as its fallback: not kept, measured again next time.
-      if (document.fonts.check(key)) fontCache.set(key, f);
+      let loaded = false;
+      try {
+        loaded = document.fonts.check(key);
+      } catch {
+        loaded = false;
+      }
+      if (loaded) fontCache.set(key, f);
     }
     return f;
   };
   const words = (el: Node): string => {
     if (el.nodeType === 3) return el.nodeValue ?? '';
     if (!(el instanceof Element)) return '';
-    if (el.classList.contains('katex-mathml') || el.getAttribute('aria-hidden') === 'true') {
-      // A drawn piece hidden from readers (the rest of a hyphenated word) is still drawn.
-      if (!el.classList.contains('pg-l')) return '';
-    }
+    if (el.classList.contains('katex-mathml')) return '';
+    // Hidden from readers but drawn: the rest of a hyphenated word, the maths as drawn.
+    if (el.getAttribute('aria-hidden') === 'true' && !el.classList.contains('pg-l') && !el.classList.contains('katex-html')) return '';
     return [...el.childNodes].map(words).join('');
   };
   const clean = (s: string) => s.replace(/[​⁠­]/g, '').replace(/\s+/g, ' ');
@@ -220,8 +227,10 @@ export function installRecorder() {
         if (r.height <= 1 || !c.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
         push({ block: bi, kind: 'picture', r, basePx: r.bottom, size: 0, text: c.getAttribute('aria-label') ?? '', bw }, e, false);
       }
-      // Text fields drawn over a picture (the title's words): each drawn line of them.
-      for (const f of e.querySelectorAll<HTMLElement>('[role="textbox"]')) {
+      // Text fields drawn over a picture (the title's words): each drawn line of them. (The galley
+      // is a text box too, around every block: only those inside the block are fields.)
+      const fields = [...e.querySelectorAll<HTMLElement>('[role="textbox"]')];
+      for (const f of fields) {
         if (!f.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
         const walk = document.createTreeWalker(f, NodeFilter.SHOW_TEXT);
         const lines: { left: number; top: number; right: number; bottom: number; text: string; el: Element }[] = [];
@@ -248,7 +257,7 @@ export function installRecorder() {
           push({ block: bi, kind: 'field', r: l, basePx: l.bottom - face.descent, size: +(parseFloat(cs.fontSize) * PT).toFixed(2), text: clean(l.text), bw }, e, true);
         }
       }
-      const pieces = [...e.querySelectorAll<HTMLElement>('[data-line]')].filter((p) => !p.closest('[role="textbox"]'));
+      const pieces = [...e.querySelectorAll<HTMLElement>('[data-line]')].filter((p) => !fields.some((f) => f.contains(p)));
       if (!pieces.length) {
         const text = clean(words(e)).trim();
         if (!e.dataset.crop && br.height > 1 && text && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
@@ -262,52 +271,89 @@ export function installRecorder() {
         }
         return;
       }
-      type R = { left: number; top: number; right: number; bottom: number; text: string; basePx: number; size: number; space: number; spaceMax: number; el: Element };
-      const own: R[] = [];
+      // The pieces of each drawn line, and the text drawn beside them that is not in one (a
+      // heading's number, an item's label): grouped into rows, read left to right.
+      type Bit = { left: number; top: number; right: number; bottom: number; text: string; basePx: number; size: number; share: number; el: Element };
+      const bits: Bit[] = [];
       for (const piece of pieces) {
         const cs = getComputedStyle(piece);
         if (cs.visibility === 'hidden' || cs.opacity === '0') continue;
         const face = faceOf(cs);
         const ws = parseFloat(cs.wordSpacing) || 0;
         const text = words(piece);
-        const gaps = /\S[  ]+\S/.test(text);
+        const gaps = /\S[ \u00a0]+\S/.test(text);
         const share = gaps && face.space > 0 ? +((face.space + ws) / face.space).toFixed(3) : NaN;
-        const rects = [...piece.getClientRects()];
-        for (const [ri, r] of rects.entries()) {
-          if (r.height <= 1 || r.width <= 0) continue;
-          const mid = (r.top + r.bottom) / 2;
-          const row = own.find((o) => mid > o.top && mid < o.bottom && r.left >= o.left - 60 && r.left < o.right + 60);
-          const t = ri === 0 ? text : '';
-          const basePx = r.top + face.ascent;
-          if (row) {
-            row.left = Math.min(row.left, r.left);
-            row.right = Math.max(row.right, r.right);
-            row.text += t;
-            if (!Number.isNaN(share)) {
-              row.space = Number.isNaN(row.space) ? share : Math.min(row.space, share);
-              row.spaceMax = Number.isNaN(row.spaceMax) ? share : Math.max(row.spaceMax, share);
-            }
-          } else
-            own.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, text: t, basePx, size: +(parseFloat(cs.fontSize) * PT).toFixed(2), space: share, spaceMax: share, el: piece });
-        }
+        const rects = [...piece.getClientRects()].filter((r) => r.height > 1 && r.width > 0);
+        rects.forEach((r, ri) =>
+          bits.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, text: ri === 0 ? text : '', basePx: r.top + face.ascent, size: +(parseFloat(cs.fontSize) * PT).toFixed(2), share, el: piece }),
+        );
+      }
+      const beside = document.createTreeWalker(e, NodeFilter.SHOW_TEXT, {
+        acceptNode: (n) => {
+          const p = n.parentElement;
+          if (!p || !(n.nodeValue ?? '').trim()) return NodeFilter.FILTER_REJECT;
+          if (p.closest('[data-line], .katex-mathml, [aria-hidden="true"]:not(.katex-html)') || fields.some((f) => f.contains(p)))
+            return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        },
+      });
+      for (let n = beside.nextNode(); n; n = beside.nextNode()) {
+        const p = n.parentElement!;
+        if (!p.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        const cs = getComputedStyle(p);
+        const face = faceOf(cs);
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        const rects = [...range.getClientRects()].filter((r) => r.height > 1 && r.width > 0);
+        rects.forEach((r, ri) =>
+          bits.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, text: ri === 0 ? (n.nodeValue ?? '') : '', basePx: r.top + face.ascent, size: +(parseFloat(cs.fontSize) * PT).toFixed(2), share: NaN, el: p }),
+        );
+      }
+      type R = { left: number; top: number; right: number; bottom: number; bits: Bit[]; basePx: number; size: number; space: number; spaceMax: number; el: Element };
+      const own: R[] = [];
+      for (const b of bits) {
+        const mid = (b.top + b.bottom) / 2;
+        const row = own.find((o) => mid > o.top && mid < o.bottom && b.left >= o.left - 60 && b.left < o.right + 60);
+        if (row) {
+          row.left = Math.min(row.left, b.left);
+          row.right = Math.max(row.right, b.right);
+          row.bits.push(b);
+          if (!Number.isNaN(b.share)) {
+            row.space = Number.isNaN(row.space) ? b.share : Math.min(row.space, b.share);
+            row.spaceMax = Number.isNaN(row.spaceMax) ? b.share : Math.max(row.spaceMax, b.share);
+          }
+          // The row's baseline and size are its text's, not a number's beside it.
+          if (b.el.matches('[data-line]') && !row.el.matches('[data-line]')) Object.assign(row, { basePx: b.basePx, size: b.size, el: b.el });
+        } else own.push({ left: b.left, top: b.top, right: b.right, bottom: b.bottom, bits: [b], basePx: b.basePx, size: b.size, space: b.share, spaceMax: b.share, el: b.el });
       }
       for (const o of own) {
-        const row: Parameters<typeof push>[0] = { block: bi, kind: 'line', r: o, basePx: o.basePx, size: o.size, text: clean(o.text), bw };
+        const text = o.bits
+          .sort((a, b) => a.left - b.left)
+          .map((b) => b.text)
+          .join(' ');
+        const row: Parameters<typeof push>[0] = { block: bi, kind: 'line', r: o, basePx: o.basePx, size: o.size, text: clean(text).trim(), bw };
         if (!Number.isNaN(o.space)) {
           row.space = o.space;
           row.spaceMax = o.spaceMax;
         }
-        push(row, o.el, true);
+        // Hit tests against the block: a heading's number beside its words is its own.
+        push(row, e, true);
       }
     });
     // The page numbers the sheets draw.
     for (const f of view.querySelectorAll<HTMLElement>('.pg-folio')) {
-      const r = f.getBoundingClientRect();
-      if (r.height <= 1) continue;
+      // Its text's own box (the element's is its line's, leading and all).
+      const range = document.createRange();
+      range.selectNodeContents(f);
+      const r = [...range.getClientRects()].find((x) => x.height > 1 && x.width > 0);
+      if (!r) continue;
       const cs = getComputedStyle(f);
-      push({ block: -1, kind: 'folio', r, basePx: r.bottom - faceOf(cs).descent, size: +(parseFloat(cs.fontSize) * PT).toFixed(2), text: clean(f.textContent ?? ''), bw: 0 }, f, false);
+      push({ block: -1, kind: 'folio', r, basePx: r.top + faceOf(cs).ascent, size: +(parseFloat(cs.fontSize) * PT).toFixed(2), text: clean(f.textContent ?? ''), bw: 0 }, f, false);
     }
     // The builds each part is drawn from.
+    // What the builds printed (citations) and the notes at the foot count where there are any drawn.
+    if (!galley.querySelector('.pw-c')) marks.printed = '';
+    if (!(view.querySelector('.pg-feet')?.textContent ?? '').trim()) marks.notes = '';
     marks.crops = [...new Set([...galley.querySelectorAll<HTMLElement>('[data-build]')].map((e) => e.dataset.build ?? ''))].filter(Boolean).sort();
     // What a PDF does not print: drawn LaTeX, a citation drawn as its key, and anything over a sheet
     // that is not the galley, a sheet or a page number (a note, a chip, a strip, a mark).
@@ -326,6 +372,18 @@ export function installRecorder() {
       if (r.width < 1 || r.height < 1) return null;
       return sheets.find((s) => Math.min(r.right, s.r.right) - Math.max(r.left, s.r.left) > 2 && Math.min(r.bottom, s.r.bottom) - Math.max(r.top, s.r.top) > 2) ?? null;
     };
+    // Whether an element puts anything on the screen itself (its text, a fill, a border, a shadow,
+    // an image), not only holds others that may.
+    const paints = (el: HTMLElement) => {
+      if (/^(IMG|SVG|CANVAS|VIDEO|INPUT|BUTTON|svg)$/.test(el.tagName)) return true;
+      const cs = getComputedStyle(el);
+      const seen = (c: string) => !/rgba\([^)]*,\s*0\)|transparent/.test(c);
+      if (cs.backgroundImage !== 'none' || seen(cs.backgroundColor)) return true;
+      if (cs.boxShadow !== 'none' || (parseFloat(cs.outlineWidth) > 0 && cs.outlineStyle !== 'none')) return true;
+      for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const)
+        if (parseFloat(cs[`border${side}Width`]) > 0 && cs[`border${side}Style`] !== 'none' && seen(cs[`border${side}Color`])) return true;
+      return [...el.childNodes].some((n) => n.nodeType === 3 && (n.nodeValue ?? '').trim() !== '');
+    };
     const visit = (el: HTMLElement) => {
       if (el === galley || el.classList.contains('pg-probe')) return;
       if (el.classList.contains('pg-sheet') || el.classList.contains('pg-folio')) return;
@@ -335,7 +393,7 @@ export function installRecorder() {
         const pos = getComputedStyle(el).position;
         if (pos === 'sticky' || pos === 'fixed') return;
         if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
-        const s = overSheet(el);
+        const s = paints(el) ? overSheet(el) : null;
         if (s) {
           foreign.push({ sheet: s.n, what: `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`, text: clean(el.innerText ?? '').slice(0, 60) });
           return;

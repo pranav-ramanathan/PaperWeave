@@ -16,7 +16,7 @@
 //              Counted: the lines whose words are not (the running head, a reference list not
 //              drawn, a heading number).
 import type { LineMapPage } from '../../../packages/latex/src/linemap.ts';
-import { columnOf, type Geometry, norm } from './frames.ts';
+import { across, columnOf, type Geometry, norm } from './frames.ts';
 import type { Frame, Row } from './record.ts';
 
 export const BASE_PT = 0.5;
@@ -143,14 +143,14 @@ export function rest(snap: Frame, lines: PdfLine[], g: Geometry, block: Block, r
       if (!first) continue;
       out.starts.of++;
       const drawn = rows
-        .filter((r) => r.kind !== 'folio' && body(r.base) && columnOf(r, g) === c && r.bw <= Math.max(...g.columns.map((k) => k.right - k.left)) + 2)
+        .filter((r) => r.kind !== 'folio' && body(r.base) && columnOf(r, g) === c && !across(r, g))
         .sort((a, b) => a.base - b.base)[0];
       if (!drawn || norm(drawn.text) !== norm(first.text))
         out.starts.what.push(`p${n} column ${c + 1} starts "${drawn?.text.slice(0, 40) ?? '(nothing)'}", the PDF's "${first.text.slice(0, 40)}"`);
     }
     // 8.
     const read = rows
-      .map((r) => ({ r, c: r.bw > Math.max(...g.columns.map((k) => k.right - k.left)) + 2 ? -1 : columnOf(r, g) }))
+      .map((r) => ({ r, c: across(r, g) ? -1 : columnOf(r, g) }))
       .sort((a, b) => a.c - b.c || a.r.base - b.r.base)
       .map((x) => norm(x.r.text))
       .join('');

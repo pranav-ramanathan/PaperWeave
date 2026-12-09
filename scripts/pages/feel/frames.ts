@@ -32,6 +32,9 @@ export const OUTSIDE_PT = 1.5;
 export const SPACE_MIN = 2 / 3;
 export const SPACE_MAX = 2;
 export const MOVE_PT = 0.5;
+/** Word spaces are read from the drawn word-spacing to three places: a share this close to a
+ * limit is at it (TeX's own shrink for Times and Computer Modern is exactly 1/3 of the space). */
+export const SPACE_ROUNDING = 0.005;
 
 const isText = (r: Row) => r.kind === 'line' || r.kind === 'box' || r.kind === 'field';
 const band = (r: Row) =>
@@ -77,9 +80,14 @@ export function columnOf(r: Row, g: Geometry): number {
   return g.columns.findIndex((c) => r.left >= c.left - OUTSIDE_PT && r.left <= c.right);
 }
 
-/** Whether a row's block is set across the page (wider than a column). */
-const across = (r: Row, g: Geometry) =>
-  g.columns.length > 1 && r.bw > Math.max(...g.columns.map((c) => c.right - c.left)) + 2;
+/** Whether a row is set across the page (into the next column: the title, a wide table). By the
+ * row, not its block: a paragraph that runs on into the next column has a box around both. A line
+ * only a little past its column (less than half the gutter) is in its column, and past it (3). */
+export const across = (r: Row, g: Geometry) => {
+  if (g.columns.length < 2) return false;
+  const gutter = g.columns[1]!.left - g.columns[0]!.right;
+  return r.right - r.left > Math.max(...g.columns.map((c) => c.right - c.left)) + gutter / 2;
+};
 
 export function outside(f: Frame, g: Geometry): string[] {
   const out: string[] = [];
@@ -102,7 +110,7 @@ export function spaces(f: Frame): string[] {
       (r) =>
         r.kind === 'line' &&
         r.space !== undefined &&
-        (r.space < SPACE_MIN || (r.spaceMax ?? 0) > SPACE_MAX),
+        (r.space < SPACE_MIN - SPACE_ROUNDING || (r.spaceMax ?? 0) > SPACE_MAX + SPACE_ROUNDING),
     )
     .map((r) => `p${r.sheet} spaces ${r.space}-${r.spaceMax} of the face's: "${r.text.slice(0, 50)}"`);
 }
@@ -279,25 +287,42 @@ export type Landing = {
   mixed: { n: number; what: string[] };
 };
 
-const buildsOf = (f: Frame) =>
-  new Set([f.marks.settled, f.marks.printed, f.marks.notes, ...f.marks.crops].filter(Boolean));
+/** The builds a frame draws from: its lines', its citations', its notes', its pictures'. */
+const buildsOf = (f: Frame) => {
+  const by = new Map<string, string[]>();
+  const add = (what: string, b: string) => b && by.set(b, [...(by.get(b) ?? []), what]);
+  add('lines', f.marks.settled);
+  add('citations', f.marks.printed);
+  add('notes', f.marks.notes);
+  for (const c of f.marks.crops) add('pictures', c);
+  return by;
+};
+
+/**
+ * The blocks an edit changed: those of `after` with a line whose text `before` has nowhere (a
+ * paragraph typed in, rebroken, split or joined; every block an undo restored).
+ */
+export function editedBlocks(before: Frame, after: Frame): Set<number> {
+  const had = new Set(before.rows.filter(isText).map((r) => norm(r.text)));
+  return new Set(after.rows.filter((r) => isText(r) && norm(r.text) && !had.has(norm(r.text))).map((r) => r.block));
+}
 
 /**
  * The build landing: `held` is the last frame before it was let through, `frames` every frame
- * after, the last at rest. `block` is the edited block (the caret's, before).
+ * after, the last at rest. `edited` are the blocks the edit changed (`editedBlocks`).
  */
-export function landing(held: Frame, frames: Frame[], block: number, g: Geometry): Landing {
+export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Geometry): Landing {
   const out: Landing = { moved: { n: 0, what: [] }, jumped: { n: 0, what: [] }, mixed: { n: 0, what: [] } };
-  const heldLines = held.rows.filter((r) => isText(r) && r.block === block);
+  const heldLines = held.rows.filter((r) => isText(r) && edited.has(r.block));
   const heldLast = heldLines.sort((a, b) => b.sheet - a.sheet || b.base - a.base)[0];
   for (const f of frames) {
-    const mine = f.rows.filter((r) => isText(r) && r.block === block).length;
+    const mine = f.rows.filter((r) => isText(r) && edited.has(r.block)).length;
     const sameCount = mine === heldLines.length || mine === 0;
     const what: string[] = [];
     const shown = new Set(held.sheets.filter((n) => f.sheets.includes(n)));
     for (const { now, was } of follow(held.rows, f.rows)) {
       if (!shown.has(now.sheet) || (was && !shown.has(was.sheet))) continue;
-      if (now.block === block || (was && was.block === block)) continue;
+      if (edited.has(now.block) || (was && edited.has(was.block))) continue;
       if (!was) {
         what.push(`p${now.sheet} drawn anew: "${now.text.slice(0, 40)}"`);
         continue;
@@ -310,7 +335,10 @@ export function landing(held: Frame, frames: Frame[], block: number, g: Geometry
     }
     if (what.length > out.moved.n) out.moved = { n: what.length, what };
     const b = buildsOf(f);
-    if (b.size > 1) out.mixed.what.push(`${(f.t - frames[0]!.t).toFixed(0)} ms: ${[...b].map((x) => x.slice(0, 8)).join(' + ')}`);
+    if (b.size > 1)
+      out.mixed.what.push(
+        `${(f.t - frames[0]!.t).toFixed(0)} ms: ${[...b].map(([id, what]) => `${what.join(', ')} of ${id.slice(0, 8)}`).join('; ')}`,
+      );
   }
   out.mixed.n = out.mixed.what.length ? 1 : 0;
   const last = frames.at(-1);
