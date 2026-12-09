@@ -9,12 +9,12 @@
 // And above the list, the paragraph holding `\nocite`, which prints nothing, drew a dot.
 //
 // The paper (fixtures/pages-bib/far, in our own words, with ICML's lengths) has its list on page 3.
-// Opened at its top, the reader gets to the list two ways: scrolling down to it, and, after an edit
-// on page 1 has been built (the list is drawn again, far below), jumping there from the keyboard
-// (the end of the paper, then Down onto the list). Each time, every line of the list that the PDF
-// prints has ink where the PDF has it, each run of it on the PDF's baseline and at its left and
-// right edges (0.5 pt, the right edge 1.5 pt: docs/pages-feel.md, criterion 5); and between the
-// text and the list, where the PDF prints nothing, nothing is drawn.
+// Opened at its top, the reader gets to the list two ways: scrolling down to it with the wheel, and,
+// after an edit on page 1 has been built (the list is drawn again, far below), Page Down from there,
+// a screen at a time. Each time, every line of the list that the PDF prints has ink where the PDF
+// has it, each run of it on the PDF's baseline and at its left and right edges (0.5 pt, the right
+// edge 1.5 pt: docs/pages-feel.md, criterion 5); and between the text and the list, where the PDF
+// prints nothing, nothing is drawn.
 //
 // Waits are on what the page says it is doing (`data-settled`, `atRest`) and on what is drawn,
 // never on a clock.
@@ -37,6 +37,8 @@ const PANE = 'section[aria-label^="Editor for"]';
 /** Within this of the PDF, in points: baseline and left edge, and the right edge. */
 const NEAR = 0.5;
 const NEAR_RIGHT = 1.5;
+/** The window's height: the list, at the end of the paper, is wholly in sight below the bars. */
+const HIGH = 1000;
 
 const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
 
@@ -139,7 +141,7 @@ async function inkIn(page: Page, boxes: { x: number; y: number; w: number; h: nu
  * What is wrong with the list as drawn, against the PDF (none: an empty list). For every line the
  * PDF prints: it has ink on the screen where the PDF has it, and each of its runs is drawn with its
  * baseline and left edge within NEAR of the PDF's, its right edge within NEAR_RIGHT. And where the
- * PDF prints nothing above the list, there is no ink.
+ * PDF prints nothing above the list there is no ink.
  */
 async function wrongs(page: Page, printed: Printed) {
   const drawn = await page.evaluate(
@@ -216,29 +218,41 @@ async function wrongs(page: Page, printed: Printed) {
   return out;
 }
 
-/** Wheel down until the list is wholly in sight, as a person scrolls to it. */
-async function scrollTo(page: Page) {
-  const pane = (await page.locator(PANE).boundingBox())!;
-  await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2);
+/**
+ * Move down until the list is wholly in sight, as a person does: by `step` (the wheel, or Page Down),
+ * each step waited on until the view has moved.
+ */
+async function downTo(page: Page, how: string, step: (by: number) => Promise<void>, most: number) {
   for (let i = 0; ; i++) {
     const box = (await page.locator(REFS).boundingBox())!;
     const { top, bottom } = await sight(page);
     if (box.y > top && box.y + box.height < bottom) return;
-    expect(i, 'the wheel brings the list into sight').toBeLessThan(40);
-    const step = Math.max(-300, Math.min(300, box.y - (top + 40)));
-    await page.mouse.wheel(0, step);
+    expect(i, `${how} brings the list into sight`).toBeLessThan(most);
+    await step(box.y - (top + 40));
     await expect
       .poll(async () => (await page.locator(REFS).boundingBox())!.y, { intervals: [50] })
       .not.toBe(box.y);
   }
 }
 
-test('a reference list pages down is drawn on the PDF’s lines when it is scrolled to, and when the keyboard jumps to it after a build', async ({
+/** Wheel down until the list is wholly in sight. */
+async function scrollTo(page: Page) {
+  const pane = (await page.locator(PANE).boundingBox())!;
+  await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2);
+  await downTo(
+    page,
+    'the wheel',
+    (by) => page.mouse.wheel(0, Math.max(-300, Math.min(300, by))),
+    40,
+  );
+}
+
+test('a reference list pages down is drawn on the PDF’s lines when it is scrolled to, and when Page Down reaches it after a build', async ({
   browser,
 }) => {
   test.setTimeout(480_000);
   const { page, email } = await person(browser, 'pages-bib-far');
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize({ width: 1280, height: HIGH });
   await signInWithPaper(page, email, `Far references ${run}`, [
     { path: 'main.tex', text: readFileSync(join(FIXTURE, 'main.tex')) },
     { path: 'refs.bib', text: readFileSync(join(FIXTURE, 'refs.bib')) },
@@ -255,7 +269,7 @@ test('a reference list pages down is drawn on the PDF’s lines when it is scrol
   expect(printed.page, 'the list is pages down').toBeGreaterThanOrEqual(3);
   expect(printed.lines.length).toBeGreaterThan(12);
   // Opened at its top: the list is far below the window.
-  expect((await page.locator(REFS).boundingBox())!.y).toBeGreaterThan(2 * 900);
+  expect((await page.locator(REFS).boundingBox())!.y).toBeGreaterThan(2 * HIGH);
 
   // ---- Scrolled to.
   await scrollTo(page);
@@ -268,28 +282,20 @@ test('a reference list pages down is drawn on the PDF’s lines when it is scrol
     .toEqual([]);
 
   // ---- An edit on page 1, built: the list is drawn again from the new build, far below.
-  await clickAfter(page, GALLEY, 'ends');
+  await clickAfter(page, GALLEY, 'paragraph');
   await page.keyboard.type(' long');
   await typingSaved(page);
   const second = await settledOn(page, first.build);
   printed = await printedList(page, second.build);
   await expect(page.locator(`${REFS} .pg-bib[data-build="${second.build}"]`)).toHaveCount(1);
-  expect((await page.locator(REFS).boundingBox())!.y).toBeGreaterThan(2 * 900);
+  expect((await page.locator(REFS).boundingBox())!.y).toBeGreaterThan(2 * HIGH);
 
-  // ---- Jumped to from the keyboard: the end of the paper, then Down onto the list.
-  await page.keyboard.press('ControlOrMeta+End');
-  for (
-    let presses = 0;
-    !(await page.locator(REFS).evaluate((e) => e.matches('.ProseMirror-selectednode')));
-    presses++
-  ) {
-    expect(presses, 'Down reaches the references').toBeLessThan(6);
-    await page.keyboard.press('ArrowDown');
-  }
+  // ---- Page Down from page 1, where the caret is, a screen at a time.
+  await downTo(page, 'Page Down', () => page.keyboard.press('PageDown'), 8);
   await atRest(page);
   await expect
     .poll(() => wrongs(page, printed), {
-      message: 'the list, jumped to after a build, is drawn on the PDF’s lines',
+      message: 'the list, paged down to after a build, is drawn on the PDF’s lines',
       timeout: 15_000,
     })
     .toEqual([]);

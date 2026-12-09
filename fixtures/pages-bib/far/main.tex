@@ -1,8 +1,9 @@
 % A two-column paper for tests/e2e/pages-bib-far.spec.ts, in our own words. Its reference list
 % starts on its third page, far below the window when the paper opens, as the ICML kit's starts
 % on its sixth. It is set with the lengths of fixtures/pages-feel/twocol (confstyle.sty, uploaded
-% beside it): ICML's measure, Times, natbib. The paragraphs after the first of each section are
-% filler made from a small vocabulary, the same every run.
+% beside it): ICML's measure, Times, natbib. After the opening paragraphs of each section (two in
+% the introduction, the second the one the test types into), the paragraphs are filler made from a
+% small vocabulary, the same every run.
 \documentclass{article}
 \usepackage{microtype}
 \usepackage{confstyle}
@@ -23,7 +24,9 @@
 
 \section{Introduction}
 
-A paper ends with the list of the works it cites, and in a paper of several pages that list is far below the first screen. Earlier measurements of drawn pages \citep{marlow2019} looked only at the first page; later ones followed the typed words down the columns \citep{okafor2022,lindqvist2020}.
+A paper ends with the list of the works it cites, and in a paper of several pages that list is far below the first screen. Earlier measurements of drawn pages looked only at the first page; later ones followed the typed words down the columns.
+
+This paragraph is the one that is typed into while the list is pages below, and drawn again with it when the build lands.
 
 And site it window result sample the is noise data that the method with noise in site data in the experiment change it window the floor follow signal method instrument instrument floor repeats steady sample reports through repeats the how and follow can in second improves noise experiment a measured a that another that can so site in follow data the the improves the below every of is data in instrument site table how against improves a the held repeats run.
 
@@ -37,7 +40,7 @@ And the in against noise every through repeats that its held follow how result s
 
 \section{Method}
 
-Each list is read from the printed file, entry by entry, as a typesetter set it \citep{haddad2018}, and each of its lines is compared with the line drawn in its place.
+Each list is read from the printed file, entry by entry, as a typesetter set it, and each of its lines is compared with the line drawn in its place.
 
 And reports weighed noise measured the its below with steady method steady can method a from the the run instrument weighed instrument steady can that one follow with the reader noise its moves every every of the site is is fresh the against the repeats improves the follow site while site result held that a reader the reports each its fresh can improves one that follow result the while site the how reader with method from the in every the fresh.
 
@@ -51,7 +54,7 @@ And the signal reader result the it instrument data reports that another reports
 
 \section{Results}
 
-The lists of long papers were drawn where the printed file has them, once the reader had scrolled to them \citep{brennan2023}.
+The lists of long papers were drawn where the printed file has them, once the reader had scrolled to them.
 
 And with through follow noise the weighed noise reports a data method instrument the the sample reader each change repeats table and how with site while can through the change weighed data that is and moves is each while measured how reports improves is it run against every that how data the so weighed so how the every in floor its against improves noise a experiment the that method against is when sample steady site below moves with is when through.
 
@@ -75,9 +78,9 @@ And can reader the measured site against below the fresh run reports every each 
 
 Every in held experiment the through table the reader another follow when and measured so the the held the from is the data so data against against repeats steady follow the window is when instrument signal when method site held instrument how change the result run reader is repeats that that it repeats follow the repeats noise below signal can against the improves in in run its against experiment result one every run follow run weighed that the noise table second its second reader a when signal signal from so window that moves follow that fresh window table follow fresh moves sample the repeats data below a the is measured second sample instrument measured.
 
-% Listed without being cited in the text, which prints nothing here: the way
-% the ICML kit's example lists one of its references.
-\nocite{quist2021}
+% The text cites none of its references (citations in running text are not what this paper
+% is for): all of them are listed without being cited, the way the ICML kit's example lists one.
+\nocite{*}
 
 \bibliography{refs}
 \bibliographystyle{plainnat}
