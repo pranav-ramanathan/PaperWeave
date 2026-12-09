@@ -50,6 +50,8 @@ out wider or narrower than they would on that screen.
 ## The edits
 
 Each edit is made at a fixed place in the text, so a number means the same thing on every run.
+Before the first key, the page is left to come to rest, so what a click or a selection drew is
+not counted as typing.
 
 | edit | what the person does                                                                                                           | papers      |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------ | ----------- |
