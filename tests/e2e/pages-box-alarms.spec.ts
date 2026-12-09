@@ -25,7 +25,7 @@ import { join } from 'node:path';
 import { lineMapNext } from '../../apps/workers/src/linemap';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { atRest, person, run, showSource } from './helpers';
+import { atRest, PAGES_SAID, PAGES_STATUS, person, run, showSource } from './helpers';
 import { inviteAndJoin, signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -33,8 +33,8 @@ test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1'
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
 const ROOT = `${VIEW} .pg-root`;
-const STATUS = `${VIEW} .pg-status`;
-const SAID = `${VIEW} .pg-said`;
+const STATUS = PAGES_STATUS;
+const SAID = PAGES_SAID;
 const MINI = `${GALLEY} .pg-hard-wrap .pw-mini`;
 const NOTE = `${GALLEY} .pg-hard-note`;
 const SOURCE = '.editor .source .cm-content';

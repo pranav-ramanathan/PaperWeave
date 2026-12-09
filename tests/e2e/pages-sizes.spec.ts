@@ -21,7 +21,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
 import { TEMPLATES } from '../../packages/server/src/templates';
-import { atRest, person, run, signIn } from './helpers';
+import {
+  atRest,
+  closeDetails,
+  openDetails,
+  PAGES_DETAILS,
+  PAGES_STATUS,
+  person,
+  run,
+  signIn,
+} from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -36,7 +45,7 @@ test.use({
 const VIEW = '[data-testid="pages-view"]';
 const ROOT = `${VIEW} .pg-root`;
 const GALLEY = `${VIEW} .pg-galley.ProseMirror`;
-const STATUS = `${VIEW} .pg-status`;
+const STATUS = PAGES_STATUS;
 
 /**
  * The least a word space may be drawn at, as a share of the face's space (lines.ts `MIN_SPACE`):
@@ -109,20 +118,24 @@ async function open(
 }
 
 /**
- * What the status says, and what "Show which" lists (empty where there is no list): the list is
- * opened first, then both are read in one look at the page, so that what is read of the one is
- * of the same moment as the other (CI read "Approximate: 1 part" and then no list, a moment on).
+ * What the status says, and what the indicator's details list (what "Show which" listed; empty
+ * where there is no list): the details are opened first, then both are read in one look at the
+ * page, so that what is read of the one is of the same moment as the other (CI read "Approximate:
+ * 1 part" and then no list, a moment on).
  */
 async function said(page: Page) {
-  const which = page.getByRole('button', { name: 'Show which' });
-  if (await which.isVisible()) await which.click().catch(() => {});
-  const { status, parts } = await page.evaluate((view) => {
-    const items = [...document.querySelectorAll(`${view} .pg-unlike li`)];
-    return {
-      status: document.querySelector(`${view} .pg-status`)?.textContent ?? '',
-      parts: items.map((li) => (li as HTMLElement).innerText).join('\n'),
-    };
-  }, VIEW);
+  await openDetails(page);
+  const { status, parts } = await page.evaluate(
+    ({ STATUS, DETAILS }) => {
+      const items = [...document.querySelectorAll(`${DETAILS} .pg-unlike li`)];
+      return {
+        status: document.querySelector(STATUS)?.textContent ?? '',
+        parts: items.map((li) => (li as HTMLElement).innerText).join('\n'),
+      };
+    },
+    { STATUS: PAGES_STATUS, DETAILS: PAGES_DETAILS },
+  );
+  await closeDetails(page);
   console.log(`pages status: ${JSON.stringify({ status, parts })}`);
   return { status, parts };
 }

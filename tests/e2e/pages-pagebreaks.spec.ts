@@ -20,8 +20,9 @@
 //   inside the row it is drawn in, and every picture on the sheet and at the place of its
 //   rectangle (or as much lower as the status says, to the point);
 // - every picture is drawn once: one for each block the build has a rectangle for, none twice;
-// - "Show which" lists each difference by what the block prints and what differs, never "is not
-//   where the PDF has it", and each item puts the selection on its block and brings it into view;
+// - the list (in the indicator's details; "Show which" before) names each difference by what the
+//   block prints and what differs, never "is not where the PDF has it", and each item puts the
+//   selection on its block and brings it into view;
 // - the status is "Matches the PDF" on the papers where nothing differs, and on the others every
 //   part listed is one the PDF bears out. What the list must have on every machine is held word for
 //   word; what depends on the machine's measures (a picture set lower, clear of a paragraph the
@@ -35,6 +36,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { declaredTheorems } from '../../packages/latex/src/envs.ts';
 import { THEOREM_LIKE } from '../../packages/latex/src/parse.ts';
+import { openDetails, PAGES_DETAILS, partsListed } from './helpers';
 import { drawn, GALLEY, norm, settledPaper, STATUS, VIEW } from './pages-drawn';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -126,15 +128,13 @@ const PAPERS: Paper[] = [
   },
 ];
 
-/** What the status says, with the list "Show which" opens (empty where there is none). */
+/**
+ * What the status says, with the list the indicator's details hold (what "Show which" opened;
+ * empty where there is none).
+ */
 async function said(page: Page) {
   const status = (await page.locator(STATUS).textContent()) ?? '';
-  const which = page.locator(`${VIEW} .pg-which`);
-  let parts: string[] = [];
-  if (await which.isVisible()) {
-    if ((await which.getAttribute('aria-expanded')) !== 'true') await which.click();
-    parts = await page.locator(`${VIEW} .pg-unlike li`).allTextContents();
-  }
+  const parts = await partsListed(page);
   console.log(`pages-pagebreaks status: ${JSON.stringify({ status, parts })}`);
   return { status, parts };
 }
@@ -314,10 +314,11 @@ for (const paper of PAPERS)
     }
 
     // ---- Each item of the list puts the selection on its block and brings it into view.
-    const items = page.locator(`${VIEW} .pg-unlike li button`);
+    const items = page.locator(`${PAGES_DETAILS} .pg-unlike li button`);
     for (let i = 0; i < parts.length; i++) {
       const part = parts[i]!;
       const quoted = /“([^”…]+)…?”/.exec(part)?.[1];
+      await openDetails(page);
       await expect(items.nth(i)).toBeEnabled();
       await items.nth(i).click();
       const at = () =>

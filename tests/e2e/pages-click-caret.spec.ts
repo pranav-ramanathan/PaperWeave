@@ -18,7 +18,7 @@
 // PAGES=1 (README.md, "Test slots").
 import { expect, type Page, test } from '@playwright/test';
 import { readZip } from '../../packages/server/src/archive';
-import { person, pointAfter, run, savedBytes } from './helpers';
+import { PAGES_STATUS, person, pointAfter, run, savedBytes } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -257,7 +257,7 @@ test('a build that settles while the pointer is down does not move the line unde
   const { want, below } = await typed(page, 'Kestrel', 'Heron');
   // The build of what was typed is made; what it tells the page is held back.
   await expect
-    .poll(() => page.locator(`${VIEW} .pg-status`).getAttribute('data-pdf'), {
+    .poll(() => page.locator(PAGES_STATUS).getAttribute('data-pdf'), {
       message: 'the PDF is of the text as typed',
       timeout: 120_000,
     })

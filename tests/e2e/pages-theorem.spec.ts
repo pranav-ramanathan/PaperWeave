@@ -22,7 +22,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readZip } from '../../packages/server/src/archive';
-import { atRest } from './helpers';
+import { atRest, PAGES_SAID } from './helpers';
 import { GALLEY, settledPaper, VIEW } from './pages-drawn';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -226,7 +226,7 @@ test('theorems and proofs: heads as printed, bodies typed in as prose, the Enter
   await para(page, 'Every vector space').getByText('Every vector space').click();
   await page.keyboard.press('Home');
   await page.keyboard.press('Backspace');
-  await expect(page.locator(`${VIEW} .pg-said`)).toHaveText(
+  await expect(page.locator(PAGES_SAID)).toHaveText(
     'Backspace here would delete the head of Theorem 3, which goes only with the whole of Theorem 3: nothing was deleted. Edit it in Source.',
   );
   await expect(heads.nth(2)).toHaveText('Theorem 3.');

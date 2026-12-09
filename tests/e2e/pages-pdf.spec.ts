@@ -1,7 +1,7 @@
 // The PDF button of Pages and its overlay (design 3.5). Runs only where the web server was started
 // with the switch on.
 import { expect, test } from '@playwright/test';
-import { audit, newPaper, person, run, signIn } from './helpers';
+import { audit, newPaper, PAGES_STATUS, person, run, signIn } from './helpers';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
@@ -50,7 +50,7 @@ test('the PDF button opens the latest PDF in an overlay; Esc closes it and focus
   // is the Blank Article's: where Pages draws it as the PDF has it (since G1-F22 its pages break
   // where the PDF's do), the overlay says so of this PDF (G1-F14); where it does not, the same
   // words as the page.
-  const chip = page.locator('[data-testid="pages-view"] .pg-status');
+  const chip = page.locator(PAGES_STATUS);
   await expect(chip).not.toHaveText(/^$|Building…/, { timeout: 90_000 });
   const pageSays = (await chip.textContent())!;
   await button.click();

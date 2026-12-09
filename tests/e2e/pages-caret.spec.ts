@@ -17,7 +17,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
-import { atRest, person, run, signIn } from './helpers';
+import { atRest, PAGES_SAID, person, run, signIn } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -25,7 +25,7 @@ test.use({ viewport: { width: 1280, height: 720 } });
 
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley.ProseMirror`;
-const SAID = `${VIEW} .pg-said`;
+const SAID = PAGES_SAID;
 
 /** Prose that reads as prose, the same every run. */
 function prose(seed: number, words: number) {

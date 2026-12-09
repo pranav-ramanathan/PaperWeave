@@ -28,6 +28,7 @@ import {
   TABLE,
   VIEW,
 } from './pages-invariants';
+import { PAGES_DETAILS, PAGES_STATUS } from './helpers';
 import { GALLEY } from './pages-drawn';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -536,20 +537,19 @@ else {
     const s = await Session.open(browser, 'pages-inv-open', 'inline');
     try {
       const page = s.page;
-      const status = page.locator(`${VIEW} .pg-status`);
-      /** What "Show which" lists, read without taking the keyboard from the box. */
+      const status = page.locator(PAGES_STATUS);
+      /**
+       * What the indicator's details list (what "Show which" listed), read without taking the
+       * keyboard from the box: the list is there whether the details are open or not.
+       */
       const listed = () =>
-        page.evaluate(() => {
-          const which = document.querySelector<HTMLButtonElement>('.pg-which');
-          if (!which || which.hidden) return [];
-          const open = which.getAttribute('aria-expanded') === 'true';
-          if (!open) which.click();
-          const out = [...document.querySelectorAll('.pg-unlike li')].map(
-            (li) => li.textContent ?? '',
-          );
-          if (!open) which.click();
-          return out;
-        });
+        page.evaluate(
+          (DETAILS) =>
+            [...document.querySelectorAll(`${DETAILS} .pg-unlike:not([hidden]) li`)].map(
+              (li) => li.textContent ?? '',
+            ),
+          PAGES_DETAILS,
+        );
       await s.step({ k: 'rest' });
       await expect(status).toHaveText('Matches the PDF');
       await s.step({ k: 'click', anchor: 'Osprey' });

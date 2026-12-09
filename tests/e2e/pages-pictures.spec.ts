@@ -36,7 +36,7 @@ import { join } from 'node:path';
 import { lineMapNext } from '../../apps/workers/src/linemap';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { atRest, person, run } from './helpers';
+import { atRest, PAGES_SAID, PAGES_STATUS, partsListed, person, run } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -44,8 +44,8 @@ test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1'
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
 const ROOT = `${VIEW} .pg-root`;
-const STATUS = `${VIEW} .pg-status`;
-const SAID = `${VIEW} .pg-said`;
+const STATUS = PAGES_STATUS;
+const SAID = PAGES_SAID;
 const MINI = `${GALLEY} .pg-hard-wrap .pw-mini`;
 const ARRIVED = ', picture from the PDF. Enter to edit its LaTeX.';
 
@@ -432,13 +432,11 @@ async function covered(page: Page) {
   return found;
 }
 
-/** What the status lists as not drawn as in the PDF ("Show which"), one part each. */
-async function parts(page: Page) {
-  const which = page.locator(`${VIEW} .pg-which`);
-  if (!(await which.count()) || !(await which.isVisible())) return [];
-  if ((await which.getAttribute('aria-expanded')) !== 'true') await which.click();
-  return page.locator(`${VIEW} .pg-unlike li`).allTextContents();
-}
+/**
+ * What the indicator's details list as not drawn as in the PDF (what "Show which" listed), one
+ * part each.
+ */
+const parts = (page: Page) => partsListed(page);
 
 /** What axe says about the pages, as a list of what is wrong. */
 async function wrong(page: Page) {

@@ -8,13 +8,13 @@ import type { BlockRect } from '../../packages/latex/src/blockrects.ts';
 import type { LineMap } from '../../packages/latex/src/linemap.ts';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { atRest, choosePages, person, run } from './helpers';
+import { atRest, choosePages, PAGES_STATUS, person, run } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 export const VIEW = '[data-testid="pages-view"]';
 export const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
 export const ROOT = `${VIEW} .pg-root`;
-export const STATUS = `${VIEW} .pg-status`;
+export const STATUS = PAGES_STATUS;
 /** CSS pixels to the PDF point, as the sheets are drawn (apps/web/lib/pages/sheets.ts). */
 export const PX = 96 / 72;
 
@@ -123,13 +123,17 @@ export async function lookHeldPaper(
  * The paper open in Pages on `page` is settled on its latest build (see `settledPaper`); `after`:
  * a build later than that one, of the text as it is now. `pictures`: the blocks that must be drawn
  * from the build (every one, unless a spec names those it is about). `status`: what the status
- * then says (that it matches the PDF, or how nearly, unless a spec names what it says).
+ * then says (that it matches the PDF, or how nearly, unless a spec names what it says). `hidden`:
+ * the lines the page's own check names hidden, on its root (covered.ts, `data-hidden`; none,
+ * unless a spec names them). The status said them before (the owner's decision of 9 December:
+ * the person is not told).
  */
 export async function settledOn(
   page: Page,
   after = '',
   pictures = '[data-crop]',
   status: RegExp = /^(Matches the PDF|Approximate: )/,
+  hidden: RegExp | null = null,
 ): Promise<Built> {
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 60_000 });
   // The latest build, of the text as it is, and its line map: a build made while a co-author was
@@ -159,6 +163,9 @@ export async function settledOn(
   await expect(page.locator(ROOT)).toHaveAttribute('data-printed', build, { timeout: 60_000 });
   await atRest(page);
   await expect(page.locator(STATUS)).toHaveText(status, { timeout: 90_000 });
+  if (hidden)
+    await expect(page.locator(ROOT)).toHaveAttribute('data-hidden', hidden, { timeout: 90_000 });
+  else await expect(page.locator(ROOT)).not.toHaveAttribute('data-hidden', /./);
   // Every picture is the build's: drawn, and named by what the PDF prints there. (The reference
   // list is drawn as the PDF's text, P52: read from the build in the same way.)
   const crops = page.locator(`${GALLEY} > ${pictures}:not(.pg-covered)`);

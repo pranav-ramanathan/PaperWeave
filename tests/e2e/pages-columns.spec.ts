@@ -42,7 +42,7 @@ import { join, relative } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
 import { readZip } from '../../packages/server/src/archive';
 import { atRest, clickAfter, person, run, savedBytes } from './helpers';
-import { builds, GALLEY, norm, PX, settledOn, STATUS, VIEW } from './pages-drawn';
+import { builds, GALLEY, norm, PX, ROOT, settledOn, VIEW } from './pages-drawn';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -322,7 +322,7 @@ test('DAWN, in two columns: each row where the PDF prints it, the wide figure a 
   const { page, email } = await person(browser, 'pages-columns-dawn');
   await openInPages(page, email, files);
   const { build, map } = await settledOn(page);
-  await expect(page.locator(STATUS)).not.toHaveText(/hidden/);
+  await expect(page.locator(ROOT)).not.toHaveAttribute('data-hidden', /./);
   const printed = await printedLines(page, build);
 
   // ---- Each row in its column, at its height.
@@ -359,7 +359,7 @@ test('DAWN, in two columns: each row where the PDF prints it, the wide figure a 
   await savedBytes(page, want, () => exported(page), { within: 30_000 });
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
   await atRest(page, { held: true });
-  await expect(page.locator(STATUS)).not.toHaveText(/hidden/);
+  await expect(page.locator(ROOT)).not.toHaveAttribute('data-hidden', /./);
   const live = await drawnRows(page);
   const typed = live.find((r) => r.text.includes('Kestrel'));
   expect(typed && { sheet: typed.sheet, col: typed.col }).toEqual({ sheet: 1, col: 1 });
@@ -402,7 +402,8 @@ test('Copied and Perturbed (acmart, sigconf): it builds, its title is a picture 
   const { page, email } = await person(browser, 'pages-columns-acm');
   await openInPages(page, email, files);
   // (Its acknowledgements environment is drawn as its LaTeX: only the title need be a picture.)
-  // Its status names 7 lines hidden on page 1. Three, as before: acmart's first `\author`, after a
+  // Its page names 7 lines hidden on page 1 (on its root, for tests; the status said so before).
+  // Three, as before: acmart's first `\author`, after a
   // comment line, is read as a paragraph, and its `\affiliation`, drawn as its LaTeX, keeps that
   // LaTeX's line breaks: four rows, where the layout counted one. Four more since the whole paper
   // opens (more than 30 files, #560): the abstract, in a file of its own, is drawn now, and its
@@ -413,6 +414,7 @@ test('Copied and Perturbed (acmart, sigconf): it builds, its title is a picture 
     page,
     '',
     '[data-crop="maketitle"]',
+    undefined,
     /^7 lines are hidden, the first on page 1: “”\./,
   );
 
@@ -461,7 +463,7 @@ test('ICML’s appendix after \\onecolumn: a new page, then one column across th
   const { page, email } = await person(browser, 'pages-columns-onecolumn');
   await openInPages(page, email, files);
   const { build } = await settledOn(page);
-  await expect(page.locator(STATUS)).not.toHaveText(/hidden/);
+  await expect(page.locator(ROOT)).not.toHaveAttribute('data-hidden', /./);
   const printed = await printedLines(page, build);
   const first = printed.find((l) => norm(l.text).startsWith(norm('Every bound below is')))!;
   expect(first && { page: first.page, col: first.col }).toEqual({ page: 3, col: 0 });
@@ -517,7 +519,7 @@ test('ICML’s appendix after \\onecolumn: a new page, then one column across th
   await savedBytes(page, want, () => exported(page), { within: 30_000 });
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
   await atRest(page, { held: true });
-  await expect(page.locator(STATUS)).not.toHaveText(/hidden/);
+  await expect(page.locator(ROOT)).not.toHaveAttribute('data-hidden', /./);
   const live = await drawnRows(page);
   const typed = live.find((r) => r.text.includes('Kestrel'));
   expect(typed && { sheet: typed.sheet, col: typed.col }).toEqual({ sheet: 3, col: 0 });

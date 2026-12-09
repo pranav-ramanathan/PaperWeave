@@ -87,7 +87,8 @@ for (const [start, name] of [
         firstBodyBaseline: p ? baseline(p) : null,
         firstHeadBaseline: h ? baseline(h) : null,
         bodyVar: rootStyle.getPropertyValue('--pg-size'),
-        note: root.parentElement?.querySelector('.pages-note:not([hidden])')?.textContent ?? null,
+        // (In the page indicator's details, off the page.)
+        note: document.querySelector('.pg-details .pages-note:not([hidden])')?.textContent ?? null,
       };
     });
     const l = look!;

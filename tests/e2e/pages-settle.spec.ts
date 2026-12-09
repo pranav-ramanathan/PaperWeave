@@ -22,7 +22,7 @@ import { canon } from '../../packages/latex/src/linemap.ts';
 import { writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { clickAfter, ORIGIN, person, run, signIn } from './helpers';
+import { clickAfter, ORIGIN, PAGES_STATUS, person, run, signIn } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -30,7 +30,7 @@ test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1'
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley`;
 const ROOT = `${VIEW} .pg-root`;
-const STATUS = `${VIEW} .pg-status`;
+const STATUS = PAGES_STATUS;
 
 const VOCABULARY = (
   'the a measured signal of each run improves when its window is held steady and every ' +

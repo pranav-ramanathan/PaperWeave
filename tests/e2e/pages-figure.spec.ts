@@ -11,12 +11,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { readZip } from '../../packages/server/src/archive';
-import { atRest } from './helpers';
+import { atRest, PAGES_SAID } from './helpers';
 import { GALLEY, lookHeldPaper, settledPaper, VIEW } from './pages-drawn';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
-const SAID = `${VIEW} .pg-said`;
+const SAID = PAGES_SAID;
 
 // A small valid PNG: a black square on white.
 const PNG = Buffer.from(

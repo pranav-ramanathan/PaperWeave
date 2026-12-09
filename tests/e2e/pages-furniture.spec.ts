@@ -14,14 +14,25 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
-import { atRest, audit, newPaper, person, run, showSource, signIn } from './helpers';
+import {
+  atRest,
+  audit,
+  newPaper,
+  PAGES_BAR,
+  PAGES_STATUS,
+  partsListed,
+  person,
+  run,
+  showSource,
+  signIn,
+} from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
-const STATUS = `${VIEW} .pg-status`;
+const STATUS = PAGES_STATUS;
 const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'article-basic');
 const PX = 96 / 72;
 
@@ -269,14 +280,9 @@ test('(c) a plain article is not "new to PaperWeave": the app’s Blank Article'
   await expect(view).not.toContainText('Approximate layout');
   await expect(view).not.toContainText('this class is new');
   await expect(page.locator(STATUS)).not.toContainText(/class is new|Approximate layout/);
-  // The status's list does not say it either.
-  const which = view.locator('.pg-which');
-  if ((await which.count()) && (await which.isVisible())) {
-    if ((await which.getAttribute('aria-expanded')) !== 'true') await which.click();
-    expect((await view.locator('.pg-unlike li').allTextContents()).join('\n')).not.toMatch(
-      /class is new|the paper’s look/,
-    );
-  }
+  // Nor the indicator's details (where a poor look's note is said), nor their list.
+  await expect(page.locator(PAGES_BAR)).not.toContainText(/class is new|Approximate layout/);
+  expect((await partsListed(page)).join('\n')).not.toMatch(/class is new|the paper’s look/);
 });
 
 test('(c) a longer one-column article: its look is high, and the page does not say it is new', async ({
@@ -300,6 +306,7 @@ test('(c) a longer one-column article: its look is high, and the page does not s
   const view = page.locator(VIEW);
   await expect(view).not.toContainText('Approximate layout');
   await expect(view).not.toContainText('this class is new');
+  await expect(page.locator(PAGES_BAR)).not.toContainText(/class is new|Approximate layout/);
 });
 
 test('(d) TeX’s ligatures are drawn and read as the PDF has them, and typed on as one character', async ({

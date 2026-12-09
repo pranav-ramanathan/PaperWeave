@@ -18,7 +18,7 @@
 // slots").
 import { expect, type Page, test } from '@playwright/test';
 import { readZip } from '../../packages/server/src/archive';
-import { keysArrive, person, pointAfter, run, savedBytes } from './helpers';
+import { keysArrive, PAGES_SAID, person, pointAfter, run, savedBytes } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -26,7 +26,7 @@ test.use({ viewport: { width: 1280, height: 900 } });
 
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
-const SAID = `${VIEW} .pg-said`;
+const SAID = PAGES_SAID;
 const FORMULAS = `${GALLEY} .pw-m-i`;
 
 /** The words the caret is put after, one paragraph each. */

@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
 import { canon } from '../../packages/latex/src/linemap.ts';
 import { writeZip } from '../../packages/server/src/archive';
-import { atRest, person, run, signIn } from './helpers';
+import { atRest, PAGES_STATUS, partsListed, person, run, signIn } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -140,7 +140,7 @@ async function open(
   await expect(page.locator(ROOT)).toHaveAttribute('data-printed', build, { timeout: 60_000 });
   await atRest(page);
   // Every page laid out from the build, the far ones too: the status has caught up with it.
-  await expect(page.locator(`${VIEW} .pg-status`)).toHaveAttribute(
+  await expect(page.locator(PAGES_STATUS)).toHaveAttribute(
     'data-state',
     /^(matches|approximate)$/,
     { timeout: 60_000 },
@@ -267,11 +267,12 @@ async function wrong(page: Page) {
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join('; ')}`);
 }
 
-/** What the status lists as not drawn as in the PDF ("Show which"), one part a line. */
+/**
+ * What the indicator's details list as not drawn as in the PDF (what "Show which" listed), one
+ * part a line.
+ */
 async function unlike(page: Page) {
-  const which = page.getByRole('button', { name: 'Show which' });
-  if (await which.isVisible()) await which.click();
-  return page.locator('.pg-unlike').evaluate((ul) => (ul as HTMLElement).innerText);
+  return (await partsListed(page)).join('\n');
 }
 
 /** The faces the galley's text is drawn in, and whether the page says any is a stand-in. */

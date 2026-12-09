@@ -6,7 +6,7 @@
 // started with PAGES=1 (README.md, "Test slots").
 import { expect, type Page, test } from '@playwright/test';
 import { readZip } from '../../packages/server/src/archive';
-import { atRest, person, run } from './helpers';
+import { atRest, PAGES_SAID, person, run } from './helpers';
 import { lookHeldPaper } from './pages-drawn';
 import { signInWithPaper } from './review-kit';
 
@@ -15,7 +15,7 @@ test.use({ viewport: { width: 1280, height: 900 } });
 
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
-const SAID = `${VIEW} .pg-said`;
+const SAID = PAGES_SAID;
 
 const NOTE = '\\footnote{Counts are from the morning walk.}';
 const MAIN = [

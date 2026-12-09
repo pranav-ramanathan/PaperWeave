@@ -23,7 +23,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readZip } from '../../packages/server/src/archive';
-import { atRest, keysArrive, person, run, signIn, typingSaved } from './helpers';
+import { atRest, keysArrive, PAGES_STATUS, person, run, signIn, typingSaved } from './helpers';
 import {
   difference,
   type File,
@@ -39,7 +39,7 @@ test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1'
 
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
-const STATUS = `${VIEW} .pg-status`;
+const STATUS = PAGES_STATUS;
 const TYPED = ' ok';
 
 const HERE = import.meta.dirname;

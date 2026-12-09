@@ -16,7 +16,16 @@ import { lineMapNext } from '../../apps/workers/src/linemap';
 import { readZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { atRest, keysArrive, person, pointAfter, run, savedBytes, typingSaved } from './helpers';
+import {
+  atRest,
+  keysArrive,
+  PAGES_SAID,
+  person,
+  pointAfter,
+  run,
+  savedBytes,
+  typingSaved,
+} from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -153,8 +162,8 @@ const aroundCaret = (page: Page) =>
     return { before: before.toString(), after: after.toString() };
   });
 
-/** What the page last said to the person (read out, and shown in the bar over the pages). */
-const SAID = `${VIEW} .pg-said`;
+/** What the page last said to the person (read out, and shown in the toolbar's row). */
+const SAID = PAGES_SAID;
 
 /** Put the caret `back` characters before the end of `words`, by a click at their end and Left. */
 async function caretBefore(page: Page, words: string, back: number, then: RegExp) {

@@ -80,12 +80,12 @@ moment adds its worst frame, and the paper's number is the sum over all its mome
 | #   | counts                                                                                                                                      |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | lines drawn into each other (their type overlaps by more than 0.5 pt), or text drawn over another block's picture                           |
-| 2   | lines with something on top of them, or clipped (Pages' status bar, which floats at the top of the window, is not counted)                  |
+| 2   | lines with something of the view on top of them, or clipped (what Pages says is in the toolbar's row, off the page)                         |
 | 3   | lines that end more than 1.5 pt past their column, or that start in the gutter                                                              |
 | 4   | lines whose word spaces are under 2/3 or over twice the face's own space                                                                    |
 | 5   | PDF lines that are not drawn within 0.5 pt of the PDF (baseline and left edge; 1.5 pt for the right edge), counted at rest after every edit |
 | 6   | columns that start with a different line than the PDF's, at rest                                                                            |
-| 7   | things on a sheet that a PDF does not print: LaTeX drawn as text, a citation drawn as its key, a note, a chip or a mark                     |
+| 7   | things on or over a sheet that a PDF does not print: LaTeX as text, a citation as its key, a note, a chip, a strip, a mark                  |
 | 8   | PDF lines whose words are nowhere on the sheet, at rest                                                                                     |
 | 9   | lines above the caret that move or break anew while typing (the worst frame of each edit)                                                   |
 | 10  | lines below the caret that move by something other than whole lines while typing                                                            |
