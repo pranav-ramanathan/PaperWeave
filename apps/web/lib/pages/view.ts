@@ -1094,17 +1094,29 @@ function decorateFar(laid: Laid, p: Placement['blocks'][number], f: Frame): Deco
  * draws its own box (`boxed`: a paragraph that is not valid LaTeX yet, framed and washed): as its
  * padding, the frame would be drawn round the floats over that room (P15b: a figure and a table
  * at a page's head, held there, and the damaged paragraph after them set below them).
+ *
+ * So is the room down to the head of the column a block starts (a block that did not fit in what
+ * was left of the column before, slices.ts `place`): that room is above its slice, and a slice is
+ * drawn moved to its column (`.s${k}`), the block's box with it, so as padding the room was drawn
+ * above the column the block starts, over the foot of the page before it, as far up as it was
+ * tall; a click on the text there went to the block (a paper's references after its last
+ * column's room, 345 px: the conclusion above them could not be clicked).
  */
-const placeOf = (p: Placement['blocks'][number], f: Frame, boxed = false) =>
-  p.apart
-    ? // A float: out of the flow, where the build set it (slices.ts `Placed.apart`). Above the
-      // boxes of the blocks in the flow (G1-F26): the first block set below a float at the head
-      // of a page has the float's room as its padding, and its box was over the float, so a
-      // click on the table, or on its "This did not compile", went to the equation below it.
-      `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${apartWidth(p, f)}px;height:${p.height}px;padding-top:0;z-index:1`
-    : p.pad < 0 || (boxed && p.pad > 0)
-      ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
-      : `height:${p.height}px;padding-top:${p.pad}px`;
+export const placeOf = (p: Placement['blocks'][number], f: Frame, boxed = false) => {
+  // A float: out of the flow, where the build set it (slices.ts `Placed.apart`). Above the boxes
+  // of the blocks in the flow (G1-F26): the first block set below a float at the head of a page
+  // has the float's room as its padding, and its box was over the float, so a click on the table,
+  // or on its "This did not compile", went to the equation below it.
+  if (p.apart)
+    return `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${apartWidth(p, f)}px;height:${p.height}px;padding-top:0;z-index:1`;
+  if (p.pad < 0 || (boxed && p.pad > 0))
+    return `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`;
+  // The room above the head of its slice.
+  const above = Math.min(p.pad, Math.max(0, p.slice * f.colH - p.top));
+  return above > 0
+    ? `height:${p.height - above}px;padding-top:${p.pad - above}px;margin-top:${above}px`
+    : `height:${p.height}px;padding-top:${p.pad}px`;
+};
 
 /** The decorations of one block: its slice and box, and the lines of its text blocks. */
 function decorate(

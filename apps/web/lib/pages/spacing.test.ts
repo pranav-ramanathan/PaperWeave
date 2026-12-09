@@ -8,6 +8,7 @@ import { parsePrelude } from '../../../../packages/latex/src/prelude.ts';
 import { ARTICLE, type Frame, frameFromLook, q } from './sheets';
 import { spaceBetween, type Stacked } from './spacing';
 import { reportOf, type ServedLook } from './styles';
+import { placeOf } from './view';
 
 const BP = 72 / 72.27;
 const PX = 96 / 72;
@@ -229,4 +230,22 @@ test('article (\\parskip 0pt plus 1pt): nothing between its paragraphs, as befor
   expect(f.skips.par).toBe(0);
   const text = rows(f, 'text');
   expect(spaceBetween(text, text, f)).toBe(0);
+});
+
+test("the room down to the head of the next column is not the block's to click: it is a margin", () => {
+  // A block that does not fit in what is left of a column starts at the head of the next one
+  // (slices.ts `place`): its padding was the room from where the galley stood down to that head.
+  // Each slice is drawn moved to its column (`.s${k}`), the block's box with it, so that room was
+  // drawn above the column it starts, as far up as it was tall: over the foot of the page before,
+  // where a click on the text there went to the block (a paper's references, 345 px of room).
+  const f = ARTICLE;
+  const room = 345;
+  const pushed = { slice: 3, top: 3 * f.colH - room, pad: room, height: room + 800, splits: [] };
+  expect(placeOf(pushed, f)).toBe(`height:800px;padding-top:0px;margin-top:${room}px`);
+  // Below a column's head (a float set there), the room is the block's own, as before.
+  const below = { ...pushed, top: 3 * f.colH - room, pad: room + 40, height: room + 840 };
+  expect(placeOf(below, f)).toBe(`height:840px;padding-top:40px;margin-top:${room}px`);
+  // The glue above a block within its column stays its padding.
+  const glued = { slice: 3, top: 3 * f.colH + 100, pad: 12, height: 212, splits: [] };
+  expect(placeOf(glued, f)).toBe('height:212px;padding-top:12px');
 });
