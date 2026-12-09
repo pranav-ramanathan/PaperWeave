@@ -56,6 +56,9 @@ export function table(paper: string, got: Scores, base: Baseline): string {
   const row = base.papers[paper] ?? {};
   return [
     `feel check, ${paper}:`,
-    ...ALL.map((c) => `  ${String(c).padStart(2)} ${String(got[c]).padStart(5)}  (baseline ${row[String(c)] ?? '-'})  ${CRITERIA[c]}`),
+    ...ALL.map(
+      (c) =>
+        `  ${String(c).padStart(2)} ${String(got[c]).padStart(5)}  (baseline ${row[String(c)] ?? '-'})  ${CRITERIA[c]}`,
+    ),
   ].join('\n');
 }

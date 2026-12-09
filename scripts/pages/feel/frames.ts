@@ -38,7 +38,9 @@ export const SPACE_ROUNDING = 0.005;
 
 const isText = (r: Row) => r.kind === 'line' || r.kind === 'box' || r.kind === 'field';
 const band = (r: Row) =>
-  r.size > 0 ? { top: r.base - 0.7 * r.size, bottom: r.base + 0.2 * r.size } : { top: r.top, bottom: r.bottom };
+  r.size > 0
+    ? { top: r.base - 0.7 * r.size, bottom: r.base + 0.2 * r.size }
+    : { top: r.top, bottom: r.bottom };
 
 /** The letters and digits of a text, in one spelling (the PDF's and the page's). */
 export const norm = (s: string) =>
@@ -85,6 +87,8 @@ export function columnOf(r: Row, g: Geometry): number {
  * only a little past its column (less than half the gutter) is in its column, and past it (3). */
 export const across = (r: Row, g: Geometry) => {
   if (g.columns.length < 2) return false;
+  // A title's words (a field over its picture) belong to the title block, which spans the page.
+  if (r.kind === 'field') return true;
   const gutter = g.columns[1]!.left - g.columns[0]!.right;
   return r.right - r.left > Math.max(...g.columns.map((c) => c.right - c.left)) + gutter / 2;
 };
@@ -99,7 +103,9 @@ export function outside(f: Frame, g: Geometry): string[] {
     const c = across(r, g) ? { left, right } : g.columns[columnOf(r, g)];
     if (!c) out.push(`p${r.sheet} in the gutter: "${r.text.slice(0, 50)}" at ${r.left}`);
     else if (r.left < c.left - OUTSIDE_PT || r.right > c.right + OUTSIDE_PT)
-      out.push(`p${r.sheet} past its column by ${Math.max(c.left - r.left, r.right - c.right).toFixed(1)} pt: "${r.text.slice(0, 50)}"`);
+      out.push(
+        `p${r.sheet} past its column by ${Math.max(c.left - r.left, r.right - c.right).toFixed(1)} pt: "${r.text.slice(0, 50)}"`,
+      );
   }
   return out;
 }
@@ -112,7 +118,9 @@ export function spaces(f: Frame): string[] {
         r.space !== undefined &&
         (r.space < SPACE_MIN - SPACE_ROUNDING || (r.spaceMax ?? 0) > SPACE_MAX + SPACE_ROUNDING),
     )
-    .map((r) => `p${r.sheet} spaces ${r.space}-${r.spaceMax} of the face's: "${r.text.slice(0, 50)}"`);
+    .map(
+      (r) => `p${r.sheet} spaces ${r.space}-${r.spaceMax} of the face's: "${r.text.slice(0, 50)}"`,
+    );
 }
 
 export function foreign(f: Frame): string[] {
@@ -126,8 +134,17 @@ export function frameCounts(f: Frame, g: Geometry): FrameCounts {
 }
 
 /** A moment's number for each frame criterion: its worst frame, with what that frame showed. */
-export function worst(frames: Frame[], g: Geometry): Record<1 | 2 | 3 | 4 | 7, { n: number; what: string[] }> {
-  const out = { 1: { n: 0, what: [] }, 2: { n: 0, what: [] }, 3: { n: 0, what: [] }, 4: { n: 0, what: [] }, 7: { n: 0, what: [] } } as Record<1 | 2 | 3 | 4 | 7, { n: number; what: string[] }>;
+export function worst(
+  frames: Frame[],
+  g: Geometry,
+): Record<1 | 2 | 3 | 4 | 7, { n: number; what: string[] }> {
+  const out = {
+    1: { n: 0, what: [] },
+    2: { n: 0, what: [] },
+    3: { n: 0, what: [] },
+    4: { n: 0, what: [] },
+    7: { n: 0, what: [] },
+  } as Record<1 | 2 | 3 | 4 | 7, { n: number; what: string[] }>;
   for (const f of frames) {
     const c = frameCounts(f, g);
     for (const k of [1, 2, 3, 4, 7] as const)
@@ -166,13 +183,17 @@ export function follow(then: Row[], now: Row[]) {
         c.length === 0
           ? null
           : c.reduce((a, b) =>
-              Math.abs(b.sheet - r.sheet) * 1e4 + Math.abs(b.base - r.base) + Math.abs(b.left - r.left) <
-              Math.abs(a.sheet - r.sheet) * 1e4 + Math.abs(a.base - r.base) + Math.abs(a.left - r.left)
+              Math.abs(b.sheet - r.sheet) * 1e4 +
+                Math.abs(b.base - r.base) +
+                Math.abs(b.left - r.left) <
+              Math.abs(a.sheet - r.sheet) * 1e4 +
+                Math.abs(a.base - r.base) +
+                Math.abs(a.left - r.left)
                 ? b
                 : a,
             );
-    return { now: r, was };
-  });
+      return { now: r, was };
+    });
 }
 
 /** The row the caret is on, if it is drawn. */
@@ -181,8 +202,15 @@ export function caretRow(f: Frame): Row | null {
   if (!c) return null;
   const mid = (c.top + c.bottom) / 2;
   return (
-    f.rows.find((r) => isText(r) && r.sheet === c.sheet && mid >= r.top - 0.5 && mid <= r.bottom + 0.5 && c.x >= r.left - 2 && c.x <= r.right + 2) ??
-    null
+    f.rows.find(
+      (r) =>
+        isText(r) &&
+        r.sheet === c.sheet &&
+        mid >= r.top - 0.5 &&
+        mid <= r.bottom + 0.5 &&
+        c.x >= r.left - 2 &&
+        c.x <= r.right + 2,
+    ) ?? null
   );
 }
 
@@ -214,9 +242,21 @@ export type Typing = {
  * Rows are followed by their text; the caret's block is the edited one.
  */
 export function typing(rest: Frame, frames: Frame[], g: Geometry): Typing {
-  const out: Typing = { above: { n: 0, what: [] }, below: { n: 0, what: [] }, caret: { n: 0, what: [] } };
-  const restLines = (block: number) => rest.rows.filter((r) => isText(r) && r.block === block).length;
-  const edited0 = rest.caret?.block ?? -1;
+  const out: Typing = {
+    above: { n: 0, what: [] },
+    below: { n: 0, what: [] },
+    caret: { n: 0, what: [] },
+  };
+  const restLines = (block: number) =>
+    rest.rows.filter((r) => isText(r) && r.block === block).length;
+  // Where the person types: the caret's line before the first key (after it, where a selection
+  // was deleted). Every line before it stays as it was: its words, its place.
+  const first = frames.find((f) => caretRow(f));
+  const at0 = caretRow(rest) ?? (first ? caretRow(first) : null);
+  const edited0 = rest.caret?.block ?? first?.caret?.block ?? -1;
+  const above0 = at0
+    ? rest.rows.filter((r) => isText(r) && norm(r.text) && r !== at0 && before(r, at0, g))
+    : [];
   for (const f of frames) {
     const at = caretRow(f);
     if (!at) continue;
@@ -225,19 +265,42 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry): Typing {
     const above: string[] = [];
     const below: string[] = [];
     const shown = new Set(rest.sheets.filter((n) => f.sheets.includes(n)));
-    for (const { now, was } of follow(rest.rows, f.rows)) {
-      if (!shown.has(now.sheet)) continue;
-      const moved = !!was && (was.sheet !== now.sheet || Math.abs(was.base - now.base) > 0.05 || Math.abs(was.left - now.left) > 0.05);
-      if (before(now, at, g)) {
-        // Above the caret's line nothing moves, and in its own block nothing breaks anew.
-        if (now.block === block && !was) above.push(`p${now.sheet} broken anew above the caret: "${now.text.slice(0, 40)}"`);
-        else if (moved) above.push(`p${now.sheet} moved ${(now.base - was!.base).toFixed(2)} pt: "${now.text.slice(0, 40)}"`);
+    for (const was of above0) {
+      if (!shown.has(was.sheet)) continue;
+      const now = f.rows.filter((r) => isText(r) && norm(r.text) === norm(was.text));
+      if (!now.length) {
+        above.push(`p${was.sheet} broken anew above the caret: "${was.text.slice(0, 40)}"`);
         continue;
       }
+      const near = now.reduce((a, b) =>
+        Math.abs(b.sheet - was.sheet) * 1e4 + Math.abs(b.base - was.base) <
+        Math.abs(a.sheet - was.sheet) * 1e4 + Math.abs(a.base - was.base)
+          ? b
+          : a,
+      );
+      if (
+        near.sheet !== was.sheet ||
+        Math.abs(near.base - was.base) > 0.05 ||
+        Math.abs(near.left - was.left) > 0.05
+      )
+        above.push(
+          `p${was.sheet} moved ${(near.base - was.base).toFixed(2)} pt: "${was.text.slice(0, 40)}"`,
+        );
+    }
+    for (const { now, was } of follow(rest.rows, f.rows)) {
+      if (!shown.has(now.sheet)) continue;
+      // Lines above the caret are counted above; the edited block's own lines are the edit.
+      if (before(now, at, g) || now === at) continue;
       if (now.block === block || !was) continue;
-      if (Math.abs(was.base - now.base) <= MOVE_PT && Math.abs(was.left - now.left) <= MOVE_PT && was.sheet === now.sheet) continue;
+      if (
+        Math.abs(was.base - now.base) <= MOVE_PT &&
+        Math.abs(was.left - now.left) <= MOVE_PT &&
+        was.sheet === now.sheet
+      )
+        continue;
       if (was.sheet !== now.sheet || columnOf(was, g) !== columnOf(now, g)) {
-        if (same) below.push(`p${was.sheet}->p${now.sheet} changed column: "${now.text.slice(0, 40)}"`);
+        if (same)
+          below.push(`p${was.sheet}->p${now.sheet} changed column: "${now.text.slice(0, 40)}"`);
         continue;
       }
       const dy = now.base - was.base;
@@ -252,8 +315,13 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry): Typing {
   for (const f of frames) if (f.caret) lastAt.set(`${f.caret.block}:${f.caret.before}`, f.caret);
   for (const [k, c] of lastAt) {
     if (!c.inWindow) out.caret.what.push(`out of the window after "${k.slice(-20)}"`);
-    else if (c.charRight !== null && (Math.abs(c.x - c.charRight) > 1 || c.charMid! < c.top || c.charMid! > c.bottom))
-      out.caret.what.push(`${(c.x - c.charRight).toFixed(2)} pt from the character after "${k.slice(-20)}"`);
+    else if (
+      c.charRight !== null &&
+      (Math.abs(c.x - c.charRight) > 1 || c.charMid! < c.top || c.charMid! > c.bottom)
+    )
+      out.caret.what.push(
+        `${(c.x - c.charRight).toFixed(2)} pt from the character after "${k.slice(-20)}"`,
+      );
   }
   out.caret.n = out.caret.what.length;
   return out;
@@ -269,7 +337,13 @@ export function newParagraphGap(split: Frame, g: Geometry): number | null {
   const at = caretRow(split);
   if (!at || !split.caret) return null;
   const prev = split.rows
-    .filter((r) => isText(r) && r.block === split.caret!.block - 1 && r.sheet === at.sheet && columnOf(r, g) === columnOf(at, g))
+    .filter(
+      (r) =>
+        isText(r) &&
+        r.block === split.caret!.block - 1 &&
+        r.sheet === at.sheet &&
+        columnOf(r, g) === columnOf(at, g),
+    )
     .sort((a, b) => b.base - a.base)[0];
   if (!prev) return null;
   return +(at.base - prev.base - (g.lineH + g.paraGap)).toFixed(2);
@@ -304,7 +378,11 @@ const buildsOf = (f: Frame) => {
  */
 export function editedBlocks(before: Frame, after: Frame): Set<number> {
   const had = new Set(before.rows.filter(isText).map((r) => norm(r.text)));
-  return new Set(after.rows.filter((r) => isText(r) && norm(r.text) && !had.has(norm(r.text))).map((r) => r.block));
+  return new Set(
+    after.rows
+      .filter((r) => isText(r) && norm(r.text) && !had.has(norm(r.text)))
+      .map((r) => r.block),
+  );
 }
 
 /**
@@ -312,7 +390,11 @@ export function editedBlocks(before: Frame, after: Frame): Set<number> {
  * after, the last at rest. `edited` are the blocks the edit changed (`editedBlocks`).
  */
 export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Geometry): Landing {
-  const out: Landing = { moved: { n: 0, what: [] }, jumped: { n: 0, what: [] }, mixed: { n: 0, what: [] } };
+  const out: Landing = {
+    moved: { n: 0, what: [] },
+    jumped: { n: 0, what: [] },
+    mixed: { n: 0, what: [] },
+  };
   const heldLines = held.rows.filter((r) => isText(r) && edited.has(r.block));
   const heldLast = heldLines.sort((a, b) => b.sheet - a.sheet || b.base - a.base)[0];
   for (const f of frames) {
@@ -328,10 +410,24 @@ export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Ge
         continue;
       }
       const dy = now.base - was.base;
-      if (Math.abs(dy) <= MOVE_PT && Math.abs(now.left - was.left) <= MOVE_PT && now.sheet === was.sheet) continue;
+      if (
+        Math.abs(dy) <= MOVE_PT &&
+        Math.abs(now.left - was.left) <= MOVE_PT &&
+        now.sheet === was.sheet
+      )
+        continue;
       const below = heldLast && was.sheet === heldLast.sheet && !before(was, heldLast, g);
-      if (!sameCount && below && now.sheet === was.sheet && Math.abs(now.left - was.left) <= MOVE_PT && wholeLines(dy, g)) continue;
-      what.push(`p${was.sheet}->p${now.sheet} moved ${dy.toFixed(2)} pt: "${now.text.slice(0, 40)}"`);
+      if (
+        !sameCount &&
+        below &&
+        now.sheet === was.sheet &&
+        Math.abs(now.left - was.left) <= MOVE_PT &&
+        wholeLines(dy, g)
+      )
+        continue;
+      what.push(
+        `p${was.sheet}->p${now.sheet} moved ${dy.toFixed(2)} pt: "${now.text.slice(0, 40)}"`,
+      );
     }
     if (what.length > out.moved.n) out.moved = { n: what.length, what };
     const b = buildsOf(f);
@@ -346,7 +442,9 @@ export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Ge
     for (const { now, was } of follow(held.rows, last.rows)) {
       if (!was) continue;
       if (was.sheet !== now.sheet || columnOf(was, g) !== columnOf(now, g))
-        out.jumped.what.push(`p${was.sheet} col ${columnOf(was, g)} -> p${now.sheet} col ${columnOf(now, g)}: "${now.text.slice(0, 40)}"`);
+        out.jumped.what.push(
+          `p${was.sheet} col ${columnOf(was, g)} -> p${now.sheet} col ${columnOf(now, g)}: "${now.text.slice(0, 40)}"`,
+        );
     }
   out.jumped.n = out.jumped.what.length;
   return out;

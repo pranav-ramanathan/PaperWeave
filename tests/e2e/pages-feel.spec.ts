@@ -35,8 +35,21 @@ import {
   worst,
 } from '../../scripts/pages/feel/frames.ts';
 import { type Frame, installRecorder, type RecorderApi } from '../../scripts/pages/feel/record.ts';
-import { type Block, paragraphGap, pdfLines, type Rect, rest } from '../../scripts/pages/feel/rest.ts';
-import { type Baseline, better, type Criterion, type Scores, table, worse, zero } from '../../scripts/pages/feel/score.ts';
+import {
+  type Block,
+  paragraphGap,
+  pdfLines,
+  type Rect,
+  rest,
+} from '../../scripts/pages/feel/rest.ts';
+import {
+  type Baseline,
+  better,
+  type Criterion,
+  table,
+  worse,
+  zero,
+} from '../../scripts/pages/feel/score.ts';
 import { atRest, choosePages, keysArrive, person, run, signIn, typingSaved } from './helpers';
 import { importZip } from './start';
 
@@ -65,7 +78,12 @@ const folder = (dir: string, only?: string[]): File[] =>
 // The edits, as a person makes them. Each returns the text the file should hold after it (null:
 // whatever the editor holds, for undo).
 
-type Ctx = { page: Page; want: string; note: (k: string, v: unknown) => void; typing: () => Promise<void> };
+type Ctx = {
+  page: Page;
+  want: string;
+  note: (k: string, v: unknown) => void;
+  typing: () => Promise<void>;
+};
 /** `typed: false`: not typing (undo), so the typing criteria (9 to 11) do not apply. */
 type Edit = { name: string; act: (ctx: Ctx) => Promise<string | null>; typed?: false };
 
@@ -86,15 +104,18 @@ async function pointIn(page: Page, phrase: string, k: number, nth = 0) {
   const at = await page.evaluate(
     ({ GALLEY, phrase, k, nth }) => {
       const galley = document.querySelector(GALLEY)!;
-      const gap = /[\s­​⁠]/;
-      const want = phrase.replace(/[\s­​⁠]/g, '');
-      const kk = phrase.slice(0, k).replace(/[\s­​⁠]/g, '').length;
+      const gap = /[\s\u00ad\u200b\u2060]/;
+      const want = phrase.replace(/[\s\u00ad\u200b\u2060]/g, '');
+      const kk = phrase.slice(0, k).replace(/[\s\u00ad\u200b\u2060]/g, '').length;
       let seen = 0;
       for (const block of galley.children) {
         const chars: { node: Text; i: number }[] = [];
         let text = '';
         const walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, {
-          acceptNode: (n) => (n.parentElement?.closest('.katex-mathml, .pg-probe') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+          acceptNode: (n) =>
+            n.parentElement?.closest('.katex-mathml, .pg-probe')
+              ? NodeFilter.FILTER_REJECT
+              : NodeFilter.FILTER_ACCEPT,
         });
         for (let n = walk.nextNode(); n; n = walk.nextNode()) {
           const t = n as Text;
@@ -104,7 +125,7 @@ async function pointIn(page: Page, phrase: string, k: number, nth = 0) {
             text += t.data[i];
           }
         }
-        for (let from = 0; ; ) {
+        for (let from = 0; ;) {
           const j = text.indexOf(want, from);
           if (j < 0) break;
           from = j + 1;
@@ -114,7 +135,11 @@ async function pointIn(page: Page, phrase: string, k: number, nth = 0) {
           range.setStart(ref.node, ref.i);
           range.setEnd(ref.node, ref.i + 1);
           const r = range.getBoundingClientRect();
-          return { x: kk > 0 ? r.right - 0.6 : r.left + 0.6, y: r.top + r.height / 2, inWindow: r.top >= 0 && r.bottom <= innerHeight };
+          return {
+            x: kk > 0 ? r.right - 0.6 : r.left + 0.6,
+            y: r.top + r.height / 2,
+            inWindow: r.top >= 0 && r.bottom <= innerHeight,
+          };
         }
       }
       return null;
@@ -150,7 +175,12 @@ async function reach(page: Page, phrase: string, nth = 0) {
 
 /** A click on `phrase` after its k-th character; where it is a single click after some of it,
  * the caret must be there (and not on something drawn over the text). */
-async function clickIn(page: Page, phrase: string, k: number, opts: { nth?: number; clicks?: number } = {}) {
+async function clickIn(
+  page: Page,
+  phrase: string,
+  k: number,
+  opts: { nth?: number; clicks?: number } = {},
+) {
   const at = await pointIn(page, phrase, k, opts.nth ?? 0);
   const onText = await page.evaluate(
     ({ x, y, GALLEY }) => !!document.elementFromPoint(x, y)?.closest(GALLEY),
@@ -161,9 +191,13 @@ async function clickIn(page: Page, phrase: string, k: number, opts: { nth?: numb
   if ((opts.clicks ?? 1) === 1 && k > 0) {
     const tail = phrase.slice(0, k).replace(/\s+/g, '').slice(-12);
     await expect
-      .poll(async () => ((await snapshot(page, 'caret')).caret?.before ?? '').replace(/\s+/g, '').endsWith(tail), {
-        message: `the caret is after "${phrase.slice(0, k)}"`,
-      })
+      .poll(
+        async () =>
+          ((await snapshot(page, 'caret')).caret?.before ?? '').replace(/\s+/g, '').endsWith(tail),
+        {
+          message: `the caret is after "${phrase.slice(0, k)}"`,
+        },
+      )
       .toBe(true);
   }
 }
@@ -177,6 +211,15 @@ async function typeWords(ctx: Ctx, text: string, stop?: () => Promise<boolean>) 
     if (stop && (await stop())) break;
   }
   return typed;
+}
+
+/** Until the page has drawn the same for half a second of frames (counted by the recorder, not
+ * timed): what is still to arrive after "at rest" (a picture, the citations) has arrived. */
+async function still(page: Page) {
+  const ok = await page.evaluate(() =>
+    (window as unknown as { __feel: RecorderApi }).__feel.still(30, 60 * 60),
+  );
+  expect(ok, 'the page stops moving').toBe(true);
 }
 
 const snapshot = (page: Page, label: string) =>
@@ -203,7 +246,14 @@ function flow(end: string, anchor: string, next: 'column' | 'page', words: strin
     const typed = await typeWords(ctx, words, async () => {
       n++;
       const at = await caretPlace(page);
-      if (after < 0 && at && start && (next === 'page' ? at.sheet > start.sheet : at.sheet > start.sheet || (start.x < 306 && at.x > 306)))
+      if (
+        after < 0 &&
+        at &&
+        start &&
+        (next === 'page'
+          ? at.sheet > start.sheet
+          : at.sheet > start.sheet || (start.x < 306 && at.x > 306))
+      )
         after = n;
       return after > 0 && n >= after + 3;
     });
@@ -219,131 +269,176 @@ const RUN_ON =
   ' A sentence typed at the end of a paragraph near the foot of a column goes on for a while, so that it fills the rest of the line, then the next one, and the one after, until it runs over into the next column of the page, where the reader goes on reading it without a pause. Then another sentence follows it, just as long, and still the person goes on typing, line after line, until the words have gone past the foot of the column and on into the next one, and a little further.';
 
 /** Words typed in at a place: after `at` (a phrase as drawn, the caret at its end). */
-const typeAt = (drawn: string, anchor: string, words: string): Edit['act'] => async (ctx) => {
-  await reach(ctx.page, drawn);
-  await clickIn(ctx.page, drawn, drawn.length);
-  await ctx.typing();
-  const t = await typeWords(ctx, words);
-  return insertAfter(ctx.want, anchor, t);
-};
+const typeAt =
+  (drawn: string, anchor: string, words: string): Edit['act'] =>
+  async (ctx) => {
+    await reach(ctx.page, drawn);
+    await clickIn(ctx.page, drawn, drawn.length);
+    await ctx.typing();
+    const t = await typeWords(ctx, words);
+    return insertAfter(ctx.want, anchor, t);
+  };
 
 /** A span deleted: a click before `from`, a shift-click before `to`, Backspace. */
-const deleteSpan = (from: string, to: string, srcFrom: string, srcTo: string): Edit['act'] => async (ctx) => {
-  const { page } = ctx;
-  await reach(page, from);
-  await clickIn(page, from, 0);
-  const end = await pointIn(page, to, 0);
-  await page.keyboard.down('Shift');
-  await page.mouse.click(end.x, end.y);
-  await page.keyboard.up('Shift');
-  ctx.note('selected', await page.evaluate(() => getSelection()?.toString() ?? ''));
-  await ctx.typing();
-  await keysArrive(page, 1, () => page.keyboard.press('Backspace'));
-  const i = ctx.want.indexOf(srcFrom);
-  const j = ctx.want.indexOf(srcTo);
-  expect(i).toBeGreaterThan(0);
-  expect(j).toBeGreaterThan(i);
-  return ctx.want.slice(0, i) + ctx.want.slice(j);
-};
+const deleteSpan =
+  (from: string, to: string, srcFrom: string, srcTo: string): Edit['act'] =>
+  async (ctx) => {
+    const { page } = ctx;
+    await reach(page, from);
+    await clickIn(page, from, 0);
+    const end = await pointIn(page, to, 0);
+    await page.keyboard.down('Shift');
+    await page.mouse.click(end.x, end.y);
+    await page.keyboard.up('Shift');
+    ctx.note('selected', await page.evaluate(() => getSelection()?.toString() ?? ''));
+    await ctx.typing();
+    await keysArrive(page, 1, () => page.keyboard.press('Backspace'));
+    const i = ctx.want.indexOf(srcFrom);
+    const j = ctx.want.indexOf(srcTo);
+    expect(i).toBeGreaterThan(0);
+    expect(j).toBeGreaterThan(i);
+    return ctx.want.slice(0, i) + ctx.want.slice(j);
+  };
 
 /** Enter before `at`, a look, Backspace: the text as it was. The gap is measured in between. */
-const splitJoin = (at: string): Edit['act'] => async (ctx) => {
-  const { page } = ctx;
-  await reach(page, at);
-  await clickIn(page, at, 0);
-  await ctx.typing();
-  await keysArrive(page, 1, () => page.keyboard.press('Enter'));
-  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 60_000 });
-  await atRest(page, { held: true });
-  ctx.note('split', await snapshot(page, 'split'));
-  await keysArrive(page, 1, () => page.keyboard.press('Backspace'));
-  return ctx.want;
-};
+const splitJoin =
+  (at: string): Edit['act'] =>
+  async (ctx) => {
+    const { page } = ctx;
+    await reach(page, at);
+    await clickIn(page, at, 0);
+    await ctx.typing();
+    await keysArrive(page, 1, () => page.keyboard.press('Enter'));
+    await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 60_000 });
+    await atRest(page, { held: true });
+    ctx.note('split', await snapshot(page, 'split'));
+    await keysArrive(page, 1, () => page.keyboard.press('Backspace'));
+    return ctx.want;
+  };
 
 /** A heading's word double-clicked and typed over. */
-const retitle = (heading: string, word: string, to: string, srcFrom: string, srcTo: string, nth = 0): Edit['act'] => async (ctx) => {
-  const { page } = ctx;
-  await reach(page, heading, nth);
-  const at = await pointIn(page, heading, heading.indexOf(word) + word.length - 1, nth);
-  await page.mouse.dblclick(at.x, at.y);
-  ctx.note('selected', await page.evaluate(() => getSelection()?.toString() ?? ''));
-  await ctx.typing();
-  await keysArrive(page, to.length, () => page.keyboard.type(to, { delay: DELAY }));
-  expect(ctx.want.split(srcFrom)).toHaveLength(2);
-  return ctx.want.replace(srcFrom, srcTo);
-};
+const retitle =
+  (
+    heading: string,
+    word: string,
+    to: string,
+    srcFrom: string,
+    srcTo: string,
+    nth = 0,
+  ): Edit['act'] =>
+  async (ctx) => {
+    const { page } = ctx;
+    await reach(page, heading, nth);
+    const at = await pointIn(page, heading, heading.indexOf(word) + word.length - 1, nth);
+    await page.mouse.dblclick(at.x, at.y);
+    ctx.note('selected', await page.evaluate(() => getSelection()?.toString() ?? ''));
+    await ctx.typing();
+    await keysArrive(page, to.length, () => page.keyboard.type(to, { delay: DELAY }));
+    expect(ctx.want.split(srcFrom)).toHaveLength(2);
+    return ctx.want.replace(srcFrom, srcTo);
+  };
 
 /** The title through its field: a click on its last word, all of it selected, typed over. */
-const newTitle = (lastWord: string, title: string, command: string): Edit['act'] => async (ctx) => {
-  const { page } = ctx;
-  await reach(page, lastWord);
-  await clickIn(page, lastWord, lastWord.length);
-  await page.keyboard.press('ControlOrMeta+Home');
-  await page.keyboard.press('ControlOrMeta+Shift+End');
-  ctx.note('selected', await page.evaluate(() => getSelection()?.toString() ?? ''));
-  await ctx.typing();
-  await typeWords(ctx, title);
-  const src = ctx.want;
-  const open = src.indexOf(`\\${command}{`) + command.length + 2;
-  let depth = 1;
-  let close = open;
-  for (; close < src.length && depth; close++) {
-    if (src[close] === '{') depth++;
-    if (src[close] === '}') depth--;
-  }
-  return src.slice(0, open) + title + src.slice(close - 1);
-};
+const newTitle =
+  (lastWord: string, title: string, command: string): Edit['act'] =>
+  async (ctx) => {
+    const { page } = ctx;
+    await reach(page, lastWord);
+    await clickIn(page, lastWord, lastWord.length);
+    await page.keyboard.press('ControlOrMeta+Home');
+    await page.keyboard.press('ControlOrMeta+Shift+End');
+    ctx.note('selected', await page.evaluate(() => getSelection()?.toString() ?? ''));
+    await ctx.typing();
+    await typeWords(ctx, title);
+    const src = ctx.want;
+    const open = src.indexOf(`\\${command}{`) + command.length + 2;
+    let depth = 1;
+    let close = open;
+    for (; close < src.length && depth; close++) {
+      if (src[close] === '{') depth++;
+      if (src[close] === '}') depth--;
+    }
+    return src.slice(0, open) + title + src.slice(close - 1);
+  };
 
 /** Typed after a citation, and after inline maths ("the first $8$"), each where the caret is. */
-const citeAndMaths = (citeText: RegExp, citeAnchor: string, mathAnchor: string): Edit['act'] => async (ctx) => {
-  const { page } = ctx;
-  let want = ctx.want;
-  const find = (what: 'cite' | 'math') =>
-    page.evaluate(
-      ({ GALLEY, what, re }) => {
-        const g = document.querySelector(GALLEY)!;
-        const hit =
-          what === 'cite'
-            ? [...g.querySelectorAll<HTMLElement>('[class*="cite"]')].find((e) => new RegExp(re).test(e.textContent ?? ''))
-            : [...g.querySelectorAll<HTMLElement>('.pw-m-i')].find((m) => {
-                const block = m.closest('.pg-galley > *');
-                if (!block) return false;
-                const pre = document.createRange();
-                pre.selectNodeContents(block);
-                pre.setEndBefore(m);
-                return /the first\s*$/.test(pre.toString());
-              });
-        if (!hit) return null;
-        const r = hit.getBoundingClientRect();
-        return { x: r.right, y: r.top + r.height / 2, top: r.top, bottom: r.bottom };
-      },
-      { GALLEY, what, re: citeText.source },
-    );
-  for (const what of ['cite', 'math'] as const) {
-    let at = await find(what);
-    ctx.note(`${what}Drawn`, at);
-    if (!at) continue;
-    if (at.top < 150 || at.bottom > 1350) {
-      await page.mouse.move(700, 750);
-      await page.mouse.wheel(0, at.y - 600);
-      await expect.poll(async () => ((await find(what))?.top ?? -1) >= 0).toBe(true);
-      await atRest(page);
-      at = (await find(what))!;
+const citeAndMaths =
+  (citeText: RegExp, citeAnchor: string, mathAnchor: string): Edit['act'] =>
+  async (ctx) => {
+    const { page } = ctx;
+    let want = ctx.want;
+    const find = (what: 'cite' | 'math') =>
+      page.evaluate(
+        ({ GALLEY, what, re }) => {
+          const g = document.querySelector(GALLEY)!;
+          const hit =
+            what === 'cite'
+              ? [...g.querySelectorAll<HTMLElement>('[class*="cite"]')].find((e) =>
+                  new RegExp(re).test(e.textContent ?? ''),
+                )
+              : [...g.querySelectorAll<HTMLElement>('.pw-m-i')].find((m) => {
+                  const block = m.closest('.pg-galley > *');
+                  if (!block) return false;
+                  const pre = document.createRange();
+                  pre.selectNodeContents(block);
+                  pre.setEndBefore(m);
+                  return /the first\s*$/.test(pre.toString());
+                });
+          if (!hit) return null;
+          // Where a person clicks to be right after it: the left edge of the next character drawn
+          // (a citation or maths at a line's end goes on on the next line, so not its own box).
+          const walk = document.createTreeWalker(g, NodeFilter.SHOW_TEXT);
+          walk.currentNode = hit;
+          let next: DOMRect | null = null;
+          for (let n = walk.nextNode(); n && !next; n = walk.nextNode()) {
+            if (hit.contains(n) || n.parentElement?.closest('.katex-mathml')) continue;
+            const t = n as Text;
+            const i = t.data.search(/\S|[ \u00a0]/);
+            if (i < 0) continue;
+            const range = document.createRange();
+            range.setStart(t, i);
+            range.setEnd(t, i + 1);
+            const c = range.getClientRects()[0];
+            if (c && c.width > 0) next = c;
+          }
+          const r = next ?? hit.getBoundingClientRect();
+          const x = next ? r.left + 0.5 : r.right + 1;
+          return { x, y: r.top + r.height / 2, top: r.top, bottom: r.bottom };
+        },
+        { GALLEY, what, re: citeText.source },
+      );
+    for (const what of ['cite', 'math'] as const) {
+      let at = await find(what);
+      ctx.note(`${what}Drawn`, at);
+      if (!at) continue;
+      if (at.top < 150 || at.bottom > 1350) {
+        await page.mouse.move(700, 750);
+        await page.mouse.wheel(0, at.y - 600);
+        await expect.poll(async () => ((await find(what))?.top ?? -1) >= 0).toBe(true);
+        await atRest(page);
+        at = (await find(what))!;
+      }
+      await page.mouse.click(at.x, at.y);
+      const before = (await snapshot(page, 'caret')).caret?.before ?? '';
+      if (what === 'cite') await ctx.typing();
+      const word = /[\s\u00a0]$/.test(before)
+        ? `${what === 'cite' ? 'too' : 'whole'} `
+        : ` ${what === 'cite' ? 'too' : 'whole'}`;
+      await keysArrive(page, word.length, () => page.keyboard.type(word, { delay: DELAY }));
+      want = insertAfter(
+        want,
+        what === 'cite' ? citeAnchor : mathAnchor,
+        what === 'cite' ? ' too' : ' whole',
+      );
     }
-    await page.mouse.click(at.x + (what === 'cite' ? 0.8 : 1), at.y);
-    const before = (await snapshot(page, 'caret')).caret?.before ?? '';
-    if (what === 'cite') await ctx.typing();
-    const word = /[\s ]$/.test(before) ? `${what === 'cite' ? 'too' : 'whole'} ` : ` ${what === 'cite' ? 'too' : 'whole'}`;
-    await keysArrive(page, word.length, () => page.keyboard.type(word, { delay: DELAY }));
-    want = insertAfter(want, what === 'cite' ? citeAnchor : mathAnchor, what === 'cite' ? ' too' : ' whole');
-  }
-  return want;
-};
+    return want;
+  };
 
 /** Undo four times. */
 const undo: Edit['act'] = async (ctx) => {
   await ctx.typing();
-  for (let i = 0; i < 4; i++) await keysArrive(ctx.page, 2, () => ctx.page.keyboard.press('ControlOrMeta+z'));
+  for (let i = 0; i < 4; i++)
+    await keysArrive(ctx.page, 2, () => ctx.page.keyboard.press('ControlOrMeta+z'));
   return null;
 };
 
@@ -367,10 +462,18 @@ const PAPERS: Paper[] = [
       { name: '2', act: flow('and ends with Plum.', 'and ends with Plum.', 'page', RUN_ON) },
       {
         name: '3',
-        act: deleteSpan('site its when when measured follow', 'fresh below it from in its', 'site its when when measured follow', 'fresh below it from in its'),
+        act: deleteSpan(
+          'site its when when measured follow',
+          'fresh below it from in its',
+          'site its when when measured follow',
+          'fresh below it from in its',
+        ),
       },
       { name: '4', act: splitJoin('held run sample the when') },
-      { name: '7', act: retitle('Part 2', 'Part', 'Section', '\\section{Part 2}', '\\section{Section 2}') },
+      {
+        name: '7',
+        act: retitle('Part 2', 'Part', 'Section', '\\section{Part 2}', '\\section{Section 2}'),
+      },
       { name: '10', act: undo, typed: false },
     ],
   },
@@ -380,16 +483,68 @@ const PAPERS: Paper[] = [
     root: 'main.tex',
     files: () => folder(join(FIXTURES, 'twocol')),
     edits: [
-      { name: '1', act: typeAt('Submissions to the workshop will be', 'Submissions to the workshop will be', ' almost') },
-      { name: '2', act: flow('the page never looks wrong.', 'the page never looks wrong.', 'column', RUN_ON) },
-      { name: '2f1', act: flow('is within half a point.', 'Pictures count where their rectangle is within half a point.', 'page', ANIMALS) },
-      { name: '3', act: deleteSpan('Most word processors', 'Submissions that are not', 'Most word processors', 'Submissions that are') },
+      {
+        name: '1',
+        act: typeAt(
+          'Submissions to the workshop will be',
+          'Submissions to the workshop will be',
+          ' almost',
+        ),
+      },
+      {
+        name: '2',
+        act: flow('the page never looks wrong.', 'the page never looks wrong.', 'column', RUN_ON),
+      },
+      {
+        name: '2f1',
+        act: flow(
+          'is within half a point.',
+          'Pictures count where their rectangle is within half a point.',
+          'page',
+          ANIMALS,
+        ),
+      },
+      {
+        name: '3',
+        act: deleteSpan(
+          'Most word processors',
+          'Submissions that are not',
+          'Most word processors',
+          'Submissions that are',
+        ),
+      },
       { name: '4', act: splitJoin('Here is a short summary') },
-      { name: '5', act: typeAt('four to six sentences long.', 'four to six sentences long.', ' Keep it brief and plain.') },
-      { name: '6', act: typeAt('only uses Type-1 fonts', 'only uses Type-1 fonts', ' and embeds every one of them in the file') },
-      { name: '7', act: retitle('Preparing Papers', 'Papers', 'Manuscripts', '\\subsection{Preparing Papers}', '\\subsection{Preparing Manuscripts}') },
+      {
+        name: '5',
+        act: typeAt(
+          'four to six sentences long.',
+          'four to six sentences long.',
+          ' Keep it brief and plain.',
+        ),
+      },
+      {
+        name: '6',
+        act: typeAt(
+          'only uses Type-1 fonts',
+          'only uses Type-1 fonts',
+          ' and embeds every one of them in the file',
+        ),
+      },
+      {
+        name: '7',
+        act: retitle(
+          'Preparing Papers',
+          'Papers',
+          'Manuscripts',
+          '\\subsection{Preparing Papers}',
+          '\\subsection{Preparing Manuscripts}',
+        ),
+      },
       { name: '8', act: newTitle('Two-Column Paper', 'Following the Printed Page', 'icmltitle') },
-      { name: '9', act: citeAndMaths(/Marlow|marlow2019/, 'earlier work \\citep{marlow2019}', 'the first $8$') },
+      {
+        name: '9',
+        act: citeAndMaths(/Marlow|marlow2019/, 'earlier work \\citep{marlow2019}', 'the first $8$'),
+      },
       { name: '10', act: undo, typed: false },
     ],
   },
@@ -414,15 +569,64 @@ if (KIT)
       ]),
     edits: [
       { name: '1', act: typeAt('will be', 'Submission to ICML 2027 will be', ' almost') },
-      { name: '2', act: flow('header of the document themselves.', 'the header of the document themselves.', 'column', RUN_ON) },
-      { name: '2f1', act: flow('always need this option.', "distributions don't always need this\noption.", 'page', ANIMALS) },
-      { name: '3', act: deleteSpan('Most of the latest versions', 'Submissions will not be accepted', 'Most\nof the latest versions', 'Submissions will not be accepted') },
+      {
+        name: '2',
+        act: flow(
+          'header of the document themselves.',
+          'the header of the document themselves.',
+          'column',
+          RUN_ON,
+        ),
+      },
+      {
+        name: '2f1',
+        act: flow(
+          'always need this option.',
+          "distributions don't always need this\noption.",
+          'page',
+          ANIMALS,
+        ),
+      },
+      {
+        name: '3',
+        act: deleteSpan(
+          'Most of the latest versions',
+          'Submissions will not be accepted',
+          'Most\nof the latest versions',
+          'Submissions will not be accepted',
+        ),
+      },
       { name: '4', act: splitJoin('Here is a brief summary') },
-      { name: '5', act: typeAt('sentences long.', '4--6 sentences long.', ' Keep it brief and plain.') },
-      { name: '6', act: typeAt('only uses Type-1 fonts', 'only uses Type-1 fonts', ' and embeds every one of them in the file') },
-      { name: '7', act: retitle('Submitting Papers', 'Papers', 'Manuscripts', '\\subsection{Submitting Papers}', '\\subsection{Submitting Manuscripts}') },
-      { name: '8', act: newTitle('(ICML 2027)', 'Revisting the HP Protein Folding Problem', 'icmltitle') },
-      { name: '9', act: citeAndMaths(/langley/i, 'previous work \\cite{langley00}', 'the first $8$') },
+      {
+        name: '5',
+        act: typeAt('sentences long.', '4--6 sentences long.', ' Keep it brief and plain.'),
+      },
+      {
+        name: '6',
+        act: typeAt(
+          'only uses Type-1 fonts',
+          'only uses Type-1 fonts',
+          ' and embeds every one of them in the file',
+        ),
+      },
+      {
+        name: '7',
+        act: retitle(
+          'Submitting Papers',
+          'Papers',
+          'Manuscripts',
+          '\\subsection{Submitting Papers}',
+          '\\subsection{Submitting Manuscripts}',
+        ),
+      },
+      {
+        name: '8',
+        act: newTitle('(ICML 2027)', 'Revisting the HP Protein Folding Problem', 'icmltitle'),
+      },
+      {
+        name: '9',
+        act: citeAndMaths(/langley/i, 'previous work \\cite{langley00}', 'the first $8$'),
+      },
       { name: '10', act: undo, typed: false },
     ],
   });
@@ -433,7 +637,11 @@ if (KIT)
 const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
 type Build = { id: string; status: string; stale: boolean };
 const latest = async (page: Page) =>
-  ((await (await page.request.get(`/projects/${projectOf(page)}/builds`)).json()) as { latest: Build | null }).latest;
+  (
+    (await (await page.request.get(`/projects/${projectOf(page)}/builds`)).json()) as {
+      latest: Build | null;
+    }
+  ).latest;
 
 /** The build of the text as it is now, once done. */
 async function built(page: Page): Promise<Build> {
@@ -446,7 +654,11 @@ async function built(page: Page): Promise<Build> {
         if (last.status === 'queued' || last.status === 'running') return 'building';
         return last.stale ? 'stale' : last.status;
       },
-      { message: 'a build of the paper as it is now has finished', timeout: 10 * 60_000, intervals: [500] },
+      {
+        message: 'a build of the paper as it is now has finished',
+        timeout: 10 * 60_000,
+        intervals: [500],
+      },
     )
     .toBe('succeeded');
   return last!;
@@ -466,8 +678,7 @@ async function madeOf(page: Page, build: string) {
         if (k.status() === 200) {
           const served = (await k.json()) as Served;
           look = { look: served, report: reportOf(served) };
-        }
-        else if (k.status() === 404) return 'no look';
+        } else if (k.status() === 404) return 'no look';
         return map && look ? 'made' : 'making';
       },
       { message: 'the build’s line map and look are made', timeout: 120_000, intervals: [500] },
@@ -500,8 +711,14 @@ const geometryOf = (look: ServedLook, map: LineMap): Geometry & { block: Block }
   return {
     columns: L.columns.map((c) => ({ left: c.left, right: c.right })),
     lineH,
-    paraGap: paragraphGap(map.blocks.filter((b) => b.confidence === 'exact'), lineH),
-    block: { first, last: first + (L.textBlock.firstToLastBaseline ?? (L.textBlock.linesPerColumn ?? 40) * lineH) },
+    paraGap: paragraphGap(
+      map.blocks.filter((b) => b.confidence === 'exact'),
+      lineH,
+    ),
+    block: {
+      first,
+      last: first + (L.textBlock.firstToLastBaseline ?? (L.textBlock.linesPerColumn ?? 40) * lineH),
+    },
   };
 };
 
@@ -511,28 +728,37 @@ for (const paper of PAPERS)
   test(`feels like editing the PDF: ${paper.name}`, async ({ browser }) => {
     test.setTimeout(paper.name.includes('kit') ? 60 * 60_000 : 20 * 60_000);
     const t0 = Date.now();
+    // Run again (--repeat-each), each run's details are kept.
+    const again = test.info().repeatEachIndex;
+    const tag = again ? `${paper.name}-${again}` : paper.name;
     mkdirSync(RESULTS, { recursive: true });
     const details: Record<string, unknown> = { paper: paper.name };
     const scores = zero();
     const add = (c: Criterion, n: number, where: string, what: string[]) => {
       scores[c] += n;
-      if (n) (details[`${c}`] ??= [] as unknown[]) && (details[`${c}`] as unknown[]).push({ where, n, what: what.slice(0, 12) });
+      if (n) ((details[`${c}`] ??= []) as unknown[]).push({ where, n, what: what.slice(0, 12) });
     };
 
     const { page, email } = await person(browser, 'pages-feel');
     expect(await page.evaluate(() => devicePixelRatio)).toBe(2);
     await page.goto('/sign-in');
     await signIn(page, email);
-    const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Feel ${paper.name} ${run}.zip`);
+    const zip = join(
+      mkdtempSync(join(tmpdir(), 'paperweave-e2e-')),
+      `Feel ${paper.name} ${run}.zip`,
+    );
     writeFileSync(zip, await writeZip(paper.files()));
     await importZip(page, zip);
     await page.getByRole('link', { name: paper.root }).first().click();
-    await expect(page.getByRole('region', { name: `Editor for ${paper.root}` })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('region', { name: `Editor for ${paper.root}` })).toBeVisible({
+      timeout: 60_000,
+    });
     await choosePages(page);
     await expect(page.locator(GALLEY)).not.toBeEmpty({ timeout: 120_000 });
     let build = await built(page);
     await atRest(page);
     await page.evaluate(installRecorder);
+    await still(page);
     let made = await madeOf(page, build.id);
     const g = geometryOf(made.look, made.map);
     details.geometry = g;
@@ -541,6 +767,11 @@ for (const paper of PAPERS)
     const original = (await editorText(page))!;
     const agree: Agreement = agreement(original, paper.root, made.map.blocks, made.look);
     details.breaks = agree;
+    if (process.env.FEEL_DEBUG)
+      writeFileSync(
+        join(RESULTS, `${tag}-build.json`),
+        JSON.stringify({ source: original, blocks: made.map.blocks, look: made.look.look }),
+      );
     add(16, agree.paragraphs - agree.same, 'first build', agree.differ);
 
     /** The page at rest against its build's PDF (5, 6, 8), and its frame counts (1-4, 7). */
@@ -565,12 +796,23 @@ for (const paper of PAPERS)
         for (const el of [...g.children].slice(0, 3)) out.push(el.outerHTML.slice(0, 2500));
         const fnl = document.querySelector('.pg-fnl');
         const feet = document.querySelector('.pg-feet');
-        for (const e of [fnl, feet]) if (e) out.push(e.outerHTML.slice(0, 600) + ' ' + JSON.stringify(e.getBoundingClientRect()) + ' ' + getComputedStyle(e).borderTop + ' ' + getComputedStyle(e).backgroundColor);
+        for (const e of [fnl, feet])
+          if (e)
+            out.push(
+              e.outerHTML.slice(0, 600) +
+                ' ' +
+                JSON.stringify(e.getBoundingClientRect()) +
+                ' ' +
+                getComputedStyle(e).borderTop +
+                ' ' +
+                getComputedStyle(e).backgroundColor,
+            );
         return out;
       }, GALLEY);
     moment('start', [start]);
 
-    const label = (l: string) => page.evaluate((l) => (window as unknown as { __feel: RecorderApi }).__feel.start(l), l);
+    const label = (l: string) =>
+      page.evaluate((l) => (window as unknown as { __feel: RecorderApi }).__feel.start(l), l);
     const frames: Record<string, Frame[]> = {};
     let want = original;
     let before = start;
@@ -593,9 +835,16 @@ for (const paper of PAPERS)
         await route.fallback();
       });
       await label('aim');
-      const ctx: Ctx = { page, want, note: (k, v) => (notes[k] = v), typing: () => label('typing') };
+      const ctx: Ctx = {
+        page,
+        want,
+        note: (k, v) => (notes[k] = v),
+        typing: () => label('typing'),
+      };
       const intended = await edit.act(ctx);
-      await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 60_000 });
+      await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', {
+        timeout: 60_000,
+      });
       await typingSaved(page);
       const inEditor = (await editorText(page))!;
       const target = intended ?? inEditor;
@@ -605,23 +854,44 @@ for (const paper of PAPERS)
       const next = await built(page);
       if (next.id !== prev) {
         made = await madeOf(page, next.id);
-        await expect.poll(() => held.has('lines'), { message: 'the page has asked for the new line map', timeout: 60_000 }).toBe(true);
+        await expect
+          .poll(() => held.has('lines'), {
+            message: 'the page has asked for the new line map',
+            timeout: 60_000,
+          })
+          .toBe(true);
         await label('held');
-        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+        await page.waitForFunction(() =>
+          document.getAnimations().every((a) => a.playState !== 'running'),
+        );
+        await still(page);
         await label('land');
         release();
         await atRest(page);
-        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+        await page.waitForFunction(() =>
+          document.getAnimations().every((a) => a.playState !== 'running'),
+        );
+        await still(page);
         build = next;
-      } else release();
-      const all = (await page.evaluate(() => (window as unknown as { __feel: RecorderApi }).__feel.stop())).frames;
+      } else {
+        release();
+        await still(page);
+      }
+      const all = (
+        await page.evaluate(() => (window as unknown as { __feel: RecorderApi }).__feel.stop())
+      ).frames;
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       if (process.env.FEEL_DEBUG) frames[where] = all;
       const aim = all.filter((f) => f.label === 'aim');
       const typed = all.filter((f) => f.label === 'typing');
       const heldFrames = all.filter((f) => f.label === 'held');
       const landed = all.filter((f) => f.label === 'land');
-      notes.frames = { aim: aim.length, typing: typed.length, held: heldFrames.length, land: landed.length };
+      notes.frames = {
+        aim: aim.length,
+        typing: typed.length,
+        held: heldFrames.length,
+        land: landed.length,
+      };
       moment(`${where}, typing`, [...typed, ...heldFrames]);
       // Typing (not undo): from the frame before the first key.
       const restFrame = aim.at(-1) ?? typed[0];
@@ -635,7 +905,8 @@ for (const paper of PAPERS)
       if (split) {
         const off = newParagraphGap(split, g);
         notes.split = { gapOff: off };
-        if (off === null || Math.abs(off) > 0.5) add(12, 1, where, [`the new paragraph's gap is ${off} pt from the paper's`]);
+        if (off === null || Math.abs(off) > 0.5)
+          add(12, 1, where, [`the new paragraph's gap is ${off} pt from the paper's`]);
       }
       const settled = await atRestNow(`${where}, at rest`);
       if (landed.length) {
@@ -660,14 +931,21 @@ for (const paper of PAPERS)
       }
       want = saved;
     }
-    if (process.env.FEEL_DEBUG) writeFileSync(join(RESULTS, `${paper.name}-frames.json`), JSON.stringify(frames));
+    if (process.env.FEEL_DEBUG)
+      writeFileSync(join(RESULTS, `${tag}-frames.json`), JSON.stringify(frames));
 
     details.seconds = Math.round((Date.now() - t0) / 1000);
     details.scores = scores;
-    writeFileSync(join(RESULTS, `${paper.name}.json`), JSON.stringify(details, null, 1));
+    writeFileSync(join(RESULTS, `${tag}.json`), JSON.stringify(details, null, 1));
     const base = JSON.parse(readFileSync(BASELINE, 'utf8')) as Baseline;
     console.log(table(paper.name, scores, base));
     const lower = better(paper.name, scores, base);
-    if (lower.length) console.log(`feel check, ${paper.name}: lower than the baseline (write these into it):\n  ${lower.join('\n  ')}`);
-    expect(worse(paper.name, scores, base), `${paper.name}: numbers worse than tests/e2e/pages-feel.baseline.json (details in test-results/feel/${paper.name}.json)`).toEqual([]);
+    if (lower.length)
+      console.log(
+        `feel check, ${paper.name}: lower than the baseline (write these into it):\n  ${lower.join('\n  ')}`,
+      );
+    expect(
+      worse(paper.name, scores, base),
+      `${paper.name}: numbers worse than tests/e2e/pages-feel.baseline.json (details in test-results/feel/${tag}.json)`,
+    ).toEqual([]);
   });

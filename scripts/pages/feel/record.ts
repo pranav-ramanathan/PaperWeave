@@ -89,6 +89,8 @@ export type RecorderApi = {
   stop(): { frames: Frame[]; seen: number };
   /** Every sheet, now (no hit tests out of the window). */
   snapshot(label: string): Frame;
+  /** Resolves once `n` frames in a row have drawn the same (true), or after `most` frames (false). */
+  still(n: number, most: number): Promise<boolean>;
 };
 
 /** Installs `window.__feel`. Run in the page with `page.evaluate(installRecorder)`. */
@@ -113,7 +115,7 @@ export function installRecorder() {
         descent: m.fontBoundingBoxDescent,
       };
       // A face still loading measures as its fallback: not kept, measured again next time.
-      let loaded = false;
+      let loaded: boolean;
       try {
         loaded = document.fonts.check(key);
       } catch {
@@ -128,10 +130,15 @@ export function installRecorder() {
     if (!(el instanceof Element)) return '';
     if (el.classList.contains('katex-mathml')) return '';
     // Hidden from readers but drawn: the rest of a hyphenated word, the maths as drawn.
-    if (el.getAttribute('aria-hidden') === 'true' && !el.classList.contains('pg-l') && !el.classList.contains('katex-html')) return '';
+    if (
+      el.getAttribute('aria-hidden') === 'true' &&
+      !el.classList.contains('pg-l') &&
+      !el.classList.contains('katex-html')
+    )
+      return '';
     return [...el.childNodes].map(words).join('');
   };
-  const clean = (s: string) => s.replace(/[​⁠­]/g, '').replace(/\s+/g, ' ');
+  const clean = (s: string) => s.replace(/[\u200b\u2060\u00ad]/g, '').replace(/\s+/g, ' ');
 
   type SheetBox = { n: number; r: DOMRect };
   const read = (label: string, all: boolean): Frame => {
@@ -147,7 +154,15 @@ export function installRecorder() {
       pending: view?.getAttribute('data-pending') ?? '',
       crops: [],
     };
-    const empty: Frame = { t: performance.now(), label, rows: [], caret: null, marks, foreign: [], sheets: [] };
+    const empty: Frame = {
+      t: performance.now(),
+      label,
+      rows: [],
+      caret: null,
+      marks,
+      foreign: [],
+      sheets: [],
+    };
     if (!view || !galley) return empty;
     const H = innerHeight;
     const W = innerWidth;
@@ -158,9 +173,16 @@ export function installRecorder() {
     const sheetOf = (r: { top: number; bottom: number; left: number; right: number }) => {
       const mid = (r.top + r.bottom) / 2;
       const x = (r.left + r.right) / 2;
-      return sheets.find((s) => mid >= s.r.top && mid < s.r.bottom && x >= s.r.left - 40 && x < s.r.right + 40) ?? null;
+      return (
+        sheets.find(
+          (s) => mid >= s.r.top && mid < s.r.bottom && x >= s.r.left - 40 && x < s.r.right + 40,
+        ) ?? null
+      );
     };
-    const pt = (s: SheetBox, x: number, y: number) => [+((x - s.r.left) * PT).toFixed(2), +((y - s.r.top) * PT).toFixed(2)];
+    const pt = (s: SheetBox, x: number, y: number) => [
+      +((x - s.r.left) * PT).toFixed(2),
+      +((y - s.r.top) * PT).toFixed(2),
+    ];
     const top = sheets[0]!.r.top - 2;
     const bottom = sheets[sheets.length - 1]!.r.bottom + 2;
     const rows: Row[] = [];
@@ -176,27 +198,57 @@ export function installRecorder() {
       if (clips.has(el)) return clips.get(el)!;
       const cs = getComputedStyle(el);
       const c =
-        cs.overflowX !== 'visible' || cs.overflowY !== 'visible' || /paint|strict|content/.test(cs.contain)
+        cs.overflowX !== 'visible' ||
+        cs.overflowY !== 'visible' ||
+        /paint|strict|content/.test(cs.contain)
           ? el.getBoundingClientRect()
           : null;
       clips.set(el, c);
       return c;
     };
-    const clipped = (el: Element, r: { left: number; top: number; right: number; bottom: number }) => {
+    const clipped = (
+      el: Element,
+      r: { left: number; top: number; right: number; bottom: number },
+    ) => {
       for (let a = el.parentElement; a && a !== galley.parentElement; a = a.parentElement) {
         const c = clipOf(a);
-        if (c && (r.left < c.left - 0.5 || r.right > c.right + 0.5 || r.top < c.top - 0.5 || r.bottom > c.bottom + 0.5))
+        if (
+          c &&
+          (r.left < c.left - 0.5 ||
+            r.right > c.right + 0.5 ||
+            r.top < c.top - 0.5 ||
+            r.bottom > c.bottom + 0.5)
+        )
           return true;
       }
       return false;
     };
-    const push = (row: Omit<Row, 'sheet' | 'left' | 'top' | 'right' | 'bottom' | 'base'> & { r: { left: number; top: number; right: number; bottom: number }; basePx: number }, el: Element, test: boolean) => {
+    const push = (
+      row: Omit<Row, 'sheet' | 'left' | 'top' | 'right' | 'bottom' | 'base'> & {
+        r: { left: number; top: number; right: number; bottom: number };
+        basePx: number;
+      },
+      el: Element,
+      test: boolean,
+    ) => {
       const s = sheetOf(row.r);
       if (!s) return;
       const [left, t] = pt(s, row.r.left, row.r.top);
       const [right, b] = pt(s, row.r.right, row.r.bottom);
       const base = +((row.basePx - s.r.top) * PT).toFixed(2);
-      const out: Row = { block: row.block, kind: row.kind, sheet: s.n, left: left!, top: t!, right: right!, bottom: b!, base, size: row.size, text: row.text, bw: row.bw };
+      const out: Row = {
+        block: row.block,
+        kind: row.kind,
+        sheet: s.n,
+        left: left!,
+        top: t!,
+        right: right!,
+        bottom: b!,
+        base,
+        size: row.size,
+        text: row.text,
+        bw: row.bw,
+      };
       if (row.space !== undefined) out.space = row.space;
       if (row.spaceMax !== undefined) out.spaceMax = row.spaceMax;
       if (test && row.kind !== 'picture' && row.kind !== 'folio') {
@@ -224,8 +276,24 @@ export function installRecorder() {
       // Pictures of the PDF (a figure, the title block) are canvases.
       for (const c of e.querySelectorAll('canvas')) {
         const r = c.getBoundingClientRect();
-        if (r.height <= 1 || !c.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-        push({ block: bi, kind: 'picture', r, basePx: r.bottom, size: 0, text: c.getAttribute('aria-label') ?? '', bw }, e, false);
+        if (
+          r.height <= 1 ||
+          !c.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+        )
+          continue;
+        push(
+          {
+            block: bi,
+            kind: 'picture',
+            r,
+            basePx: r.bottom,
+            size: 0,
+            text: c.getAttribute('aria-label') ?? '',
+            bw,
+          },
+          e,
+          false,
+        );
       }
       // Text fields drawn over a picture (the title's words): each drawn line of them. (The galley
       // is a text box too, around every block: only those inside the block are fields.)
@@ -233,7 +301,14 @@ export function installRecorder() {
       for (const f of fields) {
         if (!f.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
         const walk = document.createTreeWalker(f, NodeFilter.SHOW_TEXT);
-        const lines: { left: number; top: number; right: number; bottom: number; text: string; el: Element }[] = [];
+        const lines: {
+          left: number;
+          top: number;
+          right: number;
+          bottom: number;
+          text: string;
+          el: Element;
+        }[] = [];
         for (let n = walk.nextNode(); n; n = walk.nextNode()) {
           const t = n as Text;
           const range = document.createRange();
@@ -248,32 +323,91 @@ export function installRecorder() {
               line.left = Math.min(line.left, r.left);
               line.right = Math.max(line.right, r.right);
               line.text += t.data[i];
-            } else lines.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, text: t.data[i]!, el: t.parentElement! });
+            } else
+              lines.push({
+                left: r.left,
+                top: r.top,
+                right: r.right,
+                bottom: r.bottom,
+                text: t.data[i]!,
+                el: t.parentElement!,
+              });
           }
         }
         for (const l of lines) {
           const cs = getComputedStyle(l.el);
           const face = faceOf(cs);
-          push({ block: bi, kind: 'field', r: l, basePx: l.bottom - face.descent, size: +(parseFloat(cs.fontSize) * PT).toFixed(2), text: clean(l.text), bw }, e, true);
+          push(
+            {
+              block: bi,
+              kind: 'field',
+              r: l,
+              basePx: l.bottom - face.descent,
+              size: +(parseFloat(cs.fontSize) * PT).toFixed(2),
+              text: clean(l.text),
+              bw,
+            },
+            e,
+            true,
+          );
         }
       }
-      const pieces = [...e.querySelectorAll<HTMLElement>('[data-line]')].filter((p) => !fields.some((f) => f.contains(p)));
+      const pieces = [...e.querySelectorAll<HTMLElement>('[data-line]')].filter(
+        (p) => !fields.some((f) => f.contains(p)),
+      );
       if (!pieces.length) {
         const text = clean(words(e)).trim();
-        if (!e.dataset.crop && br.height > 1 && text && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+        if (
+          !e.dataset.crop &&
+          br.height > 1 &&
+          text &&
+          e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+        ) {
           const cs = getComputedStyle(e);
           const face = faceOf(cs);
           // A block of text the layout did not break into lines (a heading): its first line box.
           const range = document.createRange();
           range.selectNodeContents(e);
           const first = [...range.getClientRects()].find((r) => r.height > 1 && r.width > 0) ?? br;
-          push({ block: bi, kind: 'box', r: { left: first.left, top: first.top, right: Math.max(first.right, ...[...range.getClientRects()].filter((r) => Math.abs(r.top - first.top) < 2).map((r) => r.right)), bottom: first.bottom }, basePx: first.bottom - face.descent, size: +(parseFloat(cs.fontSize) * PT).toFixed(2), text, bw }, e, true);
+          push(
+            {
+              block: bi,
+              kind: 'box',
+              r: {
+                left: first.left,
+                top: first.top,
+                right: Math.max(
+                  first.right,
+                  ...[...range.getClientRects()]
+                    .filter((r) => Math.abs(r.top - first.top) < 2)
+                    .map((r) => r.right),
+                ),
+                bottom: first.bottom,
+              },
+              basePx: first.bottom - face.descent,
+              size: +(parseFloat(cs.fontSize) * PT).toFixed(2),
+              text,
+              bw,
+            },
+            e,
+            true,
+          );
         }
         return;
       }
       // The pieces of each drawn line, and the text drawn beside them that is not in one (a
       // heading's number, an item's label): grouped into rows, read left to right.
-      type Bit = { left: number; top: number; right: number; bottom: number; text: string; basePx: number; size: number; share: number; el: Element };
+      type Bit = {
+        left: number;
+        top: number;
+        right: number;
+        bottom: number;
+        text: string;
+        basePx: number;
+        size: number;
+        share: number;
+        el: Element;
+      };
       const bits: Bit[] = [];
       for (const piece of pieces) {
         const cs = getComputedStyle(piece);
@@ -285,14 +419,27 @@ export function installRecorder() {
         const share = gaps && face.space > 0 ? +((face.space + ws) / face.space).toFixed(3) : NaN;
         const rects = [...piece.getClientRects()].filter((r) => r.height > 1 && r.width > 0);
         rects.forEach((r, ri) =>
-          bits.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, text: ri === 0 ? text : '', basePx: r.top + face.ascent, size: +(parseFloat(cs.fontSize) * PT).toFixed(2), share, el: piece }),
+          bits.push({
+            left: r.left,
+            top: r.top,
+            right: r.right,
+            bottom: r.bottom,
+            text: ri === 0 ? text : '',
+            basePx: r.top + face.ascent,
+            size: +(parseFloat(cs.fontSize) * PT).toFixed(2),
+            share,
+            el: piece,
+          }),
         );
       }
       const beside = document.createTreeWalker(e, NodeFilter.SHOW_TEXT, {
         acceptNode: (n) => {
           const p = n.parentElement;
           if (!p || !(n.nodeValue ?? '').trim()) return NodeFilter.FILTER_REJECT;
-          if (p.closest('[data-line], .katex-mathml, [aria-hidden="true"]:not(.katex-html)') || fields.some((f) => f.contains(p)))
+          if (
+            p.closest('[data-line], .katex-mathml, [aria-hidden="true"]:not(.katex-html)') ||
+            fields.some((f) => f.contains(p))
+          )
             return NodeFilter.FILTER_REJECT;
           return NodeFilter.FILTER_ACCEPT;
         },
@@ -306,14 +453,37 @@ export function installRecorder() {
         range.selectNodeContents(n);
         const rects = [...range.getClientRects()].filter((r) => r.height > 1 && r.width > 0);
         rects.forEach((r, ri) =>
-          bits.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, text: ri === 0 ? (n.nodeValue ?? '') : '', basePx: r.top + face.ascent, size: +(parseFloat(cs.fontSize) * PT).toFixed(2), share: NaN, el: p }),
+          bits.push({
+            left: r.left,
+            top: r.top,
+            right: r.right,
+            bottom: r.bottom,
+            text: ri === 0 ? (n.nodeValue ?? '') : '',
+            basePx: r.top + face.ascent,
+            size: +(parseFloat(cs.fontSize) * PT).toFixed(2),
+            share: NaN,
+            el: p,
+          }),
         );
       }
-      type R = { left: number; top: number; right: number; bottom: number; bits: Bit[]; basePx: number; size: number; space: number; spaceMax: number; el: Element };
+      type R = {
+        left: number;
+        top: number;
+        right: number;
+        bottom: number;
+        bits: Bit[];
+        basePx: number;
+        size: number;
+        space: number;
+        spaceMax: number;
+        el: Element;
+      };
       const own: R[] = [];
       for (const b of bits) {
         const mid = (b.top + b.bottom) / 2;
-        const row = own.find((o) => mid > o.top && mid < o.bottom && b.left >= o.left - 60 && b.left < o.right + 60);
+        const row = own.find(
+          (o) => mid > o.top && mid < o.bottom && b.left >= o.left - 60 && b.left < o.right + 60,
+        );
         if (row) {
           row.left = Math.min(row.left, b.left);
           row.right = Math.max(row.right, b.right);
@@ -323,15 +493,36 @@ export function installRecorder() {
             row.spaceMax = Number.isNaN(row.spaceMax) ? b.share : Math.max(row.spaceMax, b.share);
           }
           // The row's baseline and size are its text's, not a number's beside it.
-          if (b.el.matches('[data-line]') && !row.el.matches('[data-line]')) Object.assign(row, { basePx: b.basePx, size: b.size, el: b.el });
-        } else own.push({ left: b.left, top: b.top, right: b.right, bottom: b.bottom, bits: [b], basePx: b.basePx, size: b.size, space: b.share, spaceMax: b.share, el: b.el });
+          if (b.el.matches('[data-line]') && !row.el.matches('[data-line]'))
+            Object.assign(row, { basePx: b.basePx, size: b.size, el: b.el });
+        } else
+          own.push({
+            left: b.left,
+            top: b.top,
+            right: b.right,
+            bottom: b.bottom,
+            bits: [b],
+            basePx: b.basePx,
+            size: b.size,
+            space: b.share,
+            spaceMax: b.share,
+            el: b.el,
+          });
       }
       for (const o of own) {
         const text = o.bits
           .sort((a, b) => a.left - b.left)
           .map((b) => b.text)
           .join(' ');
-        const row: Parameters<typeof push>[0] = { block: bi, kind: 'line', r: o, basePx: o.basePx, size: o.size, text: clean(text).trim(), bw };
+        const row: Parameters<typeof push>[0] = {
+          block: bi,
+          kind: 'line',
+          r: o,
+          basePx: o.basePx,
+          size: o.size,
+          text: clean(text).trim(),
+          bw,
+        };
         if (!Number.isNaN(o.space)) {
           row.space = o.space;
           row.spaceMax = o.spaceMax;
@@ -348,29 +539,70 @@ export function installRecorder() {
       const r = [...range.getClientRects()].find((x) => x.height > 1 && x.width > 0);
       if (!r) continue;
       const cs = getComputedStyle(f);
-      push({ block: -1, kind: 'folio', r, basePx: r.top + faceOf(cs).ascent, size: +(parseFloat(cs.fontSize) * PT).toFixed(2), text: clean(f.textContent ?? ''), bw: 0 }, f, false);
+      push(
+        {
+          block: -1,
+          kind: 'folio',
+          r,
+          basePx: r.top + faceOf(cs).ascent,
+          size: +(parseFloat(cs.fontSize) * PT).toFixed(2),
+          text: clean(f.textContent ?? ''),
+          bw: 0,
+        },
+        f,
+        false,
+      );
     }
     // The builds each part is drawn from.
     // What the builds printed (citations) and the notes at the foot count where there are any drawn.
     if (!galley.querySelector('.pw-c')) marks.printed = '';
     if (!(view.querySelector('.pg-feet')?.textContent ?? '').trim()) marks.notes = '';
-    marks.crops = [...new Set([...galley.querySelectorAll<HTMLElement>('[data-build]')].map((e) => e.dataset.build ?? ''))].filter(Boolean).sort();
+    marks.crops = [
+      ...new Set(
+        [...galley.querySelectorAll<HTMLElement>('[data-build]')].map((e) => e.dataset.build ?? ''),
+      ),
+    ]
+      .filter(Boolean)
+      .sort();
     // What a PDF does not print: drawn LaTeX, a citation drawn as its key, and anything over a sheet
     // that is not the galley, a sheet or a page number (a note, a chip, a strip, a mark).
     const foreign: Foreign[] = [];
     for (const row of rows)
       if ((row.kind === 'line' || row.kind === 'box') && /\\[A-Za-z@]/.test(row.text))
-        foreign.push({ sheet: row.sheet, what: 'LaTeX drawn as text', text: row.text.slice(0, 60) });
-    for (const el of galley.querySelectorAll<HTMLElement>('.pw-c-source, .pw-c-key, .pw-c-unknown, .pw-unknown')) {
+        foreign.push({
+          sheet: row.sheet,
+          what: 'LaTeX drawn as text',
+          text: row.text.slice(0, 60),
+        });
+    for (const el of galley.querySelectorAll<HTMLElement>(
+      '.pw-c-source, .pw-c-key, .pw-c-unknown, .pw-unknown',
+    )) {
       const r = el.getBoundingClientRect();
       const s = sheetOf(r);
-      if (!s || r.width <= 0 || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-      foreign.push({ sheet: s.n, what: el.classList.contains('pw-c-source') ? 'command drawn as its LaTeX' : 'citation or reference drawn as its key', text: clean(el.textContent ?? '').slice(0, 60) });
+      if (
+        !s ||
+        r.width <= 0 ||
+        !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      )
+        continue;
+      foreign.push({
+        sheet: s.n,
+        what: el.classList.contains('pw-c-source')
+          ? 'command drawn as its LaTeX'
+          : 'citation or reference drawn as its key',
+        text: clean(el.textContent ?? '').slice(0, 60),
+      });
     }
     const overSheet = (el: HTMLElement) => {
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1) return null;
-      return sheets.find((s) => Math.min(r.right, s.r.right) - Math.max(r.left, s.r.left) > 2 && Math.min(r.bottom, s.r.bottom) - Math.max(r.top, s.r.top) > 2) ?? null;
+      return (
+        sheets.find(
+          (s) =>
+            Math.min(r.right, s.r.right) - Math.max(r.left, s.r.left) > 2 &&
+            Math.min(r.bottom, s.r.bottom) - Math.max(r.top, s.r.top) > 2,
+        ) ?? null
+      );
     };
     // Whether an element puts anything on the screen itself (its text, a fill, a border, a shadow,
     // an image), not only holds others that may.
@@ -379,9 +611,18 @@ export function installRecorder() {
       const cs = getComputedStyle(el);
       const seen = (c: string) => !/rgba\([^)]*,\s*0\)|transparent/.test(c);
       if (cs.backgroundImage !== 'none' || seen(cs.backgroundColor)) return true;
-      if (cs.boxShadow !== 'none' || (parseFloat(cs.outlineWidth) > 0 && cs.outlineStyle !== 'none')) return true;
+      if (
+        cs.boxShadow !== 'none' ||
+        (parseFloat(cs.outlineWidth) > 0 && cs.outlineStyle !== 'none')
+      )
+        return true;
       for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const)
-        if (parseFloat(cs[`border${side}Width`]) > 0 && cs[`border${side}Style`] !== 'none' && seen(cs[`border${side}Color`])) return true;
+        if (
+          parseFloat(cs[`border${side}Width`]) > 0 &&
+          cs[`border${side}Style`] !== 'none' &&
+          seen(cs[`border${side}Color`])
+        )
+          return true;
       return [...el.childNodes].some((n) => n.nodeType === 3 && (n.nodeValue ?? '').trim() !== '');
     };
     const visit = (el: HTMLElement) => {
@@ -395,7 +636,11 @@ export function installRecorder() {
         if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
         const s = paints(el) ? overSheet(el) : null;
         if (s) {
-          foreign.push({ sheet: s.n, what: `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`, text: clean(el.innerText ?? '').slice(0, 60) });
+          foreign.push({
+            sheet: s.n,
+            what: `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`,
+            text: clean(el.innerText ?? '').slice(0, 60),
+          });
           return;
         }
       }
@@ -407,7 +652,10 @@ export function installRecorder() {
     const sel = getSelection();
     if (sel && sel.rangeCount && sel.isCollapsed) {
       const range = sel.getRangeAt(0);
-      const host = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+      const host =
+        range.startContainer instanceof Element
+          ? range.startContainer
+          : range.startContainer.parentElement;
       const block = host?.closest('.pg-galley > *');
       const box = range.getClientRects()[0] ?? range.getBoundingClientRect();
       const s = box && box.height > 0 ? sheetOf(box) : null;
@@ -441,35 +689,68 @@ export function installRecorder() {
         };
       }
     }
-    return { t: performance.now(), label, rows, caret, marks, foreign, sheets: sheets.map((s) => s.n) };
+    return {
+      t: performance.now(),
+      label,
+      rows,
+      caret,
+      marks,
+      foreign,
+      sheets: sheets.map((s) => s.n),
+    };
   };
 
   // Every frame, after the page's own frame callbacks and layout: a ResizeObserver on a probe of
   // the recorder's own, whose width changes in each animation frame.
   const probe = document.createElement('div');
   probe.setAttribute('aria-hidden', 'true');
-  probe.style.cssText = 'position:fixed;left:0;top:0;height:1px;width:1px;opacity:0;pointer-events:none;';
+  probe.style.cssText =
+    'position:fixed;left:0;top:0;height:1px;width:1px;opacity:0;pointer-events:none;';
   document.documentElement.append(probe);
   let frames: Frame[] = [];
   let seen = 0;
   let last = '';
   let label = '';
   let on = false;
+  // Waiting for the page to be still: how many frames in a row have drawn the same.
+  const waiters: { n: number; most: number; done: (still: boolean) => void }[] = [];
+  let same = 0;
+  let sameKey = '';
   const ro = new ResizeObserver(() => {
-    if (!on) return;
-    seen++;
+    if (!on && !waiters.length) return;
+    if (on) seen++;
     const f = read(label, false);
-    const key = JSON.stringify({ ...f, t: 0 });
-    if (key === last) return;
-    last = key;
+    const key = JSON.stringify({ ...f, t: 0, label: '' });
+    same = key === sameKey ? same + 1 : 0;
+    sameKey = key;
+    for (const w of [...waiters]) {
+      w.most--;
+      if (same + 1 >= w.n || w.most <= 0) {
+        waiters.splice(waiters.indexOf(w), 1);
+        w.done(same + 1 >= w.n);
+      }
+    }
+    if (!on) return;
+    const kept = JSON.stringify({ ...f, t: 0 });
+    if (kept === last) return;
+    last = kept;
     frames.push(f);
   });
   ro.observe(probe);
   let flip = false;
+  let ticking = false;
   const tick = () => {
-    if (!on) return;
+    if (!on && !waiters.length) {
+      ticking = false;
+      return;
+    }
     flip = !flip;
     probe.style.width = flip ? '2px' : '1px';
+    requestAnimationFrame(tick);
+  };
+  const run = () => {
+    if (ticking) return;
+    ticking = true;
     requestAnimationFrame(tick);
   };
   w.__feel = {
@@ -478,7 +759,7 @@ export function installRecorder() {
       if (on) return;
       on = true;
       last = '';
-      requestAnimationFrame(tick);
+      run();
     },
     stop() {
       on = false;
@@ -486,6 +767,14 @@ export function installRecorder() {
       frames = [];
       seen = 0;
       return out;
+    },
+    still(n, most) {
+      return new Promise((done) => {
+        same = 0;
+        sameKey = '';
+        waiters.push({ n, most, done });
+        run();
+      });
     },
     snapshot: (l) => read(l, true),
   };

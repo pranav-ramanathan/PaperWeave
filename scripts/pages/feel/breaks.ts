@@ -18,8 +18,19 @@ import { frameFromLook } from '../../../apps/web/lib/pages/sheets.ts';
 import type { BlockLines } from '../../../packages/latex/src/linemap.ts';
 import { type FontTable, TableMetrics } from '../../../packages/layout/src/metrics.ts';
 
-const METRICS = join(import.meta.dirname, '..', '..', '..', 'packages', 'layout', 'src', 'fixtures', 'metrics');
-const table = (name: string) => JSON.parse(readFileSync(join(METRICS, `${name}.json`), 'utf8')) as FontTable;
+const METRICS = join(
+  import.meta.dirname,
+  '..',
+  '..',
+  '..',
+  'packages',
+  'layout',
+  'src',
+  'fixtures',
+  'metrics',
+);
+const table = (name: string) =>
+  JSON.parse(readFileSync(join(METRICS, `${name}.json`), 'utf8')) as FontTable;
 
 /** TeX's font table for a body face the look names (the PDF's font name). */
 export function tfmOf(font: string): string | null {
@@ -57,7 +68,7 @@ function paraOf(src: string): { text: string; at: number[] } | null {
     if (space) text += ' ';
     space = false;
     at[i] = text.length;
-    text += c === '~' ? ' ' : c;
+    text += c === '~' ? '\u00a0' : c;
   }
   at.push(text.length);
   return { text, at };
@@ -67,7 +78,12 @@ function paraOf(src: string): { text: string; at: number[] } | null {
  * The agreement of the page's breaker with TeX's lines, over every body paragraph of a build:
  * `source` is the root file's text as built, `blocks` its line map's blocks, `look` its served look.
  */
-export function agreement(source: string, file: string, blocks: BlockLines[], look: ServedLook): Agreement {
+export function agreement(
+  source: string,
+  file: string,
+  blocks: BlockLines[],
+  look: ServedLook,
+): Agreement {
   const out: Agreement = { paragraphs: 0, same: 0, skipped: {}, differ: [] };
   const skip = (why: string) => (out.skipped[why] = (out.skipped[why] ?? 0) + 1);
   const frame = frameFromLook(look);
@@ -78,9 +94,11 @@ export function agreement(source: string, file: string, blocks: BlockLines[], lo
   }
   const metrics = new TableMetrics([table(tfm)]);
   // The canvas measures the served face drawn at the frame's size, in pixels.
-  const measure = (text: string, font: string) => metrics.width(text, { name: font, size: 1 }) * frame.size;
+  const measure = (text: string, font: string) =>
+    metrics.width(text, { name: font, size: 1 }) * frame.size;
   const PX = 96 / 72;
-  const colLeft = (x: number) => frame.cols === 1 || x < (frame.x + frame.colW + frame.colGap / 2) / PX;
+  const colLeft = (x: number) =>
+    frame.cols === 1 || x < (frame.x + frame.colW + frame.colGap / 2) / PX;
   for (const b of blocks) {
     if (b.file !== file) continue;
     if (b.confidence !== 'exact' || !b.lines.length) {
@@ -94,7 +112,11 @@ export function agreement(source: string, file: string, blocks: BlockLines[], lo
     // Set at the column's full width: every line's box starts at a column's left edge.
     const first = b.lines[0]!;
     const left = colLeft(first.x) ? frame.x / PX : (frame.x + frame.colW + frame.colGap) / PX;
-    const full = b.lines.every((l) => Math.abs(l.x - (colLeft(l.x) ? frame.x / PX : (frame.x + frame.colW + frame.colGap) / PX)) < 1);
+    const full = b.lines.every(
+      (l) =>
+        Math.abs(l.x - (colLeft(l.x) ? frame.x / PX : (frame.x + frame.colW + frame.colGap) / PX)) <
+        1,
+    );
     if (!full || Math.abs(first.x - left) >= 1) {
       skip('set in from the column (a quotation, the abstract)');
       continue;
@@ -109,10 +131,14 @@ export function agreement(source: string, file: string, blocks: BlockLines[], lo
     const indent = (first.lead ?? 0) > 1 ? frame.indent : 0;
     const set = { width: frame.colW, indent, justify: true, space: frame.glue };
     const live = breakText(para, set, measure, { policy: 'tex', overfull: () => false }).lines;
-    const tex = b.lines.slice(0, -1).map((l) => [p.at[(l.next ?? l.to) - b.from]!, l.hyphen] as const);
+    const tex = b.lines
+      .slice(0, -1)
+      .map((l) => [p.at[(l.next ?? l.to) - b.from]!, l.hyphen] as const);
     const ours = live.slice(0, -1).map((l) => [l.to, l.hyphen] as const);
     out.paragraphs++;
-    const same = tex.length === ours.length && tex.every((t, i) => t[0] === ours[i]![0] && t[1] === ours[i]![1]);
+    const same =
+      tex.length === ours.length &&
+      tex.every((t, i) => t[0] === ours[i]![0] && t[1] === ours[i]![1]);
     if (same) out.same++;
     else {
       const word = (o: number) => p.text.slice(o, o + 12).split(' ')[0];

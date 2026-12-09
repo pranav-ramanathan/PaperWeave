@@ -23,7 +23,15 @@ export const BASE_PT = 0.5;
 export const LEFT_PT = 0.5;
 export const RIGHT_PT = 1.5;
 
-export type PdfLine = { page: number; col: number; y: number; left: number; right: number; size: number; text: string };
+export type PdfLine = {
+  page: number;
+  col: number;
+  y: number;
+  left: number;
+  right: number;
+  size: number;
+  text: string;
+};
 
 /** The text block, top to bottom: the first and last baselines of a full column. */
 export type Block = { first: number; last: number };
@@ -41,32 +49,50 @@ export function pdfLines(pages: LineMapPage[], g: Geometry): PdfLine[] {
     type It = { x: number; y: number; w: number; size: number; str: string };
     const items: It[] = p.items
       .filter((it) => it.str.trim())
-      .map((it) => ({ x: it.transform[4]!, y: H - it.transform[5]!, w: it.width, size: Math.abs(it.transform[3]!) || it.height, str: it.str }))
+      .map((it) => ({
+        x: it.transform[4]!,
+        y: H - it.transform[5]!,
+        w: it.width,
+        size: Math.abs(it.transform[3]!) || it.height,
+        str: it.str,
+      }))
       // Not the margins: a ruler of line numbers is not text of the page's columns.
       .filter((it) => it.x + it.w > left - 2 && it.x < right + 2);
-    const colOf = (it: It) => {
-      const c = g.columns.findIndex((c) => it.x >= c.left - 3 && it.x + it.w <= c.right + 3);
-      return c;
-    };
-    const big = Math.max(0, ...items.map((it) => it.size));
-    const lines: (PdfLine & { items: It[] })[] = [];
-    // Full-size items first, then the small ones (superscripts) join the line they sit on.
+    // Items of one line are next to each other; two columns' lines on one baseline are a gutter
+    // apart.
+    const gutter = g.columns.length > 1 ? g.columns[1]!.left - g.columns[0]!.right : Infinity;
+    const gap = gutter / 2;
+    const lines: (Omit<PdfLine, 'col'> & { items: It[] })[] = [];
+    // Full-size items first, left to right, then the small ones (superscripts) join the line they
+    // sit on.
     const sorted = [...items].sort((a, b) => b.size - a.size || a.y - b.y || a.x - b.x);
     for (const it of sorted) {
-      const col = colOf(it);
       const near = lines.find(
         (l) =>
-          l.col === col &&
-          (Math.abs(l.y - it.y) <= 0.6 ||
-            (it.size < 0.85 * l.size && Math.abs(l.y - it.y) <= 0.5 * l.size && it.x >= l.left - 3 && it.x <= l.right + 3)),
+          (Math.abs(l.y - it.y) <= 0.6 && it.x <= l.right + gap && it.x + it.w >= l.left - gap) ||
+          (it.size < 0.85 * l.size &&
+            Math.abs(l.y - it.y) <= 0.5 * l.size &&
+            it.x >= l.left - 3 &&
+            it.x <= l.right + 3),
       );
       if (near) {
         near.items.push(it);
         near.left = Math.min(near.left, it.x);
         near.right = Math.max(near.right, it.x + it.w);
-      } else lines.push({ page: i + 1, col, y: it.y, left: it.x, right: it.x + it.w, size: it.size, text: '', items: [it] });
+      } else
+        lines.push({
+          page: i + 1,
+          y: it.y,
+          left: it.x,
+          right: it.x + it.w,
+          size: it.size,
+          text: '',
+          items: [it],
+        });
     }
-    void big;
+    // A line in one column is that column's; one wider (the title) is across them (-1).
+    const colOf = (l: { left: number; right: number }) =>
+      g.columns.findIndex((c) => l.left >= c.left - 3 && l.right <= c.right + 3);
     for (const l of lines) {
       l.items.sort((a, b) => a.x - b.x);
       let text = '';
@@ -76,7 +102,15 @@ export function pdfLines(pages: LineMapPage[], g: Geometry): PdfLine[] {
         text += it.str;
         end = it.x + it.w;
       }
-      out.push({ page: l.page, col: l.col, y: +l.y.toFixed(2), left: +l.left.toFixed(2), right: +l.right.toFixed(2), size: +l.size.toFixed(2), text: text.trim() });
+      out.push({
+        page: l.page,
+        col: colOf(l),
+        y: +l.y.toFixed(2),
+        left: +l.left.toFixed(2),
+        right: +l.right.toFixed(2),
+        size: +l.size.toFixed(2),
+        text: text.trim(),
+      });
     }
   });
   return out
@@ -84,20 +118,35 @@ export function pdfLines(pages: LineMapPage[], g: Geometry): PdfLine[] {
     .sort((a, b) => a.page - b.page || a.col - b.col || a.y - b.y);
 }
 
-const isText = (r: Row) => r.kind === 'line' || r.kind === 'box' || r.kind === 'field' || r.kind === 'folio';
+const isText = (r: Row) =>
+  r.kind === 'line' || r.kind === 'box' || r.kind === 'field' || r.kind === 'folio';
 const inside = (l: PdfLine, p: Row) =>
-  p.sheet === l.page && p.top - 1 <= l.y - 0.7 * l.size && l.y <= p.bottom + 1 && p.left - 1 <= l.left && l.right <= p.right + 1;
+  p.sheet === l.page &&
+  p.top - 1 <= l.y - 0.7 * l.size &&
+  l.y <= p.bottom + 1 &&
+  p.left - 1 <= l.left &&
+  l.right <= p.right + 1;
 
 /** Whether a drawn picture sits where the build's rectangle for it is (the one it overlaps most). */
 function pictureInPlace(p: Row, rects: Rect[] | null) {
   if (!rects) return true;
   const mine = rects
     .filter((r) => r.page === p.sheet)
-    .map((r) => ({ r, o: Math.max(0, Math.min(p.right, r.x + r.w) - Math.max(p.left, r.x)) * Math.max(0, Math.min(p.bottom, r.y + r.h) - Math.max(p.top, r.y)) }))
+    .map((r) => ({
+      r,
+      o:
+        Math.max(0, Math.min(p.right, r.x + r.w) - Math.max(p.left, r.x)) *
+        Math.max(0, Math.min(p.bottom, r.y + r.h) - Math.max(p.top, r.y)),
+    }))
     .sort((a, b) => b.o - a.o)[0];
   if (!mine || mine.o <= 0) return false;
   const r = mine.r;
-  return Math.abs(p.left - r.x) <= 0.5 && Math.abs(p.top - r.y) <= 0.5 && Math.abs(p.right - r.x - r.w) <= 0.5 && Math.abs(p.bottom - r.y - r.h) <= 0.5;
+  return (
+    Math.abs(p.left - r.x) <= 0.5 &&
+    Math.abs(p.top - r.y) <= 0.5 &&
+    Math.abs(p.right - r.x - r.w) <= 0.5 &&
+    Math.abs(p.bottom - r.y - r.h) <= 0.5
+  );
 }
 
 export type Rest = {
@@ -110,8 +159,18 @@ export type Rest = {
 };
 
 /** The page at rest (`snap`, every sheet) against the PDF's lines (`pdfLines`). */
-export function rest(snap: Frame, lines: PdfLine[], g: Geometry, block: Block, rects: Rect[] | null): Rest {
-  const out: Rest = { placed: { n: 0, of: lines.length, what: [] }, starts: { n: 0, of: 0, what: [] }, missing: { n: 0, what: [] } };
+export function rest(
+  snap: Frame,
+  lines: PdfLine[],
+  g: Geometry,
+  block: Block,
+  rects: Rect[] | null,
+): Rest {
+  const out: Rest = {
+    placed: { n: 0, of: lines.length, what: [] },
+    starts: { n: 0, of: 0, what: [] },
+    missing: { n: 0, what: [] },
+  };
   const pages = [...new Set(lines.map((l) => l.page))];
   for (const n of pages) {
     const pl = lines.filter((l) => l.page === n);
@@ -125,7 +184,9 @@ export function rest(snap: Frame, lines: PdfLine[], g: Geometry, block: Block, r
       if (!cands.length) {
         const pic = pics.find((p) => inside(l, p));
         if (pic && pictureInPlace(pic, rects)) continue;
-        out.placed.what.push(`p${n} ${pic ? 'in a picture out of place' : 'not drawn as a line'}: "${l.text.slice(0, 50)}"`);
+        out.placed.what.push(
+          `p${n} ${pic ? 'in a picture out of place' : 'not drawn as a line'}: "${l.text.slice(0, 50)}"`,
+        );
         continue;
       }
       const r = cands.reduce((a, b) => (Math.abs(b.base - l.y) < Math.abs(a.base - l.y) ? b : a));
@@ -134,7 +195,9 @@ export function rest(snap: Frame, lines: PdfLine[], g: Geometry, block: Block, r
       const dl = r.left - l.left;
       const dr = r.right - l.right;
       if (Math.abs(dy) > BASE_PT || Math.abs(dl) > LEFT_PT || Math.abs(dr) > RIGHT_PT)
-        out.placed.what.push(`p${n} off by ${dy.toFixed(2)} down, ${dl.toFixed(2)} left, ${dr.toFixed(2)} right: "${l.text.slice(0, 50)}"`);
+        out.placed.what.push(
+          `p${n} off by ${dy.toFixed(2)} down, ${dl.toFixed(2)} left, ${dr.toFixed(2)} right: "${l.text.slice(0, 50)}"`,
+        );
     }
     // 6.
     const body = (y: number) => y >= block.first - 2 && y <= block.last + 2;
@@ -146,7 +209,9 @@ export function rest(snap: Frame, lines: PdfLine[], g: Geometry, block: Block, r
         .filter((r) => r.kind !== 'folio' && body(r.base) && columnOf(r, g) === c && !across(r, g))
         .sort((a, b) => a.base - b.base)[0];
       if (!drawn || norm(drawn.text) !== norm(first.text))
-        out.starts.what.push(`p${n} column ${c + 1} starts "${drawn?.text.slice(0, 40) ?? '(nothing)'}", the PDF's "${first.text.slice(0, 40)}"`);
+        out.starts.what.push(
+          `p${n} column ${c + 1} starts "${drawn?.text.slice(0, 40) ?? '(nothing)'}", the PDF's "${first.text.slice(0, 40)}"`,
+        );
     }
     // 8.
     const read = rows
