@@ -83,6 +83,8 @@ type Ctx = {
   want: string;
   note: (k: string, v: unknown) => void;
   typing: () => Promise<void>;
+  /** A click that put the caret somewhere else than where the person clicked (11). */
+  misplaced: (what: string) => void;
 };
 /** `typed: false`: not typing (undo), so the typing criteria (9 to 11) do not apply. */
 type Edit = { name: string; act: (ctx: Ctx) => Promise<string | null>; typed?: false };
@@ -268,6 +270,11 @@ const ANIMALS =
 const RUN_ON =
   ' A sentence typed at the end of a paragraph near the foot of a column goes on for a while, so that it fills the rest of the line, then the next one, and the one after, until it runs over into the next column of the page, where the reader goes on reading it without a pause. Then another sentence follows it, just as long, and still the person goes on typing, line after line, until the words have gone past the foot of the column and on into the next one, and a little further.';
 
+// For a paragraph further from its column's foot (the kit's edit 2, which RUN_ON does not take
+// past it).
+const RUN_ON_MORE =
+  ' The paragraph keeps growing as the person writes, one clause after another, with no break and no new line, the way a long thought is written down in a first draft before anyone has cut it into shorter sentences. And it goes on: a list of the things the person meant to say, then the reasons for each of them, then a remark about the reasons, all in the same paragraph, until it is far longer than it should be.';
+
 /** Words typed in at a place: on `drawn` (a phrase as drawn), after its first k characters. */
 const typeAt =
   (drawn: string, anchor: string, words: string, k = drawn.length): Edit['act'] =>
@@ -389,17 +396,19 @@ const citeAndMaths =
           // (a citation or maths at a line's end goes on on the next line, so not its own box).
           const walk = document.createTreeWalker(g, NodeFilter.SHOW_TEXT);
           walk.currentNode = hit;
+          // A space where the line wraps is drawn nowhere (no width): the next character is then
+          // the first one of the next line.
           let next: DOMRect | null = null;
+          const range = document.createRange();
           for (let n = walk.nextNode(); n && !next; n = walk.nextNode()) {
             if (hit.contains(n) || n.parentElement?.closest('.katex-mathml')) continue;
             const t = n as Text;
-            const i = t.data.search(/\S|[ \u00a0]/);
-            if (i < 0) continue;
-            const range = document.createRange();
-            range.setStart(t, i);
-            range.setEnd(t, i + 1);
-            const c = range.getClientRects()[0];
-            if (c && c.width > 0) next = c;
+            for (let i = 0; i < t.data.length && !next; i++) {
+              range.setStart(t, i);
+              range.setEnd(t, i + 1);
+              const c = range.getClientRects()[0];
+              if (c && c.width > 0) next = c;
+            }
           }
           const r = next ?? hit.getBoundingClientRect();
           const x = next ? r.left + 0.5 : r.right + 1;
@@ -420,6 +429,9 @@ const citeAndMaths =
         timeout: 60_000,
       });
       await atRest(page, { held: true });
+      // And drawn: a citation typed next to may still be redrawn (its key, then its print), and
+      // the lines after it move up or down a line.
+      await still(page);
       let at = await find(what);
       ctx.note(`${what}Drawn`, at);
       if (!at) continue;
@@ -428,20 +440,20 @@ const citeAndMaths =
         await page.mouse.wheel(0, at.y - 600);
         await expect.poll(async () => ((await find(what))?.top ?? -1) >= 0).toBe(true);
         await atRest(page);
+        await still(page);
         at = (await find(what))!;
       }
       await page.mouse.click(at.x, at.y);
-      // The caret is right after it, as a person clicking there sees it.
-      const tail = bare(at.text).slice(-3);
-      await expect
-        .poll(
-          async () => bare((await snapshot(page, 'caret')).caret?.before ?? '').endsWith(tail),
-          {
-            message: `the caret is right after the ${what === 'cite' ? 'citation' : 'maths'} ("${at.text}")`,
-          },
-        )
-        .toBe(true);
-      const before = (await snapshot(page, 'caret')).caret?.before ?? '';
+      // The caret should be right after it, as a person clicking there sees it. Where it is not,
+      // that is counted (11), and the person types where the caret is (13 then counts the file).
+      await still(page);
+      const caret = (await snapshot(page, 'caret')).caret;
+      ctx.note(`${what}Caret`, caret ?? null);
+      const before = caret?.before ?? '';
+      if (!bare(before).endsWith(bare(at.text).slice(-3)))
+        ctx.misplaced(
+          `a click right after the ${what === 'cite' ? 'citation' : 'maths'} "${at.text}" put the caret after "${before.slice(-24)}"`,
+        );
       if (what === 'cite') await ctx.typing();
       const word = /[\s\u00a0]$/.test(before)
         ? `${what === 'cite' ? 'too' : 'whole'} `
@@ -605,7 +617,7 @@ if (KIT)
           'header of the document themselves.',
           'the header of the document themselves.',
           'column',
-          RUN_ON,
+          RUN_ON + RUN_ON_MORE,
         ),
       },
       {
@@ -614,7 +626,7 @@ if (KIT)
           'always need this option.',
           "distributions don't always need this\noption.",
           'page',
-          ANIMALS,
+          RUN_ON,
         ),
       },
       {
@@ -846,127 +858,142 @@ for (const paper of PAPERS)
     const frames: Record<string, Frame[]> = {};
     let want = original;
     let before = start;
-    for (const edit of paper.edits) {
-      const where = `edit ${edit.name}`;
-      const notes: Record<string, unknown> = {};
-      details[where] = notes;
-      // Every request for a newer build's PDF, map, look or pictures is held until the build is
-      // done and the page just before it lands is recorded.
-      const prev = build.id;
-      const held = new Set<string>();
-      let release!: () => void;
-      const open = new Promise<void>((r) => (release = r));
-      await page.route('**/projects/*/builds/*/**', async (route: Route) => {
-        const id = /\/builds\/([^/?]+)\//.exec(route.request().url())?.[1];
-        if (id && id !== prev) {
-          held.add(new URL(route.request().url()).pathname.split('/').at(-1)!);
-          await open;
+    // What was seen so far is written down even when an edit fails (test-results/feel/).
+    try {
+      for (const edit of paper.edits) {
+        const where = `edit ${edit.name}`;
+        const notes: Record<string, unknown> = {};
+        details[where] = notes;
+        // Every request for a newer build's PDF, map, look or pictures is held until the build is
+        // done and the page just before it lands is recorded. Then they are answered one at a time,
+        // in the order the page asked, with the page left to come to rest after each: as a slow
+        // network would answer them, so what the page draws from one answer before the next is
+        // seen every run (a fast local server answers them in any order).
+        const prev = build.id;
+        const asked: string[] = [];
+        const waiting: (() => void)[] = [];
+        let open = false;
+        await page.route('**/projects/*/builds/*/**', async (route: Route) => {
+          const id = /\/builds\/([^/?]+)\//.exec(route.request().url())?.[1];
+          if (id && id !== prev && !open) {
+            asked.push(new URL(route.request().url()).pathname.split('/').at(-1)!);
+            await new Promise<void>((r) => waiting.push(r));
+          }
+          await route.fallback();
+        });
+        const answerAll = async () => {
+          while (waiting.length) {
+            waiting.shift()!();
+            await still(page);
+          }
+          open = true;
+        };
+        await label('aim');
+        const ctx: Ctx = {
+          page,
+          want,
+          note: (k, v) => (notes[k] = v),
+          typing: () => label('typing'),
+          misplaced: (what) => add(11, 1, `${where}, a click`, [what]),
+        };
+        const intended = await edit.act(ctx);
+        await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', {
+          timeout: 60_000,
+        });
+        await typingSaved(page);
+        const inEditor = (await editorText(page))!;
+        const target = intended ?? inEditor;
+        if (inEditor !== target) notes.editor = { want: target.length, got: inEditor.length };
+        // The build of the text as it is now. A new one is let through once the page has asked for
+        // its line map (and the map and look are made): the landing is recorded from there.
+        const next = await built(page);
+        if (next.id !== prev) {
+          made = await madeOf(page, next.id);
+          await expect
+            .poll(() => asked.includes('lines'), {
+              message: 'the page has asked for the new line map',
+              timeout: 60_000,
+            })
+            .toBe(true);
+          await label('held');
+          await page.waitForFunction(() =>
+            document.getAnimations().every((a) => a.playState !== 'running'),
+          );
+          await still(page);
+          await label('land');
+          await answerAll();
+          notes.answered = asked;
+          await atRest(page);
+          await page.waitForFunction(() =>
+            document.getAnimations().every((a) => a.playState !== 'running'),
+          );
+          await still(page);
+          build = next;
+        } else {
+          await answerAll();
+          await still(page);
         }
-        await route.fallback();
-      });
-      await label('aim');
-      const ctx: Ctx = {
-        page,
-        want,
-        note: (k, v) => (notes[k] = v),
-        typing: () => label('typing'),
-      };
-      const intended = await edit.act(ctx);
-      await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', {
-        timeout: 60_000,
-      });
-      await typingSaved(page);
-      const inEditor = (await editorText(page))!;
-      const target = intended ?? inEditor;
-      if (inEditor !== target) notes.editor = { want: target.length, got: inEditor.length };
-      // The build of the text as it is now. A new one is let through once the page has asked for
-      // its line map (and the map and look are made): the landing is recorded from there.
-      const next = await built(page);
-      if (next.id !== prev) {
-        made = await madeOf(page, next.id);
-        await expect
-          .poll(() => held.has('lines'), {
-            message: 'the page has asked for the new line map',
-            timeout: 60_000,
-          })
-          .toBe(true);
-        await label('held');
-        await page.waitForFunction(() =>
-          document.getAnimations().every((a) => a.playState !== 'running'),
-        );
-        await still(page);
-        await label('land');
-        release();
-        await atRest(page);
-        await page.waitForFunction(() =>
-          document.getAnimations().every((a) => a.playState !== 'running'),
-        );
-        await still(page);
-        build = next;
-      } else {
-        release();
-        await still(page);
+        const all = (
+          await page.evaluate(() => (window as unknown as { __feel: RecorderApi }).__feel.stop())
+        ).frames;
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+        if (process.env.FEEL_DEBUG) frames[where] = all;
+        const aim = all.filter((f) => f.label === 'aim');
+        const typed = all.filter((f) => f.label === 'typing');
+        const heldFrames = all.filter((f) => f.label === 'held');
+        const landed = all.filter((f) => f.label === 'land');
+        notes.frames = {
+          aim: aim.length,
+          typing: typed.length,
+          held: heldFrames.length,
+          land: landed.length,
+        };
+        moment(`${where}, typing`, [...typed, ...heldFrames]);
+        // Typing (not undo): from the frame before the first key.
+        const restFrame = aim.at(-1) ?? typed[0];
+        if (edit.typed !== false && restFrame && typed.length) {
+          const t = typing(restFrame, typed, g);
+          add(9, t.above.n, where, t.above.what);
+          add(10, t.below.n, where, t.below.what);
+          add(11, t.caret.n, where, t.caret.what);
+        }
+        const split = notes.split as Frame | undefined;
+        if (split) {
+          const off = newParagraphGap(split, g);
+          notes.split = { gapOff: off };
+          if (off === null || Math.abs(off) > 0.5)
+            add(12, 1, where, [`the new paragraph's gap is ${off} pt from the paper's`]);
+        }
+        const settled = await atRestNow(`${where}, at rest`);
+        if (landed.length) {
+          // Landing: from the last frame held.
+          const heldLast = heldFrames.at(-1) ?? typed.at(-1) ?? restFrame!;
+          const l = landing(heldLast, [...landed, settled], editedBlocks(before, heldLast), g);
+          add(14, l.moved.n, where, l.moved.what);
+          add(15, l.jumped.n, where, l.jumped.what);
+          add(17, l.mixed.n, where, l.mixed.what);
+          moment(`${where}, landing`, [...landed, settled]);
+        } else moment(`${where}, at rest`, [settled]);
+        before = settled;
+        // 13: the saved file is exactly the edit.
+        const saved = await exported(page, paper.root);
+        if (saved !== target || inEditor !== target) {
+          const got = saved !== target ? saved : inEditor;
+          let i = 0;
+          while (i < got.length && got[i] === target[i]) i++;
+          add(13, 1, where, [
+            `${saved !== target ? 'saved' : 'in the editor'}: ${JSON.stringify(got.slice(Math.max(0, i - 30), i + 30))}, the edit: ${JSON.stringify(target.slice(Math.max(0, i - 30), i + 30))}`,
+          ]);
+        }
+        want = saved;
       }
-      const all = (
-        await page.evaluate(() => (window as unknown as { __feel: RecorderApi }).__feel.stop())
-      ).frames;
-      await page.unrouteAll({ behavior: 'ignoreErrors' });
-      if (process.env.FEEL_DEBUG) frames[where] = all;
-      const aim = all.filter((f) => f.label === 'aim');
-      const typed = all.filter((f) => f.label === 'typing');
-      const heldFrames = all.filter((f) => f.label === 'held');
-      const landed = all.filter((f) => f.label === 'land');
-      notes.frames = {
-        aim: aim.length,
-        typing: typed.length,
-        held: heldFrames.length,
-        land: landed.length,
-      };
-      moment(`${where}, typing`, [...typed, ...heldFrames]);
-      // Typing (not undo): from the frame before the first key.
-      const restFrame = aim.at(-1) ?? typed[0];
-      if (edit.typed !== false && restFrame && typed.length) {
-        const t = typing(restFrame, typed, g);
-        add(9, t.above.n, where, t.above.what);
-        add(10, t.below.n, where, t.below.what);
-        add(11, t.caret.n, where, t.caret.what);
-      }
-      const split = notes.split as Frame | undefined;
-      if (split) {
-        const off = newParagraphGap(split, g);
-        notes.split = { gapOff: off };
-        if (off === null || Math.abs(off) > 0.5)
-          add(12, 1, where, [`the new paragraph's gap is ${off} pt from the paper's`]);
-      }
-      const settled = await atRestNow(`${where}, at rest`);
-      if (landed.length) {
-        // Landing: from the last frame held.
-        const heldLast = heldFrames.at(-1) ?? typed.at(-1) ?? restFrame!;
-        const l = landing(heldLast, [...landed, settled], editedBlocks(before, heldLast), g);
-        add(14, l.moved.n, where, l.moved.what);
-        add(15, l.jumped.n, where, l.jumped.what);
-        add(17, l.mixed.n, where, l.mixed.what);
-        moment(`${where}, landing`, [...landed, settled]);
-      } else moment(`${where}, at rest`, [settled]);
-      before = settled;
-      // 13: the saved file is exactly the edit.
-      const saved = await exported(page, paper.root);
-      if (saved !== target || inEditor !== target) {
-        const got = saved !== target ? saved : inEditor;
-        let i = 0;
-        while (i < got.length && got[i] === target[i]) i++;
-        add(13, 1, where, [
-          `${saved !== target ? 'saved' : 'in the editor'}: ${JSON.stringify(got.slice(Math.max(0, i - 30), i + 30))}, the edit: ${JSON.stringify(target.slice(Math.max(0, i - 30), i + 30))}`,
-        ]);
-      }
-      want = saved;
+    } finally {
+      if (process.env.FEEL_DEBUG)
+        writeFileSync(join(RESULTS, `${tag}-frames.json`), JSON.stringify(frames));
+      details.seconds = Math.round((Date.now() - t0) / 1000);
+      details.scores = scores;
+      writeFileSync(join(RESULTS, `${tag}.json`), JSON.stringify(details, null, 1));
     }
-    if (process.env.FEEL_DEBUG)
-      writeFileSync(join(RESULTS, `${tag}-frames.json`), JSON.stringify(frames));
-
-    details.seconds = Math.round((Date.now() - t0) / 1000);
-    details.scores = scores;
-    writeFileSync(join(RESULTS, `${tag}.json`), JSON.stringify(details, null, 1));
     const base = JSON.parse(readFileSync(BASELINE, 'utf8')) as Baseline;
     console.log(table(paper.name, scores, base));
     const lower = better(paper.name, scores, base);

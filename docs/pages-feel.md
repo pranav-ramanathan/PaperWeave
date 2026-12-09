@@ -20,8 +20,12 @@ see go wrong. Each count is a number on a scorecard, and 0 is the goal.
    and anything on a sheet that a PDF would not print. The page is never scrolled to look at it,
    and no screenshot is taken. When the frame looks the same as the one before, it is not kept.
 2. **Builds.** Every request for a newer build (its PDF, line map, look and pictures) is held until
-   that build has finished and the page has asked for it. That means the frames just before the
-   build lands, and the frames of the landing itself, are both recorded every time, on any machine.
+   that build has finished and the page has asked for it. Then the requests are answered one at a
+   time, in the order the page asked, and the page is left to come to rest after each answer. That
+   is how a slow network answers them. So the frames just before the build lands, and every step
+   of the landing, are recorded the same way on every run and on any machine. (A local server
+   answers them all at once, in any order, and what the page draws in between then changes from
+   run to run.)
 3. **At rest.** After each edit, once the page has drawn the same thing for 30 frames in a row,
    every sheet is compared with the PDF of the build it is settled on. Lines are matched by their
    words, page by page and column by column.
@@ -47,19 +51,19 @@ out wider or narrower than they would on that screen.
 
 Each edit is made at a fixed place in the text, so a number means the same thing on every run.
 
-| edit | what the person does                                                                       | papers               |
-| ---- | ------------------------------------------------------------------------------------------ | -------------------- |
-| 1    | clicks inside a sentence and types a word                                                  | all                  |
-| 2    | types at the end of a paragraph near a column's foot until the words run into the next column (or page), then three words more | all                  |
-| 2f1  | the same at the foot of page 1's right column, until the words reach page 2                | twocol, kit          |
-| 3    | selects a sentence (a click, then a shift-click) and deletes it                            | all                  |
-| 4    | presses Enter inside a paragraph, then Backspace                                           | all                  |
-| 5    | adds a sentence to the abstract                                                            | twocol, kit          |
-| 6    | adds words to a list item                                                                  | twocol, kit          |
-| 7    | double-clicks a heading's word and types another                                           | all                  |
-| 8    | retypes the title so that it fits on one line                                              | twocol, kit          |
-| 9    | types after a citation, then after inline maths                                            | twocol, kit          |
-| 10   | presses undo four times                                                                    | all                  |
+| edit | what the person does                                                                                                           | papers      |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| 1    | clicks inside a sentence and types a word                                                                                      | all         |
+| 2    | types at the end of a paragraph near a column's foot until the words run into the next column (or page), then three words more | all         |
+| 2f1  | the same at the foot of page 1's right column, until the words reach page 2                                                    | twocol, kit |
+| 3    | selects a sentence (a click, then a shift-click) and deletes it                                                                | all         |
+| 4    | presses Enter inside a paragraph, then Backspace                                                                               | all         |
+| 5    | adds a sentence to the abstract                                                                                                | twocol, kit |
+| 6    | adds words to a list item                                                                                                      | twocol, kit |
+| 7    | double-clicks a heading's word and types another                                                                               | all         |
+| 8    | retypes the title so that it fits on one line                                                                                  | twocol, kit |
+| 9    | types after a citation, then after inline maths                                                                                | twocol, kit |
+| 10   | presses undo four times                                                                                                        | all         |
 
 ## The numbers
 
@@ -67,25 +71,25 @@ Every number counts something a person would see. A moment is one of these: the 
 the typing of one edit, or one build landing. Where a number is counted frame by frame, each
 moment adds its worst frame, and the paper's number is the sum over all its moments.
 
-| #   | counts                                                                                                                       |
-| --- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 1   | lines drawn into each other (their type overlaps by more than 0.5 pt), or text drawn over another block's picture            |
-| 2   | lines with something on top of them, or clipped                                                                              |
-| 3   | lines that end more than 1.5 pt past their column, or that start in the gutter                                              |
-| 4   | lines whose word spaces are under 2/3 or over twice the face's own space                                                     |
+| #   | counts                                                                                                                                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | lines drawn into each other (their type overlaps by more than 0.5 pt), or text drawn over another block's picture                           |
+| 2   | lines with something on top of them, or clipped                                                                                             |
+| 3   | lines that end more than 1.5 pt past their column, or that start in the gutter                                                              |
+| 4   | lines whose word spaces are under 2/3 or over twice the face's own space                                                                    |
 | 5   | PDF lines that are not drawn within 0.5 pt of the PDF (baseline and left edge; 1.5 pt for the right edge), counted at rest after every edit |
-| 6   | columns that start with a different line than the PDF's, at rest                                                             |
-| 7   | things on a sheet that a PDF does not print: LaTeX drawn as text, a citation drawn as its key, a note, a chip or a mark       |
-| 8   | PDF lines whose words are nowhere on the sheet, at rest                                                                      |
-| 9   | lines above the caret that move or break anew while typing (the worst frame of each edit)                                    |
-| 10  | lines below the caret that move by something other than whole lines while typing                                             |
-| 11  | places where the caret was not at the character just typed, or was out of the window                                         |
-| 12  | new paragraphs (Enter) whose gap from the one before is more than 0.5 pt off the paper's                                     |
-| 13  | edits whose saved file is not exactly the edit                                                                               |
-| 14  | lines outside the edited blocks that move when the build lands                                                               |
-| 15  | lines that end up in another column or on another page when the build lands                                                 |
-| 16  | body paragraphs that the page's line breaker breaks differently from TeX (they rebreak when the build lands)                 |
-| 17  | edits whose landing shows two builds at once (for example, new lines next to the old citations)                              |
+| 6   | columns that start with a different line than the PDF's, at rest                                                                            |
+| 7   | things on a sheet that a PDF does not print: LaTeX drawn as text, a citation drawn as its key, a note, a chip or a mark                     |
+| 8   | PDF lines whose words are nowhere on the sheet, at rest                                                                                     |
+| 9   | lines above the caret that move or break anew while typing (the worst frame of each edit)                                                   |
+| 10  | lines below the caret that move by something other than whole lines while typing                                                            |
+| 11  | places where the caret was not at the character just typed (or just clicked after), or was out of the window                                |
+| 12  | new paragraphs (Enter) whose gap from the one before is more than 0.5 pt off the paper's                                                    |
+| 13  | edits whose saved file is not exactly the edit                                                                                              |
+| 14  | lines outside the edited blocks that move when the build lands                                                                              |
+| 15  | lines that end up in another column or on another page when the build lands                                                                 |
+| 16  | body paragraphs that the page's line breaker breaks differently from TeX (they rebreak when the build lands)                                |
+| 17  | edits whose landing shows two builds at once (for example, new lines next to the old citations)                                             |
 
 ## The scorecard
 

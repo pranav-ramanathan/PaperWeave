@@ -14,7 +14,7 @@ export const CRITERIA = {
   8: 'PDF lines whose words are not on the sheet (at rest, at the start and after each edit)',
   9: 'lines above the caret that moved while typing (worst frame of each edit)',
   10: 'lines below that moved by other than whole lines while typing (worst frame of each edit)',
-  11: 'places where the caret was not at the character just typed, or out of the window',
+  11: 'places where the caret was not at the character just typed or clicked after, or out of the window',
   12: 'new paragraphs whose gap is more than 0.5 pt from the paper’s',
   13: 'edits whose saved file is not exactly the edit',
   14: 'lines outside the edited block that moved when the build landed (worst frame of each edit)',
