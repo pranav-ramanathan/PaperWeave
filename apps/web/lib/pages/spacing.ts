@@ -14,6 +14,15 @@
 // - around a heading: what the PDF shows (the look measures it, baseline to baseline: the
 //   class's skip and \parskip with it).
 //
+// A display keeps half a line above and below it, as the view set before; only the \parskip of a
+// paragraph that starts after it is added. TeX takes \abovedisplayshortskip and
+// \belowdisplayshortskip instead of the display skips where the line before the display ends
+// left of where the display starts, and the page cannot tell which until both are drawn. In
+// tests/e2e/fixtures/phd-student, set in 11pt article, a display after the short line "the mean
+// distance as" starts about 1pt below that line in the PDF; the display skip would put it 11pt
+// below, and the display would no longer fit at the foot of the page. The display skips are
+// carried in the frame for when the page can tell.
+//
 // The galley's rows are not TeX's boxes: a row is a line's height with its baseline inside it
 // (`base` below its top, `depth` above its foot), so a heading's glue is what puts its baseline
 // at the PDF's distance from the one before. A box (a display, a figure) stands as a body row at
@@ -58,19 +67,11 @@ export function spaceBetween(prev: Stacked | null, next: Stacked, f: Frame): num
     b.kind === 'list'
       ? list
       : b.kind === 'display'
-        ? s.belowDisplay === null
-          ? half
-          : q(s.belowDisplay + (next.kind === 'text' && next.newPar ? par : 0))
+        ? q(half + (next.kind === 'text' && next.newPar ? par : 0))
         : b.kind === 'box'
           ? half
           : 0;
   const before = (b: Stacked) =>
-    b.kind === 'list'
-      ? list
-      : b.kind === 'display'
-        ? (s.aboveDisplay ?? half)
-        : b.kind === 'box'
-          ? half
-          : 0;
+    b.kind === 'list' ? list : b.kind === 'display' || b.kind === 'box' ? half : 0;
   return Math.max(after(prev), before(next));
 }

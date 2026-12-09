@@ -102,19 +102,23 @@ test('paragraphs are a line and \\parskip apart, as TeX sets them; so are the ha
   expect((text.depth + glue + text.base) / PX).toBeCloseTo(18 * BP, 1);
 });
 
-test('a list has \\topsep and the paragraph skip around it; a display its display skips', () => {
+test('a list has \\topsep and the paragraph skip around it; a display half a line, and the paragraph skip after it', () => {
   const f = frameOf(spacedLook());
   const text = rows(f, 'text');
   const list = rows(f, 'list');
   const display = rows(f, 'display');
+  const half = q(f.lineH / 2);
   expect(spaceBetween(text, list, f)).toBe(q(px(4) + px(6)));
   expect(spaceBetween(list, text, f)).toBe(q(px(4) + px(6)));
-  expect(spaceBetween(text, display, f)).toBe(px(10));
-  // Below a display: the text that goes on with the same paragraph, and a paragraph of its own.
-  expect(spaceBetween(display, text, f)).toBe(px(10));
-  expect(spaceBetween(display, { ...text, newPar: true }, f)).toBe(q(px(10) + px(6)));
+  // Not the display skips: TeX takes its short skips after a short line, which the page cannot
+  // tell before it is drawn (spacing.ts).
+  expect(spaceBetween(text, display, f)).toBe(half);
+  // Below a display: the text that goes on with the same paragraph, and a paragraph of its own,
+  // which TeX starts with \parskip.
+  expect(spaceBetween(display, text, f)).toBe(half);
+  expect(spaceBetween(display, { ...text, newPar: true }, f)).toBe(q(half + px(6)));
   // A list right after a display: the larger of the two, as \addvspace sets it.
-  expect(spaceBetween(display, list, f)).toBe(Math.max(px(10), q(px(4) + px(6))));
+  expect(spaceBetween(display, list, f)).toBe(Math.max(half, q(px(4) + px(6))));
 });
 
 test('a heading is where the PDF has it, baseline to baseline, above and below', () => {
