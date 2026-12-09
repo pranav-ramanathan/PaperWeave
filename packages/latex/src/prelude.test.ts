@@ -3,7 +3,7 @@ import { PRELUDE, PRELUDE_FIELDS, parsePrelude, preludeLines } from './prelude.t
 
 // What pdfLaTeX printed for fixtures/ieee-multifile in the TeX image (one line in the log).
 const IEEE =
-  'PWLOOK1|paperwidth=614.295pt|paperheight=794.96999pt|pdfpagewidth=614.295pt|pdfpageheight=794.96999pt|hoffset=0.0pt|voffset=0.0pt|textwidth=516.0pt|textheight=672.0pt|columnsep=12.0pt|columnwidth=252.0pt|twocolumn=1|oddsidemargin=-23.1225pt|evensidemargin=-23.1225pt|twoside=0|topmargin=-55.70636pt|headheight=12.0pt|headsep=18.56761pt|footskip=40.5821pt|topskip=12.0pt|flushbottom=1|fsize=10|baselineskip=12.0pt|parindent=10.0pt|parskip=0.0pt plus 0.89998pt minus 0.45001pt|hsize=252.0pt|abovedisplayskip=6.74997pt plus 4.0pt minus 2.0pt|belowdisplayskip=6.74997pt plus 4.0pt minus 2.0pt|textfloatsep=18.60004pt plus 2.39996pt minus 4.79993pt|floatsep=10.20007pt plus 2.39996pt minus 2.39996pt|intextsep=10.20007pt plus 2.39996pt minus 2.39996pt|footnotesep=7.20003pt|tolerance=9999|pretolerance=100|hyphenpenalty=750|exhyphenpenalty=50|linepenalty=10|adjdemerits=10000|doublehyphendemerits=10000|finalhyphendemerits=5000|emergencystretch=30.0pt|lefthyphenmin=2|righthyphenmin=3|clubpenalty=1000|widowpenalty=1000|brokenpenalty=100|interlinepenalty=0|parfillskip=0.0pt plus 1.0fil|font=ptmr7t|space=3.50006pt|stretch=1.49994pt|shrink=1.2001pt|xheight=4.49998pt|quad=10.0pt|extraspace=0.59998pt|hyphenwidth=3.32996pt|sfcode=1000|language=0|languagename=english|engine=pdftex|PWEND';
+  'PWLOOK1|paperwidth=614.295pt|paperheight=794.96999pt|pdfpagewidth=614.295pt|pdfpageheight=794.96999pt|hoffset=0.0pt|voffset=0.0pt|textwidth=516.0pt|textheight=672.0pt|columnsep=12.0pt|columnwidth=252.0pt|twocolumn=1|oddsidemargin=-23.1225pt|evensidemargin=-23.1225pt|twoside=0|topmargin=-55.70636pt|headheight=12.0pt|headsep=18.56761pt|footskip=40.5821pt|topskip=12.0pt|flushbottom=1|fsize=10|baselineskip=12.0pt|parindent=10.0pt|parskip=0.0pt plus 0.89998pt minus 0.45001pt|hsize=252.0pt|abovedisplayskip=6.74997pt plus 4.0pt minus 2.0pt|belowdisplayskip=6.74997pt plus 4.0pt minus 2.0pt|textfloatsep=18.60004pt plus 2.39996pt minus 4.79993pt|floatsep=10.20007pt plus 2.39996pt minus 2.39996pt|intextsep=10.20007pt plus 2.39996pt minus 2.39996pt|footnotesep=7.20003pt|topsep=6.0pt|itemsep=0.0pt|parsep=0.0pt|leftmargini=20.0pt|tolerance=9999|pretolerance=100|hyphenpenalty=750|exhyphenpenalty=50|linepenalty=10|adjdemerits=10000|doublehyphendemerits=10000|finalhyphendemerits=5000|emergencystretch=30.0pt|lefthyphenmin=2|righthyphenmin=3|clubpenalty=1000|widowpenalty=1000|brokenpenalty=100|interlinepenalty=0|parfillskip=0.0pt plus 1.0fil|font=ptmr7t|space=3.50006pt|stretch=1.49994pt|shrink=1.2001pt|xheight=4.49998pt|quad=10.0pt|extraspace=0.59998pt|hyphenwidth=3.32996pt|sfcode=1000|language=0|languagename=english|engine=pdftex|PWEND';
 
 /** A log as TeX writes it: the command line echoed after "**", then the run. */
 const log = (...lines: string[]) =>
@@ -59,6 +59,17 @@ describe('parsePrelude', () => {
     expect(p.space).toBe(3.50006);
     expect(p.hyphenwidth).toBe(3.32996);
     expect(p.sfcode).toBe(1000);
+    // IEEEtran's list lengths outside a list (its \@listi sets \topsep to 2pt as a list starts).
+    expect(p.topsep).toEqual({
+      width: 6,
+      stretch: 0,
+      stretchUnit: 'pt',
+      shrink: 0,
+      shrinkUnit: 'pt',
+    });
+    expect(p.itemsep?.width).toBe(0);
+    expect(p.parsep?.width).toBe(0);
+    expect(p.leftmargini).toBe(20);
     expect(p.language).toBe(0);
     expect(p.languagename).toBe('english');
     expect(p.engine).toBe('pdftex');

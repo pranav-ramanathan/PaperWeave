@@ -72,6 +72,15 @@ const FIELDS = {
   floatsep: ['glue', '\\the\\floatsep'],
   intextsep: ['glue', '\\the\\intextsep'],
   footnotesep: ['dimen', '\\the\\footnotesep'],
+  // A list of the first level: the space around it, between its items, between paragraphs of an
+  // item, and its left margin. A list takes them from \@listi when it starts. The line only
+  // reads, so it reads the registers: LaTeX's size files and the classes tested set them by
+  // running \@listi as they load (article, amsart, acmart; ICML's \@listi sets only the margin).
+  // IEEEtran's sets \topsep only when a list starts (6pt outside, 2pt in a list: TeX image).
+  topsep: ['glue', '\\the\\topsep'],
+  itemsep: ['glue', '\\the\\itemsep'],
+  parsep: ['glue', '\\the\\parsep'],
+  leftmargini: ['dimen', '\\the\\leftmargini'],
   // How TeX breaks paragraphs and pages (the probe's params.sh).
   tolerance: ['int', '\\the\\tolerance'],
   pretolerance: ['int', '\\the\\pretolerance'],

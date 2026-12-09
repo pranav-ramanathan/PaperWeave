@@ -1,0 +1,205 @@
+// The glue the page sets between the blocks it stacks (spacing.ts), from what a paper's build
+// prints: TeX's numbers in its log (packages/latex prelude.ts), the look that carries them
+// (look.ts `tex`, with the headings it measures on the PDF), the served look's report (styles.ts
+// `reportOf`) and the frame (sheets.ts). Lengths: TeX points in, CSS pixels out.
+import { expect, test } from 'vitest';
+import { learnLook } from '../../../../packages/latex/src/look.ts';
+import { parsePrelude } from '../../../../packages/latex/src/prelude.ts';
+import { ARTICLE, type Frame, frameFromLook, q } from './sheets';
+import { spaceBetween, type Stacked } from './spacing';
+import { reportOf, type ServedLook } from './styles';
+
+const BP = 72 / 72.27;
+const PX = 96 / 72;
+/** A TeX length in the galley's pixels, kept exact as the frame keeps it. */
+const px = (pt: number) => q(pt * BP * PX);
+
+// What pdfLaTeX printed for fixtures/pages-spacing in the TeX image: a paper set with 6pt between
+// paragraphs and no indent, 4pt around a list and 2pt + 2pt between its items, in two columns.
+const SPACED =
+  'PWLOOK1|paperwidth=614.295pt|paperheight=794.96999pt|pdfpagewidth=614.295pt|' +
+  'pdfpageheight=794.96999pt|hoffset=0.0pt|voffset=0.0pt|textwidth=505.89pt|' +
+  'textheight=686.56499pt|columnsep=10.0pt|columnwidth=505.89pt|twocolumn=0|' +
+  'oddsidemargin=-18.06749pt|evensidemargin=-18.06749pt|twoside=0|topmargin=-55.06749pt|' +
+  'headheight=12.0pt|headsep=25.0pt|footskip=30.0pt|topskip=10.0pt|flushbottom=1|fsize=10|' +
+  'baselineskip=12.0pt|parindent=0.0pt|parskip=6.0pt|hsize=505.89pt|' +
+  'abovedisplayskip=10.0pt plus 2.0pt minus 5.0pt|' +
+  'belowdisplayskip=10.0pt plus 2.0pt minus 5.0pt|' +
+  'textfloatsep=20.0pt plus 2.0pt minus 4.0pt|floatsep=12.0pt plus 2.0pt minus 2.0pt|' +
+  'intextsep=12.0pt plus 2.0pt minus 2.0pt|footnotesep=6.65pt|' +
+  'topsep=4.0pt plus 1.0pt minus 2.0pt|itemsep=2.0pt plus 1.0pt minus 0.5pt|' +
+  'parsep=2.0pt plus 1.0pt minus 0.5pt|leftmargini=25.00003pt|tolerance=200|' +
+  'pretolerance=100|hyphenpenalty=50|exhyphenpenalty=50|linepenalty=10|adjdemerits=10000|' +
+  'doublehyphendemerits=10000|finalhyphendemerits=5000|emergencystretch=0.0pt|' +
+  'lefthyphenmin=2|righthyphenmin=3|clubpenalty=150|widowpenalty=150|brokenpenalty=100|' +
+  'interlinepenalty=0|parfillskip=0.0pt plus 1.0fil|font=ptmr7t|space=2.5pt|' +
+  'stretch=1.49998pt|shrink=0.59998pt|xheight=4.49998pt|quad=10.0pt|extraspace=0.59998pt|' +
+  'hyphenwidth=3.32996pt|sfcode=3000|language=0|languagename=english|engine=pdftex|PWEND';
+
+/** The look a build of fixtures/pages-spacing serves: TeX's numbers from its log, and the gaps
+ * around its headings as the look measured them on its PDF (baseline to baseline, PDF points). */
+function spacedLook(): ServedLook {
+  const look = learnLook({ pages: [], fonts: {}, prelude: parsePrelude(SPACED) });
+  const heading = { found: 2, font: 'NimbusRomNo9L-Medi', caps: false, smallCaps: false };
+  return {
+    ...look,
+    headings: {
+      section: {
+        ...heading,
+        size: 11.96,
+        align: 'left',
+        runIn: false,
+        above: 28.6,
+        below: 19.4,
+        numberSample: [],
+      },
+      subsection: {
+        ...heading,
+        size: 9.96,
+        align: 'left',
+        runIn: false,
+        above: 25.1,
+        below: 18.7,
+        numberSample: [],
+      },
+    },
+  } as unknown as ServedLook;
+}
+
+const frameOf = (look: ServedLook) => frameFromLook({ look, report: reportOf(look) });
+
+/** A block's rows as the galley draws them: a row of the frame's line height, its baseline at `base`. */
+const rows = (f: Frame, kind: Stacked['kind'], more: Partial<Stacked> = {}): Stacked => {
+  const lh = kind === 'heading' ? f.heads[more.level ?? 1]!.lineH : f.lineH;
+  const base = q(0.75 * lh);
+  return { kind, base, depth: lh - base, ...more };
+};
+
+test('the glue a build prints reaches the frame: \\parskip, the display skips, the list lengths', () => {
+  const f = frameOf(spacedLook());
+  expect(f.skips).toEqual({
+    par: px(6),
+    aboveDisplay: px(10),
+    belowDisplay: px(10),
+    topsep: px(4),
+    itemsep: px(2),
+    parsep: px(2),
+  });
+  expect(f.listMargin).toBe(px(25.00003));
+  expect(f.flushBottom).toBe(true);
+  // The headings' gaps as the PDF shows them, in pixels.
+  expect(f.heads[1]!.pitch).toEqual({ above: 28.6 * PX, below: 19.4 * PX });
+  expect(f.heads[2]!.pitch).toEqual({ above: 25.1 * PX, below: 18.7 * PX });
+  expect(f.heads[3]!.pitch).toEqual({ above: null, below: null });
+});
+
+test('paragraphs are a line and \\parskip apart, as TeX sets them; so are the halves Enter makes', () => {
+  const f = frameOf(spacedLook());
+  const text = rows(f, 'text');
+  const glue = spaceBetween(text, text, f);
+  expect(glue).toBe(px(6));
+  // From one baseline to the next: the line spacing (12pt) and the gap (6pt), 18pt in all.
+  expect((text.depth + glue + text.base) / PX).toBeCloseTo(18 * BP, 1);
+});
+
+test('a list has \\topsep and the paragraph skip around it; a display its display skips', () => {
+  const f = frameOf(spacedLook());
+  const text = rows(f, 'text');
+  const list = rows(f, 'list');
+  const display = rows(f, 'display');
+  expect(spaceBetween(text, list, f)).toBe(q(px(4) + px(6)));
+  expect(spaceBetween(list, text, f)).toBe(q(px(4) + px(6)));
+  expect(spaceBetween(text, display, f)).toBe(px(10));
+  // Below a display: the text that goes on with the same paragraph, and a paragraph of its own.
+  expect(spaceBetween(display, text, f)).toBe(px(10));
+  expect(spaceBetween(display, { ...text, newPar: true }, f)).toBe(q(px(10) + px(6)));
+  // A list right after a display: the larger of the two, as \addvspace sets it.
+  expect(spaceBetween(display, list, f)).toBe(Math.max(px(10), q(px(4) + px(6))));
+});
+
+test('a heading is where the PDF has it, baseline to baseline, above and below', () => {
+  const f = frameOf(spacedLook());
+  const text = rows(f, 'text');
+  for (const level of [1, 2]) {
+    const head = rows(f, 'heading', { level });
+    const above = spaceBetween(text, head, f);
+    const below = spaceBetween(head, text, f);
+    const want = level === 1 ? [28.6, 19.4] : [25.1, 18.7];
+    expect((text.depth + above + head.base) / PX).toBeCloseTo(want[0]!, 1);
+    expect((head.depth + below + text.base) / PX).toBeCloseTo(want[1]!, 1);
+  }
+});
+
+test('a look without the new numbers sets the glue the page set before, exactly', () => {
+  // A look made by a build without the prelude, as old stored looks of such builds are: no TeX
+  // numbers, and headings the PDF showed no gaps for.
+  const old = { ...spacedLook(), tex: null } as ServedLook;
+  old.headings = Object.fromEntries(
+    Object.entries(old.headings).map(([k, h]) => [k, { ...h, above: null, below: null }]),
+  ) as ServedLook['headings'];
+  for (const f of [frameOf(old), ARTICLE]) {
+    expect(f.skips).toEqual({
+      par: null,
+      aboveDisplay: null,
+      belowDisplay: null,
+      topsep: null,
+      itemsep: null,
+      parsep: null,
+    });
+    expect(f.listMargin).toBeNull();
+    expect(f.flushBottom).toBeNull();
+    const [text, list, display, box] = (['text', 'list', 'display', 'box'] as const).map((k) =>
+      rows(f, k),
+    );
+    const half = q(f.lineH / 2);
+    // Nothing between paragraphs, half a line around a list or a box.
+    expect(spaceBetween(text, text, f)).toBe(0);
+    expect(spaceBetween({ ...text, newPar: true }, text, f)).toBe(0);
+    for (const [a, b] of [
+      [text, list],
+      [list, text],
+      [text, display],
+      [display, text],
+      [display, { ...text, newPar: true }],
+      [box, text],
+      [text, box],
+      [list, list],
+    ] as const)
+      expect(spaceBetween(a, b, f)).toBe(half);
+    // Article's gaps around a heading: 3.5ex and 2.3ex around a section, 3.25ex and 1.5ex around
+    // the rest, an ex being 0.43 of the body's size.
+    const ex = 0.43 * (f.size / PX);
+    const h1 = rows(f, 'heading', { level: 1 });
+    const h2 = rows(f, 'heading', { level: 2 });
+    expect(spaceBetween(text, h1, f)).toBe(q(3.5 * ex * PX));
+    expect(spaceBetween(h1, text, f)).toBe(q(2.3 * ex * PX));
+    expect(spaceBetween(text, h2, f)).toBe(q(3.25 * ex * PX));
+    expect(spaceBetween(h2, text, f)).toBe(q(1.5 * ex * PX));
+    expect(spaceBetween(null, text, f)).toBe(0);
+  }
+});
+
+test('a look made before the prelude printed the list lengths keeps half a line around a list', () => {
+  // TeX's numbers as an older prelude printed them: \parskip and the display skips, no \topsep.
+  const look = spacedLook();
+  const older = Object.fromEntries(
+    Object.entries(look.tex!).filter(
+      ([k]) => !['topsep', 'itemsep', 'parsep', 'leftmargini'].includes(k),
+    ),
+  );
+  const f = frameOf({ ...look, tex: older });
+  expect(f.skips.topsep).toBeNull();
+  expect(f.skips.par).toBe(px(6));
+  const half = q(f.lineH / 2);
+  expect(spaceBetween(rows(f, 'text'), rows(f, 'list'), f)).toBe(half);
+  expect(spaceBetween(rows(f, 'list'), rows(f, 'text'), f)).toBe(half);
+});
+
+test('article (\\parskip 0pt plus 1pt): nothing between its paragraphs, as before', async () => {
+  const served = (await import('../../../../packages/layout/src/looks/article.json'))
+    .default as unknown as ServedLook;
+  const f = frameOf(served);
+  expect(f.skips.par).toBe(0);
+  const text = rows(f, 'text');
+  expect(spaceBetween(text, text, f)).toBe(0);
+});
