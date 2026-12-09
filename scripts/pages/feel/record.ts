@@ -41,6 +41,12 @@ export type Row = {
   coveredBy?: string;
   /** An ancestor clips the row. */
   clipped?: boolean;
+  /**
+   * A row drawn from the PDF's own runs (a reference list, P52): the left and right edges the PDF
+   * prints it with. TeX may set such a line a little past its column (a hyphen or a comma hung
+   * into the margin by microtype); drawn there, it is where the PDF has it.
+   */
+  printed?: { left: number; right: number };
 };
 
 export type Caret = {
@@ -252,9 +258,11 @@ export function installRecorder() {
       return false;
     };
     const push = (
-      row: Omit<Row, 'sheet' | 'left' | 'top' | 'right' | 'bottom' | 'base'> & {
+      row: Omit<Row, 'sheet' | 'left' | 'top' | 'right' | 'bottom' | 'base' | 'printed'> & {
         r: { left: number; top: number; right: number; bottom: number };
         basePx: number;
+        /** In the window, as `r`: `Row.printed`. */
+        printedPx?: { left: number; right: number };
       },
       el: Element,
       test: boolean,
@@ -279,6 +287,11 @@ export function installRecorder() {
       };
       if (row.space !== undefined) out.space = row.space;
       if (row.spaceMax !== undefined) out.spaceMax = row.spaceMax;
+      if (row.printedPx)
+        out.printed = {
+          left: pt(s, row.printedPx.left, row.r.top)[0]!,
+          right: pt(s, row.printedPx.right, row.r.top)[0]!,
+        };
       if (test && row.kind !== 'picture' && row.kind !== 'folio') {
         const y = row.basePx - 0.3 * (row.size / PT);
         const xs = [row.r.left + 1.5, (row.r.left + row.r.right) / 2, row.r.right - 1.5];
@@ -439,6 +452,8 @@ export function installRecorder() {
         size: number;
         share: number;
         el: Element;
+        /** A run of the PDF's: where the PDF prints it, its left and right edges. */
+        printed?: { left: number; right: number };
       };
       const bits: Bit[] = [];
       for (const piece of pieces) {
@@ -459,6 +474,14 @@ export function installRecorder() {
         const rects = [...(run ? range : piece).getClientRects()].filter(
           (r) => r.height > 1 && r.width > 0,
         );
+        // A run starts where the PDF's does (scaled from its left edge), and the PDF's width is
+        // in its data, in its own pixels: on the screen, as the page may be zoomed.
+        let printed: Bit['printed'];
+        if (run && piece.dataset.w) {
+          const box = piece.getBoundingClientRect();
+          const zoom = box.height / (piece.offsetHeight || 1);
+          printed = { left: box.left, right: box.left + Number(piece.dataset.w) * zoom };
+        }
         rects.forEach((r, ri) =>
           bits.push({
             left: r.left,
@@ -470,6 +493,7 @@ export function installRecorder() {
             size: +(parseFloat(cs.fontSize) * PT).toFixed(2),
             share,
             el: piece,
+            ...(printed ? { printed } : {}),
           }),
         );
       }
@@ -520,6 +544,7 @@ export function installRecorder() {
         space: number;
         spaceMax: number;
         el: Element;
+        printed?: { left: number; right: number };
       };
       const own: R[] = [];
       for (const b of bits) {
@@ -535,6 +560,11 @@ export function installRecorder() {
             row.space = Number.isNaN(row.space) ? b.share : Math.min(row.space, b.share);
             row.spaceMax = Number.isNaN(row.spaceMax) ? b.share : Math.max(row.spaceMax, b.share);
           }
+          if (b.printed)
+            row.printed = {
+              left: Math.min(row.printed?.left ?? Infinity, b.printed.left),
+              right: Math.max(row.printed?.right ?? -Infinity, b.printed.right),
+            };
           // The row's baseline and size are its text's, not a number's beside it.
           if (b.el.matches('[data-line]') && !row.el.matches('[data-line]'))
             Object.assign(row, { basePx: b.basePx, size: b.size, el: b.el });
@@ -550,6 +580,7 @@ export function installRecorder() {
             space: b.share,
             spaceMax: b.share,
             el: b.el,
+            ...(b.printed ? { printed: { ...b.printed } } : {}),
           });
       }
       for (const o of own) {
@@ -570,6 +601,7 @@ export function installRecorder() {
           row.space = o.space;
           row.spaceMax = o.spaceMax;
         }
+        if (o.printed) row.printedPx = o.printed;
         // Hit tests against the block: a heading's number beside its words is its own.
         push(row, e, true);
       }
