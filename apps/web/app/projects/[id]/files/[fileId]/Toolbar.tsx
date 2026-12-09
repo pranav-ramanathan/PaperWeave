@@ -33,6 +33,11 @@ type Away = { name: string; shortcut?: string; button: HTMLButtonElement };
 
 /** Whether a button is drawn (not put away, not hidden). */
 const drawn = (b: HTMLElement) => b.getClientRects().length > 0;
+/**
+ * A button of the row: drawn, and not in a part that opens from it and is reached with Tab (the
+ * page's details, `data-toolbar-apart`: PagesView), which is not on the row.
+ */
+const ofRow = (b: HTMLElement) => drawn(b) && !b.closest('[data-toolbar-apart]');
 
 /** What the "More tools" button needs from its toolbar. */
 const Overflow = createContext<{
@@ -67,7 +72,7 @@ export default function Toolbar(props: {
   const chosen = useRef(false);
   const buttons = () =>
     [...(bar.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])].filter(
-      drawn,
+      ofRow,
     );
   /** Exactly one button is a Tab stop: the last one used, or the first if that one has gone. */
   const settle = (now?: HTMLButtonElement) => {
@@ -84,7 +89,7 @@ export default function Toolbar(props: {
     const tools = [...row.querySelectorAll<HTMLButtonElement>('button[data-tool]')];
     for (const t of tools) delete t.dataset.overflow;
     const oneRow = () => {
-      const shown = [...row.querySelectorAll<HTMLButtonElement>('button')].filter(drawn);
+      const shown = [...row.querySelectorAll<HTMLButtonElement>('button')].filter(ofRow);
       const top = Math.min(...shown.map((b) => b.getBoundingClientRect().top));
       return shown.every((b) => b.getBoundingClientRect().top - top < 4);
     };

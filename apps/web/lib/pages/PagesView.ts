@@ -2,11 +2,17 @@
 // The Pages view's mount point in the editor: a frame as wide as the workspace, and in it the
 // view of lib/pages/view.ts, made once the file's text and the paper's faces are there.
 //
-// Above the pages, a bar that stays on screen as they scroll (G1-F7): the status (written by the
-// settle feature, features/settle.ts) and the page's messages, such as an edit it refused. It is
-// kept from one view to the next, so that a view drawn again in a new look does not say again
-// what was said. Before, the status scrolled away with the pages and the messages were said in
-// the editor's toolbar, which had scrolled away too.
+// What the page says is said off the page: a PDF has no banners, so the page area shows only the
+// page (the owner's decision of 9 December, which replaces D7's notes above the pages: "notes leave
+// the sheet; one indicator stays outside the sheet"). In the editor's toolbar row, which stays on
+// screen as the pages scroll (toolbar.css), is the page's bar: one quiet indicator and the status
+// beside it (written by the settle feature, features/settle.ts), and the page's messages, such as
+// an edit it refused. The indicator opens the details: what is not drawn as in the PDF, a failed
+// build's line, the notes on the paper's look or on why the file is shown alone, and the paper's
+// setup. The bar is kept from one view to the next, so that a view drawn again in a new look does
+// not say again what was said. Before, the bar was stuck at the top of the pane over the pages,
+// and the notes and the setup sat above page 1. Where the frame has no toolbar (the spike), the
+// bar is above the pages, as it was.
 import { createElement, useEffect, useMemo, useRef, useState } from 'react';
 import { pageNonce } from '../nonce';
 import { onBuilds, untilMade } from './settle';
@@ -198,7 +204,11 @@ function confirmedBy(own: Learned | null | undefined, cls: Learned | null | unde
   return made;
 }
 
-/** The bar above the pages, made once for the frame: the status goes in it, then the messages. */
+/**
+ * The page's bar, made once for the frame: what the page says (its messages, and the Undo of one
+ * that stays), the indicator, and the details it opens. The status goes after the indicator
+ * (features/settle.ts), and what it lists in the details.
+ */
 function makeBar() {
   const bar = document.createElement('div');
   bar.className = 'pages-bar';
@@ -218,8 +228,59 @@ function makeBar() {
   undo.hidden = true;
   // Pressing it must not take the caret out of the text.
   undo.addEventListener('mousedown', (e) => e.preventDefault());
-  bar.append(said, undo);
-  return { bar, said, undo };
+  // The indicator: a dot in the colour of the status, which opens the details. A button of the
+  // toolbar (its arrows reach it); the details are not, and are reached with Tab once open.
+  const details = document.createElement('div');
+  details.className = 'pg-details';
+  details.id = `pg-details-${Math.random().toString(36).slice(2)}`;
+  details.dataset.toolbarApart = '';
+  details.hidden = true;
+  const dot = document.createElement('button');
+  dot.type = 'button';
+  dot.className = 'pg-indicator';
+  dot.setAttribute('aria-label', 'Pages details');
+  dot.setAttribute('aria-expanded', 'false');
+  dot.setAttribute('aria-controls', details.id);
+  bar.append(said, undo, dot, details);
+  /** A press anywhere but the bar shuts the details. */
+  const away = (e: PointerEvent) => {
+    if (!(e.target instanceof Node) || !bar.contains(e.target)) shut();
+  };
+  let open = false;
+  const show = (now: boolean) => {
+    open = now;
+    dot.setAttribute('aria-expanded', String(open));
+    details.hidden = !open;
+    if (open) document.addEventListener('pointerdown', away, true);
+    else document.removeEventListener('pointerdown', away, true);
+  };
+  const shut = () => show(false);
+  dot.addEventListener('click', () => show(!open));
+  // The status's words open them too: they are what the dot is about.
+  bar.addEventListener('click', (e) => {
+    if (e.target instanceof Element && e.target.closest('.pg-status')) show(!open);
+  });
+  // Escape shuts them and gives the keyboard back to the dot (and goes no further: in the toolbar,
+  // Escape on a button gives the keyboard back to the text).
+  const escape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !open) return;
+    e.preventDefault();
+    e.stopPropagation();
+    shut();
+    dot.focus();
+  };
+  details.addEventListener('keydown', escape);
+  dot.addEventListener('keydown', escape);
+  /** Say on the dot whether the details hold a note (the look's, or why the file is alone). */
+  const noted = () => {
+    const notes = [...details.querySelectorAll<HTMLElement>('.pages-note')].filter(
+      (n) => !n.hidden,
+    ).length;
+    dot.setAttribute('aria-label', notes ? 'Pages details, with a note' : 'Pages details');
+    if (notes) dot.dataset.noted = '';
+    else delete dot.dataset.noted;
+  };
+  return { bar, said, undo, dot, details, noted, shut };
 }
 
 /**
@@ -322,6 +383,7 @@ export function PagesView({
   handle,
   projectId,
   path,
+  slot,
 }: {
   source?: PagesSource | null;
   editable?: boolean;
@@ -334,6 +396,11 @@ export function PagesView({
   projectId?: string;
   /** The file shown, as the build names it: where the pictures of hard blocks are asked for. */
   path?: string;
+  /**
+   * Where the page's bar goes: a place in the editor's toolbar row, off the page. Without one (a
+   * frame with no toolbar), the bar is above the pages.
+   */
+  slot?: { current: HTMLElement | null };
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const mounted = useRef<Mounted | null>(null);
@@ -437,11 +504,16 @@ export function PagesView({
     return whenNoField(host, () => setShown(learned));
   }, [learned, shown]);
 
-  // The bar above the pages and the box the sheets scroll sideways in: made once for the frame.
+  // The page's bar and the box the sheets scroll sideways in: made once for the frame.
   const parts = useRef<{
     bar: HTMLElement;
     said: HTMLElement;
     undo: HTMLButtonElement;
+    details: HTMLElement;
+    /** Say on the indicator whether the details hold a note. */
+    noted: () => void;
+    /** Shut the details. */
+    shut: () => void;
     scroll: HTMLElement;
     /** The notice shown stays when the text changes (it has an Undo). */
     stays: boolean;
@@ -459,21 +531,28 @@ export function PagesView({
     if (p.said.textContent && !p.stays)
       p.fading = window.setTimeout(() => p.said.setAttribute('data-faded', ''), SAID_MS);
   };
+  /** Why the page shows the open file alone, as a note for the details (`source.alone`). */
+  const alone = useRef<HTMLElement | null>(null);
   const partsOf = (host: HTMLElement) => {
     if (!parts.current) {
-      const { bar, said, undo } = makeBar();
+      const { bar, said, undo, details, noted, shut } = makeBar();
       const scroll = document.createElement('div');
       scroll.className = 'pages-scroll';
-      parts.current = { bar, said, undo, scroll, stays: false, fading: 0 };
+      parts.current = { bar, said, undo, details, noted, shut, scroll, stays: false, fading: 0 };
+      if (alone.current) details.prepend(alone.current);
     }
     const p = parts.current;
-    if (p.bar.parentElement !== host) host.append(p.bar, p.scroll);
+    if (p.scroll.parentElement !== host) host.append(p.scroll);
+    // In the toolbar's row where the frame has one; else above the pages.
+    const into = slot?.current ?? host;
+    if (p.bar.parentElement !== into) into.insertBefore(p.bar, into === host ? p.scroll : null);
+    p.noted();
     return p;
   };
-  // What the view says goes in the bar, which stays on screen (G1-F7), not in the toolbar above,
-  // which scrolls away with the pages. Cleared when the text changes, unless it is a notice with
-  // an Undo (what was kept as text, G1-F24): that one stays until the next thing is said, or the
-  // one who said it takes it away. Before, "Typed as text: \\foo" was gone at the next key.
+  // What the view says goes in the bar, in the toolbar's row, which stays on screen (G1-F7) and is
+  // off the page. Cleared when the text changes, unless it is a notice with an Undo (what was kept
+  // as text, G1-F24): that one stays until the next thing is said, or the one who said it takes
+  // it away. Before, "Typed as text: \\foo" was gone at the next key.
   const said = useMemo(
     () =>
       source && {
@@ -482,6 +561,8 @@ export function PagesView({
           const p = parts.current;
           if (!p) return;
           if (p.said.textContent !== message) p.said.textContent = message;
+          // Its words in full under the pointer: the row cuts them short where it has no room.
+          p.said.title = message;
           p.stays = !!note && !!message;
           p.undo.hidden = !p.stays;
           p.undo.onclick = note ? () => note.undo() : null;
@@ -492,6 +573,7 @@ export function PagesView({
           const p = parts.current;
           if (!p || p.said.textContent !== message) return;
           p.said.textContent = '';
+          p.said.removeAttribute('title');
           p.stays = false;
           p.undo.hidden = true;
           p.undo.onclick = null;
@@ -511,16 +593,20 @@ export function PagesView({
   }, [source]);
 
   // Why the page shows the open file alone, where it is a file of a paper of several (paper.ts):
-  // a note above the pages, as the look's is, for as long as the page is shown.
+  // a note in the indicator's details, as the look's is, for as long as the page is shown.
   useEffect(() => {
-    const host = frame.current;
-    if (!host || !source?.alone) return;
+    if (!source?.alone) return;
     const note = document.createElement('p');
     note.className = 'pages-note';
-    note.setAttribute('role', 'status');
     note.textContent = source.alone;
-    host.prepend(note);
-    return () => note.remove();
+    alone.current = note;
+    parts.current?.details.prepend(note);
+    parts.current?.noted();
+    return () => {
+      note.remove();
+      if (alone.current === note) alone.current = null;
+      parts.current?.noted();
+    };
   }, [source]);
 
   // Which look the view is drawn in, against the latest build's (honest.ts): the status reads it.
@@ -547,6 +633,7 @@ export function PagesView({
   const clear = () => {
     if (onScreen.current) takeDown(onScreen.current);
     onScreen.current = null;
+    parts.current?.noted();
     setDrawn(undefined);
     mounted.current = null;
     const at = handle?.current;
@@ -570,7 +657,6 @@ export function PagesView({
     const root = document.createElement('div');
     const note = document.createElement('p');
     note.className = 'pages-note';
-    note.setAttribute('role', 'status');
     note.hidden = !shown?.note;
     note.textContent = shown?.note ?? '';
     void facesReady(shown?.styles).then((missing) => {
@@ -590,14 +676,17 @@ export function PagesView({
         // as the paper's look arrived: with the old view taken down the page was scrolled back as
         // far as the new one's height then allowed (321 px in one run), and then to the caret, so
         // a press meant for a line on page 2 put the caret on page 1.
-        const { bar, scroll } = partsOf(host);
+        const { bar, scroll, details, noted } = partsOf(host);
         const scrolled = was ? keepScroll(scroll) : null;
         if (was) {
           const old = was.mounted;
           kept.current = { source: was.source, ...old.place(), focus: old.view.hasFocus() };
           takeDown(was);
         }
-        host.prepend(note);
+        // The look's note in the details, after why the file is alone (that is said first).
+        if (alone.current?.parentElement === details) alone.current.after(note);
+        else details.prepend(note);
+        noted();
         scroll.append(root);
         // The note of the look this view is drawn in, for the status (D7: a poor look is never
         // "Matches the PDF").
@@ -665,8 +754,15 @@ export function PagesView({
     };
   }, [source, said, shown, feed]);
 
-  // The frame goes: the view on screen goes with it.
-  useEffect(() => clear, []);
+  // The frame goes: the view on screen goes with it, and the page's bar (it may be in the toolbar).
+  useEffect(
+    () => () => {
+      clear();
+      parts.current?.shut();
+      parts.current?.bar.remove();
+    },
+    [],
+  );
 
   // The bars that stay on screen over the pages, and the room they cover (stuck.ts, G1-F28):
   // from when the first view is drawn, which makes the page's bar.

@@ -61,8 +61,9 @@ export const maths: PagesFeature = {
           return `a formula is drawn with an older ${name}`;
       return null;
     };
-    // The chip on the page, in the bar that stays on screen: an edit is held, not saved; pressing
-    // it reopens the draft (held.ts, G1-F19). The editor's own bar may be scrolled out of view.
+    // The chip in the page's bar, in the editor's toolbar row (off the page): an edit is held, not
+    // saved; pressing it reopens the draft (held.ts, G1-F19). The editor's own bar may be scrolled
+    // out of view.
     let offChip: (() => void) | null = null;
     let chip: HTMLButtonElement | null = null;
     const held = source.held;

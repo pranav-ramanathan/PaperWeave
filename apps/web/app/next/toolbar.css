@@ -351,3 +351,169 @@
     background: var(--background);
   }
 }
+
+/* What Pages says, in the toolbar's row (lib/pages/PagesView.ts, features/settle.ts): a PDF has no
+   banners, so nothing of it is on the page (the owner's decision of 9 December: "notes leave the
+   sheet; one indicator stays outside the sheet"). At the row's end: what the page said last (it
+   fades), an edit held, the indicator (a dot in the status's colour, which opens the details) and
+   the status's words, cut short where the row has no room for them. The slot takes the room the
+   tools leave and never puts a tool on a second row (`fit` in Toolbar.tsx): it starts from no
+   width, and only the dot must fit. Its height is a button's, whatever it says: the pages under
+   the row never move as it changes. */
+.toolbar .pages-slot {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
+  min-width: 1.75rem;
+}
+.toolbar .pages-slot .pages-bar {
+  position: relative;
+  top: auto;
+  z-index: auto;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  pointer-events: auto;
+}
+.toolbar .pages-slot .pages-bar > * {
+  order: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.toolbar .pages-slot .pages-bar > .pg-indicator,
+.toolbar .pages-slot .pages-bar > .pg-said-undo,
+.toolbar .pages-slot .pages-bar > .pg-held-chip {
+  flex: none;
+  white-space: nowrap;
+}
+/* The status's words: quiet, beside the dot; a press on them opens the details too. */
+.toolbar .pages-slot .pages-bar .pg-status {
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* What the page said: in the row, not under it over the page, and cut short there. */
+.toolbar .pages-slot .pages-bar .pg-said {
+  position: static;
+  flex-basis: auto;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0 0.25rem;
+  border: 0;
+  box-shadow: none;
+  transform: none;
+  background: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toolbar .pages-slot .pages-bar .pg-said:empty {
+  display: none;
+}
+
+/* The indicator: a dot, in the status's colour (the words beside it say the same). Grey while the
+   page is on its way or read without its sheets; green when it matches the PDF; amber when it is
+   approximate, ahead of the PDF or the build is slow; red when the build failed. A ring round it:
+   the details hold a note (the look's, or why the file is shown alone). */
+.pg-indicator {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.625rem;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.pg-indicator::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--muted-foreground);
+}
+.pages-bar:has(.pg-status[data-state='matches']) .pg-indicator::before {
+  background: var(--ok-line);
+}
+.pages-bar:has(
+    .pg-status:is([data-state='approximate'], [data-state='ahead'], [data-state='stuck'])
+  )
+  .pg-indicator::before {
+  background: var(--comment-line);
+}
+.pages-bar:has(.pg-status[data-state='failed']) .pg-indicator::before {
+  background: var(--finding);
+}
+.pg-indicator[data-noted]::before {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 3.5px var(--comment-line);
+}
+.pg-indicator[aria-expanded='true'] {
+  background: var(--muted);
+}
+
+/* The details: under the row, at its end, over the page only while they are open. */
+.pg-details {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(32rem, calc(100vw - 2rem));
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 16%);
+  font-size: 0.8125rem;
+  text-align: left;
+  white-space: normal;
+  pointer-events: auto;
+}
+.pg-details[hidden] {
+  display: none;
+}
+.pg-details .pages-note {
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: var(--foreground);
+}
+.pg-details .pg-unlike {
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.toolbar .pg-details button {
+  justify-content: flex-start;
+  min-width: 0;
+  text-align: left;
+  white-space: normal;
+}
+.pg-details .pg-error {
+  align-self: flex-start;
+}

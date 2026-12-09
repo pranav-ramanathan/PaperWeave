@@ -1,7 +1,8 @@
 // Pages feature: page one of an `article` (G1-F3; pageone.ts, nodes/unprinted.ts). What TeX prints
 // nothing for (the preamble, `\label`, `% comment`) takes no room on the page and is reached by a
-// mark in the margin and the "Paper setup" strip; the abstract is drawn as the build printed it,
-// in the look's abstract style.
+// mark in the margin (drawn under the pointer) and the "Paper setup" strip, which is in the page
+// indicator's details, off the page (PagesView); the abstract is drawn as the build printed it, in
+// the look's abstract style.
 import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
@@ -33,6 +34,8 @@ export const pageOne: PagesFeature = {
       view: env.view,
       x0: f.x,
       colW: f.colW,
+      cols: f.cols,
+      colGap: f.colGap,
     });
     // One answer for each document: the layout asks per block, the decorations per document.
     const cache = new WeakMap<PMNode, Map<PMNode, BlockRole>>();
@@ -66,7 +69,10 @@ export const pageOne: PagesFeature = {
         },
       },
       start(view) {
-        env.root.before(u.strip);
+        // In the indicator's details where the frame has them: a PDF has no strip above page 1.
+        const details = opts.bar?.querySelector('.pg-details');
+        if (details) details.append(u.strip);
+        else env.root.before(u.strip);
         u.changed(view.state.doc);
       },
       applied(tr) {

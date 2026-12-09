@@ -452,6 +452,8 @@ export default function FileEditor(props: {
   const { projectId, fileId, canWrite, user, syncUrl, sourceOnly } = props;
   const host = useRef<HTMLDivElement>(null);
   const visualHost = useRef<HTMLDivElement>(null);
+  /** Where the page's bar goes in the toolbar's row: what Pages says, off the page (PagesView). */
+  const pagesSlot = useRef<HTMLSpanElement>(null);
   const live = useRef<{ view: EditorView; visual: Visual | null; undo: Y.UndoManager }>(null);
   // A paper Pages can't lay out well yet opens in Source, saying why, unless Pages was chosen for
   // this file by hand (below, once the browser's storage can be read).
@@ -2760,6 +2762,9 @@ export default function FileEditor(props: {
               shortcut={KEYS.showInPdf}
             />
           </span>
+          {/* What Pages says: one quiet indicator and the status beside it, with the details on a
+              click (PagesView puts its bar here). The page area shows only the page. */}
+          {pagesOn && mode === 'visual' && <span className="pages-slot" ref={pagesSlot} />}
           <Note store={notes} />
         </Toolbar>
       )}
@@ -2842,6 +2847,7 @@ export default function FileEditor(props: {
             handle={paperView.handle}
             projectId={projectId}
             path={path}
+            slot={pagesSlot}
           />
         )}
         <FormulaBox request={formula} macros={macros.current} onDone={() => setFormula(null)} />

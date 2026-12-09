@@ -276,13 +276,14 @@ export function placeOf(
 
 // ---- drawn and typed in ------------------------------------------------------------------------
 
+// A title being typed in shows its caret and no box round it: a PDF has none (the owner's decision
+// of 9 December). The LaTeX drawn as it is shows a dashed outline under the pointer only.
 export const FRONT_CSS = `
 .pg-hard-wrap .pg-front{position:absolute;z-index:1;box-sizing:border-box;margin:0;background:#fff;color:inherit;text-indent:0;white-space:normal;word-spacing:normal!important;letter-spacing:normal;font-family:var(--pages-font-body,var(--pw-font-serif)),serif;font-weight:400}
 .pg-root .pg-galley .pg-front,.pg-root .pg-galley .pg-front *{text-wrap-mode:wrap!important}
 .pg-front .pg-front-probe{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none}
 .pg-front .pg-front-probe span{display:inline-block;width:0;height:0}
 .pg-front .pg-front-text{outline:none;white-space:pre-wrap;border-radius:2px}
-.pg-front .pg-front-text:focus{box-shadow:0 0 0 1.5px #2f6fd0}
 .pg-front .pg-front-text .pg-front-line{margin:0;padding:0;text-indent:0;white-space:pre-wrap}
 .pg-front .pg-front-text .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.6em;color:#14325c}
 .pg-front .pg-front-text .pg-front-break{display:block;height:0}
