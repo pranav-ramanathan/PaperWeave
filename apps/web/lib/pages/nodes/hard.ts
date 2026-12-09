@@ -250,8 +250,8 @@ function placeRuns(
  * Only a list that is laid out is measured. In one that is not (its block out of sight, whose
  * content the browser skips, `content-visibility`; or a page not shown) a mark has no box: its
  * baseline read as the window's top, and each run was put as far below its place as the list was
- * below the window, off every sheet (the ICML paper's references, drawn blank on page 6). Such a
- * list is left as drawn, and fitted when it is laid out (`fitWhenShown`).
+ * below the window, off every sheet (a seven-page paper's references, drawn blank on its page 6).
+ * Such a list is left as drawn, and fitted when it is laid out (`fitWhenShown`).
  */
 export function fitRuns(root: HTMLElement) {
   if (root.closest('[data-reading]')) return;

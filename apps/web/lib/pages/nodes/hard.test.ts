@@ -62,7 +62,7 @@ test('the last thing seen is what is told', () => {
 // them, which only a list that is laid out can be. A block far below the window is not laid out
 // (`content-visibility: auto`): a run's baseline mark there has no box, read as the window's top,
 // and the run was put as far below its place as the list was below the window, off every sheet
-// (the ICML paper's references, blank on page 6).
+// (a seven-page paper's references, blank on its page 6).
 
 /** A list of one run, 2200 px below the window's top, laid out or not (`shown.now`). */
 function fakeList(shown: { now: boolean }) {
