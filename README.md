@@ -202,14 +202,12 @@ waiting, in the build pane and in Pages.
 
 ### Pages
 
-Pages, the writing view that draws the paper as its PDF's pages, is behind a switch while it is
-being built. To try it:
+Pages, the writing view that draws the paper as its PDF's pages, is on by default: there is no
+line to add. To use it:
 
 1. Pull `main` first: Pages changes every day.
-2. Put `PAGES=1` in `apps/web/.env.local`. The web app and the build worker both read it there.
-3. Run all three: the web app, the sync server and the build worker with the TeX image (above).
+2. Run all three: the web app, the sync server and the build worker with the TeX image (above).
    Pages draws each paper from its builds, so without the worker it has only the text to show.
-4. Restart the build worker after changing `.env.local`: it reads the file only when it starts.
 
 With Pages on, the worker stores the fonts the page is drawn in before it says it is ready:
 
@@ -218,7 +216,14 @@ fonts: … of the class looks' faces stored (… ms)
 build worker ready, toolchain sha256:…
 ```
 
-No `fonts:` line before `build worker ready` means the worker is running without `PAGES=1`.
+No `fonts:` line before `build worker ready` means the worker is running with `PAGES=0`. In the
+editor, a `.tex` file's view buttons say **Pages** and **Source**; **Visual** there means the web
+app is running with `PAGES=0`.
+
+`PAGES=0` turns Pages off and brings back the old visual view. It is kept only for that view's
+tests until they are retired ([`docs/settings.md`](docs/settings.md)). Set it for the web app and
+the worker alike, and restart the worker after changing `.env.local`: it reads the file only when
+it starts.
 
 ### Optional settings
 
@@ -333,7 +338,9 @@ tests at the same time as another run, use another slot: its own ports and its o
 Start a slot with a fresh database (slot B shown), check that its two ports are free (`ss -ltn`),
 and use `--project=e2e` (the `mail-down` project pauses the shared mail container). Tests tagged
 `@timing` hold a time to a ceiling and are in the `timing` project, one at a time: run them on
-their own, after the others, with `--project=timing`.
+their own, after the others, with `--project=timing`. The test servers start with Pages off
+(`PAGES=0`, for the old visual view's specs) unless the run sets `PAGES=1`, which the Pages specs
+need.
 
 ```bash
 docker exec infra-postgres-1 dropdb -U paperweave --if-exists paperweave_b
