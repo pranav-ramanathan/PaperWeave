@@ -42,7 +42,7 @@ import { join, relative } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
 import { readZip } from '../../packages/server/src/archive';
 import { atRest, clickAfter, person, run, savedBytes } from './helpers';
-import { builds, GALLEY, norm, settledOn, STATUS, VIEW } from './pages-drawn';
+import { builds, GALLEY, norm, PX, settledOn, STATUS, VIEW } from './pages-drawn';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -525,4 +525,178 @@ test('ICML’s appendix after \\onecolumn: a new page, then one column across th
   expect([...new Set(live.filter((r) => r.sheet >= 3).map((r) => r.sheet))]).toEqual([3, 4]);
   across(live);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+/**
+ * A row of text drawn on a sheet, in the order the document has it: the pieces of one line side
+ * by side, in one block and one list item. `item`: the first words of the list item it is in ('' if
+ * none). Places in points from the sheet's top left; `col`, the column its middle is in.
+ */
+type Drawn = {
+  block: number;
+  item: string;
+  sheet: number;
+  col: number;
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  text: string;
+};
+
+/** Every row of text drawn on the sheets (`Drawn`), each where the reader sees it. */
+async function rowsInOrder(page: Page): Promise<Drawn[]> {
+  return page.evaluate((GALLEY) => {
+    const PX = 96 / 72;
+    const sheets = [...document.querySelectorAll<HTMLElement>('.pg-sheet')].map((s) => ({
+      n: Number(s.dataset.page),
+      r: s.getBoundingClientRect(),
+    }));
+    const rows: Drawn[] = [];
+    [...document.querySelector(GALLEY)!.children].forEach((block, b) => {
+      if (block.matches('[data-crop], .pg-covered')) return;
+      let row: Drawn | null = null;
+      for (const piece of block.querySelectorAll<HTMLElement>('[data-line]')) {
+        const item = (piece.closest('li')?.textContent ?? '').trim().slice(0, 30);
+        // An element over several rows has a rect on each; its words are said on the first.
+        let words = piece.textContent ?? '';
+        for (const r of piece.getClientRects()) {
+          if (r.height <= 1 || r.width <= 0) continue;
+          const mid = (r.top + r.bottom) / 2;
+          const sheet = sheets.find((s) => mid >= s.r.top && mid < s.r.bottom);
+          if (!sheet) continue;
+          const at = {
+            top: (r.top - sheet.r.top) / PX,
+            bottom: (r.bottom - sheet.r.top) / PX,
+            left: (r.left - sheet.r.left) / PX,
+            right: (r.right - sheet.r.left) / PX,
+          };
+          const middle = (at.top + at.bottom) / 2;
+          if (
+            row &&
+            row.sheet === sheet.n &&
+            row.item === item &&
+            middle > row.top &&
+            middle < row.bottom &&
+            at.left >= row.right - 2 &&
+            at.left < row.right + 30
+          ) {
+            row.right = at.right;
+            row.text += words;
+          } else {
+            const col = (at.left + at.right) / 2 < sheet.r.width / PX / 2 ? 0 : 1;
+            row = { block: b, item, sheet: sheet.n, col, ...at, text: words };
+            rows.push(row);
+          }
+          words = '';
+        }
+      }
+    });
+    return rows;
+    type Drawn = {
+      block: number;
+      item: string;
+      sheet: number;
+      col: number;
+      top: number;
+      bottom: number;
+      left: number;
+      right: number;
+      text: string;
+    };
+  }, GALLEY);
+}
+
+/**
+ * Every two rows on a sheet drawn over each other: side by side by more than a pixel, and one over
+ * more than a quarter of the other's height (a line box is taller than its ink: honest.ts
+ * `OVERLAP_SHARE`, as the status counts an overlap).
+ */
+const drawnOver = (rows: Drawn[]) =>
+  rows.flatMap((a, i) =>
+    rows
+      .slice(i + 1)
+      .filter(
+        (b) =>
+          b.sheet === a.sheet &&
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 / PX &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) >
+            0.25 * Math.min(a.bottom - a.top, b.bottom - b.top),
+      )
+      .map(
+        (b) =>
+          `page ${a.sheet}: “${a.text.slice(0, 30)}” (${a.left.toFixed(0)}, ${a.top.toFixed(0)} pt) and “${b.text.slice(0, 30)}” (${b.left.toFixed(0)}, ${b.top.toFixed(0)} pt)`,
+      ),
+  );
+
+// The owner's ICML paper, its title changed from two lines to one (9 December: "now there is an
+// issue with overwriting"). Settled on the new build, page 1's list was set by the page builder,
+// which split it inside an item: the item started at the foot of the left column and went on at
+// the head of the right. Each of its lines there was drawn past an offset a column wide, in the
+// item's box; TeX's line (its list indent is 2em in two columns, the page's 2.5em) did not fit
+// beside the offset and wrapped under it, into the left column: "from inside the graphic file
+// itself)" over "Abstract", and the item's last line over the next item's first. Only an item
+// that started in the right column was kept from wrapping (view.ts, `pg-set`).
+//
+// The fixture (fixtures/pages-columns/list-across: \twocolumn[…] around a one-line title, ICML's
+// notice at the foot of the left column) has a list whose second item TeX starts near the foot of
+// the left column and ends in the right. Settled on its build, between builds with a word typed in
+// a paragraph above the list (the page builder sets the list), and settled on the next build: no
+// row is drawn over another, and the item reads down the left column, then down the right.
+test('a list item that goes on from the left column to the right: none of its lines drawn over another or back in the left column, settled and between builds', async ({
+  browser,
+}) => {
+  test.setTimeout(900_000);
+  const files = paper('pages-columns/list-across', FIXTURES);
+  const main = files.find((f) => f.path === 'main.tex')!.text.toString();
+  const { page, email } = await person(browser, 'pages-columns-list-across');
+  await openInPages(page, email, files);
+  const { build } = await settledOn(page);
+  const ITEM = 'A partial fold is dropped';
+
+  /** Page 1 as drawn: no two rows over each other, and the item read in its columns' order. */
+  const inColumns = async (when: string) => {
+    const rows = (await rowsInOrder(page)).filter((r) => r.sheet === 1);
+    expect(rows.length, `rows on page 1 (${when})`).toBeGreaterThan(60);
+    expect(drawnOver(rows), `rows drawn over each other (${when})`).toEqual([]);
+    const item = rows.filter((r) => r.item.startsWith(ITEM));
+    expect(
+      item.length > 2 && { first: item[0]!.col, last: item.at(-1)!.col },
+      `the item starts in the left column and goes on in the right (${when})`,
+    ).toEqual({ first: 0, last: 1 });
+    // Each row below the one before it in its column, and none back in the left column.
+    const back = item.flatMap((r, i) => {
+      const before = item[i - 1];
+      return before && (r.col < before.col || (r.col === before.col && r.top <= before.top))
+        ? [
+            `“${r.text.slice(0, 30)}” (column ${r.col + 1}, ${r.top.toFixed(0)} pt) after “${before.text.slice(0, 30)}” (column ${before.col + 1}, ${before.top.toFixed(0)} pt)`,
+          ]
+        : [];
+    });
+    expect(back, `rows of the item out of the order of its columns (${when})`).toEqual([]);
+  };
+
+  // ---- Settled on the build.
+  await inColumns('settled');
+
+  // ---- Between builds (the next build's line map held back): a word typed in the paragraph
+  // above the list. The page builder sets the list from there, its items on TeX's lines.
+  await page.route('**/builds/*/lines', (route) =>
+    route.fulfill({ status: 202, json: { pending: true } }),
+  );
+  await clickAfter(page, GALLEY, 'equally');
+  await page.keyboard.type(' Kestrel', { delay: 20 });
+  const want = main.replace('equally hard', 'equally Kestrel hard');
+  expect(want).not.toBe(main);
+  await savedBytes(page, want, () => exported(page), { within: 30_000 });
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  await atRest(page, { held: true });
+  await inColumns('between builds');
+
+  // ---- Settled on the next build, of the text with the word.
+  expect((await built(page, build)).status).toBe('succeeded');
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await settledOn(page, build);
+  await inColumns('settled on the next build');
+  expect(await exported(page)).toBe(want);
 });
