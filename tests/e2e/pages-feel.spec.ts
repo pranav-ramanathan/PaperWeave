@@ -370,18 +370,18 @@ const newTitle =
 
 /** Typed after a citation, and after inline maths ("the first $8$"), each where the caret is. */
 const citeAndMaths =
-  (citeText: RegExp, citeAnchor: string, mathAnchor: string): Edit['act'] =>
+  (citeText: RegExp, citeNear: string, citeAnchor: string, mathAnchor: string): Edit['act'] =>
   async (ctx) => {
     const { page } = ctx;
     let want = ctx.want;
     const find = (what: 'cite' | 'math') =>
       page.evaluate(
-        ({ GALLEY, what, re }) => {
+        ({ GALLEY, what, re, flags }) => {
           const g = document.querySelector(GALLEY)!;
           const hit =
             what === 'cite'
               ? [...g.querySelectorAll<HTMLElement>('[class*="cite"]')].find((e) =>
-                  new RegExp(re).test(e.textContent ?? ''),
+                  new RegExp(re, flags).test(e.textContent ?? ''),
                 )
               : [...g.querySelectorAll<HTMLElement>('.pw-m-i')].find((m) => {
                   const block = m.closest('.pg-galley > *');
@@ -420,7 +420,7 @@ const citeAndMaths =
             text: hit.textContent ?? '',
           };
         },
-        { GALLEY, what, re: citeText.source },
+        { GALLEY, what, re: citeText.source, flags: citeText.flags },
       );
     const bare = (t: string) => t.replace(/[\s\u200b\u2060\u00ad]/g, '');
     for (const what of ['cite', 'math'] as const) {
@@ -429,12 +429,15 @@ const citeAndMaths =
         timeout: 60_000,
       });
       await atRest(page, { held: true });
+      // In the window: far from it, a paragraph is drawn as its text alone (no citation atom).
+      if (what === 'cite') await reach(page, citeNear);
       // And drawn: a citation typed next to may still be redrawn (its key, then its print), and
       // the lines after it move up or down a line.
       await still(page);
       let at = await find(what);
       ctx.note(`${what}Drawn`, at);
-      if (!at) continue;
+      expect(at, `the ${what === 'cite' ? 'citation' : 'maths'} is drawn`).not.toBeNull();
+      if (!at) return want;
       if (at.top < 150 || at.bottom > 1350) {
         await page.mouse.move(700, 750);
         await page.mouse.wheel(0, at.y - 600);
@@ -577,7 +580,12 @@ const PAPERS: Paper[] = [
       { name: '8', act: newTitle('Two-Column Paper', 'Following the Printed Page', 'icmltitle') },
       {
         name: '9',
-        act: citeAndMaths(/Marlow|marlow2019/, 'earlier work \\citep{marlow2019}', 'the first $8$'),
+        act: citeAndMaths(
+          /Marlow|marlow2019/,
+          'follow earlier work',
+          'earlier work \\citep{marlow2019}',
+          'the first $8$',
+        ),
       },
       { name: '10', act: undo, typed: false },
     ],
@@ -667,7 +675,12 @@ if (KIT)
       },
       {
         name: '9',
-        act: citeAndMaths(/langley/i, 'previous work \\cite{langley00}', 'the first $8$'),
+        act: citeAndMaths(
+          /langley/i,
+          'in previous work',
+          'previous work \\cite{langley00}',
+          'the first $8$',
+        ),
       },
       { name: '10', act: undo, typed: false },
     ],
@@ -864,6 +877,9 @@ for (const paper of PAPERS)
         const where = `edit ${edit.name}`;
         const notes: Record<string, unknown> = {};
         details[where] = notes;
+        const began = Date.now();
+        const took: Record<string, number> = {};
+        const lap = (k: string) => (took[k] = Math.round((Date.now() - began) / 100) / 10);
         // Every request for a newer build's PDF, map, look or pictures is held until the build is
         // done and the page just before it lands is recorded. Then they are answered one at a time,
         // in the order the page asked, with the page left to come to rest after each: as a slow
@@ -901,6 +917,7 @@ for (const paper of PAPERS)
           timeout: 60_000,
         });
         await typingSaved(page);
+        lap('typed');
         const inEditor = (await editorText(page))!;
         const target = intended ?? inEditor;
         if (inEditor !== target) notes.editor = { want: target.length, got: inEditor.length };
@@ -915,6 +932,7 @@ for (const paper of PAPERS)
               timeout: 60_000,
             })
             .toBe(true);
+          lap('built');
           await label('held');
           await page.waitForFunction(() =>
             document.getAnimations().every((a) => a.playState !== 'running'),
@@ -922,6 +940,7 @@ for (const paper of PAPERS)
           await still(page);
           await label('land');
           await answerAll();
+          lap('answered');
           notes.answered = asked;
           await atRest(page);
           await page.waitForFunction(() =>
@@ -986,6 +1005,8 @@ for (const paper of PAPERS)
           ]);
         }
         want = saved;
+        lap('done');
+        notes.seconds = took;
       }
     } finally {
       if (process.env.FEEL_DEBUG)
