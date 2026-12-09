@@ -16,8 +16,11 @@ see go wrong. Each count is a number on a scorecard, and 0 is the goal.
 1. **Recording.** A small recorder runs inside the page (`record.ts`). On every animation frame,
    after the page has laid itself out and before the frame is painted, it reads each drawn line.
    For each line it notes the line's words, its sheet, its baseline, its left and right edges in
-   PDF points, its word spaces, and whether anything covers or clips it. It also notes the caret
-   and anything on a sheet that a PDF would not print. The page is never scrolled to look at it,
+   PDF points, its word spaces, and whether anything covers or clips it. A reference list drawn
+   as the PDF prints it (P52) is read from its runs: each run is a box of its own, set on the
+   PDF's baseline and narrowed or widened to the PDF's width, and its words and spaces are read
+   as they are drawn. It also notes the caret and anything on a sheet that a PDF would not
+   print. The page is never scrolled to look at it,
    and no screenshot is taken. When the frame looks the same as the one before, it is not kept.
 2. **Builds.** Every request for a newer build (its PDF, line map, look and pictures) is held until
    that build has finished and the page has heard of it. Then the requests are answered one at a
