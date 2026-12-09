@@ -354,6 +354,41 @@ test('renaming a file that no line names says so first, and changes nothing unti
   await expect(page.getByRole('row', { name: /styles\/mystyle\.sty/ })).toBeVisible();
 });
 
+// The line that says what was added takes the keyboard when the page's scripts start
+// (Result.tsx), and taking it scrolls the line into view. A press begun on a file's Rename further
+// down before then was let go over whatever the scroll had brought under the pointer, and opened
+// nothing: the test above failed so in CI when its click came as the page's scripts started.
+test('a press on Rename begun before the page’s scripts have started opens it, and the keyboard stays there', async ({
+  browser,
+}) => {
+  const owner = await person(browser, 'files-rename-early');
+  const page = owner.page;
+  await page.goto('/sign-in');
+  await signIn(page, owner.email);
+  const id = await newPaper(page, `Rename early ${run}`);
+  await page.getByLabel('Name, with folders if you like').fill('mystyle.sty');
+  await page.getByRole('button', { name: 'Add file' }).click();
+  await expect(page.getByRole('status')).toHaveText('Added mystyle.sty.');
+
+  const release = await scriptsHeld(page);
+  await page.goto(`/projects/${id}/overview?added=mystyle.sty`, { waitUntil: 'domcontentloaded' });
+  const summary = page.getByRole('row', { name: /mystyle\.sty/ }).locator('summary');
+  // Scrolled to the file, as a click would scroll to it: the line is above the window.
+  await summary.scrollIntoViewIfNeeded();
+  await expect(page.getByRole('status')).toHaveText('Added mystyle.sty.');
+  await expect(page.getByRole('status')).not.toBeInViewport();
+  const box = (await summary.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  release();
+  // The page's scripts have started and its components are mounted: the router makes its
+  // announcer after them, in the same pass.
+  await expect(page.locator('next-route-announcer')).toBeAttached();
+  await page.mouse.up();
+  await expect(page.getByLabel('New name for mystyle.sty')).toBeVisible();
+  await expect(summary).toBeFocused();
+});
+
 test('in the editor’s sidebar files are made, renamed, made the root and deleted, without leaving the editor', async ({
   browser,
 }) => {
