@@ -608,8 +608,8 @@ async function rowsInOrder(page: Page): Promise<Drawn[]> {
 }
 
 /**
- * Every two rows on a sheet drawn over each other: side by side by more than a pixel, and one over
- * more than a quarter of the other's height (a line box is taller than its ink: honest.ts
+ * Every two rows on a sheet drawn over each other: across by more than a pixel, and down by more
+ * than a quarter of the shorter one's height (a line box is taller than its ink: honest.ts
  * `OVERLAP_SHARE`, as the status counts an overlap).
  */
 const drawnOver = (rows: Drawn[]) =>
@@ -630,19 +630,26 @@ const drawnOver = (rows: Drawn[]) =>
   );
 
 // The owner's ICML paper, its title changed from two lines to one (9 December: "now there is an
-// issue with overwriting"). Settled on the new build, page 1's list was set by the page builder,
-// which split it inside an item: the item started at the foot of the left column and went on at
-// the head of the right. Each of its lines there was drawn past an offset a column wide, in the
-// item's box; TeX's line (its list indent is 2em in two columns, the page's 2.5em) did not fit
-// beside the offset and wrapped under it, into the left column: "from inside the graphic file
-// itself)" over "Abstract", and the item's last line over the next item's first. Only an item
-// that started in the right column was kept from wrapping (view.ts, `pg-set`).
+// issue with overwriting"). Settled on the new build, page 1's list was set by the page builder
+// (the settled walk did not come back in step after ICML's notice, which prints nothing where it
+// stands), which split it inside an item: the item started at the foot of the left column and went
+// on at the head of the right. Each of its lines there was drawn past an offset a column wide, in
+// the item's box; TeX's line (ICML indents lists 2em, the page 2.5em) did not fit beside the
+// offset and wrapped under it, into the left column: "from inside the graphic file itself)" over
+// "Abstract", and the item's last line over the next item's first. Only an item that started in
+// the right column was kept from wrapping (view.ts, `pg-set`).
 //
 // The fixture (fixtures/pages-columns/list-across: \twocolumn[…] around a one-line title, ICML's
-// notice at the foot of the left column) has a list whose second item TeX starts near the foot of
-// the left column and ends in the right. Settled on its build, between builds with a word typed in
-// a paragraph above the list (the page builder sets the list), and settled on the next build: no
-// row is drawn over another, and the item reads down the left column, then down the right.
+// notice at the foot of the left column, written with comment lines in its paragraph as the kit
+// writes it, lists indented 2em) has a list whose second item starts near the foot of the left
+// column and ends in the right. Settled on a build, the walk is in step again after the notice
+// (packages/layout/src/settled.ts, `rejoins`): every row of the list is where the build set it,
+// and none can wrap (`pg-set` on the list). Those two states are controls. Between builds, words
+// typed in a paragraph above the list give it one more line, so the text after it cannot be where
+// the build set it: the page builder sets the list, and splits it inside the item, as on the
+// owner's page. That is the state that wraps without the fix, and the test checks first that the
+// page builder sets the list there. In each state, no row is drawn over another, and the item
+// reads down the left column, then down the right.
 test('a list item that goes on from the left column to the right: none of its lines drawn over another or back in the left column, settled and between builds', async ({
   browser,
 }) => {
@@ -676,24 +683,30 @@ test('a list item that goes on from the left column to the right: none of its li
     expect(back, `rows of the item out of the order of its columns (${when})`).toEqual([]);
   };
 
-  // ---- Settled on the build.
+  // ---- Settled on the build (a control: the list on TeX's lines).
   await inColumns('settled');
 
-  // ---- Between builds (the next build's line map held back): a word typed in the paragraph
-  // above the list. The page builder sets the list from there, its items on TeX's lines.
+  // ---- Between builds (the next build's line map held back): words typed in the paragraph
+  // above the list, enough for one more line. The page builder sets the list, its items on
+  // TeX's lines, not at the build's places.
   await page.route('**/builds/*/lines', (route) =>
     route.fulfill({ status: 202, json: { pending: true } }),
   );
   await clickAfter(page, GALLEY, 'equally');
-  await page.keyboard.type(' Kestrel', { delay: 20 });
-  const want = main.replace('equally hard', 'equally Kestrel hard');
+  const WORDS = ', and in every way we could measure them just as';
+  await page.keyboard.type(WORDS, { delay: 20 });
+  const want = main.replace('equally hard', `equally${WORDS} hard`);
   expect(want).not.toBe(main);
   await savedBytes(page, want, () => exported(page), { within: 30_000 });
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
   await atRest(page, { held: true });
+  await expect(
+    page.locator(`${GALLEY} > .pg-multicolumn`, { hasText: ITEM }),
+    'between builds, the page builder sets the list: not every row of it is where the build set it',
+  ).not.toHaveClass(/(^|\s)pg-set(\s|$)/);
   await inColumns('between builds');
 
-  // ---- Settled on the next build, of the text with the word.
+  // ---- Settled on the next build, of the text with the words (a control, as settled).
   expect((await built(page, build)).status).toBe('succeeded');
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await settledOn(page, build);

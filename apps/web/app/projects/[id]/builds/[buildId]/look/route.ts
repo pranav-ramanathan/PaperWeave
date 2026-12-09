@@ -1,7 +1,7 @@
 // Pages: the look of a build, the paper's page, columns, type and TeX's numbers (DESIGN 4.4), as
 // JSON. 200 with the look; 202 while the worker is still making it; 404 when there is none, or
-// the build is not of a paper the person is on. Behind PAGES=1, the same switch as the worker
-// that makes the looks.
+// the build is not of a paper the person is on. Behind the Pages switch (on unless PAGES=0),
+// the same switch as the worker that makes the looks.
 import { AppError, buildLook, pagesEnabled } from '@paperweave/server';
 import { askedForEachTime, blobs, currentUser, db } from '../../../../../../lib/server';
 

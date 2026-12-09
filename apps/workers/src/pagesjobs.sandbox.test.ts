@@ -147,7 +147,7 @@ test.skipIf(skip)(
       };
 
       // Pages off: nothing to do, and the look is still to come.
-      vi.stubEnv('PAGES', undefined);
+      vi.stubEnv('PAGES', '0');
       const first = await build();
       expect((await row(first)).status).toBe('succeeded');
       expect(await pagesJobs(t.pool, store)()).toBe(false);
