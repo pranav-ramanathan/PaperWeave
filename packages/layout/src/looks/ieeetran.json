@@ -158,6 +158,10 @@
       "shrinkUnit": "pt"
     },
     "footnotesep": 7.20003,
+    "topsep": { "width": 6, "stretch": 0, "stretchUnit": "pt", "shrink": 0, "shrinkUnit": "pt" },
+    "itemsep": { "width": 0, "stretch": 0, "stretchUnit": "pt", "shrink": 0, "shrinkUnit": "pt" },
+    "parsep": { "width": 0, "stretch": 0, "stretchUnit": "pt", "shrink": 0, "shrinkUnit": "pt" },
+    "leftmargini": 20,
     "tolerance": 9999,
     "pretolerance": 100,
     "hyphenpenalty": 750,
