@@ -1,5 +1,5 @@
-// Pages, a paper of several files (P36). Opened at its root, or at a file the root reads, Pages
-// shows the whole paper: the root with the text of each file it reads with `\input`/`\include` in
+// Pages, a paper of several files (P36). Opened at its root, or at a file the root reads (itself
+// or through another file it reads), Pages shows the whole paper: the root with the text of each file it reads with `\input`/`\include` in
 // place of the command, and a quiet mark with the file's name where an included file starts. A key
 // typed on the page is saved into the file it lands in, byte for byte, and into no other; an edit
 // across the place where one file ends and the next begins follows packages/bridge/src/paper.ts:
@@ -172,6 +172,85 @@ test('a paper of several files is one document in Pages: keys saved into the fil
     page,
     { ...want, 'main.tex': want['main.tex'].replace('closes the', 'closes quietly the') },
     'typed from the included file, the word is saved into the root',
+  );
+});
+
+// A paper three files deep: the root reads a section, which reads a file of its own. That file is
+// named only in the section's text.
+const NESTED = {
+  'main.tex': [
+    '\\documentclass{article}',
+    '\\begin{document}',
+    '\\section{Opening}',
+    'The root file opens the nested paper with a paragraph of its own.',
+    '',
+    '\\input{sections/method}',
+    '',
+    'The root file closes the nested paper.',
+    '\\end{document}',
+    '',
+  ].join('\n'),
+  'sections/method.tex': [
+    '\\section{Method}',
+    'The method file reads one more file below it.',
+    '',
+    '\\input{sections/detail}',
+    '',
+  ].join('\n'),
+  'sections/detail.tex':
+    'The detail file sits two levels below the root and keeps this paragraph.\n',
+};
+
+test('a file read through another file the root reads opens with the whole paper, and keys typed in it are saved into it', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-nested');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signInWithPaper(
+    page,
+    email,
+    `pages-nested ${run}`,
+    Object.entries(NESTED).map(([path, text]) => ({ path, text })),
+  );
+  await page.getByRole('link', { name: 'sections/detail.tex' }).first().click();
+  await expect(page.getByRole('region', { name: 'Editor for sections/detail.tex' })).toBeVisible();
+  await inPages(page);
+
+  // ---- The whole paper, from the root, with a mark where each file it reads starts.
+  const galley = page.locator(GALLEY);
+  for (const w of [
+    'The root file opens the nested paper',
+    'The method file reads one more file below it.',
+    'The detail file sits two levels below the root',
+    'The root file closes the nested paper.',
+  ])
+    await expect(galley).toContainText(w, { timeout: 60_000 });
+  await expect(galley).not.toContainText('\\input');
+  const marks = page.locator(`${GALLEY} .pg-filemark`);
+  await expect(marks).toHaveCount(2);
+  expect(await marks.evaluateAll((els) => els.map((e) => e.getAttribute('data-file')))).toEqual([
+    'sections/method.tex',
+    'sections/detail.tex',
+  ]);
+  await expect(
+    page.getByRole('status').filter({ hasText: /^Pages shows this file alone/ }),
+  ).toHaveCount(0);
+  await settledOn(page);
+
+  // ---- Words typed in the open file's paragraph: its bytes, and no other file's.
+  await clickAfter(page, GALLEY, 'keeps');
+  await page.keyboard.type(' all of');
+  await savedAs(
+    page,
+    {
+      ...NESTED,
+      'sections/detail.tex': NESTED['sections/detail.tex'].replace(
+        'keeps this',
+        'keeps all of this',
+      ),
+    },
+    'the words are saved into the detail file alone',
   );
 });
 
