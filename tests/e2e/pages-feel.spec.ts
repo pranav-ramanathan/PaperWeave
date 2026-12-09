@@ -909,7 +909,11 @@ for (const paper of PAPERS)
           page,
           want,
           note: (k, v) => (notes[k] = v),
-          typing: () => label('typing'),
+          // From a still page: what the click or the selection drew is not the keys' doing.
+          typing: async () => {
+            await still(page);
+            await label('typing');
+          },
           misplaced: (what) => add(11, 1, `${where}, a click`, [what]),
         };
         const intended = await edit.act(ctx);

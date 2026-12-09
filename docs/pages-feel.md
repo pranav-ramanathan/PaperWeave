@@ -117,7 +117,7 @@ The first baseline is `main` at 28ba13f (9 December 2026), before any fix for th
 | #   | article | twocol | icml2027-kit |
 | --- | ------- | ------ | ------------ |
 | 1   | 0       | 13     | 15           |
-| 2   | 0       | 32     | 25           |
+| 2   | 0       | 22     | 25           |
 | 3   | 0       | 0      | 406          |
 | 4   | 2       | 654    | 1254         |
 | 5   | 77      | 439    | 4493         |
@@ -169,9 +169,9 @@ The two-column paper:
 - **16.** The page's line breaker breaks 11 of the 17 body paragraphs differently from TeX
   (`microtype` is on), so each of them rebreaks when the build lands.
 - **17.** Every build lands in two steps: the new build's citations are drawn next to the old
-  build's lines. The page asks for a build's line map twice, once to draw its lines and once to
-  read what it printed (`apps/web/lib/pages/printedfeed.ts`, called from
-  `apps/web/lib/pages/features/cites.ts`), and draws each part when its answer comes.
+  build's lines. Three parts of the page each ask for the build's line map on their own: the
+  lines (`apps/web/lib/pages/settle.ts:351`), the citations (`printedfeed.ts:157`) and the
+  pictures (`hardfeed.ts:102`). Each part is drawn when its own answer comes.
 
 The ICML 2027 kit has the same kinds of problems, and more of them. Its list's lines run 4.9 pt
 past their column (3). Its abstract has word spaces 2 to 3 times the face's (4). Code, `\verb` and
