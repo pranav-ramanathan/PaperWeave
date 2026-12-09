@@ -80,25 +80,25 @@ Every number counts something a person would see. A moment is one of these: the 
 the typing of one edit, or one build landing. Where a number is counted frame by frame, each
 moment adds its worst frame, and the paper's number is the sum over all its moments.
 
-| #   | counts                                                                                                                                      |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | lines drawn into each other (their type overlaps by more than 0.5 pt), or text drawn over another block's picture                           |
-| 2   | lines with something on top of them, or clipped (Pages' status bar, which floats at the top of the window, is not counted)                  |
-| 3   | lines that end more than 1.5 pt past their column, or that start in the gutter                                                              |
-| 4   | lines whose word spaces are under 2/3 or over twice the face's own space                                                                    |
-| 5   | PDF lines that are not drawn within 0.5 pt of the PDF (baseline and left edge; 1.5 pt for the right edge), counted at rest after every edit |
-| 6   | columns that start with a different line than the PDF's, at rest                                                                            |
-| 7   | things on a sheet that a PDF does not print: LaTeX drawn as text, a citation drawn as its key, a note, a chip or a mark                     |
-| 8   | PDF lines whose words are nowhere on the sheet, at rest                                                                                     |
-| 9   | lines above the caret that move or break anew while typing (the worst frame of each edit)                                                   |
-| 10  | lines below the caret that move by something other than whole lines while typing                                                            |
-| 11  | places where the caret was not at the character just typed (or just clicked after), or was out of the window                                |
-| 12  | new paragraphs (Enter) whose gap from the one before is more than 0.5 pt off the paper's                                                    |
-| 13  | edits whose saved file is not exactly the edit                                                                                              |
-| 14  | lines outside the edited blocks that move when the build lands                                                                              |
-| 15  | lines that end up in another column or on another page when the build lands                                                                 |
-| 16  | body paragraphs that the page's line breaker breaks differently from TeX (they rebreak when the build lands)                                |
-| 17  | edits whose landing shows two builds at once (for example, new lines next to the old citations)                                             |
+| #   | counts                                                                                                                                                                                        |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | lines drawn into each other (their type overlaps by more than 0.5 pt), or text drawn over another block's picture                                                                             |
+| 2   | lines with something on top of them, or clipped (Pages' status bar, which floats at the top of the window, is not counted)                                                                    |
+| 3   | lines that end more than 1.5 pt past their column, or that start in the gutter (a reference list's line, drawn from the PDF's runs: past where the PDF prints it, if that is past the column) |
+| 4   | lines whose word spaces are under 2/3 or over twice the face's own space                                                                                                                      |
+| 5   | PDF lines that are not drawn within 0.5 pt of the PDF (baseline and left edge; 1.5 pt for the right edge), counted at rest after every edit                                                   |
+| 6   | columns that start with a different line than the PDF's, at rest                                                                                                                              |
+| 7   | things on a sheet that a PDF does not print: LaTeX drawn as text, a citation drawn as its key, a note, a chip or a mark                                                                       |
+| 8   | PDF lines whose words are nowhere on the sheet, at rest                                                                                                                                       |
+| 9   | lines above the caret that move or break anew while typing (the worst frame of each edit)                                                                                                     |
+| 10  | lines below the caret that move by something other than whole lines while typing                                                                                                              |
+| 11  | places where the caret was not at the character just typed (or just clicked after), or was out of the window                                                                                  |
+| 12  | new paragraphs (Enter) whose gap from the one before is more than 0.5 pt off the paper's                                                                                                      |
+| 13  | edits whose saved file is not exactly the edit                                                                                                                                                |
+| 14  | lines outside the edited blocks that move when the build lands                                                                                                                                |
+| 15  | lines that end up in another column or on another page when the build lands                                                                                                                   |
+| 16  | body paragraphs that the page's line breaker breaks differently from TeX (they rebreak when the build lands)                                                                                  |
+| 17  | edits whose landing shows two builds at once (for example, new lines next to the old citations)                                                                                               |
 
 ## The scorecard
 
@@ -206,6 +206,14 @@ On the kit, #569 brought 3, 5, 6, 8 and 10 down (5 from 4517 to 2615, 10 from 25
 three numbers went up: 1 from 15 to 26, 9 from 4 to 25 and 14 from 474 to 614. Both kit runs used
 this check, on `main` at 2ed999f, once with #569's five files set back to 44aa903. The largest
 change: while typing in the list (edit 6), 15 lines above the caret move by 8 to 17 pt.
+
+The kit's reference list, on page 6, was drawn blank: its runs were fitted to the PDF while their
+block was out of sight, and were put off every sheet (`fitRuns`, nodes/hard.ts). The recorder also
+read only the page's own lines, not the list's runs. With both fixed (BIB-FIT), the kit's 5 went
+from 2615 to 2315 and its 8 from 744 to 444. On page 6 alone, 5 went from 336 to 36 (from 28 lines
+to 3 at each of the 12 rests) and 8 from 312 to 12 (from 26 to 1). The list's lines that TeX hangs
+1.6 to 1.7 pt past the column (a hyphen or a comma in the margin, from microtype) are drawn there,
+and 3 counts a list's line only past where the PDF prints it.
 
 ### How long it takes
 
