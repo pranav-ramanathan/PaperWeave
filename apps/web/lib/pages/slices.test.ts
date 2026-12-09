@@ -1,10 +1,11 @@
 // The pure parts of the Pages view: line breaking (lines.ts) and the grid of slices (slices.ts).
-import { schema } from '@paperweave/bridge';
+import { model, projector, schema } from '@paperweave/bridge';
+import { parse } from '@paperweave/latex';
 import { type Block, sliceOfLine } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { expect, test } from 'vitest';
 import { breakLines, keepLines, type Measure, type Para, widthOf } from './lines';
-import { ARTICLE, columnSwitch, type Frame, q } from './sheets';
+import { ARTICLE, columnSwitch, columnTurns, type Frame, q } from './sheets';
 import { itemMargins, jumpAt, offset, place, rowBox, sliceOfRow, target } from './slices';
 
 // A font where every character is 7 px wide and a space 3 px: widths are easy to check.
@@ -153,6 +154,67 @@ test('a block switches to one column across the text after \\onecolumn, and back
   expect(columnSwitch(raw('\\begin{verbatim}\n\\onecolumn\n\\end{verbatim}'))).toBeNull();
   expect(columnSwitch(raw('\\onecolumnfoo'))).toBeNull();
   expect(columnSwitch(para(schema.text('the onecolumn option')))).toBeNull();
+});
+
+test('only a \\onecolumn TeX runs where it stands turns the page: not in the preamble, a definition, braces, \\verb, or \\iffalse', () => {
+  /** The blocks set across the whole text, walked as the view walks the document. */
+  const across = (body: string, preamble = '') => {
+    const doc = projector(schema)(
+      model(
+        parse(
+          `\\documentclass[twocolumn]{article}\n${preamble}\\begin{document}\n\n${body}\n\n\\end{document}\n`,
+        ),
+      ),
+    );
+    const turns = columnTurns();
+    let on = false;
+    const out: string[] = [];
+    doc.forEach((node) => {
+      if (on) out.push(node.type.name === 'raw_block' ? node.attrs.src.trim() : node.textContent);
+      const turn = turns(node);
+      if (turn) on = turn === 'one';
+    });
+    return out;
+  };
+  // ICML's appendix, and a `\\onecolumn` after a `\\fi`: these turn it.
+  expect(across('First.\n\n\\newpage \\appendix \\onecolumn\n\n\\section{A}\nApp.')).toEqual([
+    'A',
+    'App.',
+    '\\end{document}',
+  ]);
+  expect(across('\\iffalse\nHidden.\n\\fi\n\n\\onecolumn\n\nApp.')).toEqual([
+    'App.',
+    '\\end{document}',
+  ]);
+  // In the preamble, defined or patched in: TeX runs it later, if ever.
+  expect(
+    across('First.\n\nSecond.', '\\newcommand{\\appendixpage}{\\clearpage\\onecolumn}\n'),
+  ).toEqual([]);
+  expect(across('First.', '\\let\\origonecolumn\\onecolumn\n')).toEqual([]);
+  expect(
+    across('\\twocolumn[\\title{T}]\n\nFirst.', '\\pretocmd{\\appendix}{\\onecolumn}{}{}\n'),
+  ).toEqual([]);
+  // Defined in the body, in braces, printed as written.
+  for (const kept of [
+    '\\newcommand{\\app}{\\onecolumn}',
+    '\\newcommand\\app\\onecolumn',
+    '\\renewcommand*{\\app}[1][x]{\\clearpage\\onecolumn #1}',
+    '\\def\\app#1{\\onecolumn}',
+    '\\let\\a=\\onecolumn',
+    '\\apptocmd{\\appendix}{\\onecolumn}{}{}',
+    '{\\onecolumn}',
+    'Use \\verb|\\onecolumn| to switch.',
+    'Use \\verb*+\\onecolumn+ or \\lstinline[language=TeX]{\\onecolumn} to switch.',
+  ])
+    expect(across(`${kept}\n\nAfter.`), kept).toEqual([]);
+  // Skipped by `\\iffalse`, to its `\\fi`: one of its own, one that ends a paragraph, nested.
+  expect(across('\\iffalse\n\\onecolumn\n\\fi\n\nAfter.')).toEqual([]);
+  expect(
+    across(
+      '\\iffalse\n\\newpage\n\\appendix\n\\onecolumn\n\\section{Hidden}\nHidden text.\n\\fi\n\n\\section{Conclusion}\nEnd.',
+    ),
+  ).toEqual([]);
+  expect(across('\\iffalse\n\\ifdefined\\x\n\\fi\n\\onecolumn\n\\fi\n\nAfter.')).toEqual([]);
 });
 
 test('every slice starts a whole number of columns down the galley', () => {

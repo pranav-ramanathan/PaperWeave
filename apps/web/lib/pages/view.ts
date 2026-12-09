@@ -97,7 +97,7 @@ import { unprintedOf } from './pageone';
 import { pressOf } from './press';
 import { readScreen } from './selection';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
-import { ARTICLE, columnSwitch, drawSheets, type Frame, headOf, q, wholeOf } from './sheets';
+import { ARTICLE, columnTurns, drawSheets, type Frame, headOf, q, wholeOf } from './sheets';
 import {
   itemMargins,
   jumpAt,
@@ -195,7 +195,7 @@ type Laid = {
   settled: Settled;
   /** Laid out on an estimate (far.ts): estimated lines, or a box's height not asked for yet. */
   rough?: boolean;
-  /** Set across the whole text, on a page of one column (after `\onecolumn`: `columnSwitch`). */
+  /** Set across the whole text, on a page of one column (after `\onecolumn`: `columnTurns`). */
   whole?: boolean;
 };
 
@@ -704,6 +704,7 @@ function lay(
     let height = 0;
     /** The blocks from here on are set across the whole text (after `\onecolumn`). */
     let across = false;
+    const turns = columnTurns();
     doc.forEach((node, start) => {
       const name = node.type.name;
       const role = roleOf(ctx.parts, node);
@@ -716,8 +717,9 @@ function lay(
       // command; the paginator starts a page there (`Block.whole`).
       const whole = across || undefined;
       const fw = whole ? wholeOf(f) : f;
-      const turn = f.cols > 1 ? columnSwitch(node) : null;
-      if (turn) across = turn === 'one';
+      // Every block is read, for the `\iffalse` it may open; one that prints nothing turns nothing.
+      const turn = f.cols > 1 ? turns(node) : null;
+      if (turn && role?.kind !== 'unprinted') across = turn === 'one';
       // Printed nothing: no room, no glue, and not between the blocks around it. It stays in the
       // document (a box of no height), and the next block is set as if it were not there.
       if (role?.kind === 'unprinted') {
