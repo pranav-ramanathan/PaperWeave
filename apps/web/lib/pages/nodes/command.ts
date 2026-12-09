@@ -199,15 +199,15 @@ const CSS = `
    fitted by scaleX(0.9846), and in the abstract, at 13.33 px, 49 px, drawn 48.25 in a box of
    51.44; \\cite's [1] was 15 px at both sizes, and given 13.75 there. KaTeX's sans was 34 px for
    its 33.2 (G1-F27), CELLFORMER's small capitals 89 px for 90.16 (F27-SMALLCAPS). Unhinted, the
-   same as the formulas (math.ts). Not LaTeX drawn in its stead, nor the field a command is
-   typed in: they are measured as the text around them is, hinted where it is (view.ts).
+   same as the formulas (math.ts). LaTeX drawn in its stead too: it is measured as the text
+   around it is, unhinted (pages-view.css, .pg-l). Not the field a command is typed in.
    Unhinted, a face's ascent and descent are not whole pixels either, and an inline box of the
    line's height set by them sits up to a pixel off the line's own: each line with a \\ref or a
    footnote's mark was 1 px (0.74 pt) taller than TeX's (phd-student, pages-fidelity). So the
    characters take no height in the line (line-height 0, as a footnote's mark already has; their
    box and what is painted on it are the face's, not the line's), and a box keeps the line's
    height, hinted as the text is, around its letters (pw-c-fit). */
-.pw-c:not(.pw-c-source,.pw-open,.pw-c-box),.pw-c-fit{text-rendering:geometricPrecision;line-height:0}
+.pw-c:not(.pw-open,.pw-c-box),.pw-c-fit{text-rendering:geometricPrecision;line-height:0}
 .pw-c-key,.pw-c-unknown{color:${MUTED}}
 .pg-galley .pw-c.pw-c-mono{font-family:var(--pw-font-mono),monospace;font-style:normal}
 /* A footnote's mark, raised. No height of its own in the line (LINEMAP-FOOTNOTE): at the line's
