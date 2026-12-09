@@ -1,0 +1,141 @@
+% A conference paper for tests/e2e/pages-rest.spec.ts, in our own words, set as ICML's template
+% sets its pages: article in two columns started by \twocolumn[...] around the title block, in
+% Times, with 6pt between paragraphs and no indent; an affiliation notice that prints no text where
+% it is written (a footnote without a mark, made in a style file as the template makes it:
+% notice.sty), with comment lines above it in the same paragraph as the template has them; a link
+% set on a line of its own by \begin{center}; a \medskip; a list; a footnote; and enough text to
+% fill the first page and go on to the second.
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.75in,columnsep=0.25in]{geometry}
+\usepackage{times}
+\setlength\parskip{6pt}
+\setlength\parindent{0pt}
+\usepackage{notice}
+
+\begin{document}
+
+\twocolumn[
+\begin{center}
+  {\Large\bfseries How Long Does Dough Rise?\par}
+  \vspace{1em}
+  Hal Baker \quad Ida Crumb\par
+  \vspace{1.5em}
+\end{center}
+]
+
+% The notice goes after the title block, and the braces stay even when there is nothing to add
+% before the affiliations:
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+We timed four hundred batches of bread dough from mixing to the moment they doubled. The time
+depends on the room more than on the recipe: a warm kitchen halves it, and a cold one can make it
+three times as long. We give a rule of thumb that a home baker can use with a thermometer.
+\end{abstract}
+
+\section{Introduction}
+
+Every recipe for bread says how long the dough should rise, and almost every baker has found that
+the recipe was wrong. The dough is slow on a winter morning and quick on a summer afternoon, and
+the same loaf can take an hour one day and three the next.
+
+We wanted to know how much of this is the room and how much is the dough. We kept a log of every
+batch we made over two years, with the temperature of the kitchen, the flour, the water and the
+yeast, and the time it took to double.
+
+The code that reads the log and fits the curves is at
+\begin{center}
+\texttt{https://example.org/dough-timer}
+\end{center}
+and the log itself is beside it, one line for each batch.
+
+\medskip
+
+This paper has three parts. Section~\ref{sec:log} describes the log and how we measured a rise.
+Section~\ref{sec:fit} fits a curve to the times. Section~\ref{sec:rule} turns the curve into a
+rule that fits on a card by the oven.
+
+\section{The log}
+\label{sec:log}
+
+A batch was five hundred grams of flour, three hundred and twenty of water, ten of salt and a
+measured amount of yeast. We mixed by hand for ten minutes, put the dough in a straight-sided jar
+with a band at its starting height, and noted the time.
+
+The dough had doubled when its top reached a second band at twice the starting height. We looked
+every ten minutes, so each time is known to within ten minutes; a camera on a few of the batches
+showed that this was close enough.\footnote{The camera took a picture every minute; its times
+were never more than six minutes from ours.}
+
+We noted four temperatures for each batch:
+\begin{itemize}
+  \item the room, read from a thermometer on the shelf;
+  \item the flour, read with a probe before mixing;
+  \item the water, read as it was poured;
+  \item the dough, read with the probe after mixing.
+\end{itemize}
+The dough's temperature is the one that matters, and it is close to the average of the other three
+weighted by how much of each goes in.
+
+Some batches were left out of the log. A batch that was knocked over, or forgotten past the second
+band, or made with old yeast that did not rise at all, tells us nothing about the time to double.
+We kept three hundred and eighty-one of the four hundred.
+
+The yeast came from three packets over the two years. We tested each packet on the day it was
+opened, by proving a spoonful in warm sugared water, and all three foamed within ten minutes.
+
+\section{Fitting a curve}
+\label{sec:fit}
+
+Yeast works faster when it is warm, up to a point. Between eighteen and thirty degrees the time to
+double falls by about a third for every four degrees, and a straight line through the logarithm of
+the time fits the log well.
+
+Below eighteen degrees the line is too hopeful: the dough is slower than it predicts, and at twelve
+degrees it is twice as slow. Above thirty the yeast begins to suffer and the dough is no faster,
+and at thirty-six it is slower again.
+
+We fitted the line on the batches between eighteen and thirty degrees and left the others out of
+the fit. Its slope did not change when we fitted the first year and the second year on their own,
+and the two years' lines cross within a degree of each other.
+
+The amount of yeast moves the line up and down without changing its slope. Doubling the yeast
+takes about a quarter off the time, at any temperature in the range; halving it adds about a
+third.
+
+Salt slows the dough a little, and sugar in small amounts speeds it a little, but neither moved
+the time by more than the ten minutes we could measure. We left both out of the curve.
+
+\section{A rule for the kitchen}
+\label{sec:rule}
+
+The curve gives a rule that is easy to remember. At twenty-four degrees, with seven grams of yeast
+to five hundred of flour, the dough doubles in about ninety minutes. Every four degrees warmer
+takes a third off; every four degrees cooler adds half again.
+
+A baker who knows the dough's temperature can then plan the day: mix the dough, read the probe,
+and set a timer. We have used the rule for six months and it has not been more than twenty minutes
+out.
+
+The rule does not hold below eighteen degrees or above thirty. In a cold kitchen it is better to
+warm the water so that the dough starts in the range; in a hot one, to use cold water.
+
+\section{What we did not measure}
+
+We did not change the flour. All the batches used the same white bread flour, and a wholemeal
+dough, which holds more water and feeds the yeast differently, may rise on another curve.
+
+We did not measure the second rise, after shaping, which is shorter and harder to judge by eye. Nor
+did we measure how the time to double relates to how good the bread is; a slow rise is often said
+to taste better, and we would like to test that.
+
+Our kitchen is at sea level. Bakers in the mountains say that dough rises faster there, and the
+lower pressure would explain it; we have not been able to check.
+
+\section{Conclusion}
+
+How long dough takes to rise is mostly a question of temperature, and a thermometer answers it
+better than a recipe does. The rule in Section~\ref{sec:rule} has kept our bread on time, and the
+log is there for anyone who wants to fit their own.
+
+\end{document}

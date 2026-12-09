@@ -652,6 +652,7 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
     had.lineHeight === want.lineHeight &&
     had.height === want.height &&
     had.preserveHeight === want.preserveHeight &&
+    had.blank === want.blank &&
     had.span === want.span &&
     had.float === want.float &&
     had.space === want.space &&
@@ -907,6 +908,7 @@ function lay(
                 kind: 'box',
                 height: laid.lh,
                 preserveHeight: role?.kind === 'box' ? role.preserveHeight : undefined,
+                blank: role?.kind === 'box' ? role.blank : undefined,
                 space,
                 at,
                 changed,

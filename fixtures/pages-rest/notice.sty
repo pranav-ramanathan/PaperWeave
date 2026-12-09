@@ -1,0 +1,6 @@
+% The notice at the foot of the first column, as a conference's style file makes it: written in
+% the paper after the title block, it prints nothing there; its text is a footnote without a mark.
+\ProvidesPackage{notice}
+\newcommand{\printAffiliationsAndNotice}[1]{{\let\thefootnote\relax\footnotetext{%
+  \hspace*{-\footnotesep}#1Bakery Science Group, Rye Town. Correspondence to: Hal Baker.\ \\
+  Draft. Under review.}}}
