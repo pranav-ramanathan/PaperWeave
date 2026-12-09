@@ -3,7 +3,8 @@
 // Runs only where the web server was started with the switch on; the rest of the suite is the
 // proof that with it off nothing changes.
 import { expect, test } from '@playwright/test';
-import { newPaper, person, showSource, signIn } from './helpers';
+import { newPaper, person, run, showSource, signIn } from './helpers';
+import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
@@ -62,4 +63,28 @@ test('with PAGES on the editor shows the pages at the full width and no PDF pane
   await expect(pagesView).toBeVisible();
   await expect(pdfPane).toBeHidden();
   await expect(handle).toBeHidden();
+});
+
+// A file read before \begin{document} holds definitions, and Pages draws the paper, not them: it
+// opens in Source alone. With Pages on (the default) the old visual view is offered nowhere, and
+// that file had been the one place left that still offered it (the View group's "Visual").
+test('with PAGES on a file of definitions opens in Source, with no old visual view to choose', async ({
+  browser,
+}) => {
+  const { page, email } = await person(browser, 'pages-rails-defs');
+  await signInWithPaper(page, email, `pages-rails-defs ${run}`, [
+    {
+      path: 'main.tex',
+      text: '\\documentclass{article}\n\\input{macros}\n\\begin{document}\nHello from \\sys.\n\\end{document}\n',
+    },
+    { path: 'macros.tex', text: '\\newcommand{\\sys}{PaperWeave}\n' },
+  ]);
+  await page.getByRole('link', { name: 'macros.tex' }).first().click();
+  await expect(page.getByRole('region', { name: 'Editor for macros.tex' })).toBeVisible();
+  await expect(page.locator('.editor .source .cm-content')).toContainText('\\newcommand');
+  await expect(page.getByRole('toolbar', { name: 'Editor tools' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'View' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Visual', exact: true })).toHaveCount(0);
+  await expect(page.locator('.editor .visual')).toBeHidden();
+  await expect(page.getByTestId('pages-view')).toHaveCount(0);
 });
