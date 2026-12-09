@@ -92,6 +92,7 @@ import {
   type PrintedNote,
   printedBuild,
   printedNotes,
+  setFootPictures,
   setPrinted,
 } from '../feet';
 import type { HardBuild, HardFeed } from '../hardfeed';
@@ -764,6 +765,8 @@ export function createHard(env: HardEnv): Hards {
     // After the galley: in the reading layout the footnotes come after the text.
     if (env.root.lastElementChild !== feetLayer) env.root.append(feetLayer);
     const next = new Map<number, number>();
+    /** The top of the highest note drawn as a picture at each slice's foot (`setFootPictures`). */
+    const tops = new Map<number, number>();
     const marks = new Map<string, { mark: string | null; text: string }>();
     const keep = new Set<PMNode>();
     /** The notes drawn as text at the foot (P15c, features/feet.ts): the lines the build printed. */
@@ -841,10 +844,12 @@ export function createHard(env: HardEnv): Hards {
       }
       v.el.dataset.state = v.state();
       // On its sheet, where the PDF has it.
+      const top = (r.page - 1) * (f.pageH + f.gap) + r.y * PX;
       v.el.style.left = `${r.x * PX}px`;
-      v.el.style.top = `${(r.page - 1) * (f.pageH + f.gap) + r.y * PX}px`;
+      v.el.style.top = `${top}px`;
       // The text keeps out of its room: from half a line above it to the column's foot.
       const slice = sliceOf({ page: r.page, x: r.x, y: r.y, width: 0 }, f);
+      tops.set(slice, Math.min(tops.get(slice) ?? top, top));
       const take = q(f.y + f.colH - r.y * PX + env.lineH / 2);
       if (take > 0) next.set(slice, Math.max(next.get(slice) ?? 0, take));
     }
@@ -862,6 +867,7 @@ export function createHard(env: HardEnv): Hards {
       }
     const same = next.size === room.size && [...next].every(([k, v]) => room.get(k) === v);
     room = next;
+    setFootPictures(env.bridge, tops);
     if (!marked_) setFootnotes(env.bridge, new Map());
     if (!same) queueMicrotask(() => env.resize());
   }
@@ -2293,6 +2299,7 @@ export function createHard(env: HardEnv): Hards {
       for (const v of footViews.values()) v.destroy();
       feetLayer.remove();
       setFootnotes(env.bridge, new Map());
+      setFootPictures(env.bridge, new Map());
       docs.close();
       crops.cache.clear();
       style.remove();

@@ -16,8 +16,12 @@
 //
 // A press on a note opens it for typing where it is drawn (footnote.ts `openNote`: the editor P27
 // opens under a mark is put over the note at the foot), with the caret where it was pressed.
-// A note that is not running text (a list in it), and `\footnotetext`, are still drawn as the
-// build's picture of them (nodes/hardview.ts), and keep their room as before.
+// A note that is not running text (a list in it), and `\footnotetext` (ICML's affiliation notice
+// is one), are still drawn as the build's picture of them (nodes/hardview.ts), and keep their room
+// as before. The rule is drawn once a column, above its first note, text or picture
+// (`footPictures`), as TeX draws `\footnoterule`: before, it was drawn above the first note drawn
+// as text, which put it through the last line of ICML's notice above that note. A class whose
+// `\footnoterule` is empty (IEEEtran, feet.ts `ruledFeet`) has none.
 import type { NotePart } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
@@ -25,13 +29,16 @@ import type { EditorView } from '@tiptap/pm/view';
 import { sliceOf } from '../anchors';
 import type { PagesFeature } from '../feature';
 import {
+  footPictures,
   type FootSpot,
   noteDocOf,
   noteEnds,
   noteRulesOf,
   noteTypeOf,
+  onFootPictures,
   onPrinted,
   printedNotes,
+  ruledFeet,
   setDrawn,
   setFeet,
 } from '../feet';
@@ -197,6 +204,8 @@ export const feet: PagesFeature = {
     /** Where each note is drawn, by its mark's place: its column's left and its first row's top. */
     let spots = new Map<number, { left: number; top: number; bottom: number }>();
     let drawnFrom = '';
+    /** Whether the class draws `\footnoterule` (feet.ts `ruledFeet`): read once the text is here. */
+    let ruled: boolean | undefined;
 
     /** The `i`th note of block `b`, in its marks' order (as feature.ts `notesOf` counts them). */
     const noteOf = (b: number, i: number) => {
@@ -288,10 +297,16 @@ export const feet: PagesFeature = {
         });
         slices.push({ k, parts, baselines });
       }
+      // The notes drawn as the build's pictures, by slice: the rule goes above them too.
+      const pictured = footPictures(bridge);
+      const text = env.source.ytext;
+      ruled ??= text.length ? ruledFeet(text.toString()) : undefined;
       const key = JSON.stringify([
         gen,
+        ruled,
         open,
         face().below,
+        [...pictured],
         slices.map((s) => [
           s.k,
           s.baselines,
@@ -306,17 +321,27 @@ export const feet: PagesFeature = {
       const counted = { m: null as Map<PMNode, number> | null };
       const out: Node[] = [];
       const nextSpots = new Map<number, { left: number; top: number; bottom: number }>();
-      for (const { k, parts, baselines } of slices) {
-        const x = target(k, f).x;
-        // \footnoterule: 3pt above the first note's top, .4pt thick, .4 of the column wide.
+      /**
+       * \footnoterule: 3pt above the column's first note's top, .4pt thick, .4 of the column wide;
+       * none where the class's is empty.
+       */
+      const ruleOver = (k: number, top: number) => {
+        if (ruled === false) return;
         const rule = document.createElement('div');
         rule.className = 'pg-fnrule';
         rule.setAttribute('aria-hidden', 'true');
-        rule.style.left = `${x}px`;
-        rule.style.top = `${baselines[0]![0]! - rules.sep - 3 * (96 / 72.27)}px`;
+        rule.style.left = `${target(k, f).x}px`;
+        rule.style.top = `${top - 3 * (96 / 72.27)}px`;
         rule.style.width = `${0.4 * f.colW}px`;
         rule.style.height = `${0.4 * (96 / 72.27)}px`;
         out.push(rule);
+      };
+      // A column whose notes are all pictures has its rule above them.
+      for (const [k, top] of pictured) if (!slices.some((s) => s.k === k)) ruleOver(k, top);
+      for (const { k, parts, baselines } of slices) {
+        const x = target(k, f).x;
+        // Above the first note, or above a note drawn as a picture higher up the foot.
+        ruleOver(k, Math.min(baselines[0]![0]! - rules.sep, pictured.get(k) ?? Infinity));
         parts.forEach((p, pi) => {
           const mark = markOf(p.atom, view.state.doc, counted);
           const group = document.createElement('div');
@@ -414,6 +439,7 @@ export const feet: PagesFeature = {
     const stops = [
       onPrinted(bridge, () => env.relayout('rebreak')),
       onFootnotes(bridge, () => view && draw(view)),
+      onFootPictures(bridge, () => view && draw(view)),
     ];
 
     return {
