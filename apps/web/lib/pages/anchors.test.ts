@@ -82,7 +82,7 @@ test('a short centered paragraph starts at the build’s first glyph', () => {
   expect(settledOf(node, parts, state, set).shift).toBe(0);
 });
 
-test('an edit unpins only the block edited; the pages are the build’s up to it and flow from it', () => {
+test('an edit unpins only the block edited; it flows from the block before it, and the blocks after it stay where the build set them while it ends above them', () => {
   const f = ARTICLE;
   const baseline = 14;
   const texts = ['First block here.', 'Second block, edited.', 'Third block.', 'Fourth block.'];
@@ -139,10 +139,12 @@ test('an edit unpins only the block edited; the pages are the build’s up to it
   // Only the edited block is unpinned, and changed; the blocks after it are still pinned...
   expect(after.map(({ node }) => pins.has(node))).toEqual([true, false, true, true]);
   expect(after.map(({ s }) => s.changed)).toEqual([false, true, false, false]);
-  // ...but where they go is the page builder's, from the bottom of the one before the edit.
+  // ...the edited one is the page builder's, from the bottom of the one before it, and the blocks
+  // after it, still one line under it, are where the build set them (packages/layout settled.ts).
   const pag = pages(after);
-  expect(pag.places.map((p) => p.fixed)).toEqual([0, undefined, undefined, undefined]);
+  expect(pag.places.map((p) => p.fixed)).toEqual([0, undefined, 0, 0]);
   expect(pag.tops[1] - pag.tops[0]).toBeCloseTo(f.lineH, 9);
+  expect(pag.tops.slice(2)).toEqual(pages(before).tops.slice(2));
 });
 
 test('a block whose lines are not its pin’s, or that the build did not see, is not set by it', () => {

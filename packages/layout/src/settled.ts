@@ -18,14 +18,19 @@
 //     taller than TeX's), they are fitted into it: first the glue between them is let go, then a
 //     box is given less room than its height (`Place.room`; what it draws is centred in it).
 //     Each is then where `Place.set` says.
+//     A box that draws nothing (`Block.blank`: a `\begin{center}`, for the room TeX leaves
+//     around what it centres) is glue there: it takes the room they leave it, down to none.
 //   - A box the build set out of reading order is a float (`floatsOf`): it is put where the build
 //     put it, once, apart from the blocks around it (`Place.apart`), and they are set as if it
 //     were not among them. What waits is set clear of it: below a float at the head of the page.
 // - Out of step, from a block that `changed` (or one whose place the build's pages cannot give
 //   any more): the page builder lays the blocks out from the bottom of the last one set, as it
-//   does a paper no build has seen (`buildColumn`). It is in step again from a page that starts
-//   where the build's page of the same number started (a block and line with `at`), as the
-//   paginator's incremental run stops where a page starts where it did before.
+//   does a paper no build has seen (`buildColumn`). It is in step again at the next block the
+//   build proved whose place is on the slice being filled and not above what is set there
+//   (`rejoins`): a paragraph TeX printed nothing for (no line of it to prove) or one typed in
+//   moves only what is between it and that block, not the rest of the paper. Failing that, from
+//   a page that starts where the build's page of the same number started (a block and line with
+//   `at`), as the paginator's incremental run stops where a page starts where it did before.
 //   - A title across the columns, and a LaTeX float set apart (`Block.float`), stay where the
 //     build set them while the text around them flows: LaTeX moves neither for the text written
 //     around it. A column starts below such a float if the build set no text above it there
@@ -441,7 +446,12 @@ export function paginateSettled(
    * earlier than the build's, and the walk going on at the build's would leave the slices between
    * blank.
    */
-  const flow = (b: number, line: number, again = false): [number, number, boolean] | null => {
+  const flow = (
+    b: number,
+    line: number,
+    again = false,
+    after = n,
+  ): [number, number, boolean] | null => {
     done = done.filter((f) => held[f.b] || f.b < b);
     const from = b;
     for (;;) {
@@ -473,6 +483,7 @@ export function paginateSettled(
       for (let i = b; i <= next.block && i < n; i++) {
         if (held[i]) continue;
         const from = i === b ? line : 0;
+        if (from === 0 && i > after && rejoins(i)) return [i, 0, false];
         const to = i === next.block ? next.line : rowsOf(blocks[i]);
         for (let r = from; r < to; r++) stack(i, r);
       }
@@ -493,13 +504,15 @@ export function paginateSettled(
     });
     return h;
   };
-  const canShrink = (block: Block) => isBox(block) && !block.preserveHeight;
+  /** A box that draws nothing (`Block.blank`): it is glue, and gives as glue does, all of it. */
+  const blank = (block: Block) => isBox(block) && !!block.blank;
+  const canShrink = (block: Block) => isBox(block) && !block.preserveHeight && !block.blank;
   /**
    * Whether `rows` can be fitted into `room` (`fit`). Their lines of text cannot give. A box gives
    * a line at most, and a third of its height at most: a display is drawn in whole lines, so it
    * has up to a line of room that is not ink, but a box given less than that would lose some of
    * what it draws (a place-holder's last rows or a one-line box's only line). A PDF crop can have
-   * ink down to its edge and needs its full height.
+   * ink down to its edge and needs its full height. A box that draws nothing can give all of it.
    */
   const fits = (rows: Rows, room: number) => {
     let lines = 0;
@@ -507,6 +520,7 @@ export function paginateSettled(
     let most = 0;
     for (const [w] of rows) {
       const h = rowHeight(blocks[w], rules);
+      if (blank(blocks[w])) continue;
       if (!canShrink(blocks[w])) lines += h;
       else [boxes, most] = [boxes + h, Math.max(most, h)];
     }
@@ -520,8 +534,9 @@ export function paginateSettled(
    * `end` (where the next proven row is, whose glue above is `after`), which is less than they
    * take as they are (`fits` says whether it can be done). The glue gives first, all of it by the
    * same share (the glue above the proven row too, so that a display stays in the middle of its
-   * room); then the boxes are given less room than their height, each by the same share. Kept to
-   * 1/64: the unit the page is laid out in, so that the rows below add up as they do there.
+   * room; a box that draws nothing is glue); then the boxes are given less room than their
+   * height, each by the same share. Kept to 1/64: the unit the page is laid out in, so that the
+   * rows below add up as they do there.
    */
   const fit = (rows: Rows, from: number, end: number, after: number, head: boolean) => {
     const unit = (v: number) => Math.round(v * 64) / 64;
@@ -531,7 +546,8 @@ export function paginateSettled(
     let lines = 0;
     rows.forEach(([w, r], i) => {
       if (r === 0 && !(head && i === 0)) glue += blocks[w].space ?? 0;
-      if (canShrink(blocks[w])) boxes += blocks[w].height!;
+      if (blank(blocks[w])) glue += blocks[w].height!;
+      else if (canShrink(blocks[w])) boxes += blocks[w].height!;
       else lines += rowHeight(blocks[w], rules);
     });
     const spare = room - lines - boxes;
@@ -541,7 +557,8 @@ export function paginateSettled(
     rows.forEach(([w, r], i) => {
       if (r === 0 && !(head && i === 0)) top += g * (blocks[w].space ?? 0);
       const h = rowHeight(blocks[w], rules);
-      const less = canShrink(blocks[w]) && s < 1 && h > 0 ? unit(h * s) : undefined;
+      const share = blank(blocks[w]) ? g : canShrink(blocks[w]) ? s : 1;
+      const less = share < 1 && h > 0 ? unit(h * share) : undefined;
       stack(w, r, r === 0 ? unit(top) : undefined, less);
       top += less ?? h;
     });
@@ -672,6 +689,22 @@ export function paginateSettled(
   /** Whether the build's place for a row can still be had: not above what is set already. */
   const behind = (a: Anchor) =>
     a.slice < k || (!!mark && a.slice === mark.slice && a.top <= mark.top);
+  /**
+   * Whether the walk, out of step, is in step again at block `i` (`flow`): a block the build
+   * proved, on the slice being filled, whose first row's place there is not above what is set
+   * (`behind`, `over`), the notes at the slice's foot so far as the build set them. Not where a
+   * box after it that the build set out of reading order, and that the walk would set apart again
+   * once in step, is on this slice above what is set: the rows laid out here are not clear of it.
+   */
+  const rejoins = (i: number) => {
+    const at = anchors[i];
+    if (!at || apart[i]) return false;
+    const a = at[0]!;
+    const set = empty ? 0 : y;
+    if (floats.some((f) => f.b > i && !held[f.b] && f.slice === k && f.top < set - FIT))
+      return false;
+    return a.slice === k && !behind(a) && feetAsBuilt() && between([], i, 0, a);
+  };
   while (b < n) {
     // A float is where the build set it, whatever the walk is doing around it.
     if (apart[b] && line === 0) {
@@ -694,7 +727,7 @@ export function paginateSettled(
     } else {
       // Out of step: from the first block waiting (they are as the build saw them, but where
       // they go now is the page builder's), or this one.
-      const back = wait.length ? flow(wait[0], 0, true) : flow(b, line, true);
+      const back = wait.length ? flow(wait[0], 0, true, b) : flow(b, line, true, b);
       wait = [];
       if (!back) break;
       [b, line] = back;

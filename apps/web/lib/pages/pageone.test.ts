@@ -84,11 +84,13 @@ test('layout-only commands have no source row between editable paragraphs', () =
     '\\end{center}',
     '\\medskip % vertical space',
   ]);
+  // Room in the live flow, drawn as nothing (`blank`): once a build has settled the lines around
+  // one, it takes only the room the build left between them (packages/layout settled.ts).
   const roles = rolesOf(doc, LOOK, 20);
   expect(directives.map((node) => roles.get(node))).toEqual([
-    { kind: 'box', height: 40 },
-    { kind: 'box', height: 20 },
-    { kind: 'box', height: 20 },
+    { kind: 'box', height: 40, blank: true },
+    { kind: 'box', height: 20, blank: true },
+    { kind: 'box', height: 20, blank: true },
   ]);
   expect(blocks.filter((node) => node.isTextblock).map((node) => node.textContent)).toEqual([
     'Centered text.',
