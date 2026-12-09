@@ -1,8 +1,8 @@
 % Two columns as ICML's template sets them (\twocolumn[...] around a one-line title, no class
 % option, the affiliation notice a \footnotetext without a mark at the foot of the first column,
-% lists indented 2em as icml2026.sty indents them), and a list whose second item starts near the
-% foot of the first column and goes on at the head of the second (tests/e2e/pages-columns.spec.ts).
-% The text is made up.
+% written with comment lines in its paragraph as the template writes it, lists indented 2em as
+% icml2026.sty indents them), and a list whose second item starts near the foot of the first column
+% and goes on at the head of the second (tests/e2e/pages-columns.spec.ts). The text is made up.
 \documentclass[10pt,letterpaper]{article}
 \usepackage[margin=1in]{geometry}
 
@@ -24,7 +24,9 @@
 \end{center}
 ]
 
-\printAffiliationsAndNotice{}
+% The notice goes after the title block. Keep the braces even when there is nothing to put
+% before the affiliations:
+\printAffiliationsAndNotice{}  % the notice (needed even if empty)
 
 \section{Introduction}
 
