@@ -53,6 +53,7 @@
       "numberSample": ["2.1.", "3.1."]
     }
   },
+  "theorems": {},
   "fonts": [
     { "name": "CMR10", "type": "Type1", "chars": 11748, "sizes": [9.96] },
     { "name": "CMR8", "type": "Type1", "chars": 306, "sizes": [7.97] },
@@ -63,7 +64,7 @@
     { "name": "CMTI8", "type": "Type1", "chars": 13, "sizes": [7.97] }
   ],
   "ms": 0,
-  "v": 1,
+  "v": 2,
   "confidence": "high",
   "reasons": [],
   "usable": true,

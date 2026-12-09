@@ -104,8 +104,9 @@ async function exported(page: Page): Promise<string> {
   return Buffer.from(entries.find((e) => e.path === 'main.tex')!.bytes).toString();
 }
 
-/** A line the PDF prints: its page, its column (0 left, 1 right), its baseline, in points. */
-type Printed = { page: number; col: number; y: number; text: string };
+/** A line the PDF prints: its page, its column (0 left, 1 right), its baseline and the left and
+ * right edges of its text, in points. */
+type Printed = { page: number; col: number; y: number; left: number; right: number; text: string };
 
 /** The PDF's lines, each column's apart: the pieces of text on one baseline in one column. */
 async function printedLines(page: Page, build: string): Promise<Printed[]> {
@@ -114,15 +115,20 @@ async function printedLines(page: Page, build: string): Promise<Printed[]> {
   const out: Printed[] = [];
   (await pdfText(new Uint8Array(await pdf.body()))).forEach((p, i) => {
     const mid = p.view[2]! / 2;
-    const lines = new Map<string, { col: number; y: number; at: { x: number; s: string }[] }>();
+    const lines = new Map<
+      string,
+      { col: number; y: number; left: number; right: number; at: { x: number; s: string }[] }
+    >();
     for (const item of p.items) {
       if (!norm(item.str)) continue;
       const x = item.transform[4]!;
       const y = Math.round((p.view[3]! - item.transform[5]!) * 10) / 10;
       const col = x < mid ? 0 : 1;
       const key = `${col}:${y}`;
-      const line = lines.get(key) ?? { col, y, at: [] };
+      const line = lines.get(key) ?? { col, y, left: x, right: 0, at: [] };
+      line.left = Math.min(line.left, x);
       line.at.push({ x, s: item.str });
+      line.right = Math.max(line.right, x + item.width);
       lines.set(key, line);
     }
     for (const l of lines.values())
@@ -130,6 +136,8 @@ async function printedLines(page: Page, build: string): Promise<Printed[]> {
         page: i + 1,
         col: l.col,
         y: l.y,
+        left: l.left,
+        right: l.right,
         text: l.at
           .sort((a, b) => a.x - b.x)
           .map((a) => a.s)
@@ -459,27 +467,41 @@ test('ICML’s appendix after \\onecolumn: a new page, then one column across th
   expect(first && { page: first.page, col: first.col }).toEqual({ page: 3, col: 0 });
   expect(printed.filter((l) => l.page === 2 && l.col === 1 && norm(l.text).length > 6)).toEqual([]);
 
-  /** The appendix's rows (pages 3 and 4): none in a second column, nor in page 2's, and nearly
-   * all of a page's as wide as the text (a paragraph's last line and the heading are not). */
+  /** The appendix's rows (pages 3 and 4): none in a second column, nor in page 2's; and each that
+   * is a line the PDF prints past the first column's right edge (301 pt) starts where the PDF's
+   * does and is drawn past that edge too, within the text (to 540 pt). */
   const across = (rows: Row[]) => {
     const app = rows.filter((r) => r.sheet >= 3);
     expect(app.filter((r) => r.col !== 0).map((r) => r.text.slice(0, 30))).toEqual([]);
     expect(
       rows.filter((r) => r.sheet === 2 && r.col === 1).map((r) => r.text.slice(0, 30)),
     ).toEqual([]);
-    const page3 = app.filter((r) => r.sheet === 3);
-    expect(page3.length, 'rows on page 3').toBeGreaterThan(40);
-    const wide = page3.filter((r) => r.left < 72 + 20 && r.right > 540 - 10);
-    expect(wide.length, 'rows on page 3 as wide as the text').toBeGreaterThanOrEqual(
-      0.8 * page3.length,
-    );
+    // (A row of a few words can end many lines: only rows long enough to be one line's.)
+    const wide = app.flatMap((r) => {
+      const text = norm(r.text);
+      const l = printed.find(
+        (l) => l.page >= 3 && l.right > 320 && text.length >= 30 && isLine(text, norm(l.text)),
+      );
+      return l ? [{ r, l }] : [];
+    });
+    expect(wide.length, 'rows the PDF prints wider than a column').toBeGreaterThan(30);
+    expect(
+      wide
+        .filter(({ r, l }) => Math.abs(r.left - l.left) > 1 || r.right < 320 || r.right > 541)
+        .map(
+          ({ r, l }) =>
+            `page ${r.sheet}, ${r.left.toFixed(0)}–${r.right.toFixed(0)} pt (the PDF's ${l.left.toFixed(0)}–${l.right.toFixed(0)}): ${r.text.slice(0, 30)}`,
+        ),
+      'rows not drawn across the text as the PDF prints them',
+    ).toEqual([]);
   };
 
   // ---- Settled on the build: each row of the appendix where the PDF prints it.
   const rows = await drawnRows(page);
   const { wrong, checked, of } = misplaced(rows, printed, true, [3, 4]);
   expect(wrong, 'rows of pages 3 and 4 not where the PDF prints them').toEqual([]);
-  expect(of, 'rows on pages 3 and 4').toBeGreaterThan(60);
+  // (75 lines; the first of each paragraph is not a row of its own here: `drawnRows`.)
+  expect(of, 'rows on pages 3 and 4').toBeGreaterThan(50);
   expect(checked, 'rows of pages 3 and 4 held to the PDF').toBeGreaterThanOrEqual(0.9 * of);
   across(rows);
 

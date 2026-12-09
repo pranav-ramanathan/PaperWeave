@@ -367,6 +367,25 @@ describe('paginateSettled', () => {
     ]);
   });
 
+  test('a page \\onecolumn starts is where the build holds again, though what came before it flowed', () => {
+    // ICML's `\newpage \appendix \onecolumn`: a paragraph of commands (b) the build has no line
+    // of, so the page builder sets it. The appendix's heading (h) is taller here than TeX set it,
+    // and TeX's last row of c on sheet 1 is at its column's foot: the page builder, setting h and
+    // c from the head of sheet 1, ended the sheet a row earlier, and the walk never held again.
+    const TWO: Shape = { ...SHAPE, cols: 2 };
+    const blocks = [
+      text('a', 9, { at: rows(0, 0, 9) }),
+      text('b', 1, { changed: true }),
+      heading('h', { whole: true, lineHeight: 15 }),
+      text('c', 12, { whole: true, at: [...rows(2, 12, 9), ...rows(4, 0, 3)] }),
+      text('d', 2, { whole: true, at: rows(4, 30, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, TWO);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'b@0/90', 'h@2/0', 'c@2/12', 'd@4/30']);
+    expect(pag.places[3]).toEqual({ slice: 2, splits: [9, 9], fixed: 0 });
+    expect(pag.places[4].fixed).toBe(0);
+  });
+
   test('blocks before the changed one keep the build places; it flows from the last one set', () => {
     const blocks = [
       text('a', 4, { at: rows(0, 0, 4, 9.5) }),

@@ -60,6 +60,7 @@ import {
   type Rules,
   type Shape,
   shapeOf,
+  turnsAt,
 } from './paginate.ts';
 import { INF_PENALTY, type Slice } from './types.ts';
 
@@ -418,17 +419,25 @@ export function paginateSettled(
    * them is laid out where it is written, as any box, unless it is `held`; the floats set apart
    * before them, and those held, keep their room (the page builder's column starts below one
    * at the slice's head, and ends above one further down).
+   *
+   * With `again`, also up to the head of a page that `\onecolumn` or `\twocolumn` starts, past the
+   * first block: TeX starts it as it starts a page after `\clearpage`, whatever came before, so
+   * the walk goes on from there (true third): its blocks are set where the build set them, if
+   * they still can be. A heading there has no row the build proved; the paragraph under it does.
    */
-  const flow = (b: number, line: number): [number, number] | null => {
+  const flow = (b: number, line: number, again = false): [number, number, boolean] | null => {
     done = done.filter((f) => held[f.b] || f.b < b);
+    const from = b;
     for (;;) {
       if (b >= n) return null;
       // A page of one column (after `\onecolumn`) sets nothing in its other columns.
       if (emptyColumn(blocks, shape, k, b, line)) {
         open(k + 1, b, line);
-        if (inStep(b, line, k) && feetAsBuilt()) return [b, line];
+        if (inStep(b, line, k) && feetAsBuilt()) return [b, line, false];
         continue;
       }
+      if (again && b > from && turnsAt(blocks, b, line) && empty && feetAsBuilt())
+        return [b, line, true];
       open(k, b, line);
       let used = empty ? 0 : y;
       let bottom = used;
@@ -454,7 +463,7 @@ export function paginateSettled(
       if (next.block >= n) return null;
       open(k + 1, next.block, next.line);
       [b, line] = [next.block, next.line];
-      if (inStep(b, line, k) && feetAsBuilt()) return [b, line];
+      if (inStep(b, line, k) && feetAsBuilt()) return [b, line, false];
     }
   };
   /** The rows of the blocks waiting, in order: [block, row]. */
@@ -669,10 +678,11 @@ export function paginateSettled(
     } else {
       // Out of step: from the first block waiting (they are as the build saw them, but where
       // they go now is the page builder's), or this one.
-      const back = wait.length ? flow(wait[0], 0) : flow(b, line);
+      const back = wait.length ? flow(wait[0], 0, true) : flow(b, line, true);
       wait = [];
       if (!back) break;
       [b, line] = back;
+      if (back[2]) continue;
       fix(b, line);
       [b, line] = [b + 1, 0];
     }

@@ -58,6 +58,7 @@
       "aboveAgree": 0.5
     }
   },
+  "theorems": {},
   "fonts": [
     { "name": "LinLibertineT", "type": "Type1", "chars": 12822, "sizes": [8.97, 6.97, 7.97, 9.96] },
     { "name": "LinBiolinumT", "type": "Type1", "chars": 113, "sizes": [6.97] },
@@ -67,7 +68,7 @@
     { "name": "LinBiolinumTB", "type": "Type1", "chars": 14, "sizes": [17.22] }
   ],
   "ms": 0,
-  "v": 1,
+  "v": 2,
   "confidence": "high",
   "reasons": [],
   "usable": true,

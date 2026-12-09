@@ -430,6 +430,21 @@ describe('the traps', () => {
     expect(look.confidence).toBe('low');
   });
 
+  test('two columns, then an appendix across the whole text (\\onecolumn) longer than them: two columns', () => {
+    // ICML's papers end in `\newpage \appendix \onecolumn`. Here the appendix (pages 3 to 5) has
+    // more lines than the two columns: the whole text's edges were the strongest peaks, and the
+    // look had one column, as wide as the text, for the whole paper.
+    const two: [number, number][] = [
+      [72, 296],
+      [316, 540],
+    ];
+    const pages = [page(two), page([[72, 296]], 700, 24), ...[1, 2, 3].map(() => page([[72, 540]]))];
+    const look = learnLook({ pages, fonts: FONTS, prelude: prelude(72, 468) });
+    expect(look.columns.map(({ left, right }) => [left, right])).toEqual(two);
+    expect(look.columnChanges).toEqual([3, 4, 5]);
+    expect(look.reasons).toEqual(['columns-change']);
+  });
+
   test('where the PDF and TeX disagree, the PDF as shipped wins, and the look says so', () => {
     // TeX says the text starts at 110; every page has it at 100 (a \newgeometry, say).
     const pages = [page([[100, 500]]), page([[100, 500]])];

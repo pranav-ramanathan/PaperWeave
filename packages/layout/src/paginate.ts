@@ -360,8 +360,7 @@ export function check(blocks: readonly Block[]) {
  * between that one and `b`), nothing else. */
 export function penaltyAt(blocks: readonly Block[], b: number, line: number, rules: Rules) {
   const block = blocks[b];
-  // `\onecolumn` and `\twocolumn` start a page.
-  if (line === 0 && b > 0 && !!block.whole !== !!blocks[b - 1].whole) return -INF_PENALTY;
+  if (turnsAt(blocks, b, line)) return -INF_PENALTY;
   if (line === 0) return keeps(blocks, b) ? INF_PENALTY : (block.penalty ?? 0);
   if (block.kind !== 'text') return INF_PENALTY; // a heading's lines stay together
   // The first paragraph after a heading cannot be broken after its first line (LaTeX's
@@ -468,6 +467,10 @@ const sameShape = (shape: Shape, a: number, b: number) =>
     b >= shape.first.length &&
     a % (shape.cols ?? 1) === b % (shape.cols ?? 1));
 
+/** Whether row `line` of block `b` starts a page: `\onecolumn` or `\twocolumn` is before it. */
+export const turnsAt = (blocks: readonly Block[], b: number, line: number) =>
+  line === 0 && b > 0 && !!blocks[b].whole !== !!blocks[b - 1].whole;
+
 /**
  * Whether column `k` is left empty where it would start with row `line` of block `b`: it is not
  * a sheet's first, and that row is of a block set across the whole text, or is the first of a
@@ -481,7 +484,7 @@ export function emptyColumn(
   line: number,
 ) {
   if (k % (shape.cols ?? 1) === 0 || b >= blocks.length) return false;
-  return !!blocks[b].whole || (line === 0 && b > 0 && !!blocks[b - 1].whole);
+  return !!blocks[b].whole || turnsAt(blocks, b, line);
 }
 
 function sameBlock(a: Block, b: Block) {

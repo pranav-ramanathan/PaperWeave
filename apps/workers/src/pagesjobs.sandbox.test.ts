@@ -166,7 +166,7 @@ test.skipIf(skip)(
       const one = await row(first);
       expect(one.look_state).toBe('ready');
       const made = await look(first);
-      expect(made).toMatchObject({ v: 1, confidence: 'high', reasons: [], usable: true });
+      expect(made).toMatchObject({ v: 2, confidence: 'high', reasons: [], usable: true });
       expect(made.columns).toHaveLength(2);
       expect(made.tex?.hyphenpenalty).toBe(750);
       // Then the line map; then nothing.

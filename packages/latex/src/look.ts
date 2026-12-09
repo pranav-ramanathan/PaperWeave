@@ -23,7 +23,7 @@ import { DEFAULT_TRANSPARENT, parse, THEOREM_LIKE } from './parse.ts';
 import type { Prelude } from './prelude.ts';
 
 /** Bumped whenever what learnLook makes from the same input changes: old looks are made again. */
-export const LOOK_VERSION = 1;
+export const LOOK_VERSION = 2;
 
 /** TeX points to PDF points. */
 const BP = 72 / 72.27;
@@ -418,12 +418,36 @@ function linesOf(pages: LookPage[], bodyKey: string): Line[] {
   return lines;
 }
 
+/** The columns full body lines sit in (`columnsIn`). */
+function columnsOf(body: Line[], bodySize: number): ColumnBox[] {
+  const cols = columnsIn(body, bodySize);
+  // A paper of two columns that ends in one across the whole text (ICML's appendix, after
+  // `\onecolumn`), longer than its two columns: the whole text's right edge is the strongest
+  // peak, its left edge the strongest of the lines that end there, and the two columns, inside
+  // it, were not columns. They are still there in the lines narrower than it, side by side
+  // across its width: the paper's columns, its one-column pages a change (`columnChanges`).
+  if (cols.length === 1) {
+    const [all] = cols;
+    const two = columnsIn(
+      body.filter((l) => l.x1 - l.x0 < 0.75 * all.width),
+      bodySize,
+    );
+    if (
+      two.length === 2 &&
+      Math.abs(two[0].left - all.left) <= 1.5 &&
+      Math.abs(two[1].right - all.right) <= 1.5
+    )
+      return two;
+  }
+  return cols;
+}
+
 /**
  * The columns full body lines sit in. A justified column gives one sharp peak of right edges and
  * one of left edges (and a weaker one a paragraph indent to the right). Peaks that overlap a
  * column already found, or are too narrow to be a column of prose, are not columns.
  */
-function columnsOf(body: Line[], bodySize: number): ColumnBox[] {
+function columnsIn(body: Line[], bodySize: number): ColumnBox[] {
   const cols: ColumnBox[] = [];
   // The strongest peak first: the column's own edge is where most lines end. A short last line
   // of a paragraph that recurs (a list's item, a closing line) can make a peak of its own, left
