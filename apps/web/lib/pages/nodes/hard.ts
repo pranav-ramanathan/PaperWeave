@@ -246,9 +246,16 @@ function placeRuns(
  * same, and where the baseline falls in a run's box is the face's. Measured with a mark of no size
  * on each run's baseline; all read, then all written (one layout). Not in the reading layout,
  * where the runs are set inline.
+ *
+ * Only a list that is laid out is measured. In one that is not (its block out of sight, whose
+ * content the browser skips, `content-visibility`; or a page not shown) a mark has no box: its
+ * baseline read as the window's top, and each run was put as far below its place as the list was
+ * below the window, off every sheet (the ICML paper's references, drawn blank on page 6). Such a
+ * list is left as drawn, and fitted when it is laid out (`fitWhenShown`).
  */
 export function fitRuns(root: HTMLElement) {
   if (root.closest('[data-reading]')) return;
+  if (root.checkVisibility && !root.checkVisibility({ contentVisibilityAuto: true })) return;
   const runs = [...root.querySelectorAll<HTMLElement>('.pg-bib-run')];
   const marks = runs.map((s) => {
     const mark = document.createElement('span');
@@ -269,6 +276,22 @@ export function fitRuns(root: HTMLElement) {
     // (Measured on the screen, where the page may be zoomed: in the run's own pixels.)
     if (s.dataset.b && scale > 0) s.style.top = `${Number(s.dataset.b) - baseline / scale}px`;
   });
+}
+
+/**
+ * Fit a drawn list's runs (`fitRuns`) whenever it is laid out: when it first is, which is in the
+ * frame it is drawn in (its block is always laid out, `.pg-b:has(.pg-bib)` in hardview.ts, so the
+ * list is right however the reader comes to it: scrolling, Page Down, a jump); again when it is
+ * laid out anew after not being shown; and once the faces have loaded. A resize observer is told
+ * after layout and before paint, so no frame shows the runs unfitted. Returns the stop.
+ */
+export function fitWhenShown(list: HTMLElement): () => void {
+  const fit = () => list.isConnected && fitRuns(list);
+  const seen = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+  if (seen) seen.observe(list);
+  else requestAnimationFrame(fit);
+  void document.fonts?.ready.then(fit);
+  return () => seen?.disconnect();
 }
 
 /**
@@ -376,9 +399,13 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   /** The reference list shown (P52), or the boxes holding its place; and what it was drawn for. */
   let listEl: HTMLElement | null = null;
   let listFor = '';
+  /** Stops fitting the list shown to the PDF's runs (`fitWhenShown`). */
+  let stopFit = () => {};
   /** The builds whose list could not be read as one: drawn as their picture. */
   const noList = new Set<string>();
   const dropList = () => {
+    stopFit();
+    stopFit = () => {};
     listEl?.remove();
     listEl = null;
     listFor = '';
@@ -607,8 +634,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
       listFor = key;
       shown = shapeOf(pieces);
       body.append(made);
-      requestAnimationFrame(() => made.isConnected && fitRuns(made));
-      void document.fonts?.ready.then(() => made.isConnected && fitRuns(made));
+      stopFit = fitWhenShown(made);
       const changed = shownHeight !== height;
       shownHeight = height;
       if (changed) p.onHeightChange?.();
@@ -637,6 +663,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     },
     destroy() {
       wanted++;
+      stopFit();
       root.remove();
     },
   };

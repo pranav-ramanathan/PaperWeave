@@ -382,7 +382,9 @@ export function installRecorder() {
           );
         }
       }
-      const pieces = [...e.querySelectorAll<HTMLElement>('[data-line]')].filter(
+      // The pieces of its drawn lines: the lines' own, and the runs of a reference list drawn as
+      // the PDF prints it (P52, nodes/hard.ts), each a box of its own set on the PDF's baseline.
+      const pieces = [...e.querySelectorAll<HTMLElement>('[data-line], .pg-bib-run')].filter(
         (p) => !fields.some((f) => f.contains(p)),
       );
       if (!pieces.length) {
@@ -446,8 +448,17 @@ export function installRecorder() {
         const ws = parseFloat(cs.wordSpacing) || 0;
         const text = words(piece);
         const gaps = /\S[ \u00a0]+\S/.test(text);
-        const share = gaps && face.space > 0 ? +((face.space + ws) / face.space).toFixed(3) : NaN;
-        const rects = [...piece.getClientRects()].filter((r) => r.height > 1 && r.width > 0);
+        // A list's run is narrowed or widened to the PDF's width (its spaces with it), and its box
+        // is its line's: its text's own boxes are where its glyphs are, as an inline piece's are.
+        const run = piece.classList.contains('pg-bib-run');
+        const sx = run && cs.transform !== 'none' ? new DOMMatrixReadOnly(cs.transform).a : 1;
+        const share =
+          gaps && face.space > 0 ? +(((face.space + ws) * sx) / face.space).toFixed(3) : NaN;
+        const range = document.createRange();
+        if (run) range.selectNodeContents(piece);
+        const rects = [...(run ? range : piece).getClientRects()].filter(
+          (r) => r.height > 1 && r.width > 0,
+        );
         rects.forEach((r, ri) =>
           bits.push({
             left: r.left,
@@ -467,7 +478,9 @@ export function installRecorder() {
           const p = n.parentElement;
           if (!p || !(n.nodeValue ?? '').trim()) return NodeFilter.FILTER_REJECT;
           if (
-            p.closest('[data-line], .katex-mathml, [aria-hidden="true"]:not(.katex-html)') ||
+            p.closest(
+              '[data-line], .pg-bib-run, .katex-mathml, [aria-hidden="true"]:not(.katex-html)',
+            ) ||
             fields.some((f) => f.contains(p))
           )
             return NodeFilter.FILTER_REJECT;
