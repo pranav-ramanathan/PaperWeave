@@ -188,9 +188,37 @@ The PDF beside the editor needs the build worker, in a third. It uses Docker and
 docker build -t paperweave-tex infra/tex
 ```
 
+If Docker's current builder is not the default one (`docker buildx ls` marks the current one with
+`*`; a `docker-container` builder, say), that build can finish and leave the image in the builder's
+cache only. Add `--load`: `docker build --load -t paperweave-tex infra/tex`.
+
 ```bash
 pnpm --filter @paperweave/workers start
 ```
+
+Until the image is there the worker says so, with the command, and looks for it again every 15
+seconds; papers wait to be built meanwhile. A build that waits more than two minutes is said to be
+waiting, in the build pane and in Pages.
+
+### Pages
+
+Pages, the writing view that draws the paper as its PDF's pages, is behind a switch while it is
+being built. To try it:
+
+1. Pull `main` first: Pages changes every day.
+2. Put `PAGES=1` in `apps/web/.env.local`. The web app and the build worker both read it there.
+3. Run all three: the web app, the sync server and the build worker with the TeX image (above).
+   Pages draws each paper from its builds, so without the worker it has only the text to show.
+4. Restart the build worker after changing `.env.local`: it reads the file only when it starts.
+
+With Pages on, the worker stores the fonts the page is drawn in before it says it is ready:
+
+```
+fonts: … of the class looks' faces stored (… ms)
+build worker ready, toolchain sha256:…
+```
+
+No `fonts:` line before `build worker ready` means the worker is running without `PAGES=1`.
 
 ### Optional settings
 

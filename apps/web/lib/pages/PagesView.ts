@@ -9,7 +9,7 @@
 // the editor's toolbar, which had scrolled away too.
 import { createElement, useEffect, useMemo, useRef, useState } from 'react';
 import { pageNonce } from '../nonce';
-import { onBuilds } from './settle';
+import { onBuilds, untilMade } from './settle';
 import { lookShown } from './honest';
 import { type HardFeed, hardFeed } from './hardfeed';
 import { MINI_CLASS } from './mini-editor';
@@ -98,22 +98,13 @@ type Learned = {
  * `learned` what it makes of the view (null: that build has no look that can be drawn as pages,
  * D7: no usable columns).
  */
-type Own = {
-  build: string;
-  learned: Learned | null;
-  /**
-   * The look of `build` never came (still being made after a minute): `learned` is the look of a
-   * build before it, kept so that nothing is drawn again, but not known to be this build's. The
-   * status does not say "Matches the PDF" over it (honest.ts).
-   */
-  unknown?: boolean;
-};
+type Own = { build: string; learned: Learned | null };
 
-const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** How often, and how many times, a look the worker is still making is asked for again. */
+/**
+ * How often a look the worker is still making is asked for again, for the first minute; then
+ * further apart, until it comes (settle.ts `untilMade`).
+ */
 const LOOK_AGAIN_MS = 500;
-const LOOK_TRIES = 120;
 
 /**
  * The look of a build (P07's route), made into a frame and styles. Null where it has none, or one
@@ -362,27 +353,25 @@ export function PagesView({
     if (!projectId) return;
     const stop = new AbortController();
     let wanted: string | null = null;
+    // Until the look of `build` comes, the page keeps the look it has: the look of a build before
+    // (a paper's look rarely changes, and taking it away would draw the page again in the class's),
+    // or the class's. The status says the build is still on its way meanwhile (honest.ts). The
+    // look is asked for until it comes, however late the worker makes it: it was given up on
+    // after a minute, and the page was then in the class's look until a reload.
     const follow = async (build: string) => {
-      for (let tries = 0; tries < LOOK_TRIES; tries++) {
-        const got = await learn(projectId, build, stop.signal);
-        if (stop.signal.aborted || wanted !== build) return;
-        if (!got.pending)
-          return setOwn((was) => ({
-            build,
-            learned:
-              was?.learned && got.learned && was.learned.same === got.learned.same
-                ? was.learned
-                : got.learned,
-          }));
-        await pause(LOOK_AGAIN_MS);
-        if (stop.signal.aborted || wanted !== build) return;
-      }
-      // Still being made after a minute: the page is final in the look it has (pages-reflow waits
-      // on that), rather than pending for ever. The look of a build before stays (a paper's look
-      // rarely changes, and taking it away would draw the page again in the class's), but it is
-      // not known to be this build's: the status says the page is approximate, never "Matches".
-      if (!stop.signal.aborted && wanted === build)
-        setOwn((was) => ({ build, learned: was?.learned ?? null, unknown: true }));
+      const got = await untilMade(
+        () => learn(projectId, build, stop.signal),
+        () => stop.signal.aborted || wanted !== build,
+        LOOK_AGAIN_MS,
+      );
+      if (got)
+        setOwn((was) => ({
+          build,
+          learned:
+            was?.learned && got.learned && was.learned.same === got.learned.same
+              ? was.learned
+              : got.learned,
+        }));
     };
     const off = onBuilds((h) => {
       const last = h?.lastGood;
@@ -540,10 +529,7 @@ export function PagesView({
   const tellLook = () =>
     lookShown({
       build: own?.build ?? null,
-      own:
-        !!own?.learned &&
-        !own.unknown &&
-        drawnIn.current?.look === confirmedBy(own.learned, checked),
+      own: !!own?.learned && drawnIn.current?.look === confirmedBy(own.learned, checked),
       note: drawnIn.current?.note ?? null,
     });
   const tell = useRef(tellLook);

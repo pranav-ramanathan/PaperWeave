@@ -14,7 +14,7 @@
 // Rectangles not made yet are asked for again as soon as the settler asks for the build's lines.
 import { whileShown } from '../shown';
 import type { BuildNow, Rect } from './crops';
-import { GIVE_UP_MS, type Heard, onBuilds, RETRY_MS } from './settle';
+import { type Heard, onBuilds, RETRY_MS, SOON_MS } from './settle';
 
 /** The build the pictures are cut from. */
 export type HardBuild = {
@@ -44,7 +44,8 @@ type Builds = { latest: BuildRow | null; lastGood: BuildRow | null };
 
 /**
  * How often to ask while a build is running or its rectangles are awaited, and when quiet.
- * Rectangles answered "not made yet" are asked for every `RETRY_MS` for `GIVE_UP_MS` (settle.ts).
+ * Rectangles answered "not made yet" are asked for every `RETRY_MS` for `SOON_MS` (settle.ts), and
+ * every `BUSY_MS` after that until they come.
  */
 export const BUSY_MS = 1500;
 export const QUIET_MS = 5000;
@@ -136,7 +137,7 @@ export function hardFeed(o: {
     const good = last?.status === 'succeeded' && last.hasPdf ? last.id : null;
     if (good && good !== shown?.build && !without.has(good)) ask();
   });
-  const soon = () => pendingSince > 0 && Date.now() - pendingSince < GIVE_UP_MS;
+  const soon = () => pendingSince > 0 && Date.now() - pendingSince < SOON_MS;
   const stop = whileShown(work, () => (soon() ? RETRY_MS : busy ? BUSY_MS : QUIET_MS));
   ask = stop.now;
   return {

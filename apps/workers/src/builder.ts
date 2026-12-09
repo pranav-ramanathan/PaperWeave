@@ -113,11 +113,61 @@ export function warmDir(image: string, projectId: string): string | undefined {
   }
 }
 
-/** The toolchain image's content ID: part of every cache key, so a new image rebuilds everything. */
+/**
+ * The toolchain image's content ID: part of every cache key, so a new image rebuilds everything.
+ * Throws when there is none, or no Docker to ask; what Docker said is in the error, not printed.
+ */
 export const imageId = () =>
   execFileSync('docker', ['image', 'inspect', IMAGE, '--format', '{{.Id}}'], {
     encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
+
+/** How often the worker looks again for the image, or for Docker, before it starts. */
+export const IMAGE_AGAIN_MS = 15_000;
+
+/** Why there is no image to build in, from `imageId`'s error, in a line for whoever started the worker. */
+function noImage(err: unknown): string {
+  const again = `Looking again every ${IMAGE_AGAIN_MS / 1000} s.`;
+  const e = err as { code?: string; stderr?: string; message?: string };
+  if (e.code === 'ENOENT')
+    return `Docker is not installed, or not on the PATH, and every build runs in it. ${again}`;
+  const said = String(e.stderr || e.message || err)
+    .trim()
+    .split('\n')[0]!;
+  if (/No such (image|object)/i.test(said))
+    return `The TeX image ${IMAGE} is not built yet, and no paper is built until it is. Build it from the repository's root with: docker build -t ${IMAGE} infra/tex (or, when Docker's current builder is not the default one: docker build --load -t ${IMAGE} infra/tex). ${again}`;
+  return `Docker is not answering, so nothing can be built: is it running? ${again} (Docker said: ${said})`;
+}
+
+/**
+ * The toolchain image's ID, once there is one. The worker started without it stopped at once, and
+ * every build stayed queued: now it says once what is missing (the image, or Docker) and how to
+ * make it, again only when that changes, and looks every `IMAGE_AGAIN_MS` until it is there.
+ */
+export async function waitForImage({
+  inspect = imageId,
+  wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+  say = (line: string) => console.error(line),
+}: {
+  inspect?: () => string;
+  wait?: (ms: number) => Promise<void>;
+  say?: (line: string) => void;
+} = {}): Promise<string> {
+  let said = '';
+  for (;;) {
+    try {
+      const id = inspect();
+      if (said) say(`Found the TeX image ${IMAGE}.`);
+      return id;
+    } catch (err) {
+      const line = noImage(err);
+      if (line !== said) say(line);
+      said = line;
+    }
+    await wait(IMAGE_AGAIN_MS);
+  }
+}
 
 /**
  * Take (lock) the queued build to do next. Not the oldest: the one whose requester has had the

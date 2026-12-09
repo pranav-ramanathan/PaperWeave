@@ -49,7 +49,9 @@ Clearing on the server's `stale` instead avoids it.
 `pageStatus(facts)` is pure. In order:
 
 1. Where the build is: `pdf` other than `current` gives "Not built yet.", "Building…", "The last
-   build failed." or "Your text is ahead of the PDF.".
+   build failed." or "Your text is ahead of the PDF.". A build that has waited longer than the
+   build pane allows (`facts` sets `stuck` from buildstatus.ts `waitedTooLong`) gets the build
+   pane's own sentence, `STUCK`: no build worker may be running, and Pages hides that pane.
 2. "Building…" until the page is settled on the latest build and everything it takes from a
    build has caught up with it (`caughtUp`): the look, the pictures of hard blocks, the printed
    text of citations and commands, and a layout with no estimated lines (far.ts).
@@ -121,8 +123,12 @@ frame and styles, as a first version did, drew the view again after such builds,
 typing. pages-perf's "edit on page 3" then never saw its line added.
 
 A look with the same setup is kept as the same object, so nothing is drawn again. A changed setup
-draws the page again, as the first look always did. A look that never arrives keeps the one drawn,
-but marks it as not known to be the latest build's look, so the status is "Approximate".
+draws the page again, as the first look always did. While a build's look is still being made, the
+page keeps the look it has and the status says the build is on its way. The look is asked for until
+it comes (settle.ts `untilMade`): every half second for the first minute, then further apart, at
+most every 10 s, until the server answers with it or says there is none (404). The line map and the
+printed text are asked for the same way (`againIn`). Asking used to end after a minute, and a
+worker that made them later (it was not running yet, or had a queue) was not seen until a reload.
 `lookShown` tells the status which build's look the view on screen is drawn in.
 
 What breaks if this changes: comparing the statistics redraws the view after ordinary builds;

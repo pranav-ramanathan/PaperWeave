@@ -22,6 +22,7 @@ import { type Bridge, fromSrc } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
+import { waitedTooLong } from '../../buildstatus';
 import { builds, onPdf, pdfNow } from '../../pdfstate';
 import type { Here } from '../carry';
 import { type BlockSeen, type Hidden, hiddenRows, measure, whenToRead } from '../covered';
@@ -140,7 +141,8 @@ export const settle: PagesFeature = {
             shut.latest === f.latest &&
             shut.settled === f.settled &&
             shut.caughtUp === f.caughtUp &&
-            shut.reading === f.reading
+            shut.reading === f.reading &&
+            shut.stuck === f.stuck
           )
             f = shut;
           status?.show({ ...f, hidden });
@@ -398,6 +400,8 @@ export function facts(
   const latest = builds()?.latest?.id ?? null;
   const reading = env.root.hasAttribute('data-reading');
   const base: PageFacts = { pdf, latest, settled, caughtUp: false, reading, unlike: [] };
+  // No build worker may be running: said as the build pane says it, which Pages hides.
+  if (pdf === 'building') base.stuck = waitedTooLong(builds()?.latest, Date.now());
   // A failed build's first error, as Source's diagnostics list it first (G1-F31).
   if (pdf === 'failed')
     base.error = builds()?.latest?.diagnostics.find((d) => d.severity === 'error');
