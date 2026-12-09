@@ -74,7 +74,7 @@ moment adds its worst frame, and the paper's number is the sum over all its mome
 | #   | counts                                                                                                                                      |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | lines drawn into each other (their type overlaps by more than 0.5 pt), or text drawn over another block's picture                           |
-| 2   | lines with something on top of them, or clipped                                                                                             |
+| 2   | lines with something on top of them, or clipped (Pages' status bar, which floats at the top of the window, is not counted)                  |
 | 3   | lines that end more than 1.5 pt past their column, or that start in the gutter                                                              |
 | 4   | lines whose word spaces are under 2/3 or over twice the face's own space                                                                    |
 | 5   | PDF lines that are not drawn within 0.5 pt of the PDF (baseline and left edge; 1.5 pt for the right edge), counted at rest after every edit |

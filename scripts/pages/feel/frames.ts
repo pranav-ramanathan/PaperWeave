@@ -74,7 +74,10 @@ export function overlaps(f: Frame): string[] {
 export function hidden(f: Frame): string[] {
   return f.rows
     .filter((r) => isText(r) && ((r.covered ?? 0) > 0 || r.clipped))
-    .map((r) => `p${r.sheet} ${r.clipped ? 'clipped' : 'covered'}: "${r.text.slice(0, 50)}"`);
+    .map(
+      (r) =>
+        `p${r.sheet} ${r.clipped ? 'clipped' : `covered${r.coveredBy ? ` by ${r.coveredBy}` : ''}`}: "${r.text.slice(0, 50)}"`,
+    );
 }
 
 /** The column a row is in by its left edge (-1: none, in the gutter or a margin). */

@@ -37,6 +37,8 @@ export type Row = {
   spaceMax?: number;
   /** In the window: of three points of the row, how many have something else on top. */
   covered?: number;
+  /** What is on top of it, where something is: its tag and classes. */
+  coveredBy?: string;
   /** An ancestor clips the row. */
   clipped?: boolean;
 };
@@ -186,12 +188,18 @@ export function installRecorder() {
     const top = sheets[0]!.r.top - 2;
     const bottom = sheets[sheets.length - 1]!.r.bottom + 2;
     const rows: Row[] = [];
-    // Hit tests: what is on top at a point, if in the window and in the view.
+    // Hit tests: what is on top at a point, if in the window and in the view. The app's own bars
+    // are not the page's: its toolbar, and Pages' status bar that floats at the window's top
+    // (what it is over depends on where the page is scrolled, and what it says on how long the
+    // build takes).
+    let over = '';
     const coveredAt = (block: Element, x: number, y: number) => {
       if (x < 0 || y < 0 || x >= W || y >= H) return null;
       const hit = document.elementFromPoint(x, y);
-      if (!hit || !view.contains(hit)) return null; // the app's own bars: not the page's
-      return block.contains(hit) ? 0 : 1;
+      if (!hit || !view.contains(hit) || hit.closest('.pages-bar')) return null;
+      if (block.contains(hit)) return 0;
+      over = `${hit.tagName.toLowerCase()}${[...hit.classList].map((c) => `.${c}`).join('')}`;
+      return 1;
     };
     const clips = new Map<Element, DOMRect | null>();
     const clipOf = (el: Element): DOMRect | null => {
@@ -256,6 +264,7 @@ export function installRecorder() {
         const xs = [row.r.left + 1.5, (row.r.left + row.r.right) / 2, row.r.right - 1.5];
         let n = 0;
         let any = false;
+        over = '';
         for (const x of xs) {
           const c = coveredAt(el, x, y);
           if (c === null) continue;
@@ -263,6 +272,7 @@ export function installRecorder() {
           n += c;
         }
         if (any) out.covered = n;
+        if (n) out.coveredBy = over;
         if (clipped(el, row.r)) out.clipped = true;
       }
       rows.push(out);

@@ -99,6 +99,9 @@ describe('frame criteria (1, 2, 3, 4, 7)', () => {
   it('2: a line with something on top of it, or clipped', () => {
     expect(hidden(frame([row({ text: 'seen', base: 100, covered: 0 })]))).toEqual([]);
     expect(hidden(frame([row({ text: 'under a note', base: 100, covered: 2 })]))).toHaveLength(1);
+    expect(
+      hidden(frame([row({ text: 'under', base: 100, covered: 1, coveredBy: 'li.pg-b' })])),
+    ).toEqual(['p1 covered by li.pg-b: "under"']);
     expect(hidden(frame([row({ text: 'cut', base: 100, clipped: true })]))).toHaveLength(1);
   });
 
