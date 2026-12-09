@@ -54,6 +54,12 @@ export type Block = {
   height?: number;
   /** The painted box needs its full height even between rows pinned to the PDF. */
   preserveHeight?: boolean;
+  /**
+   * A box that draws nothing: it only holds room in the live flow (a `\begin{center}`, for the
+   * room TeX leaves around what it centres). Between two rows a build set, it takes only the room
+   * they leave it, as glue does, down to none (settled.ts).
+   */
+  blank?: boolean;
   /** Columns a box proven by a build spans, starting at its anchor. */
   span?: number;
   /** A box written as a LaTeX float (a figure or a table): a build may set it out of reading
