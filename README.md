@@ -50,14 +50,15 @@ a separate thread of emails.
   **Share**, **History**, **Review** and the **Assistant**. The file sidebar folds away
   (<kbd>Mod</kbd>+<kbd>\</kbd>) and has an outline of the headings; switching files keeps the
   frame and the PDF where they are.
-- **Visual editor, source editor, PDF.** Switch between the visual and source views of the same
-  file. The PDF has its own toolbar: Recompile with options, a badge for the build's diagnostics,
-  Logs, download, and zoom. It says when the PDF on screen is older than your latest edits, and
-  you can jump from a place in the PDF to its line in the text.
+- **Pages, source editor, PDF.** Switch between Pages (the paper drawn as its PDF's pages, and
+  typed on directly) and the source of the same file. The PDF has its own toolbar: Recompile with
+  options, a badge for the build's diagnostics, Logs, download, and zoom. It says when the PDF on
+  screen is older than your latest edits, and you can jump from a place in the PDF to its line in
+  the text.
 - **In the source view:** completion for `\cite{`, `\ref{` and `\begin{` (which adds the
   matching `\end`), error markers from the build, and <kbd>Mod</kbd>+<kbd>S</kbd> to compile.
-- **In the visual view:** find and replace, Markdown-like shortcuts (`#`, `-`, `1.`) and a `/`
-  menu to insert things. Tools that do not fit the toolbar's one row go into a **More tools** menu.
+- **In Pages:** find and replace, `$…$` for inline maths, and a list of commands when you type
+  `\`. Tools that do not fit the toolbar's one row go into a **More tools** menu.
 - **Equations, citations, references, figures, tables.** Inserted from the toolbar, the keyboard
   or a menu at the caret. Maths is drawn with KaTeX.
 - **Live co-editing.** Everyone on a paper edits the same files at once, with presence, and a
