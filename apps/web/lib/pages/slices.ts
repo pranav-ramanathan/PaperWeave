@@ -62,6 +62,19 @@ export function target(k: number, f: Frame) {
   return { x: f.x + col * (f.colW + f.colGap), y: page * (f.pageH + f.gap) + f.y, page, col };
 }
 
+/**
+ * The slice whose rows a press in slice `k` looks among: on a page across the whole text (after
+ * `\onecolumn`), its first column, the only one with rows; else `k`. Its other columns are empty:
+ * one starts with a block across the whole text, or with the block after the run (`\twocolumn`
+ * starts a page), and is then of no height.
+ */
+export function pressSlice(pag: Pagination, k: number, cols: number) {
+  const first = k - (k % cols);
+  const whole = (s: number) => !!pag.blocks[pag.columns[s]?.block ?? -1]?.whole;
+  const empty = !!pag.slices[k] && pag.slices[k].bottom === pag.slices[k].top;
+  return whole(k) || (empty && whole(first)) ? first : k;
+}
+
 /** The width of a float's box (`Placed.apart`): the columns it covers and the gaps between them. */
 export const apartWidth = (p: Placed, f: Frame) =>
   f.colW + ((p.span ?? 1) - 1) * (f.colW + f.colGap);

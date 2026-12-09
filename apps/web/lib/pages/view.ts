@@ -104,6 +104,7 @@ import {
   jumpAt,
   place,
   type Placement,
+  pressSlice,
   rowBox,
   sliceOfRow,
   sliceRules,
@@ -1257,9 +1258,8 @@ function posAtPoint(view: EditorView, ctx: Ctx, left: number, top: number) {
     f.cols - 1,
     Math.max(0, Math.floor((x - f.x + f.colGap / 2) / (f.colW + f.colGap))),
   );
-  let k = Math.min(placement.slices - 1, page * f.cols + col);
   // A page across the whole text (after `\onecolumn`) has its rows in its first column.
-  if (placement.pag.blocks[placement.pag.columns[k]?.block ?? -1]?.whole) k -= k % f.cols;
+  const k = pressSlice(placement.pag, Math.min(placement.slices - 1, page * f.cols + col), f.cols);
   // The rows of slice k, in order, from the block its column starts with.
   const first = placement.pag.columns[Math.min(k, placement.pag.columns.length - 1)]?.block ?? 0;
   let found: { b: number; row: number } | null = null;

@@ -12,6 +12,7 @@ import {
   jumpAt,
   offset,
   place,
+  pressSlice,
   rowBox,
   sliceOfRow,
   target,
@@ -163,6 +164,31 @@ test('after \\onecolumn a float the build set apart is drawn as wide as the text
   );
   expect(two.blocks[2].apart).toBe(true);
   expect(apartWidth(two.blocks[2], f)).toBeCloseTo(f.colW, 6);
+});
+
+test('a press beside the rows of a page across the whole text looks in its first column, the last before \\twocolumn too', () => {
+  const f = { ...ARTICLE, cols: 2, colH: 10 * ARTICLE.lineH };
+  const blocks: Block[] = [
+    { id: 'body', kind: 'text', lines: 5, changed: true },
+    { id: 'app', kind: 'text', lines: 15, changed: true, whole: true },
+    { id: 'tw', kind: 'box', height: 0, changed: true, whole: true },
+    { id: 'back', kind: 'text', lines: 12, changed: true },
+  ];
+  const { pag } = place(blocks, rules, f);
+  expect(pag.columns.map((c) => [c.block, c.line])).toEqual([
+    [0, 0],
+    [1, 0], // empty: \onecolumn starts the next sheet
+    [1, 0],
+    [1, 10], // empty
+    [1, 10],
+    [3, 0], // empty: the last page across the whole text, \twocolumn starts the next
+    [3, 0],
+    [3, 10],
+  ]);
+  // A press in a second column: the first's rows where the page is across the whole text, and
+  // where the sheet before it ends; its own where the page has two columns.
+  expect([1, 3, 5, 7].map((k) => pressSlice(pag, k, f.cols))).toEqual([0, 2, 4, 7]);
+  expect([0, 2, 4, 6].map((k) => pressSlice(pag, k, f.cols))).toEqual([0, 2, 4, 6]);
 });
 
 test('a block switches to one column across the text after \\onecolumn, and back after \\twocolumn', () => {
