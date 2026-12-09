@@ -54,6 +54,8 @@ type Paper = {
   missing?: string;
   /** The files, where they are not the folder's as they are. */
   files?: () => File[];
+  /** Its reference list is drawn as the PDF's text: each run of it is checked to be in sight. */
+  refs?: boolean;
 };
 const PAPERS: Paper[] = [
   {
@@ -118,6 +120,22 @@ const KIT_FILES = [
   'icml_numpapers.pdf',
 ];
 const kit = () => folderFiles(KIT!).filter((f) => KIT_FILES.includes(f.path));
+/**
+ * The owner's ICML 2027 kit (the same files, for 2027), when ACCEPT_ICML2027_KIT names its folder;
+ * not in the repo, for the same reason. Its new "AI Use Statement" puts the references whole on
+ * page 6, so they are drawn as text, not as a picture (ICML-REFS: they were drawn blank).
+ */
+const KIT2027 = process.env.ACCEPT_ICML2027_KIT;
+const KIT2027_FILES = KIT_FILES.map((f) => f.replace('icml2026', 'icml2027'));
+if (KIT2027)
+  PAPERS.push({
+    name: 'icml2027',
+    dir: KIT2027,
+    root: 'example_paper.tex',
+    kind: 'the owner’s icml2027.sty example paper, as shipped',
+    files: () => folderFiles(KIT2027).filter((f) => KIT2027_FILES.includes(f.path)),
+    refs: true,
+  });
 if (KIT)
   PAPERS.push(
     {
@@ -148,6 +166,8 @@ type Row = {
   noPlainProse: string[];
   /** Build output the import sets aside by design: a .bbl beside a .bib (packages/server archive.ts). */
   setAside: string[];
+  /** Where the reference list is drawn as text: its runs not in its box when scrolled to. */
+  refsUnseen: string[];
   a: 'exact' | 'differs' | 'not checked';
   aDiffs: string[];
   b: string;
@@ -319,6 +339,7 @@ test.describe('Pages acceptance: any paper', () => {
         notReached: [],
         noPlainProse: sections.filter((s) => !s.spots.length).map((s) => s.title),
         setAside: [],
+        refsUnseen: [],
         a: 'not checked',
         aDiffs: [],
         b: 'not built',
@@ -352,6 +373,30 @@ test.describe('Pages acceptance: any paper', () => {
         // The first build lands and the page settles on it before the first click.
         await built(page);
         await atRest(page);
+
+        // The reference list drawn as the PDF's text: scrolled to, every run of it is in its box,
+        // which cuts off what is outside it (the 2027 paper's were drawn 5800 px below it).
+        if (paper.refs) {
+          const refs = page.locator(`${GALLEY} .pg-hard-wrap[data-crop="bibliography"]`);
+          await expect(refs.locator('.pg-bib-item').first()).toBeAttached({ timeout: 60_000 });
+          await refs.scrollIntoViewIfNeeded();
+          const unseen = () =>
+            refs.evaluate((wrap) => {
+              const box = wrap.getBoundingClientRect();
+              return [...wrap.querySelectorAll<HTMLElement>('.pg-bib-run')]
+                .filter((run) => {
+                  const r = run.getBoundingClientRect();
+                  const mid = (r.top + r.bottom) / 2;
+                  return !(r.height > 0 && mid > box.top && mid < box.bottom);
+                })
+                .map((run) => run.textContent ?? '');
+            });
+          await expect
+            .poll(unseen, { message: 'the reference list in sight', timeout: 10_000 })
+            .toEqual([])
+            .catch(() => {});
+          row.refsUnseen = await unseen();
+        }
 
         // Each section: the first of its phrases shown once on the page, " ok" typed after it.
         const typed: Spot[] = [];
@@ -433,6 +478,9 @@ test.describe('Pages acceptance: any paper', () => {
         .toEqual([]);
       expect.soft(row.b, '(b) the edited paper builds').toBe('succeeded');
       expect.soft(row.notReached, 'every section with prose was reached on the page').toEqual([]);
+      expect
+        .soft(row.refsUnseen, 'every run of the reference list is in its box, in sight')
+        .toEqual([]);
     });
   }
 });
