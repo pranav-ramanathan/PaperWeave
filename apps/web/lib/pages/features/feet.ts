@@ -20,7 +20,8 @@
 // is one), are still drawn as the build's picture of them (nodes/hardview.ts), and keep their room
 // as before. The rule is drawn once a column, above its first note, text or picture
 // (`footPictures`), as TeX draws `\footnoterule`: before, it was drawn above the first note drawn
-// as text, which put it through the last line of ICML's notice above that note.
+// as text, which put it through the last line of ICML's notice above that note. A class whose
+// `\footnoterule` is empty (IEEEtran, feet.ts `ruledFeet`) has none.
 import type { NotePart } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
@@ -37,6 +38,7 @@ import {
   onFootPictures,
   onPrinted,
   printedNotes,
+  ruledFeet,
   setDrawn,
   setFeet,
 } from '../feet';
@@ -202,6 +204,8 @@ export const feet: PagesFeature = {
     /** Where each note is drawn, by its mark's place: its column's left and its first row's top. */
     let spots = new Map<number, { left: number; top: number; bottom: number }>();
     let drawnFrom = '';
+    /** Whether the class draws `\footnoterule` (feet.ts `ruledFeet`): read once the text is here. */
+    let ruled: boolean | undefined;
 
     /** The `i`th note of block `b`, in its marks' order (as feature.ts `notesOf` counts them). */
     const noteOf = (b: number, i: number) => {
@@ -295,8 +299,11 @@ export const feet: PagesFeature = {
       }
       // The notes drawn as the build's pictures, by slice: the rule goes above them too.
       const pictured = footPictures(bridge);
+      const text = env.source.ytext;
+      ruled ??= text.length ? ruledFeet(text.toString()) : undefined;
       const key = JSON.stringify([
         gen,
+        ruled,
         open,
         face().below,
         [...pictured],
@@ -314,8 +321,12 @@ export const feet: PagesFeature = {
       const counted = { m: null as Map<PMNode, number> | null };
       const out: Node[] = [];
       const nextSpots = new Map<number, { left: number; top: number; bottom: number }>();
-      /** \footnoterule: 3pt above the column's first note's top, .4pt thick, .4 of the column wide. */
+      /**
+       * \footnoterule: 3pt above the column's first note's top, .4pt thick, .4 of the column wide;
+       * none where the class's is empty.
+       */
       const ruleOver = (k: number, top: number) => {
+        if (ruled === false) return;
         const rule = document.createElement('div');
         rule.className = 'pg-fnrule';
         rule.setAttribute('aria-hidden', 'true');
