@@ -426,20 +426,29 @@ function columnsOf(body: Line[], bodySize: number): ColumnBox[] {
   // peak, its left edge the strongest of the lines that end there, and the two columns, inside
   // it, were not columns. They are still there in the lines narrower than it, side by side
   // across its width: the paper's columns, its one-column pages a change (`columnChanges`).
-  if (cols.length === 1) {
-    const [all] = cols;
-    const two = columnsIn(
-      body.filter((l) => l.x1 - l.x0 < 0.75 * all.width),
-      bodySize,
-    );
-    if (
-      two.length === 2 &&
-      Math.abs(two[0].left - all.left) <= 1.5 &&
-      Math.abs(two[1].right - all.right) <= 1.5
-    )
-      return two;
-  }
-  return cols;
+  if (cols.length !== 1) return cols;
+  const [all] = cols;
+  const two = columnsIn(
+    body.filter((l) => l.x1 - l.x0 < 0.75 * all.width),
+    bodySize,
+  );
+  if (
+    two.length !== 2 ||
+    Math.abs(two[0].left - all.left) > 1.5 ||
+    Math.abs(two[1].right - all.right) > 1.5
+  )
+    return cols;
+  // Only where the pages run so: in two columns from the first, then across the whole text to
+  // the end. A one-column paper with a part in two columns (multicols, a table of two columns of
+  // text, wrapfigures on both sides) has pages across the whole text before that part.
+  const pages = [...new Set(body.map((l) => l.page))].sort((a, b) => a - b);
+  const fits = pages.map((n) => {
+    const ls = body.filter((l) => l.page === n);
+    const inTwo = ls.filter((l) => two.some((c) => l.x0 >= c.left - 1 && l.x1 <= c.right + 1.5));
+    return inTwo.length >= 0.5 * ls.length;
+  });
+  const turn = fits.indexOf(false);
+  return fits[0] && (turn < 0 || !fits.slice(turn).some(Boolean)) ? two : cols;
 }
 
 /**
