@@ -242,13 +242,44 @@ function placeRuns(
 }
 
 /**
+ * Whether what is in `el` is not laid out now: it is in a block out of sight, whose layout is
+ * skipped (`content-visibility: auto`, pages-view.css). What is measured there is not where it is
+ * drawn (`fitRuns`).
+ */
+export const skipped = (el: Element) =>
+  el.checkVisibility?.({ contentVisibilityAuto: true }) === false;
+
+/**
+ * Call `fn` each time the block `el` is in is laid out again, after it was out of sight with its
+ * layout skipped (scrolled near the window). Returns the stop.
+ */
+export function whenLaidOut(el: Element, fn: () => void): () => void {
+  const doc = el.ownerDocument;
+  const heard = (e: Event) => {
+    if ((e as ContentVisibilityAutoStateChangeEvent).skipped) return;
+    if (e.target instanceof Node && e.target.contains(el)) fn();
+  };
+  // Heard on the document, in capture: the block `el` is in is the target.
+  doc.addEventListener('contentvisibilityautostatechange', heard, true);
+  return () => doc.removeEventListener('contentvisibilityautostatechange', heard, true);
+}
+
+/**
  * Each run on its baseline and as wide as the PDF has it: the page's face is near TeX's, not the
  * same, and where the baseline falls in a run's box is the face's. Measured with a mark of no size
  * on each run's baseline; all read, then all written (one layout). Not in the reading layout,
  * where the runs are set inline.
+ *
+ * Only where the list is laid out: false, and nothing written, where it is not (ICML-REFS). Out
+ * of sight a block's layout is skipped, and what is read there is not where the runs are: once
+ * the runs had been moved and a frame drawn, a run read where it was before it was moved and a
+ * mark put in it as nowhere (all 0), and each run was set as far below its baseline as the list
+ * was below the window's top (5800 px on the ICML 2027 paper's page 6). `showList` fits the list
+ * again each time it is laid out.
  */
-export function fitRuns(root: HTMLElement) {
-  if (root.closest('[data-reading]')) return;
+export function fitRuns(root: HTMLElement): boolean {
+  if (root.closest('[data-reading]')) return true;
+  if (skipped(root)) return false;
   const runs = [...root.querySelectorAll<HTMLElement>('.pg-bib-run')];
   const marks = runs.map((s) => {
     const mark = document.createElement('span');
@@ -256,12 +287,19 @@ export function fitRuns(root: HTMLElement) {
     s.prepend(mark);
     return mark;
   });
-  const read = runs.map((s, i) => ({
-    width: s.offsetWidth,
-    baseline: marks[i]!.getBoundingClientRect().bottom - s.getBoundingClientRect().top,
-    scale: s.getBoundingClientRect().height / (s.offsetHeight || 1),
-  }));
+  const read = runs.map((s, i) => {
+    const at = marks[i]!.getBoundingClientRect();
+    const box = s.getBoundingClientRect();
+    return {
+      width: s.offsetWidth,
+      baseline: at.bottom - box.top,
+      scale: box.height / (s.offsetHeight || 1),
+      // A mark that is nowhere was not laid out (where `skipped` is not to be had).
+      nowhere: at.x === 0 && at.y === 0,
+    };
+  });
   marks.forEach((m) => m.remove());
+  if (read.some((r) => r.nowhere)) return false;
   runs.forEach((s, i) => {
     const { width, baseline, scale } = read[i]!;
     const want = Number(s.dataset.w);
@@ -269,6 +307,7 @@ export function fitRuns(root: HTMLElement) {
     // (Measured on the screen, where the page may be zoomed: in the run's own pixels.)
     if (s.dataset.b && scale > 0) s.style.top = `${Number(s.dataset.b) - baseline / scale}px`;
   });
+  return true;
 }
 
 /**
@@ -376,9 +415,13 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   /** The reference list shown (P52), or the boxes holding its place; and what it was drawn for. */
   let listEl: HTMLElement | null = null;
   let listFor = '';
+  /** Stops fitting the list shown each time it is laid out (`showList`). */
+  let unfit: (() => void) | null = null;
   /** The builds whose list could not be read as one: drawn as their picture. */
   const noList = new Set<string>();
   const dropList = () => {
+    unfit?.();
+    unfit = null;
     listEl?.remove();
     listEl = null;
     listFor = '';
@@ -607,8 +650,12 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
       listFor = key;
       shown = shapeOf(pieces);
       body.append(made);
-      requestAnimationFrame(() => made.isConnected && fitRuns(made));
-      void document.fonts?.ready.then(() => made.isConnected && fitRuns(made));
+      // Fitted a frame on, and again once the faces are in; out of sight it is not (`fitRuns`),
+      // and it is fitted each time it is laid out again.
+      const fit = () => void (made.isConnected && fitRuns(made));
+      requestAnimationFrame(fit);
+      void document.fonts?.ready.then(fit);
+      unfit = whenLaidOut(made, fit);
       const changed = shownHeight !== height;
       shownHeight = height;
       if (changed) p.onHeightChange?.();
@@ -637,6 +684,8 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     },
     destroy() {
       wanted++;
+      unfit?.();
+      unfit = null;
       root.remove();
     },
   };

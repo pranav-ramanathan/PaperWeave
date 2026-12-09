@@ -120,22 +120,31 @@ export function hiddenWords(hidden: readonly Hidden[]): string {
  */
 export function measure<T>(id: T, el: HTMLElement, galley: HTMLElement): BlockSeen<T> | null {
   const box = el.getBoundingClientRect();
-  const rows: (RowSeen & { left: number })[] = [];
+  type Row = RowSeen & { left: number; run: boolean };
+  const rows: Row[] = [];
   // The pieces of a line (its text, each formula, reference or macro in it) are side by side: a
-  // piece whose middle is outside the row so far starts the next row.
-  let row: (RowSeen & { left: number }) | null = null;
-  for (const piece of el.querySelectorAll<HTMLElement>('[data-line]')) {
+  // piece whose middle is outside the row so far starts the next row. A reference list drawn as
+  // the PDF's text (hard.ts `drawList`) is read too: its runs are the pieces of its lines.
+  let row: Row | null = null;
+  for (const piece of el.querySelectorAll<HTMLElement>('[data-line], .pg-bib-run')) {
+    const run = piece.classList.contains('pg-bib-run');
     // A piece's text is said once, of the row it starts on.
     let text = (piece.textContent ?? '').replace(/[\u200b\u2060]/g, '');
     for (const r of piece.getClientRects()) {
       if (r.height <= 1 || r.width <= 0) continue;
       const mid = (r.top + r.bottom) / 2;
       if (row && mid > row.top && mid < row.bottom) row.text += text;
-      else rows.push((row = { top: r.top, bottom: r.bottom, left: r.left, text, under: null }));
+      else
+        rows.push((row = { top: r.top, bottom: r.bottom, left: r.left, text, under: null, run }));
       text = '';
     }
   }
-  const seen = rows.filter((r) => r.bottom > 0 && r.top < innerHeight);
+  // The rows in the window; and a run of a reference list wherever it is, while its block is in
+  // the window. A run is set where it is measured (hard.ts `fitRuns`), and one measured wrongly is
+  // anywhere: the ICML 2027 paper's were drawn 5800 px below their list, which showed nothing.
+  const inWindow = (top: number, bottom: number) => bottom > 0 && top < innerHeight;
+  const shown = inWindow(box.top, box.bottom);
+  const seen = rows.filter((r) => inWindow(r.top, r.bottom) || (r.run && shown));
   if (!seen.length) return null;
   for (const r of seen) {
     const [x, y] = [r.left + 2, (r.top + r.bottom) / 2];
