@@ -8,7 +8,7 @@
 // citation the map cannot prove with it (apps/web lib/pages/printed.ts `citedByLabel`); natbib's
 // number, year and authors where natbib wrote them.
 //
-// Behind PAGES=1, like everything of Pages on the server.
+// Behind the Pages switch (on unless PAGES=0), like everything of Pages on the server.
 import { gunzipSync, gzipSync } from 'node:zlib';
 import {
   blockRects,

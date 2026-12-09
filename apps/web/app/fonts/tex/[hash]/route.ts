@@ -1,7 +1,8 @@
 // Pages: a web font of the font service (apps/workers fonts.ts, packages/server fonts.ts), by the
 // hash of its bytes. A free font of TeX Live is the same for every paper and is kept for a year; a
 // font a paper brought goes only to someone on that paper, and is asked for each time. Anything
-// else, including a hash that is nothing, is the same "no such font". Behind PAGES=1.
+// else, including a hash that is nothing, is the same "no such font". Behind the Pages switch
+// (on unless PAGES=0).
 //
 // The address is the app's own, so the pages' policy (`font-src 'self'`, proxy.ts) allows it.
 import { AppError, fontFile, pagesEnabled } from '@paperweave/server';

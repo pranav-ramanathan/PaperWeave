@@ -6,9 +6,9 @@
 //   source's headings. A look is keyed by what can change it, so a body edit reuses the last one;
 // - the line map (linemap.ts): the lines TeX made of each prose block.
 //
-// Behind PAGES=1, like everything of Pages on the server. pagesJobs() reads the switch once, when
-// the worker starts, so a wrong value stops the worker there with a clear message rather than on
-// every turn of its loop.
+// Behind the Pages switch (on unless PAGES=0), like everything of Pages on the server. pagesJobs()
+// reads the switch once, when the worker starts, so a wrong value stops the worker there with a
+// clear message rather than on every turn of its loop.
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import {
