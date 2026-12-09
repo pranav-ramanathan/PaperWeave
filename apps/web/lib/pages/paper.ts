@@ -16,6 +16,8 @@
 //   papers often put each table in a file of its own as well as each section (corpus2's
 //   copied-perturbed reads 34), so `MAX_FILES` is not half the cap: a second tab of such a paper
 //   finds the person's connections used and shows its open file alone once `WAIT_MS` is over.
+//   Either way a note above the pages says so, and why (`ALONE_TOO_MANY`, `ALONE_LATE`): before,
+//   the other files' sections were just missing.
 // - **The editor's places.** The editor around the page (FileEditor) knows places in the open
 //   file's text: where the caret goes after Source, what a comment is about, where a tool inserts.
 //   `relay` turns them into places of the paper and back. A place in another file is none to the
@@ -63,7 +65,15 @@ const ASKED = { name: 'paper: asked for by the page' };
 /** The most files a paper is opened with: each is a connection (see the top of this file). */
 export const MAX_FILES = 48;
 /** How long the files of the paper have to arrive before the page shows the open file alone. */
-const WAIT_MS = 30_000;
+export const WAIT_MS = 30_000;
+/**
+ * Why the page shows the open file alone, said above the pages (`PagesSource.alone`). Said once,
+ * when the paper is opened: it is not redone when a file is later taken out, so it says what the
+ * paper read then.
+ */
+export const ALONE_TOO_MANY = `Pages shows this file alone: the paper read more than ${MAX_FILES} files when it was opened, more than Pages opens at once. Source shows the whole paper.`;
+export const ALONE_LATE =
+  'Pages shows this file alone: the paper’s other files didn’t open in time (it may be open in too many tabs). Source shows the whole paper.';
 
 /** The splices a change of a text made, each in the text as it was before the change. */
 export function editsOf(delta: Y.YTextEvent['delta']): Edit[] {
@@ -653,9 +663,10 @@ export function openPaper(
   addEventListener('offline', offline);
   addEventListener('online', online);
 
-  const alone = () => {
+  /** The open file alone; `why`, where the paper's other files are missing from the page. */
+  const alone = (why?: string) => {
     close();
-    tell(own, null);
+    tell(why ? { ...own, alone: why } : own, null);
   };
   let waiting: ReturnType<typeof setTimeout> | undefined;
   void (async () => {
@@ -676,8 +687,10 @@ export function openPaper(
     const ids = new Map((listed ?? []).filter((f) => !f.readonly).map((f) => [f.path, f.id]));
     if (!ids.has(o.root) || !ids.has(o.path)) return alone();
     // A file that does not arrive (its connection refused, the server away) leaves the page on the
-    // open file alone, rather than on nothing.
-    waiting = setTimeout(alone, WAIT_MS);
+    // open file alone, rather than on nothing. The note says why only once the paper is known to
+    // read the open file: one it does not read is shown alone either way.
+    let read = false;
+    waiting = setTimeout(() => alone(read ? ALONE_LATE : undefined), WAIT_MS);
     // The files the paper reads, opened until none more is named: each file's own commands are
     // read once its text is here.
     for (;;) {
@@ -686,7 +699,9 @@ export function openPaper(
         [...ids.keys()].map((p) => [p, texts.get(p)?.toString() ?? '']),
       );
       const named = new Set(paperOf(all, o.root).runs.map((r) => r.file));
-      if (named.size > MAX_FILES || (texts.size > 1 && !named.has(o.path))) return alone();
+      read ||= named.has(o.path);
+      if (named.size > MAX_FILES) return alone(named.has(o.path) ? ALONE_TOO_MANY : undefined);
+      if (texts.size > 1 && !named.has(o.path)) return alone();
       // A subfile is a document of its own, which the paper does not take apart (opens.ts).
       if ([...named].some((p) => readsSubfiles(all[p]!))) return alone();
       const want = [...named].filter((p) => !texts.has(p));

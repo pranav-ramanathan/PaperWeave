@@ -521,6 +521,19 @@ export function PagesView({
     return () => source.ytext.unobserve(clear);
   }, [source]);
 
+  // Why the page shows the open file alone, where it is a file of a paper of several (paper.ts):
+  // a note above the pages, as the look's is, for as long as the page is shown.
+  useEffect(() => {
+    const host = frame.current;
+    if (!host || !source?.alone) return;
+    const note = document.createElement('p');
+    note.className = 'pages-note';
+    note.setAttribute('role', 'status');
+    note.textContent = source.alone;
+    host.prepend(note);
+    return () => note.remove();
+  }, [source]);
+
   // Which look the view is drawn in, against the latest build's (honest.ts): the status reads it.
   // The look the view on screen was drawn in, and its note.
   const drawnIn = useRef<{ look: Learned | null; note: string | null } | null>(null);
