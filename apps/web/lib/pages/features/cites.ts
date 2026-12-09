@@ -232,7 +232,7 @@ export const cites: PagesFeature = {
             said = `a ${kind.noun} is shown by its key, not as the PDF prints it`;
           else if (how === 'source') said = `a ${kind.noun} is shown as its LaTeX`;
           // Printed, but in another face or size than the PDF's (G1-F27).
-          else said = atoms.notAsBuilt(child);
+          else said = atoms.notAsBuilt(child, width);
           return false;
         });
         return said;

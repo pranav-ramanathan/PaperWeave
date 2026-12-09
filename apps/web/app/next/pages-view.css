@@ -198,7 +198,8 @@
   font-size: inherit;
 }
 /* What the page cannot draw yet is its LaTeX (P22, P25 draw it): measured in this face, so it
-   takes no word spacing and no padding. */
+   takes no word spacing and no padding. Hinted, as the browser draws a face, and measured so
+   (view.ts, `latex`). */
 .pg-galley .pw-atom {
   font:
     400 var(--pg-size) / var(--pg-line) var(--pw-font-mono),
