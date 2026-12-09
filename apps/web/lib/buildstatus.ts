@@ -6,6 +6,19 @@ import { pdfState } from './pdfstate';
 
 /** A build takes a minute at most once it starts. Waiting twice that, it has not started. */
 export const STUCK_AFTER_MS = 120_000;
+/** What is said of a build that has waited that long: here, and in Pages' status (honest.ts). */
+export const STUCK =
+  'Still waiting to compile after two minutes. The build worker may be busy or not running.';
+
+/**
+ * The newest build has waited longer than `STUCK_AFTER_MS`: it is not being built. The worker
+ * that builds is busy with a long queue, or is not running. "Compiling" for ever would say
+ * nothing was wrong.
+ */
+export const waitedTooLong = (
+  latest: { status: string; createdAt: string } | null | undefined,
+  now: number,
+) => latest?.status === 'queued' && now - Date.parse(latest.createdAt) > STUCK_AFTER_MS;
 
 export function buildStatus(
   builds: Builds | null,
@@ -26,14 +39,12 @@ export function buildStatus(
   const pdf = pdfState(builds, edited);
   const behind = pdf === 'ahead';
   const building = latest?.status === 'queued';
-  // A build that has waited this long is not being built: the worker that builds is busy with
-  // a long queue, or is not running. "Compiling" for ever would say nothing was wrong.
-  const stuck = building && now - Date.parse(latest.createdAt) > STUCK_AFTER_MS;
+  const stuck = waitedTooLong(latest, now);
   const status = !builds
     ? 'Checking for a PDF…'
     : building
       ? stuck
-        ? 'Still waiting to compile after two minutes. The build service may be busy or not running.'
+        ? STUCK
         : 'Compiling…'
       : !latest
         ? 'Not compiled yet.'

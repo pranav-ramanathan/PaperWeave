@@ -215,8 +215,48 @@ export const HOLD_MS = 1000;
 export const QUIET_MS = 300;
 /** A map not made yet is asked for again this often… */
 export const RETRY_MS = 250;
-/** …for this long after the build was heard: the worker makes it within 10 s (DESIGN 5). */
-export const GIVE_UP_MS = 60_000;
+/** …for this long after the build was heard: the worker makes it within 10 s (DESIGN 5)… */
+export const SOON_MS = 60_000;
+/**
+ * …and after that further and further apart, never more than this, for as long as the server says
+ * it is still to come (202). A worker that was not running, or had a queue to get through, makes it
+ * later, and the page takes it then without a reload. The server says 404 once it never will (the
+ * build failed, its map or look failed or was skipped, or a newer build has a PDF), and the asking
+ * ends there. (Asking ended after the first minute, and the page kept what it had until a reload.)
+ */
+export const SLOWEST_MS = 10_000;
+
+/**
+ * How long to wait before asking again for what the worker is still making, `waited` ms after it
+ * was first asked for: `every` for the first minute, then half the time waited since that minute
+ * more, so that each wait is about one and a half times the one before, up to `SLOWEST_MS`.
+ */
+export const againIn = (waited: number, every = RETRY_MS) =>
+  waited < SOON_MS ? every : Math.min(SLOWEST_MS, every + Math.round((waited - SOON_MS) / 2));
+
+/**
+ * Ask for what the worker makes after a build (PagesView: its look) until it is made: `ask` says
+ * `pending` while the server says it is still to come, and is asked again `againIn` later. The
+ * answer, or null once `gone()` (the page has moved on to a newer build, or is gone).
+ */
+export async function untilMade<T extends { pending: boolean }>(
+  ask: () => Promise<T>,
+  gone: () => boolean,
+  every: number,
+  deps: { pause(ms: number): Promise<unknown>; now(): number } = {
+    pause: (ms) => new Promise((r) => setTimeout(r, ms)),
+    now: () => performance.now(),
+  },
+): Promise<T | null> {
+  const since = deps.now();
+  for (;;) {
+    const got = await ask();
+    if (gone()) return null;
+    if (!got.pending) return got;
+    await deps.pause(againIn(deps.now() - since, every));
+    if (gone()) return null;
+  }
+}
 
 const browserDeps = (): SettleDeps => ({
   fetch: (url) => fetch(url, { cache: 'no-store' }),
@@ -317,8 +357,8 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
           if (stopped || asking !== build) return;
           asking = null;
           deps.frame(() => settle(build, valid(m) ? m : null));
-        } else if (res.status === 202 && deps.now() - askedAt < GIVE_UP_MS) {
-          cancelAsk = deps.later(() => ask(build), RETRY_MS);
+        } else if (res.status === 202) {
+          cancelAsk = deps.later(() => ask(build), againIn(deps.now() - askedAt));
         } else {
           // None, and none to come: the page stays as the breaker set it, and matches the
           // PDF as far as the text goes.

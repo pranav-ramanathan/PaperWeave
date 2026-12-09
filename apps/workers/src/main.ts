@@ -7,7 +7,7 @@ import {
   pagesEnabled,
   UPLOAD_KEEP_MS,
 } from '@paperweave/server';
-import { buildNext, imageId } from './builder.ts';
+import { buildNext, waitForImage } from './builder.ts';
 import { drawNext } from './charts.ts';
 import { warmStandardFonts } from './fontwarm.ts';
 import { mapNext } from './editmap.ts';
@@ -16,9 +16,11 @@ import { takeTurns } from './turns.ts';
 
 const pool = connect();
 const store = blobStore();
-const image = imageId();
 // Pages' jobs (the look, the line map). Reads PAGES now: a wrong value stops the worker here.
 const pagesNext = pagesJobs(pool, store);
+// The TeX image every build (and the fonts below) runs in. Without it the worker says what is
+// missing and waits for it, rather than stopping: builds stay queued until it starts.
+const image = await waitForImage();
 // Pages' shared fonts (fontwarm.ts): the class looks' faces before this worker says it is ready,
 // so that a page opened after that can draw in them; the other standard families after.
 if (pagesEnabled()) {

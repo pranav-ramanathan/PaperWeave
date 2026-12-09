@@ -9,7 +9,7 @@ import { citeKeys, citeShown } from './nodes/cite';
 import { oneCommand } from './nodes/command';
 import { commandKind, commandShown, isCommandNode } from './nodes/rawcmd';
 import { refKeys, refShown } from './nodes/ref';
-import { type FeedDeps, GIVE_UP_MS, printedFeed, RETRY_MS } from './printedfeed';
+import { type FeedDeps, printedFeed } from './printedfeed';
 
 // What a build printed is read in printed.ts, tested there; the feed is tested on what it does
 // with the answers: which builds it asks about, when it says it has them, and what it keeps.
@@ -405,7 +405,7 @@ describe('the feed', () => {
     expect(r.asked).toEqual([]);
   });
 
-  test('a map not made yet (202) is asked for again, and given up on after a minute', async () => {
+  test('a map not made yet (202) is asked for again, until it is made or the server says there is none', async () => {
     let status = 202;
     const r = rig({
       fetch: async (url) => {
@@ -415,7 +415,7 @@ describe('the feed', () => {
     });
     r.hear(heard('b1'));
     await settled();
-    expect(r.tasks.map((t) => t.ms)).toEqual([RETRY_MS]);
+    expect(r.tasks.map((t) => t.ms)).toEqual([250]);
     r.tasks.shift()!.fn();
     await settled();
     expect(r.asked).toHaveLength(2);
@@ -425,14 +425,45 @@ describe('the feed', () => {
     await settled();
     expect(r.told).toEqual(['b1']);
 
-    // Never made: after a minute the keys stand in, and the page is told so.
+    // WORKER-MISSING: made more than a minute late (the worker was not running). It was given up
+    // on after a minute, and the keys stood in until a reload; now it is asked for further and
+    // further apart, never more than 10 s, until it comes.
     status = 202;
     r.hear(heard('b2'));
     await settled();
-    r.tick(GIVE_UP_MS + 1);
+    r.tick(60_000 + 1);
+    const gaps: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      const t = r.tasks.shift()!;
+      r.tick(t.ms);
+      t.fn();
+      await settled();
+      expect(r.told).toEqual(['b1']);
+      expect(r.tasks).toHaveLength(1);
+      gaps.push(r.tasks[0]!.ms);
+    }
+    expect(gaps.every((ms, i) => ms <= 10_000 && (i === 0 || ms >= gaps[i - 1]!))).toBe(true);
+    expect(gaps.at(-1)).toBe(10_000);
+    status = 200;
     r.tasks.shift()!.fn();
     await settled();
     expect(r.told).toEqual(['b1', 'b2']);
+    expect(r.tasks).toEqual([]);
+
+    // None to come (its map failed or was skipped: 404): the keys stand in, and nothing more is
+    // asked.
+    status = 202;
+    r.hear(heard('b3'));
+    await settled();
+    r.tick(5 * 60_000);
+    r.tasks.shift()!.fn();
+    await settled();
+    expect(r.told).toEqual(['b1', 'b2']);
+    status = 404;
+    r.tasks.shift()!.fn();
+    await settled();
+    expect(r.told).toEqual(['b1', 'b2', 'b3']);
+    expect(r.tasks).toEqual([]);
   });
 
   test('what goes wrong in reading a build leaves the page as it is, and says so', async () => {

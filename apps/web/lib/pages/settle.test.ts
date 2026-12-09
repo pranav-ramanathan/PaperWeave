@@ -21,6 +21,7 @@ import {
   type SettleDeps,
   settler,
   tooWide,
+  untilMade,
 } from './settle';
 
 // ---------------------------------------------------------------- A build, typeset by hand
@@ -305,6 +306,8 @@ function rig(src0 = SRC) {
   const boxes: string[] = [];
   const answers = new Map<string, { status: number; body?: unknown }>();
   const asked: string[] = [];
+  /** The clock when each was asked. */
+  const askedAt: number[] = [];
   let timers: { at: number; fn: () => void }[] = [];
   let frames: (() => void)[] = [];
   let caret: string | null = null;
@@ -313,6 +316,7 @@ function rig(src0 = SRC) {
   const deps: SettleDeps = {
     fetch: async (url) => {
       asked.push(url);
+      askedAt.push(t);
       const a = answers.get(url) ?? { status: 202 };
       return { status: a.status, json: async () => structuredClone(a.body) };
     },
@@ -384,6 +388,9 @@ function rig(src0 = SRC) {
     applied,
     builts,
     asked,
+    askedAt,
+    /** Timers still set. */
+    waiting: () => timers.length,
     answer: (b: string, status: number, body?: unknown) =>
       answers.set(`${URL}/${b}/lines`, { status, body }),
     edit: (next: string) => {
@@ -431,6 +438,67 @@ describe('the settler', () => {
     expect(r.asked.length).toBe(asked);
     expect(r.applied).toHaveLength(1);
     r.s.stop();
+  });
+
+  // WORKER-MISSING: a worker started late (or with a queue) makes the map after the minute the
+  // settler asked for. It then settled on no map, and the page kept its own line breaks until a
+  // reload. It is asked for as long as the server says it is still to come.
+  test('a map made more than a minute late is still asked for, less and less often, and pins the page when it comes', async () => {
+    const r = rig();
+    r.answer('b1', 202);
+    heardBuilds(heard(build('b1')));
+    await r.run(5 * 60_000);
+    expect(r.applied).toEqual([]);
+    expect(r.s.settled()).toBe(null);
+    expect(r.status()).toBe(BUILDING);
+    // Every quarter of a second for the first minute, as before; then further and further apart,
+    // never more than ten seconds.
+    const gaps = r.askedAt.slice(1).map((at, i) => at - r.askedAt[i]!);
+    const first = r.askedAt.findIndex((at) => at >= 60_000);
+    expect(gaps.slice(0, first - 1).every((g) => g === 250)).toBe(true);
+    const after = gaps.slice(first - 1);
+    expect(after.every((g, i) => g <= 10_000 && (i === 0 || g >= after[i - 1]!))).toBe(true);
+    expect(after.at(-1)).toBe(10_000);
+    expect(r.askedAt.at(-1)).toBeGreaterThan(4.5 * 60_000);
+    // It comes: pinned, settled, and asked for no more.
+    r.answer('b1', 200, MAP);
+    await r.run(10_000);
+    expect(r.applied).toEqual([{ build: 'b1', pinned: ['Alpha', 'Next'], unpinned: [] }]);
+    expect(r.s.settled()).toBe('b1');
+    expect(r.status()).toBe(MATCHES);
+    const asked = r.asked.length;
+    await r.run(60_000);
+    expect(r.asked.length).toBe(asked);
+    expect(r.waiting()).toBe(0);
+    r.s.stop();
+  });
+
+  test('a map the server says will never come (404: it failed, or was skipped) ends the asking, however late', async () => {
+    const r = rig();
+    r.answer('b1', 202);
+    heardBuilds(heard(build('b1')));
+    await r.run(3 * 60_000);
+    r.answer('b1', 404);
+    await r.run(10_000);
+    expect(r.s.settled()).toBe('b1');
+    expect(r.applied).toEqual([]);
+    const asked = r.asked.length;
+    await r.run(5 * 60_000);
+    expect(r.asked.length).toBe(asked);
+    expect(r.waiting()).toBe(0);
+    r.s.stop();
+  });
+
+  test('stopped (the view is gone) while a map is still to come, nothing more is asked', async () => {
+    const r = rig();
+    r.answer('b1', 202);
+    heardBuilds(heard(build('b1')));
+    await r.run(2 * 60_000);
+    r.s.stop();
+    const asked = r.asked.length;
+    await r.run(5 * 60_000);
+    expect(r.asked.length).toBe(asked);
+    expect(r.waiting()).toBe(0);
   });
 
   test('a paragraph typed in during the build is not pinned, and the page is ahead until the next', async () => {
@@ -690,5 +758,58 @@ describe('where the build set the lines (G1-F1)', () => {
     expect(r.pins.get('Alpha')).toBe(alpha);
     expect(r.builts.at(-1)).toEqual(['Alpha']);
     r.s.stop();
+  });
+});
+
+// ---------------------------------------------------------------- Asked for until it is made
+
+// WORKER-MISSING: PagesView asked for a build's look 120 times, half a second apart, and then drew
+// the page in the class's look for good: a worker that made the look later was not seen until a
+// reload. `untilMade` asks while the server says it is still to come.
+describe('what the worker makes after a build, asked for until it is made', () => {
+  /**
+   * A clock moved only by the pauses, and an answer that is pending `late` times; `gone` is told how
+   * many times it has been asked.
+   */
+  const asking = (late: number, gone = (_asked: number) => false) => {
+    let t = 0;
+    let n = 0;
+    const pauses: number[] = [];
+    const got = untilMade(
+      async () => ({ pending: ++n <= late, n }),
+      () => gone(n),
+      500,
+      {
+        pause: async (ms) => {
+          pauses.push(ms);
+          t += ms;
+        },
+        now: () => t,
+      },
+    );
+    return { got, pauses, asked: () => n, at: () => t };
+  };
+
+  test('asked again while pending: at the given pace for a minute, then further apart, up to 10 s', async () => {
+    const a = asking(200);
+    expect(await a.got).toEqual({ pending: false, n: 201 });
+    expect(a.pauses).toHaveLength(200);
+    // The first minute as before: every half second.
+    expect(a.pauses.slice(0, 120)).toEqual(Array(120).fill(500));
+    const after = a.pauses.slice(120);
+    expect(after.every((ms, i) => ms <= 10_000 && (i === 0 || ms >= after[i - 1]!))).toBe(true);
+    expect(after.at(-1)).toBe(10_000);
+    // Well past the minute the asking used to end at.
+    expect(a.at()).toBeGreaterThan(10 * 60_000);
+  });
+
+  test('an answer that is not pending ends it at once, and so does a page that has moved on', async () => {
+    const now = asking(0);
+    expect(await now.got).toEqual({ pending: false, n: 1 });
+    expect(now.pauses).toEqual([]);
+    // Moved on after the third answer: no fourth ask.
+    const gone = asking(1_000, (asked) => asked >= 3);
+    expect(await gone.got).toBe(null);
+    expect(gone.asked()).toBe(3);
   });
 });

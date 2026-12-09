@@ -46,10 +46,10 @@ test('a build that has waited two minutes is said not to be being built, and not
   expect(said(waiting(5_000))).toBe('busy: Compiling…');
   expect(said(waiting(STUCK_AFTER_MS))).toBe('busy: Compiling…');
   expect(said(waiting(STUCK_AFTER_MS + 1))).toBe(
-    'failed: Still waiting to compile after two minutes. The build service may be busy or not running.',
+    'failed: Still waiting to compile after two minutes. The build worker may be busy or not running.',
   );
   expect(said(waiting(5 * 60_000))).toBe(
-    'failed: Still waiting to compile after two minutes. The build service may be busy or not running.',
+    'failed: Still waiting to compile after two minutes. The build worker may be busy or not running.',
   );
 });
 

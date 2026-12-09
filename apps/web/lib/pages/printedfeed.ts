@@ -17,7 +17,7 @@ import type { LineMap } from '@paperweave/latex';
 import { pdfjsLoader } from './pdfdoc';
 import type { Here } from './carry';
 import { type LabelledMap, type PageText, pagesNeeded, printedRuns, type Run } from './printed';
-import { type Heard, onBuilds } from './settle';
+import { againIn, type Heard, onBuilds, RETRY_MS } from './settle';
 
 /** How the feed meets the world: the network, the PDF and the clock, given so tests can drive them. */
 export type FeedDeps = {
@@ -27,10 +27,6 @@ export type FeedDeps = {
   later(fn: () => void, ms: number): () => void;
   now(): number;
 };
-
-/** A map not made yet is asked for again this often, for this long after the build was heard. */
-export const RETRY_MS = 250;
-export const GIVE_UP_MS = 60_000;
 
 /** pdf.js's text of some pages of a PDF, read in the browser. */
 async function pdfPages(url: string, wanted: ReadonlySet<number>) {
@@ -143,8 +139,9 @@ export function printedFeed(
     const base = `${h.url}/${build}`;
     const answered = async (res: { status: number; json(): Promise<unknown> }) => {
       if (stopped || asking !== build) return;
-      if (res.status === 202 && deps.now() - askedAt < GIVE_UP_MS) {
-        cancel = deps.later(() => ask(build), RETRY_MS);
+      // Not made yet: asked for again, as the settler asks for it (settle.ts `againIn`).
+      if (res.status === 202) {
+        cancel = deps.later(() => ask(build), againIn(deps.now() - askedAt));
         return;
       }
       const map = res.status === 200 ? await res.json().catch(() => null) : null;

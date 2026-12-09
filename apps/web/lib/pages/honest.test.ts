@@ -3,8 +3,9 @@
 // answer Source's status gives too (lib/pdfstate.ts), and the two are checked to agree.
 import type { Build } from '@paperweave/server';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { buildStatus } from '../buildstatus';
+import { buildStatus, STUCK_AFTER_MS } from '../buildstatus';
 import {
+  builds,
   edited,
   heardBuilds,
   pdfNow,
@@ -14,6 +15,8 @@ import {
   textChanged,
 } from '../pdfstate';
 import { setTyping } from '../typing';
+import type { FeatureEnv } from './feature';
+import { facts } from './features/settle';
 import {
   AHEAD,
   approximately,
@@ -256,6 +259,37 @@ describe('the PDF against the text: one answer for Pages and Source', () => {
       expect(source.state === 'The PDF is behind the text.').toBe(page.words === AHEAD);
       expect(source.pdf).toBe(pdf);
     }
+  });
+
+  // WORKER-MISSING: with no build worker running, the build stays queued for good. Source said so
+  // after two minutes; Pages said "Building…" for ever, and its build pane is hidden.
+  test('a build that has waited past the build pane’s limit is said so in Pages, in the same words', () => {
+    const queued = (ago: number) =>
+      build('b1', { status: 'queued', createdAt: new Date(Date.now() - ago).toISOString() });
+    const STUCK =
+      'Still waiting to compile after two minutes. The build worker may be busy or not running.';
+    const env = { root: { hasAttribute: () => false } } as unknown as FeatureEnv;
+    const pages = () => pageStatus(facts(env, null));
+    const source = () =>
+      buildStatus({ ...builds()!, edits: '1', review: '1' }, Date.now(), '', true);
+
+    heardBuilds(heard(queued(60_000)));
+    expect(pages()).toEqual({ state: 'building', words: BUILDING });
+    expect(source().state).toBe('Compiling…');
+
+    heardBuilds(heard(queued(STUCK_AFTER_MS + 5_000)));
+    expect(pages()).toEqual({ state: 'stuck', words: STUCK });
+    expect(source().state).toBe(STUCK);
+
+    // Once it is built, or fails, the status says that, as before.
+    heardBuilds(heard(build('b1', { createdAt: new Date(Date.now() - 600_000).toISOString() })));
+    expect(pages().state).not.toBe('stuck');
+    heardBuilds(
+      heard(
+        build('b1', { status: 'failed', createdAt: new Date(Date.now() - 600_000).toISOString() }),
+      ),
+    );
+    expect(pages()).toEqual({ state: 'failed', words: FAILED });
   });
 });
 

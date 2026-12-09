@@ -26,13 +26,16 @@
 //    screen, and nothing is worked out while the text is ahead of the PDF (as while typing).
 //
 // Where 1 or 2 fail the status says where the build is ("Your text is ahead of the PDF.",
-// "Building…", "The last build failed: " and its first error). Where 3 to 6 fail it says "Approximate", how many
+// "Building…", "The last build failed: " and its first error). A build that has waited longer than
+// the build pane allows is said to, in the build pane's words (buildstatus.ts: no build worker may
+// be running, and Pages hides that pane). Where 3 to 6 fail it says "Approximate", how many
 // parts, and the list says which (D7: Pages is shown with an approximate note, never a page that
 // claims more than it is). Pure: the facts come in, the words go out.
 //
 // Before any of that (G1-F26): a line of text the reader cannot see (covered.ts: cut off by its
 // box, or under a picture) is named, in red, in whatever state the build is. It is never one of
 // the parts "Approximate" counts, and never left unsaid because the build failed or is behind.
+import { STUCK } from '../buildstatus';
 import type { PdfState } from '../pdfstate';
 import { type Hidden, hiddenWords } from './covered';
 
@@ -88,12 +91,15 @@ export type PageFacts = {
   hidden?: readonly Hidden[];
   /** Where the latest build failed: its first error (G1-F31). */
   error?: BuildError | null;
+  /** The latest build has waited too long to be built (buildstatus.ts `waitedTooLong`). */
+  stuck?: boolean;
 };
 
 export type PageState =
   | 'quiet'
   | 'none'
   | 'building'
+  | 'stuck'
   | 'failed'
   | 'ahead'
   | 'reading'
@@ -111,7 +117,7 @@ export function pageStatus(f: PageFacts): { state: PageState; words: string } {
     case 'none':
       return { state: 'none', words: NOT_BUILT };
     case 'building':
-      return { state: 'building', words: BUILDING };
+      return f.stuck ? { state: 'stuck', words: STUCK } : { state: 'building', words: BUILDING };
     case 'failed':
       return { state: 'failed', words: failedWords(f.error) };
     case 'ahead':
