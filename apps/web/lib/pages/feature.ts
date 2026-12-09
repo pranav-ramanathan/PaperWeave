@@ -178,6 +178,8 @@ export type BlockRole =
       height: number;
       /** The feature paints at this height even where the layout would squeeze a box. */
       preserveHeight?: boolean;
+      /** It draws nothing: its height is room in the live flow only (layout `Block.blank`). */
+      blank?: boolean;
       /** Columns of a page occupied by a single picture. */
       span?: number;
       /** A LaTeX float (a figure or a table): a build may set it out of reading order. */

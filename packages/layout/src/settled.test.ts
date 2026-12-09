@@ -243,6 +243,8 @@ describe('paginateSettled', () => {
     expect(pag.places[2]).toEqual({ slice: 0, splits: [], fixed: 0, apart: true });
     // A paragraph the build did not prove, longer than the room the build left above the picture
     // (as the PI reviewer's results were, a line longer on the page): the picture goes below it.
+    // "b" is where the build set it, below the picture: the room above it is the picture's, which
+    // the page cannot say is less than TeX's.
     const longer = [
       text('a', 2, { at: rows(0, 0, 2) }),
       text('p', 4),
@@ -253,7 +255,7 @@ describe('paginateSettled', () => {
       'a@0/0',
       'p@0/20',
       'x@0/60',
-      'b@0/75',
+      'b@0/80',
     ]);
   });
 
@@ -910,7 +912,8 @@ describe('settled pages break where the build’s do (G1-F22)', () => {
   test('the page builder lays the text out below every float stacked at the head of a page', () => {
     // The column on page 2 starts below the figure, not in the 2 px between the table and the
     // figure: with only that much room, the page builder put nothing on page 2 at all, and the
-    // text went to page 3 (the floats alone on their page).
+    // text went to page 3 (the floats alone on their page). "d" is where the build set it, below
+    // where "c" ends.
     const blocks = stacked(20);
     expect(floatsOf(blocks)).toEqual([false, true, true, false, false, false]);
     const pag = paginateSettled(blocks, RULES, SHAPE);
@@ -920,7 +923,7 @@ describe('settled pages break where the build’s do (G1-F22)', () => {
       'figure@1/22',
       'b@0/80',
       'c@1/62',
-      'd@1/82',
+      'd@1/85',
     ]);
     expect(overlapping(pag, blocks)).toEqual([]);
     expect(pag.slices).toHaveLength(2);
@@ -933,7 +936,7 @@ describe('settled pages break where the build’s do (G1-F22)', () => {
     // figure ("3 Results" and the paragraphs after it under the bar chart).
     const blocks = stacked(30);
     const pag = paginateSettled(blocks, RULES, SHAPE);
-    expect(where(pag, blocks).slice(4)).toEqual(['c@1/62', 'd@1/82']);
+    expect(where(pag, blocks).slice(4)).toEqual(['c@1/62', 'd@1/85']);
     expect(overlapping(pag, blocks)).toEqual(['table and figure']);
   });
 
@@ -953,5 +956,221 @@ describe('settled pages break where the build’s do (G1-F22)', () => {
     const pag = paginateSettled(blocks, RULES, SHAPE);
     expect(where(pag, blocks)).toEqual(['a@0/0', 'figure@1/35', 'b@1/0', 'c@1/69', 'd@1/89']);
     expect(overlapping(pag, blocks)).toEqual([]);
+  });
+});
+
+// The owner's ICML paper, untouched and settled: pages 1 to 3 were not where the PDF has them. Its
+// \parskip is 6pt, and the page's own glue between two paragraphs is none, so every paragraph the
+// page builder lays out is 6pt higher than TeX's than the one before. It laid them out because of
+// one paragraph at the top of page 1 that TeX prints nothing for (`\printAffiliationsAndNotice{}`:
+// a footnote only): the build has no line of it, so it counts as changed, and the walk went out of
+// step there and came back only at a column that started where the build's did, on page 3. Each
+// case here is that paper's, scaled to rows of 10 in columns of 200.
+describe('a settled paper is where the build set it, at rest (ICML)', () => {
+  /** Two columns a sheet, 200 high; the first sheet's columns start below a title of 40. */
+  const ICML: Shape = { first: [], rest: { x: 72, y: 72, height: 200 }, cols: 2 };
+  const title: Block = { id: 'title', kind: 'box', height: 40, span: 2, at: rows(0, 0, 1) };
+  /** The blocks the build proved: every one is set where the build set it, every row. */
+  const asBuilt = (pag: Pagination, blocks: readonly Block[]) =>
+    blocks.flatMap((b, i) =>
+      b.at && !pag.places[i].apart && pag.places[i].fixed !== 0 ? [b.id] : [],
+    );
+
+  test('a paragraph TeX prints nothing for does not take the rest of the page out of step', () => {
+    // TeX's page: the abstract and the paragraphs 6pt apart (its \parskip), a heading's room
+    // above "p1". The page's glue between paragraphs is none, as the look has it.
+    const blocks: Block[] = [
+      title,
+      text('notice', 1, { changed: true, space: 5 }),
+      { id: 'abstract head', kind: 'box', height: 10, space: 5 },
+      text('abstract', 3, { space: 5, at: rows(0, 76, 3) }),
+      heading('h1'),
+      text('p1', 3, { space: 4, at: rows(0, 134, 3) }),
+      text('p2', 1, { at: rows(0, 170, 1) }),
+      text('p3', 2, {
+        at: [
+          { slice: 0, top: 186 },
+          { slice: 1, top: 40 },
+        ],
+      }),
+      text('p4', 2, { at: rows(1, 56, 2) }),
+      text('p5', 3, { at: rows(1, 82, 3) }),
+      text('p6', 2, { at: rows(1, 118, 2) }),
+      text('p7', 3, { at: rows(1, 144, 3) }),
+      text('p8', 2, { at: rows(1, 180, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, ICML);
+    expect(asBuilt(pag, blocks)).toEqual([]);
+    expect(where(pag, blocks)).toEqual([
+      'title@0/0',
+      'notice@0/45',
+      'abstract head@0/60',
+      'abstract@0/76',
+      'h1@0/118',
+      'p1@0/134',
+      'p2@0/170',
+      'p3@0/186',
+      'p4@1/56',
+      'p5@1/82',
+      'p6@1/118',
+      'p7@1/144',
+      'p8@1/180',
+    ]);
+    expect(pag.places[7].splits).toEqual([1]);
+    expect(pag.columns.map((c) => [c.block, c.line])).toEqual([
+      [1, 0],
+      [7, 1],
+    ]);
+  });
+
+  test('TeX’s room under a title is its own: a paragraph that prints nothing above it moves nothing', () => {
+    // TeX's skip under the title is more than the page's glue there, by more than a row: the
+    // abstract is 15 below where the page builder would set it. The notice is a row on the page
+    // and nothing in TeX. That room is not an edit's (the text above it is not shorter than the
+    // build's): the abstract, and all after it, are where the build set them.
+    const blocks: Block[] = [
+      title,
+      text('notice', 1, { changed: true, space: 5 }),
+      { id: 'abstract head', kind: 'box', height: 10, space: 5 },
+      text('abstract', 3, { space: 5, at: rows(0, 90, 3) }),
+      text('p1', 2, { space: 5, at: rows(0, 126, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, ICML);
+    expect(asBuilt(pag, blocks)).toEqual([]);
+    expect(where(pag, blocks)).toEqual([
+      'title@0/0',
+      'notice@0/45',
+      'abstract head@0/60',
+      'abstract@0/90',
+      'p1@0/126',
+    ]);
+  });
+
+  test('a `\\begin{center}` and `\\end{center}` that draw nothing take only the room the build left', () => {
+    // "at:" and the URL under it: the page holds two rows for `\begin{center}` and one for
+    // `\end{center}` (the room TeX leaves around what it centres, in the live flow), more than
+    // TeX's room between the lines the build proved. They draw nothing (`Block.blank`): they give
+    // their room, as glue, and every proven row is where the build set it.
+    const begin: Block = { id: 'begin', kind: 'box', height: 20, space: 5, blank: true };
+    const end: Block = { id: 'end', kind: 'box', height: 10, space: 5, blank: true };
+    const blocks: Block[] = [
+      text('p', 4, { at: rows(0, 0, 4) }),
+      begin,
+      text('url', 1, { space: 5, at: rows(0, 48, 1) }),
+      end,
+      text('q', 2, { space: 5, at: rows(0, 66, 2) }),
+      text('r', 3, { at: rows(0, 92, 3) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(asBuilt(pag, blocks)).toEqual([]);
+    expect(where(pag, blocks)).toEqual([
+      'p@0/0',
+      'begin@0/41.328125',
+      'url@0/48',
+      'end@0/60',
+      'q@0/66',
+      'r@0/92',
+    ]);
+    // Each in the room the build left it, none of it under a proven row.
+    expect(pag.places[1].room).toBeLessThan(20);
+    expect(pag.places[1].set! + pag.places[1].room!).toBeLessThanOrEqual(48);
+    expect(pag.places[3].set! + pag.places[3].room!).toBeLessThanOrEqual(66);
+    // A box that draws something still gives no more than a third of its height: the rows after
+    // it are laid out below it, never under it (G1-F8).
+    const drawn = blocks.map((b) => (b.blank ? { ...b, blank: undefined } : b));
+    const below = paginateSettled(drawn, RULES, SHAPE);
+    expect(below.places[1].room).toBeUndefined();
+    expect(below.places[2].fixed).toBeUndefined();
+  });
+
+  test('an edit that keeps its paragraph’s lines moves nothing after it, a `\\begin{center}` between them', () => {
+    // "p" is typed in: the build has not seen it, and the page breaks it in as many lines as the
+    // build did. The link under it, in `\begin{center}` and `\end{center}` that draw nothing,
+    // is where the build set it, and so is everything after it: what is typed moves only itself.
+    const blocks: Block[] = [
+      text('p', 4, { changed: true }),
+      { id: 'begin', kind: 'box', height: 20, space: 5, blank: true },
+      text('url', 1, { space: 5, at: rows(0, 48, 1) }),
+      { id: 'end', kind: 'box', height: 10, space: 5, blank: true },
+      text('q', 2, { space: 5, at: rows(0, 66, 2) }),
+      text('r', 3, { at: rows(0, 92, 3) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(asBuilt(pag, blocks)).toEqual([]);
+    expect(where(pag, blocks)).toEqual([
+      'p@0/0',
+      'begin@0/41.328125',
+      'url@0/48',
+      'end@0/60',
+      'q@0/66',
+      'r@0/92',
+    ]);
+  });
+
+  test('a paragraph shorter than the build’s closes up: what is after it is laid out under it', () => {
+    // A sentence is deleted from "p": the build set it in 4 lines, it is 2 now. TeX will set
+    // what follows it under it: the page does too, rather than leave a gap of two lines.
+    const blocks: Block[] = [
+      text('p0', 2, { at: rows(0, 0, 2) }),
+      text('p', 2, { changed: true }),
+      text('q', 2, { at: rows(0, 60, 2) }),
+      text('r', 3, { at: rows(0, 80, 3) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(pag, blocks)).toEqual(['p0@0/0', 'p@0/20', 'q@0/40', 'r@0/60']);
+  });
+
+  test('a paragraph the build could not prove, as tall as TeX set it, moves nothing after it', () => {
+    // "v" is `\\verb|...|` on a line of its own: TeX prints it, but its line cannot be read, so it
+    // counts as changed. The page lays it out with its own glue (none) where TeX had 6 above and
+    // below it: "q" would be 12 higher than TeX's, more than half a row, as if "v" were shorter.
+    // It is not: the room is the glue the page lacks between paragraphs, and "q" and what
+    // follows are where the build set them.
+    const blocks: Block[] = [
+      text('p', 4, { at: rows(0, 0, 4) }),
+      text('v', 1, { changed: true }),
+      text('q', 2, { at: rows(0, 62, 2) }),
+      text('r', 2, { at: rows(0, 88, 2) }),
+      text('s', 2, { at: rows(0, 114, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, ICML);
+    expect(asBuilt(pag, blocks)).toEqual([]);
+    expect(where(pag, blocks)).toEqual(['p@0/0', 'v@0/40', 'q@0/62', 'r@0/88', 's@0/114']);
+  });
+
+  test('a heading with less room than its line moves the paragraphs under it only until TeX’s gaps between them make up for it', () => {
+    // TeX set "h" in 12 between "p1" and "p2"; the page draws it as a line of 14, with 12 of glue
+    // above and 4 below. A line of text cannot give, so "p2" is laid out below it, 18 lower than
+    // the PDF's. Each paragraph after it is 6 under the one before in TeX (its \parskip) and right
+    // under it here: "p3" is 12 lower, "p4" 6, and "p5" is where the build set it again, as is
+    // everything after it.
+    const blocks: Block[] = [
+      text('p1', 3, { at: rows(0, 0, 3) }),
+      heading('h', { lineHeight: 14 }),
+      text('p2', 2, { space: 4, at: rows(0, 42, 2) }),
+      text('p3', 2, { at: rows(0, 68, 2) }),
+      text('p4', 2, { at: rows(0, 94, 2) }),
+      text('p5', 2, { at: rows(0, 120, 2) }),
+      text('p6', 2, { at: rows(0, 146, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, ICML);
+    expect(where(pag, blocks)).toEqual([
+      'p1@0/0',
+      'h@0/42',
+      'p2@0/60',
+      'p3@0/80',
+      'p4@0/100',
+      'p5@0/120',
+      'p6@0/146',
+    ]);
+    expect(pag.places.map((p) => p.fixed)).toEqual([
+      0,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      0,
+      0,
+    ]);
   });
 });
