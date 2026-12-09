@@ -163,11 +163,8 @@ test('the foot of a two-column ICML paper: notes in their PDF column, the notice
       ...foot.rows.filter((r) => r.sheet === rule.sheet && r.col === rule.col),
       ...foot.pictures.filter((p) => p.sheet === rule.sheet && p.col === rule.col),
     ];
-    const first = Math.min(...below.map((b) => b.top));
-    expect(
-      rule.bottom,
-      `the rule of column ${rule.col + 1} is above its notes`,
-    ).toBeLessThanOrEqual(first + 0.01);
+    const top = Math.min(...below.map((b) => b.top));
+    expect(rule.bottom, `the rule of column ${rule.col + 1} is above its notes`).toBeLessThan(top);
   }
   expect(picture!.top - foot.rules[0]!.top).toBeCloseTo(3, 0);
 });
