@@ -118,8 +118,8 @@ FEEL_ICML_KIT=/path/to/icml2027 ...   # adds the real kit's row
 
 ## Main's numbers
 
-The first baseline is `main` at f563f2c (9 December 2026). It has the first fix for the owner's
-goal, #569 (a settled two-column paper stays on the PDF's lines), and none after it.
+The first baseline is `main` at 2ed999f (9 December 2026), which has #569 (a settled two-column
+paper stays on the PDF's lines).
 
 | #   | article | twocol | icml2027-kit |
 | --- | ------- | ------ | ------------ |
@@ -145,7 +145,10 @@ On `main` just before #569 (44aa903), eight of these numbers were higher. #569 b
 down: article 10 from 131 to 14, 14 from 242 to 111 and 15 from 10 to 3; twocol 1 from 13 to 4,
 10 from 695 to 3, 14 from 1031 to 429, 15 from 51 to 7 and 17 from 11 to 9.
 
-REPEAT_NOTE
+The article and the two-column paper were each run ten times in a row (`--repeat-each=10`, two
+workers, with other builds running on the machine). All 20 runs passed with the numbers above, and
+each paper's builds were answered in the same order every time. Before the fixed order
+(`answers.ts`), the two-column paper's 1 and 2 came out one lower in half of its runs.
 
 ### What the numbers show on main
 
