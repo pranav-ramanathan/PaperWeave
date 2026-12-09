@@ -243,7 +243,6 @@ describe('paginateSettled', () => {
     expect(pag.places[2]).toEqual({ slice: 0, splits: [], fixed: 0, apart: true });
     // A paragraph the build did not prove, longer than the room the build left above the picture
     // (as the PI reviewer's results were, a line longer on the page): the picture goes below it.
-    // "b" is where the build set it, below the picture (the walk is in step again there).
     const longer = [
       text('a', 2, { at: rows(0, 0, 2) }),
       text('p', 4),
@@ -254,7 +253,7 @@ describe('paginateSettled', () => {
       'a@0/0',
       'p@0/20',
       'x@0/60',
-      'b@0/80',
+      'b@0/75',
     ]);
   });
 
@@ -459,15 +458,7 @@ describe('paginateSettled', () => {
     expect(pag.places[0].fixed).toBe(0);
     // a ends at 28.5 + 10; b's glue, then its rows.
     expect(pag.tops[1] - pag.slices[0].top).toBeCloseTo(39.5);
-    // b ends at 69.5, above where the build set c: c is where the build set it, the walk in step
-    // again (it is not laid out under b, which would move it and every row after it).
-    expect(pag.places[2].fixed).toBe(0);
-    expect(where(pag, blocks)[2]).toBe('c@0/80');
-    // b grown past where the build set c: c cannot go back up, and is laid out below b.
-    const grown = [blocks[0], text('b', 5, { changed: true, space: 1 }), blocks[2]];
-    const below = paginateSettled(grown, RULES, SHAPE);
-    expect(below.places[2].fixed).toBeUndefined();
-    expect(where(below, grown)[2]).toBe('c@0/89.5');
+    expect(pag.places[2].fixed).toBeUndefined();
   });
 
   test('a row the build did not prove goes under the one before it; the rows after are the build’s', () => {
@@ -872,9 +863,8 @@ describe('settled pages break where the build’s do (G1-F22)', () => {
   });
 
   test('after an edit the page builder lays the text out below a float set at the head of its page', () => {
-    // The build moved the table to the head of page 2, past "b". "c" has changed since: it is the
-    // page builder's again, from below the float, never under it; "d", below where "c" ends now,
-    // is where the build set it (the walk is in step again there).
+    // The build moved the table to the head of page 2, past "b". "c" has changed since: it and
+    // what follows are the page builder's again, from below the float, never under it.
     const table: Block = { id: 'table', kind: 'box', height: 30, at: [{ slice: 1, top: 0 }] };
     const blocks = [
       text('a', 8, { at: rows(0, 0, 8) }),
@@ -884,10 +874,10 @@ describe('settled pages break where the build’s do (G1-F22)', () => {
       text('d', 2, { at: rows(1, 60, 2) }),
     ];
     const pag = paginateSettled(blocks, RULES, SHAPE);
-    expect(where(pag, blocks)).toEqual(['a@0/0', 'table@1/0', 'b@0/80', 'c@1/30', 'd@1/60']);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'table@1/0', 'b@0/80', 'c@1/30', 'd@1/50']);
     expect(pag.places[1].apart).toBe(true);
     expect(pag.places[3].set).toBe(30);
-    expect(pag.places[4].fixed).toBe(0);
+    expect(pag.places[4].fixed).toBeUndefined();
   });
 
   // G1-F26. The PhD student's paper: a table and a figure, both set by TeX at the head of page 2,
@@ -1066,6 +1056,61 @@ describe('a settled paper is where the build set it, at rest (ICML)', () => {
     const below = paginateSettled(drawn, RULES, SHAPE);
     expect(below.places[1].room).toBeUndefined();
     expect(below.places[2].fixed).toBeUndefined();
+  });
+
+  test('an edit that keeps its paragraph’s lines moves nothing after it, a `\\begin{center}` between them', () => {
+    // "p" is typed in: the build has not seen it, and the page breaks it in as many lines as the
+    // build did. The link under it, in `\begin{center}` and `\end{center}` that draw nothing,
+    // is where the build set it, and so is everything after it: what is typed moves only itself.
+    const blocks: Block[] = [
+      text('p', 4, { changed: true }),
+      { id: 'begin', kind: 'box', height: 20, space: 5, blank: true },
+      text('url', 1, { space: 5, at: rows(0, 48, 1) }),
+      { id: 'end', kind: 'box', height: 10, space: 5, blank: true },
+      text('q', 2, { space: 5, at: rows(0, 66, 2) }),
+      text('r', 3, { at: rows(0, 92, 3) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(asBuilt(pag, blocks)).toEqual([]);
+    expect(where(pag, blocks)).toEqual([
+      'p@0/0',
+      'begin@0/41.328125',
+      'url@0/48',
+      'end@0/60',
+      'q@0/66',
+      'r@0/92',
+    ]);
+  });
+
+  test('a paragraph shorter than the build’s closes up: what is after it is laid out under it', () => {
+    // A sentence is deleted from "p": the build set it in 4 lines, it is 2 now. TeX will set
+    // what follows it under it: the page does too, rather than leave a gap of two lines.
+    const blocks: Block[] = [
+      text('p0', 2, { at: rows(0, 0, 2) }),
+      text('p', 2, { changed: true }),
+      text('q', 2, { at: rows(0, 60, 2) }),
+      text('r', 3, { at: rows(0, 80, 3) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(pag, blocks)).toEqual(['p0@0/0', 'p@0/20', 'q@0/40', 'r@0/60']);
+  });
+
+  test('a paragraph the build could not prove, as tall as TeX set it, moves nothing after it', () => {
+    // "v" is `\\verb|...|` on a line of its own: TeX prints it, but its line cannot be read, so it
+    // counts as changed. The page lays it out with its own glue (none) where TeX had 6 above and
+    // below it: "q" would be 12 higher than TeX's, more than half a row, as if "v" were shorter.
+    // It is not: the room is the glue the page lacks between paragraphs, and "q" and what
+    // follows are where the build set them.
+    const blocks: Block[] = [
+      text('p', 4, { at: rows(0, 0, 4) }),
+      text('v', 1, { changed: true }),
+      text('q', 2, { at: rows(0, 62, 2) }),
+      text('r', 2, { at: rows(0, 88, 2) }),
+      text('s', 2, { at: rows(0, 114, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, ICML);
+    expect(asBuilt(pag, blocks)).toEqual([]);
+    expect(where(pag, blocks)).toEqual(['p@0/0', 'v@0/40', 'q@0/62', 'r@0/88', 's@0/114']);
   });
 
   test('a heading with less room than its line moves the paragraphs under it only until TeX’s gaps between them make up for it', () => {

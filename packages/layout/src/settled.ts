@@ -27,8 +27,11 @@
 //   any more): the page builder lays the blocks out from the bottom of the last one set, as it
 //   does a paper no build has seen (`buildColumn`). It is in step again at the next block the
 //   build proved whose place is on the slice being filled and not above what is set there
-//   (`rejoins`): a paragraph TeX printed nothing for (no line of it to prove) or one typed in
-//   moves only what is between it and that block, not the rest of the paper. Failing that, from
+//   (`rejoins`), the blocks before it that the build did not prove fitted into the room left as
+//   in step, if that room is less than half a row more than the page's own glue between them
+//   lacks against TeX's: a paragraph TeX printed nothing for (no line of it to prove), or one
+//   typed in that kept its lines, moves only what is between it and that block, not the rest of
+//   the paper; one that lost a line closes up, as TeX's does. Failing that, from
 //   a page that starts where the build's page of the same number started (a block and line with
 //   `at`), as the paginator's incremental run stops where a page starts where it did before.
 //   - A title across the columns, and a LaTeX float set apart (`Block.float`), stay where the
@@ -409,6 +412,32 @@ export function paginateSettled(
   const flowing = held.some(Boolean)
     ? blocks.map((block, b) => (held[b] ? { ...block, height: 0, space: 0 } : block))
     : blocks;
+  /**
+   * The page's own glue between two paragraphs (`plain`: what most of them have), and how much
+   * less it is than TeX's (`lack`), from the paragraphs the build set one under the other on a
+   * slice: the middle of what they show, if two or more show it. A \parskip of 6pt that the look
+   * does not draw lacks 8 px. (None where the page's glue is TeX's.)
+   */
+  const [plain, lack] = ((): [number, number] => {
+    const pairs: [number, number][] = [];
+    for (let t = 1; t < n; t++) {
+      const [p, q] = [anchors[t - 1], anchors[t]];
+      if (!p || !q || apart[t - 1] || apart[t]) continue;
+      if (blocks[t - 1].kind !== 'text' || blocks[t].kind !== 'text') continue;
+      const last = p[p.length - 1];
+      if (!last || last.slice !== q[0]!.slice) continue;
+      const space = blocks[t].space ?? 0;
+      pairs.push([space, q[0]!.top - last.top - rowHeight(blocks[t - 1], rules) - space]);
+    }
+    const count = new Map<number, number>();
+    for (const [space] of pairs) count.set(space, (count.get(space) ?? 0) + 1);
+    const most = [...count].sort((a, b) => b[1] - a[1])[0];
+    if (!most) return [0, 0];
+    const less = pairs.filter(([space]) => space === most[0]).map(([, d]) => d);
+    if (less.length < 2) return [most[0], 0];
+    less.sort((a, b) => a - b);
+    return [most[0], less[less.length >> 1]!];
+  })();
   /** Whether a slice starting with row `line` of block `b` starts where the build's did. */
   const inStep = (b: number, line: number, s: number) => {
     const at = anchors[b];
@@ -453,7 +482,7 @@ export function paginateSettled(
     after = n,
   ): [number, number, boolean] | null => {
     done = done.filter((f) => held[f.b] || f.b < b);
-    const from = b;
+    const start = b;
     for (;;) {
       if (b >= n) return null;
       // A page of one column (after `\onecolumn`) sets nothing in its other columns.
@@ -462,7 +491,14 @@ export function paginateSettled(
         if (inStep(b, line, k) && feetAsBuilt()) return [b, line, false];
         continue;
       }
-      if (again && b > from && turnsAt(blocks, b, line) && empty && feetAsBuilt() && provenOn(b, k))
+      if (
+        again &&
+        b > start &&
+        turnsAt(blocks, b, line) &&
+        empty &&
+        feetAsBuilt() &&
+        provenOn(b, k)
+      )
         return [b, line, true];
       open(k, b, line);
       let used = empty ? 0 : y;
@@ -483,7 +519,8 @@ export function paginateSettled(
       for (let i = b; i <= next.block && i < n; i++) {
         if (held[i]) continue;
         const from = i === b ? line : 0;
-        if (from === 0 && i > after && rejoins(i)) return [i, 0, false];
+        const back = from === 0 && i > after ? rejoins(i, start) : -1;
+        if (back >= 0) return [back, 0, false];
         const to = i === next.block ? next.line : rowsOf(blocks[i]);
         for (let r = from; r < to; r++) stack(i, r);
       }
@@ -690,20 +727,37 @@ export function paginateSettled(
   const behind = (a: Anchor) =>
     a.slice < k || (!!mark && a.slice === mark.slice && a.top <= mark.top);
   /**
-   * Whether the walk, out of step, is in step again at block `i` (`flow`): a block the build
-   * proved, on the slice being filled, whose first row's place there is not above what is set
-   * (`behind`, `over`), the notes at the slice's foot so far as the build set them. Not where a
-   * box after it that the build set out of reading order, and that the walk would set apart again
-   * once in step, is on this slice above what is set: the rows laid out here are not clear of it.
+   * Where the walk, out of step, is in step again from block `i` on (`flow`): at the first block
+   * the build proved from `i` on, the blocks before it (from `i`) unchanged ones it did not, if
+   * its first row's place is on the slice being filled and not above what is set (`behind`), and
+   * those blocks can be set before it there (`between`, which sets them), the notes at the
+   * slice's foot so far as the build set them. That block, or -1 (nothing is set). Not where a
+   * box after `i` that the build set out of reading order, and that the walk would set apart
+   * again once in step, is on this slice above what is set: the rows laid out here are not clear
+   * of it. Nor where, set under what is set, they would leave half a row of room or more above
+   * it, less what the page's glue lacks against TeX's between the paragraphs laid out since the
+   * walk went out of step (at `start`: `lack`): what is laid out above is shorter than the
+   * build's (a sentence deleted), and TeX will close it up.
    */
-  const rejoins = (i: number) => {
-    const at = anchors[i];
-    if (!at || apart[i]) return false;
+  const rejoins = (i: number, start: number) => {
+    let j = i;
+    while (j < n && !anchors[j] && !blocks[j].changed && !apart[j] && !held[j]) j++;
+    const at = anchors[j];
+    if (!at || apart[j]) return -1;
     const a = at[0]!;
     const set = empty ? 0 : y;
-    if (floats.some((f) => f.b > i && !held[f.b] && f.slice === k && f.top < set - FIT))
-      return false;
-    return a.slice === k && !behind(a) && feetAsBuilt() && between([], i, 0, a);
+    if (floats.some((f) => f.b > i && !held[f.b] && f.slice === k && f.top < set - FIT)) return -1;
+    if (a.slice !== k || behind(a) || !feetAsBuilt()) return -1;
+    const wait = Array.from({ length: j - i }, (_, w) => i + w);
+    const rows: Rows = [];
+    for (const w of wait) for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
+    const under = set + tall(rows, empty) + (rows.length || !empty ? (blocks[j].space ?? 0) : 0);
+    let short = 0;
+    for (let t = Math.max(start, 1); t <= j; t++)
+      if (blocks[t].kind === 'text' && blocks[t - 1].kind === 'text')
+        if ((blocks[t].space ?? 0) === plain) short += lack;
+    if (a.top - under - short >= rules.leading / 2 - FIT) return -1;
+    return between(wait, j, 0, a) ? j : -1;
   };
   while (b < n) {
     // A float is where the build set it, whatever the walk is doing around it.
