@@ -1,0 +1,325 @@
+// The feel check's numbers from recorded frames (record.ts): what a person would see go wrong while
+// they type and when the build lands. Pure: tests/e2e/pages-feel.spec.ts records, these count.
+// The criteria are those of the plan the check was made for (docs/pages-feel.md lists them).
+//
+// Every count is of things a person would see, so lower is better and 0 is the goal:
+//
+//  1 overlap   two drawn text lines cross by more than 0.5 pt both ways (a line's band is its
+//              type, from 0.7 of its size above the baseline to 0.2 below), or text is drawn over
+//              a picture of another block;
+//  2 hidden    a line has something else on top at one of three points, or an ancestor clips it;
+//  3 outside   a line ends more than 1.5 pt outside its column (the text block, for a block set
+//              across the page), or starts in the gutter;
+//  4 spaces    a word space drawn narrower than 2/3 of the face's space, or wider than twice it;
+//  7 foreign   something on a sheet that a PDF does not print (record.ts `Foreign`).
+//
+// Each is counted in every frame; a moment (the paper at rest, typing in one edit, one build
+// landing) counts as its worst frame, and the paper's number is the sum over its moments. Typing
+// (9 to 12) and landing (14, 15, 17) compare frames with the one before the first key, or before
+// the build was let through.
+import type { Caret, Frame, Row } from './record.ts';
+
+/** The page's geometry, from the build's look: columns and the text block, in points. */
+export type Geometry = {
+  columns: { left: number; right: number }[];
+  /** The line spacing (\baselineskip) and the space between paragraphs beyond it. */
+  lineH: number;
+  paraGap: number;
+};
+
+export const OVERLAP_PT = 0.5;
+export const OUTSIDE_PT = 1.5;
+export const SPACE_MIN = 2 / 3;
+export const SPACE_MAX = 2;
+export const MOVE_PT = 0.5;
+
+const isText = (r: Row) => r.kind === 'line' || r.kind === 'box' || r.kind === 'field';
+const band = (r: Row) =>
+  r.size > 0 ? { top: r.base - 0.7 * r.size, bottom: r.base + 0.2 * r.size } : { top: r.top, bottom: r.bottom };
+
+/** The letters and digits of a text, in one spelling (the PDF's and the page's). */
+export const norm = (s: string) =>
+  s
+    .normalize('NFKD')
+    .replace(/[^\p{L}\p{N}]/gu, '')
+    .toLowerCase();
+
+/** Pairs of rows that cross: text over text, or text over another block's picture. */
+export function overlaps(f: Frame): string[] {
+  const out: string[] = [];
+  const rows = f.rows.filter((r) => isText(r) || r.kind === 'picture');
+  for (let i = 0; i < rows.length; i++)
+    for (let j = i + 1; j < rows.length; j++) {
+      const a = rows[i]!;
+      const b = rows[j]!;
+      if (a.sheet !== b.sheet) continue;
+      if (a.kind === 'picture' && b.kind === 'picture') continue;
+      // A block's own picture under its own fields is how a title is drawn.
+      if (a.block === b.block && (a.kind === 'picture' || b.kind === 'picture')) continue;
+      const A = band(a);
+      const B = band(b);
+      const h = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top);
+      const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      if (h > OVERLAP_PT && w > OVERLAP_PT)
+        out.push(`p${a.sheet}: "${a.text.slice(0, 40)}" / "${b.text.slice(0, 40)}"`);
+    }
+  return out;
+}
+
+export function hidden(f: Frame): string[] {
+  return f.rows
+    .filter((r) => isText(r) && ((r.covered ?? 0) > 0 || r.clipped))
+    .map((r) => `p${r.sheet} ${r.clipped ? 'clipped' : 'covered'}: "${r.text.slice(0, 50)}"`);
+}
+
+/** The column a row is in by its left edge (-1: none, in the gutter or a margin). */
+export function columnOf(r: Row, g: Geometry): number {
+  return g.columns.findIndex((c) => r.left >= c.left - OUTSIDE_PT && r.left <= c.right);
+}
+
+/** Whether a row's block is set across the page (wider than a column). */
+const across = (r: Row, g: Geometry) =>
+  g.columns.length > 1 && r.bw > Math.max(...g.columns.map((c) => c.right - c.left)) + 2;
+
+export function outside(f: Frame, g: Geometry): string[] {
+  const out: string[] = [];
+  const left = Math.min(...g.columns.map((c) => c.left));
+  const right = Math.max(...g.columns.map((c) => c.right));
+  for (const r of f.rows) {
+    if (r.kind !== 'line' && r.kind !== 'box') continue;
+    if (!r.text.trim()) continue;
+    const c = across(r, g) ? { left, right } : g.columns[columnOf(r, g)];
+    if (!c) out.push(`p${r.sheet} in the gutter: "${r.text.slice(0, 50)}" at ${r.left}`);
+    else if (r.left < c.left - OUTSIDE_PT || r.right > c.right + OUTSIDE_PT)
+      out.push(`p${r.sheet} past its column by ${Math.max(c.left - r.left, r.right - c.right).toFixed(1)} pt: "${r.text.slice(0, 50)}"`);
+  }
+  return out;
+}
+
+export function spaces(f: Frame): string[] {
+  return f.rows
+    .filter(
+      (r) =>
+        r.kind === 'line' &&
+        r.space !== undefined &&
+        (r.space < SPACE_MIN || (r.spaceMax ?? 0) > SPACE_MAX),
+    )
+    .map((r) => `p${r.sheet} spaces ${r.space}-${r.spaceMax} of the face's: "${r.text.slice(0, 50)}"`);
+}
+
+export function foreign(f: Frame): string[] {
+  return f.foreign.map((x) => `p${x.sheet} ${x.what}: "${x.text}"`);
+}
+
+export type FrameCounts = { 1: string[]; 2: string[]; 3: string[]; 4: string[]; 7: string[] };
+
+export function frameCounts(f: Frame, g: Geometry): FrameCounts {
+  return { 1: overlaps(f), 2: hidden(f), 3: outside(f, g), 4: spaces(f), 7: foreign(f) };
+}
+
+/** A moment's number for each frame criterion: its worst frame, with what that frame showed. */
+export function worst(frames: Frame[], g: Geometry): Record<1 | 2 | 3 | 4 | 7, { n: number; what: string[] }> {
+  const out = { 1: { n: 0, what: [] }, 2: { n: 0, what: [] }, 3: { n: 0, what: [] }, 4: { n: 0, what: [] }, 7: { n: 0, what: [] } } as Record<1 | 2 | 3 | 4 | 7, { n: number; what: string[] }>;
+  for (const f of frames) {
+    const c = frameCounts(f, g);
+    for (const k of [1, 2, 3, 4, 7] as const)
+      if (c[k].length > out[k].n) out[k] = { n: c[k].length, what: c[k] };
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- following a line across frames
+
+/** Rows in reading order: by sheet, then column (a block across the page first), then baseline. */
+function order(r: Row, g: Geometry) {
+  const c = across(r, g) ? -1 : columnOf(r, g);
+  return [r.sheet, c, r.base] as const;
+}
+const before = (a: Row, b: Row, g: Geometry) => {
+  const [s1, c1, y1] = order(a, g);
+  const [s2, c2, y2] = order(b, g);
+  return s1 !== s2 ? s1 < s2 : c1 !== c2 ? c1 < c2 : y1 < y2 - 1;
+};
+
+/** Each row of `now` with the row of `then` that has its text (the nearest, where several do). */
+export function follow(then: Row[], now: Row[]) {
+  const by = new Map<string, Row[]>();
+  for (const r of then) {
+    if (!isText(r)) continue;
+    const k = norm(r.text);
+    if (!k) continue;
+    by.set(k, [...(by.get(k) ?? []), r]);
+  }
+  return now
+    .filter((r) => isText(r) && norm(r.text))
+    .map((r) => {
+      const c = by.get(norm(r.text)) ?? [];
+      const was =
+        c.length === 0
+          ? null
+          : c.reduce((a, b) =>
+              Math.abs(b.sheet - r.sheet) * 1e4 + Math.abs(b.base - r.base) + Math.abs(b.left - r.left) <
+              Math.abs(a.sheet - r.sheet) * 1e4 + Math.abs(a.base - r.base) + Math.abs(a.left - r.left)
+                ? b
+                : a,
+            );
+    return { now: r, was };
+  });
+}
+
+/** The row the caret is on, if it is drawn. */
+export function caretRow(f: Frame): Row | null {
+  const c = f.caret;
+  if (!c) return null;
+  const mid = (c.top + c.bottom) / 2;
+  return (
+    f.rows.find((r) => isText(r) && r.sheet === c.sheet && mid >= r.top - 0.5 && mid <= r.bottom + 0.5 && c.x >= r.left - 2 && c.x <= r.right + 2) ??
+    null
+  );
+}
+
+/** A shift by whole lines, and paragraph gaps (a split or a joined paragraph opens or closes one). */
+export function wholeLines(dy: number, g: Geometry) {
+  for (let b = -2; b <= 2; b++) {
+    const rest = dy - b * g.paraGap;
+    const k = Math.round(rest / g.lineH);
+    if (Math.abs(rest - k * g.lineH) <= MOVE_PT) return true;
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------- typing (9, 10, 11, 12)
+
+export type Typing = {
+  /** 9: lines above the caret's line that moved, in the worst frame. */
+  above: { n: number; what: string[] };
+  /** 10: lines below that moved by other than whole lines (or at all, where the edited block
+   * kept its number of lines), in the worst frame. */
+  below: { n: number; what: string[] };
+  /** 11: caret places (as typed) where the caret was not at the character just typed, or was
+   * out of the window, once laid out. */
+  caret: { n: number; what: string[] };
+};
+
+/**
+ * Typing: `rest` is the frame before the first key, `frames` every frame from the first key on.
+ * Rows are followed by their text; the caret's block is the edited one.
+ */
+export function typing(rest: Frame, frames: Frame[], g: Geometry): Typing {
+  const out: Typing = { above: { n: 0, what: [] }, below: { n: 0, what: [] }, caret: { n: 0, what: [] } };
+  const restLines = (block: number) => rest.rows.filter((r) => isText(r) && r.block === block).length;
+  const edited0 = rest.caret?.block ?? -1;
+  for (const f of frames) {
+    const at = caretRow(f);
+    if (!at) continue;
+    const block = f.caret!.block;
+    const same = f.rows.filter((r) => isText(r) && r.block === block).length === restLines(edited0);
+    const above: string[] = [];
+    const below: string[] = [];
+    const shown = new Set(rest.sheets.filter((n) => f.sheets.includes(n)));
+    for (const { now, was } of follow(rest.rows, f.rows)) {
+      if (!shown.has(now.sheet)) continue;
+      const moved = !!was && (was.sheet !== now.sheet || Math.abs(was.base - now.base) > 0.05 || Math.abs(was.left - now.left) > 0.05);
+      if (before(now, at, g)) {
+        // Above the caret's line nothing moves, and in its own block nothing breaks anew.
+        if (now.block === block && !was) above.push(`p${now.sheet} broken anew above the caret: "${now.text.slice(0, 40)}"`);
+        else if (moved) above.push(`p${now.sheet} moved ${(now.base - was!.base).toFixed(2)} pt: "${now.text.slice(0, 40)}"`);
+        continue;
+      }
+      if (now.block === block || !was) continue;
+      if (Math.abs(was.base - now.base) <= MOVE_PT && Math.abs(was.left - now.left) <= MOVE_PT && was.sheet === now.sheet) continue;
+      if (was.sheet !== now.sheet || columnOf(was, g) !== columnOf(now, g)) {
+        if (same) below.push(`p${was.sheet}->p${now.sheet} changed column: "${now.text.slice(0, 40)}"`);
+        continue;
+      }
+      const dy = now.base - was.base;
+      if (same || Math.abs(was.left - now.left) > MOVE_PT || !wholeLines(dy, g))
+        below.push(`p${now.sheet} moved ${dy.toFixed(2)} pt: "${now.text.slice(0, 40)}"`);
+    }
+    if (above.length > out.above.n) out.above = { n: above.length, what: above };
+    if (below.length > out.below.n) out.below = { n: below.length, what: below };
+  }
+  // The caret, in the last frame of each place it was in as the keys came.
+  const lastAt = new Map<string, Caret>();
+  for (const f of frames) if (f.caret) lastAt.set(`${f.caret.block}:${f.caret.before}`, f.caret);
+  for (const [k, c] of lastAt) {
+    if (!c.inWindow) out.caret.what.push(`out of the window after "${k.slice(-20)}"`);
+    else if (c.charRight !== null && (Math.abs(c.x - c.charRight) > 1 || c.charMid! < c.top || c.charMid! > c.bottom))
+      out.caret.what.push(`${(c.x - c.charRight).toFixed(2)} pt from the character after "${k.slice(-20)}"`);
+  }
+  out.caret.n = out.caret.what.length;
+  return out;
+}
+
+/**
+ * 12: the space a new paragraph opens. `split` is the frame once laid out after Enter, with the
+ * caret at the start of the new paragraph: the baseline of its first line against the last line of
+ * the paragraph before it. Returns how far it is from the paper's own gap (lineH + paraGap), in
+ * points, or null if the two lines are not in one column.
+ */
+export function newParagraphGap(split: Frame, g: Geometry): number | null {
+  const at = caretRow(split);
+  if (!at || !split.caret) return null;
+  const prev = split.rows
+    .filter((r) => isText(r) && r.block === split.caret!.block - 1 && r.sheet === at.sheet && columnOf(r, g) === columnOf(at, g))
+    .sort((a, b) => b.base - a.base)[0];
+  if (!prev) return null;
+  return +(at.base - prev.base - (g.lineH + g.paraGap)).toFixed(2);
+}
+
+// ---------------------------------------------------------------- landing (14, 15, 17)
+
+export type Landing = {
+  /** 14: lines outside the edited block that moved (other than by whole lines below it, where
+   * TeX's line count for it differs from the page's), in the worst frame. */
+  moved: { n: number; what: string[] };
+  /** 15: lines that are in another column or on another page once it has landed. */
+  jumped: { n: number; what: string[] };
+  /** 17: frames in which the page shows parts of two builds (its lines, its pictures, its notes). */
+  mixed: { n: number; what: string[] };
+};
+
+const buildsOf = (f: Frame) =>
+  new Set([f.marks.settled, f.marks.printed, f.marks.notes, ...f.marks.crops].filter(Boolean));
+
+/**
+ * The build landing: `held` is the last frame before it was let through, `frames` every frame
+ * after, the last at rest. `block` is the edited block (the caret's, before).
+ */
+export function landing(held: Frame, frames: Frame[], block: number, g: Geometry): Landing {
+  const out: Landing = { moved: { n: 0, what: [] }, jumped: { n: 0, what: [] }, mixed: { n: 0, what: [] } };
+  const heldLines = held.rows.filter((r) => isText(r) && r.block === block);
+  const heldLast = heldLines.sort((a, b) => b.sheet - a.sheet || b.base - a.base)[0];
+  for (const f of frames) {
+    const mine = f.rows.filter((r) => isText(r) && r.block === block).length;
+    const sameCount = mine === heldLines.length || mine === 0;
+    const what: string[] = [];
+    const shown = new Set(held.sheets.filter((n) => f.sheets.includes(n)));
+    for (const { now, was } of follow(held.rows, f.rows)) {
+      if (!shown.has(now.sheet) || (was && !shown.has(was.sheet))) continue;
+      if (now.block === block || (was && was.block === block)) continue;
+      if (!was) {
+        what.push(`p${now.sheet} drawn anew: "${now.text.slice(0, 40)}"`);
+        continue;
+      }
+      const dy = now.base - was.base;
+      if (Math.abs(dy) <= MOVE_PT && Math.abs(now.left - was.left) <= MOVE_PT && now.sheet === was.sheet) continue;
+      const below = heldLast && was.sheet === heldLast.sheet && !before(was, heldLast, g);
+      if (!sameCount && below && now.sheet === was.sheet && Math.abs(now.left - was.left) <= MOVE_PT && wholeLines(dy, g)) continue;
+      what.push(`p${was.sheet}->p${now.sheet} moved ${dy.toFixed(2)} pt: "${now.text.slice(0, 40)}"`);
+    }
+    if (what.length > out.moved.n) out.moved = { n: what.length, what };
+    const b = buildsOf(f);
+    if (b.size > 1) out.mixed.what.push(`${(f.t - frames[0]!.t).toFixed(0)} ms: ${[...b].map((x) => x.slice(0, 8)).join(' + ')}`);
+  }
+  out.mixed.n = out.mixed.what.length ? 1 : 0;
+  const last = frames.at(-1);
+  if (last)
+    for (const { now, was } of follow(held.rows, last.rows)) {
+      if (!was) continue;
+      if (was.sheet !== now.sheet || columnOf(was, g) !== columnOf(now, g))
+        out.jumped.what.push(`p${was.sheet} col ${columnOf(was, g)} -> p${now.sheet} col ${columnOf(now, g)}: "${now.text.slice(0, 40)}"`);
+    }
+  out.jumped.n = out.jumped.what.length;
+  return out;
+}

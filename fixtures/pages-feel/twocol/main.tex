@@ -1,0 +1,138 @@
+% A two-column paper for tests/e2e/pages-feel.spec.ts, in our own words. Its style (confstyle.sty,
+% beside it) sets the lengths of ICML's: a title block across both columns made by \twocolumn[...],
+% Times, 6 points between paragraphs and no indent. It has what the feel check edits: a paragraph
+% to type a word into, paragraphs that end at the foot of a column, a sentence to delete, a place
+% to split a paragraph, an abstract, a bulleted list, a section heading, a citation and a formula.
+\documentclass{article}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{confstyle}
+
+\runninghead{Following the Printed Page}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Measuring How Closely an Editor Follows the Printed Page of a Two-Column Paper}
+
+\begin{center}
+{\bf Anonymous Authors}\\
+{\small Anonymous Institution, Anonymous City}
+\end{center}
+\vskip 0.3in
+]
+
+\begin{abstract}
+An editor that draws a paper as its printed pages has to keep every line where the typesetter put
+it, while the person types. We describe a check that types into a paper as a person would and
+measures, frame by frame, whether any line overlaps another, leaves its column or moves when it
+should not. The abstract should be four to six sentences long. Each number the check reports can
+only go down as the editor improves.
+\end{abstract}
+
+\section{Introduction}
+
+Submissions to the workshop will be entirely electronic, and every one of them is read on a
+screen before it is ever printed. Authors expect what they see while they write to be the page
+that the reviewers will read, line for line and word for word.
+
+A typesetter breaks a paragraph into lines by weighing every way of breaking it at once, and it
+places each line on a grid of baselines that runs down the column. An editor that breaks lines on
+its own while the person types will sometimes choose other line ends. When the typeset version
+arrives a few seconds later, the paragraph changes under the reader's eyes, which is exactly the
+moment the illusion of editing the printed page is lost.
+
+The measurements in this paper follow earlier work \citep{marlow2019}, which compared drawn lines
+with the lines of the printed file, and they extend it to the whole time a person types. Reviewers
+are asked to read no more than the first $8$ pages of a submission, so the first pages matter most.
+Here is a short summary of what a person should be able to count on while editing:
+\begin{itemize}
+\item Lines above the caret stay exactly where they are, and lines below it move by whole lines.
+\item Nothing is drawn on the page that the printed file does not show, such as commands or keys.
+\item The file that is saved only uses Type-1 fonts, so that it prints the same everywhere.
+\end{itemize}
+
+\subsection{Preparing Papers}
+
+Papers are written in the same source format that the typesetter reads, and they are built again
+after every pause in typing. Most word processors can do this on their own. Submissions that are
+not built from source are not accepted, because the comparison needs the typesetter's own lines
+for every page of the paper.
+
+The page is a sheet of letter paper with a text block of six and three quarter inches by nine
+inches, set in two columns a quarter of an inch apart. The body is set in Times at ten points on a
+twelve point grid, paragraphs are not indented, and six points of space separate one paragraph
+from the next. Headings are set in bold, flush left, with a small gap above and a smaller one
+below. A rule runs under the running head at the top of every page.
+
+Lists are set a little tighter than the paragraphs around them, with two points between items
+and four points above and below the list. A list item that runs over two lines keeps its second
+line in line with the first, and the bullet hangs to the left of the text.
+
+\section{Method}
+
+The check imports the paper, waits for the first build to land, and then makes each edit with the
+mouse and the keyboard, the way a person would. While the person types, a small recorder inside
+the page writes down the box of every drawn line on every animation frame, together with the
+place of the caret and the build that each part of the page was drawn from.
+
+When the next build is ready, the check holds it back until it has recorded the page as it stood
+just before, then lets it through and records every frame until the page is at rest again. A line
+that moves when the build lands is a line that a person would see jump, even if it ends up in the
+right place.
+
+At rest, every line of the printed file is looked for among the drawn lines of the same page and
+column, by its words. A line counts as drawn where it is printed when its baseline and its left
+edge are within half a point of the printed ones, and its right edge within a point and a half.
+Pictures count where their rectangle is within half a point.
+
+The same comparison is made for the first line of every column and every page, since a column
+that starts with a different line than the printed one moves every line after it. Anything on the
+sheet that the printed file does not show is counted too: notes, chips, marks in the margin, and
+text that starts with a backslash.
+
+\section{Results}
+
+Each number is a count of things a person would see go wrong, summed over the edits of one paper.
+A number that is not zero is a list of places to look, and the report that comes with each run
+names them, page by page and line by line, so that whoever fixes one can find it again.
+
+The numbers are kept in a scorecard beside the check. A change that makes any number larger fails
+the check, and a change that makes one smaller writes the smaller number into the scorecard, so
+that the improvement cannot be lost again by a later change that nobody looked at closely.
+
+Typing a word in the middle of a paragraph moves nothing outside that paragraph as long as its
+number of lines stays the same. Typing at the end of a paragraph near the foot of a column pushes
+the last lines of the column into the next one, and the check follows the typed words until they
+have crossed over, then types three more so that the move is seen from both sides.
+
+Deleting a whole sentence takes lines away instead, and the lines below move up by whole lines.
+Splitting a paragraph with the return key and joining it again with the backspace key must open
+and close the paragraph gap of the paper, not a gap of the editor's own choosing.
+
+Changing a word of a heading, adding a sentence to the abstract and adding words to an item of a
+list each touch a block with its own spacing above and below. Shortening the title to a single
+line changes the height of the block that spans both columns, and every line of the first page
+below it moves up by the same amount when the build lands.
+
+\section{Discussion}
+
+The check runs in the same browser at twice the usual pixel density, because a screen of that
+density is what most authors write on, and because at the usual density the browser rounds the
+width of each letter to a whole pixel, which a typesetter never does.
+
+It does not measure how long anything takes. The time a build needs depends on the machine and on
+what else it is doing, and the person who asked for this check said that the speed can be fixed
+later; what matters first is that the page never looks wrong.
+
+Undoing several edits in a row is the last thing the check does. Each undo must put the text back
+as it was, and the page must follow it without leaving a gap or a line from the undone text.
+
+\begin{thebibliography}{1}
+\bibitem[Marlow and Quist(2019)]{marlow2019}
+Marlow, A. and Quist, B.
+\newblock Lines on the screen and lines on the page.
+\newblock In \emph{Proceedings of the Workshop on Document Tools}, pp.\ 1--8, 2019.
+\end{thebibliography}
+
+\end{document}
