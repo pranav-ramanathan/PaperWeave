@@ -268,12 +268,12 @@ const ANIMALS =
 const RUN_ON =
   ' A sentence typed at the end of a paragraph near the foot of a column goes on for a while, so that it fills the rest of the line, then the next one, and the one after, until it runs over into the next column of the page, where the reader goes on reading it without a pause. Then another sentence follows it, just as long, and still the person goes on typing, line after line, until the words have gone past the foot of the column and on into the next one, and a little further.';
 
-/** Words typed in at a place: after `at` (a phrase as drawn, the caret at its end). */
+/** Words typed in at a place: on `drawn` (a phrase as drawn), after its first k characters. */
 const typeAt =
-  (drawn: string, anchor: string, words: string): Edit['act'] =>
+  (drawn: string, anchor: string, words: string, k = drawn.length): Edit['act'] =>
   async (ctx) => {
     await reach(ctx.page, drawn);
-    await clickIn(ctx.page, drawn, drawn.length);
+    await clickIn(ctx.page, drawn, k);
     await ctx.typing();
     const t = await typeWords(ctx, words);
     return insertAfter(ctx.want, anchor, t);
@@ -403,11 +403,23 @@ const citeAndMaths =
           }
           const r = next ?? hit.getBoundingClientRect();
           const x = next ? r.left + 0.5 : r.right + 1;
-          return { x, y: r.top + r.height / 2, top: r.top, bottom: r.bottom };
+          return {
+            x,
+            y: r.top + r.height / 2,
+            top: r.top,
+            bottom: r.bottom,
+            text: hit.textContent ?? '',
+          };
         },
         { GALLEY, what, re: citeText.source },
       );
+    const bare = (t: string) => t.replace(/[\s\u200b\u2060\u00ad]/g, '');
     for (const what of ['cite', 'math'] as const) {
+      // Found once what was typed before it is laid out.
+      await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', {
+        timeout: 60_000,
+      });
+      await atRest(page, { held: true });
       let at = await find(what);
       ctx.note(`${what}Drawn`, at);
       if (!at) continue;
@@ -419,6 +431,16 @@ const citeAndMaths =
         at = (await find(what))!;
       }
       await page.mouse.click(at.x, at.y);
+      // The caret is right after it, as a person clicking there sees it.
+      const tail = bare(at.text).slice(-3);
+      await expect
+        .poll(
+          async () => bare((await snapshot(page, 'caret')).caret?.before ?? '').endsWith(tail),
+          {
+            message: `the caret is right after the ${what === 'cite' ? 'citation' : 'maths'} ("${at.text}")`,
+          },
+        )
+        .toBe(true);
       const before = (await snapshot(page, 'caret')).caret?.before ?? '';
       if (what === 'cite') await ctx.typing();
       const word = /[\s\u00a0]$/.test(before)
@@ -568,7 +590,15 @@ if (KIT)
         'icml_numpapers.pdf',
       ]),
     edits: [
-      { name: '1', act: typeAt('will be', 'Submission to ICML 2027 will be', ' almost') },
+      {
+        name: '1',
+        act: typeAt(
+          'will be entirely electronic',
+          'Submission to ICML 2027 will be',
+          ' almost',
+          'will be'.length,
+        ),
+      },
       {
         name: '2',
         act: flow(

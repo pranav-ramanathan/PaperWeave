@@ -357,9 +357,14 @@ export type Landing = {
   moved: { n: number; what: string[] };
   /** 15: lines that are in another column or on another page once it has landed. */
   jumped: { n: number; what: string[] };
-  /** 17: frames in which the page shows parts of two builds (its lines, its pictures, its notes). */
+  /** 17: frames in which the page shows parts of two builds (its lines, its pictures, its notes)
+   * that look different from what it shows once they are of one build. */
   mixed: { n: number; what: string[] };
 };
+
+/** What a frame draws, to compare two frames by. */
+const drawn = (f: Frame) =>
+  JSON.stringify(f.rows.map((r) => [r.kind, r.sheet, r.text, r.base, r.left, r.right]));
 
 /** The builds a frame draws from: its lines', its citations', its notes', its pictures'. */
 const buildsOf = (f: Frame) => {
@@ -431,7 +436,11 @@ export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Ge
     }
     if (what.length > out.moved.n) out.moved = { n: what.length, what };
     const b = buildsOf(f);
-    if (b.size > 1)
+    // Seen: what the page draws changes when the part that lagged catches up (a citation drawn
+    // the same from both builds is not two builds to the eye).
+    const caught =
+      frames.slice(frames.indexOf(f) + 1).find((x) => buildsOf(x).size <= 1) ?? frames.at(-1)!;
+    if (b.size > 1 && drawn(f) !== drawn(caught))
       out.mixed.what.push(
         `${(f.t - frames[0]!.t).toFixed(0)} ms: ${[...b].map(([id, what]) => `${what.join(', ')} of ${id.slice(0, 8)}`).join('; ')}`,
       );

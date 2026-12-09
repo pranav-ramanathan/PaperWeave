@@ -61,7 +61,8 @@ export function pdfLines(pages: LineMapPage[], g: Geometry): PdfLine[] {
     // Items of one line are next to each other; two columns' lines on one baseline are a gutter
     // apart.
     const gutter = g.columns.length > 1 ? g.columns[1]!.left - g.columns[0]!.right : Infinity;
-    const gap = gutter / 2;
+    // (Wider than the space between a heading's number and its words, a quad.)
+    const gap = gutter * 0.75;
     const lines: (Omit<PdfLine, 'col'> & { items: It[] })[] = [];
     // Full-size items first, left to right, then the small ones (superscripts) join the line they
     // sit on.

@@ -262,15 +262,23 @@ describe('landing (14, 15, 17)', () => {
       ],
       { sheets: [1], marks: { ...MARKS, settled: 'b', printed: 'a' } },
     );
-    const l = landing(
-      held,
-      [landed, { ...landed, marks: { ...MARKS, settled: 'b' } }],
-      new Set([1]),
-      TWO,
-    );
+    // The citations catch up a frame later and draw something else: two builds were seen.
+    const caught = {
+      ...landed,
+      rows: [
+        landed.rows[0]!,
+        { ...landed.rows[1]!, text: 'the edited one (Marlow, 2019)' },
+        landed.rows[2]!,
+      ],
+      marks: { ...MARKS, settled: 'b', printed: 'b' },
+    };
+    const l = landing(held, [landed, caught], new Set([1]), TWO);
     expect(l.jumped.n).toBe(1);
     expect(l.mixed.n).toBe(1);
     expect(l.mixed.what[0]).toContain('citations of a');
+    // They catch up and draw the same: nothing was seen of the older build.
+    const same = { ...landed, marks: { ...MARKS, settled: 'b', printed: 'b' } };
+    expect(landing(held, [landed, same], new Set([1]), TWO).mixed.n).toBe(0);
   });
 
   it('the edited blocks are those with a line the page did not have before', () => {
