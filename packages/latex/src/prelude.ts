@@ -75,7 +75,8 @@ const FIELDS = {
   // A list of the first level: the space around it, between its items, between paragraphs of an
   // item, and its left margin. A list takes them from \@listi when it starts. The line only
   // reads, so it reads the registers: LaTeX's size files and the classes tested set them by
-  // running \@listi as they load (article, amsart, acmart; ICML's \@listi sets only the margin).
+  // running \@listi as they load (article, amsart, acmart; a style that sets only the margin in
+  // its own \@listi keeps them as the size file left them).
   // IEEEtran's sets \topsep only when a list starts (6pt outside, 2pt in a list: TeX image).
   topsep: ['glue', '\\the\\topsep'],
   itemsep: ['glue', '\\the\\itemsep'],
