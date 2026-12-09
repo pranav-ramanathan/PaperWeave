@@ -20,12 +20,16 @@ see go wrong. Each count is a number on a scorecard, and 0 is the goal.
    and anything on a sheet that a PDF would not print. The page is never scrolled to look at it,
    and no screenshot is taken. When the frame looks the same as the one before, it is not kept.
 2. **Builds.** Every request for a newer build (its PDF, line map, look and pictures) is held until
-   that build has finished and the page has asked for it. Then the requests are answered one at a
-   time, in the order the page asked, and the page is left to come to rest after each answer. That
-   is how a slow network answers them. So the frames just before the build lands, and every step
-   of the landing, are recorded the same way on every run and on any machine. (A local server
-   answers them all at once, in any order, and what the page draws in between then changes from
-   run to run.)
+   that build has finished and the page has heard of it. Then the requests are answered one at a
+   time, and the page is left to come to rest after each answer. That is how a slow network answers
+   them. They are answered in a fixed order of what each is for (`answers.ts`): the look, the line
+   maps, the labels, the picture feed's line map, the PDF and the bibliography, an older build's
+   before a newer one's. The page itself asks in an order that changes from run to run. Two of its
+   parts, the build pane and the picture feed, poll the builds list on their own, and either may
+   hear of the build first. So the frames just before the build lands, and every step of the
+   landing, are recorded the same way on every run and on any machine. (A local server answers the
+   requests all at once, in any order, so what the page draws in between would change from run to
+   run.)
 3. **At rest.** After each edit, once the page has drawn the same thing for 30 frames in a row,
    every sheet is compared with the PDF of the build it is settled on. Lines are matched by their
    words, page by page and column by column.

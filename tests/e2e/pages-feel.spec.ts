@@ -25,6 +25,7 @@ import { pdfText } from '../../apps/workers/src/linemap';
 import { reportOf, type ServedLook as Served } from '../../apps/web/lib/pages/styles.ts';
 import type { LineMap } from '../../packages/latex/src/linemap.ts';
 import { readZip, writeZip } from '../../packages/server/src/archive';
+import { type Held, nextAnswer, said } from '../../scripts/pages/feel/answers.ts';
 import { agreement, type Agreement, type ServedLook } from '../../scripts/pages/feel/breaks.ts';
 import {
   editedBlocks,
@@ -882,24 +883,47 @@ for (const paper of PAPERS)
         const lap = (k: string) => (took[k] = Math.round((Date.now() - began) / 100) / 10);
         // Every request for a newer build's PDF, map, look or pictures is held until the build is
         // done and the page just before it lands is recorded. Then they are answered one at a time,
-        // in the order the page asked, with the page left to come to rest after each: as a slow
+        // in a fixed order (answers.ts), with the page left to come to rest after each: as a slow
         // network would answer them, so what the page draws from one answer before the next is
-        // seen every run (a fast local server answers them in any order).
+        // seen every run. (A fast local server answers them in any order, and the page asks for
+        // them in an order that changes from run to run.)
         const prev = build.id;
-        const asked: string[] = [];
-        const waiting: (() => void)[] = [];
+        const newer: string[] = [];
+        const held: (Held & { id: string })[] = [];
+        const waiting: (Held & { go: () => void })[] = [];
+        const answered: string[] = [];
         let open = false;
         await page.route('**/projects/*/builds/*/**', async (route: Route) => {
-          const id = /\/builds\/([^/?]+)\//.exec(route.request().url())?.[1];
+          const req = route.request();
+          const headers = req.headers();
+          const pictures = 'x-feel-pictures' in headers;
+          delete headers['x-feel-pictures'];
+          const id = /\/builds\/([^/?]+)\//.exec(req.url())?.[1];
           if (id && id !== prev && !open) {
-            asked.push(new URL(route.request().url()).pathname.split('/').at(-1)!);
-            await new Promise<void>((r) => waiting.push(r));
+            if (!newer.includes(id)) newer.push(id);
+            const what = new URL(req.url()).pathname.split('/').at(-1)!;
+            const h = { build: newer.indexOf(id), what, pictures };
+            held.push({ ...h, id });
+            await new Promise<void>((go) => waiting.push({ ...h, go }));
           }
-          await route.fallback();
+          await route.fallback({ headers });
         });
-        const answerAll = async () => {
-          while (waiting.length) {
-            waiting.shift()!();
+        /** Answers every request held, the page coming to rest after each. The picture feed asks
+         * from its own poll: the newest build has not landed until it has asked for its map. */
+        const answerAll = async (newest?: string) => {
+          for (;;) {
+            if (!waiting.length && newest && !held.some((h) => h.pictures && h.id === newest))
+              await expect
+                .poll(() => waiting.length, {
+                  message: 'the picture feed asks for the new line map',
+                  timeout: 30_000,
+                })
+                .toBeGreaterThan(0);
+            const i = nextAnswer(waiting);
+            if (i < 0) break;
+            const [h] = waiting.splice(i, 1);
+            answered.push(said(h));
+            h.go();
             await still(page);
           }
           open = true;
@@ -925,13 +949,14 @@ for (const paper of PAPERS)
         const inEditor = (await editorText(page))!;
         const target = intended ?? inEditor;
         if (inEditor !== target) notes.editor = { want: target.length, got: inEditor.length };
-        // The build of the text as it is now. A new one is let through once the page has asked for
-        // its line map (and the map and look are made): the landing is recorded from there.
+        // The build of the text as it is now. A new one is let through once the build pane has
+        // heard of it, so the page has asked for its line map (and the map and look are made): the
+        // landing is recorded from there.
         const next = await built(page);
         if (next.id !== prev) {
           made = await madeOf(page, next.id);
           await expect
-            .poll(() => asked.includes('lines'), {
+            .poll(() => held.some((h) => h.id === next.id && h.what === 'lines' && !h.pictures), {
               message: 'the page has asked for the new line map',
               timeout: 60_000,
             })
@@ -943,9 +968,10 @@ for (const paper of PAPERS)
           );
           await still(page);
           await label('land');
-          await answerAll();
+          await answerAll(next.id);
           lap('answered');
-          notes.answered = asked;
+          notes.asked = held.map(said);
+          notes.answered = answered;
           await atRest(page);
           await page.waitForFunction(() =>
             document.getAnimations().every((a) => a.playState !== 'running'),

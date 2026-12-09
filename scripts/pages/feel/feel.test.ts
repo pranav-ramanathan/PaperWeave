@@ -16,6 +16,7 @@ import {
   worst,
 } from './frames.ts';
 import type { Caret, Frame, Marks, Row } from './record.ts';
+import { type Held, nextAnswer, said } from './answers.ts';
 import { paragraphGap, pdfLines, rest } from './rest.ts';
 import { type Baseline, better, worse, zero } from './score.ts';
 
@@ -378,5 +379,36 @@ describe('the scorecard', () => {
     expect(worse('p', got, base)).toEqual([expect.stringMatching(/^p 5 /)]);
     expect(better('p', got, base)).toHaveLength(15);
     expect(worse('q', got, base)).toEqual(['q: not in the baseline']);
+  });
+});
+
+describe('the order a build is answered in', () => {
+  /** Answers every request held, as the spec does, and says the order. */
+  const answer = (held: Held[]) => {
+    const out: string[] = [];
+    for (let i = nextAnswer(held); i >= 0; i = nextAnswer(held))
+      out.push(said(held.splice(i, 1)[0]));
+    return out;
+  };
+  const ask = (build: number, what: string, pictures = false): Held => ({ build, what, pictures });
+
+  it('is the same whether the picture feed asked first or last', () => {
+    // The two orders the page asked for twocol's edit 2 in, in two runs of the same check.
+    const pollFirst = [ask(0, 'lines', true), ask(0, 'look'), ask(0, 'lines'), ask(0, 'lines')];
+    const paneFirst = [ask(0, 'look'), ask(0, 'lines'), ask(0, 'lines'), ask(0, 'lines', true)];
+    expect(answer([...pollFirst, ask(0, 'labels')])).toEqual(
+      answer([...paneFirst, ask(0, 'labels')]),
+    );
+    expect(answer(pollFirst)).toEqual(['look', 'lines', 'lines', 'pictures lines']);
+  });
+
+  it("answers an older build's requests before a newer one's", () => {
+    expect(answer([ask(0, 'labels'), ask(1, 'look'), ask(0, 'pdf'), ask(1, 'lines')])).toEqual([
+      'labels',
+      'pdf',
+      'look (build 2)',
+      'lines (build 2)',
+    ]);
+    expect(nextAnswer([])).toBe(-1);
   });
 });

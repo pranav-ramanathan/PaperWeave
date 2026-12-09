@@ -99,6 +99,26 @@ export type RecorderApi = {
 export function installRecorder() {
   const w = window as unknown as { __feel?: RecorderApi };
   if (w.__feel) return;
+  // Which line map the picture feed asks for (the spec answers it in its own place: answers.ts).
+  // The picture feed asks for the builds list and for a map from the same place in its code
+  // (hardfeed.ts `get`); the settler and the citations ask only for maps, the build pane only for
+  // the list. A map asked for from where the list was asked for carries an `x-feel-pictures`
+  // header, which the spec takes off before the request goes on.
+  const listers = new Set<string>();
+  const fetch0 = window.fetch.bind(window);
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const path = new URL(href, location.href).pathname;
+    // The caller's frame: the first is this function's.
+    const from = (new Error().stack ?? '').split('\n')[2] ?? '';
+    if (/\/builds$/.test(path)) listers.add(from);
+    else if (/\/builds\/[^/]+\/lines$/.test(path) && listers.has(from)) {
+      const headers = new Headers(init?.headers);
+      headers.set('x-feel-pictures', '1');
+      return fetch0(input, { ...init, headers });
+    }
+    return fetch0(input, init);
+  };
   const VIEW = '[data-testid="pages-view"]';
   const PT = 72 / 96;
   const canvas = document.createElement('canvas').getContext('2d')!;
