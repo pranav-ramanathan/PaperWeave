@@ -2647,30 +2647,34 @@ export default function FileEditor(props: {
       </div>
       {props.visual && (
         <Toolbar label="Editor tools" onEscape={inPages() ? toText : undefined}>
-          <span role="group" aria-label="View">
-            {(['visual', 'source'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={mode === m}
-                aria-keyshortcuts={pagesOn ? 'Control+Shift+L Meta+Shift+L' : undefined}
-                title={
-                  pagesOn
-                    ? `Swap Pages and Source (${shortcutLabel('Mod+Shift+L', apple)})`
-                    : undefined
-                }
-                onClick={() => {
-                  rememberView(m, fileId);
-                  setWhy(null);
-                  setSelRect(null);
-                  if (m === 'source') setFindOpen(null);
-                  if (mode !== m) switchTo.current(m);
-                }}
-              >
-                {m === 'visual' ? (pagesOn ? 'Pages' : 'Visual') : 'Source'}
-              </button>
-            ))}
-          </span>
+          {/* With Pages on, a file Pages doesn't draw (definitions, `sourceOnly`) has Source
+              alone: the old visual view is not offered. */}
+          {(pagesOn || !props.pages) && (
+            <span role="group" aria-label="View">
+              {(['visual', 'source'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={mode === m}
+                  aria-keyshortcuts={pagesOn ? 'Control+Shift+L Meta+Shift+L' : undefined}
+                  title={
+                    pagesOn
+                      ? `Swap Pages and Source (${shortcutLabel('Mod+Shift+L', apple)})`
+                      : undefined
+                  }
+                  onClick={() => {
+                    rememberView(m, fileId);
+                    setWhy(null);
+                    setSelRect(null);
+                    if (m === 'source') setFindOpen(null);
+                    if (mode !== m) switchTo.current(m);
+                  }}
+                >
+                  {m === 'visual' ? (pagesOn ? 'Pages' : 'Visual') : 'Source'}
+                </button>
+              ))}
+            </span>
+          )}
           {pagesOn && mode === 'visual' && (
             <span role="group" aria-label="Compiled PDF">
               <PagesPdfButton place={() => ({ fileId, ...placeNow.current() })} onClosed={toText} />

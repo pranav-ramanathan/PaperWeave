@@ -225,7 +225,7 @@ test.skipIf(sandbox)('a build gets its line map within the time of the design', 
       ).rows[0];
     expect((await state()).status).toBe('succeeded');
 
-    vi.stubEnv('PAGES', undefined);
+    vi.stubEnv('PAGES', '0');
     expect(await lineMapNext(t.pool, store)).toBe(false);
     expect(await buildLines(t.pool, store, owner.id, project.id, id)).toEqual({
       state: 'pending',
