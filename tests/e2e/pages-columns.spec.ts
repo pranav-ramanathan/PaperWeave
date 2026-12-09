@@ -639,11 +639,17 @@ const drawnOver = (rows: Drawn[]) =>
 // the right column was kept from wrapping (view.ts, `pg-set`).
 //
 // The fixture (fixtures/pages-columns/list-across: \twocolumn[…] around a one-line title, ICML's
-// notice at the foot of the left column, lists indented 2em) has a list whose second item TeX
-// starts near the foot of the left column and ends in the right. Settled on its build, between
-// builds with a word typed in a paragraph above the list (the page builder sets the list), and
-// settled on the next build: no row is drawn over another, and the item reads down the left
-// column, then down the right.
+// notice at the foot of the left column, lists indented 2em) has a list whose second item starts
+// near the foot of the left column and ends in the right. Its notice is written as the kit writes
+// it, with comment lines in its paragraph: that paragraph prints nothing where it stands, so the
+// line map has no line of it, the settled walk counts it as changed, and page 1 is out of step
+// with the build from there (anchors.ts `settledOf`, packages/layout/src/settled.ts). So, as on
+// the owner's paper, the page builder sets the list settled too, in all three states checked:
+// settled on its build, between builds with a word typed in a paragraph above the list, and
+// settled on the next build. In each, no row is drawn over another, and the item reads down the
+// left column, then down the right. (A notice on a line of its own is a block the build proves:
+// page 1 is then on TeX's lines when settled, every row of the list held to TeX's, `pg-set` on the
+// list, and only between builds would the page builder set it.)
 test('a list item that goes on from the left column to the right: none of its lines drawn over another or back in the left column, settled and between builds', async ({
   browser,
 }) => {
@@ -677,7 +683,7 @@ test('a list item that goes on from the left column to the right: none of its li
     expect(back, `rows of the item out of the order of its columns (${when})`).toEqual([]);
   };
 
-  // ---- Settled on the build.
+  // ---- Settled on the build (the page builder sets page 1, from the notice on).
   await inColumns('settled');
 
   // ---- Between builds (the next build's line map held back): a word typed in the paragraph
