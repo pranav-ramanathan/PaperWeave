@@ -363,6 +363,36 @@ describe('a page across the whole text (\\onecolumn) in a paper of two columns',
     ]);
   });
 
+  test('a heading added or deleted before \\onecolumn: laid out again as from scratch', () => {
+    // The page \onecolumn starts (at T) comes after a heading, past the command's line, which
+    // prints nothing: the heading keeps T's first line with its second (LaTeX's \@afterheading),
+    // so the page's best break differs with it and without it.
+    const H: Block = { id: 'H', kind: 'heading', lines: 1 };
+    const one: Block = { id: 'one', kind: 'box', height: 0, space: 0 };
+    const tall: Block = { id: 'B', kind: 'box', height: 100, penalty: 10_000, whole: true };
+    const blocks = [
+      text('A', 3),
+      H,
+      one,
+      text('T', 2, { whole: true }),
+      tall,
+      text('C', 3, { whole: true }),
+    ];
+    const without = blocks.filter((b) => b !== H);
+    // And a heading made a paragraph, right before the page \onecolumn starts.
+    const direct = blocks.filter((b) => b !== one);
+    const para = direct.map((b) => (b === H ? text('H', 1) : b));
+    for (const [was, now] of [
+      [blocks, without],
+      [without, blocks],
+      [direct, para],
+      [para, direct],
+    ]) {
+      const inc = paginate(now, RULES, shape, paginate(was, RULES, shape));
+      expect(starts(inc)).toEqual(starts(paginate(now, RULES, shape)));
+    }
+  });
+
   test('it is laid out again after an edit as it is from scratch', () => {
     for (let seed = 0; seed < N; seed++) {
       const r = rng(seed + 3_000_000);

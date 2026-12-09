@@ -582,15 +582,19 @@ export function paginate(
       // This page starts on a block and line where an old page started, after the change. The
       // pages from here are decided by the blocks from `b`, which are the old ones, and by the
       // shapes of the pages; if those are the same, the old pages from here are the answer.
-      // (The block before `b` matters only to the breaks at lines 0 and 1 of `b`, and a page
-      // can start at one of those only when that block is not a heading, in either version.)
+      // (The block before `b` matters only to the breaks at lines 0 and 1 of `b`, and to those
+      // after the boxes that print nothing from `b` on (`keeps`). A page can start at line 1
+      // only when that block is not a heading, in either version; at line 0 it can after one too,
+      // where `\onecolumn` or `\twocolumn` forces it: there the two must agree on it.)
       // The notes it holds over must be the same too: parts of the same notes of the tail.
       const k = oldStart(b, line);
       const m = old.blocks.length;
       const was = k === undefined ? undefined : old.columns[k].held;
       // Whether a page starting there is empty reads the block before it too (`emptyColumn`).
       const before =
-        line > 0 || b === 0 || !!blocks[b - 1].whole === !!old.blocks[b - 1 - n + m]?.whole;
+        line > 0 ||
+        ((b === 0 || !!blocks[b - 1].whole === !!old.blocks[b - 1 - n + m]?.whole) &&
+          keeps(blocks, b) === keeps(old.blocks, b - n + m));
       if (
         k !== undefined &&
         before &&
