@@ -422,8 +422,9 @@ export function paginateSettled(
    *
    * With `again`, also up to the head of a page that `\onecolumn` or `\twocolumn` starts, past the
    * first block: TeX starts it as it starts a page after `\clearpage`, whatever came before, so
-   * the walk goes on from there (true third): its blocks are set where the build set them, if
-   * they still can be. A heading there has no row the build proved; the paragraph under it does.
+   * the walk goes on from there (the third value returned is then true, and nothing is fixed
+   * yet): its blocks are set where the build set them, if they still can be. A heading there has
+   * no row the build proved; the paragraph under it does.
    */
   const flow = (b: number, line: number, again = false): [number, number, boolean] | null => {
     done = done.filter((f) => held[f.b] || f.b < b);
