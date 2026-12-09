@@ -50,7 +50,13 @@ This page explains each piece, why it is shaped the way it is, and what would br
 - **The values** are those of the probe's `truth.sh` and `params.sh`, plus some the design lists as
   "to add": `\evensidemargin`, `\if@twoside`, `\parskip`, the display, float and footnote spaces,
   whether the page is `\flushbottom`, `\brokenpenalty`, `\interlinepenalty`, `\parfillskip`, the
-  language, and the engine. The font sizes for `\small`, `\large` and so on are left out:
+  language, and the engine. Since PAPER-SPACING it also prints a first-level list's lengths
+  (`\topsep`, `\itemsep`, `\parsep`, `\leftmargini`), so that Pages sets the paper's own glue
+  around lists (`apps/web/lib/pages/spacing.ts`). They are read as registers, as they stand at
+  `\begin{document}`: running `\@listi` to read them would be an assignment. LaTeX's size files
+  run `\@listi` as they load, so for article, amsart and acmart the registers hold the list's
+  values (checked in the TeX image); IEEEtran sets `\topsep` only as a list starts, so its
+  printed `\topsep` (6pt) is not the one its lists use (2pt). The font sizes for `\small`, `\large` and so on are left out:
   measuring them would need size commands run at `\begin{document}`, which load fonts, and a
   font that lacks a size then adds a warning the paper would not otherwise have.
 - **The format.** `PWLOOK1` starts the line; the `1` is the version, so that P48 and P51 can add
