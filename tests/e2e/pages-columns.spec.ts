@@ -49,10 +49,11 @@ test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1'
 test.use({ viewport: { width: 1280, height: 900 } });
 
 const CORPUS = join(import.meta.dirname, '..', '..', 'research', 'pdf-edit', 'corpus2');
+const FIXTURES = join(import.meta.dirname, '..', '..', 'fixtures');
 
 /** A paper of the corpus as its author has it: every file of its folder but the corpus's notes. */
-function paper(dir: string) {
-  const root = join(CORPUS, dir);
+function paper(dir: string, from = CORPUS) {
+  const root = join(from, dir);
   const files: { path: string; text: Buffer }[] = [];
   const walk = (d: string) => {
     for (const name of readdirSync(d).sort()) {
@@ -103,8 +104,9 @@ async function exported(page: Page): Promise<string> {
   return Buffer.from(entries.find((e) => e.path === 'main.tex')!.bytes).toString();
 }
 
-/** A line the PDF prints: its page, its column (0 left, 1 right), its baseline, in points. */
-type Printed = { page: number; col: number; y: number; text: string };
+/** A line the PDF prints: its page, its column (0 left, 1 right), its baseline and the left and
+ * right edges of its text, in points. */
+type Printed = { page: number; col: number; y: number; left: number; right: number; text: string };
 
 /** The PDF's lines, each column's apart: the pieces of text on one baseline in one column. */
 async function printedLines(page: Page, build: string): Promise<Printed[]> {
@@ -113,15 +115,20 @@ async function printedLines(page: Page, build: string): Promise<Printed[]> {
   const out: Printed[] = [];
   (await pdfText(new Uint8Array(await pdf.body()))).forEach((p, i) => {
     const mid = p.view[2]! / 2;
-    const lines = new Map<string, { col: number; y: number; at: { x: number; s: string }[] }>();
+    const lines = new Map<
+      string,
+      { col: number; y: number; left: number; right: number; at: { x: number; s: string }[] }
+    >();
     for (const item of p.items) {
       if (!norm(item.str)) continue;
       const x = item.transform[4]!;
       const y = Math.round((p.view[3]! - item.transform[5]!) * 10) / 10;
       const col = x < mid ? 0 : 1;
       const key = `${col}:${y}`;
-      const line = lines.get(key) ?? { col, y, at: [] };
+      const line = lines.get(key) ?? { col, y, left: x, right: 0, at: [] };
+      line.left = Math.min(line.left, x);
       line.at.push({ x, s: item.str });
+      line.right = Math.max(line.right, x + item.width);
       lines.set(key, line);
     }
     for (const l of lines.values())
@@ -129,6 +136,8 @@ async function printedLines(page: Page, build: string): Promise<Printed[]> {
         page: i + 1,
         col: l.col,
         y: l.y,
+        left: l.left,
+        right: l.right,
         text: l.at
           .sort((a, b) => a.x - b.x)
           .map((a) => a.s)
@@ -139,14 +148,16 @@ async function printedLines(page: Page, build: string): Promise<Printed[]> {
 }
 
 /**
- * A row of text Pages draws: its sheet, its column, its top and bottom, in points, and whether it
- * is a heading's.
+ * A row of text Pages draws: its sheet, its column, its top and bottom and its left and right
+ * edges, in points, and whether it is a heading's.
  */
 type Row = {
   sheet: number;
   col: number;
   top: number;
   bottom: number;
+  left: number;
+  right: number;
   text: string;
   heading: boolean;
 };
@@ -170,6 +181,8 @@ async function drawnRows(page: Page): Promise<Row[]> {
       const col = r.left - sheet.r.left < sheet.r.width / 2 ? 0 : 1;
       const top = (r.top - sheet.r.top) / PX;
       const bottom = (r.bottom - sheet.r.top) / PX;
+      const left = (r.left - sheet.r.left) / PX;
+      const right = (r.right - sheet.r.left) / PX;
       const text = piece.textContent ?? '';
       const heading = !!piece.closest('h1, h2, h3, h4, h5, h6');
       const same = rows.find(
@@ -179,8 +192,11 @@ async function drawnRows(page: Page): Promise<Row[]> {
           (top + bottom) / 2 > o.top &&
           (top + bottom) / 2 < o.bottom,
       );
-      if (same) same.text += text;
-      else rows.push({ sheet: sheet.n, col, top, bottom, text, heading });
+      if (same) {
+        same.text += text;
+        same.left = Math.min(same.left, left);
+        same.right = Math.max(same.right, right);
+      } else rows.push({ sheet: sheet.n, col, top, bottom, left, right, text, heading });
     }
     return rows;
     type Row = {
@@ -188,6 +204,8 @@ async function drawnRows(page: Page): Promise<Row[]> {
       col: number;
       top: number;
       bottom: number;
+      left: number;
+      right: number;
       text: string;
       heading: boolean;
     };
@@ -207,17 +225,18 @@ function isLine(row: string, line: string) {
 }
 
 /**
- * The rows drawn on pages 1 and 2 that are not where the PDF prints their line: in another column
- * or on another page, or at another height (unless `height` is false: between builds). A heading
- * is held to its column only: the build proves no heading's line, and Pages sets it from the
- * block before it (a run-in one, `\paragraph`, on a row of its own above its paragraph, in one
- * column or two). `checked` counts the rows that are lines of the PDF, `of` the rows there are.
+ * The rows drawn on pages 1 and 2 (or the `sheets` given) that are not where the PDF prints their
+ * line: in another column or on another page, or at another height (unless `height` is false:
+ * between builds). A heading is held to its column only: the build proves no heading's line, and
+ * Pages sets it from the block before it (a run-in one, `\paragraph`, on a row of its own above
+ * its paragraph, in one column or two). `checked` counts the rows that are lines of the PDF, `of`
+ * the rows there are.
  */
-function misplaced(rows: Row[], printed: Printed[], height = true) {
+function misplaced(rows: Row[], printed: Printed[], height = true, sheets = [1, 2]) {
   const wrong: string[] = [];
   let checked = 0;
   let of = 0;
-  for (const row of rows.filter((r) => r.sheet <= 2)) {
+  for (const row of rows.filter((r) => sheets.includes(r.sheet))) {
     const text = norm(row.text);
     if (text.length < 6) continue;
     of++;
@@ -422,4 +441,88 @@ test('Copied and Perturbed (acmart, sigconf): it builds, its title is a picture 
     (await built(page, build)).status,
     'it builds with pdfLaTeX: its class tests the engine',
   ).toBe('succeeded');
+});
+
+// ICML's template ends with `\newpage \appendix \onecolumn`: the appendix starts a page and is set
+// in one column across the whole text. Pages ignored `\onecolumn`: the appendix was laid out in
+// the narrow column, its TeX lines (as wide as the text) cut at the column's edge, and the real
+// ICML 2026 paper's status said lines were hidden there. Between builds the page builder set the
+// appendix on the page the two columns ended on, in its columns.
+//
+// The fixture (fixtures/pages-columns/icml-appendix, letter paper, one inch margins: the text is
+// 468 pt wide, from 72 pt) ends its two columns in the first column of page 2; its appendix fills
+// page 3 and goes on to page 4, a paragraph across the two.
+test('ICML’s appendix after \\onecolumn: a new page, then one column across the whole text, settled and between builds', async ({
+  browser,
+}) => {
+  test.setTimeout(900_000);
+  const files = paper('pages-columns/icml-appendix', FIXTURES);
+  const main = files.find((f) => f.path === 'main.tex')!.text.toString();
+  const { page, email } = await person(browser, 'pages-columns-onecolumn');
+  await openInPages(page, email, files);
+  const { build } = await settledOn(page);
+  await expect(page.locator(STATUS)).not.toHaveText(/hidden/);
+  const printed = await printedLines(page, build);
+  const first = printed.find((l) => norm(l.text).startsWith(norm('Every bound below is')))!;
+  expect(first && { page: first.page, col: first.col }).toEqual({ page: 3, col: 0 });
+  expect(printed.filter((l) => l.page === 2 && l.col === 1 && norm(l.text).length > 6)).toEqual([]);
+
+  /** The appendix's rows (pages 3 and 4): none in a second column, nor in page 2's; and each that
+   * is a line the PDF prints past the first column's right edge (301 pt) starts where the PDF's
+   * does and is drawn past that edge too, within the text (to 540 pt). */
+  const across = (rows: Row[]) => {
+    const app = rows.filter((r) => r.sheet >= 3);
+    expect(app.filter((r) => r.col !== 0).map((r) => r.text.slice(0, 30))).toEqual([]);
+    expect(
+      rows.filter((r) => r.sheet === 2 && r.col === 1).map((r) => r.text.slice(0, 30)),
+    ).toEqual([]);
+    // (A row of a few words can end many lines: only rows long enough to be one line's.)
+    const wide = app.flatMap((r) => {
+      const text = norm(r.text);
+      const l = printed.find(
+        (l) => l.page >= 3 && l.right > 320 && text.length >= 30 && isLine(text, norm(l.text)),
+      );
+      return l ? [{ r, l }] : [];
+    });
+    expect(wide.length, 'rows the PDF prints wider than a column').toBeGreaterThan(30);
+    expect(
+      wide
+        .filter(({ r, l }) => Math.abs(r.left - l.left) > 1 || r.right < 320 || r.right > 541)
+        .map(
+          ({ r, l }) =>
+            `page ${r.sheet}, ${r.left.toFixed(0)}–${r.right.toFixed(0)} pt (the PDF's ${l.left.toFixed(0)}–${l.right.toFixed(0)}): ${r.text.slice(0, 30)}`,
+        ),
+      'rows not drawn across the text as the PDF prints them',
+    ).toEqual([]);
+  };
+
+  // ---- Settled on the build: each row of the appendix where the PDF prints it.
+  const rows = await drawnRows(page);
+  const { wrong, checked, of } = misplaced(rows, printed, true, [3, 4]);
+  expect(wrong, 'rows of pages 3 and 4 not where the PDF prints them').toEqual([]);
+  // (75 lines; the first of each paragraph is not a row of its own here: `drawnRows`.)
+  expect(of, 'rows on pages 3 and 4').toBeGreaterThan(50);
+  expect(checked, 'rows of pages 3 and 4 held to the PDF').toBeGreaterThanOrEqual(0.9 * of);
+  across(rows);
+
+  // ---- Between builds (the next build's line map held back), a word typed in its first
+  // paragraph: the page builder sets the appendix from there, on page 3, across the text.
+  await page.route('**/builds/*/lines', (route) =>
+    route.fulfill({ status: 202, json: { pending: true } }),
+  );
+  await clickAfter(page, GALLEY, 'Lipschitz');
+  await page.keyboard.type(' Kestrel', { delay: 20 });
+  const want = main.replace('Lipschitz in', 'Lipschitz Kestrel in');
+  expect(want).not.toBe(main);
+  await savedBytes(page, want, () => exported(page), { within: 30_000 });
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  await atRest(page, { held: true });
+  await expect(page.locator(STATUS)).not.toHaveText(/hidden/);
+  const live = await drawnRows(page);
+  const typed = live.find((r) => r.text.includes('Kestrel'));
+  expect(typed && { sheet: typed.sheet, col: typed.col }).toEqual({ sheet: 3, col: 0 });
+  // (Where the page builder ends page 3 is its own, not TeX's: a line may go over, or back.)
+  expect([...new Set(live.filter((r) => r.sheet >= 3).map((r) => r.sheet))]).toEqual([3, 4]);
+  across(live);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });

@@ -270,6 +270,11 @@
   left: var(--pg-x0);
   width: var(--pg-block);
 }
+/* A block on a page of one column across the whole text, after `\onecolumn` in a paper of several
+   (view.ts `columnSwitch`): as wide as the text block. */
+.pg-galley .pg-b.pg-wide {
+  width: var(--pg-block);
+}
 .pg-x .pg-column-offset {
   display: inline-block;
   width: var(--pg-c1);

@@ -30,13 +30,13 @@ import {
 import type { Frame } from './sheets';
 
 /**
- * Where the paginator's columns are: for now one column a page, every page alike, less the room at
- * the foot of a slice that something drawn there takes (a footnote's text, G1-F8: `room`, by slice).
- * The galley still gives every slice a whole column (`place`): the text only stops sooner.
+ * Where the paginator's columns are: `f.cols` a sheet, every one alike, less the room at the foot
+ * of a slice that something drawn there takes (a footnote's text, G1-F8: `room`, by slice). The
+ * galley still gives every slice a whole column (`place`): the text only stops sooner.
  */
 export const shapeOf = (f: Frame, room?: ReadonlyMap<number, number>): Shape => {
   const rest = { x: f.x, y: f.y, height: f.colH };
-  if (!room?.size) return { first: [], rest };
+  if (!room?.size) return { first: [], rest, cols: f.cols };
   const last = Math.max(...room.keys());
   return {
     first: Array.from({ length: last + 1 }, (_, k) => ({
@@ -44,11 +44,13 @@ export const shapeOf = (f: Frame, room?: ReadonlyMap<number, number>): Shape => 
       height: Math.max(f.lineH, f.colH - (room.get(k) ?? 0)),
     })),
     rest,
+    cols: f.cols,
   };
 };
 
 /** Whether two shapes are the same columns. */
 const sameShape = (a: Shape, b: Shape) =>
+  a.cols === b.cols &&
   a.rest.height === b.rest.height &&
   a.first.length === b.first.length &&
   a.first.every((s, i) => s.height === b.first[i]!.height);
@@ -59,6 +61,23 @@ export function target(k: number, f: Frame) {
   const col = k % f.cols;
   return { x: f.x + col * (f.colW + f.colGap), y: page * (f.pageH + f.gap) + f.y, page, col };
 }
+
+/**
+ * The slice whose rows a press in slice `k` looks among: on a page across the whole text (after
+ * `\onecolumn`), its first column, the only one with rows; else `k`. Its other columns are empty:
+ * one starts with a block across the whole text, or with the block after the run (`\twocolumn`
+ * starts a page), and is then of no height.
+ */
+export function pressSlice(pag: Pagination, k: number, cols: number) {
+  const first = k - (k % cols);
+  const whole = (s: number) => !!pag.blocks[pag.columns[s]?.block ?? -1]?.whole;
+  const empty = !!pag.slices[k] && pag.slices[k].bottom === pag.slices[k].top;
+  return whole(k) || (empty && whole(first)) ? first : k;
+}
+
+/** The width of a float's box (`Placed.apart`): the columns it covers and the gaps between them. */
+export const apartWidth = (p: Placed, f: Frame) =>
+  f.colW + ((p.span ?? 1) - 1) * (f.colW + f.colGap);
 
 /** How far slice k of the galley is moved, from where it is laid out to where it is shown. */
 export function offset(k: number, f: Frame) {
@@ -138,7 +157,8 @@ export function place(
         splits: [],
         shown,
         apart: true,
-        span: block.span,
+        // On a page across the whole text (after `\onecolumn`), all the frame's columns.
+        span: block.whole ? f.cols : block.span,
       };
       continue;
     }
@@ -167,14 +187,19 @@ export function place(
     const shownTop = top + offset(k, f).y;
     let extra = 0;
     let jumped = 0;
-    const placed: Split[] = splits.map((row, i) => {
+    const placed: Split[] = [];
+    splits.forEach((row, i) => {
       const j = k + i; // the slice the lines before `row` are in
       const used = top + pad + row * lh + extra - j * H;
       const head = pag.columnHeads?.[j + 1] ?? 0;
       extra += H - used + head;
       const jump = target(j + 1, f).y + head - (shownTop + pad + row * lh + jumped);
       jumped += jump;
-      return { row, slice: j + 1, jump, head };
+      // A slice it has no rows in (the empty column of a page across the whole text, after
+      // `\onecolumn`) is passed over: one jump, to the slice after it.
+      const last = placed.at(-1);
+      if (last?.row === row) Object.assign(last, { slice: j + 1, jump: last.jump + jump, head });
+      else placed.push({ row, slice: j + 1, jump, head });
     });
     const height = pad + rows + extra;
     out[b] = { slice: k, top, pad, height, splits: placed };

@@ -45,6 +45,7 @@ import {
   type Block,
   buildColumn,
   check,
+  emptyColumn,
   Foot,
   isBox,
   type ColumnStart,
@@ -53,12 +54,14 @@ import {
   type Pagination,
   paginate,
   penaltyAt,
+  quietEnd,
   type Place,
   rowHeight,
   rowsOf,
   type Rules,
   type Shape,
   shapeOf,
+  turnsAt,
 } from './paginate.ts';
 import { INF_PENALTY, type Slice } from './types.ts';
 
@@ -162,6 +165,7 @@ export function paginateSettled(
   if (!anchors.some(Boolean))
     return paginate(blocks, rules, shape, prev?.settled ? undefined : prev);
   check(blocks);
+  blocks = quietEnd(blocks);
   const n = blocks.length;
   const places: Place[] = new Array(n);
   const columns: ColumnStart[] = [];
@@ -238,13 +242,18 @@ export function paginateSettled(
   // on later slices, by slice: they come first there.
   let foot = new Foot(blocks, rules, height(0));
   const later = new Map<number, NotePart[]>();
-  /** The slice being filled is done: its notes are its feet, and what it holds over goes on. */
-  const footDone = (to: number) => {
+  /**
+   * The slice being filled is done: its notes are its feet, and what it holds over goes on, past
+   * slice `to` if that is left empty (`emptyColumn`: a page across the whole text sets nothing in
+   * its other columns, its notes neither).
+   */
+  const footDone = (to: number, empty = false) => {
     if (foot.feet.length) columns[k].feet = foot.feet;
     const held = foot.wait;
     foot = new Foot(blocks, rules, height(to));
     if (held.length) columns[to].held = held;
-    for (const part of held) foot.arrive(part, 0);
+    if (empty) foot.wait = held;
+    else for (const part of held) foot.arrive(part, 0);
     for (const [s, parts] of [...later].sort((a, b) => a[0] - b[0]))
       if (s <= to) {
         for (const part of parts) foot.put(part);
@@ -311,7 +320,7 @@ export function paginateSettled(
   const open = (to: number, b: number, line: number) => {
     while (columns.length <= to) columns.push({ block: b, line, seen: n });
     if (to > k) {
-      footDone(to);
+      footDone(to, emptyColumn(blocks, shape, to, b, line));
       // Below the floats set at the slice's head already (one, or one under another): the glue
       // above what comes next is kept.
       // So are a float the build set above every row of text it proved there (at the column's
@@ -410,6 +419,11 @@ export function paginateSettled(
       for (let l = part.from; l < part.to; l++) if (at?.[l] !== k) return false;
       return true;
     });
+  /** Whether the first row the build proved from block `b` on is on slice `s` (floats aside). */
+  const provenOn = (b: number, s: number) => {
+    for (let j = b; j < n; j++) if (!apart[j] && anchors[j]) return anchors[j]![0]!.slice === s;
+    return false;
+  };
   /**
    * Lay blocks out by the page builder from row `line` of block `b`, below what is in the slice
    * being filled: up to the end (null), or to a slice that starts in step with the build, its
@@ -417,11 +431,29 @@ export function paginateSettled(
    * them is laid out where it is written, as any box, unless it is `held`; the floats set apart
    * before them, and those held, keep their room (the page builder's column starts below one
    * at the slice's head, and ends above one further down).
+   *
+   * With `again`, also up to the head of a page that `\onecolumn` or `\twocolumn` starts, past the
+   * first block: TeX starts it as it starts a page after `\clearpage`, whatever came before, so
+   * the walk goes on from there (the third value returned is then true, and nothing is fixed
+   * yet): its blocks are set where the build set them, if they still can be. A heading there has
+   * no row the build proved; the paragraph under it does. Only where the build set that page on
+   * the slice the walk is at (`provenOn`): when the text before it is shorter now, the page is
+   * earlier than the build's, and the walk going on at the build's would leave the slices between
+   * blank.
    */
-  const flow = (b: number, line: number): [number, number] | null => {
+  const flow = (b: number, line: number, again = false): [number, number, boolean] | null => {
     done = done.filter((f) => held[f.b] || f.b < b);
+    const from = b;
     for (;;) {
       if (b >= n) return null;
+      // A page of one column (after `\onecolumn`) sets nothing in its other columns.
+      if (emptyColumn(blocks, shape, k, b, line)) {
+        open(k + 1, b, line);
+        if (inStep(b, line, k) && feetAsBuilt()) return [b, line, false];
+        continue;
+      }
+      if (again && b > from && turnsAt(blocks, b, line) && empty && feetAsBuilt() && provenOn(b, k))
+        return [b, line, true];
       open(k, b, line);
       let used = empty ? 0 : y;
       let bottom = used;
@@ -447,7 +479,7 @@ export function paginateSettled(
       if (next.block >= n) return null;
       open(k + 1, next.block, next.line);
       [b, line] = [next.block, next.line];
-      if (inStep(b, line, k) && feetAsBuilt()) return [b, line];
+      if (inStep(b, line, k) && feetAsBuilt()) return [b, line, false];
     }
   };
   /** The rows of the blocks waiting, in order: [block, row]. */
@@ -662,10 +694,11 @@ export function paginateSettled(
     } else {
       // Out of step: from the first block waiting (they are as the build saw them, but where
       // they go now is the page builder's), or this one.
-      const back = wait.length ? flow(wait[0], 0) : flow(b, line);
+      const back = wait.length ? flow(wait[0], 0, true) : flow(b, line, true);
       wait = [];
       if (!back) break;
       [b, line] = back;
+      if (back[2]) continue;
       fix(b, line);
       [b, line] = [b + 1, 0];
     }
@@ -680,7 +713,7 @@ export function paginateSettled(
   while (foot.wait.length || later.size) {
     const to = foot.wait.length ? k + 1 : Math.max(k + 1, Math.min(...later.keys()));
     while (columns.length <= to) columns.push({ block: n, line: 0, seen: n });
-    footDone(to);
+    footDone(to, foot.wait.length > 0 && emptyColumn(blocks, shape, to, n, 0));
     k = to;
   }
   if (foot.feet.length) columns[k].feet = foot.feet;

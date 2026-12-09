@@ -316,6 +316,169 @@ describe('pages', () => {
   });
 });
 
+describe('a page across the whole text (\\onecolumn) in a paper of two columns', () => {
+  // Two columns a sheet, ten lines each: slices 2p and 2p + 1 are sheet p's columns.
+  const shape: Shape = { first: [], rest: { x: 72, y: 72, height: 120 }, cols: 2 };
+  const text = (id: string, lines: number, more: Partial<Block> = {}): Block => ({
+    id,
+    kind: 'text',
+    lines,
+    ...more,
+  });
+  const starts = (pag: Pagination) => pag.columns.map((c) => [c.block, c.line]);
+
+  test('it starts a sheet, in its first column; its other column is empty', () => {
+    // The two-column text ends in the first column of sheet 0: the appendix is on sheet 1, not
+    // in sheet 0's second column, and it runs across sheets 1 and 2 in their first columns.
+    const pag = paginate([text('body', 5), text('app', 15, { whole: true })], RULES, shape);
+    expect(starts(pag)).toEqual([
+      [0, 0],
+      [1, 0], // empty
+      [1, 0],
+      [1, 10], // empty
+      [1, 10],
+    ]);
+    expect(pag.places[1]).toEqual({ slice: 2, splits: [10, 10] });
+    expect([0, 9, 10, 14].map((l) => sliceOfLine(pag, 1, l))).toEqual([2, 2, 4, 4]);
+    for (const k of [1, 3]) expect(pag.slices[k].bottom).toBe(pag.slices[k].top);
+    expect(pag.slices[0].bottom).toBe(60);
+    expect(pag.slices[2]).toMatchObject({ top: 60, bottom: 180 });
+  });
+
+  test('ending in the second column, it starts the next sheet; \\twocolumn starts a sheet too', () => {
+    const blocks = [
+      text('body', 15),
+      text('app', 3, { whole: true }),
+      { id: 'lbl', kind: 'box', height: 0, space: 0, whole: true } as Block,
+      text('back', 12),
+    ];
+    const pag = paginate(blocks, RULES, shape);
+    expect(starts(pag)).toEqual([
+      [0, 0],
+      [0, 10],
+      [1, 0],
+      [3, 0], // empty: the columns start on a sheet of their own
+      [3, 0],
+      [3, 10],
+    ]);
+  });
+
+  test('\\onecolumn with nothing printed after it to the end starts no sheet', () => {
+    // ICML's `\newpage \appendix \onecolumn` kept with no appendix: comments, `\end{document}`.
+    const nothing = (id: string): Block => ({ id, kind: 'box', height: 0, space: 0, whole: true });
+    const blocks = [text('x', 5), text('cmds', 1), nothing('%'), nothing('end')];
+    expect(starts(paginate(blocks, RULES, shape))).toEqual([[0, 0]]);
+    const at = [0, 1, 2, 3, 4].map((l) => ({ slice: 0, top: l * RULES.leading }));
+    const settled = paginateSettled([{ ...blocks[0], at }, ...blocks.slice(1)], RULES, shape);
+    expect(starts(settled)).toEqual([[0, 0]]);
+    // With the appendix there, it starts its sheet, as before; the comments after it are on it.
+    const app = [...blocks.slice(0, 3), text('app', 2, { whole: true }), blocks[3]];
+    expect(starts(paginate(app, RULES, shape))).toEqual([
+      [0, 0],
+      [2, 0],
+      [2, 0],
+    ]);
+  });
+
+  test('a note held over past the end of a page across the whole text goes on the next sheet, not beside the text', () => {
+    // app's note (25 lines) is split at the foot of sheet 1 and again at sheet 2's: LaTeX's
+    // \clearpage at the end sets the rest on a sheet of its own (3), not in sheet 2's second column.
+    const blocks = [
+      text('body', 3),
+      text('app', 2, { whole: true, notes: [{ row: 0, lines: 25 }] }),
+    ];
+    const pag = paginate(blocks, WITH_NOTES, shape);
+    const feet = pag.columns.flatMap((c, k) => (c.feet ? [[k, c.feet.at(-1)!.to]] : []));
+    expect(feet).toEqual([
+      [2, 10],
+      [4, 21],
+      [6, 25],
+    ]);
+    expect(pag.columns[5]).toMatchObject({ block: 2, line: 0, held: [{ from: 21, to: 25 }] });
+    expect(pag.slices[5].bottom).toBe(pag.slices[5].top);
+    // The same where the build set body, and app was typed in since (the settled walk).
+    const at = [0, 1, 2].map((l) => ({ slice: 0, top: l * RULES.leading }));
+    const settled = paginateSettled(
+      [
+        { ...blocks[0], at },
+        { ...blocks[1], changed: true },
+      ],
+      WITH_NOTES,
+      shape,
+    );
+    expect(settled.columns.flatMap((c, k) => (c.feet ? [[k, c.feet.at(-1)!.to]] : []))).toEqual(
+      feet,
+    );
+  });
+
+  test('a heading added or deleted before \\onecolumn: laid out again as from scratch', () => {
+    // The page \onecolumn starts (at T) comes after a heading, past the command's line, which
+    // prints nothing: the heading keeps T's first line with its second (LaTeX's \@afterheading),
+    // so the page's best break differs with it and without it.
+    const H: Block = { id: 'H', kind: 'heading', lines: 1 };
+    const one: Block = { id: 'one', kind: 'box', height: 0, space: 0 };
+    const tall: Block = { id: 'B', kind: 'box', height: 100, penalty: 10_000, whole: true };
+    const blocks = [
+      text('A', 3),
+      H,
+      one,
+      text('T', 2, { whole: true }),
+      tall,
+      text('C', 3, { whole: true }),
+    ];
+    const without = blocks.filter((b) => b !== H);
+    // And a heading made a paragraph, right before the page \onecolumn starts.
+    const direct = blocks.filter((b) => b !== one);
+    const para = direct.map((b) => (b === H ? text('H', 1) : b));
+    for (const [was, now] of [
+      [blocks, without],
+      [without, blocks],
+      [direct, para],
+      [para, direct],
+    ]) {
+      const inc = paginate(now, RULES, shape, paginate(was, RULES, shape));
+      expect(starts(inc)).toEqual(starts(paginate(now, RULES, shape)));
+    }
+  });
+
+  test('it is laid out again after an edit as it is from scratch', () => {
+    for (let seed = 0; seed < N; seed++) {
+      const r = rng(seed + 3_000_000);
+      // Runs of blocks in two columns and across the whole text, in turn.
+      let whole = false;
+      const runs = (bs: Block[]) =>
+        bs.map((b) => {
+          if (!r.int(8)) whole = !whole;
+          return whole ? { ...b, whole } : b;
+        });
+      let doc = runs(Array.from({ length: 5 + r.int(60) }, () => randomBlock(r)));
+      let prev = paginate(doc, RULES, shape);
+      for (let step = 0; step < 3; step++) {
+        doc = edit(r, doc);
+        if (r.int(3) === 0 && doc.length) {
+          const i = r.int(doc.length);
+          doc[i] = { ...doc[i], whole: !doc[i].whole };
+        }
+        const what = `seed ${seed + 3_000_000} step ${step}`;
+        const inc = paginate(doc, RULES, shape, prev);
+        const scratch = paginate(doc, RULES, shape);
+        for (const k of ['slices', 'places', 'tops', 'columns'] as const)
+          if (JSON.stringify(inc[k]) !== JSON.stringify(scratch[k]))
+            throw new Error(`${what}: ${k} differ from a layout from scratch`);
+        // A block across the whole text has its rows in first columns only, and a second column
+        // starts nothing of it.
+        doc.forEach((b, i) => {
+          if (!b.whole) return;
+          for (let l = 0; l < (b.kind === 'box' ? 1 : b.lines!); l++)
+            if (sliceOfLine(inc, i, l) % 2)
+              throw new Error(`${what}: block ${i} in a second column`);
+        });
+        prev = inc;
+      }
+    }
+  });
+});
+
 describe('property: every line is in exactly one slice, in order', () => {
   test(`${N} seeded documents`, () => {
     let pages = 0;

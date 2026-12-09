@@ -342,6 +342,112 @@ describe('paginateSettled', () => {
     expect(tooLong.places[2].slice).toBe(3);
   });
 
+  test('after \\onecolumn, text that flows starts a sheet and keeps to its first column; the build holds again there', () => {
+    // Two columns a sheet, ten lines each. b changed; c and d are set across the whole text.
+    const TWO: Shape = { ...SHAPE, cols: 2 };
+    const blocks = [
+      text('a', 9, { at: rows(0, 0, 9) }),
+      text('b', 1, { changed: true }),
+      text('c', 4, { whole: true, at: rows(2, 0, 4) }),
+      text('d', 15, { whole: true, changed: true }),
+    ];
+    // b ends in the first column of sheet 0: c starts sheet 1, where the build set it.
+    const pag = paginateSettled(blocks, RULES, TWO);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'b@0/90', 'c@2/0', 'd@2/40']);
+    expect(pag.places[2].fixed).toBe(0);
+    // d, typed in, goes on in the first column of sheet 2; sheet 1's second column is empty.
+    expect(pag.places[3]).toEqual({ slice: 2, splits: [6, 6] });
+    expect(sliceOfLine(pag, 3, 6)).toBe(4);
+    expect(pag.columns.map((c) => [c.block, c.line])).toEqual([
+      [0, 0],
+      [2, 0],
+      [2, 0],
+      [3, 6],
+      [3, 6],
+    ]);
+  });
+
+  test('a page \\onecolumn starts is where the build holds again, though what came before it flowed', () => {
+    // ICML's `\newpage \appendix \onecolumn`: a paragraph of commands (b) the build has no line
+    // of, so the page builder sets it. The appendix's heading (h) is taller here than TeX set it,
+    // and TeX's last row of c on sheet 1 is at its column's foot: the page builder, setting h and
+    // c from the head of sheet 1, ended the sheet a row earlier, and the walk never held again.
+    const TWO: Shape = { ...SHAPE, cols: 2 };
+    const blocks = [
+      text('a', 9, { at: rows(0, 0, 9) }),
+      text('b', 1, { changed: true }),
+      heading('h', { whole: true, lineHeight: 15 }),
+      text('c', 12, { whole: true, at: [...rows(2, 12, 9), ...rows(4, 0, 3)] }),
+      text('d', 2, { whole: true, at: rows(4, 30, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, TWO);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'b@0/90', 'h@2/0', 'c@2/12', 'd@4/30']);
+    expect(pag.places[3]).toEqual({ slice: 2, splits: [9, 9], fixed: 0 });
+    expect(pag.places[4].fixed).toBe(0);
+  });
+
+  test('the first block of a page \\onecolumn or \\twocolumn starts, edited, starts that page though the rest would fit before it', () => {
+    // a's rows are on sheet 0's first column; what follows is short enough to fit under them.
+    const TWO: Shape = { ...SHAPE, cols: 2 };
+    const plain = (blocks: Block[]) =>
+      paginate(
+        blocks.map(({ at: _at, changed: _changed, ...b }) => b),
+        RULES,
+        TWO,
+      );
+    const one = [text('a', 3, { at: rows(0, 0, 3) }), text('c', 2, { whole: true, changed: true })];
+    expect(where(plain(one), one)).toEqual(['a@0/0', 'c@2/0']);
+    expect(where(paginateSettled(one, RULES, TWO), one)).toEqual(['a@0/0', 'c@2/0']);
+    // A run across the whole text up to `\\twocolumn`, and back.
+    const back: Block[] = [
+      text('a', 3, { at: rows(0, 0, 3) }),
+      { id: 'table', kind: 'box', height: 40, whole: true, changed: true },
+      text('d', 4, { at: rows(4, 0, 4) }),
+    ];
+    expect(where(plain(back), back)).toEqual(['a@0/0', 'table@2/0', 'd@4/0']);
+    expect(where(paginateSettled(back, RULES, TWO), back)).toEqual(['a@0/0', 'table@2/0', 'd@4/0']);
+  });
+
+  test('text before \\onecolumn made shorter: the page it starts is the next sheet, not the build’s, and no sheet is left blank', () => {
+    // The build: b ran onto sheet 1, so the appendix (h, c) started sheet 2. Three lines of b are
+    // deleted: b now ends on sheet 0, and the appendix starts sheet 1, as the page builder sets it.
+    const TWO: Shape = { ...SHAPE, cols: 2 };
+    const built: Block[] = [
+      text('a', 9),
+      text('b', 13),
+      { id: 'one', kind: 'box', height: 0, space: 0 },
+      heading('h', { whole: true }),
+      text('c', 4, { whole: true }),
+    ];
+    const build = paginate(built, RULES, TWO);
+    expect(where(build, built)).toEqual(['a@0/0', 'b@0/90', 'one@2/20', 'h@4/0', 'c@4/10']);
+    const anchors = (i: number) =>
+      Array.from({ length: built[i].lines! }, (_, l): Anchor => {
+        const s = sliceOfLine(build, i, l);
+        return { slice: s, top: build.tops[i] + l * RULES.leading - build.slices[s].top };
+      });
+    const blocks = [
+      { ...built[0], at: anchors(0) },
+      { ...built[1], lines: 10, changed: true },
+      built[2],
+      built[3],
+      { ...built[4], at: anchors(4) },
+    ];
+    const fresh = paginate(
+      built.map((b, i) => (i === 1 ? { ...b, lines: 10 } : b)),
+      RULES,
+      TWO,
+    );
+    expect(where(fresh, blocks)).toEqual(['a@0/0', 'b@0/90', 'one@1/90', 'h@2/0', 'c@2/10']);
+    const pag = paginateSettled(blocks, RULES, TWO);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'b@0/90', 'one@1/90', 'h@2/0', 'c@2/10']);
+    // Two sheets, as the page builder makes them: sheet 1 is the appendix's, not a blank one.
+    expect(pag.columns.map((c) => [c.block, c.line])).toEqual(
+      fresh.columns.map((c) => [c.block, c.line]),
+    );
+    expect(pag.slices).toHaveLength(3);
+  });
+
   test('blocks before the changed one keep the build places; it flows from the last one set', () => {
     const blocks = [
       text('a', 4, { at: rows(0, 0, 4, 9.5) }),
@@ -483,6 +589,36 @@ describe('paginateSettled on the pages the page builder makes', () => {
       if (first >= 0) again += settled.places.slice(first).filter((p) => p.fixed === 0).length;
     }
     expect(again).toBeGreaterThan(N);
+  });
+
+  test(`${N} papers of two columns with runs across the whole text (\\onecolumn), the same pages`, () => {
+    for (let seed = 1; seed <= N; seed++) {
+      const r = rng(seed + 900);
+      let whole = false;
+      const blocks: Block[] = Array.from({ length: 5 + r.int(60) }, (_, i) => {
+        if (!r.int(7)) whole = !whole;
+        const space = r.int(3) ? [0, 0, 3, 6, 12][r.int(5)] : undefined;
+        const kind = (['text', 'text', 'text', 'heading', 'box'] as const)[r.int(5)];
+        const id = `b${i}`;
+        if (kind === 'box')
+          return { id, kind, height: Math.round(5 + r.next() * 60), space, whole };
+        const lines = kind === 'heading' ? 1 : 1 + r.int(r.int(4) ? 8 : 25);
+        return { id, kind, lines, space, penalty: kind === 'heading' ? -300 : undefined, whole };
+      });
+      const height = [100, 240, 480][r.int(3)];
+      const shape: Shape = { first: [], rest: { x: 0, y: 0, height }, cols: 2 };
+      const plain = paginate(blocks, RULES, shape);
+      const settledBlocks = blocks.map((b, i) =>
+        r.int(6) ? { ...b, at: anchorsFrom(plain, blocks, i) } : { ...b, changed: true },
+      );
+      const settled = paginateSettled(settledBlocks, RULES, shape);
+      const say = `seed ${seed}`;
+      expect(
+        settled.columns.map((c) => [c.block, c.line]),
+        say,
+      ).toEqual(plain.columns.map((c) => [c.block, c.line]));
+      expect(where(settled, settledBlocks), say).toEqual(where(plain, blocks));
+    }
   });
 });
 

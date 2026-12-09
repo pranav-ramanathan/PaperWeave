@@ -58,6 +58,7 @@
       "numberSample": ["A.", "A."]
     }
   },
+  "theorems": {},
   "fonts": [
     {
       "name": "NimbusRomNo9L-Regu",
@@ -70,7 +71,7 @@
     { "name": "NimbusRomNo9L-MediItal", "type": "Type1", "chars": 19, "sizes": [8.97] }
   ],
   "ms": 0,
-  "v": 1,
+  "v": 2,
   "confidence": "high",
   "reasons": [],
   "usable": true,
