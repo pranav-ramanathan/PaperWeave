@@ -608,8 +608,8 @@ async function rowsInOrder(page: Page): Promise<Drawn[]> {
 }
 
 /**
- * Every two rows on a sheet drawn over each other: side by side by more than a pixel, and one over
- * more than a quarter of the other's height (a line box is taller than its ink: honest.ts
+ * Every two rows on a sheet drawn over each other: across by more than a pixel, and down by more
+ * than a quarter of the shorter one's height (a line box is taller than its ink: honest.ts
  * `OVERLAP_SHARE`, as the status counts an overlap).
  */
 const drawnOver = (rows: Drawn[]) =>
@@ -633,16 +633,17 @@ const drawnOver = (rows: Drawn[]) =>
 // issue with overwriting"). Settled on the new build, page 1's list was set by the page builder,
 // which split it inside an item: the item started at the foot of the left column and went on at
 // the head of the right. Each of its lines there was drawn past an offset a column wide, in the
-// item's box; TeX's line (its list indent is 2em in two columns, the page's 2.5em) did not fit
-// beside the offset and wrapped under it, into the left column: "from inside the graphic file
-// itself)" over "Abstract", and the item's last line over the next item's first. Only an item
-// that started in the right column was kept from wrapping (view.ts, `pg-set`).
+// item's box; TeX's line (ICML indents lists 2em, the page 2.5em) did not fit beside the offset
+// and wrapped under it, into the left column: "from inside the graphic file itself)" over
+// "Abstract", and the item's last line over the next item's first. Only an item that started in
+// the right column was kept from wrapping (view.ts, `pg-set`).
 //
 // The fixture (fixtures/pages-columns/list-across: \twocolumn[…] around a one-line title, ICML's
-// notice at the foot of the left column) has a list whose second item TeX starts near the foot of
-// the left column and ends in the right. Settled on its build, between builds with a word typed in
-// a paragraph above the list (the page builder sets the list), and settled on the next build: no
-// row is drawn over another, and the item reads down the left column, then down the right.
+// notice at the foot of the left column, lists indented 2em) has a list whose second item TeX
+// starts near the foot of the left column and ends in the right. Settled on its build, between
+// builds with a word typed in a paragraph above the list (the page builder sets the list), and
+// settled on the next build: no row is drawn over another, and the item reads down the left
+// column, then down the right.
 test('a list item that goes on from the left column to the right: none of its lines drawn over another or back in the left column, settled and between builds', async ({
   browser,
 }) => {
