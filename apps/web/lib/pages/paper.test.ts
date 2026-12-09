@@ -15,6 +15,7 @@ import {
   openPaper,
   paperFeed,
   paperText,
+  type Places,
   placesOf,
   relay,
   runHere,
@@ -26,15 +27,19 @@ import type { PagesSource } from './view';
 // The sync server, as `openPaper` meets it: each file's connection is made, and its text arrives
 // only where a test says it does (`arrives`). Else it never does, as for a second tab of a paper
 // whose person has used up their connections (the server turns each one away as "too many").
+// `closed` is each connection the page let go of again.
 const arrives = new Map<string, string>();
 const connected: string[] = [];
+const closed: string[] = [];
 vi.mock('@hocuspocus/provider', () => ({
   HocuspocusProvider: class {
     configuration = {
       websocketProvider: { connect() {}, disconnect() {}, shouldConnect: true },
     };
     synced = false;
+    name: string;
     constructor(c: { name: string; document: Y.Doc; onSynced(): void }) {
+      this.name = c.name;
       connected.push(c.name);
       const text = arrives.get(c.name);
       if (text === undefined) return;
@@ -46,7 +51,9 @@ vi.mock('@hocuspocus/provider', () => ({
     }
     on() {}
     sendStateless() {}
-    destroy() {}
+    destroy() {
+      closed.push(this.name);
+    }
   },
 }));
 
@@ -437,6 +444,8 @@ test('a real paper with each section and each table in a file of its own is open
 
 // ---- Opening the paper: the page is told what it shows, and why where it is the open file alone.
 
+/** What the page is told: the source it shows, and the places to give the editor where whole. */
+type Told = { source: PagesSource; whole: boolean; places: Places | null };
 /**
  * `openPaper` at `path` (the root, main.tex, unless said) of `files`, the server listing them all;
  * what the page is told.
@@ -448,7 +457,7 @@ function openAt(files: Record<string, string>, path = 'main.tex') {
   vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ files: listed }) }));
   const ytext = opened({ [path]: files[path]! }).get(path)!;
   const own: PagesSource = { ytext, undo: new Y.UndoManager(ytext) };
-  const told: { source: PagesSource; whole: boolean }[] = [];
+  const told: Told[] = [];
   const guard = { held() {}, refused() {}, role() {}, files() {} };
   const paper = openPaper(
     {
@@ -463,7 +472,7 @@ function openAt(files: Record<string, string>, path = 'main.tex') {
       guard,
     },
     own,
-    (source, places) => told.push({ source, whole: places !== null }),
+    (source, places) => told.push({ source, whole: places !== null, places }),
   );
   return { own, told, stop: () => paper.stop() };
 }
@@ -482,7 +491,7 @@ const arriveAll = (files: Record<string, string>) => {
   for (const [p, t] of Object.entries(files)) arrives.set(`id:${p}`, t);
 };
 /** The page is told to show the open file alone, with no note: `own` itself, no `alone` on it. */
-const silent = (told: { source: PagesSource; whole: boolean }[], own: PagesSource) => {
+const silent = (told: Told[], own: PagesSource) => {
   expect(told).toHaveLength(1);
   expect(told[0]!.whole).toBe(false);
   expect(told[0]!.source).toBe(own);
@@ -496,6 +505,7 @@ const LATE =
 afterEach(() => {
   arrives.clear();
   connected.length = 0;
+  closed.length = 0;
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -578,6 +588,10 @@ test('a file the root does not read is shown alone with no word of why, under MA
   const { own, told, stop } = openAt(files, 'other.tex');
   await vi.waitFor(() => expect(told).toHaveLength(1));
   silent(told, own);
+  // Every file the paper reads was read to know that none names this one (a file can be named by
+  // any of them, deep.tex by sec.tex), and each was let go of before the page was told.
+  expect(connected).toEqual(['id:main.tex', 'id:mid.tex', 'id:sec.tex', 'id:deep.tex']);
+  expect([...closed].sort()).toEqual([...connected].sort());
   stop();
 });
 
@@ -589,6 +603,63 @@ test('a file the root does not read is shown alone with no word of why, over MAX
   await vi.waitFor(() => expect(told).toHaveLength(1));
   silent(told, own);
   expect(connected).toEqual(['id:main.tex']);
+  expect(closed).toEqual(['id:main.tex']);
+  stop();
+});
+
+test('a file read through a file the root reads opens with the whole paper, its places its own', async () => {
+  // main.tex reads sec.tex, which reads deep.tex: deep.tex is named only once sec.tex is here.
+  arriveAll(FILES);
+  const { told, stop } = openAt(FILES, 'deep.tex');
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  const paper = paperOf(FILES, 'main.tex').text;
+  expect(told[0]!.whole).toBe(true);
+  expect(told[0]!.source.ytext.toString()).toBe(paper);
+  expect(told[0]!.source).not.toHaveProperty('alone');
+  // Places of the open file are deep.tex's, at its place in the paper; the root's are none.
+  const places = told[0]!.places!;
+  const d = paper.indexOf('Deep text');
+  expect(places.fromOpen({ anchor: 0, head: 4 })).toEqual({ anchor: d, head: d + 4 });
+  expect(places.toOpen({ anchor: d, head: d + 4 })).toEqual({ anchor: 0, head: 4 });
+  const r = paper.indexOf('Root closes');
+  expect(places.toOpen({ anchor: r, head: r })).toBeNull();
+  // The files it reads stay open: the page edits them.
+  expect(connected).toEqual(['id:main.tex', 'id:mid.tex', 'id:sec.tex']);
+  expect(closed).toEqual([]);
+  stop();
+});
+
+test('a file read through another, one of whose own files never arrives, is shown alone with why', async () => {
+  // deep.tex reads deeper.tex, which never arrives. deep.tex is known to be in the paper once
+  // sec.tex is here, so the note says why.
+  vi.useFakeTimers();
+  const files: Record<string, string> = {
+    ...FILES,
+    'deep.tex': 'Deep text.\n\\input{deeper}\n',
+    'deeper.tex': 'Deeper.\n',
+  };
+  for (const p of ['main.tex', 'mid.tex', 'sec.tex']) arrives.set(`id:${p}`, files[p]!);
+  const { own, told, stop } = openAt(files, 'deep.tex');
+  await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+  expect(connected).toEqual(['id:main.tex', 'id:mid.tex', 'id:sec.tex', 'id:deeper.tex']);
+  expect(told).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(told).toHaveLength(1);
+  expect(told[0]!.whole).toBe(false);
+  expect(told[0]!.source).toEqual({ ...own, alone: LATE });
+  stop();
+});
+
+test('a file read through another that never arrives is shown alone once WAIT_MS is over, with no word of why', async () => {
+  // Only the root arrives: whether sec.tex reads deep.tex is never known.
+  vi.useFakeTimers();
+  arrives.set('id:main.tex', FILES['main.tex']!);
+  const { own, told, stop } = openAt(FILES, 'deep.tex');
+  await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+  expect(connected).toEqual(['id:main.tex', 'id:mid.tex', 'id:sec.tex']);
+  expect(told).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  silent(told, own);
   stop();
 });
 

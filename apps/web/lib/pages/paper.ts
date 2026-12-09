@@ -692,7 +692,10 @@ export function openPaper(
     let read = false;
     waiting = setTimeout(() => alone(read ? ALONE_LATE : undefined), WAIT_MS);
     // The files the paper reads, opened until none more is named: each file's own commands are
-    // read once its text is here.
+    // read once its text is here. Whether the paper reads the open file is known only then: a file
+    // can be named by any of them (root → section → table), and is named only once that file's
+    // text is here. So a file the root does not read is shown alone only once every file the paper
+    // reads has been read; each is let go of again at once (`close`).
     for (;;) {
       if (stopped || told) return;
       const all = Object.fromEntries(
@@ -701,7 +704,6 @@ export function openPaper(
       const named = new Set(paperOf(all, o.root).runs.map((r) => r.file));
       read ||= named.has(o.path);
       if (named.size > MAX_FILES) return alone(named.has(o.path) ? ALONE_TOO_MANY : undefined);
-      if (texts.size > 1 && !named.has(o.path)) return alone();
       // A subfile is a document of its own, which the paper does not take apart (opens.ts).
       if ([...named].some((p) => readsSubfiles(all[p]!))) return alone();
       const want = [...named].filter((p) => !texts.has(p));
