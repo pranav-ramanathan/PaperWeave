@@ -110,4 +110,85 @@ CI=1 PAGES=1 PAPERWEAVE_TEX_IMAGE=<image> pnpm exec playwright test tests/e2e/pa
 FEEL_ICML_KIT=/path/to/icml2027 ...   # adds the real kit's row
 ```
 
-BASELINE_NOTES
+## Main's numbers
+
+The first baseline is `main` at 28ba13f (9 December 2026), before any fix for the owner's goal.
+
+| #   | article | twocol | icml2027-kit |
+| --- | ------- | ------ | ------------ |
+| 1   | 0       | 13     | 15           |
+| 2   | 0       | 32     | 25           |
+| 3   | 0       | 0      | 406          |
+| 4   | 2       | 654    | 1254         |
+| 5   | 77      | 439    | 4493         |
+| 6   | 0       | 0      | 72           |
+| 7   | 0       | 23     | 320          |
+| 8   | 0       | 36     | 858          |
+| 9   | 8       | 24     | 4            |
+| 10  | 131     | 695    | 257          |
+| 11  | 0       | 1      | 0            |
+| 12  | 0       | 1      | 1            |
+| 13  | 0       | 2      | 0            |
+| 14  | 242     | 1031   | 474          |
+| 15  | 10      | 51     | 48           |
+| 16  | 0       | 11     | 13           |
+| 17  | 0       | 11     | 10           |
+
+REPEAT_NOTE
+
+### What the numbers show on main
+
+The article (one column):
+
+- **5.** On every rest, 11 lines are not where the PDF has them. The last line of a paragraph
+  ends 2.2 to 3.8 pt short of the PDF's. Headings sit 1.4 to 4.2 pt off their baselines. Page
+  numbers are 1.05 pt low.
+- **9, 10.** While typing, the lines below the caret (and, at a page's foot, the ones above it)
+  move by about 0.8 pt. When the typed words reach the next page, the lines after them jump by 13
+  to 15 pt.
+- **14, 15.** When a build lands, lines outside the edited paragraph move by about 0.8 pt again,
+  or are drawn anew. Lines that the page kept on one page while typing move to the next.
+
+The two-column paper:
+
+- **1, 2.** The list's first item is drawn into the line above it ("on while editing:"), at rest
+  and in every edit. In one landing, the reference list is drawn over the last line before it.
+- **4.** In every moment, 26 to 30 lines have word spaces out of range. Most are the abstract's,
+  whose spaces are 2.1 to 2.2 times the face's.
+- **5, 8.** The running head ("Notes on Drawn Pages") is not drawn. The paragraph with the
+  citation does not match the PDF, because the citation is drawn as its key.
+- **7.** The citation is drawn as its key, "marlow2019", in every moment.
+- **9, 10.** While typing, lines above and below the caret move by 6 to 15 pt.
+- **11, 13.** A click right after the maths "8" at the end of a line puts the caret one line down,
+  after "most.Here". The word typed there lands in the wrong place.
+- **12, 13.** Enter in a paragraph draws the new paragraph 17.96 pt too close (over the line
+  above it). Backspace then joins the lines, but the saved file has lost the line break between
+  "most." and "Here", so it prints "most.Here".
+- **14, 15.** Every landing moves lines outside the edited paragraph (by up to 31 pt after a
+  sentence is added to the abstract), and moves some of them to another column or page.
+- **16.** The page's line breaker breaks 11 of the 17 body paragraphs differently from TeX
+  (`microtype` is on), so each of them rebreaks when the build lands.
+- **17.** Every build lands in two steps: the new build's citations are drawn next to the old
+  build's lines. The page asks for a build's line map twice, once to draw its lines and once to
+  read what it printed (`apps/web/lib/pages/printedfeed.ts`, called from
+  `apps/web/lib/pages/features/cites.ts`), and draws each part when its answer comes.
+
+The ICML 2027 kit has the same kinds of problems, and more of them. Its list's lines run 4.9 pt
+past their column (3). Its abstract has word spaces 2 to 3 times the face's (4). Code, `\verb` and
+`\usepackage` lines are drawn as their LaTeX (7). The footnote block, the running head and the
+code lines are not drawn where the PDF has them (5, 8). Columns start on another line than the
+PDF's (6). Its pictures and citations are drawn at other moments than its lines, so 10 of its 11
+landings show two builds (17). The page's line breaker breaks 13 of its 21 body paragraphs
+differently from TeX (16).
+
+### How long it takes
+
+On this machine (4 cores, shared with other builds, load 5 to 11), with two workers:
+
+- the article takes 1.5 to 2 minutes;
+- the two-column paper takes 3 to 4 minutes;
+- both together take about 4.5 minutes.
+
+Most of an edit's time is its TeX build (5 to 10 s) and the one-at-a-time answers (15 to 20 s).
+The ICML kit takes 13 to 14 minutes. Most of that is typing 150 words in its edit 2. It runs only
+where `FEEL_ICML_KIT` is set, so never in CI.
