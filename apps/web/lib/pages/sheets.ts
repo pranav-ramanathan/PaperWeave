@@ -209,6 +209,20 @@ export function frameFromLook(file: {
     return pt === null ? null : q(pt * PX);
   };
   const flush = tex('flush bottom (\\flushbottom)');
+  const par = skip('paragraph skip (\\parskip)');
+  // How much a column holds. TeX fills one while its last baseline is no further below its first
+  // than \textheight less \topskip (`firstToLastBaseline`); the galley fills one while its last
+  // row's foot is within `colH` of its top, a row being a line high with the baseline inside it.
+  // So a column holds what TeX's does at that span and one line. Whole lines are as much where the
+  // span is whole lines (article's sizes set \textheight so); where it is not (a style that sets
+  // \textheight in inches: 9in at 12pt leading is 53.37 lines), whole lines hold up to most of a
+  // line less than TeX's column, and a column TeX filled to its foot loses its last line to the
+  // next one as soon as the page lays it out itself. Only where the page sets TeX's glue between
+  // paragraphs: without it a column of the page is shorter than TeX's anyway, and a look without
+  // the numbers keeps the column it had.
+  const span = look.textBlock.firstToLastBaseline;
+  const over = par === null || span === null ? 0 : span - (lines - 1) * leading;
+  const colH = lines * lineH + (over > 0.01 ? q(over * PX) : 0);
   return {
     pageW: look.page.width * PX,
     pageH: look.page.height * PX,
@@ -219,14 +233,14 @@ export function frameFromLook(file: {
     colW: (col?.width ?? look.textBlock.width) * PX,
     colGap: (two ? right.left - col.right : look.columnSep) * PX,
     cols: two ? 2 : 1,
-    colH: lines * lineH,
+    colH,
     lineH,
     size: sizePx,
     indent: q((tex('paragraph indent (\\parindent)') ?? look.parIndent.value ?? 15) * PX),
     glue: glueOf(look.body.font, size, sizePx, tex),
     heads: { 1: head(1, size * 1.44), 2: head(2, size * 1.2), 3: head(3, size) },
     skips: {
-      par: skip('paragraph skip (\\parskip)'),
+      par,
       aboveDisplay: skip('above a display (\\abovedisplayskip)'),
       belowDisplay: skip('below a display (\\belowdisplayskip)'),
       topsep: skip('around a list (\\topsep)'),

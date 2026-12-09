@@ -134,6 +134,27 @@ test('a heading is where the PDF has it, baseline to baseline, above and below',
   }
 });
 
+test("a column holds what TeX's holds: its first baseline to its last, and a line", () => {
+  // \textheight 686.565pt less \topskip 10pt: 676.565pt, 56.38 lines of 12pt. TeX sets a last
+  // baseline up to that far below the first; 57 whole lines would end 4.6pt short of it, and a
+  // column TeX filled with paragraphs and their 6pt gaps would lose its last line on the page.
+  const look = spacedLook();
+  const f = frameOf(look);
+  const span = look.textBlock.firstToLastBaseline!;
+  expect(span).toBeCloseTo(676.565 * BP, 2);
+  expect(look.textBlock.linesPerColumn).toBe(57);
+  // 57 lines, and the 4.565pt more of the span than 56 lines of 12pt (the galley's lines are
+  // rounded, so the room past them is added in TeX's lengths, not taken from 57 rounded lines).
+  expect(f.colH).toBe(57 * f.lineH + q((span - 56 * 12 * BP) * PX));
+  expect(f.colH - 57 * f.lineH).toBeCloseTo(4.565 * BP * PX, 1);
+  // Where the span is whole lines (article's sizes), the column is what it was.
+  const article = frameOf({
+    ...look,
+    textBlock: { ...look.textBlock, firstToLastBaseline: 56 * 12 * BP },
+  });
+  expect(article.colH).toBe(57 * article.lineH);
+});
+
 test('a look without the new numbers sets the glue the page set before, exactly', () => {
   // A look made by a build without the prelude, as old stored looks of such builds are: no TeX
   // numbers, and headings the PDF showed no gaps for.
@@ -141,6 +162,8 @@ test('a look without the new numbers sets the glue the page set before, exactly'
   old.headings = Object.fromEntries(
     Object.entries(old.headings).map(([k, h]) => [k, { ...h, above: null, below: null }]),
   ) as ServedLook['headings'];
+  // The column too: whole lines, as before, though the span is not whole lines.
+  expect(frameOf(old).colH).toBe(old.textBlock.linesPerColumn! * frameOf(old).lineH);
   for (const f of [frameOf(old), ARTICLE]) {
     expect(f.skips).toEqual({
       par: null,
