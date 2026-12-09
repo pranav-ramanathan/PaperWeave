@@ -363,6 +363,37 @@ describe('a page across the whole text (\\onecolumn) in a paper of two columns',
     ]);
   });
 
+  test('a note held over past the end of a page across the whole text goes on the next sheet, not beside the text', () => {
+    // app's note (25 lines) is split at the foot of sheet 1 and again at sheet 2's: LaTeX's
+    // \clearpage at the end sets the rest on a sheet of its own (3), not in sheet 2's second column.
+    const blocks = [
+      text('body', 3),
+      text('app', 2, { whole: true, notes: [{ row: 0, lines: 25 }] }),
+    ];
+    const pag = paginate(blocks, WITH_NOTES, shape);
+    const feet = pag.columns.flatMap((c, k) => (c.feet ? [[k, c.feet.at(-1)!.to]] : []));
+    expect(feet).toEqual([
+      [2, 10],
+      [4, 21],
+      [6, 25],
+    ]);
+    expect(pag.columns[5]).toMatchObject({ block: 2, line: 0, held: [{ from: 21, to: 25 }] });
+    expect(pag.slices[5].bottom).toBe(pag.slices[5].top);
+    // The same where the build set body, and app was typed in since (the settled walk).
+    const at = [0, 1, 2].map((l) => ({ slice: 0, top: l * RULES.leading }));
+    const settled = paginateSettled(
+      [
+        { ...blocks[0], at },
+        { ...blocks[1], changed: true },
+      ],
+      WITH_NOTES,
+      shape,
+    );
+    expect(settled.columns.flatMap((c, k) => (c.feet ? [[k, c.feet.at(-1)!.to]] : []))).toEqual(
+      feet,
+    );
+  });
+
   test('a heading added or deleted before \\onecolumn: laid out again as from scratch', () => {
     // The page \onecolumn starts (at T) comes after a heading, past the command's line, which
     // prints nothing: the heading keeps T's first line with its second (LaTeX's \@afterheading),

@@ -472,10 +472,19 @@ const sameShape = (shape: Shape, a: number, b: number) =>
 export const turnsAt = (blocks: readonly Block[], b: number, line: number) =>
   line === 0 && b > 0 && !!blocks[b].whole !== !!blocks[b - 1].whole;
 
+/** Whether the text ends across the whole text: its last block that prints something does. */
+export function endsWhole(blocks: readonly Block[]) {
+  let i = blocks.length - 1;
+  while (i > 0 && isNothing(blocks[i])) i--;
+  return !!blocks[i]?.whole;
+}
+
 /**
  * Whether column `k` is left empty where it would start with row `line` of block `b`: it is not
  * a sheet's first, and that row is of a block set across the whole text, or is the first of a
  * block that ends a run of them (`\twocolumn` starts a page). Reads block `b` and the one before.
+ * Past the end (notes held over), where the text ends across the whole text: LaTeX's `\clearpage`
+ * sets them on the next sheet, not beside it (`endsWhole`).
  */
 export function emptyColumn(
   blocks: readonly Block[],
@@ -484,7 +493,8 @@ export function emptyColumn(
   b: number,
   line: number,
 ) {
-  if (k % (shape.cols ?? 1) === 0 || b >= blocks.length) return false;
+  if (k % (shape.cols ?? 1) === 0) return false;
+  if (b >= blocks.length) return endsWhole(blocks);
   return !!blocks[b].whole || turnsAt(blocks, b, line);
 }
 
@@ -594,7 +604,8 @@ export function paginate(
       const before =
         line > 0 ||
         ((b === 0 || !!blocks[b - 1].whole === !!old.blocks[b - 1 - n + m]?.whole) &&
-          keeps(blocks, b) === keeps(old.blocks, b - n + m));
+          keeps(blocks, b) === keeps(old.blocks, b - n + m) &&
+          (b < n || endsWhole(blocks) === endsWhole(old.blocks)));
       if (
         k !== undefined &&
         before &&

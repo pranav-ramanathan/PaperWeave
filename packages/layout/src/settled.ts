@@ -240,13 +240,18 @@ export function paginateSettled(
   // on later slices, by slice: they come first there.
   let foot = new Foot(blocks, rules, height(0));
   const later = new Map<number, NotePart[]>();
-  /** The slice being filled is done: its notes are its feet, and what it holds over goes on. */
-  const footDone = (to: number) => {
+  /**
+   * The slice being filled is done: its notes are its feet, and what it holds over goes on, past
+   * slice `to` if that is left empty (`emptyColumn`: a page across the whole text sets nothing in
+   * its other columns, its notes neither).
+   */
+  const footDone = (to: number, empty = false) => {
     if (foot.feet.length) columns[k].feet = foot.feet;
     const held = foot.wait;
     foot = new Foot(blocks, rules, height(to));
     if (held.length) columns[to].held = held;
-    for (const part of held) foot.arrive(part, 0);
+    if (empty) foot.wait = held;
+    else for (const part of held) foot.arrive(part, 0);
     for (const [s, parts] of [...later].sort((a, b) => a[0] - b[0]))
       if (s <= to) {
         for (const part of parts) foot.put(part);
@@ -313,7 +318,7 @@ export function paginateSettled(
   const open = (to: number, b: number, line: number) => {
     while (columns.length <= to) columns.push({ block: b, line, seen: n });
     if (to > k) {
-      footDone(to);
+      footDone(to, emptyColumn(blocks, shape, to, b, line));
       // Below the floats set at the slice's head already (one, or one under another): the glue
       // above what comes next is kept.
       // So are a float the build set above every row of text it proved there (at the column's
@@ -706,7 +711,7 @@ export function paginateSettled(
   while (foot.wait.length || later.size) {
     const to = foot.wait.length ? k + 1 : Math.max(k + 1, Math.min(...later.keys()));
     while (columns.length <= to) columns.push({ block: n, line: 0, seen: n });
-    footDone(to);
+    footDone(to, foot.wait.length > 0 && emptyColumn(blocks, shape, to, n, 0));
     k = to;
   }
   if (foot.feet.length) columns[k].feet = foot.feet;
