@@ -490,6 +490,12 @@ function paperOfMany(n: number) {
 const arriveAll = (files: Record<string, string>) => {
   for (const [p, t] of Object.entries(files)) arrives.set(`id:${p}`, t);
 };
+/** The connections held now: each one made, less each one let go of. */
+const live = () => {
+  const out = [...connected];
+  for (const c of closed) out.splice(out.indexOf(c), 1);
+  return out;
+};
 /** The page is told to show the open file alone, with no note: `own` itself, no `alone` on it. */
 const silent = (told: Told[], own: PagesSource) => {
   expect(told).toHaveLength(1);
@@ -623,9 +629,30 @@ test('a file read through a file the root reads opens with the whole paper, its 
   expect(places.toOpen({ anchor: d, head: d + 4 })).toEqual({ anchor: 0, head: 4 });
   const r = paper.indexOf('Root closes');
   expect(places.toOpen({ anchor: r, head: r })).toBeNull();
-  // The files it reads stay open: the page edits them.
-  expect(connected).toEqual(['id:main.tex', 'id:mid.tex', 'id:sec.tex']);
-  expect(closed).toEqual([]);
+  // The files read before deep.tex was named were let go of as their texts arrived, and are
+  // connected again now that it is: the page edits them, each on one connection.
+  const three = ['id:main.tex', 'id:mid.tex', 'id:sec.tex'];
+  expect(connected).toEqual([...three, ...three]);
+  expect(closed).toEqual(three);
+  expect(live()).toEqual(three);
+  stop();
+});
+
+test('a file the paper does not read holds only the connections still on their way while it finds out', async () => {
+  // A paper of 34 files (corpus2's copied-perturbed reads 34), one of which never arrives.
+  vi.useFakeTimers();
+  const files = { ...paperOfMany(34), 'other.tex': 'Read by no file.\n' };
+  arriveAll(files);
+  arrives.delete('id:p7.tex');
+  const { own, told, stop } = openAt(files, 'other.tex');
+  await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+  expect(told).toEqual([]);
+  expect(connected).toHaveLength(34);
+  // Each file's connection was let go of once its text was here: the one still on its way is held.
+  expect(live()).toEqual(['id:p7.tex']);
+  await vi.advanceTimersByTimeAsync(1);
+  silent(told, own);
+  expect(live()).toEqual([]);
   stop();
 });
 

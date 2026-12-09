@@ -12,12 +12,16 @@
 // - **One connection a file.** Each file of the paper is opened as the editor opens a file, on a
 //   connection of its own. The sync server lets a person hold 64 connections and 8 to one file
 //   (apps/sync/src/server.ts, `connectionCap`): a paper of up to `MAX_FILES` files fits, with 16
-//   left for their other tabs. A paper of more files is shown one file at a time, as before. Real
-//   papers often put each table in a file of its own as well as each section (corpus2's
-//   copied-perturbed reads 34), so `MAX_FILES` is not half the cap: a second tab of such a paper
-//   finds the person's connections used and shows its open file alone once `WAIT_MS` is over.
-//   Either way a note above the pages says so, and why (`ALONE_TOO_MANY`, `ALONE_LATE`): before,
-//   the other files' sections were just missing.
+//   left for their other tabs. A file the paper does not read is known to be one only once the
+//   paper's files have been read (any of them could name it): that opens up to `MAX_FILES`
+//   connections besides the editor's own, but each is let go of as soon as its file's text is here,
+//   so only those still on their way are held at once. A file of the paper read that way, before
+//   the open file was named, is connected again once the paper is known. A paper of more files is
+//   shown one file at a time, as before. Real papers often put each table in a file of its own as
+//   well as each section (corpus2's copied-perturbed reads 34), so `MAX_FILES` is not half the cap:
+//   a second tab of such a paper finds the person's connections used and shows its open file alone
+//   once `WAIT_MS` is over. Either way a note above the pages says so, and why (`ALONE_TOO_MANY`,
+//   `ALONE_LATE`): before, the other files' sections were just missing.
 // - **The editor's places.** The editor around the page (FileEditor) knows places in the open
 //   file's text: where the caret goes after Source, what a comment is about, where a tool inserts.
 //   `relay` turns them into places of the paper and back. A place in another file is none to the
@@ -542,15 +546,23 @@ export function openPaper(
     told = true;
     use(source, places);
   };
-  const close = () => {
-    for (const { provider, saving } of opened.splice(0)) {
-      saving.destroy();
-      provider.destroy();
-    }
+  /** A file's connection, let go of. */
+  const shut = ({ provider, saving }: Opened) => {
+    saving.destroy();
+    provider.destroy();
   };
+  const close = () => opened.splice(0).forEach(shut);
+  /**
+   * Files read only to learn whether the paper reads the open file: their texts are kept, as they
+   * were when they arrived, and their connections let go of (`keep` false in `load`).
+   */
+  const peeked = new Set<string>();
 
-  /** A file of the paper, opened as the editor opens one; resolves once its text has arrived. */
-  const load = (path: string, id: string) =>
+  /**
+   * A file of the paper, opened as the editor opens one; resolves once its text has arrived. Not
+   * to `keep`: its connection is let go of as soon as its text is here (`peeked`).
+   */
+  const load = (path: string, id: string, keep: boolean) =>
     new Promise<void>((arrived) => {
       const doc = new Y.Doc();
       const restores = new RestoreWatch();
@@ -586,10 +598,21 @@ export function openPaper(
           // The restore's news is the open editor's to say: its own connection hears of it.
           restores.synced();
           saving.reconnected();
-          if (stopped || texts.has(path)) return arrived();
+          // Its text is taken once: a sync after a reconnection is no news. A peeked file's text,
+          // from the connection let go of, is put in its place.
+          if (stopped || texts.get(path) === doc.getText('source')) return arrived();
           const t = doc.getText('source');
           texts.set(path, t);
           text?.add(path, t);
+          if (keep) peeked.delete(path);
+          else {
+            peeked.add(path);
+            // Out of the provider's own call first.
+            queueMicrotask(() => {
+              const i = opened.indexOf(file);
+              if (i >= 0) shut(opened.splice(i, 1)[0]!);
+            });
+          }
           arrived();
         },
         onAuthenticationFailed: ({ reason }) => {
@@ -695,13 +718,16 @@ export function openPaper(
     // read once its text is here. Whether the paper reads the open file is known only then: a file
     // can be named by any of them (root → section → table), and is named only once that file's
     // text is here. So a file the root does not read is shown alone only once every file the paper
-    // reads has been read; each is let go of again at once (`close`).
+    // reads has been read. Until the open file is named, each file's connection is let go of as
+    // soon as its text is here (`peeked`): a file the paper does not read holds only those still on
+    // their way, not the paper's every file at once.
+    let named = new Set<string>();
     for (;;) {
       if (stopped || told) return;
       const all = Object.fromEntries(
         [...ids.keys()].map((p) => [p, texts.get(p)?.toString() ?? '']),
       );
-      const named = new Set(paperOf(all, o.root).runs.map((r) => r.file));
+      named = new Set(paperOf(all, o.root).runs.map((r) => r.file));
       read ||= named.has(o.path);
       if (named.size > MAX_FILES) return alone(named.has(o.path) ? ALONE_TOO_MANY : undefined);
       // A subfile is a document of its own, which the paper does not take apart (opens.ts).
@@ -712,8 +738,15 @@ export function openPaper(
         if (named.size < 2 || !named.has(o.path)) return alone();
         break;
       }
-      await Promise.all(want.map((p) => load(p, ids.get(p)!)));
+      await Promise.all(want.map((p) => load(p, ids.get(p)!, read)));
     }
+    if (stopped || told) return;
+    // The files read before the open file was named are opened again, to stay: the page edits
+    // them. One the paper no longer reads is no text of it.
+    await Promise.all(
+      [...peeked].filter((p) => named.has(p)).map((p) => load(p, ids.get(p)!, true)),
+    );
+    for (const p of peeked) texts.delete(p);
     if (stopped || told) return;
     clearTimeout(waiting);
     text = paperText(o.root, texts);
