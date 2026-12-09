@@ -35,6 +35,8 @@ const services = {
   // it); CI runs that spec in a step of its own.
   ...(pdfEdit ? { NEXT_PUBLIC_PDF_EDIT: '1' } : {}),
   ...(process.env as Record<string, string>),
+  // Pages is on by default; tests keep it off unless the run sets PAGES=1, as the specs expect.
+  PAGES: process.env.PAGES || '0',
 };
 
 /** The tag of a test that asserts a time: it runs in the `timing` project, alone (below). */

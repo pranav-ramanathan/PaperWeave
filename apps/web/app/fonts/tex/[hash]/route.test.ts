@@ -36,8 +36,8 @@ afterEach(() => {
   state.asked = [];
 });
 
-test('without the Pages switch there is no such route', async () => {
-  vi.stubEnv('PAGES', undefined);
+test('with the Pages switch off (PAGES=0) there is no such route', async () => {
+  vi.stubEnv('PAGES', '0');
   expect((await get('free')).status).toBe(404);
   expect(state.asked).toEqual([]);
 });
