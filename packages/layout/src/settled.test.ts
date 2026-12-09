@@ -386,6 +386,28 @@ describe('paginateSettled', () => {
     expect(pag.places[4].fixed).toBe(0);
   });
 
+  test('the first block of a page \\onecolumn or \\twocolumn starts, edited, starts that page though the rest would fit before it', () => {
+    // a's rows are on sheet 0's first column; what follows is short enough to fit under them.
+    const TWO: Shape = { ...SHAPE, cols: 2 };
+    const plain = (blocks: Block[]) =>
+      paginate(
+        blocks.map(({ at: _at, changed: _changed, ...b }) => b),
+        RULES,
+        TWO,
+      );
+    const one = [text('a', 3, { at: rows(0, 0, 3) }), text('c', 2, { whole: true, changed: true })];
+    expect(where(plain(one), one)).toEqual(['a@0/0', 'c@2/0']);
+    expect(where(paginateSettled(one, RULES, TWO), one)).toEqual(['a@0/0', 'c@2/0']);
+    // A run across the whole text up to `\\twocolumn`, and back.
+    const back: Block[] = [
+      text('a', 3, { at: rows(0, 0, 3) }),
+      { id: 'table', kind: 'box', height: 40, whole: true, changed: true },
+      text('d', 4, { at: rows(4, 0, 4) }),
+    ];
+    expect(where(plain(back), back)).toEqual(['a@0/0', 'table@2/0', 'd@4/0']);
+    expect(where(paginateSettled(back, RULES, TWO), back)).toEqual(['a@0/0', 'table@2/0', 'd@4/0']);
+  });
+
   test('text before \\onecolumn made shorter: the page it starts is the next sheet, not the build’s, and no sheet is left blank', () => {
     // The build: b ran onto sheet 1, so the appendix (h, c) started sheet 2. Three lines of b are
     // deleted: b now ends on sheet 0, and the appendix starts sheet 1, as the page builder sets it.
@@ -567,6 +589,36 @@ describe('paginateSettled on the pages the page builder makes', () => {
       if (first >= 0) again += settled.places.slice(first).filter((p) => p.fixed === 0).length;
     }
     expect(again).toBeGreaterThan(N);
+  });
+
+  test(`${N} papers of two columns with runs across the whole text (\\onecolumn), the same pages`, () => {
+    for (let seed = 1; seed <= N; seed++) {
+      const r = rng(seed + 900);
+      let whole = false;
+      const blocks: Block[] = Array.from({ length: 5 + r.int(60) }, (_, i) => {
+        if (!r.int(7)) whole = !whole;
+        const space = r.int(3) ? [0, 0, 3, 6, 12][r.int(5)] : undefined;
+        const kind = (['text', 'text', 'text', 'heading', 'box'] as const)[r.int(5)];
+        const id = `b${i}`;
+        if (kind === 'box')
+          return { id, kind, height: Math.round(5 + r.next() * 60), space, whole };
+        const lines = kind === 'heading' ? 1 : 1 + r.int(r.int(4) ? 8 : 25);
+        return { id, kind, lines, space, penalty: kind === 'heading' ? -300 : undefined, whole };
+      });
+      const height = [100, 240, 480][r.int(3)];
+      const shape: Shape = { first: [], rest: { x: 0, y: 0, height }, cols: 2 };
+      const plain = paginate(blocks, RULES, shape);
+      const settledBlocks = blocks.map((b, i) =>
+        r.int(6) ? { ...b, at: anchorsFrom(plain, blocks, i) } : { ...b, changed: true },
+      );
+      const settled = paginateSettled(settledBlocks, RULES, shape);
+      const say = `seed ${seed}`;
+      expect(
+        settled.columns.map((c) => [c.block, c.line]),
+        say,
+      ).toEqual(plain.columns.map((c) => [c.block, c.line]));
+      expect(where(settled, settledBlocks), say).toEqual(where(plain, blocks));
+    }
   });
 });
 

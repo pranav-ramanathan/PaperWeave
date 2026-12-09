@@ -421,8 +421,9 @@ export function buildColumn(
     if (p < INF_PENALTY) {
       [best, least] = [[start, line], cost(p)];
       kept = [foot.feet.length, foot.wait.length];
-      // Already full: nothing more goes on this page.
-      if (least === AWFUL_BAD) return at(start, line, start);
+      // Already full, or a page must start at `start` (`\onecolumn` or `\twocolumn` is before it):
+      // nothing more goes on this page.
+      if (least === AWFUL_BAD || p <= -INF_PENALTY) return at(start, line, start);
     }
     if (line === 0) natural += blocks[start].space ?? 0;
   }
