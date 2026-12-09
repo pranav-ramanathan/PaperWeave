@@ -115,7 +115,7 @@ export function rolesOf(
     if (unprinted === 'formatting') {
       // Leave the existing gap in the live flow until the surrounding lines can settle.
       const rows = /^\s*\\begin/.test(node.attrs.src) ? 2 : 1;
-      roles.set(node, { kind: 'box', height: rows * lineH });
+      roles.set(node, { kind: 'box', height: rows * lineH, blank: true });
     } else if (unprinted) roles.set(node, { kind: 'unprinted' });
     else if (isBeginAbstract(node)) {
       roles.set(node, { kind: 'box', height: lineH });
