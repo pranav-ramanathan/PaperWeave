@@ -267,12 +267,20 @@ test('a click just before the first word of a wrapped line puts the caret there'
     .toBe(want);
   await typingSaved(page);
   await drawn(page);
-  const q = await charOf(page, `Q${line!.word}`, 0);
-  expect(q, `"Q${line!.word}" is drawn`).not.toBeNull();
+  // The letter is drawn at the start of the line that starts with the word: on the word's line,
+  // and the letter before it on a line above. (The page itself may have moved since the click: a
+  // note on the PDF being behind comes and goes above the pages.)
+  const q = await charOf(page, `Q${line!.word}`, 1);
+  const word = await charOf(page, `Q${line!.word}`, 2);
+  const before = await charOf(page, `${words.at(-1)}Q${line!.word}`, words.at(-1)!.length);
+  expect(q && word && before, `"${words.at(-1)} Q${line!.word}" is drawn`).toBeTruthy();
   expect(
-    Math.abs(q!.top - line!.box.top),
-    'the letter typed is drawn on the line clicked',
-  ).toBeLessThan(2);
+    {
+      onTheWordsLine: Math.abs(q!.top - word!.top) < 1,
+      startsTheLine: before!.bottom <= q!.top + 1,
+    },
+    'the letter typed is drawn where the line clicked starts',
+  ).toEqual({ onTheWordsLine: true, startsTheLine: true });
 });
 
 test('undo of a change on page 3, looked at from page 1, brings the change into the window', async ({

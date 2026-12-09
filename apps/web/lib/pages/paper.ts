@@ -168,10 +168,17 @@ export class PaperUndo extends Y.UndoManager {
     this.undone = [];
   }
 
+  // While a step is taken it says so (`undoing`, `redoing`), as Yjs's own does: the page shows
+  // the step's change once it is over (selection.ts, `showChange`).
   override undo() {
     const steps = this.done.pop();
     if (!steps) return null;
-    for (const texts of [...steps].reverse()) for (const t of texts) this.files.get(t)!.undo();
+    this.undoing = true;
+    try {
+      for (const texts of [...steps].reverse()) for (const t of texts) this.files.get(t)!.undo();
+    } finally {
+      this.undoing = false;
+    }
     this.undone.push(steps);
     this.last = 0;
     return null;
@@ -180,7 +187,12 @@ export class PaperUndo extends Y.UndoManager {
   override redo() {
     const steps = this.undone.pop();
     if (!steps) return null;
-    for (const texts of steps) for (const t of texts) this.files.get(t)!.redo();
+    this.redoing = true;
+    try {
+      for (const texts of steps) for (const t of texts) this.files.get(t)!.redo();
+    } finally {
+      this.redoing = false;
+    }
     this.done.push(steps);
     this.last = 0;
     return null;
