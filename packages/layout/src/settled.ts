@@ -412,6 +412,11 @@ export function paginateSettled(
       for (let l = part.from; l < part.to; l++) if (at?.[l] !== k) return false;
       return true;
     });
+  /** Whether the first row the build proved from block `b` on (a float set apart aside) is on slice `s`. */
+  const provenOn = (b: number, s: number) => {
+    for (let j = b; j < n; j++) if (!apart[j] && anchors[j]) return anchors[j]![0]!.slice === s;
+    return false;
+  };
   /**
    * Lay blocks out by the page builder from row `line` of block `b`, below what is in the slice
    * being filled: up to the end (null), or to a slice that starts in step with the build, its
@@ -424,7 +429,10 @@ export function paginateSettled(
    * first block: TeX starts it as it starts a page after `\clearpage`, whatever came before, so
    * the walk goes on from there (the third value returned is then true, and nothing is fixed
    * yet): its blocks are set where the build set them, if they still can be. A heading there has
-   * no row the build proved; the paragraph under it does.
+   * no row the build proved; the paragraph under it does. Only where the build set that page on
+   * the slice the walk is at (`provenOn`): when the text before it is shorter now, the page is
+   * earlier than the build's, and the walk going on at the build's would leave the slices between
+   * blank.
    */
   const flow = (b: number, line: number, again = false): [number, number, boolean] | null => {
     done = done.filter((f) => held[f.b] || f.b < b);
@@ -437,7 +445,7 @@ export function paginateSettled(
         if (inStep(b, line, k) && feetAsBuilt()) return [b, line, false];
         continue;
       }
-      if (again && b > from && turnsAt(blocks, b, line) && empty && feetAsBuilt())
+      if (again && b > from && turnsAt(blocks, b, line) && empty && feetAsBuilt() && provenOn(b, k))
         return [b, line, true];
       open(k, b, line);
       let used = empty ? 0 : y;

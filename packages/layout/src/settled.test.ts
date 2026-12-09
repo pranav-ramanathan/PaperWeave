@@ -386,6 +386,46 @@ describe('paginateSettled', () => {
     expect(pag.places[4].fixed).toBe(0);
   });
 
+  test('text before \\onecolumn made shorter: the page it starts is the next sheet, not the build’s, and no sheet is left blank', () => {
+    // The build: b ran onto sheet 1, so the appendix (h, c) started sheet 2. Three lines of b are
+    // deleted: b now ends on sheet 0, and the appendix starts sheet 1, as the page builder sets it.
+    const TWO: Shape = { ...SHAPE, cols: 2 };
+    const built: Block[] = [
+      text('a', 9),
+      text('b', 13),
+      { id: 'one', kind: 'box', height: 0, space: 0 },
+      heading('h', { whole: true }),
+      text('c', 4, { whole: true }),
+    ];
+    const build = paginate(built, RULES, TWO);
+    expect(where(build, built)).toEqual(['a@0/0', 'b@0/90', 'one@2/20', 'h@4/0', 'c@4/10']);
+    const anchors = (i: number) =>
+      Array.from({ length: built[i].lines! }, (_, l): Anchor => {
+        const s = sliceOfLine(build, i, l);
+        return { slice: s, top: build.tops[i] + l * RULES.leading - build.slices[s].top };
+      });
+    const blocks = [
+      { ...built[0], at: anchors(0) },
+      { ...built[1], lines: 10, changed: true },
+      built[2],
+      built[3],
+      { ...built[4], at: anchors(4) },
+    ];
+    const fresh = paginate(
+      built.map((b, i) => (i === 1 ? { ...b, lines: 10 } : b)),
+      RULES,
+      TWO,
+    );
+    expect(where(fresh, blocks)).toEqual(['a@0/0', 'b@0/90', 'one@1/90', 'h@2/0', 'c@2/10']);
+    const pag = paginateSettled(blocks, RULES, TWO);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'b@0/90', 'one@1/90', 'h@2/0', 'c@2/10']);
+    // Two sheets, as the page builder makes them: sheet 1 is the appendix's, not a blank one.
+    expect(pag.columns.map((c) => [c.block, c.line])).toEqual(
+      fresh.columns.map((c) => [c.block, c.line]),
+    );
+    expect(pag.slices).toHaveLength(3);
+  });
+
   test('blocks before the changed one keep the build places; it flows from the last one set', () => {
     const blocks = [
       text('a', 4, { at: rows(0, 0, 4, 9.5) }),
