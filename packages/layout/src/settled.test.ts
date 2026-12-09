@@ -243,6 +243,8 @@ describe('paginateSettled', () => {
     expect(pag.places[2]).toEqual({ slice: 0, splits: [], fixed: 0, apart: true });
     // A paragraph the build did not prove, longer than the room the build left above the picture
     // (as the PI reviewer's results were, a line longer on the page): the picture goes below it.
+    // "b" is where the build set it, below the picture: the room above it is the picture's, which
+    // the page cannot say is less than TeX's.
     const longer = [
       text('a', 2, { at: rows(0, 0, 2) }),
       text('p', 4),
@@ -253,7 +255,7 @@ describe('paginateSettled', () => {
       'a@0/0',
       'p@0/20',
       'x@0/60',
-      'b@0/75',
+      'b@0/80',
     ]);
   });
 
@@ -1018,6 +1020,29 @@ describe('a settled paper is where the build set it, at rest (ICML)', () => {
     expect(pag.columns.map((c) => [c.block, c.line])).toEqual([
       [1, 0],
       [7, 1],
+    ]);
+  });
+
+  test('TeX’s room under a title is its own: a paragraph that prints nothing above it moves nothing', () => {
+    // TeX's skip under the title is more than the page's glue there, by more than a row: the
+    // abstract is 15 below where the page builder would set it. The notice is a row on the page
+    // and nothing in TeX. That room is not an edit's (the text above it is not shorter than the
+    // build's): the abstract, and all after it, are where the build set them.
+    const blocks: Block[] = [
+      title,
+      text('notice', 1, { changed: true, space: 5 }),
+      { id: 'abstract head', kind: 'box', height: 10, space: 5 },
+      text('abstract', 3, { space: 5, at: rows(0, 90, 3) }),
+      text('p1', 2, { space: 5, at: rows(0, 126, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, ICML);
+    expect(asBuilt(pag, blocks)).toEqual([]);
+    expect(where(pag, blocks)).toEqual([
+      'title@0/0',
+      'notice@0/45',
+      'abstract head@0/60',
+      'abstract@0/90',
+      'p1@0/126',
     ]);
   });
 

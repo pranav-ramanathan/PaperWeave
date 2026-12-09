@@ -28,10 +28,11 @@
 //   does a paper no build has seen (`buildColumn`). It is in step again at the next block the
 //   build proved whose place is on the slice being filled and not above what is set there
 //   (`rejoins`), the blocks before it that the build did not prove fitted into the room left as
-//   in step, if that room is less than half a row more than the page's own glue between them
-//   lacks against TeX's: a paragraph TeX printed nothing for (no line of it to prove), or one
-//   typed in that kept its lines, moves only what is between it and that block, not the rest of
-//   the paper; one that lost a line closes up, as TeX's does. Failing that, from
+//   in step: a paragraph TeX printed nothing for (no line of it to prove), or one typed in that
+//   kept its lines, moves only what is between it and that block, not the rest of the paper.
+//   Where what is laid out there is paragraphs only, and the room is half a row or more beyond
+//   what the page's own glue between them lacks against TeX's, the text above is shorter than
+//   the build's (a line deleted) and closes up, as TeX's does. Failing that, from
 //   a page that starts where the build's page of the same number started (a block and line with
 //   `at`), as the paginator's incremental run stops where a page starts where it did before.
 //   - A title across the columns, and a LaTeX float set apart (`Block.float`), stay where the
@@ -734,10 +735,10 @@ export function paginateSettled(
    * slice's foot so far as the build set them. That block, or -1 (nothing is set). Not where a
    * box after `i` that the build set out of reading order, and that the walk would set apart
    * again once in step, is on this slice above what is set: the rows laid out here are not clear
-   * of it. Nor where, set under what is set, they would leave half a row of room or more above
-   * it, less what the page's glue lacks against TeX's between the paragraphs laid out since the
-   * walk went out of step (at `start`: `lack`): what is laid out above is shorter than the
-   * build's (a sentence deleted), and TeX will close it up.
+   * of it. Nor where what is laid out since the walk went out of step (at `start`) is paragraphs
+   * only and, set under what is set, they would leave half a row of room or more above it, less
+   * what the page's glue lacks against TeX's between them (`lack`): what is laid out above is
+   * shorter than the build's (a sentence deleted), and TeX will close it up.
    */
   const rejoins = (i: number, start: number) => {
     let j = i;
@@ -752,11 +753,26 @@ export function paginateSettled(
     const rows: Rows = [];
     for (const w of wait) for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
     const under = set + tall(rows, empty) + (rows.length || !empty ? (blocks[j].space ?? 0) : 0);
+    // The room says the text is shorter only where it is paragraphs, one after another (with the
+    // page's plain glue between two, `lack` short of TeX's). A box or a heading among them has
+    // room around it that TeX sets and the page only guesses at (a title's, a `\begin{center}`'s,
+    // a section's): there the build's place is kept. What prints nothing and takes no room (a
+    // `\label`, a `% comment`, a float set apart) is not among them.
+    const none = (t: number) =>
+      held[t] || (blocks[t].kind === 'box' && !blocks[t].height && !blocks[t].space);
     let short = 0;
-    for (let t = Math.max(start, 1); t <= j; t++)
-      if (blocks[t].kind === 'text' && blocks[t - 1].kind === 'text')
+    let known = true;
+    let last = start - 1;
+    while (last >= 0 && none(last)) last--;
+    for (let t = start; t <= j && known; t++) {
+      if (none(t)) continue;
+      if (last >= 0) {
+        known = blocks[last].kind === 'text' && blocks[t].kind === 'text';
         if ((blocks[t].space ?? 0) === plain) short += lack;
-    if (a.top - under - short >= rules.leading / 2 - FIT) return -1;
+      }
+      last = t;
+    }
+    if (known && a.top - under - short >= rules.leading / 2 - FIT) return -1;
     return between(wait, j, 0, a) ? j : -1;
   };
   while (b < n) {
