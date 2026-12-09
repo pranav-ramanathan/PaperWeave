@@ -54,6 +54,7 @@
       "aboveAgree": 0.5
     }
   },
+  "theorems": {},
   "fonts": [
     { "name": "CMR10", "type": "Type1", "chars": 12016, "sizes": [10.91, 9.96] },
     { "name": "CMBX12", "type": "Type1", "chars": 72, "sizes": [14.35, 11.96] },
@@ -62,7 +63,7 @@
     { "name": "CMBX10", "type": "Type1", "chars": 8, "sizes": [9.96] }
   ],
   "ms": 0,
-  "v": 1,
+  "v": 2,
   "confidence": "high",
   "reasons": [],
   "usable": true,

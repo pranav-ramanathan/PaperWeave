@@ -27,7 +27,7 @@ import {
   schema,
   toSrc,
 } from '@paperweave/bridge';
-import type { Block, Rules } from '@paperweave/layout';
+import { type Block, quietEnd, type Rules } from '@paperweave/layout';
 import { DEFAULT_TRANSPARENT } from '@paperweave/latex';
 import { baseKeymap } from '@tiptap/pm/commands';
 import { keymap } from '@tiptap/pm/keymap';
@@ -97,12 +97,14 @@ import { unprintedOf } from './pageone';
 import { pressOf } from './press';
 import { readScreen } from './selection';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
-import { ARTICLE, drawSheets, type Frame, headOf, q } from './sheets';
+import { ARTICLE, columnTurns, drawSheets, type Frame, headOf, q, wholeOf } from './sheets';
 import {
+  apartWidth,
   itemMargins,
   jumpAt,
   place,
   type Placement,
+  pressSlice,
   rowBox,
   sliceOfRow,
   sliceRules,
@@ -195,6 +197,8 @@ type Laid = {
   settled: Settled;
   /** Laid out on an estimate (far.ts): estimated lines, or a box's height not asked for yet. */
   rough?: boolean;
+  /** Set across the whole text, on a page of one column (after `\onecolumn`: `columnTurns`). */
+  whole?: boolean;
 };
 
 type Layout = {
@@ -261,7 +265,7 @@ type Ctx = {
   /** Lines of each text block, kept for as long as the node is. */
   texts: WeakMap<PMNode, Cached>;
   /** Block atoms' rows (`boxRows`), kept for as long as their node is and the fonts are the same. */
-  rows: WeakMap<PMNode, { version: number; rows: number }>;
+  rows: WeakMap<PMNode, { version: number; width: number; rows: number }>;
   /** Paginator blocks, kept for as long as their node is (the paginator knows them by identity). */
   units: WeakMap<PMNode, Block>;
   ids: WeakMap<PMNode, string>;
@@ -299,7 +303,10 @@ type Ctx = {
   /** What `settledOf` last said of each block, and from what (`settledFor`). */
   settled: WeakMap<PMNode, SettledFrom>;
   /** A box set where the build put it (`boxSettled`): what it was made from, and the answer. */
-  boxAt: WeakMap<PMNode, { said: Settled; page: number; x: number; y: number; out: Settled }>;
+  boxAt: WeakMap<
+    PMNode,
+    { said: Settled; page: number; x: number; y: number; whole?: boolean; out: Settled }
+  >;
 };
 
 /**
@@ -453,17 +460,17 @@ const tagOf = (node: PMNode) =>
  * A block atom's LaTeX, broken into rows as the style sheet sets it (`pre-wrap`, no stretch).
  * Asked for every block atom at every layout (a hard block not built yet is its source): kept.
  */
-function boxRows(node: PMNode, ctx: Ctx) {
+function boxRows(node: PMNode, ctx: Ctx, width = ctx.f.colW) {
   const had = ctx.rows.get(node);
-  if (had && had.version === ctx.version) return had.rows;
+  if (had && had.version === ctx.version && had.width === width) return had.rows;
   const src: string = node.attrs.src ?? '';
   let rows = 0;
   for (const text of src.split('\n')) {
     const para: Para = { text, runs: [{ from: 0, to: text.length, font: ctx.fonts.atom }] };
-    rows += breakLines(para, { width: ctx.f.colW, indent: 0, justify: false }, ctx.latex).length;
+    rows += breakLines(para, { width, indent: 0, justify: false }, ctx.latex).length;
   }
   rows = Math.max(1, rows);
-  ctx.rows.set(node, { version: ctx.version, rows });
+  ctx.rows.set(node, { version: ctx.version, width, rows });
   return rows;
 }
 
@@ -625,6 +632,7 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
     had.penalty === want.penalty &&
     had.at === want.at &&
     had.changed === want.changed &&
+    had.whole === want.whole &&
     sameNotes(had.notes, want.notes)
   )
     return had;
@@ -701,6 +709,9 @@ function lay(
     const units: Block[] = [];
     let prev: Laid | null = null;
     let height = 0;
+    /** The blocks from here on are set across the whole text (after `\onecolumn`). */
+    let across = false;
+    const turns = columnTurns();
     doc.forEach((node, start) => {
       const name = node.type.name;
       const role = roleOf(ctx.parts, node);
@@ -708,12 +719,30 @@ function lay(
       const close = bi <= through || Math.floor(height / f.colH) < horizon;
       /** Whether this block is broken (or sized) now: asked only if it has to be. */
       const exact = () => close || inTime();
+      // A page of one column across the whole text, in a paper of several (`\onecolumn`, until a
+      // `\twocolumn`): its blocks are set as wide as the text (`fw`), from the block after the
+      // command; the paginator starts a page there (`Block.whole`).
+      const whole = across || undefined;
+      const fw = whole ? wholeOf(f) : f;
+      // Every block is read, for the `\iffalse` it may open; one that prints nothing turns nothing.
+      const turn = f.cols > 1 ? turns(node) : null;
+      if (turn && role?.kind !== 'unprinted') across = turn === 'one';
       // Printed nothing: no room, no glue, and not between the blocks around it. It stays in the
       // document (a box of no height), and the next block is set as if it were not there.
       if (role?.kind === 'unprinted') {
-        units.push(unitOf(node, { kind: 'box', height: 0, space: 0 }, ctx));
+        units.push(unitOf(node, { kind: 'box', height: 0, space: 0, whole }, ctx));
         const settled = { changed: false };
-        blocks.push({ node, start, kind: 'box', parts: [], rows: 1, lh: 0, flush: false, settled });
+        blocks.push({
+          node,
+          start,
+          kind: 'box',
+          parts: [],
+          rows: 1,
+          lh: 0,
+          flush: false,
+          settled,
+          whole,
+        });
         return;
       }
       const flush = flushOf(prev, node, () =>
@@ -723,8 +752,8 @@ function lay(
       if (name === 'paragraph' || name === 'heading') {
         const style = name === 'paragraph' && role?.kind === 'text' ? role.style : null;
         const base: Setting = style
-          ? { width: f.colW - style.left - style.right, indent: style.indent, justify: true }
-          : settingOf(node, flush, f);
+          ? { width: fw.colW - style.left - style.right, indent: style.indent, justify: true }
+          : settingOf(node, flush, fw);
         // A heading's number is drawn before its text, in the room its first line gives it.
         const set: Setting =
           name === 'heading' ? { ...base, indent: base.indent + leadOf(ctx.parts, node) } : base;
@@ -750,6 +779,7 @@ function lay(
           lh,
           flush,
           settled,
+          whole,
         };
       } else if (name === 'list') {
         const parts: Part[] = [];
@@ -758,7 +788,7 @@ function lay(
           const part = partOf(
             item,
             start + 1 + off + 1,
-            settingOf(item, false, f),
+            settingOf(item, false, fw),
             ctx,
             hold,
             typing,
@@ -783,6 +813,7 @@ function lay(
           lh: f.lineH,
           flush,
           settled,
+          whole,
         };
       } else {
         // An atom block (a display, a float, raw LaTeX): a box of known height, as the feature
@@ -796,13 +827,13 @@ function lay(
         let h: number;
         let rough = false;
         if (role?.kind === 'box') h = role.height;
-        else if (!sized) h = boxRows(node, ctx) * f.lineH;
+        else if (!sized) h = boxRows(node, ctx, fw.colW) * f.lineH;
         else if (close || (had?.v !== v && inTime())) {
           h = sized(node);
           ctx.boxH.set(node, { v, h });
         } else if (had?.v === v) h = had.h;
         else {
-          h = had?.h ?? boxRows(node, ctx) * f.lineH;
+          h = had?.h ?? boxRows(node, ctx, fw.colW) * f.lineH;
           rough = true;
         }
         const settled = boxSettled(
@@ -810,6 +841,7 @@ function lay(
           node,
           settledFor(ctx.settled, node, [], ctx, NO_TEXT(f)),
           role?.kind === 'box' ? role.at : undefined,
+          whole,
         );
         laid = {
           node,
@@ -821,6 +853,7 @@ function lay(
           flush,
           rough,
           settled,
+          whole,
         };
       }
       // The glue above: a heading's, the room below the heading before, half a line around a list
@@ -852,8 +885,10 @@ function lay(
                 space,
                 at,
                 changed,
-                span: role?.kind === 'box' ? role.span : undefined,
+                // Across the whole text, a picture as wide as it is in its one column.
+                span: role?.kind === 'box' && !whole ? role.span : undefined,
                 float: role?.kind === 'box' ? role.float : undefined,
+                whole,
               }
             : {
                 kind: laid.kind,
@@ -865,12 +900,18 @@ function lay(
                 changed,
                 // Its footnotes, set at the foot of the page their marks are on (P15c).
                 notes: notesOf(ctx.parts, laid.parts),
+                whole,
               },
           ctx,
         ),
       );
       blocks.push(laid);
       prev = laid;
+    });
+    // What prints nothing after the last block that prints something goes with it, as the
+    // paginator sets it (`quietEnd`: `\end{document}` after a `\onecolumn` starts no page).
+    quietEnd(units).forEach((unit, b) => {
+      if (unit !== units[b]) blocks[b].whole = unit.whole || undefined;
     });
     return { blocks, units };
   };
@@ -921,7 +962,7 @@ function drawn(
     if (rough < 0 && roughOf(laid)) rough = b;
     // On TeX's lines from a build; not where they are too wide for the face drawn (G1-F18).
     const pinned = laid.parts.some((part) => ctx.pins.has(part.node) && !part.wide);
-    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}|${pinned}|${p.apart ? p.shown![0] : ''}|${p.span ?? ''}`;
+    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}|${pinned}|${p.apart ? p.shown![0] : ''}|${p.span ?? ''}|${laid.whole ?? ''}`;
     const lines = laid.parts.map((part) => part.lines);
     // A node that stands twice in the document is drawn once for each place.
     const was = only
@@ -982,17 +1023,27 @@ function boxSettled(
   node: PMNode,
   said: Settled,
   at: { page: number; x: number; y: number } | undefined,
+  whole?: boolean,
 ): Settled {
   if (!at) return said;
   const had = ctx.boxAt.get(node);
-  if (had && had.said === said && had.page === at.page && had.x === at.x && had.y === at.y)
+  if (
+    had &&
+    had.said === said &&
+    had.page === at.page &&
+    had.x === at.x &&
+    had.y === at.y &&
+    had.whole === whole
+  )
     return had.out;
+  // On a page across the whole text, in its one column, the first, wherever the picture is in it.
+  const slice = sliceOf({ ...at, width: 0 }, ctx.f);
   const out: Settled = {
     ...said,
     changed: false,
-    at: [{ slice: sliceOf({ ...at, width: 0 }, ctx.f), top: q(pxOf(at.y) - ctx.f.y) }],
+    at: [{ slice: whole ? slice - (slice % ctx.f.cols) : slice, top: q(pxOf(at.y) - ctx.f.y) }],
   };
-  ctx.boxAt.set(node, { said, ...at, out });
+  ctx.boxAt.set(node, { said, ...at, whole, out });
   return out;
 }
 
@@ -1005,7 +1056,7 @@ const roughOf = (laid: Laid) => !!laid.rough || laid.parts.some((part) => part.r
  */
 function decorateFar(laid: Laid, p: Placement['blocks'][number], f: Frame): Decoration {
   return Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
-    class: `pg-b pg-far s${p.slice}${laid.flush ? ' pg-ni' : ''}`,
+    class: `pg-b pg-far s${p.slice}${laid.flush ? ' pg-ni' : ''}${laid.whole ? ' pg-wide' : ''}`,
     style: placeOf(p, f, laid.node.type.name === 'frozen'),
   });
 }
@@ -1023,7 +1074,7 @@ const placeOf = (p: Placement['blocks'][number], f: Frame, boxed = false) =>
       // boxes of the blocks in the flow (G1-F26): the first block set below a float at the head
       // of a page has the float's room as its padding, and its box was over the float, so a
       // click on the table, or on its "This did not compile", went to the equation below it.
-      `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${f.colW + ((p.span ?? 1) - 1) * (f.colW + f.colGap)}px;height:${p.height}px;padding-top:0;z-index:1`
+      `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${apartWidth(p, f)}px;height:${p.height}px;padding-top:0;z-index:1`
     : p.pad < 0 || (boxed && p.pad > 0)
       ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
       : `height:${p.height}px;padding-top:${p.pad}px`;
@@ -1057,7 +1108,7 @@ function decorate(
     measured && width && laid.node.type.name === 'paragraph' && !across ? `;width:${width}px` : '';
   const out = [
     Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
-      class: `pg-b s${p.slice}${splitClass}${laid.flush ? ' pg-ni' : ''}${moved ? ' pg-settled' : ''}${whole ? ' pg-set' : ''}`,
+      class: `pg-b s${p.slice}${splitClass}${laid.flush ? ' pg-ni' : ''}${moved ? ' pg-settled' : ''}${whole ? ' pg-set' : ''}${laid.whole ? ' pg-wide' : ''}`,
       style: where + left + wide,
       // On TeX's lines from a build (settle.ts).
       ...(pinned ? { 'data-pinned': '' } : {}),
@@ -1212,7 +1263,8 @@ function posAtPoint(view: EditorView, ctx: Ctx, left: number, top: number) {
     f.cols - 1,
     Math.max(0, Math.floor((x - f.x + f.colGap / 2) / (f.colW + f.colGap))),
   );
-  const k = Math.min(placement.slices - 1, page * f.cols + col);
+  // A page across the whole text (after `\onecolumn`) has its rows in its first column.
+  const k = pressSlice(placement.pag, Math.min(placement.slices - 1, page * f.cols + col), f.cols);
   // The rows of slice k, in order, from the block its column starts with.
   const first = placement.pag.columns[Math.min(k, placement.pag.columns.length - 1)]?.block ?? 0;
   let found: { b: number; row: number } | null = null;

@@ -430,6 +430,58 @@ describe('the traps', () => {
     expect(look.confidence).toBe('low');
   });
 
+  test('two columns, then an appendix across the whole text (\\onecolumn) longer than them: two columns', () => {
+    // ICML's papers end in `\newpage \appendix \onecolumn`. Here the appendix (pages 3 to 5) has
+    // more lines than the two columns: the whole text's edges were the strongest peaks, and the
+    // look had one column, as wide as the text, for the whole paper.
+    const two: [number, number][] = [
+      [72, 296],
+      [316, 540],
+    ];
+    const pages = [
+      page(two),
+      page([[72, 296]], 700, 24),
+      ...[1, 2, 3].map(() => page([[72, 540]])),
+    ];
+    const look = learnLook({ pages, fonts: FONTS, prelude: prelude(72, 468) });
+    expect(look.columns.map(({ left, right }) => [left, right])).toEqual(two);
+    expect(look.columnChanges).toEqual([3, 4, 5]);
+    expect(look.reasons).toEqual(['columns-change']);
+  });
+
+  // A one-column paper whose paragraphs (6 lines) end in a last line of varying length.
+  const onePage = (seed: number): LookPage => {
+    const p = page([[72, 540]]);
+    p.items.forEach((it, i) => {
+      if (i % 6 === 5) it.w = 60 + ((seed * 37 + i * 53) % 300);
+    });
+    return p;
+  };
+  const halves: [number, number][] = [
+    [72, 296],
+    [316, 540],
+  ];
+  const oneColumn = (look: PaperLook) => {
+    expect(look.columns.map(({ left, right }) => [left, right])).toEqual([[72, 540]]);
+    expect(look.columnChanges).toEqual([]);
+    expect(look.confidence).toBe('high');
+  };
+
+  test('a one-column paper with a part in two columns mid-paper (multicols, a table of two columns of text): one column', () => {
+    const pages = [1, 2, 3, 4, 5, 6, 7, 8].map(onePage);
+    const part = page(halves, 300, 10);
+    pages[3] = {
+      ...pages[3],
+      items: [...pages[3].items.filter((it) => it.y > 320), ...part.items],
+    };
+    oneColumn(learnLook({ pages, fonts: FONTS, prelude: prelude(72, 468) }));
+  });
+
+  test('a one-column paper whose last page is in two columns (references after \\twocolumn): one column', () => {
+    const pages = [...[1, 2, 3, 4, 5, 6, 7, 8].map(onePage), page(halves)];
+    oneColumn(learnLook({ pages, fonts: FONTS, prelude: prelude(72, 468) }));
+  });
+
   test('where the PDF and TeX disagree, the PDF as shipped wins, and the look says so', () => {
     // TeX says the text starts at 110; every page has it at 100 (a \newgeometry, say).
     const pages = [page([[100, 500]]), page([[100, 500]])];

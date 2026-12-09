@@ -19,6 +19,7 @@ export {
   noteHeight,
   pageCost,
   paginate,
+  quietEnd,
   sliceOfLine,
 } from './paginate.ts';
 export * from './breaker.ts';

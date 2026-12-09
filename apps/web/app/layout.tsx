@@ -7,6 +7,7 @@ import 'katex/dist/katex.min.css';
 import './next.css';
 import './functional.css';
 import { WENT } from '../lib/leaving';
+import { PRESSED } from '../lib/pressed';
 import { theme } from '../lib/theme';
 import { fontClasses } from './fonts';
 import Fresh from './Fresh';
@@ -42,6 +43,15 @@ const SENT = `(function(){var s=new WeakSet;addEventListener('submit',function(e
  */
 const WENT_FIRST = `addEventListener('popstate',function(e){var f=window[${JSON.stringify(WENT)}];if(f)f(e)})`;
 
+/**
+ * Whether the person has pressed a key or the pointer on this page yet (lib/pressed.ts), noted from
+ * the moment the page is read: the line that says what a form did (Result.tsx) does not take the
+ * keyboard from someone who has already pressed. Heard on the window as the press begins, before
+ * React's listener on the document, which may start the page's scripts in that same press. Run as
+ * the page is read, like DROPPED.
+ */
+const PRESSED_FIRST = `(function(){function p(e){if(e.isTrusted)window[${JSON.stringify(PRESSED)}]=true}addEventListener('pointerdown',p,true);addEventListener('keydown',p,true)})()`;
+
 // Every page names itself, and the name is followed by the service's: "Papers — PaperWeave". The
 // title is the first thing a screen reader says of a page that has just opened.
 export const metadata = { title: { default: 'PaperWeave', template: '%s — PaperWeave' } };
@@ -65,6 +75,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DROPPED }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: SENT }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: WENT_FIRST }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: PRESSED_FIRST }} />
         <Fresh />
         <Waiting />
         {children}

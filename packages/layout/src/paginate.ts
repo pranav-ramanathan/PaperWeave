@@ -27,8 +27,13 @@
 // row if it can (`\floatingpenalty`). If the reserved room no longer leaves the mark's row on the
 // page, the page ends before it and the row goes on with its note: the usual two-step.
 //
-// Not here yet (P15b): several columns, a title block across them, floats, stretching the gaps
-// of a `\flushbottom` page. Only the notes' glue shrinks.
+// Several columns a page (`Shape.cols`): slice k is column k % cols of page ⌊k / cols⌋. A block
+// set across the whole text (`Block.whole`, after `\onecolumn`) is on a page of one column, its
+// first: the page's other columns stay empty. `\onecolumn` and `\twocolumn` start a page, so a
+// block that starts or ends a run of such blocks starts a page, in its first column.
+//
+// Not here yet: floats, stretching the gaps of a `\flushbottom` page. Only the notes' glue
+// shrinks.
 //
 // A paper a build has settled is paginated by settled.ts, which puts the blocks the build proved
 // where the build put them and uses `buildColumn` below for the rest.
@@ -69,6 +74,8 @@ export type Block = {
   changed?: boolean;
   /** Its footnotes, in the order of their marks: set at the foot of a column (`Rules.notes`). */
   notes?: readonly Note[];
+  /** Set across the whole text, on a page of one column (after `\onecolumn`; see the top). */
+  whole?: boolean;
 };
 
 /**
@@ -118,8 +125,9 @@ export type Rules = {
 export type PageShape = { x: number; y: number; height: number };
 
 /** Page `i` has the shape `first[i]` if there is one, else `rest` (a first page under a title
- * block is the usual case of `first`). */
-export type Shape = { first: PageShape[]; rest: PageShape };
+ * block is the usual case of `first`). `cols`: how many of those pages (columns) a sheet has, 1
+ * if not given. */
+export type Shape = { first: PageShape[]; rest: PageShape; cols?: number };
 
 /** Where a page (a column, in v1) starts: the block and its line. `seen` is the last block whose
  * breakpoint the choice of this page's end looked at; nothing after it can change this page. */
@@ -352,6 +360,7 @@ export function check(blocks: readonly Block[]) {
  * between that one and `b`), nothing else. */
 export function penaltyAt(blocks: readonly Block[], b: number, line: number, rules: Rules) {
   const block = blocks[b];
+  if (turnsAt(blocks, b, line)) return -INF_PENALTY;
   if (line === 0) return keeps(blocks, b) ? INF_PENALTY : (block.penalty ?? 0);
   if (block.kind !== 'text') return INF_PENALTY; // a heading's lines stay together
   // The first paragraph after a heading cannot be broken after its first line (LaTeX's
@@ -412,8 +421,9 @@ export function buildColumn(
     if (p < INF_PENALTY) {
       [best, least] = [[start, line], cost(p)];
       kept = [foot.feet.length, foot.wait.length];
-      // Already full: nothing more goes on this page.
-      if (least === AWFUL_BAD) return at(start, line, start);
+      // Already full, or a page must start at `start` (`\onecolumn` or `\twocolumn` is before it):
+      // nothing more goes on this page.
+      if (least === AWFUL_BAD || p <= -INF_PENALTY) return at(start, line, start);
     }
     if (line === 0) natural += blocks[start].space ?? 0;
   }
@@ -453,7 +463,56 @@ export function buildColumn(
 
 export const shapeOf = (shape: Shape, page: number) => shape.first[page] ?? shape.rest;
 const sameShape = (shape: Shape, a: number, b: number) =>
-  a === b || (a >= shape.first.length && b >= shape.first.length);
+  a === b ||
+  (a >= shape.first.length &&
+    b >= shape.first.length &&
+    a % (shape.cols ?? 1) === b % (shape.cols ?? 1));
+
+/** Whether row `line` of block `b` starts a page: `\onecolumn` or `\twocolumn` is before it. */
+export const turnsAt = (blocks: readonly Block[], b: number, line: number) =>
+  line === 0 && b > 0 && !!blocks[b].whole !== !!blocks[b - 1].whole;
+
+/**
+ * The blocks as the page builder takes them: those that print nothing after the last one that
+ * prints something (comments, `\end{document}`) go with it, across the whole text or not. A
+ * `\onecolumn` with nothing printed after it starts no page: LaTeX's `\clearpage` ships no empty
+ * one. The same array when there are none to change.
+ */
+export function quietEnd(blocks: readonly Block[]): readonly Block[] {
+  let i = blocks.length - 1;
+  while (i > 0 && isNothing(blocks[i])) i--;
+  const whole = !!blocks[i]?.whole;
+  for (let j = i + 1; j < blocks.length; j++)
+    if (!!blocks[j].whole !== whole)
+      return blocks.map((b, k) => (k <= i || !!b.whole === whole ? b : { ...b, whole }));
+  return blocks;
+}
+
+/** Whether the text ends across the whole text: its last block that prints something does. */
+export function endsWhole(blocks: readonly Block[]) {
+  let i = blocks.length - 1;
+  while (i > 0 && isNothing(blocks[i])) i--;
+  return !!blocks[i]?.whole;
+}
+
+/**
+ * Whether column `k` is left empty where it would start with row `line` of block `b`: it is not
+ * a sheet's first, and that row is of a block set across the whole text, or is the first of a
+ * block that ends a run of them (`\twocolumn` starts a page). Reads block `b` and the one before.
+ * Past the end (notes held over), where the text ends across the whole text: LaTeX's `\clearpage`
+ * sets them on the next sheet, not beside it (`endsWhole`).
+ */
+export function emptyColumn(
+  blocks: readonly Block[],
+  shape: Shape,
+  k: number,
+  b: number,
+  line: number,
+) {
+  if (k % (shape.cols ?? 1) === 0) return false;
+  if (b >= blocks.length) return endsWhole(blocks);
+  return !!blocks[b].whole || turnsAt(blocks, b, line);
+}
 
 function sameBlock(a: Block, b: Block) {
   return (
@@ -466,6 +525,7 @@ function sameBlock(a: Block, b: Block) {
       a.space === b.space &&
       a.stretch === b.stretch &&
       a.penalty === b.penalty &&
+      !!a.whole === !!b.whole &&
       sameNotes(a.notes, b.notes))
   );
 }
@@ -499,6 +559,7 @@ export function paginate(
   prev?: Pagination,
 ): Pagination {
   check(blocks);
+  blocks = quietEnd(blocks);
   const n = blocks.length;
   const columns: ColumnStart[] = [];
   let from = 0;
@@ -548,14 +609,23 @@ export function paginate(
       // This page starts on a block and line where an old page started, after the change. The
       // pages from here are decided by the blocks from `b`, which are the old ones, and by the
       // shapes of the pages; if those are the same, the old pages from here are the answer.
-      // (The block before `b` matters only to the breaks at lines 0 and 1 of `b`, and a page
-      // can start at one of those only when that block is not a heading, in either version.)
+      // (The block before `b` matters only to the breaks at lines 0 and 1 of `b`, and to those
+      // after the boxes that print nothing from `b` on (`keeps`). A page can start at line 1
+      // only when that block is not a heading, in either version; at line 0 it can after one too,
+      // where `\onecolumn` or `\twocolumn` forces it: there the two must agree on it.)
       // The notes it holds over must be the same too: parts of the same notes of the tail.
       const k = oldStart(b, line);
       const m = old.blocks.length;
       const was = k === undefined ? undefined : old.columns[k].held;
+      // Whether a page starting there is empty reads the block before it too (`emptyColumn`).
+      const before =
+        line > 0 ||
+        ((b === 0 || !!blocks[b - 1].whole === !!old.blocks[b - 1 - n + m]?.whole) &&
+          keeps(blocks, b) === keeps(old.blocks, b - n + m) &&
+          (b < n || endsWhole(blocks) === endsWhole(old.blocks)));
       if (
         k !== undefined &&
+        before &&
         sameShape(shape, columns.length, k) &&
         JSON.stringify(moved(was, n - m) ?? []) === JSON.stringify(held) &&
         held.every((p) => p.block >= n - s)
@@ -571,6 +641,12 @@ export function paginate(
         reused = old.columns.length - k;
         break;
       }
+    }
+    if (emptyColumn(blocks, shape, columns.length, b, line)) {
+      // Nothing is set in it; the notes held over go on to the next.
+      columns.push({ block: b, line, seen: b, ...(held.length && { held }) });
+      fresh++;
+      continue;
     }
     const height = shapeOf(shape, columns.length).height;
     const next = buildColumn(blocks, b, line, height, rules, 0, held);
@@ -610,13 +686,16 @@ function finish(
     const next = columns[i + 1];
     const top = rowTop(c.block, c.line);
     // The bottom is the end of the page's last row: the next page's top, less the glue dropped
-    // at the break when it falls between blocks.
+    // at the break when it falls between blocks. A page with no rows (`emptyColumn`) ends where
+    // it starts.
     const bottom =
-      !next || next.block >= n
-        ? y
-        : next.line > 0
-          ? rowTop(next.block, next.line)
-          : tops[next.block] - (blocks[next.block].space ?? 0);
+      next && next.block === c.block && next.line === c.line
+        ? top
+        : !next || next.block >= n
+          ? y
+          : next.line > 0
+            ? rowTop(next.block, next.line)
+            : tops[next.block] - (blocks[next.block].space ?? 0);
     const { x, y: sy } = shapeOf(shape, i);
     const last = next ? (next.line > 0 ? next.block : next.block - 1) : n - 1;
     for (let b = c.block; b <= last; b++) {

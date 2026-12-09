@@ -1,0 +1,208 @@
+% Two columns as ICML's template sets them (\twocolumn[...] around the title, no class option),
+% and its appendix after \onecolumn: a new page, then one column across the whole text
+% (tests/e2e/pages-columns.spec.ts). The text is made up.
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+
+\begin{document}
+
+\twocolumn[
+\begin{center}
+  {\Large\bfseries Routing Tokens Through Two Experts\par}
+  \vspace{1em}
+  Ada Example \quad Ben Sample\par
+  \vspace{1.5em}
+\end{center}
+]
+
+\section{Introduction}
+
+The corpus spreads the variance of the scores for the smaller models too. A small model fixes
+the loss on rare words in the first thousand steps. The corpus fixes the time per step before
+the last layer. The sparse layer fixes the share of each expert once the gate has settled. A
+small model changes the number of active parameters when the batch is large.
+
+Every token keeps the gradient noise after the warm-up phase. A small model measures the
+variance of the scores after the warm-up phase. The corpus limits the length of the context at
+the end of training. The softmax spreads the gradient noise once the gate has settled.
+
+Each expert shapes the width of each layer across all six sizes. The corpus keeps most of the
+quality at the end of training. The dense baseline tracks the variance of the scores at the end
+of training. The dense baseline balances most of the quality after the warm-up phase. The gate
+balances the time per step in the first thousand steps.
+
+Every token reaches the order of the tokens with a single linear map. Each expert tracks the
+scale of the logits as the table shows. The auxiliary loss follows the length of the context
+with a single linear map. The held-out set checks the gradient noise as the table shows. The
+router fixes the order of the tokens at the end of training. The router trims most of the
+quality in every run we made.
+
+\section{Method}
+
+The corpus balances most of the quality with a single linear map. The corpus moves a third of
+the compute on both of the held-out sets. The batch tracks the width of each layer when the
+batch is large. The learning rate moves a third of the compute under the same budget.
+
+The tokenizer splits the number of active parameters with a single linear map. The learning rate
+fixes the rank of the map in the first thousand steps. The auxiliary loss shapes the rank of the
+map once the gate has settled. Each expert balances the number of active parameters as the table
+shows. The corpus limits the order of the tokens for the smaller models too.
+
+The evaluation fixes the gradient noise once the gate has settled. The held-out set splits a
+third of the compute once the gate has settled. The validation loss shapes the share of each
+expert with the top two kept. The auxiliary loss sorts the loss on rare words in every run we
+made.
+
+The softmax weighs most of the quality at a hundred million parameters. The tokenizer tracks a
+third of the compute under the same budget. The dense baseline reaches a third of the compute
+after the warm-up phase. The dense baseline spreads the number of active parameters once the
+gate has settled. Our estimator splits the share of each expert in the first thousand steps.
+
+\section{Experiments}
+
+The learning rate raises most of the quality after the warm-up phase. Each expert changes the
+share of each expert before the last layer. Our estimator balances a third of the compute at a
+hundred million parameters. The corpus reduces the length of the context in the first thousand
+steps. The batch moves the load across experts at the end of training. The gate spreads the
+length of the context at the end of training.
+
+The dense baseline fixes the variance of the scores in every run we made. The dense baseline
+spreads the number of active parameters at a hundred million parameters. Each expert spreads the
+scale of the logits at a hundred million parameters. Our estimator fixes most of the quality in
+the first thousand steps. The held-out set spreads the width of each layer before the last
+layer.
+
+The validation loss limits the gradient noise at the end of training. The evaluation splits most
+of the quality after the warm-up phase. The evaluation measures the length of the context in
+every run we made. The dense baseline splits the loss on rare words on both of the held-out
+sets. The batch limits the scale of the logits under the same budget.
+
+The second expert weighs the gradient noise across all six sizes. The dense baseline reaches the
+loss on rare words as the table shows. The softmax joins the cost of a forward pass without any
+extra data. The evaluation fixes the share of each expert under the same budget.
+
+\section{Discussion}
+
+The validation loss splits the variance of the scores for the smaller models too. The validation
+loss moves the scale of the logits after the warm-up phase. The learning rate limits the scale
+of the logits once the gate has settled. The ablation changes the memory it needs when the batch
+is large. A small model sorts the width of each layer in every run we made.
+
+Our estimator reduces the load across experts without any extra data. The second expert fixes a
+third of the compute with the top two kept. The auxiliary loss splits most of the quality across
+all six sizes. Our estimator splits the time per step across all six sizes. The second expert
+measures a third of the compute after the warm-up phase.
+
+The gate checks the load across experts under the same budget. The auxiliary loss checks the
+load across experts as the table shows. The sparse layer checks the order of the tokens in the
+first thousand steps. The batch shapes the memory it needs on both of the held-out sets. The
+second expert keeps the rank of the map for the smaller models too. Each expert fixes the share
+of each expert under the same budget.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% APPENDIX
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newpage
+\appendix
+\onecolumn
+\section{Proofs}
+
+Every bound below is Lipschitz in the scores. The softmax reduces the number of active parameters in every run we made. A small model shapes
+most of the quality in the first thousand steps. The tokenizer sorts the load across experts as
+the table shows. The corpus follows the gradient noise with the top two kept. A small model
+keeps a third of the compute with the top two kept. The softmax changes the scale of the logits
+across all six sizes.
+
+Our estimator keeps the cost of a forward pass in every run we made. The auxiliary loss reaches
+the cost of a forward pass in the first thousand steps. The softmax changes the order of the
+tokens under the same budget. A small model balances the load across experts with a single
+linear map. The held-out set joins the time per step for the smaller models too.
+
+The validation loss reduces the share of each expert across all six sizes. Every token joins the
+width of each layer in the first thousand steps. Each expert weighs the width of each layer at a
+hundred million parameters. The auxiliary loss fixes the variance of the scores once the gate
+has settled. Every token moves the rank of the map when the batch is large.
+
+Our estimator moves the memory it needs without any extra data. The gate joins the memory it
+needs with the top two kept. The learning rate moves the variance of the scores for the smaller
+models too. The learning rate joins the memory it needs with the top two kept. The softmax keeps
+the loss on rare words for the smaller models too. The evaluation keeps the rank of the map in
+the first thousand steps. The validation loss raises the gradient noise across all six sizes.
+The softmax shapes the share of each expert in every run we made.
+
+The held-out set reaches a third of the compute when the batch is large. Our estimator weighs
+the time per step when the batch is large. The second expert changes the length of the context
+in every run we made. Every token shapes the time per step in every run we made. The validation
+loss fixes the variance of the scores across all six sizes. The evaluation raises the load
+across experts as the table shows. The corpus changes most of the quality without any extra
+data.
+
+The second expert follows most of the quality before the last layer. Every token tracks the
+length of the context as the table shows. The corpus splits the gradient noise before the last
+layer. The softmax balances the width of each layer on both of the held-out sets. The training
+run reduces the number of active parameters across all six sizes.
+
+The gate fixes the load across experts for the smaller models too. The gate splits the scale of
+the logits once the gate has settled. The sparse layer keeps the variance of the scores under
+the same budget. Every token limits the memory it needs after the warm-up phase. Our estimator
+reduces the number of active parameters before the last layer. The second expert raises the
+order of the tokens after the warm-up phase.
+
+\section{More Results}
+
+The auxiliary loss fixes the order of the tokens in the first thousand steps. The softmax
+measures most of the quality for the smaller models too. The validation loss measures the memory
+it needs without any extra data. The softmax limits most of the quality after the warm-up phase.
+The softmax shapes a third of the compute with a single linear map. The validation loss fixes
+the scale of the logits under the same budget. The held-out set keeps the load across experts
+across all six sizes. The auxiliary loss checks the rank of the map after the warm-up phase.
+
+The auxiliary loss checks the time per step when the batch is large. The validation loss sorts
+the length of the context at the end of training. The corpus spreads the loss on rare words when
+the batch is large. Every token reduces the share of each expert with a single linear map. The
+training run shapes the cost of a forward pass before the last layer. The second expert changes
+the variance of the scores at a hundred million parameters. The softmax shapes the length of the
+context on both of the held-out sets.
+
+The gate balances the rank of the map at a hundred million parameters. The gate moves the length
+of the context once the gate has settled. The sparse layer shapes the share of each expert at a
+hundred million parameters. The gate joins the time per step with a single linear map. The gate
+raises the time per step once the gate has settled.
+
+Every token shapes the time per step with a single linear map. The sparse layer raises the time
+per step after the warm-up phase. Each expert limits the memory it needs when the batch is
+large. The dense baseline sorts the width of each layer without any extra data. The router
+reaches the rank of the map without any extra data. A small model changes the variance of the
+scores after the warm-up phase. The ablation changes the length of the context across all six
+sizes. The router trims the time per step at a hundred million parameters.
+
+A small model balances the time per step as the table shows. The training run raises the scale
+of the logits as the table shows. The ablation follows the length of the context once the gate
+has settled. The second expert follows the loss on rare words at the end of training. The
+tokenizer trims the order of the tokens after the warm-up phase. Our estimator reaches the
+variance of the scores at a hundred million parameters.
+
+The router changes the scale of the logits at the end of training. The second expert trims the
+scale of the logits at a hundred million parameters. The validation loss balances most of the
+quality across all six sizes. The training run moves the loss on rare words across all six
+sizes. The auxiliary loss keeps the scale of the logits across all six sizes. The second expert
+trims the share of each expert for the smaller models too. The dense baseline reaches the order
+of the tokens before the last layer. A small model moves the share of each expert in every run
+we made.
+
+The softmax shapes the width of each layer before the last layer. The dense baseline reduces the
+gradient noise before the last layer. The corpus checks a third of the compute without any extra
+data. The batch changes the cost of a forward pass on both of the held-out sets. The held-out
+set keeps the memory it needs without any extra data. The auxiliary loss weighs the loss on rare
+words as the table shows. Our estimator spreads most of the quality after the warm-up phase.
+
+The tokenizer splits the time per step once the gate has settled. The gate moves the scale of
+the logits at a hundred million parameters. A small model checks the memory it needs on both of
+the held-out sets. Our estimator reaches the loss on rare words at the end of training. The
+evaluation tracks most of the quality with a single linear map. The learning rate weighs the
+number of active parameters in the first thousand steps. The second expert moves the order of
+the tokens for the smaller models too.
+
+
+\end{document}

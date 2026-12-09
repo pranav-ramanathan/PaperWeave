@@ -2,6 +2,8 @@
 // "Sheets, column rules, page numbers and running heads are a layer behind the text,
 // `aria-hidden`"). Nothing here is in the document or the accessibility tree.
 import type { Look, SpaceGlue } from '@paperweave/layout';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { unprintedOf } from './pageone';
 
 /** Points to CSS pixels. */
 export const PX = 96 / 72;
@@ -241,6 +243,142 @@ export const ARTICLE: Frame = frameFromLook({
     { what: 'body size (\\f@size, nominal)', tex: 10.95 },
   ],
 });
+
+/**
+ * Commands whose arguments are LaTeX kept for later, not run where they stand: a `\onecolumn`
+ * there switches nothing here. The number of arguments; braced ones are inside braces anyway, so
+ * this is for the ones written without (`\let\a\onecolumn`, `\newcommand\a\onecolumn`).
+ */
+const DEFINES: Record<string, number> = {
+  let: 2,
+  futurelet: 3,
+  newcommand: 2,
+  renewcommand: 2,
+  providecommand: 2,
+  DeclareRobustCommand: 2,
+  NewDocumentCommand: 3,
+  RenewDocumentCommand: 3,
+  ProvideDocumentCommand: 3,
+  DeclareDocumentCommand: 3,
+  def: 2,
+  gdef: 2,
+  edef: 2,
+  xdef: 2,
+  pretocmd: 4,
+  apptocmd: 4,
+  patchcmd: 5,
+  AtBeginDocument: 1,
+  AtEndDocument: 1,
+  AtBeginEnvironment: 2,
+  AtEndEnvironment: 2,
+};
+
+/** A control sequence: a backslash and its letters, or the one character after it. */
+const CS = /\\(?:[A-Za-z@]+|[^])/y;
+
+/** Where TeX is in the conditionals: the ones open since a `\iffalse`, itself included. */
+type Reading = { skipping: number };
+
+/** The `\onecolumn`s and `\twocolumn`s TeX runs where a command's LaTeX stands, in order. */
+function switchesIn(src: string, reading: Reading): ('one' | 'two')[] {
+  const code = src.replace(/(?<!\\)%.*$/gm, '');
+  if (!reading.skipping && /^\s*\\begin\s*\{/.test(code)) return [];
+  const out: ('one' | 'two')[] = [];
+  const csAt = (at: number) => ((CS.lastIndex = at), CS.exec(code)?.[0] ?? '\\');
+  /** Past the `close` that ends what stands at `at`: for braces, the one that closes them. */
+  const past = (at: number, close: string) => {
+    for (let d = 0; at < code.length; at++) {
+      if (code[at] === '\\') at++;
+      else if (close === '}' && code[at] === '{') d++;
+      else if (code[at] === close && (close !== '}' || --d === 0)) return at + 1;
+    }
+    return code.length;
+  };
+  /** Past one argument from `at`: a group in braces, or one token. */
+  const arg = (at: number) => {
+    while (/\s/.test(code[at] ?? '')) at++;
+    return code[at] === '{' ? past(at, '}') : at + (code[at] === '\\' ? csAt(at).length : 1);
+  };
+  let depth = 0;
+  for (let i = 0; i < code.length;) {
+    const c = code[i];
+    if (c !== '\\') {
+      if (!reading.skipping) depth = Math.max(0, depth + (c === '{' ? 1 : c === '}' ? -1 : 0));
+      i++;
+      continue;
+    }
+    const cs = csAt(i).slice(1);
+    i += cs.length + 1;
+    if (reading.skipping) {
+      // Skipped as TeX skips it: only its conditionals count, to find the `\fi`.
+      if (cs === 'fi') reading.skipping--;
+      else if (/^if(?!thenelse$)/.test(cs)) reading.skipping++;
+    } else if (cs === 'iffalse') reading.skipping = 1;
+    else if (cs === 'verb' || cs === 'lstinline') {
+      // Printed as it is written, up to the delimiter after it (`\verb|…|`, `\lstinline{…}`).
+      if (code[i] === '*') i++;
+      if (cs === 'lstinline' && code[i] === '[') i = past(i, ']');
+      const end = code[i] === '{' ? '}' : code[i];
+      if (end !== undefined) i = code.indexOf(end, i + 1) + 1 || code.length;
+    } else if (cs in DEFINES) {
+      // A definition's arguments: the name, its parameters (`[1]`, `#1`), the LaTeX it keeps.
+      if (code[i] === '*') i++;
+      for (let n = 0; n < DEFINES[cs]; n++) {
+        while (/[\s=]/.test(code[i] ?? '') || (n > 0 && code[i] === '['))
+          i = code[i] === '[' ? past(i, ']') : i + 1;
+        if (n === 1 && /def$/.test(cs)) while (i < code.length && code[i] !== '{') i++;
+        i = arg(i);
+      }
+    } else if (depth === 0 && (cs === 'onecolumn' || cs === 'twocolumn'))
+      out.push(cs === 'onecolumn' ? 'one' : 'two');
+  }
+  return out;
+}
+
+/**
+ * Whether a block of the document switches a paper of several columns to one column across the
+ * whole text from the next block on (`\onecolumn`: 'one'), or back to its columns (`\twocolumn`:
+ * 'two'), and null if it does neither: a command on a line of its own, or among the commands of a
+ * paragraph (ICML's appendix: `\newpage \appendix \onecolumn`). The last one counts. Only one TeX
+ * runs there: not in a comment, an environment drawn as its LaTeX (a `verbatim`), `\verb` or
+ * `\lstinline`, braces, a definition (`\newcommand`, `\let`, `\pretocmd`…), a block that prints
+ * nothing (the preamble), or what a `\iffalse` skips (`reading`, from the blocks before).
+ */
+export function columnSwitch(
+  node: PMNode,
+  reading: Reading = { skipping: 0 },
+): 'one' | 'two' | null {
+  if (unprintedOf(node)) return null;
+  const raws: string[] = [];
+  if (node.type.name === 'raw_block') raws.push(node.attrs.src ?? '');
+  else if (node.type.name === 'paragraph')
+    node.forEach((child) => {
+      if (child.type.name === 'raw_inline') raws.push(child.attrs.src ?? '');
+    });
+  return raws.flatMap((src) => switchesIn(src, reading)).at(-1) ?? null;
+}
+
+/**
+ * `columnSwitch` over a document's blocks, one after another, as TeX reads them: from a
+ * `\iffalse` to its `\fi` (which can end a paragraph, or a later block) nothing counts.
+ */
+export function columnTurns(): (node: PMNode) => 'one' | 'two' | null {
+  const reading: Reading = { skipping: 0 };
+  return (node) => columnSwitch(node, reading);
+}
+
+const wide = new WeakMap<Frame, Frame>();
+/** The frame of a page set across the whole text (after `\onecolumn`): one column, as wide as all
+ * of `f`'s columns and the gaps between them. The same object for the same frame. */
+export function wholeOf(f: Frame): Frame {
+  let w = wide.get(f);
+  if (!w)
+    wide.set(
+      f,
+      (w = { ...f, colW: f.cols * f.colW + (f.cols - 1) * f.colGap, colGap: 0, cols: 1 }),
+    );
+  return w;
+}
 
 /** The heading shape of a level, the deepest given standing for those below it. */
 export const headOf = (f: Frame, level: number) =>

@@ -1,9 +1,22 @@
 // The pure parts of the Pages view: line breaking (lines.ts) and the grid of slices (slices.ts).
+import { model, projector, schema } from '@paperweave/bridge';
+import { parse } from '@paperweave/latex';
 import { type Block, sliceOfLine } from '@paperweave/layout';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { expect, test } from 'vitest';
 import { breakLines, keepLines, type Measure, type Para, widthOf } from './lines';
-import { ARTICLE, type Frame, q } from './sheets';
-import { itemMargins, jumpAt, offset, place, rowBox, sliceOfRow, target } from './slices';
+import { ARTICLE, columnSwitch, columnTurns, type Frame, q, wholeOf } from './sheets';
+import {
+  apartWidth,
+  itemMargins,
+  jumpAt,
+  offset,
+  place,
+  pressSlice,
+  rowBox,
+  sliceOfRow,
+  target,
+} from './slices';
 
 // A font where every character is 7 px wide and a space 3 px: widths are easy to check.
 const measure: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 3 : 7), 0);
@@ -104,6 +117,164 @@ test('a paragraph split into the second column starts below the spanning title',
   expect(rowBox(prose, split.row, f.lineH, f).y).toBeCloseTo(target(1, f).y + room);
   const previous = rowBox(prose, split.row - 1, f.lineH, f).y;
   expect(previous + f.lineH + split.jump).toBeCloseTo(target(1, f).y + room);
+});
+
+// ICML's appendix: `\newpage \appendix \onecolumn`, then one column across the whole text.
+test('after \\onecolumn a paragraph that runs onto the next sheet jumps once, over the empty second column', () => {
+  const f = { ...ARTICLE, cols: 2, colH: 10 * ARTICLE.lineH };
+  const lh = f.lineH;
+  const blocks: Block[] = [
+    { id: 'body', kind: 'text', lines: 5, changed: true },
+    { id: 'appendix', kind: 'text', lines: 15, changed: true, whole: true },
+    { id: 'after', kind: 'text', lines: 1, changed: true, whole: true },
+  ];
+  const { blocks: placed, slices } = place(blocks, rules, f);
+  const app = placed[1];
+  expect(slices).toBe(5);
+  // Sheet 1, first column; then sheet 2's, in one jump from its tenth row.
+  expect(app.slice).toBe(2);
+  expect(app.splits).toEqual([{ row: 10, slice: 4, jump: expect.any(Number), head: 0 }]);
+  expect(rowBox(app, 0, lh, f)).toMatchObject({ x: f.x, y: target(2, f).y });
+  expect(rowBox(app, 9, lh, f).y + lh + app.splits[0].jump).toBeCloseTo(target(4, f).y, 6);
+  expect(rowBox(app, 10, lh, f)).toMatchObject({ x: f.x, y: target(4, f).y });
+  // The galley goes on below its last row, in slice 4.
+  expect(placed[2].top + placed[2].pad).toBeCloseTo(4 * f.colH + 5 * lh, 6);
+});
+
+test('after \\onecolumn a float the build set apart is drawn as wide as the text, as main drew it', () => {
+  const f = { ...ARTICLE, cols: 2, colH: 10 * ARTICLE.lineH };
+  const lh = f.lineH;
+  const rows = (slice: number, from: number, n: number) =>
+    Array.from({ length: n }, (_, i) => ({ slice, top: (from + i) * lh }));
+  // A figure LaTeX set at the head of the appendix's page, above the paragraph written before it.
+  const blocks: Block[] = [
+    { id: 'body', kind: 'text', lines: 5, lineHeight: lh, at: rows(0, 0, 5) },
+    { id: 'app', kind: 'text', lines: 4, lineHeight: lh, whole: true, at: rows(2, 4, 4) },
+    { id: 'figure', kind: 'box', height: 3 * lh, whole: true, float: true, at: rows(2, 0, 1) },
+    { id: 'after', kind: 'text', lines: 2, lineHeight: lh, whole: true },
+  ];
+  const { blocks: placed } = place(blocks, rules, f);
+  expect(placed[2]).toMatchObject({ slice: 2, apart: true });
+  expect(apartWidth(placed[2], f)).toBeCloseTo(wholeOf(f).colW, 6);
+  // In a page of columns, a float is as wide as the columns it covers.
+  const two = place(
+    blocks.map((b) => ({ ...b, whole: undefined })),
+    rules,
+    f,
+  );
+  expect(two.blocks[2].apart).toBe(true);
+  expect(apartWidth(two.blocks[2], f)).toBeCloseTo(f.colW, 6);
+});
+
+test('a press beside the rows of a page across the whole text looks in its first column, the last before \\twocolumn too', () => {
+  const f = { ...ARTICLE, cols: 2, colH: 10 * ARTICLE.lineH };
+  const blocks: Block[] = [
+    { id: 'body', kind: 'text', lines: 5, changed: true },
+    { id: 'app', kind: 'text', lines: 15, changed: true, whole: true },
+    { id: 'tw', kind: 'box', height: 0, changed: true, whole: true },
+    { id: 'back', kind: 'text', lines: 12, changed: true },
+  ];
+  const { pag } = place(blocks, rules, f);
+  expect(pag.columns.map((c) => [c.block, c.line])).toEqual([
+    [0, 0],
+    [1, 0], // empty: \onecolumn starts the next sheet
+    [1, 0],
+    [1, 10], // empty
+    [1, 10],
+    [3, 0], // empty: the last page across the whole text, \twocolumn starts the next
+    [3, 0],
+    [3, 10],
+  ]);
+  // A press in a second column: the first's rows where the page is across the whole text, and
+  // where the sheet before it ends; its own where the page has two columns.
+  expect([1, 3, 5, 7].map((k) => pressSlice(pag, k, f.cols))).toEqual([0, 2, 4, 7]);
+  expect([0, 2, 4, 6].map((k) => pressSlice(pag, k, f.cols))).toEqual([0, 2, 4, 6]);
+});
+
+test('a block switches to one column across the text after \\onecolumn, and back after \\twocolumn', () => {
+  const raw = (src: string, label = '') => schema.nodes.raw_block!.create({ src, label });
+  const inline = (src: string) => schema.nodes.raw_inline!.create({ src });
+  const para = (...kids: PMNode[]) => schema.nodes.paragraph!.create(null, kids);
+  // ICML's: the commands of a paragraph of their own.
+  const icml = para(
+    inline('% APPENDIX'),
+    schema.text(' '),
+    inline('\\newpage'),
+    schema.text(' '),
+    inline('\\appendix'),
+    schema.text(' '),
+    inline('\\onecolumn'),
+  );
+  expect(columnSwitch(icml)).toBe('one');
+  expect(columnSwitch(raw('\\onecolumn', 'onecolumn'))).toBe('one');
+  expect(columnSwitch(raw('\\twocolumn'))).toBe('two');
+  expect(columnSwitch(raw('\\twocolumn[\n\\icmltitle{A}\n]', 'twocolumn'))).toBe('two');
+  // Not in a comment, a verbatim, another command's name, or text.
+  expect(columnSwitch(raw('% \\onecolumn for the appendix', 'comment'))).toBeNull();
+  expect(columnSwitch(raw('\\begin{verbatim}\n\\onecolumn\n\\end{verbatim}'))).toBeNull();
+  expect(columnSwitch(raw('\\onecolumnfoo'))).toBeNull();
+  expect(columnSwitch(para(schema.text('the onecolumn option')))).toBeNull();
+});
+
+test('only a \\onecolumn TeX runs where it stands turns the page: not in the preamble, a definition, braces, \\verb, or \\iffalse', () => {
+  /** The blocks set across the whole text, walked as the view walks the document. */
+  const across = (body: string, preamble = '') => {
+    const doc = projector(schema)(
+      model(
+        parse(
+          `\\documentclass[twocolumn]{article}\n${preamble}\\begin{document}\n\n${body}\n\n\\end{document}\n`,
+        ),
+      ),
+    );
+    const turns = columnTurns();
+    let on = false;
+    const out: string[] = [];
+    doc.forEach((node) => {
+      if (on) out.push(node.type.name === 'raw_block' ? node.attrs.src.trim() : node.textContent);
+      const turn = turns(node);
+      if (turn) on = turn === 'one';
+    });
+    return out;
+  };
+  // ICML's appendix, and a `\\onecolumn` after a `\\fi`: these turn it.
+  expect(across('First.\n\n\\newpage \\appendix \\onecolumn\n\n\\section{A}\nApp.')).toEqual([
+    'A',
+    'App.',
+    '\\end{document}',
+  ]);
+  expect(across('\\iffalse\nHidden.\n\\fi\n\n\\onecolumn\n\nApp.')).toEqual([
+    'App.',
+    '\\end{document}',
+  ]);
+  // In the preamble, defined or patched in: TeX runs it later, if ever.
+  expect(
+    across('First.\n\nSecond.', '\\newcommand{\\appendixpage}{\\clearpage\\onecolumn}\n'),
+  ).toEqual([]);
+  expect(across('First.', '\\let\\origonecolumn\\onecolumn\n')).toEqual([]);
+  expect(
+    across('\\twocolumn[\\title{T}]\n\nFirst.', '\\pretocmd{\\appendix}{\\onecolumn}{}{}\n'),
+  ).toEqual([]);
+  // Defined in the body, in braces, printed as written.
+  for (const kept of [
+    '\\newcommand{\\app}{\\onecolumn}',
+    '\\newcommand\\app\\onecolumn',
+    '\\renewcommand*{\\app}[1][x]{\\clearpage\\onecolumn #1}',
+    '\\def\\app#1{\\onecolumn}',
+    '\\let\\a=\\onecolumn',
+    '\\apptocmd{\\appendix}{\\onecolumn}{}{}',
+    '{\\onecolumn}',
+    'Use \\verb|\\onecolumn| to switch.',
+    'Use \\verb*+\\onecolumn+ or \\lstinline[language=TeX]{\\onecolumn} to switch.',
+  ])
+    expect(across(`${kept}\n\nAfter.`), kept).toEqual([]);
+  // Skipped by `\\iffalse`, to its `\\fi`: one of its own, one that ends a paragraph, nested.
+  expect(across('\\iffalse\n\\onecolumn\n\\fi\n\nAfter.')).toEqual([]);
+  expect(
+    across(
+      '\\iffalse\n\\newpage\n\\appendix\n\\onecolumn\n\\section{Hidden}\nHidden text.\n\\fi\n\n\\section{Conclusion}\nEnd.',
+    ),
+  ).toEqual([]);
+  expect(across('\\iffalse\n\\ifdefined\\x\n\\fi\n\\onecolumn\n\\fi\n\nAfter.')).toEqual([]);
 });
 
 test('every slice starts a whole number of columns down the galley', () => {
