@@ -1,7 +1,7 @@
 import { type Edit, paperOf, route } from '@paperweave/bridge';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import * as Y from 'yjs';
 import { rng } from '../../../../packages/latex/src/testutil.ts';
 import { matchRects, type Rect } from './crops';
@@ -9,16 +9,48 @@ import type { HardBuild, HardFeed } from './hardfeed';
 import { fileStarts } from './nodes/filemark';
 import type { PagesHandle } from './PagesView';
 import {
+  ALONE_LATE,
+  ALONE_TOO_MANY,
   difference,
   editsOf,
   MAX_FILES,
+  openPaper,
   paperFeed,
   paperText,
   placesOf,
   relay,
   runHere,
   sideAt,
+  WAIT_MS,
 } from './paper';
+import type { PagesSource } from './view';
+
+// The sync server, as `openPaper` meets it: each file's connection is made, and its text arrives
+// only where a test says it does (`arrives`). Else it never does, as for a second tab of a paper
+// whose person has used up their connections (the server turns each one away as "too many").
+const arrives = new Map<string, string>();
+const connected: string[] = [];
+vi.mock('@hocuspocus/provider', () => ({
+  HocuspocusProvider: class {
+    configuration = {
+      websocketProvider: { connect() {}, disconnect() {}, shouldConnect: true },
+    };
+    synced = false;
+    constructor(c: { name: string; document: Y.Doc; onSynced(): void }) {
+      connected.push(c.name);
+      const text = arrives.get(c.name);
+      if (text === undefined) return;
+      queueMicrotask(() => {
+        c.document.getText('source').insert(0, text);
+        this.synced = true;
+        c.onSynced();
+      });
+    }
+    on() {}
+    sendStateless() {}
+    destroy() {}
+  },
+}));
 
 // A root that reads one file in the middle of a sentence and one between its paragraphs, which
 // reads a third. No text outside the commands has a `\`, `%` or brace.
@@ -403,4 +435,87 @@ test('a real paper with each section and each table in a file of its own is open
   expect(named.size).toBeLessThanOrEqual(MAX_FILES);
   // Room under the sync server's 64 connections a person (apps/sync/src/server.ts) for other tabs.
   expect(64 - MAX_FILES).toBeGreaterThanOrEqual(16);
+});
+
+// ---- Opening the paper: the page is told what it shows, and why where it is the open file alone.
+
+/** `openPaper` at the root of `files`, the server listing them all; what the page is told. */
+function openAt(files: Record<string, string>) {
+  const listed = Object.keys(files).map((path) => ({ path, id: `id:${path}`, readonly: null }));
+  vi.stubGlobal('addEventListener', () => {});
+  vi.stubGlobal('removeEventListener', () => {});
+  vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ files: listed }) }));
+  const ytext = opened({ 'main.tex': files['main.tex']! }).get('main.tex')!;
+  const own: PagesSource = { ytext, undo: new Y.UndoManager(ytext) };
+  const told: { source: PagesSource; whole: boolean }[] = [];
+  const guard = { held() {}, refused() {}, role() {}, files() {} };
+  const paper = openPaper(
+    {
+      projectId: 'p',
+      fileId: 'id:main.tex',
+      path: 'main.tex',
+      root: 'main.tex',
+      ytext,
+      arrived: (go) => go(),
+      syncUrl: 'ws://sync',
+      user: 'u',
+      guard,
+    },
+    own,
+    (source, places) => told.push({ source, whole: places !== null }),
+  );
+  return { own, told, stop: () => paper.stop() };
+}
+
+/** A root that reads `n - 1` files, one paragraph each. */
+function paperOfMany(n: number) {
+  const files: Record<string, string> = {};
+  const parts = Array.from({ length: n - 1 }, (_, i) => `p${i + 1}`);
+  files['main.tex'] = `Root.\n\n${parts.map((p) => `\\input{${p}}\n\n`).join('')}`;
+  for (const p of parts) files[`${p}.tex`] = `Part ${p}.\n`;
+  return files;
+}
+
+afterEach(() => {
+  arrives.clear();
+  connected.length = 0;
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+test('a paper of more files than Pages opens is the open file alone, and the page is told why', async () => {
+  const files = paperOfMany(MAX_FILES + 1);
+  for (const [p, t] of Object.entries(files)) arrives.set(`id:${p}`, t);
+  const { own, told, stop } = openAt(files);
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  expect(told[0]!.whole).toBe(false);
+  expect(told[0]!.source).toEqual({ ...own, alone: ALONE_TOO_MANY });
+  // Not one of its files was opened: the root names too many before any is asked for.
+  expect(connected).toEqual([]);
+  stop();
+});
+
+test('a second tab whose files never arrive shows the open file alone once WAIT_MS is over, and says why', async () => {
+  vi.useFakeTimers();
+  // The server turns each of the files' connections away (the person's are used up): none arrives.
+  const { own, told, stop } = openAt(FILES);
+  await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+  expect(connected).toEqual(['id:mid.tex', 'id:sec.tex']);
+  expect(told).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(told).toHaveLength(1);
+  expect(told[0]!.whole).toBe(false);
+  expect(told[0]!.source).toEqual({ ...own, alone: ALONE_LATE });
+  stop();
+});
+
+test('a paper of as many files as Pages opens, all arrived, is shown whole with no word of being alone', async () => {
+  const files = paperOfMany(MAX_FILES);
+  for (const [p, t] of Object.entries(files)) arrives.set(`id:${p}`, t);
+  const { told, stop } = openAt(files);
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  expect(told[0]!.whole).toBe(true);
+  expect(told[0]!.source.alone).toBeUndefined();
+  expect(connected).toHaveLength(MAX_FILES - 1);
+  stop();
 });

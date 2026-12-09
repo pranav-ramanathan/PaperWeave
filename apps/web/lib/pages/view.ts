@@ -130,6 +130,11 @@ export type PagesSource = {
   unsay?(message: string): void;
   /** The file's path in the paper, as a build's line map names it (settle.ts). */
   path?: string;
+  /**
+   * Why the page shows this file alone where it is a file of a paper of several (paper.ts: too
+   * many files, or they did not arrive): said in a note above the pages.
+   */
+  alone?: string;
   /** Carry out a structural edit on the server (a formula's new LaTeX, P25). */
   run?(command: Command): Promise<CommandResult>;
   /** Where an edit made on the page and refused is held until the person chooses (held.ts). */
