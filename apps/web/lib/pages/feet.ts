@@ -8,7 +8,9 @@
 //   reads them (footnote.ts);
 // - the line ends the PDF printed a note with (`noteEnds`), from the lines of its text that
 //   hardview.ts reads where the build set it (`setPrinted`);
-// - where each note is drawn, for its editor to open there in place (`setFeet`, `feetOf`).
+// - where each note is drawn, for its editor to open there in place (`setFeet`, `feetOf`);
+// - where the notes drawn as the build's pictures are (`setFootPictures`), for the rule above a
+//   column's notes to go above them too.
 import type { Bridge, Model } from '@paperweave/bridge';
 import { projector, schema } from '@paperweave/bridge';
 import type { NoteRules, SpaceGlue } from '@paperweave/layout';
@@ -283,3 +285,34 @@ export function setFeet(bridge: Bridge, feet: Feet | null) {
 }
 
 export const feetOf = (bridge: Bridge): Feet | null => feetBy.get(bridge) ?? null;
+
+// ---------------------------------------------------------------- the notes drawn as pictures
+
+/**
+ * The notes at the foot drawn as the build's pictures of them (hardview.ts): a `\footnotetext`,
+ * ICML's affiliation notice (`\printAffiliationsAndNotice`, a `\footnotetext` without a mark), a
+ * note that is not running text. By slice, the top of the highest, in pixels from the top of the
+ * first sheet. TeX draws `\footnoterule` once a column, above its first note, whether the page
+ * draws that note as text or as its picture (features/feet.ts).
+ */
+const picturedBy = new WeakMap<Bridge, ReadonlyMap<number, number>>();
+const picturedListeners = new WeakMap<Bridge, Set<() => void>>();
+const NO_PICTURES: ReadonlyMap<number, number> = new Map();
+
+export const footPictures = (bridge: Bridge): ReadonlyMap<number, number> =>
+  picturedBy.get(bridge) ?? NO_PICTURES;
+
+/** Where the notes drawn as pictures now are (hardview.ts): said only when it changes. */
+export function setFootPictures(bridge: Bridge, tops: ReadonlyMap<number, number>) {
+  const had = footPictures(bridge);
+  if (had.size === tops.size && [...tops].every(([k, y]) => had.get(k) === y)) return;
+  picturedBy.set(bridge, tops);
+  for (const f of [...(picturedListeners.get(bridge) ?? [])]) f();
+}
+
+export function onFootPictures(bridge: Bridge, f: () => void): () => void {
+  let set = picturedListeners.get(bridge);
+  if (!set) picturedListeners.set(bridge, (set = new Set()));
+  set.add(f);
+  return () => void set.delete(f);
+}
