@@ -438,7 +438,11 @@ describe('the traps', () => {
       [72, 296],
       [316, 540],
     ];
-    const pages = [page(two), page([[72, 296]], 700, 24), ...[1, 2, 3].map(() => page([[72, 540]]))];
+    const pages = [
+      page(two),
+      page([[72, 296]], 700, 24),
+      ...[1, 2, 3].map(() => page([[72, 540]])),
+    ];
     const look = learnLook({ pages, fonts: FONTS, prelude: prelude(72, 468) });
     expect(look.columns.map(({ left, right }) => [left, right])).toEqual(two);
     expect(look.columnChanges).toEqual([3, 4, 5]);
