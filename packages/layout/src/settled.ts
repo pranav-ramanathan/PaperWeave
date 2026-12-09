@@ -54,6 +54,7 @@ import {
   type Pagination,
   paginate,
   penaltyAt,
+  quietEnd,
   type Place,
   rowHeight,
   rowsOf,
@@ -164,6 +165,7 @@ export function paginateSettled(
   if (!anchors.some(Boolean))
     return paginate(blocks, rules, shape, prev?.settled ? undefined : prev);
   check(blocks);
+  blocks = quietEnd(blocks);
   const n = blocks.length;
   const places: Place[] = new Array(n);
   const columns: ColumnStart[] = [];

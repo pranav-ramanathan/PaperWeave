@@ -27,7 +27,7 @@ import {
   schema,
   toSrc,
 } from '@paperweave/bridge';
-import type { Block, Rules } from '@paperweave/layout';
+import { type Block, quietEnd, type Rules } from '@paperweave/layout';
 import { DEFAULT_TRANSPARENT } from '@paperweave/latex';
 import { baseKeymap } from '@tiptap/pm/commands';
 import { keymap } from '@tiptap/pm/keymap';
@@ -901,6 +901,11 @@ function lay(
       );
       blocks.push(laid);
       prev = laid;
+    });
+    // What prints nothing after the last block that prints something goes with it, as the
+    // paginator sets it (`quietEnd`: `\end{document}` after a `\onecolumn` starts no page).
+    quietEnd(units).forEach((unit, b) => {
+      if (unit !== units[b]) blocks[b].whole = unit.whole || undefined;
     });
     return { blocks, units };
   };

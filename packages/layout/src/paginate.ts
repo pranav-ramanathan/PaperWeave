@@ -472,6 +472,22 @@ const sameShape = (shape: Shape, a: number, b: number) =>
 export const turnsAt = (blocks: readonly Block[], b: number, line: number) =>
   line === 0 && b > 0 && !!blocks[b].whole !== !!blocks[b - 1].whole;
 
+/**
+ * The blocks as the page builder takes them: those that print nothing after the last one that
+ * prints something (comments, `\end{document}`) go with it, across the whole text or not. A
+ * `\onecolumn` with nothing printed after it starts no page: LaTeX's `\clearpage` ships no empty
+ * one. The same array when there are none to change.
+ */
+export function quietEnd(blocks: readonly Block[]): readonly Block[] {
+  let i = blocks.length - 1;
+  while (i > 0 && isNothing(blocks[i])) i--;
+  const whole = !!blocks[i]?.whole;
+  for (let j = i + 1; j < blocks.length; j++)
+    if (!!blocks[j].whole !== whole)
+      return blocks.map((b, k) => (k <= i || !!b.whole === whole ? b : { ...b, whole }));
+  return blocks;
+}
+
 /** Whether the text ends across the whole text: its last block that prints something does. */
 export function endsWhole(blocks: readonly Block[]) {
   let i = blocks.length - 1;
@@ -543,6 +559,7 @@ export function paginate(
   prev?: Pagination,
 ): Pagination {
   check(blocks);
+  blocks = quietEnd(blocks);
   const n = blocks.length;
   const columns: ColumnStart[] = [];
   let from = 0;

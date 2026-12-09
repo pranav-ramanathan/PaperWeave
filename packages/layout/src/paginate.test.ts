@@ -363,6 +363,23 @@ describe('a page across the whole text (\\onecolumn) in a paper of two columns',
     ]);
   });
 
+  test('\\onecolumn with nothing printed after it to the end starts no sheet', () => {
+    // ICML's `\newpage \appendix \onecolumn` kept with no appendix: comments, `\end{document}`.
+    const nothing = (id: string): Block => ({ id, kind: 'box', height: 0, space: 0, whole: true });
+    const blocks = [text('x', 5), text('cmds', 1), nothing('%'), nothing('end')];
+    expect(starts(paginate(blocks, RULES, shape))).toEqual([[0, 0]]);
+    const at = [0, 1, 2, 3, 4].map((l) => ({ slice: 0, top: l * RULES.leading }));
+    const settled = paginateSettled([{ ...blocks[0], at }, ...blocks.slice(1)], RULES, shape);
+    expect(starts(settled)).toEqual([[0, 0]]);
+    // With the appendix there, it starts its sheet, as before; the comments after it are on it.
+    const app = [...blocks.slice(0, 3), text('app', 2, { whole: true }), blocks[3]];
+    expect(starts(paginate(app, RULES, shape))).toEqual([
+      [0, 0],
+      [2, 0],
+      [2, 0],
+    ]);
+  });
+
   test('a note held over past the end of a page across the whole text goes on the next sheet, not beside the text', () => {
     // app's note (25 lines) is split at the foot of sheet 1 and again at sheet 2's: LaTeX's
     // \clearpage at the end sets the rest on a sheet of its own (3), not in sheet 2's second column.
