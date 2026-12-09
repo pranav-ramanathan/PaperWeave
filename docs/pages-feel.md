@@ -123,21 +123,21 @@ paper stays on the PDF's lines).
 
 | #   | article | twocol | icml2027-kit |
 | --- | ------- | ------ | ------------ |
-| 1   | 0       | 4      | 15           |
-| 2   | 0       | 22     | 25           |
-| 3   | 0       | 0      | 406          |
-| 4   | 2       | 654    | 1254         |
-| 5   | 77      | 439    | 4493         |
-| 6   | 0       | 0      | 72           |
+| 1   | 0       | 4      | 26           |
+| 2   | 0       | 22     | 22           |
+| 3   | 0       | 0      | 57           |
+| 4   | 2       | 654    | 1221         |
+| 5   | 77      | 439    | 2615         |
+| 6   | 0       | 0      | 36           |
 | 7   | 0       | 23     | 320          |
-| 8   | 0       | 36     | 858          |
-| 9   | 8       | 24     | 4            |
-| 10  | 14      | 3      | 257          |
+| 8   | 0       | 36     | 744          |
+| 9   | 8       | 24     | 25           |
+| 10  | 14      | 3      | 109          |
 | 11  | 0       | 1      | 0            |
 | 12  | 0       | 1      | 1            |
 | 13  | 0       | 2      | 0            |
-| 14  | 111     | 429    | 474          |
-| 15  | 3       | 7      | 48           |
+| 14  | 111     | 429    | 614          |
+| 15  | 3       | 7      | 46           |
 | 16  | 0       | 11     | 13           |
 | 17  | 0       | 9      | 10           |
 
@@ -191,13 +191,18 @@ The two-column paper:
   lines (`apps/web/lib/pages/settle.ts:351`), the citations (`printedfeed.ts:157`) and the
   pictures (`hardfeed.ts:102`). Each part is drawn when its own answer comes.
 
-The ICML 2027 kit has the same kinds of problems, and more of them. Its list's lines run 4.9 pt
-past their column (3). Its abstract has word spaces 2 to 3 times the face's (4). Code, `\verb` and
-`\usepackage` lines are drawn as their LaTeX (7). The footnote block, the running head and the
-code lines are not drawn where the PDF has them (5, 8). Columns start on another line than the
-PDF's (6). Its pictures and citations are drawn at other moments than its lines, so 10 of its 11
-landings show two builds (17). The page's line breaker breaks 13 of its 21 body paragraphs
-differently from TeX (16).
+The ICML 2027 kit has the same kinds of problems, and more of them. While typing in its list,
+the list's lines run 4.9 pt past their column (3). Its abstract has word spaces 2 to 3 times the
+face's (4). Code, `\verb` and `\usepackage` lines are drawn as their LaTeX (7). The footnote
+block, the running head and the code lines are not drawn where the PDF has them (5, 8). Columns
+start on another line than the PDF's (6). Its pictures and citations are drawn at other moments
+than its lines, so 10 of its 11 landings show two builds (17). The page's line breaker breaks 13
+of its 21 body paragraphs differently from TeX (16).
+
+On the kit, #569 brought 3, 5, 6, 8 and 10 down (5 from 4517 to 2615, 10 from 257 to 109), but
+three numbers went up: 1 from 15 to 26, 9 from 4 to 25 and 14 from 474 to 614. Both kit runs used
+this check, on `main` at 2ed999f, once with #569's five files set back to 44aa903. The largest
+change: while typing in the list (edit 6), 15 lines above the caret move by 8 to 17 pt.
 
 ### How long it takes
 
@@ -208,5 +213,5 @@ On this machine (4 cores, shared with other builds, load 5 to 11), with two work
 - both together take about 4.5 minutes.
 
 Most of an edit's time is its TeX build (5 to 10 s) and the one-at-a-time answers (15 to 20 s).
-The ICML kit takes 13 to 14 minutes. Most of that is typing 150 words in its edit 2. It runs only
-where `FEEL_ICML_KIT` is set, so never in CI.
+The ICML kit takes about 9 minutes, a minute and a half of it typing 55 words in its edit 2 until
+they cross into the next column. It runs only where `FEEL_ICML_KIT` is set, so never in CI.
