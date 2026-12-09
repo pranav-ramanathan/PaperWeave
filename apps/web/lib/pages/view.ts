@@ -99,6 +99,7 @@ import { readScreen } from './selection';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, columnTurns, drawSheets, type Frame, headOf, q, wholeOf } from './sheets';
 import {
+  apartWidth,
   itemMargins,
   jumpAt,
   place,
@@ -1062,7 +1063,7 @@ const placeOf = (p: Placement['blocks'][number], f: Frame, boxed = false) =>
       // boxes of the blocks in the flow (G1-F26): the first block set below a float at the head
       // of a page has the float's room as its padding, and its box was over the float, so a
       // click on the table, or on its "This did not compile", went to the equation below it.
-      `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${f.colW + ((p.span ?? 1) - 1) * (f.colW + f.colGap)}px;height:${p.height}px;padding-top:0;z-index:1`
+      `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${apartWidth(p, f)}px;height:${p.height}px;padding-top:0;z-index:1`
     : p.pad < 0 || (boxed && p.pad > 0)
       ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
       : `height:${p.height}px;padding-top:${p.pad}px`;

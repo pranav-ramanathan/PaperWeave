@@ -412,7 +412,7 @@ export function paginateSettled(
       for (let l = part.from; l < part.to; l++) if (at?.[l] !== k) return false;
       return true;
     });
-  /** Whether the first row the build proved from block `b` on (a float set apart aside) is on slice `s`. */
+  /** Whether the first row the build proved from block `b` on is on slice `s` (floats aside). */
   const provenOn = (b: number, s: number) => {
     for (let j = b; j < n; j++) if (!apart[j] && anchors[j]) return anchors[j]![0]!.slice === s;
     return false;

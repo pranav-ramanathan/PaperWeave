@@ -5,8 +5,17 @@ import { type Block, sliceOfLine } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { expect, test } from 'vitest';
 import { breakLines, keepLines, type Measure, type Para, widthOf } from './lines';
-import { ARTICLE, columnSwitch, columnTurns, type Frame, q } from './sheets';
-import { itemMargins, jumpAt, offset, place, rowBox, sliceOfRow, target } from './slices';
+import { ARTICLE, columnSwitch, columnTurns, type Frame, q, wholeOf } from './sheets';
+import {
+  apartWidth,
+  itemMargins,
+  jumpAt,
+  offset,
+  place,
+  rowBox,
+  sliceOfRow,
+  target,
+} from './slices';
 
 // A font where every character is 7 px wide and a space 3 px: widths are easy to check.
 const measure: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 3 : 7), 0);
@@ -129,6 +138,31 @@ test('after \\onecolumn a paragraph that runs onto the next sheet jumps once, ov
   expect(rowBox(app, 10, lh, f)).toMatchObject({ x: f.x, y: target(4, f).y });
   // The galley goes on below its last row, in slice 4.
   expect(placed[2].top + placed[2].pad).toBeCloseTo(4 * f.colH + 5 * lh, 6);
+});
+
+test('after \\onecolumn a float the build set apart is drawn as wide as the text, as main drew it', () => {
+  const f = { ...ARTICLE, cols: 2, colH: 10 * ARTICLE.lineH };
+  const lh = f.lineH;
+  const rows = (slice: number, from: number, n: number) =>
+    Array.from({ length: n }, (_, i) => ({ slice, top: (from + i) * lh }));
+  // A figure LaTeX set at the head of the appendix's page, above the paragraph written before it.
+  const blocks: Block[] = [
+    { id: 'body', kind: 'text', lines: 5, lineHeight: lh, at: rows(0, 0, 5) },
+    { id: 'app', kind: 'text', lines: 4, lineHeight: lh, whole: true, at: rows(2, 4, 4) },
+    { id: 'figure', kind: 'box', height: 3 * lh, whole: true, float: true, at: rows(2, 0, 1) },
+    { id: 'after', kind: 'text', lines: 2, lineHeight: lh, whole: true },
+  ];
+  const { blocks: placed } = place(blocks, rules, f);
+  expect(placed[2]).toMatchObject({ slice: 2, apart: true });
+  expect(apartWidth(placed[2], f)).toBeCloseTo(wholeOf(f).colW, 6);
+  // In a page of columns, a float is as wide as the columns it covers.
+  const two = place(
+    blocks.map((b) => ({ ...b, whole: undefined })),
+    rules,
+    f,
+  );
+  expect(two.blocks[2].apart).toBe(true);
+  expect(apartWidth(two.blocks[2], f)).toBeCloseTo(f.colW, 6);
 });
 
 test('a block switches to one column across the text after \\onecolumn, and back after \\twocolumn', () => {

@@ -62,6 +62,10 @@ export function target(k: number, f: Frame) {
   return { x: f.x + col * (f.colW + f.colGap), y: page * (f.pageH + f.gap) + f.y, page, col };
 }
 
+/** The width of a float's box (`Placed.apart`): the columns it covers and the gaps between them. */
+export const apartWidth = (p: Placed, f: Frame) =>
+  f.colW + ((p.span ?? 1) - 1) * (f.colW + f.colGap);
+
 /** How far slice k of the galley is moved, from where it is laid out to where it is shown. */
 export function offset(k: number, f: Frame) {
   const to = target(k, f);
@@ -140,7 +144,8 @@ export function place(
         splits: [],
         shown,
         apart: true,
-        span: block.span,
+        // On a page across the whole text (after `\onecolumn`), all the frame's columns.
+        span: block.whole ? f.cols : block.span,
       };
       continue;
     }
