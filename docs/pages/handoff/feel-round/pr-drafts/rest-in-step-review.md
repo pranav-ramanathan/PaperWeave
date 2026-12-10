@@ -45,20 +45,20 @@ The first version of this fix (32e6f4a) only stayed out of step after a known ch
 
 Places in rows of 10:
 
-| Case | This PR | Main |
-|---|---|---|
-| A sentence deleted from the first paragraph under a heading | q@66, r@86 (closed up) | q@86, r@106 (a hole of 20) |
-| Deleted from the paragraph above a heading | q@66, r@86 | q@86, r@106 |
-| Deleted from the paragraph above a 30-high display | q@80, r@100 | q@100, r@120 |
-| Deleted from the first paragraph under a picture | q@65, r@85 | q@85, r@105 |
-| Deleted under a heading, 6 between paragraphs that the page does not draw | q@40, r@66, s@92 (each a line up) | q@50, r@76, s@102 |
-| Deleted from a paragraph the page sets 5 lower than TeX | q@77, r@97 (the build's places) | the same |
-| Edited, the same lines, with a large room left | q@56, r@84 | q@40, r@60 |
-| A line typed above a 30-high display | disp@45, q@80, r@100, no `room` | disp@40, q@70, r@90 |
-| A line typed above a 40-high display | disp@55, q@100, no `room` | disp@50, q@80 (in 30 of room) |
-| Grown 2 to 4 lines, 6 between paragraphs not drawn | q@72, r@98, s@124 (two lines down) | q and r overlap |
-| A line typed above a heading whose page glue is 5 more than TeX's | q@61, r@81 (two lines down) | q@41 (the heading's glue taken) |
-| Lines typed past the foot of the slice | r@10, s@61, t@81 (whole lines) | s squeezed back to 41 |
+| Case                                                                      | This PR                            | Main                            |
+| ------------------------------------------------------------------------- | ---------------------------------- | ------------------------------- |
+| A sentence deleted from the first paragraph under a heading               | q@66, r@86 (closed up)             | q@86, r@106 (a hole of 20)      |
+| Deleted from the paragraph above a heading                                | q@66, r@86                         | q@86, r@106                     |
+| Deleted from the paragraph above a 30-high display                        | q@80, r@100                        | q@100, r@120                    |
+| Deleted from the first paragraph under a picture                          | q@65, r@85                         | q@85, r@105                     |
+| Deleted under a heading, 6 between paragraphs that the page does not draw | q@40, r@66, s@92 (each a line up)  | q@50, r@76, s@102               |
+| Deleted from a paragraph the page sets 5 lower than TeX                   | q@77, r@97 (the build's places)    | the same                        |
+| Edited, the same lines, with a large room left                            | q@56, r@84                         | q@40, r@60                      |
+| A line typed above a 30-high display                                      | disp@45, q@80, r@100, no `room`    | disp@40, q@70, r@90             |
+| A line typed above a 40-high display                                      | disp@55, q@100, no `room`          | disp@50, q@80 (in 30 of room)   |
+| Grown 2 to 4 lines, 6 between paragraphs not drawn                        | q@72, r@98, s@124 (two lines down) | q and r overlap                 |
+| A line typed above a heading whose page glue is 5 more than TeX's         | q@61, r@81 (two lines down)        | q@41 (the heading's glue taken) |
+| Lines typed past the foot of the slice                                    | r@10, s@61, t@81 (whole lines)     | s squeezed back to 41           |
 
 **Browser test** (tests/e2e/pages-settle.spec.ts, 'text deleted above a heading…'):
 
@@ -94,6 +94,7 @@ FEEL_TABLE
   - a paragraph TeX printed nothing for, or one the page cannot match line by line.
 
   There, a hole next to a heading or a box can still appear until the build lands.
+
 - **A heading or a display waiting between the edit and the next proven block is set from above, with the page's glue.** Where that glue is not TeX's, the heading moves by other than whole lines, while the text under it moves by whole lines. One example is the twocol abstract, where "1 Introduction" moves 33 pt on main too.
 - **The edited paragraph's own top still moves where the walk goes out of step at a column head under the title** (criterion 9). One example is "1.1 Preparing Papers" on twocol, which moves 5 pt. The same happens on main. Because of it, after a deletion there the text below stays where the build set it, a whole number of lines from TeX's place.
 - **Finding 3 (plan part (b)) is not fixed.** The heading test ('a heading with less room than its line…', settled.test.ts) places p2 to p4 18, 12 and 6 below the PDF.

@@ -48,13 +48,13 @@ Failing on main, passing here:
 
 Feel numbers (main is measured with the stricter recorder of this PR):
 
-| paper | criterion | main | baseline | this branch |
-| --- | --- | --- | --- | --- |
-| article fixture | 7 (not printed by a PDF) | 1 (the status over page 2) | 0 | 0 |
-| two-column fixture | 2 (lines covered or clipped) | 30 | 22 | 22 |
-| two-column fixture | 7 | 31 | 23 | 23 |
-| real kit (local, not in repo) | 2 | 38 | 22 | **12** |
-| real kit | 7 | 498 | 320 | 320 |
+| paper                         | criterion                    | main                       | baseline | this branch |
+| ----------------------------- | ---------------------------- | -------------------------- | -------- | ----------- |
+| article fixture               | 7 (not printed by a PDF)     | 1 (the status over page 2) | 0        | 0           |
+| two-column fixture            | 2 (lines covered or clipped) | 30                         | 22       | 22          |
+| two-column fixture            | 7                            | 31                         | 23       | 23          |
+| real kit (local, not in repo) | 2                            | 38                         | 22       | **12**      |
+| real kit                      | 7                            | 498                        | 320      | 320         |
 
 Every other criterion is equal to the baseline on all three papers. The kit's baseline for criterion 2 is lowered from 22 to 12 in this PR.
 

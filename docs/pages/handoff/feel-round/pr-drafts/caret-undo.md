@@ -6,6 +6,7 @@
 ## Cause
 
 **Caret.**
+
 - Where the browser may wrap a line by itself after its spaces, no element is put at the line's end (`apps/web/lib/pages/lines.ts:762`). That is so for a paragraph being typed in: its lines are the browser's until its build lands. Only a paragraph whose every row the build set gets its line-end elements (`pg-set`, `apps/web/lib/pages/view.ts:1151`).
 - At such a wrap, one place in the text is two places on the screen: after the last space of the line above, and before the first letter of the line below. The editor writes a caret at that place as the first one (prosemirror-view's `selectionToDOM`, `domFromPos(pos, -1)`).
 - A click before the first word of such a line ended up there. The page's own press handler (`beside`, `apps/web/lib/pages/view.ts:1831`) takes the place from the layout and dispatches the selection itself (`view.ts:1850`), and the editor writes it at the end of the line above.
@@ -13,6 +14,7 @@
 - When the build lands, the paragraph is drawn again under the caret. Chrome then loses the selection, and prosemirror-view writes its own (`chromeKludge` in `updateStateInner`): after the element that ends the line above, a place with no box.
 
 **Undo.**
+
 - Undo and redo (`view.ts:1993` and `view.ts:1996`; in a field, `nodes/footnote.ts:120` with `features/hard.ts:47`) take a step of the history shared with the source view (Yjs, `PagesSource.undo`).
 - The step reaches the view as a projection from the bridge (`packages/bridge/src/bridge.ts:436`). The projection sets no selection and asks for no scroll, so the view stays where it is and the keyboard stays wherever the key was pressed.
 
@@ -39,11 +41,11 @@ All on slot H, on the branch merged with `main` at fa9984e (#574). "Main" below 
 
 CLICK_EVIDENCE
 
-| test | main | this branch |
-| --- | --- | --- |
-| a click just before the first word of a wrapped line puts the caret there | fails: the caret at x 1140.0, the line at x 825.0 | CLICK_BRANCH |
-| undo of a change on page 3, looked at from page 1, brings the change into the window | fails: the caret at y 2813, out of the window | passes |
-| undo after retyping the title leaves the keyboard in the text, and shows each change | fails: the keyboard is in the title's field after the undo | passes |
+| test                                                                                 | main                                                       | this branch  |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------- | ------------ |
+| a click just before the first word of a wrapped line puts the caret there            | fails: the caret at x 1140.0, the line at x 825.0          | CLICK_BRANCH |
+| undo of a change on page 3, looked at from page 1, brings the change into the window | fails: the caret at y 2813, out of the window              | passes       |
+| undo after retyping the title leaves the keyboard in the text, and shows each change | fails: the keyboard is in the title's field after the undo | passes       |
 
 **Unit test:** `apps/web/lib/pages/selection.test.ts`, 7 tests. A step is shown once it is over, and once only for a step made of two changes. The caret goes after the change, and a block changed whole is selected whole. Typing and co-authors' changes move nothing. A step taken while the source view has the keyboard is left to it.
 
@@ -52,14 +54,15 @@ CLICK_EVIDENCE
 - article and twocol: every number as in the baseline, before and after.
 - The ICML kit, before (main) and after (this branch):
 
-| | 1 | 2 | 4 | 5 | 8 | 14 | 15 | 17 | the rest |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| main | 26 | 22 | 1221 | 2315 | 444 | 614 | 46 | 10 | as the baseline |
-| this branch | 25 | 23 | 1223 | 2317 | 447 | 595 | 40 | 9 | the same |
+|             | 1   | 2   | 4    | 5    | 8   | 14  | 15  | 17  | the rest        |
+| ----------- | --- | --- | ---- | ---- | --- | --- | --- | --- | --------------- |
+| main        | 26  | 22  | 1221 | 2315 | 444 | 614 | 46  | 10  | as the baseline |
+| this branch | 25  | 23  | 1223 | 2317 | 447 | 595 | 40  | 9   | the same        |
 
 Criterion 11 is 0 before and after on the kit, and 0 and 1 on the article and twocol, as before.
 
 **Why four of the kit's numbers are higher.** All the differences are in edit 10, four undos. The last one puts the title back, so with this change the window ends on page 1, where on `main` it stayed on pages 2 and 3, where edit 9 typed. Nothing is drawn differently:
+
 - While typing and landing, the check reads only the sheets in the window (`scripts/pages/feel/record.ts`, its head). So 2 (3 to 4: on page 1 the box of `dvips` commands covers its own lines) and 4 (28 to 30: page 1's abstract, not page 2's lines) count other lines, as 1, 14 and 15 do, which went down.
 - At rest, the check reads every sheet. A page more than two pages below the window is drawn in the quick form until it is scrolled to (`apps/web/lib/pages/far.ts`, `NEAR_PAGES`). With the window on page 1, page 5 is such a page: 5 (192 to 194) and 8 (36 to 39) differ on page 5 only. Every other page has the same numbers.
 - 17 came out one lower (edit 7) in this run and as the baseline in an earlier run with the change, so it is not lowered.

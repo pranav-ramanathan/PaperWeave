@@ -15,25 +15,25 @@ actual PDF. Performance comes later. Fable advises; Opus writes the code.
 
 **On `main`** (db2442c), merged in this round:
 
-| PR | What the owner gets |
-| --- | --- |
-| #569 REST-IN-STEP | A paper at rest sits at TeX's positions, instead of drifting 6 pt per paragraph. |
-| #570, #571 | Pages is on by default; the old visual view is offered to no one. |
-| #567, #572 TITLE-OVERLAP | A list item running into the right column no longer overlaps the title. |
-| #573 FEEL-CHECK | The scorecard: `tests/e2e/pages-feel.spec.ts`, 17 numbers per paper (Part 3). |
-| #574, #575 BIB-FIT | The reference list is drawn on its page. Before, that page was blank. |
-| #576 PAPER-SPACING | The paper's own gaps between paragraphs, around lists, headings and displays. |
+| PR                       | What the owner gets                                                              |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| #569 REST-IN-STEP        | A paper at rest sits at TeX's positions, instead of drifting 6 pt per paragraph. |
+| #570, #571               | Pages is on by default; the old visual view is offered to no one.                |
+| #567, #572 TITLE-OVERLAP | A list item running into the right column no longer overlaps the title.          |
+| #573 FEEL-CHECK          | The scorecard: `tests/e2e/pages-feel.spec.ts`, 17 numbers per paper (Part 3).    |
+| #574, #575 BIB-FIT       | The reference list is drawn on its page. Before, that page was blank.            |
+| #576 PAPER-SPACING       | The paper's own gaps between paragraphs, around lists, headings and displays.    |
 
 **Paused, all pushed, none merged:**
 
-| Branch | Head | PR | State in one line |
-| --- | --- | --- | --- |
-| `pages/line-fit` | dcef547 | [#577](https://github.com/pranav-ramanathan/PaperWeave/pull/577), auto-merge **on** | Done and reviewed, but the review found one new overlap on the owner's paper. Fix it next. |
-| `pages/quiet-page` | cc79579 | none | Notes off the sheet into one toolbar indicator (the owner's yes, 23:46 UTC 9 Dec). Verifying. |
-| `pages/caret-undo` | 6c0c6f8 | none | Click at a line's start; undo shows its change. Verifying. |
-| `pages/printed-inline` | 690ad77 | none | `\url`, `\textsuperscript`, citations drawn as printed. Work in progress, three open items. |
-| `pages/rest-in-step-review` | bf1b8de | none | Fixes for Fable's review of #569. Its last feel run with the kit failed. |
-| `pages/feel-check-review` | 1c15620 | none | Fixes for Fable's review of #573, including a third CI paper. Baseline not updated yet. |
+| Branch                      | Head    | PR                                                                                  | State in one line                                                                             |
+| --------------------------- | ------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `pages/line-fit`            | dcef547 | [#577](https://github.com/pranav-ramanathan/PaperWeave/pull/577), auto-merge **on** | Done and reviewed, but the review found one new overlap on the owner's paper. Fix it next.    |
+| `pages/quiet-page`          | cc79579 | none                                                                                | Notes off the sheet into one toolbar indicator (the owner's yes, 23:46 UTC 9 Dec). Verifying. |
+| `pages/caret-undo`          | 6c0c6f8 | none                                                                                | Click at a line's start; undo shows its change. Verifying.                                    |
+| `pages/printed-inline`      | 690ad77 | none                                                                                | `\url`, `\textsuperscript`, citations drawn as printed. Work in progress, three open items.   |
+| `pages/rest-in-step-review` | bf1b8de | none                                                                                | Fixes for Fable's review of #569. Its last feel run with the kit failed.                      |
+| `pages/feel-check-review`   | 1c15620 | none                                                                                | Fixes for Fable's review of #573, including a third CI paper. Baseline not updated yet.       |
 
 **What to do first, in order:**
 
@@ -58,16 +58,16 @@ actual PDF. Performance comes later. Fable advises; Opus writes the code.
 
 These are standing. Do not ask again.
 
-| When (UTC) | The owner said | What it means |
-| --- | --- | --- |
-| 9 Dec 16:05 | "Okay abandon everything I just want the editing of the pdf to feel like I am editing the actual pdf focus and worry about nothing else we can fix the performance later use fable as an advisor to get to this goal" | The one goal. Everything else is dropped. Fable advises, plans and reviews; it is read-only. |
-| 9 Dec 16:10 | "turn auto merge on" | Every PR gets squash auto-merge as soon as it opens. |
-| 9 Dec 19:19 | (comment on #569) performance is for later | `pages-perf` numbers are recorded, never a reason to hold a PR. |
-| 9 Dec 19:20 | "pages should be on by default I don't want the other visual view" | Done in #570 and #571. |
-| 9 Dec 21:15 | "keep going, tell me when I can try it" | Push-notify once paper-spacing and line-fit are both merged. |
-| 9 Dec 23:46 | "yes to both, go ahead" | (a) Notes, pills and strips leave the sheet for one quiet toolbar indicator. This reverses decision D7 in [`../DESIGN.md`](../DESIGN.md); quiet-page records it there. (b) The S3 prune, which is done. |
-| 10 Dec 01:15–01:20 | "Like we don't care about repeat, we don't care about performance, right? … I just want a working product, and then we can look at improving efficiency." | `repeat`, `pages-perf`, `timing` and `slow` never hold a PR. The owner does not want to babysit merges. |
-| 10 Dec 05:42 | "pause the work here" | This hand-off. |
+| When (UTC)         | The owner said                                                                                                                                                                                                        | What it means                                                                                                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 9 Dec 16:05        | "Okay abandon everything I just want the editing of the pdf to feel like I am editing the actual pdf focus and worry about nothing else we can fix the performance later use fable as an advisor to get to this goal" | The one goal. Everything else is dropped. Fable advises, plans and reviews; it is read-only.                                                                                                            |
+| 9 Dec 16:10        | "turn auto merge on"                                                                                                                                                                                                  | Every PR gets squash auto-merge as soon as it opens.                                                                                                                                                    |
+| 9 Dec 19:19        | (comment on #569) performance is for later                                                                                                                                                                            | `pages-perf` numbers are recorded, never a reason to hold a PR.                                                                                                                                         |
+| 9 Dec 19:20        | "pages should be on by default I don't want the other visual view"                                                                                                                                                    | Done in #570 and #571.                                                                                                                                                                                  |
+| 9 Dec 21:15        | "keep going, tell me when I can try it"                                                                                                                                                                               | Push-notify once paper-spacing and line-fit are both merged.                                                                                                                                            |
+| 9 Dec 23:46        | "yes to both, go ahead"                                                                                                                                                                                               | (a) Notes, pills and strips leave the sheet for one quiet toolbar indicator. This reverses decision D7 in [`../DESIGN.md`](../DESIGN.md); quiet-page records it there. (b) The S3 prune, which is done. |
+| 10 Dec 01:15–01:20 | "Like we don't care about repeat, we don't care about performance, right? … I just want a working product, and then we can look at improving efficiency."                                                             | `repeat`, `pages-perf`, `timing` and `slow` never hold a PR. The owner does not want to babysit merges.                                                                                                 |
+| 10 Dec 05:42       | "pause the work here"                                                                                                                                                                                                 | This hand-off.                                                                                                                                                                                          |
 
 **Rules from earlier that still hold:**
 
@@ -118,25 +118,25 @@ typing, landing, scrolling, undo. `scripts/pages/feel/*` turns the frames into 1
 paper. [`../../pages-feel.md`](../../pages-feel.md) says what each counts and how; its "Main's
 numbers" table is stale, so read the JSON.
 
-| # | Counts | Group |
-| --- | --- | --- |
-| 1 | Two drawn lines overlapping by more than 0.5 pt | never broken |
-| 2 | A drawn line hidden or clipped | never broken |
-| 3 | A line ending more than 1.5 pt past its column | never broken |
-| 4 | A word space under 2/3 or over 2× the face's own | never broken |
-| 5 | At rest, a PDF line not drawn within 0.5 pt (right edge 1.5 pt) | at rest = the PDF |
-| 6 | At rest, a column or page starting on a different line from the PDF | at rest = the PDF |
-| 7 | Something on the sheet the PDF does not print (source, keys, notes, marks) | at rest = the PDF |
-| 8 | Something the PDF prints that is not drawn (running head, numbers, small caps) | at rest = the PDF |
-| 9 | While typing, a line above the caret moves | typing |
-| 10 | While typing, a block below moves by other than whole lines | typing |
-| 11 | The caret not at the character just typed, or off screen | typing |
-| 12 | A new paragraph or item without the paper's own gap | typing |
-| 13 | Saved bytes that are not exactly the edit | typing |
-| 14 | When a build lands, a line outside the edit moves | landing |
-| 15 | When a build lands, a line changes column or page | landing |
-| 16 | A body paragraph the page's own breaker breaks differently from TeX | landing |
-| 17 | Two builds on the page in one frame | landing |
+| #   | Counts                                                                         | Group             |
+| --- | ------------------------------------------------------------------------------ | ----------------- |
+| 1   | Two drawn lines overlapping by more than 0.5 pt                                | never broken      |
+| 2   | A drawn line hidden or clipped                                                 | never broken      |
+| 3   | A line ending more than 1.5 pt past its column                                 | never broken      |
+| 4   | A word space under 2/3 or over 2× the face's own                               | never broken      |
+| 5   | At rest, a PDF line not drawn within 0.5 pt (right edge 1.5 pt)                | at rest = the PDF |
+| 6   | At rest, a column or page starting on a different line from the PDF            | at rest = the PDF |
+| 7   | Something on the sheet the PDF does not print (source, keys, notes, marks)     | at rest = the PDF |
+| 8   | Something the PDF prints that is not drawn (running head, numbers, small caps) | at rest = the PDF |
+| 9   | While typing, a line above the caret moves                                     | typing            |
+| 10  | While typing, a block below moves by other than whole lines                    | typing            |
+| 11  | The caret not at the character just typed, or off screen                       | typing            |
+| 12  | A new paragraph or item without the paper's own gap                            | typing            |
+| 13  | Saved bytes that are not exactly the edit                                      | typing            |
+| 14  | When a build lands, a line outside the edit moves                              | landing           |
+| 15  | When a build lands, a line changes column or page                              | landing           |
+| 16  | A body paragraph the page's own breaker breaks differently from TeX            | landing           |
+| 17  | Two builds on the page in one frame                                            | landing           |
 
 **The rule: numbers only go down.** A PR may lower a number in
 `tests/e2e/pages-feel.baseline.json`, never raise one. Lower it only to a number measured on the
@@ -254,18 +254,18 @@ measures again.
 
 **Files several branches change:**
 
-| File | Branches |
-| --- | --- |
+| File                                 | Branches                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------- |
 | `tests/e2e/pages-feel.baseline.json` | line-fit, quiet-page, caret-undo (and feel-check-review once it adds its row) |
-| `scripts/pages/feel/record.ts` | line-fit, quiet-page, feel-check-review |
-| `docs/pages-feel.md` | caret-undo, quiet-page, feel-check-review |
-| `tests/e2e/pages-feel.spec.ts` | printed-inline, feel-check-review |
-| `fixtures/digests.json` | printed-inline, feel-check-review |
-| `packages/layout/src/settled.ts` | line-fit, rest-in-step-review (and flow-delta next) |
-| `apps/web/lib/pages/view.ts` | line-fit, rest-in-step-review |
-| `pages-columns`, `pages-sizes` specs | line-fit, quiet-page |
-| `pages-settle.spec.ts` | quiet-page, rest-in-step-review |
-| `pages-cite-aux.spec.ts` | printed-inline, quiet-page |
+| `scripts/pages/feel/record.ts`       | line-fit, quiet-page, feel-check-review                                       |
+| `docs/pages-feel.md`                 | caret-undo, quiet-page, feel-check-review                                     |
+| `tests/e2e/pages-feel.spec.ts`       | printed-inline, feel-check-review                                             |
+| `fixtures/digests.json`              | printed-inline, feel-check-review                                             |
+| `packages/layout/src/settled.ts`     | line-fit, rest-in-step-review (and flow-delta next)                           |
+| `apps/web/lib/pages/view.ts`         | line-fit, rest-in-step-review                                                 |
+| `pages-columns`, `pages-sizes` specs | line-fit, quiet-page                                                          |
+| `pages-settle.spec.ts`               | quiet-page, rest-in-step-review                                               |
+| `pages-cite-aux.spec.ts`             | printed-inline, quiet-page                                                    |
 
 **On a conflict in the baseline JSON**, take the lower of the two numbers only where both are
 measured. Then run the feel check (with the kit) on the merged head and write what it measures. A

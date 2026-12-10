@@ -29,29 +29,29 @@ The same goes for the other commands and citations the page draws:
 
 New tests that fail on main and pass here:
 
-__TESTS__
+**TESTS**
 
-Feel check, ICML kit included (`FEEL_ICML_KIT`), at 2x. Main is fa9984e, the branch is __HEAD__. Each cell is baseline / main / branch:
+Feel check, ICML kit included (`FEEL_ICML_KIT`), at 2x. Main is fa9984e, the branch is **HEAD**. Each cell is baseline / main / branch:
 
-__FEEL__
+**FEEL**
 
-__BASELINE__
+**BASELINE**
 
-Specs run on __HEAD__ (slot A, `--retries=0 --workers=1`): __SPECS__
+Specs run on **HEAD** (slot A, `--retries=0 --workers=1`): **SPECS**
 
-`pnpm lint`, `pnpm typecheck`, and the unit tests of `apps/web` (__WEBUNIT__) and `packages/latex` (__LATEXUNIT__) are clean.
+`pnpm lint`, `pnpm typecheck`, and the unit tests of `apps/web` (**WEBUNIT**) and `packages/latex` (**LATEXUNIT**) are clean.
 
 ## The far paper with citations in its text (left over from #574)
 
-__FAR__
+**FAR**
 
 ## What I did not check
 
-__NOTCHECKED__
+**NOTCHECKED**
 
 ## Left open
 
-__OPEN__
+**OPEN**
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
