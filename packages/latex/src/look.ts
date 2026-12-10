@@ -23,7 +23,7 @@ import { DEFAULT_TRANSPARENT, parse, THEOREM_LIKE } from './parse.ts';
 import type { Prelude } from './prelude.ts';
 
 /** Bumped whenever what learnLook makes from the same input changes: old looks are made again. */
-export const LOOK_VERSION = 2;
+export const LOOK_VERSION = 3;
 
 /** TeX points to PDF points. */
 const BP = 72 / 72.27;
