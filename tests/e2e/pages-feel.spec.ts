@@ -792,7 +792,14 @@ for (const paper of PAPERS)
     const scores = zero();
     const add = (c: Criterion, n: number, where: string, what: string[]) => {
       scores[c] += n;
-      if (n) ((details[`${c}`] ??= []) as unknown[]).push({ where, n, what: what.slice(0, 12) });
+      if (!n) return;
+      // How many of them are on each page ("p6 …"), as only the first few are written down.
+      const pages: Record<string, number> = {};
+      for (const w of what) {
+        const p = /^p(\d+)\b/.exec(w)?.[1];
+        if (p) pages[p] = (pages[p] ?? 0) + 1;
+      }
+      ((details[`${c}`] ??= []) as unknown[]).push({ where, n, pages, what: what.slice(0, 12) });
     };
 
     const { page, email } = await person(browser, 'pages-feel');

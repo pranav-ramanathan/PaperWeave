@@ -227,6 +227,9 @@ const CSS = `
 .pg-foot .pg-hard-body{line-height:0}
 .pg-foot .pg-hard-line:not([role=progressbar]){font:400 .8em/1.4 var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c}
 .pg-root[data-reading] .pg-hard-crop{max-width:100%;height:auto!important;margin-left:0!important}
+/* The reference list is laid out even out of sight: its runs are fitted to the PDF's by measuring
+   them (hard.ts fitRuns) when it is drawn, which is when its build lands, wherever the reader is. */
+.pg-b:has(.pg-bib){content-visibility:visible}
 .pg-hard-wrap .pg-bib-piece{position:relative}
 .pg-hard-wrap .pg-bib-head,.pg-hard-wrap .pg-bib-item,.pg-hard-wrap .pg-bib-more{position:absolute;left:0;right:0}
 .pg-hard-wrap .pg-bib-entry{display:block;height:100%;color:inherit;text-decoration:none;border-radius:2px}

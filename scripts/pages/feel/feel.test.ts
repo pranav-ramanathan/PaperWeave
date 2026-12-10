@@ -118,6 +118,16 @@ describe('frame criteria (1, 2, 3, 4, 7)', () => {
     const title = row({ text: 'A title across the page', base: 100, left: 100, right: 500 });
     expect(across(title, g)).toBe(true);
     expect(outside(frame([title]), g)).toEqual([]);
+    // A reference list's line drawn from the PDF's runs, which the PDF itself prints 1.7 pt past
+    // the column (its last hyphen hung into the margin): where the PDF has it, it is not past it.
+    // Drawn wider than the PDF prints it, it is.
+    const printed = { left: 54, right: 289.7 };
+    expect(
+      outside(frame([row({ text: 'Classifi-', base: 100, left: 54, right: 289.7, printed })]), g),
+    ).toEqual([]);
+    expect(
+      outside(frame([row({ text: 'Classifi-', base: 100, left: 54, right: 291.5, printed })]), g),
+    ).toHaveLength(1);
   });
 
   it('4: word spaces under two thirds or over twice the face’s, beyond rounding', () => {
