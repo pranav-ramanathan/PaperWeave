@@ -131,7 +131,7 @@ Each run writes its details to `test-results/feel/<paper>.json`. For each criter
 it says where it happened, how many lines it counted on each page, and the first three of each
 page by name (`kept` in `score.ts`), so that what is left on a late page is named and not only
 counted. Lines that name no page, such as a caret or a paragraph, keep their first 12.
-`FEEL_DEBUG=1` also writes every recorded frame and the first build's line map and look.
+`FEEL_DEBUG=1` also writes every recorded frame and the first build's line map, look and PDF lines.
 
 ## Running it
 

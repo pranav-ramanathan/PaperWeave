@@ -877,7 +877,14 @@ for (const paper of PAPERS)
     if (process.env.FEEL_DEBUG)
       writeFileSync(
         join(RESULTS, `${tag}-build.json`),
-        JSON.stringify({ source: original, blocks: made.map.blocks, look: made.look.look }),
+        JSON.stringify({
+          source: original,
+          blocks: made.map.blocks,
+          look: made.look.look,
+          // The PDF's lines and pictures, to count a rest again from `start` in the details.
+          pdf: made.pdf,
+          rects: made.map.rects ?? null,
+        }),
       );
     add(16, agree.paragraphs - agree.same, 'first build', agree.differ);
     // What the numbers are counted over: fewer than the baseline's fails (a number that falls
