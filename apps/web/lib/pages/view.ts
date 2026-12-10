@@ -28,7 +28,7 @@ import {
   toSrc,
 } from '@paperweave/bridge';
 import { type Block, quietEnd, type Rules } from '@paperweave/layout';
-import { DEFAULT_TRANSPARENT } from '@paperweave/latex';
+import { DEFAULT_TRANSPARENT, headingKey } from '@paperweave/latex';
 import { baseKeymap } from '@tiptap/pm/commands';
 import { keymap } from '@tiptap/pm/keymap';
 import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model';
@@ -99,6 +99,7 @@ import { pressOf } from './press';
 import { readScreen } from './selection';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, columnTurns, drawSheets, type Frame, headOf, q, wholeOf } from './sheets';
+import { spaceBetween, type Stacked } from './spacing';
 import {
   apartWidth,
   itemMargins,
@@ -200,6 +201,8 @@ type Laid = {
   rough?: boolean;
   /** Set across the whole text, on a page of one column (after `\onecolumn`: `columnTurns`). */
   whole?: boolean;
+  /** What the glue above and below it is set from (spacing.ts); none for what prints nothing. */
+  stacked?: Stacked;
 };
 
 type Layout = {
@@ -387,7 +390,7 @@ function readFonts(root: HTMLElement): Fonts {
   // far below the top of its row the baseline is (settling sets a line's row so that its baseline
   // is the PDF's). Read once for each face, never for a line.
   const lines = new Map<string, HTMLElement>();
-  for (const tag of ['p', 'li', ...Object.keys(FONT_PROBES)]) {
+  for (const tag of ['p', 'li', 'h2', 'h3', 'h4', 'h5', 'h6', ...Object.keys(FONT_PROBES)]) {
     const [name, cls] = (FONT_PROBES[tag] ?? tag).split('.');
     const el = document.createElement(name);
     if (cls) el.className = cls;
@@ -451,6 +454,35 @@ const tagOf = (node: PMNode) =>
     : node.type.name === 'list_item'
       ? 'li'
       : 'p';
+
+/**
+ * A block as the glue around it sees it (spacing.ts): what it is, and where its first row's
+ * baseline is and how far its last row goes below its own. A box stands as a body row at each end.
+ * `styleTag`: the style a paragraph is set in (the abstract's), whose rows are its own.
+ */
+function stackedOf(
+  laid: Laid,
+  ctx: Ctx,
+  styleTag: string | undefined,
+  newPar: () => boolean,
+): Stacked {
+  const name = laid.node.type.name;
+  if (laid.kind === 'box') {
+    const base = ctx.fonts.baseline('p');
+    return { kind: name === 'math_block' ? 'display' : 'box', base, depth: ctx.f.lineH - base };
+  }
+  const heading = laid.kind === 'heading';
+  const tag = heading ? tagOf(laid.node) : name === 'list' ? 'li' : (styleTag ?? 'p');
+  const base = ctx.fonts.baseline(tag);
+  return {
+    kind: heading ? 'heading' : name === 'list' ? 'list' : 'text',
+    level: heading ? laid.node.attrs.level : undefined,
+    key: heading ? headingKey(laid.node.textContent) : undefined,
+    base,
+    depth: laid.lh - base,
+    newPar: name === 'paragraph' ? newPar() : undefined,
+  };
+}
 
 /**
  * A block atom's LaTeX, broken into rows as the style sheet sets it (`pre-wrap`, no stretch).
@@ -856,14 +888,13 @@ function lay(
           whole,
         };
       }
-      // The glue above: a heading's, the room below the heading before, half a line around a list
-      // or a box (`\topsep`, `\abovedisplayskip`, roughly; the look will say, P18).
-      const loose = (l: Laid) => l.kind === 'box' || l.node.type.name === 'list';
-      let space = 0;
-      if (!prev) space = 0;
-      else if (laid.kind === 'heading') space = headOf(f, node.attrs.level).above;
-      else if (prev.kind === 'heading') space = headOf(f, prev.node.attrs.level).below;
-      else if (loose(laid) || loose(prev)) space = q(f.lineH / 2);
+      // The glue above: the paper's, as its build printed it (spacing.ts).
+      laid.stacked = stackedOf(laid, ctx, role?.kind === 'text' ? role.style.tag : undefined, () =>
+        prev?.node.type.name === 'math_block'
+          ? ctx.parts.newParagraph.some((starts) => starts(node))
+          : false,
+      );
+      let space = spaceBetween(prev?.stacked ?? null, laid.stacked, f);
       // Room something drawn after the block before it takes (a callout, G1-F19).
       const glue = prev ? glueAfterOf(ctx.parts, prev.node) : 0;
       space += glue;
@@ -1068,17 +1099,29 @@ function decorateFar(laid: Laid, p: Placement['blocks'][number], f: Frame): Deco
  * draws its own box (`boxed`: a paragraph that is not valid LaTeX yet, framed and washed): as its
  * padding, the frame would be drawn round the floats over that room (P15b: a figure and a table
  * at a page's head, held there, and the damaged paragraph after them set below them).
+ *
+ * So is the room down to the head of the column a block starts (a block that did not fit in what
+ * was left of the column before, slices.ts `place`): that room is above its slice, and a slice is
+ * drawn moved to its column (`.s${k}`), the block's box with it, so as padding the room was drawn
+ * above the column the block starts, over the foot of the page before it, as far up as it was
+ * tall; a click on the text there went to the block (a paper's references after its last
+ * column's room, 345 px: the conclusion above them could not be clicked).
  */
-const placeOf = (p: Placement['blocks'][number], f: Frame, boxed = false) =>
-  p.apart
-    ? // A float: out of the flow, where the build set it (slices.ts `Placed.apart`). Above the
-      // boxes of the blocks in the flow (G1-F26): the first block set below a float at the head
-      // of a page has the float's room as its padding, and its box was over the float, so a
-      // click on the table, or on its "This did not compile", went to the equation below it.
-      `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${apartWidth(p, f)}px;height:${p.height}px;padding-top:0;z-index:1`
-    : p.pad < 0 || (boxed && p.pad > 0)
-      ? `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`
-      : `height:${p.height}px;padding-top:${p.pad}px`;
+export const placeOf = (p: Placement['blocks'][number], f: Frame, boxed = false) => {
+  // A float: out of the flow, where the build set it (slices.ts `Placed.apart`). Above the boxes
+  // of the blocks in the flow (G1-F26): the first block set below a float at the head of a page
+  // has the float's room as its padding, and its box was over the float, so a click on the table,
+  // or on its "This did not compile", went to the equation below it.
+  if (p.apart)
+    return `position:absolute;left:${target(p.slice, f).x}px;top:${p.shown![0]}px;width:${apartWidth(p, f)}px;height:${p.height}px;padding-top:0;z-index:1`;
+  if (p.pad < 0 || (boxed && p.pad > 0))
+    return `height:${p.height - p.pad}px;padding-top:0;margin-top:${p.pad}px`;
+  // The room above the head of its slice.
+  const above = Math.min(p.pad, Math.max(0, p.slice * f.colH - p.top));
+  return above > 0
+    ? `height:${p.height - above}px;padding-top:${p.pad - above}px;margin-top:${above}px`
+    : `height:${p.height}px;padding-top:${p.pad}px`;
+};
 
 /** The decorations of one block: its slice and box, and the lines of its text blocks. */
 function decorate(

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { PRELUDE } from '@paperweave/latex';
 import { type BlobStore, cutRevision, type Db, familySql, transaction } from '@paperweave/server';
 import type pg from 'pg';
 import {
@@ -75,6 +76,16 @@ import {
  */
 const TEX_TEXT =
   'utf8-biber-eps-glyphs-strings-forcedate-unicode-nullfont-csname-bbl-ended-unclosed-group-bibentry-minted-nobib-merged-opened-bibsaid-uncited-read-madebbl-cites-natbib-strict-crefs';
+
+/**
+ * The key a build is cached under: everything that can change its output. The revision's
+ * content, the toolchain, and the prelude TeX runs in front of the root file (prelude.ts): a
+ * build made with an older prelude has a log without what the new one prints, and a paper's look
+ * is made from that log and then kept through every body edit (pagesjobs.ts lookKey).
+ */
+export function buildKey(contentKey: string, image: string, prelude = PRELUDE): string {
+  return createHash('sha256').update(`${contentKey}:${image}:${TEX_TEXT}:${prelude}`).digest('hex');
+}
 
 /**
  * Where each paper's last good build leaves what it made (BUILD_WARM_DIR; empty turns it off).
@@ -232,10 +243,7 @@ export function buildNext(
     const files = (
       await db.query('select path, digest from revision_files where revision_id = $1', [revisionId])
     ).rows;
-    // Everything that can change the output: the revision's content and the toolchain.
-    const key = createHash('sha256')
-      .update(`${revision.content_key}:${image}:${TEX_TEXT}`)
-      .digest('hex');
+    const key = buildKey(revision.content_key, image);
     const common = { revision_id: revisionId, cache_key: key, compiler: revision.compiler, image };
 
     if (!revision.root) {

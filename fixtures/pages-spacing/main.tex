@@ -1,0 +1,125 @@
+% A paper whose paragraphs are set apart by space, not by an indent, for
+% tests/e2e/pages-spacing.spec.ts. Its lengths are those of the two-column conference papers that
+% do so (6pt between paragraphs, no indent; 4pt around a list, 2pt and 2pt between its items;
+% small gaps around the headings), set here with LaTeX's own commands; the words are ours. Times,
+% two columns started by \twocolumn[...] around the title, every column stretched to its foot.
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{times}
+\usepackage{amsmath}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\topsep}{4pt plus 1pt minus 2pt}
+\setlength{\itemsep}{2pt plus 1pt minus 0.5pt}
+\setlength{\parsep}{2pt plus 1pt minus 0.5pt}
+\makeatletter
+% A list of the first level keeps the lengths above (article's would set its own).
+\def\@listI{\leftmargin\leftmargini}
+\let\@listi\@listI
+\renewcommand\section{\@startsection{section}{1}{\z@}{-0.12in}{0.02in}{\large\bfseries\raggedright}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-0.10in}{0.01in}{\normalsize\bfseries\raggedright}}
+\makeatother
+\flushbottom
+
+\begin{document}
+
+\twocolumn[
+\begin{center}
+  {\Large\bfseries Room Between Paragraphs\par}
+  \vspace{1em}
+  A. Writer\par
+  \vspace{1.5em}
+\end{center}
+]
+
+\section{Introduction}
+
+Openers of a paper set without indents rely on the space between paragraphs alone. A reader finds
+where one thought ends and the next begins by the gap, so the gap has to be there on the page
+while the paper is written, not only in the printed copy.
+
+Spacing that closes up while a person types makes two paragraphs look like one. The writer then
+cannot tell whether the key they pressed made a new paragraph or a new line, and has to wait for
+the next build to find out.
+
+Columns of such a paper are stretched to their foot by the glue around lists and displays. The
+paragraphs themselves keep their fixed gap, which is what this paper is about.
+
+\subsection{What the gap is}
+
+The gap is a length the class sets once, at the start, for every paragraph that follows. It is
+added above each paragraph, after the space the lines themselves take. A list keeps its own
+lengths around it and between its items:
+\begin{itemize}
+  \item a small gap above and below the whole list;
+  \item a smaller gap between two of its items;
+  \item no indent before an item's text beyond the list's own.
+\end{itemize}
+A display keeps its own gaps above and below it as well, whatever the gap between paragraphs:
+\begin{equation}
+  g = s_{\mathrm{par}} + s_{\mathrm{line}}.
+\end{equation}
+
+The equation above adds the two lengths that separate two paragraphs, measured from one baseline
+to the next.
+
+\section{Method}
+
+We open the paper, find two paragraphs that follow one another, and measure the distance between
+the last line of the first and the first line of the second. Then we press Enter inside a
+paragraph and measure the same distance between the two halves.
+
+The distance should be the line spacing and the gap together, in both cases, to within half a
+point of what the printed paper shows.
+
+\section{Results}
+
+Every paragraph of this paper is set with the same gap above it. Where a heading comes before a
+paragraph, the heading's own gap below it comes first, and the paragraph's gap is added after it,
+as the class asks for both.
+
+The gap between two items of a list is smaller than the gap between paragraphs. Items belong
+together, and a reader should see them as parts of one list rather than as paragraphs of their
+own, so the class keeps them closer.
+
+A display is set apart by its own lengths, which are larger than the gap between paragraphs in
+this paper. Text that goes on after a display without a blank line is still the same paragraph,
+and only the display's gap is set before it.
+
+Columns end at the same height on every page. The glue that may stretch is stretched to make them
+so, and the paragraph gaps, which may not, stay as they are; a column that ends early shows that
+something could not stretch enough.
+
+\subsection{Pressing Enter}
+
+Pressing Enter in the middle of a paragraph makes two paragraphs. In a paper without indents the
+only sign of that on the page is the gap that opens between them, which should open at once,
+before any build.
+
+Pressing Enter at the end of a paragraph makes an empty paragraph after it. Typing there starts
+new text with the gap above it, and the text below moves down by the gap and the new lines.
+
+\subsection{Typing in a list}
+
+Typing in an item of a list moves only the lines of that item and what follows it. The gaps
+around the list and between its items stay where they were.
+
+\section{Discussion}
+
+A page that keeps the paper's own gaps while it is edited looks like the printed paper at every
+moment. The writer sees the paragraphs they make as the reader will see them, and nothing moves
+when the build comes back.
+
+Where the build has not said what the gaps are, the page keeps the gaps it always had: none between
+paragraphs, half a line around a list or a display, and the usual gaps around a heading.
+
+Papers that indent their paragraphs instead have no gap between paragraphs at all, and their pages
+are set exactly as before.
+
+\section{Conclusion}
+
+The gap between paragraphs is a number every build prints. Using it costs nothing, and it makes a
+paper without indents readable while it is being written.
+
+\end{document}
