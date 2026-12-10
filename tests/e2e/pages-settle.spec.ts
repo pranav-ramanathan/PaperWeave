@@ -528,4 +528,13 @@ test('text deleted above a heading: the heading and the paragraph under it go up
   // off TeX's room for the heading (the page's own glue around it).
   expect(after[at + 1].top - before[at + 1].top).toBeLessThan(-line / 2);
   expect(Math.abs(gap(after) - gap(before))).toBeLessThan(line / 2);
+  // And every paragraph under it moved by a whole number of lines, as TeX will move them (half a
+  // point, the feel check's tolerance, is two thirds of a pixel).
+  for (let i = at + 1; i < after.length; i++) {
+    const moved = after[i].top - before[i].top;
+    expect(
+      Math.abs(moved - Math.round(moved / line) * line),
+      `paragraph ${i} moved ${moved}`,
+    ).toBeLessThan(2 / 3);
+  }
 });
