@@ -878,7 +878,10 @@ Survey evidence \citep{k} supports the claim.
 
     const opaqueProjects: [string, Record<string, string>][] = [
       ['the root', { 'main.tex': citationPaper(optionalCitet) }],
-      ['a loaded style', { 'main.tex': citationPaper('\\usepackage{own}'), 'own.sty': optionalCitet }],
+      [
+        'a loaded style',
+        { 'main.tex': citationPaper('\\usepackage{own}'), 'own.sty': optionalCitet },
+      ],
     ];
     test.each(opaqueProjects)(
       'an opaque declaration in %s leaves the citation pending without its own evidence',

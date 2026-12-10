@@ -104,9 +104,7 @@ test('the breaker reserves the drawn width of both narrow and wide citation plac
       ['\\cite{new}', 16.66],
       ['\\citep{new}', 36.66],
     ] as const) {
-      const node = { type: { name: 'cite' }, marks: [], attrs: { src } } as Parameters<
-        typeof draw
-      >[0];
+      const node = schema.nodes.cite.create({ src });
       const view = draw(node, {} as Parameters<typeof draw>[1], () => 0);
       const mark = view.dom as HTMLElement;
       expect(mark.textContent).toBe('[…]');
