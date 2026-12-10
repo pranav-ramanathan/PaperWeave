@@ -38,7 +38,8 @@ import { type LineMap, type Piece, quietOf } from '@paperweave/latex';
 // Not in the package's index; the spelling the line map compares the PDF and the source in.
 import { canon } from '../../../../packages/latex/src/linemap.ts';
 import { asBuilt, carry, type Here } from './carry';
-import { type AuxCite, citeByForm, citeForms, drawableCites } from './citeform';
+import { type AuxCite, citeByForm, citeForms, drawableCites, withNatbib } from './citeform';
+import { citationOf } from './nodes/macro';
 
 /** A text item of a page as pdf.js gives it: `transform[4]`, `transform[5]` is its origin. */
 export type PageItem = {
@@ -217,6 +218,7 @@ export function printedRuns(
   here: readonly Here<unknown>[],
   file?: string | null,
   paper?: string,
+  macros?: Readonly<Record<string, string>>,
 ): Map<string, Run> {
   const out = new Map<string, Run>();
   const unsure = new Set<string>();
@@ -242,7 +244,7 @@ export function printedRuns(
     out.set(src, { text: run.text, mono: run.mono });
   }
   for (const src of unsure) out.delete(src);
-  for (const [src, run] of citedByLabel(map, here, out, file, paper))
+  for (const [src, run] of citedByLabel(map, here, out, file, paper, macros))
     if (!out.has(src)) out.set(src, run);
   return out;
 }
@@ -262,24 +264,71 @@ export function citedByLabel(
   proven: ReadonlyMap<string, Run>,
   file?: string | null,
   paper?: string,
+  macros?: Readonly<Record<string, string>>,
 ): Map<string, Run> {
   const out = new Map<string, Run>();
-  if (!map.cites || typeof map.cites !== 'object') return out;
-  const cites = drawableCites(map.cites, paper);
-  const forms = citeForms(
-    [...proven].map(([src, run]) => [src, run.text] as const),
-    cites,
-  );
-  if (!forms.size) return out;
+  const typed = citeTyper(map, proven, paper, macros);
+  if (!typed) return out;
   const seen = asBuilt(map.blocks, here, file);
   for (const h of here) {
     if (!seen.has(h.node)) continue;
     for (const p of h.pieces) {
       if (p.k !== 'atom' || p.type !== 'cite') continue;
       const src = h.text.slice(p.s, p.e);
-      const text = citeByForm(src, forms, cites);
+      const text = typed(src);
       if (text !== undefined) out.set(src, { text, mono: false });
     }
+  }
+  return out;
+}
+
+/** What a citation prints, by its LaTeX as written (`\citep{k}`), where it can be said. */
+export type CiteTyper = (src: string) => string | undefined;
+
+/**
+ * What any citation prints by the labels of a build's .aux and the forms of the citations its PDF
+ * proved (`citedByLabel`), and by natbib's rules where the paper's citations are natbib's
+ * (citeform.ts `withNatbib`). PRINTED-INLINE: also a citation written since that build, of keys it
+ * gave labels to: it is drawn as that build would have printed it, where until now it was its
+ * key, muted, until the next build. `macros`, the paper's definitions by name: a macro that stands
+ * for one citation command (`\yrcite{k}` for `\citeyearpar{k}`, or `\cite` redefined as
+ * `\citep`) prints as that command does (macro.ts `citationOf`). Null where the map has no labels
+ * or no form is known.
+ */
+export function citeTyper(
+  map: LabelledMap,
+  proven: ReadonlyMap<string, Run>,
+  paper?: string,
+  macros: Readonly<Record<string, string>> = {},
+): CiteTyper | null {
+  if (!map.cites || typeof map.cites !== 'object') return null;
+  const cites = drawableCites(map.cites, paper);
+  const forms = withNatbib(
+    citeForms(
+      [...proven].map(([src, run]) => [src, run.text] as const),
+      cites,
+    ),
+    cites,
+    paper,
+    citeAliases(macros),
+  );
+  if (!forms.size) return null;
+  return (src) => {
+    const text = citeByForm(src, forms, cites);
+    if (text !== undefined) return text;
+    const as = citationOf(src, macros);
+    return as && as !== src ? citeByForm(as, forms, cites) : undefined;
+  };
+}
+
+/** The paper's macros that stand for one citation command, by name: the command, by its name. */
+function citeAliases(macros: Readonly<Record<string, string>>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of Object.keys(macros)) {
+    if (!/^\\[a-zA-Z]+$/.test(name)) continue;
+    const as = citationOf(`${name}{k}`, macros);
+    const cmd = as ? /^\\([a-zA-Z]+\*?)\{k\}$/.exec(as)?.[1] : undefined;
+    if (cmd) out[name.slice(1)] = cmd;
   }
   return out;
 }

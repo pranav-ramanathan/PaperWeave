@@ -13,10 +13,22 @@
 // CITE-AUX: the map carries the label the build's .aux gave each citation key (`cites`, made by
 // the worker, apps/workers linemap.ts), so that a citation in a paragraph the map cannot prove
 // is drawn as the build printed it too (printed.ts `citedByLabel`).
+//
+// PRINTED-INLINE: and `cite` says what any citation prints by the latest build's labels and the
+// forms its PDF proved (printed.ts `citeTyper`): also one written since that build, which was its
+// key, muted, until the next build had seen it.
 import type { LineMap } from '@paperweave/latex';
 import { pdfjsLoader } from './pdfdoc';
 import type { Here } from './carry';
-import { type LabelledMap, type PageText, pagesNeeded, printedRuns, type Run } from './printed';
+import {
+  type CiteTyper,
+  citeTyper,
+  type LabelledMap,
+  type PageText,
+  pagesNeeded,
+  printedRuns,
+  type Run,
+} from './printed';
 import { againIn, type Heard, onBuilds, RETRY_MS } from './settle';
 
 /** How the feed meets the world: the network, the PDF and the clock, given so tests can drive them. */
@@ -90,6 +102,11 @@ export type PrintedFeed = {
   get(): ReadonlyMap<string, string>;
   /** The same, with whether the PDF set each in a fixed-pitch face. */
   runs(): ReadonlyMap<string, Run>;
+  /**
+   * What a citation prints by the latest build's labels and forms where they say (printed.ts
+   * `citeTyper`), whether or not a build has seen it; else undefined.
+   */
+  cite(src: string): string | undefined;
   stop(): void;
 };
 
@@ -105,6 +122,8 @@ export function printedFeed(
     file(): string | null;
     /** The file's LaTeX: its preamble says which citations may be drawn from the .aux. */
     paper?(): string;
+    /** The paper's definitions, by name: a macro may stand for a citation command. */
+    macros?(): Readonly<Record<string, string>> | undefined;
     told(build: string, changed: boolean): void;
     /** Where the builds are heard from; the build pane's, unless a test says otherwise. */
     builds?: (tell: (h: Heard | null) => void) => () => void;
@@ -112,6 +131,7 @@ export function printedFeed(
   deps: FeedDeps = browserFeedDeps(),
 ): PrintedFeed {
   let printed = new Map<string, Run>();
+  let typer: CiteTyper | null = null;
   let texts = new Map<string, string>();
   let h: Heard | null = null;
   let done: string | null = null;
@@ -120,7 +140,17 @@ export function printedFeed(
   let cancel: (() => void) | null = null;
   let stopped = false;
 
-  const finish = (build: string, got: Map<string, Run>) => {
+  /** Whether a citation in the text that no build printed is said otherwise by `a` than `b`. */
+  const typedOtherwise = (a: CiteTyper | null, b: CiteTyper | null, said: Map<string, Run>) =>
+    o.here().some((h) =>
+      h.pieces.some((p) => {
+        if (p.k !== 'atom' || (p.type !== 'cite' && p.type !== 'raw')) return false;
+        const src = h.text.slice(p.s, p.e);
+        return !said.has(src) && a?.(src) !== b?.(src);
+      }),
+    );
+
+  const finish = (build: string, got: Map<string, Run>, nextTyper = typer) => {
     if (stopped) return;
     asking = null;
     done = build;
@@ -128,8 +158,11 @@ export function printedFeed(
     const same = (a: Run | undefined, b: Run) =>
       !!a && a.text === b.text && a.mono === b.mono && a.em === b.em;
     const changed =
-      next.size !== printed.size || [...next].some(([k, v]) => !same(printed.get(k), v));
+      next.size !== printed.size ||
+      [...next].some(([k, v]) => !same(printed.get(k), v)) ||
+      (nextTyper !== typer && typedOtherwise(typer, nextTyper, next));
     printed = next;
+    typer = nextTyper;
     if (changed) texts = new Map([...next].map(([k, v]) => [k, v.text]));
     o.told(build, changed);
   };
@@ -152,7 +185,11 @@ export function printedFeed(
       const pages = await deps.pages(`${base}/pdf`, wanted).catch(() => null);
       if (stopped || asking !== build) return;
       // The text blocks are read again: they are the ones the print is carried to.
-      finish(build, pages ? printedRuns(map, pages, o.here(), o.file(), o.paper?.()) : new Map());
+      if (!pages) return finish(build, new Map());
+      const [paper, macros] = [o.paper?.(), o.macros?.() ?? {}];
+      const got = printedRuns(map, pages, o.here(), o.file(), paper, macros);
+      // From what this build proved alone: an earlier build's label of a key may be another.
+      finish(build, got, citeTyper(map, got, paper, macros) ?? typer);
     };
     deps.fetch(`${base}/lines`).then(
       (res) =>
@@ -182,6 +219,7 @@ export function printedFeed(
   return {
     get: () => texts,
     runs: () => printed,
+    cite: (src) => typer?.(src),
     stop() {
       stopped = true;
       off();

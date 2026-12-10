@@ -54,13 +54,18 @@ export const cites: PagesFeature = {
     const printed = () => feed?.get() ?? new Map<string, string>();
     /** The build whose printed text the atoms are drawn with. */
     let printedBy: string | null = null;
+    // PRINTED-INLINE: a citation no build printed where it stands, by the latest build's labels.
+    const typed = (src: string) => feed?.cite(src);
+    const cite = citeKind(printed, bibliography, typed);
     const kinds = [
-      citeKind(printed, bibliography),
+      cite,
       refKind(printed, numbers),
-      // In the face the paper's definitions name (G1-F27: `\sys` = `\textsf{Ward}` in sans).
+      // In the face the paper's definitions name (G1-F27: `\sys` = `\textsf{Ward}` in sans); a
+      // paper's macro that stands for a citation as that citation (`\yrcite{k}`).
       commandKind(
         () => feed?.runs() ?? new Map(),
         () => source.macros?.(),
+        (citation) => cite.shown(citation),
       ),
       footmarkKind(env.bridge, () => {
         // Asked while the editor is being made too (its first layout): then there is none yet.
@@ -102,7 +107,7 @@ export const cites: PagesFeature = {
     const drawnOtherwise = (node: PMNode) => {
       const kind = kinds.find((k) => k.type === node.type.name && (!k.draws || k.draws(node)));
       const how = kind?.shown(node.attrs.src as string, node).how;
-      return how === 'key' || how === 'unknown' || how === 'source';
+      return how === 'key' || how === 'unknown' || how === 'source' || how === 'pending';
     };
     /** What an atom shows has changed: draw them again, and break the blocks that hold them. */
     let scheduled = false;
@@ -204,6 +209,7 @@ export const cites: PagesFeature = {
           here: () => textBlocks(env.bridge, view.state.doc),
           file: () => source.path ?? null,
           paper: () => source.ytext.toString(),
+          macros: () => source.macros?.(),
           told(build, differs) {
             printedBy = build;
             // The look may have named another sans (Helvetica beside Times): asked for.
@@ -231,6 +237,7 @@ export const cites: PagesFeature = {
           if (how === 'key' || how === 'unknown')
             said = `a ${kind.noun} is shown by its key, not as the PDF prints it`;
           else if (how === 'source') said = `a ${kind.noun} is shown as its LaTeX`;
+          else if (how === 'pending') said = `a ${kind.noun} is not built yet`;
           // Printed, but in another face or size than the PDF's (G1-F27).
           else said = atoms.notAsBuilt(child);
           return false;
