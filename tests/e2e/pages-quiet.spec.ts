@@ -491,6 +491,8 @@ test('the feel recorder counts an idle margin mark and exempts the selected mark
       ),
     );
   expect(await read()).toEqual(['p1 a mark in the margin: "A label"']);
-  await page.locator('.pg-nil').evaluate((block) => block.classList.add('ProseMirror-selectednode'));
+  await page
+    .locator('.pg-nil')
+    .evaluate((block) => block.classList.add('ProseMirror-selectednode'));
   expect(await read()).toEqual([]);
 });
