@@ -41,6 +41,12 @@ export type HeadingStyle = {
   below?: Maybe<number>;
   belowAgree?: number;
   numberSample: string[];
+  /**
+   * Each heading of the kind found, in the source's order, with its own gaps (baseline to
+   * baseline, in points), by its title's `headingKey` (@paperweave/latex): null where the PDF
+   * did not show one. Only in a paper's own look.
+   */
+  each?: { key: string; above: Maybe<number>; below: Maybe<number> }[];
 };
 
 export type HeadingKind = 'section' | 'subsection' | 'paragraph';

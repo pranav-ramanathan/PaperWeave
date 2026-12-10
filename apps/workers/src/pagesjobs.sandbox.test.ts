@@ -10,7 +10,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import type { PaperLook } from '@paperweave/latex';
+import { LOOK_VERSION, type PaperLook } from '@paperweave/latex';
 import {
   appendUpdate,
   blobStore,
@@ -166,7 +166,12 @@ test.skipIf(skip)(
       const one = await row(first);
       expect(one.look_state).toBe('ready');
       const made = await look(first);
-      expect(made).toMatchObject({ v: 2, confidence: 'high', reasons: [], usable: true });
+      expect(made).toMatchObject({
+        v: LOOK_VERSION,
+        confidence: 'high',
+        reasons: [],
+        usable: true,
+      });
       expect(made.columns).toHaveLength(2);
       expect(made.tex?.hyphenpenalty).toBe(750);
       // Then the line map; then nothing.

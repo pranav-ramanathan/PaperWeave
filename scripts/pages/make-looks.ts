@@ -181,9 +181,13 @@ async function lookOf(name: string, source: string) {
     }
     const pdf = readFileSync(join(out, result.pdf));
     const bytes = new Uint8Array(pdf);
-    return await makeLook(`${name}.pdf`, bytes, result.log, {
+    const look = await makeLook(`${name}.pdf`, bytes, result.log, {
       'main.tex': new Uint8Array(Buffer.from(source)),
     });
+    // Each heading's own gaps are the sample's, not those of a paper set in the class: a paper's
+    // "Introduction" is not the sample's.
+    for (const h of Object.values(look.headings)) delete h.each;
+    return look;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
