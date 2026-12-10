@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { LineMap } from '../../packages/latex/src/linemap';
 import { readZip, writeZip } from '../../packages/server/src/archive';
+import { hidden, overlaps } from '../../scripts/pages/feel/frames';
 import { installRecorder, type RecorderApi } from '../../scripts/pages/feel/record';
 import {
   atRest,
@@ -316,8 +317,6 @@ const drawing = (block: Locator) =>
             (rect.top + rect.bottom) / 2,
           );
           fragments.push({
-            top: rect.top,
-            bottom: rect.bottom,
             hit: el.contains(hit),
             past: rect.right - box.right,
           });
@@ -386,9 +385,22 @@ test('an unpinned line with a wide raw command keeps its wrapped text clear of t
     expect(after.reserved).toBeCloseTo(after.drawn, 2);
     expect([...body.fragments, ...after.fragments].every((r) => r.hit)).toBe(true);
     expect(Math.max(...body.fragments.map((r) => r.past))).toBeLessThanOrEqual(1 / 64);
-    expect(Math.max(...body.fragments.map((r) => r.bottom))).toBeLessThanOrEqual(
-      Math.min(...after.fragments.map((r) => r.top)),
-    );
+
+    // Range rectangles include the face's full ascent and descent. The feel check compares
+    // the ink bands of the painted rows, which can be clear even when those rectangles meet.
+    await page.evaluate(installRecorder);
+    const pair = await first.evaluate((p) => {
+      const target = [...p.parentElement!.children].indexOf(p);
+      const recorder = (window as unknown as { __feel: RecorderApi }).__feel;
+      const frame = recorder.snapshot('raw command and its successor');
+      return {
+        ...frame,
+        rows: frame.rows.filter((row) => row.block === target || row.block === target + 1),
+      };
+    });
+    expect(new Set(pair.rows.map((row) => row.block)).size).toBe(2);
+    expect(overlaps(pair), `${breaker}: the two paragraphs’ ink bands do not overlap`).toEqual([]);
+    expect(hidden(pair), `${breaker}: no painted rows are hidden`).toEqual([]);
   }
   await savedBytes(page, source, () => exported(page), { within: 30_000 });
 });
