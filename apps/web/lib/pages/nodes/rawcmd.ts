@@ -70,6 +70,8 @@ export function commandShown(
   const set = typeset(src, macros);
   const face = commandFace(src, macros);
   if (!run) {
+    // A command that prints nothing where it stands: no room (`\newpage`).
+    if (set && !set.text) return { text: '', how: 'quiet', says: src };
     if (set) {
       // Set by the page, not proven by a build: no width the PDF said, the face its LaTeX names.
       const shown: Shown = { text: set.text, how: 'typeset', says: src };

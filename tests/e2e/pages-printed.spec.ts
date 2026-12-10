@@ -81,7 +81,11 @@ if (KIT)
         'icml2027.sty',
         'icml_numpapers.pdf',
       ]),
-    raised: { drawn: 'Equal contribution', source: '\\textsuperscript{*}Equal contribution' },
+    // (TeX breaks "contribution" over two lines.)
+    raised: {
+      drawn: 'in superscript, and the term',
+      source: '\\textsuperscript{*}Equal contribution',
+    },
     address: 'provided on the conference website',
   });
 
@@ -215,7 +219,8 @@ const under = (rows: Row[], all: Row[]) =>
 const latexIn = (rows: Row[], pdf: string) =>
   rows.flatMap((r) =>
     (r.text.match(/\\[A-Za-z@]+/g) ?? [])
-      .filter((w) => !pdf.includes(w))
+      // (The PDF's text items of a formula, `$\mathtt{\backslash begin}$`, are apart.)
+      .filter((w) => !squash(pdf).includes(w))
       .map((w) => `${w} in "${r.text.slice(0, 50)}"`),
   );
 

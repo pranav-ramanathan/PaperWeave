@@ -16,6 +16,8 @@
 // - `\textsuperscript{..}` raised and small, `\textsubscript{..}` lowered and small;
 // - TeX's logos (`\LaTeX`, drawn as the kernel sets it: logo.ts);
 // - a few text symbols that are commands of their own (`\dag`, `\S`, `\P`, ...);
+// - nothing at all for a command that prints nothing where it stands (`\newpage`, `\appendix`,
+//   `\onecolumn`), which takes no room;
 // - the face commands (`\textsf{..}`, `\emph{..}`, ...) around any of these or plain words;
 // - a paper's own macro, written with its arguments in braces, read through its body (its face is
 //   told by macroface.ts, as for a built one).
@@ -99,6 +101,18 @@ const SYMBOLS: Record<string, string> = {
   l: 'ł',
   L: 'Ł',
 };
+
+/**
+ * Commands that print nothing where they stand: they start a page or a column, turn the columns,
+ * or set how the paragraphs after them are set (ICML's appendix: `\newpage \appendix \onecolumn`
+ * as a paragraph of their own). The layout reads what they do (sheets.ts `columnSwitch`).
+ */
+const NOTHING = new Set([
+  ...['newpage', 'clearpage', 'cleardoublepage', 'pagebreak', 'nopagebreak', 'appendix'],
+  ...['onecolumn', 'twocolumn', 'centering', 'raggedright', 'raggedleft', 'par', 'vfill'],
+  ...['smallskip', 'medskip', 'bigskip', 'null', 'relax', 'FloatBarrier', 'balance', 'sloppy'],
+  ...['fussy', 'frenchspacing', 'nonfrenchspacing'],
+]);
 
 /** The face commands, whose words are printed as they are (their face is macroface.ts's). */
 const FACES = new Set([
@@ -224,6 +238,10 @@ function set(src: string, macros: Readonly<Record<string, string>>, depth: numbe
     if (!got || got.rest) return null;
     const got1 = inner(got.args[0]!, macros, depth);
     return got1 && (name === 'texttt' ? { ...got1, mono: true } : got1);
+  }
+  if (NOTHING.has(name)) {
+    // `\pagebreak[4]` takes how much it asks for; nothing else may follow.
+    return rest.replace(/^(?:\[[0-4]\]|\{\})/, '').trim() ? null : { text: '' };
   }
   if (SYMBOLS[name] !== undefined) {
     if (rest.replace(/^\{\}/, '').trim()) return null;

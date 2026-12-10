@@ -334,6 +334,11 @@ describe('any other inline command (G1)', () => {
     expect(shown('\\lstinline|q.len|')).toMatchObject({ text: 'q.len' });
     expect(shown('\\mintinline{python}{x = 1}')).toMatchObject({ text: 'x = 1', mono: true });
     expect(shown('\\dag').text).toBe('†');
+    expect(shown('\\textless{}').text).toBe('<');
+    // Nothing for what prints nothing where it stands: it takes no room (ICML's appendix).
+    for (const src of ['\\newpage', '\\appendix', '\\onecolumn', '\\pagebreak[4]', '\\clearpage{}'])
+      expect(shown(src), src).toEqual({ text: '', how: 'quiet', says: src });
+    expect(shown('\\newpage x').how).toBe('source');
     // A face around any of them: in its face (macroface.ts).
     expect(shown('\\textsf{Ward}')).toMatchObject({ text: 'Ward', how: 'typeset' });
     expect(shown('\\texttt{\\textsuperscript{a}}')).toMatchObject({
