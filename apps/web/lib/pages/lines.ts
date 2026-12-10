@@ -70,9 +70,11 @@ export type Line = {
    * at their size.
    */
   fit?: number;
-  /** What of `natural` is drawn at its own size whatever `fit` is: the line's atoms, italic
-   * corrections and hyphen. Set with `fit`. */
-  fixed?: number;
+  /**
+   * `natural` as drawn with the letters at `fit` of their size, measured at that size (`atShare`);
+   * its atoms, italic corrections and hyphen are at their own. Set with `fit`.
+   */
+  fitted?: number;
 };
 
 /** A CSS font, as `ctx.font` and the `font` property write it. */
@@ -589,8 +591,7 @@ function texLines(
 export function drawnWidth(para: Para, l: Line): number {
   let gaps = 0;
   for (let c = l.from; c < l.to - l.trail; c++) if (isGap(para.text[c])) gaps++;
-  const fixed = l.fixed ?? 0;
-  return (l.fit ?? 1) * (l.natural - fixed) + fixed + l.space * gaps;
+  return (l.fitted ?? l.natural) + l.space * gaps;
 }
 
 /**
@@ -626,10 +627,12 @@ export const FIT = 0.03;
  * How a line of TeX's is fitted to its room (`room`): by its word spaces (`gaps` of them, the
  * face's own `face` wide) as far as `SHRINK` and `STRETCH` let them go; what they cannot take is
  * taken out of the letters, or given to them, within `FIT`. `sized` is the width that is drawn
- * with the letters (the spaces' own in it), `fixed` the rest of the line. Gives the word spacing
- * added to each space and the letters' share of their size (`Line.fit`). Where even that is not
- * enough the spaces stay at their least or most: the line is then wider than its room
- * (`tooWide`), or ends short of it. A line without spaces is only narrowed.
+ * with the letters (the spaces' own in it), `fixed` the rest of the line; `at` gives `sized` as
+ * drawn at a share of its size (`atShare`). Gives the word spacing added to each space, the
+ * letters' share of their size (`Line.fit`) and the line's width so drawn before its spacing
+ * (`Line.fitted`). Where even that is not enough the spaces stay at their least or most: the line
+ * is then wider than its room (`tooWide`), or ends short of it. A line without spaces is only
+ * narrowed.
  */
 export function fitLine(
   sized: number,
@@ -637,24 +640,64 @@ export function fitLine(
   gaps: number,
   face: number,
   room: number,
-): { space: number; fit: number } {
+  at: (share: number) => number = (share) => share * sized,
+): { space: number; fit: number; drawn: number } {
   const least = (1 - SHRINK) * face;
   const most = (1 + STRETCH) * face;
-  // The letters' share that draws every space at `gap`: k·sized + fixed + gaps·(gap − k·face) = room.
-  const letters = sized - gaps * face;
-  const shareFor = (gap: number) => (room - fixed - gaps * gap) / letters;
   let fit = 1;
-  if (letters > 0) {
+  let drawn = sized;
+  if (sized - gaps * face > 0) {
     const plain = room - sized - fixed;
-    // Kept to four places, as written in the style, on the side that keeps the spaces inside.
-    if (gaps ? plain < gaps * (least - face) : plain < 0)
-      fit = Math.max(1 - FIT, Math.floor(shareFor(least) * 1e4) / 1e4);
-    else if (gaps && plain > gaps * (most - face))
-      fit = Math.min(1 + FIT, Math.ceil(shareFor(most) * 1e4) / 1e4);
+    const narrow = gaps ? plain < gaps * (least - face) : plain < 0;
+    if (narrow || (gaps && plain > gaps * (most - face))) {
+      // The share that draws every space at `gap`: the letters without their spaces then take
+      // `want`. Drawn at a share of their size they are not that share of their width: the
+      // browser's width moves in steps as the size does (`atShare`), and a share within a step
+      // of their size may draw them as wide as at it. So the share is found from what they
+      // measure at it, going on from there by a step that doubles, until the spaces are inside.
+      // Kept to four places, as the style writes it, on the side that keeps them so.
+      const want = room - fixed - gaps * (narrow ? least : most);
+      const round = narrow ? Math.floor : Math.ceil;
+      const away = narrow ? -1 : 1;
+      let letters = sized - gaps * face;
+      for (let step = 1e-4; ; step *= 2) {
+        const guess = round(((fit * want) / letters) * 1e4) / 1e4;
+        const further = Math.round(away * Math.max(away * guess, away * fit + step) * 1e4) / 1e4;
+        const next = Math.min(1 + FIT, Math.max(1 - FIT, further));
+        if (next === fit) break;
+        fit = next;
+        drawn = at(fit);
+        letters = drawn - gaps * fit * face;
+        if (narrow ? letters <= want : letters >= want) break;
+      }
+    }
   }
-  if (!gaps) return { space: 0, fit };
-  const space = (room - fit * sized - fixed) / gaps;
-  return { space: Math.min(most - fit * face, Math.max(least - fit * face, space)), fit };
+  if (!gaps) return { space: 0, fit, drawn: drawn + fixed };
+  const space = (room - drawn - fixed) / gaps;
+  return {
+    space: Math.min(most - fit * face, Math.max(least - fit * face, space)),
+    fit,
+    drawn: drawn + fixed,
+  };
+}
+
+/** The size a CSS font names, in pixels. */
+const FONT_PX = /(\d*\.?\d+)px/;
+
+/**
+ * `measure` for text drawn at `share` of its font's size (`Line.fit`), measured at that size: the
+ * browser rounds each glyph's advance to its layout unit at the size it draws it (1/64 px), so
+ * letters at 98% of their size are not 98% of their width, by up to half a pixel over a line
+ * (measured in Chromium: Termes at 13 to 27 px, shares 0.97 to 1.03). A font that names no size
+ * (a test's, a font table's) is scaled.
+ */
+export function atShare(measure: Measure, share: number): Measure {
+  return (text, font) => {
+    const px = FONT_PX.exec(font);
+    return px
+      ? measure(text, font.replace(FONT_PX, `${+px[1] * share}px`))
+      : share * measure(text, font);
+  };
 }
 
 /**
@@ -689,8 +732,10 @@ export function texLine(
     if (r.atom !== undefined) fixed += r.atom;
     if (correctionIn(r, from, end, para.text.length)) fixed += r.italic!;
   }
-  const { space, fit } = fitLine(natural - fixed, fixed, gaps, face, room);
-  return { from, to, trail, hyphen, space, natural, ...(fit !== 1 ? { fit, fixed } : {}) };
+  // The letters at a share of their size, measured so: what of the line is not at its own size.
+  const at = (share: number) => widthOf(para, from, end, atShare(measure, share)) - fixed + dash;
+  const { space, fit, drawn } = fitLine(natural - fixed, fixed, gaps, face, room, at);
+  return { from, to, trail, hyphen, space, natural, ...(fit !== 1 ? { fit, fitted: drawn } : {}) };
 }
 
 /**
@@ -866,7 +911,7 @@ export function lineDecorations(
       }
       // A fitted line's letters are drawn at their share of their size (`Line.fit`), and its
       // spaces' own width with them. On its text only: the editor puts a decoration's attributes
-      // on an atom's own element, which is drawn at its size (`Line.fixed`).
+      // on an atom's own element, which is drawn at its size (`Line.fitted`).
       const sized = {
         ...a,
         style: `${spacing}${spacing ? ';' : ''}font-size:${+line.fit.toFixed(4)}em`,

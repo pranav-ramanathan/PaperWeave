@@ -224,6 +224,17 @@ const notFilled = (lines: Drawn[]) =>
     .filter((l) => !l.last && Math.abs(l.short) > 0.5)
     .map((l) => `${l.short} px short of the column: “${l.text}”`);
 
+/**
+ * Lines that end past their column by more than the browser's rounding of a box (1/64 px). Its
+ * letters measured at their share of their width, not at the size they are drawn at, a line
+ * came out a few tenths of a pixel wider than its column; while the paper was typed in it then
+ * wrapped at an atom's edge, onto a row TeX did not make (owner's ICML paper: "to spec-").
+ */
+const pastColumn = (lines: Drawn[]) =>
+  lines
+    .filter((l) => l.short < -1 / 64)
+    .map((l) => `${-l.short} px past the column: “${l.text}”`);
+
 test('the lines a build lands keep word spaces between two thirds and twice the face’s, and fill their column', async ({
   browser,
 }) => {
@@ -238,6 +249,7 @@ test('the lines a build lands keep word spaces between two thirds and twice the 
   );
   expect(badSpaces(rest), 'word spaces at rest').toEqual([]);
   expect(notFilled(rest), 'lines at rest').toEqual([]);
+  expect(pastColumn(rest), 'lines at rest').toEqual([]);
   // Some of TeX's lines are tighter than a space may go: their letters were narrowed.
   expect(rest.filter((l) => l.fit < 1).length, 'lines drawn with narrowed letters').toBeGreaterThan(
     0,
@@ -258,6 +270,7 @@ test('the lines a build lands keep word spaces between two thirds and twice the 
   );
   expect(badSpaces(landed), 'word spaces after the build landed').toEqual([]);
   expect(notFilled(landed), 'lines after the build landed').toEqual([]);
+  expect(pastColumn(landed), 'lines after the build landed').toEqual([]);
 });
 
 test('a line drawn with narrowed letters: a click and the arrow keys put the caret between the letters drawn there, and its ligatures are one glyph', async ({

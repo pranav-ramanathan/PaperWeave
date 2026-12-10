@@ -9,7 +9,7 @@ import { describe, expect, test } from 'vitest';
 import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
 import { carry, contentOffset, type Here, printedSpan } from './carry';
 import { AHEAD, BUILDING, MATCHES, pageStatus } from './honest';
-import { ATOM, FIT, type Line, type Measure, type Para, type Setting } from './lines';
+import { ATOM, drawnWidth, FIT, type Line, type Measure, type Para, type Setting } from './lines';
 import {
   type Heard,
   heardBuilds,
@@ -219,11 +219,11 @@ describe('pinnedLines', () => {
   });
 
   // A line as the page draws it: each word space is the face's space at the letters' size and the
-  // spacing added to it; the letters (all of this font's line) at the share `fit` of their size.
+  // spacing added to it; the letters (all of this font's line) at the share `fit` of their size,
+  // and what is drawn at its own size (`fixed`: an atom, a hyphen) at that.
   const gapOf = (l: Line) => (l.fit ?? 1) * 3 + l.space;
-  const widthDrawn = (p: Para, l: Line) => {
+  const widthDrawn = (p: Para, l: Line, fixed = 0) => {
     const gaps = [...p.text.slice(l.from, l.to - l.trail)].filter((c) => c === ' ').length;
-    const fixed = l.fixed ?? 0;
     return (l.fit ?? 1) * (l.natural - fixed) + fixed + gaps * l.space;
   };
 
@@ -316,10 +316,79 @@ describe('pinnedLines', () => {
       measure,
     )!;
     expect(line.natural).toBe(235);
-    expect(line.fixed).toBe(37);
+    expect(line.fitted).toBeCloseTo(line.fit! * (235 - 37) + 37, 9);
     expect(gapOf(line)).toBeGreaterThanOrEqual(2);
     expect(gapOf(line)).toBeLessThan(2.01);
-    expect(widthDrawn(p, line)).toBeCloseTo(228 - 0.04, 6);
+    expect(widthDrawn(p, line, 37)).toBeCloseTo(228 - 0.04, 6);
+  });
+
+  test('a fitted line is measured at the size its letters are drawn at, and fills its room so (line-fit)', () => {
+    // As Chromium draws: each glyph's advance at the size it is drawn at, to its layout unit
+    // (1/64 px). Letters at 98% of their size are then not 98% of their width, by up to half a
+    // pixel over a line (Termes, 13 to 27 px), and a line fitted by its share wrapped while the
+    // paper was typed in (owner's ICML paper, edit 2: "to spec-" went onto a row of its own).
+    const drawnAt: Measure = (text, font) => {
+      const px = Number(/([\d.]+)px/.exec(font)![1]);
+      return [...text].reduce((s, c) => s + Math.round((c === ' ' ? 0.3 : 0.7) * px * 64) / 64, 0);
+    };
+    const font = 'normal 400 10px f';
+    const p: Para = {
+      text: 'aaaaaaaaaaaaa bbbbbbbbbbbbb cccc dd',
+      runs: [{ from: 0, to: 35, font }],
+    };
+    // What the page draws: the text at `fit` of its size as the style writes it, and the spacing.
+    const browser = (l: Line) => {
+      const size = `normal 400 ${10 * +(l.fit ?? 1).toFixed(4)}px f`;
+      return drawnAt(p.text.slice(l.from, l.to - l.trail), size) + 2 * l.space;
+    };
+    // Narrowed (its spaces at their least, two thirds of 3 px) and widened (at their most, 6 px).
+    for (const [width, gap] of [
+      [212, 2],
+      [226, 6],
+    ]) {
+      const [line] = pinnedLines(
+        p,
+        [{ to: 33, hyphen: false }],
+        { ...set, width, indent: 0 },
+        drawnAt,
+      )!;
+      expect(Math.abs(line.fit! - 1)).toBeGreaterThan(0.005);
+      expect(browser(line)).toBeCloseTo(width - 0.02, 6);
+      // The spaces are inside, and as near their bound as this face's sizes allow: its 30 letters
+      // all change by a layout unit at once, 30/64 px over two gaps.
+      const drawnGap = drawnAt(' ', `normal 400 ${10 * line.fit!}px f`) + line.space;
+      expect(drawnGap).toBeGreaterThanOrEqual(2 - 1e-9);
+      expect(drawnGap).toBeLessThanOrEqual(6 + 1e-9);
+      expect(Math.abs(drawnGap - gap)).toBeLessThan(30 / 64 / 2);
+      // What is judged too wide is what is drawn.
+      expect(drawnWidth(p, line)).toBeCloseTo(browser(line), 6);
+    }
+  });
+
+  test('a line its letters must give a hair to: they are drawn a step of the browser smaller, not run past the room (line-fit)', () => {
+    // The browser's width of a line moves in steps as its size does (a glyph's advance changes
+    // by a layout unit at once): here every 0.0022 of the size, by 30/64 px. This line needs
+    // 0.01 px of its letters, a share of 0.9999, at which nothing moves: that size, and the
+    // next few, were drawn as wide as at 1, and the line ran past its column (owner's ICML
+    // paper, page 5: then set on the page's own lines, a line more than the PDF's).
+    const drawnAt: Measure = (text, font) => {
+      const px = Number(/([\d.]+)px/.exec(font)![1]);
+      return [...text].reduce((s, c) => s + Math.round((c === ' ' ? 0.3 : 0.7) * px * 64) / 64, 0);
+    };
+    const p: Para = {
+      text: 'aaaaaaaaaaaaa bbbbbbbbbbbbb cccc dd',
+      runs: [{ from: 0, to: 35, font: 'normal 400 10px f' }],
+    };
+    // 210 px of letters and two spaces of two thirds of 3 px: 214 px, in a room of 213.99.
+    const width = 214.01;
+    const at = { ...set, width, indent: 0 };
+    const [line] = pinnedLines(p, [{ to: 33, hyphen: false }], at, drawnAt)!;
+    const size = `normal 400 ${10 * +line.fit!.toFixed(4)}px f`;
+    const drawnGap = drawnAt(' ', size) + line.space;
+    expect(drawnAt(p.text.slice(0, 32), size) + 2 * line.space).toBeCloseTo(width - 0.02, 6);
+    expect(drawnGap).toBeGreaterThanOrEqual(2 - 1e-9);
+    expect(line.fit).toBeGreaterThan(0.99);
+    expect(tooWide(p, [line], at)).toBe(false);
   });
 
   test('ends this text cannot have are refused: the block is then not pinned', () => {
