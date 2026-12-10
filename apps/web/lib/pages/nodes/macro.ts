@@ -30,6 +30,8 @@
 //
 // Pure: no DOM.
 import { CITES, logoOf } from '@paperweave/latex';
+import { citeParts } from '../citeform';
+import { type MacroFace, textFace } from '../macroface';
 
 /** What the page sets for a command: its characters, and how they are set. */
 export type Typeset = {
@@ -38,6 +40,8 @@ export type Typeset = {
   printedText?: string;
   /** Keep each literal ASCII space when drawing and measuring unstarred verbatim. */
   preserveSpaces?: boolean;
+  /** The face set around all the inferred text. */
+  face?: MacroFace;
   /** In the typewriter face. */
   mono?: boolean;
   /** Raised and small (`\textsuperscript`). */
@@ -117,12 +121,6 @@ const NOTHING = new Set([
   ...['onecolumn', 'twocolumn', 'centering', 'raggedright', 'raggedleft', 'par', 'vfill'],
   ...['smallskip', 'medskip', 'bigskip', 'null', 'relax', 'FloatBarrier', 'balance', 'sloppy'],
   ...['fussy', 'frenchspacing', 'nonfrenchspacing'],
-]);
-
-/** The face commands, whose words are printed as they are (their face is macroface.ts's). */
-const FACES = new Set([
-  ...['textrm', 'textsf', 'texttt', 'textup', 'textit', 'emph', 'textsl', 'textsc', 'textmd'],
-  ...['textbf', 'textnormal', 'mbox', 'text'],
 ]);
 
 /** How deep a paper's macros are read through one another. */
@@ -259,7 +257,8 @@ function set(
     if (!got1 || got1.sup || got1.sub || got1.logo) return null;
     return { ...got1, ...(name === 'textsuperscript' ? { sup: true } : { sub: true }) };
   }
-  if (FACES.has(name)) {
+  const face = textFace(name);
+  if (face) {
     const got = groupsOf(rest, 1);
     if (!got || got.rest) return null;
     const inRoman =
@@ -267,7 +266,13 @@ function set(
       name === 'textnormal' ||
       (roman && name !== 'texttt' && name !== 'textsf');
     const got1 = inner(got.args[0]!, macros, depth, inRoman);
-    return got1 && (name === 'texttt' ? { ...got1, mono: true } : got1);
+    return (
+      got1 && {
+        ...got1,
+        ...(name === 'texttt' ? { mono: true } : {}),
+        face: { ...face, ...got1.face },
+      }
+    );
   }
   if (NOTHING.has(name)) {
     // `\pagebreak[4]` takes how much it asks for; nothing else may follow.
@@ -307,13 +312,14 @@ export function citationOf(
 ): string | null {
   let at = src.trim();
   for (let depth = 0; depth < DEPTH; depth++) {
-    const name = /^\\([a-zA-Z]+)\*?/.exec(at)?.[1];
+    const name = /^\\([a-zA-Z]+)/.exec(at)?.[1];
     if (!name) return null;
     // A citation command itself, unless the paper has made it a macro of its own (`\cite` as
     // `\citep`, which is read on).
-    if (CITES.has(name) && macros[`\\${name}`] === undefined) return depth ? at : null;
+    if (CITES.has(name) && !Object.hasOwn(macros, `\\${name}`))
+      return depth && citeParts(at) ? at : null;
     const next = expand(at, macros);
-    if (next === null) return CITES.has(name) && depth ? at : null;
+    if (next === null) return null;
     at = next;
   }
   return null;

@@ -18,7 +18,7 @@ import type { PagesFeature } from '../feature';
 import { onFootnotes } from '../footmarks';
 import { createAtoms } from '../nodes/command';
 import { footmarkKind } from '../nodes/footmark';
-import { citeKind } from '../nodes/cite';
+import { citeKind, citeShown } from '../nodes/cite';
 import { commandKind, isCommandNode } from '../nodes/rawcmd';
 import { refKind } from '../nodes/ref';
 import { isFootnote } from '../regions';
@@ -65,7 +65,7 @@ export const cites: PagesFeature = {
       commandKind(
         () => feed?.runs() ?? new Map(),
         () => source.macros?.(),
-        (citation) => cite.shown(citation),
+        (src, target) => citeShown(src, printed(), bibliography(), typed, target),
       ),
       footmarkKind(env.bridge, () => {
         // Asked while the editor is being made too (its first layout): then there is none yet.

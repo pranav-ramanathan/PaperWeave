@@ -1,7 +1,8 @@
 // Pages, citations and references (P26): what each shows (the build's print, else what the latest
 // build's labels say it prints, else a placeholder: PRINTED-INLINE), which command text may
 // replace one, and how the feed asks each build what it printed.
-import type { LineMap } from '@paperweave/latex';
+import { model, projector, schema } from '@paperweave/bridge';
+import { type LineMap, mathMacros, parse } from '@paperweave/latex';
 import { describe, expect, test, vi } from 'vitest';
 import type { Bibliography } from '../bibliography';
 import type { Numbers } from '../numbers';
@@ -492,11 +493,116 @@ describe('any other inline command (G1)', () => {
       '\\mintinline{python}{A--B}',
       '\\texttt{A--B}',
       '\\texttt{\\dashword{}}',
+      '\\href{https://example.org}{\\texttt{A--B}}',
     ]) {
       const shown = commandShown(src, runs, macros);
       expect(shown.text, src).toContain('A--B');
       expect(shown.printedText, src).toBeUndefined();
     }
+  });
+
+  test('a whole link label uses the same face for drawing and measurement', () => {
+    const plain = '\\href{https://example.org}{Results}';
+    const bold = '\\href{https://example.org}{\\textbf{Results}}';
+    const control = '\\boldcontrol{Results}';
+    const paper = String.raw`\documentclass{article}
+\usepackage{hyperref}
+\newcommand{\boldcontrol}[1]{\textbf{#1}}
+\begin{document}
+See ${plain}, ${control} and ${bold}.
+\end{document}`;
+    const paragraph = projector(schema)(model(parse(paper))).child(1);
+    const nodes = [...Array(paragraph.childCount).keys()]
+      .map((i) => paragraph.child(i))
+      .filter((node) => node.type.name === 'raw_inline');
+    expect(nodes.map((node) => node.attrs.src)).toEqual([plain, control, bold]);
+    expect(nodes.map((node) => node.marks)).toEqual([[], [], []]);
+    const macros = mathMacros({ 'main.tex': paper }, 'main.tex');
+    const seen: string[][] = [];
+    class Element {
+      className = '';
+      textContent = '';
+      classList = { add: (...names: string[]) => (this.className += ' ' + names.join(' ')) };
+      style = { getPropertyValue: () => '' };
+      append() {}
+      remove() {}
+      setAttribute() {}
+      replaceChildren(...text: string[]) {
+        this.textContent = text.join('');
+      }
+      getBoundingClientRect() {
+        const classes = this.className.split(' ');
+        seen.push(classes);
+        // A sentinel for the face selected by the width probe.
+        return { width: classes.includes('pw-c-bf') ? 70 : 40 };
+      }
+    }
+    vi.stubGlobal('document', {
+      createElement: () => new Element(),
+      createTextNode: (text: string) => text,
+      head: new Element(),
+    });
+    try {
+      const kind = commandKind(
+        () => new Map(),
+        () => macros,
+      );
+      const atoms = createAtoms(
+        {
+          root: new Element() as unknown as HTMLElement,
+          nonce: '',
+          bridge: {} as AtomEnv['bridge'],
+          editable: () => false,
+          source: () => -1,
+          version: () => 0,
+          resize: () => {},
+          colW: 220,
+        },
+        [kind],
+      );
+      try {
+        const draw = atoms.sharedNodeViews.raw_inline;
+        for (const node of nodes) {
+          const src = node.attrs.src;
+          const bold = src !== plain;
+          expect(kind.shown(src, node), src).toMatchObject({ text: 'Results', how: 'typeset' });
+          const dom = draw(node, {} as Parameters<typeof draw>[1], () => 0)?.dom as HTMLElement;
+          expect(dom.textContent, src).toBe('Results');
+          expect(dom.className.split(' ').includes('pw-c-bf'), src).toBe(bold);
+          expect(atoms.sharedWidths.raw_inline(node), src).toBe(bold ? 70 : 40);
+          expect(seen.at(-1)?.includes('pw-c-bf'), src).toBe(bold);
+        }
+      } finally {
+        atoms.destroy();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('link labels keep literal spaces and lift, and defer a mixed face to the build', () => {
+    const href = (label: string) => '\\href{https://example.org}{' + label + '}';
+    const runs = new Map<string, Run>();
+    const shown = (label: string) => commandShown(href(label), runs);
+    expect(shown('\\verb|p  q|')).toMatchObject({
+      text: 'p  q',
+      preserveSpaces: true,
+      mono: true,
+    });
+    expect(shown('\\texttt{A--B}')).toMatchObject({
+      text: 'A--B',
+      mono: true,
+      face: { family: 'mono' },
+    });
+    expect(shown('\\textsuperscript{\\textbf{2}}')).toMatchObject({
+      text: '2',
+      sup: true,
+      face: { weight: 'bold' },
+    });
+    const mixed = 'The \\textbf{results}';
+    expect(shown(mixed).how).toBe('source');
+    runs.set(href(mixed), { text: 'The results', mono: false, em: 4.2 });
+    expect(shown(mixed)).toMatchObject({ text: 'The results', how: 'build', em: 4.2 });
   });
 
   test('URL commands with whitespace need PDF evidence of how their spaces were set', () => {
@@ -520,8 +626,14 @@ describe('any other inline command (G1)', () => {
 
   test("a paper's macro that stands for a citation is drawn as that citation", () => {
     const macros = { '\\yrcite': '\\citeyearpar{#1}', '\\cite': '\\citep{#1}' };
-    const cite = (src: string) =>
-      citeShown(src, new Map(), NONE, (s) => (s === '\\citeyearpar{roe21}' ? '(2021)' : undefined));
+    const cite = (src: string, target: string) =>
+      citeShown(
+        src,
+        new Map(),
+        NONE,
+        (s) => (s === '\\yrcite{roe21}' ? '(2021)' : undefined),
+        target,
+      );
     expect(commandShown('\\yrcite{roe21}', new Map(), macros, cite)).toEqual({
       text: '(2021)',
       how: 'build',

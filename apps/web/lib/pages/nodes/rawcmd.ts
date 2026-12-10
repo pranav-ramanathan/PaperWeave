@@ -64,12 +64,12 @@ export function commandShown(
   src: string,
   runs: ReadonlyMap<string, Run>,
   macros: Readonly<Record<string, string>> = {},
-  cite?: (citation: string) => Shown,
+  cite?: (source: string, citation: string) => Shown,
   inTypewriter = false,
 ): Shown {
   const run = runs.get(src);
   const set = typeset(src, macros, !inTypewriter);
-  const face = commandFace(src, macros);
+  const face = set?.face ?? commandFace(src, macros);
   if (!run) {
     // A command that prints nothing where it stands: no room (`\newpage`).
     if (set && !set.text) return { text: '', how: 'quiet', says: src };
@@ -91,7 +91,7 @@ export function commandShown(
       return shown;
     }
     const citation = cite && citationOf(src, macros);
-    if (citation) return { ...cite(citation), says: src };
+    if (citation) return { ...cite(src, citation), says: src };
     return { text: src, how: 'source', says: src };
   }
   // A logo's raised and lowered letters are off its line, so the PDF's line has "LTEX" for
@@ -112,7 +112,7 @@ export function commandShown(
 export const commandKind = (
   runs: () => ReadonlyMap<string, Run>,
   macros: () => Readonly<Record<string, string>> | undefined = () => undefined,
-  cite?: (citation: string) => Shown,
+  cite?: (source: string, citation: string) => Shown,
 ): Kind => ({
   type: 'raw_inline',
   noun: 'command',

@@ -2,11 +2,12 @@
 // characters where the line map has proven the text around them. The builds here are typeset by
 // hand, as settle.test.ts does it: each line a line box, each word a text item and an `x` record
 // tagged with the source line TeX was reading when it set it.
-import { lineMap, parse, parseSyncTeX } from '@paperweave/latex';
+import { lineMap, mathMacros, parse, parseSyncTeX } from '@paperweave/latex';
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import { describe, expect, test } from 'vitest';
 import type { Here } from './carry';
 import { citeShown } from './nodes/cite';
+import { commandShown } from './nodes/rawcmd';
 import {
   citeTyper,
   isCommand,
@@ -642,16 +643,14 @@ describe('printedRuns: citation labels from the .aux', () => {
       k: { number: '1', year: '1984', short: 'Knuth' },
       l: { number: '2', year: '2014', short: 'Larson et al.', long: 'Larson, Smith, and Jones' },
     };
-    const withCitet = (src: string) => {
-      const words = [
-        ...line1('Knuth').words.slice(0, 5),
-        w('(1984)', 1),
-        ...line1('').words.slice(5),
-      ];
-      const b = built(src, [{ ...line1(''), words }, line2]);
+    const withFirstCite = (src: string, print: string) => {
+      const b = built(src, [line1(print), line2]);
       return { map: { ...b.map, cites: NATC }, pages: b.pages };
     };
+    const withCitet = (src: string) => withFirstCite(src, 'Knuth (1984)');
     const SRC3 = SRC2.replace('\\cite{k}', '\\citet{k}');
+    const parenthetical = '\\citep*{k}';
+    const noted = '\\citep*[p.~2]{k}';
 
     function feedRig() {
       let hear: (h: Heard | null) => void = () => {};
@@ -697,30 +696,34 @@ describe('printedRuns: citation labels from the .aux', () => {
     }
 
     test('an inferred bare citation leaves the PDF-based post-note form usable', async () => {
-      const src = SRC3.replace('\\cite{l}', '\\citep{l}');
-      const first = withCitet(src);
+      const src = SRC2.replace('\\cite{k}', noted).replace('\\cite{l}', '\\citep{l}');
+      const first = withFirstCite(src, '(Knuth, 1984, p. 2)');
       expect(first.map.blocks.map((b) => b.confidence)).toEqual(['exact', 'partial']);
       const direct = printedRuns({ ...first.map, cites: undefined }, first.pages, here(src));
-      expect([...direct.keys()]).toEqual(['\\citet{k}']);
+      expect([...direct.keys()]).toEqual([noted]);
       const r = feedRig();
       await r.build('A', src, first);
       expect(r.feed.get().get('\\citep{l}')).toBe('(Larson et al., 2014)');
       expect(r.feed.cite('\\citep[p.~3]{l}')).toBe('(Larson et al., 2014, p. 3)');
+      const noNote = src.replace(noted, parenthetical);
+      await r.build('B', noNote, withFirstCite(noNote, '(Knuth, 1984)'));
+      expect(r.feed.get().get('\\citep{l}')).toBe('(Larson et al., 2014)');
+      expect(r.feed.cite('\\citep[p.~3]{l}')).toBeUndefined();
       r.feed.stop();
     });
 
     test.each(['plain text', 'a proven reference'])(
       'a valid build with %s and new labels retires predictions from the last build',
       async (content) => {
-        const src = SRC3.replace('\\cite{l}', '\\citep{l}');
+        const src = SRC2.replace('\\cite{k}', parenthetical).replace('\\cite{l}', '\\citep{l}');
         const r = feedRig();
-        await r.build('A', src, withCitet(src));
+        await r.build('A', src, withFirstCite(src, '(Knuth, 1984)'));
         expect(r.feed.cite('\\citet{l}')).toBe('Larson et al. (2014)');
         expect(r.feed.get().get('\\citep{l}')).toBe('(Larson et al., 2014)');
 
         const ref = '\\ref{sec:sentinel}';
         const withRef = content === 'a proven reference';
-        const next = src.replace('~\\citet{k}', withRef ? `~${ref}` : '');
+        const next = src.replace('~' + parenthetical, withRef ? `~${ref}` : '');
         const words = line1(withRef ? '1' : '').words.filter(({ t }) => t);
         const second = built(next, [{ ...line1(''), words }, line2]);
         const cites = { ...NATC, l: { ...NATC.l, year: '2015' } };
@@ -753,36 +756,48 @@ describe('printedRuns: citation labels from the .aux', () => {
     });
 
     test("a command no proven citation showed, by natbib's rules; the paper's \\cite as its macro says", () => {
-      const src = SRC3.replace('\\cite{l}', '\\citep{l}');
-      const runs = (text: string, macros?: Record<string, string>) => {
-        const { map, pages } = withCitet(text);
+      const cite = SRC2.replace('\\cite{k}', parenthetical);
+      const src = cite.replace('\\cite{l}', '\\citep{l}');
+      const runs = (text: string, print: string, macros?: Record<string, string>) => {
+        const { map, pages } = withFirstCite(text, print);
         return [...printedRuns(map, pages, here(text), 'main.tex', '', macros)].map(([k, r]) => [
           k,
           r.text,
         ]);
       };
-      expect(runs(src)).toEqual([
-        ['\\citet{k}', 'Knuth (1984)'],
+      expect(runs(src, '(Knuth, 1984)')).toEqual([
+        [parenthetical, '(Knuth, 1984)'],
         ['\\citep{l}', '(Larson et al., 2014)'],
       ]);
       // natbib's \cite, unless the paper says otherwise, is not drawn by rule...
-      const cite = SRC3;
-      expect(runs(cite)).toEqual([['\\citet{k}', 'Knuth (1984)']]);
+      expect(runs(cite, '(Knuth, 1984)')).toEqual([[parenthetical, '(Knuth, 1984)']]);
       // ...and as the command the paper makes it, where it does.
-      expect(runs(cite, { '\\cite': '\\citep{#1}' })).toEqual([
-        ['\\citet{k}', 'Knuth (1984)'],
+      const macros = { '\\cite': '\\citep{#1}' };
+      expect(runs(cite, '(Knuth, 1984)', macros)).toEqual([
+        [parenthetical, '(Knuth, 1984)'],
         ['\\cite{l}', '(Larson et al., 2014)'],
       ]);
+      expect(runs(SRC3, 'Knuth (1984)', macros)).toEqual([['\\citet{k}', 'Knuth (1984)']]);
     });
 
     test('any citation, written since the build or not in the text: as that build would print it', () => {
-      const { map, pages } = withCitet(SRC3);
-      const proven = printedRuns(map, pages, here(SRC3), 'main.tex');
-      const typed = citeTyper(map, proven, '', { '\\yrcite': '\\citeyearpar{#1}' })!;
+      const src = SRC2.replace('\\cite{k}', noted);
+      const { map, pages } = withFirstCite(src, '(Knuth, 1984, p. 2)');
+      const proven = printedRuns(map, pages, here(src), 'main.tex');
+      const macros = { '\\yrcite': '\\citeyearpar{#1}' };
+      const typed = citeTyper(map, proven, '', macros)!;
       expect(typed('\\citet{l}')).toBe('Larson et al. (2014)');
       expect(typed('\\citep[p.~3]{l}')).toBe('(Larson et al., 2014, p. 3)');
       expect(typed('\\yrcite{l}')).toBe('(2014)');
       expect(typed('\\citet*{l}')).toBe('Larson, Smith, and Jones (2014)');
+      const textual = withCitet(SRC3);
+      const partial = citeTyper(
+        textual.map,
+        printedRuns(textual.map, textual.pages, here(SRC3)),
+        '',
+        macros,
+      );
+      expect(partial?.('\\citep[p.~3]{l}')).toBeUndefined();
       // A key the build did not know: nothing.
       expect(typed('\\citet{z}')).toBeUndefined();
       // With no labels on the map, or no form known: none at all.
@@ -791,15 +806,183 @@ describe('printedRuns: citation labels from the .aux', () => {
       expect(citeTyper(map, new Map())).toBeNull();
     });
 
-    test('a newly typed pair observes the natbib comma option from the paper', () => {
+    test.each([
+      ['\\usepackage[comma]{natbib}', ', ', ', '],
+      ['\\documentclass[comma]{article}', ', ', ', '],
+      ['\\PassOptionsToPackage{comma}{natbib}\n\\usepackage{natbib}', ', ', ', '],
+      ['\\usepackage[semicolon,comma]{natbib}', ', ', '; '],
+      ['\\bibliographystyle{agsm}', ' ', ', '],
+      ['\\usepackage[comma]{natbib}\n\\bibliographystyle{agsm}', ', ', ', '],
+      ['\\usepackage[comma,bibstyle]{natbib}\n\\bibliographystyle{agsm}', ' ', ', '],
+      ['% \\usepackage[comma]{natbib}', ', ', '; '],
+      ['\\usepackage[comma]{otherpkg}', ', ', '; '],
+      ['\\usepackage[sort]{natbib}', ', ', '; '],
+      ['\\usepackage[sort&compress]{natbib}', ', ', '; '],
+    ])('a newly typed pair uses the observed marks with %s', (paper, aysep, citesep) => {
       const { map, pages } = withCitet(SRC3);
       const direct = printedRuns({ ...map, cites: undefined }, pages, here(SRC3), 'main.tex');
       expect([...direct.keys()]).toEqual(['\\citet{k}']);
-      const typed = citeTyper(map, direct, '\\usepackage[comma]{natbib}');
       const bib = { entries: {}, known: false };
-      expect(citeShown('\\citep{k,l}', new Map(), bib, typed ?? undefined).text).toBe(
-        '(Knuth, 1984, Larson et al., 2014)',
+      const query = '\\citep{k,l}';
+      expect(citeShown(query, new Map(), bib, citeTyper(map, direct, paper)!).text).toBe('…');
+      direct.set('\\citep*{k,l}', {
+        text: `(Knuth${aysep}1984${citesep}Larson, Smith, and Jones${aysep}2014)`,
+        mono: false,
+      });
+      const typed = citeTyper(map, direct, paper);
+      expect(citeShown(query, new Map(), bib, typed ?? undefined).text).toBe(
+        `(Knuth${aysep}1984${citesep}Larson et al.${aysep}2014)`,
       );
+      expect(typed?.('\\citep{l,k}')).toBeUndefined();
+    });
+
+    test('options without PDF marks cannot tell how an indirectly loaded package printed', () => {
+      const { map, pages } = withCitet(SRC3);
+      const direct = printedRuns({ ...map, cites: undefined }, pages, here(SRC3), 'main.tex');
+      const query = '\\citep{k,l}';
+      for (const paper of [
+        '\\PassOptionsToPackage{comma}{natbib}',
+        '\\setcitestyle{aysep={}}',
+        '\\bibpunct{[}{]}{,}{a}{}{,}',
+      ])
+        expect(citeTyper(map, direct, paper)?.(query), paper).toBeUndefined();
+    });
+
+    test('an explicit citation alias takes precedence over a synthesized stock command', () => {
+      const { map } = withCitet(SRC3);
+      const proven = new Map([['\\citep{k}', { text: '(Knuth, 1984)', mono: false }]]);
+      const paper = String.raw`\documentclass{article}
+\usepackage{natbib}
+\renewcommand{\citet}[1]{\citep{#1}}
+\begin{document}
+\citep{k}
+\end{document}`;
+      const macros = mathMacros({ 'main.tex': paper }, 'main.tex');
+      expect(macros).toEqual({ '\\citet': '\\citep{#1}' });
+      const query = '\\citet{l}';
+      expect(citeTyper(map, proven)?.(query)).toBe('Larson et al. (2014)');
+      const typed = citeTyper(map, proven, paper, macros)!;
+      const bib = { entries: {}, known: false };
+      expect(citeShown(query, new Map([[query, '[PDF run]']]), bib, typed).text).toBe('[PDF run]');
+      expect(typed(query)).toBe('(Larson et al., 2014)');
+    });
+
+    test.each<Readonly<Record<string, string>>>([
+      { '\\citet': '\\emph{\\citep{#1}}' },
+      { '\\citet': '\\loopcite{#1}', '\\loopcite': '\\citet{#1}' },
+    ])('unresolved explicit citations stay pending with %j', (macros) => {
+      const { map } = withCitet(SRC3);
+      const proven = new Map([['\\citep{k}', { text: '(Knuth, 1984)', mono: false }]]);
+      expect(citeTyper(map, proven, '', macros)?.('\\citet{l}')).toBeUndefined();
+    });
+
+    test('failed expansion at the target cannot masquerade as a stock citation', () => {
+      const { map } = withCitet(SRC3);
+      const proven = new Map([['\\citep[see]{k}', { text: '(Knuth, 1984, see)', mono: false }]]);
+      const macros = { '\\othercite': '\\citep[see]{#1}', '\\citep': '\\emph{\\citealp{#1}}' };
+      const typed = citeTyper(map, proven, '', macros);
+      expect(typed?.('\\citep[see]{l}')).toBe('(Larson et al., 2014, see)');
+      expect(typed?.('\\othercite{l}')).toBeUndefined();
+    });
+
+    test('a direct citation form wins over an alias, and conflicts veto its fallback', () => {
+      const { map } = withCitet(SRC3);
+      const labelled = {
+        ...map,
+        cites: { ...NATC, a: { number: '3', year: '2001', short: 'Alpha' } },
+      };
+      const macros = { '\\citet': '\\citep{#1}' };
+      const proven = new Map([
+        ['\\citep{k}', { text: '(Knuth, 1984)', mono: false }],
+        ['\\citet{k}', { text: 'Knuth/1984', mono: false }],
+      ]);
+      expect(citeTyper(labelled, proven, '', macros)?.('\\citet{l}')).toBe('Larson et al./2014');
+      proven.set('\\citet{a}', { text: 'Alpha (2001)', mono: false });
+      expect(citeTyper(labelled, proven, '', macros)?.('\\citet{l}')).toBeUndefined();
+
+      proven.delete('\\citet{a}');
+      proven.set('\\citet[p.~3]{k}', { text: 'Knuth/1984, p. 3', mono: false });
+      proven.set('\\citet[p.~4]{k}', { text: 'Knuth/1984: p. 4', mono: false });
+      proven.set('\\citep[p.~3]{k}', { text: '(Knuth, 1984, p. 3)', mono: false });
+      const typed = citeTyper(labelled, proven, '', macros);
+      expect(typed?.('\\citet{l}')).toBe('Larson et al./2014');
+      expect(typed?.('\\citet[p.~5]{l}')).toBeUndefined();
+    });
+
+    test('a raw citation alias tries its own evidence before its expanded spelling', () => {
+      const { map } = withCitet(SRC3);
+      const labelled = {
+        ...map,
+        cites: { ...NATC, a: { number: '3', year: '2001', short: 'Alpha' } },
+      };
+      const macros = { '\\yearcite': '\\citeyearpar{#1}' };
+      const source = '\\yearcite{l}';
+      const target = '\\citeyearpar{l}';
+      const proven = new Map([
+        ['\\yearcite{k}', { text: '[1984]', mono: false }],
+        [target, { text: '(2014)', mono: false }],
+      ]);
+      const shown = () => {
+        const typed = citeTyper(labelled, proven, '', macros)!;
+        const printed = new Map([...proven].map(([src, run]) => [src, run.text]));
+        return commandShown(source, proven, macros, (src, target) =>
+          citeShown(src, printed, { entries: {}, known: false }, typed, target),
+        );
+      };
+      expect(shown()).toMatchObject({ text: '[2014]', how: 'build' });
+      proven.set('\\yearcite{a}', { text: '(2001)', mono: false });
+      expect(shown()).toMatchObject({ text: '[…]', how: 'pending' });
+      proven.set(source, { text: '⟨2014⟩', mono: false });
+      expect(shown()).toMatchObject({ text: '⟨2014⟩', how: 'build' });
+      proven.delete(source);
+      proven.delete('\\yearcite{k}');
+      proven.delete('\\yearcite{a}');
+      expect(shown()).toMatchObject({ text: '(2014)', how: 'build' });
+    });
+
+    test('a supported wrapper uses the keys and notes of its actual citation', () => {
+      const { map } = withCitet(SRC3);
+      const proven = new Map([['\\citep[p.~3]{k}', { text: '(Knuth, 1984: p. 3)', mono: false }]]);
+      const macros = { '\\citet': '\\citep[#1]{#2}' };
+      const typed = citeTyper(map, proven, '', macros);
+      expect(typed?.('\\citet{p.~4}{l}')).toBe('(Larson et al., 2014: p. 4)');
+      expect(typed?.('\\citet[p.~4]{l}')).toBeUndefined();
+    });
+
+    test('an unobserved separator from a local style stays pending', () => {
+      const { map, pages } = withCitet(SRC3);
+      const direct = printedRuns({ ...map, cites: undefined }, pages, here(SRC3), 'main.tex');
+      expect([...direct.keys()]).toEqual(['\\citet{k}']);
+      const paper = '\\usepackage{paperstyle}\n' + SRC3;
+      const typed = citeTyper(map, direct, paper);
+      const bib = { entries: {}, known: false };
+      expect(citeShown('\\citep{k,l}', new Map(), bib, typed ?? undefined)).toMatchObject({
+        text: '…',
+        how: 'pending',
+      });
+    });
+
+    test('a literal bibliography style example cannot change citation punctuation', () => {
+      const { map, pages } = withCitet(SRC3);
+      const direct = printedRuns({ ...map, cites: undefined }, pages, here(SRC3), 'main.tex');
+      const query = '\\citep{k,l}';
+      const from = (paper: string, runs = direct) => citeTyper(map, runs, paper)?.(query);
+      const paper = '\\usepackage{natbib}\n' + SRC3;
+      for (const example of [
+        '\\verb|\\bibliographystyle{plainnat}|',
+        '\\begin{verbatim}\\bibliographystyle{plainnat}\\end{verbatim}',
+        '% \\bibliographystyle{plainnat}',
+        '',
+      ]) {
+        expect(from(paper + '\n' + example), example).toBeUndefined();
+        const observed = new Map(direct).set('\\citep*{k,l}', {
+          text: '(Knuth, 1984: Larson, Smith, and Jones, 2014)',
+          mono: false,
+        });
+        expect(from(paper + '\n' + example, observed), example).toBe(
+          '(Knuth, 1984: Larson et al., 2014)',
+        );
+      }
     });
   });
 });

@@ -291,103 +291,28 @@ export function citeForms(
 
 // ---------------------------------------------------------------- natbib's own commands
 //
-// PRINTED-INLINE. natbib's author-year commands print the same parts of a key in ways its manual
-// fixes, given four marks: the brackets, the mark between two citations, and the one between an
-// author and a year (`\setcitestyle{round,citesep={;},aysep={,}}`, or `\bibpunct`). So one proven
-// citation says how the others print: `\citep{k}` "(Knuth, 1984)" says that `\citet{k}` prints
-// "Knuth (1984)", `\citeyearpar{k}` "(1984)" and `\citep{a,b}` "(Knuth, 1984; Lamport, 1978)".
-// A command the PDF proved keeps its own form; this fills in only the others. It does so only
-// where a proven `\citep` or `\citet` (or a macro that stands for one) printed its key's author
-// list and year in brackets as natbib does, and none printed a number. `\citeyearpar` supplies
-// marks, but its year alone looks the same in numeric mode.
-// A textual singleton shows the brackets, but neither separator. Missing separators can come
-// from stock natbib's settings, including package options that disable bibliography-style
-// punctuation. Where the paper sets its own marks (`\bibpunct`, `\setcitestyle`, `\citestyle`),
-// use the PDF's marks alone. This includes the post-note separator shared by `\citep` and `\citet`.
+// PRINTED-INLINE. natbib's author-year commands share the marks the PDF shows. For example,
+// \citep{k} "(Knuth, 1984)" supplies the marks for \citet{k} "Knuth (1984)" and \citeyearpar{k}
+// "(1984)". A pair or a citation with a note needs the corresponding separator too. The editable
+// text can omit a package or class that changes these marks, so its declarations cannot fill in
+// missing pieces. A year alone looks the same in numeric mode, but can supply marks when another
+// citation proves author-year mode.
 
-/** The four marks of natbib's author-year citations, each with the space natbib puts after it. */
-type Marks = { open: string; close: string; citesep: string; aysep: string };
-type Mark = keyof Marks;
-
-const NUMERIC_STYLES = new Set(['plain', 'alpha', 'abbrv', 'unsrt', 'cospar', 'esa', 'nature']);
-const COMMA_STYLES = new Set(['plainnat', 'abbrvnat', 'unsrtnat', 'agsm', 'kluwer']);
-const SEMICOLON_STYLES = new Set([
-  'chicago',
-  'named',
-  'agu',
-  'copernicus',
-  'egu',
-  'egs',
-  'dcu',
-  'aa',
-  'pass',
-  'anngeo',
-  'nlinproc',
-]);
-const SPACE_STYLES = new Set(['agsm', 'kluwer', 'aa']);
-const DISABLE_BIBSTYLE = [
-  'round',
-  'square',
-  'angle',
-  'curly',
-  'comma',
-  'semicolon',
-  'colon',
-  'nobibstyle',
-];
-
-/** Stock natbib's separators; the proof already tells us which brackets it used. */
-function natbibSeparators(paper: string): Pick<Marks, 'aysep' | 'citesep'> | undefined {
-  const preamble = paper.split(/\\begin\s*\{\s*document\s*\}/, 1)[0]!;
-  const options = new Set<string>();
-  const add = (list: string) => list.split(',').forEach((option) => options.add(option.trim()));
-  const hasNatbib = (packages: string) => packages.split(',').some((p) => p.trim() === 'natbib');
-  let loadAt: number | undefined;
-  for (const match of preamble.matchAll(
-    /\\(documentclass|usepackage|RequirePackage)\s*(?:\[([^\]]*)\]\s*)?\{([^{}]*)\}/g,
-  )) {
-    const [, command, list, packages] = match;
-    if (command === 'documentclass') add(list ?? '');
-    else if (hasNatbib(packages!)) {
-      loadAt ??= match.index;
-      add(list ?? '');
-    }
-  }
-  for (const match of preamble.matchAll(/\\PassOptionsToPackage\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g)) {
-    const [, list, packages] = match;
-    if (!hasNatbib(packages!)) continue;
-    // An indirect package load could have happened on either side of these options.
-    if (loadAt === undefined) return undefined;
-    if (match.index < loadAt) add(list!);
-  }
-  if (options.has('numbers') || options.has('super')) return undefined;
-
-  // natbib processes options in declaration order. `colon` is an alias for `semicolon`, and
-  // an explicit `bibstyle` comes last and re-enables the usual bibliography-style override.
-  const useStyle =
-    options.has('bibstyle') || !DISABLE_BIBSTYLE.some((option) => options.has(option));
-  const style = useStyle
-    ? (/\\bibliographystyle\s*\{\s*([^}\s]+)\s*\}/.exec(paper)?.[1] ?? '')
-    : '';
-  if (NUMERIC_STYLES.has(style)) return undefined;
-  const commaOption = options.has('comma') && !options.has('semicolon') && !options.has('colon');
-  const citesep =
-    COMMA_STYLES.has(style) || (!SEMICOLON_STYLES.has(style) && commaOption) ? ', ' : '; ';
-  const aysep = SPACE_STYLES.has(style) ? ' ' : style === 'dcu' ? '; ' : ', ';
-  return { aysep, citesep };
-}
+type BaseMarks = { open: string; close: string; aysep: string };
+type Marks = BaseMarks & { citesep?: Form['between'] } & Pick<Form, 'beforeKeys' | 'afterKeys'>;
+type ObservedMarks = Partial<Record<keyof Marks, string | false>>;
 
 /** natbib's author-year commands, the marks each needs, and its form from them (natbib.sty). */
 const NAT_FORMS: Record<
   string,
-  { needs: Mark[]; form(m: Marks & Pick<Form, 'afterKeys'>, name: string): Form }
+  { needs: (keyof BaseMarks)[]; form(m: Marks, name: string): Form }
 > = {
   citep: {
     needs: ['open', 'close', 'aysep'],
     form: (m, n) => ({
       base: { open: m.open, fields: [n, 'year'], inner: [m.aysep], close: m.close },
       between: m.citesep,
-      beforeKeys: ' ',
+      beforeKeys: m.beforeKeys,
       afterKeys: m.afterKeys,
     }),
   },
@@ -395,7 +320,7 @@ const NAT_FORMS: Record<
     needs: ['open', 'close'],
     form: (m, n) => ({
       base: { open: '', fields: [n, 'year'], inner: [` ${m.open}`], close: m.close },
-      between: m.citesep === undefined ? undefined : `${m.close}${m.citesep}`,
+      between: typeof m.citesep === 'string' ? `${m.close}${m.citesep}` : m.citesep,
       afterKeys: m.afterKeys,
     }),
   },
@@ -433,77 +358,65 @@ const NAT_FORMS: Record<
 const STARRED = new Set(['citep', 'citet', 'citealt', 'citealp', 'citeauthor']);
 
 /** The marks a proven form of natbib's `\citep`, `\citet` or `\citeyearpar` shows; else null. */
-function marksOf(name: string, form: Form): Partial<Marks> | null {
+function marksOf(name: string, form: Form): ObservedMarks | null {
   const b = form.base;
   if (!b) return null;
-  const between = typeof form.between === 'string' ? form.between : undefined;
   const authorYear =
     b.fields.length === 2 && b.fields[1] === 'year' && ['short', 'long'].includes(b.fields[0]);
-  if (name === 'citep' && authorYear && b.open && b.close)
-    return { open: b.open, close: b.close, aysep: b.inner[0], citesep: between };
-  if (name === 'citet' && authorYear && b.open === '' && b.inner[0]?.startsWith(' ') && b.close) {
+  if (name === 'citep' && authorYear)
+    return {
+      open: b.open,
+      close: b.close,
+      aysep: b.inner[0],
+      citesep: form.between,
+      beforeKeys: form.beforeKeys,
+      afterKeys: form.afterKeys,
+    };
+  if (name === 'citet' && authorYear && b.open === '' && b.inner[0]?.startsWith(' ')) {
     const open = b.inner[0].slice(1);
-    const citesep = between?.startsWith(b.close) ? between.slice(b.close.length) : undefined;
-    return open ? { open, close: b.close, citesep } : null;
+    const { between } = form;
+    let citesep: Form['between'];
+    if (between === false) citesep = false;
+    else if (between?.startsWith(b.close)) citesep = between.slice(b.close.length);
+    return { open, close: b.close, citesep, afterKeys: form.afterKeys };
   }
-  if (name === 'citeyearpar' && b.fields.join() === 'year' && b.open && b.close)
-    return { open: b.open, close: b.close, citesep: between };
+  if (name === 'citeyearpar' && b.fields.join() === 'year')
+    return { open: b.open, close: b.close, citesep: form.between };
   return null;
 }
 
 /**
- * `forms` (as `citeForms` made them) with natbib's author-year commands the PDF did not prove, in
- * the form the proven ones give them: see above. `aliases`, the paper's macros that stand for one
- * natbib command, by name (`yrcite`: `citeyearpar`); `paper`, the file's LaTeX.
+ * Inferred natbib forms, kept separate from direct observations. `effectiveName` gives a stock
+ * command's name, the target of an alias forwarding one argument unchanged, or undefined for
+ * any other redefinition.
  */
-export function withNatbib(
+export function natbibForms(
   forms: ReadonlyMap<string, Form>,
-  cites: Readonly<Record<string, AuxCite>>,
-  paper = '',
-  aliases: Readonly<Record<string, string>> = {},
+  effectiveName: (cmd: string) => string | undefined = (cmd) => cmd,
 ): Map<string, Form> {
-  const out = new Map(forms);
-  const proven: Partial<Marks> = {};
-  let notesep: Form['afterKeys'];
+  const out = new Map<string, Form>();
+  const marks: ObservedMarks = {};
   let authorYear = false;
   for (const [cmd, form] of forms) {
     // A proven citation of a number: natbib's numeric mode, or not natbib at all.
     if (form.base && form.base.fields.some((f) => f === 'number' || f === 'label')) return out;
-    const name = (aliases[cmd] ?? cmd).replace(/\*$/, '');
+    const name = effectiveName(cmd)?.replace(/\*$/, '');
+    if (!name) continue;
     const m = marksOf(name, form);
     if (!m) continue;
-    if (name === 'citep' || name === 'citet') {
-      authorYear = true;
-      const sep = form.afterKeys;
-      if (sep !== undefined) notesep = notesep === undefined || notesep === sep ? sep : false;
-    }
-    for (const k of Object.keys(m) as Mark[]) {
+    if (name === 'citep' || name === 'citet') authorYear = true;
+    for (const k of Object.keys(m) as (keyof Marks)[]) {
       const v = m[k];
       if (v === undefined) continue;
-      // Proven citations that disagree on a mark: it is not known.
-      if (proven[k] !== undefined && proven[k] !== v) return out;
-      proven[k] = v;
+      marks[k] = marks[k] === undefined || marks[k] === v ? v : false;
     }
   }
   if (!authorYear) return out;
-  const live = paper
-    .split('\n')
-    .map((l) => l.replace(/(^|[^\\])%.*$/, '$1'))
-    .join('\n');
-  const own = /\\(?:bibpunct|setcitestyle|citestyle)(?![a-zA-Z])/.test(live);
-  const stock = own ? undefined : natbibSeparators(live);
-  const marks: Partial<Marks> = { ...stock, ...proven };
   for (const [name, { needs, form }] of Object.entries(NAT_FORMS)) {
-    if (needs.some((k) => marks[k] === undefined)) continue;
+    if (needs.some((k) => typeof marks[k] !== 'string')) continue;
     for (const cmd of STARRED.has(name) ? [name, `${name}*`] : [name]) {
-      const known = out.get(cmd);
-      if (known?.base !== undefined) continue;
-      const made = form(
-        { ...(marks as Marks), afterKeys: notesep ?? (stock && ', ') },
-        cmd.endsWith('*') ? 'long' : 'short',
-      );
-      if (known?.afterKeys === false) made.afterKeys = false;
-      if (made.between === undefined) delete made.between;
+      if (forms.get(cmd)?.base !== undefined || effectiveName(cmd) !== cmd) continue;
+      const made = form(marks as Marks, cmd.endsWith('*') ? 'long' : 'short');
       // natbib can sort its keys. Author-year mode does not compress numeric ranges, but without
       // a proven order for this command, only draw keys whose order sorting would preserve.
       out.set(cmd, { ...made, keepsOrder: false, keepsRuns: true });

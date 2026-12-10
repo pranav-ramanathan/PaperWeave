@@ -59,6 +59,8 @@ function placeholder(sample: string | undefined): string {
  * build's labels say it prints (`typed`, printed.ts `citeTyper`); "[?]" when the bibliography is
  * known and has none of its keys (TeX prints "[?]" for a key it does not know); else a placeholder
  * as wide as a printed citation of its command (`room`), or its mark alone where there is none.
+ * For an alias, `target` names its keys and can supply a placeholder sample. Evidence is looked
+ * up by the original invocation so the typer can apply its form and definition.
  * `\nocite` prints nothing, and takes no room.
  */
 export function citeShown(
@@ -66,15 +68,16 @@ export function citeShown(
   printed: Printed,
   bib: Bibliography,
   typed?: (src: string) => string | undefined,
+  target = src,
 ): Shown {
-  if (/^\\nocite(?![a-zA-Z])/.test(src))
-    return { text: '', how: 'quiet', says: citeKeys(src).join(', ') };
-  const keys = citeKeys(src);
+  const keys = citeKeys(target);
+  if (/^\\nocite(?![a-zA-Z])/.test(target))
+    return { text: '', how: 'quiet', says: keys.join(', ') };
   const text = printed.get(src) ?? typed?.(src);
   if (text !== undefined) return { text, how: 'build', says: keys.join(', ') };
   if (bib.known && keys.length > 0 && keys.every((k) => !(k in bib.entries)))
     return { text: '[?]', how: 'unknown', says: `${keys.join(', ')}: not in the bibliography` };
-  const sample = sampleOf(src, printed);
+  const sample = sampleOf(src, printed) ?? (target === src ? undefined : sampleOf(target, printed));
   const shown: Shown = { text: placeholder(sample), how: 'pending', says: keys.join(', ') };
   return sample === undefined ? shown : { ...shown, room: sample };
 }

@@ -38,6 +38,10 @@ const TEXT: Record<string, MacroFace> = {
   text: {},
 };
 
+/** The face a built-in text command sets before reading its argument. */
+export const textFace = (name: string): MacroFace | undefined =>
+  Object.hasOwn(TEXT, name) ? TEXT[name] : undefined;
+
 /** The declarations (`{\sffamily ..}`), and what each sets. */
 const DECLARED: Record<string, MacroFace> = {
   rmfamily: { family: 'serif' },
@@ -104,7 +108,7 @@ export function macroFace(
   if (!m) return null;
   const name = m[1]!;
   const after = t.slice(m[0].length);
-  const set = TEXT[name];
+  const set = textFace(name);
   if (set) {
     if (!after.startsWith('{')) return null;
     const end = groupEnd(after, 0);
@@ -169,6 +173,6 @@ export function commandFace(
   macros: Readonly<Record<string, string>> = {},
 ): MacroFace | null | undefined {
   const name = /^\\([a-zA-Z]+)/.exec(src)?.[1];
-  if (!name || (!TEXT[name] && macros[`\\${name}`] === undefined)) return undefined;
+  if (!name || (!textFace(name) && macros[`\\${name}`] === undefined)) return undefined;
   return macroFace(src, macros);
 }

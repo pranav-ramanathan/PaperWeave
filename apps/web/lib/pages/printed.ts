@@ -38,7 +38,14 @@ import { type LineMap, type Piece, quietOf } from '@paperweave/latex';
 // Not in the package's index; the spelling the line map compares the PDF and the source in.
 import { canon } from '../../../../packages/latex/src/linemap.ts';
 import { asBuilt, carry, type Here } from './carry';
-import { type AuxCite, citeByForm, citeForms, drawableCites, withNatbib } from './citeform';
+import {
+  type AuxCite,
+  citeByForm,
+  citeForms,
+  citeParts,
+  drawableCites,
+  natbibForms,
+} from './citeform';
 import { citationOf } from './nodes/macro';
 
 /** A text item of a page as pdf.js gives it: `transform[4]`, `transform[5]` is its origin. */
@@ -295,7 +302,7 @@ export type CiteTyper = (src: string) => string | undefined;
 /**
  * What any citation prints by the labels of a build's .aux and the forms of the citations its PDF
  * proved (`printedReading`), and by natbib's rules where the paper's citations are natbib's
- * (citeform.ts `withNatbib`). PRINTED-INLINE: also a citation written since that build, of keys it
+ * (citeform.ts `natbibForms`). PRINTED-INLINE: also a citation written since that build, of keys it
  * gave labels to: it is drawn as that build would have printed it, where until now it was its
  * key, muted, until the next build. `macros`, the paper's definitions by name: a macro that stands
  * for one citation command (`\yrcite{k}` for `\citeyearpar{k}`, or `\cite` redefined as
@@ -310,34 +317,38 @@ export function citeTyper(
 ): CiteTyper | null {
   if (!map.cites || typeof map.cites !== 'object') return null;
   const cites = drawableCites(map.cites, paper);
-  const forms = withNatbib(
-    citeForms(
-      [...proven].map(([src, run]) => [src, run.text] as const),
-      cites,
-    ),
-    cites,
-    paper,
-    citeAliases(macros),
-  );
+  const direct = new Map([...proven].map(([src, run]) => [src, run.text] as const));
+  const forms = citeForms(direct, cites);
   if (!forms.size) return null;
+  const defined = (cmd: string) => Object.hasOwn(macros, '\\' + cmd.replace(/\*$/, ''));
+  const inferred = natbibForms(forms, (cmd) => {
+    if (!defined(cmd)) return cmd;
+    // Only this simple forwarding shape says that the observed marks are the target's own.
+    const as = citationOf('\\' + cmd + '{k}', macros);
+    return as ? /^\\([a-zA-Z]+\*?)\{k\}$/.exec(as)?.[1] : undefined;
+  });
+  const conflicts = (src: string) => {
+    const parts = citeParts(src);
+    if (!parts) return false;
+    const form = forms.get(parts.cmd);
+    return (
+      form?.base === false ||
+      (parts.keys.length > 1 && form?.between === false) ||
+      (parts.pre !== undefined && form?.beforeKeys === false) ||
+      (parts.post !== undefined && form?.afterKeys === false)
+    );
+  };
   return (src) => {
     const text = citeByForm(src, forms, cites);
-    if (text !== undefined) return text;
-    const as = citationOf(src, macros);
-    return as && as !== src ? citeByForm(as, forms, cites) : undefined;
+    if (text !== undefined || conflicts(src)) return text;
+    const cmd = /^\\([a-zA-Z]+)/.exec(src)?.[1];
+    if (!cmd || !defined(cmd)) return citeByForm(src, inferred, cites);
+    const target = citationOf(src, macros);
+    if (!target) return undefined;
+    const exact = direct.get(target);
+    if (exact !== undefined || conflicts(target)) return exact;
+    return citeByForm(target, forms, cites) ?? citeByForm(target, inferred, cites);
   };
-}
-
-/** The paper's macros that stand for one citation command, by name: the command, by its name. */
-function citeAliases(macros: Readonly<Record<string, string>>): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const name of Object.keys(macros)) {
-    if (!/^\\[a-zA-Z]+$/.test(name)) continue;
-    const as = citationOf(`${name}{k}`, macros);
-    const cmd = as ? /^\\([a-zA-Z]+\*?)\{k\}$/.exec(as)?.[1] : undefined;
-    if (cmd) out[name.slice(1)] = cmd;
-  }
-  return out;
 }
 
 /** The characters TeX cannot have meant as text: controls, private use, the replacement char. */
