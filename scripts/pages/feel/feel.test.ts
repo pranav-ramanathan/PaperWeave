@@ -375,6 +375,116 @@ describe('typing (9, 10, 11) and a new paragraph (12)', () => {
     });
   });
 
+  describe('10: a same-count split at the foot of a plain column', () => {
+    const leading = TWO.lineH;
+    const gap = TWO.paraGap;
+    const head = 88;
+    // 48 flowing prefix lines, two edited rows and one following row, with two paragraph gaps.
+    const height = 51 * leading + 2 * gap;
+    const foot = head + height - leading;
+    const g = { ...TWO, columnBaselines: { first: head, last: foot } };
+    const left = (block: number, text: string, base: number) =>
+      row({ block, text, base, left: 54, right: 140 });
+    const right = (block: number, text: string, base: number) =>
+      row({ block, text, base, left: 306, right: 392 });
+    const at = (block: number, base: number) =>
+      caret({ block, x: 54, top: base - 8, bottom: base + 2 });
+    const prefix = Array.from({ length: 48 }, (_, i) => left(0, `Prefix ${i}`, head + i * leading));
+    const first = left(1, 'First half.', foot - 2 * leading - gap);
+    const second = left(1, 'Second half.', foot - leading - gap);
+    const tail = left(2, 'Following paragraph.', foot);
+    const next = right(3, 'Old right head.', head);
+    const last = right(3, 'Another right row.', head + leading);
+    const before = frame([...prefix, first, second, tail, next, last], {
+      t: 10,
+      caret: at(1, second.base),
+    });
+    // The extra gap takes A over the 624 pt capacity. The next paragraph starts one row plus
+    // its paragraph glue later, and the rest of that paragraph shifts by the same amount.
+    const carried = right(3, tail.text, head);
+    const shifted = right(4, next.text, head + leading + gap);
+    const end = right(4, last.text, shifted.base + leading);
+    const split = frame(
+      [...prefix, first, left(2, second.text, second.base + gap), carried, shifted, end],
+      { t: 20, caret: at(2, second.base + gap) },
+    );
+    const evidence = { split: { t: 30, caret: split.caret } };
+    const below = (during = split, geometry = g, original = before) =>
+      typing(original, [during, { ...original, t: 40 }], geometry, undefined, evidence).below;
+
+    it('allows the last line to reach the right head and push its ordered rows', () => {
+      expect(below()).toEqual({ n: 0, what: [] });
+    });
+
+    it('charges the same transfer if 706 pt still fits, the foot is unknown, or no gap opens', () => {
+      const changedColumn = 'p1->p1 changed column: "Following paragraph."';
+      expect(
+        below(split, { ...g, columnBaselines: { first: head, last: foot + gap } }).what,
+      ).toContain(changedColumn);
+      expect(typing(before, [split], TWO, undefined, evidence).below.what).toContain(changedColumn);
+      expect(below(split, { ...g, paraGap: 0 }).what).toContain(changedColumn);
+    });
+
+    it('charges an interior row or an arrival after the old right head', () => {
+      const survivor = left(2, last.text, foot + leading);
+      const original = { ...before, rows: [...before.rows.slice(0, -1), survivor] };
+      const withSurvivor = {
+        ...split,
+        rows: [...split.rows.slice(0, -1), left(3, last.text, survivor.base)],
+      };
+      const taller = { ...g, columnBaselines: { first: head, last: survivor.base } };
+      const changedColumn = 'p1->p1 changed column: "Following paragraph."';
+      expect(below(withSurvivor, taller, original).what).toContain(changedColumn);
+      const late = { ...split, rows: shift(split.rows, (r) => (r === carried ? 24 : 0)) };
+      expect(below(late).what).toContain(changedColumn);
+    });
+
+    it('charges a backward move or one that skips the right column', () => {
+      const back = {
+        ...split,
+        rows: split.rows.map((r) => (r === shifted ? left(4, r.text, foot) : r)),
+      };
+      expect(below(back).what).toContain('p1->p1 changed column: "Old right head."');
+      const skip = {
+        ...split,
+        rows: split.rows.map((r) => (r === carried ? { ...r, sheet: 2 } : r)),
+      };
+      expect(below(skip).what).toContain('p1->p2 changed column: "Following paragraph."');
+    });
+
+    it('charges a wrong destination shift or a missing row', () => {
+      const moved = { ...split, rows: shift(split.rows, (r) => (r === shifted ? -1 : 0)) };
+      expect(below(moved).what).toContain('p1 moved 17.00 pt: "Old right head."');
+      const lost = { ...split, rows: split.rows.filter((r) => r !== carried) };
+      expect(below(lost).what).toContain('p1 gone below the caret: "Following paragraph."');
+    });
+
+    it('counts an ordered right row when its displacement would overfill that column', () => {
+      const rightBody = Array.from({ length: 50 }, (_, i) =>
+        right(3, `Right row ${i}`, head + (i + 2) * leading),
+      );
+      const original = { ...before, rows: [...before.rows, ...rightBody] };
+      const during = {
+        ...split,
+        rows: [
+          ...split.rows,
+          ...shift(rightBody, () => leading + gap).map((r) => ({ ...r, block: 4 })),
+        ],
+      };
+      expect(below(during, g, original).what).toContain('p1 moved 18.00 pt: "Right row 49"');
+    });
+
+    it('requires observed split glue and unobstructed columns', () => {
+      const differentGap = { ...split, rows: shift(split.rows, (r) => (r.block === 2 ? -2 : 0)) };
+      const notes = { ...split, marks: { ...split.marks, notes: 'a' } };
+      const crop = { ...split, marks: { ...split.marks, crops: ['a'] } };
+      const changedColumn = 'p1->p1 changed column: "Following paragraph."';
+      expect(below(differentGap).what).toContain(changedColumn);
+      expect(below(notes).what).toContain(changedColumn);
+      expect(below(crop).what).toContain(changedColumn);
+    });
+  });
+
   it('10: Enter keeps the old following paragraph in scope as its index changes', () => {
     const original = [
       row({ block: 0, text: 'Prior paragraph', base: 82 }),

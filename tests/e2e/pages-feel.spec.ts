@@ -22,6 +22,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
+import { frameFromLook, PX } from '../../apps/web/lib/pages/sheets.ts';
 import { reportOf, type ServedLook as Served } from '../../apps/web/lib/pages/styles.ts';
 import type { LineMap } from '../../packages/latex/src/linemap.ts';
 import type { PaperLook } from '../../packages/latex/src/look.ts';
@@ -820,12 +821,28 @@ async function exported(page: Page, root: string) {
 const geometryOf = (look: FeelLook, map: LineMap): Geometry & { block: Block } => {
   const L = look.look;
   const tex = (what: string) => look.report?.find((r) => r.what === what)?.tex ?? null;
-  const lineH = tex('line spacing (\\baselineskip)') ?? L.leading.value ?? 12;
+  const leading = tex('line spacing (\\baselineskip)') ?? L.leading.value;
+  const lineH = leading ?? 12;
   const first = L.margins.topToFirstBaseline ?? 72;
+  // The normal-column limit comes from the view's layout, with the measured look present.
+  const nominal =
+    L.usable &&
+    typeof L.margins.topToFirstBaseline === 'number' &&
+    typeof L.textBlock.firstToLastBaseline === 'number' &&
+    typeof L.textBlock.linesPerColumn === 'number' &&
+    L.textBlock.linesPerColumn > 0 &&
+    typeof leading === 'number' &&
+    leading > 0
+      ? frameFromLook(look)
+      : null;
   return {
     columns: L.columns.map((c) => ({ left: c.left, right: c.right })),
     columnChanges: L.columnChanges ?? [],
     lineH,
+    columnBaselines:
+      nominal?.cols === 2
+        ? { first, last: first + (nominal.colH - nominal.lineH) / PX }
+        : undefined,
     paraGap: paragraphGap(
       map.blocks.filter((b) => b.confidence === 'exact'),
       lineH,

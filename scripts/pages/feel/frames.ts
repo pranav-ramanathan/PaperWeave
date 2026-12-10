@@ -29,6 +29,8 @@ export type Geometry = {
   /** The line spacing (\baselineskip) and the space between paragraphs beyond it. */
   lineH: number;
   paraGap: number;
+  /** Known nominal baselines of an unobstructed column in the view. */
+  columnBaselines?: { first: number; last: number };
 };
 
 type FrameGeometry = Geometry & { byBuild?: ReadonlyMap<string, Geometry> };
@@ -337,6 +339,70 @@ function rebroken(anew: Map<number, string[]>, gone: Map<number, string[]>): str
 }
 const put = (m: Map<number, string[]>, b: number, s: string) => m.set(b, [...(m.get(b) ?? []), s]);
 
+/** The observed transfer of one tail row to the next column when Enter only adds paragraph glue. */
+function splitColumnTransfer(
+  rest: Frame,
+  frame: Frame,
+  origin: Row,
+  caret: Row,
+  g: Geometry,
+  matches: ReadonlyMap<Row, Row>,
+): Set<Row> | undefined {
+  const { columnBaselines: bounds, lineH, paraGap } = g;
+  if (!bounds || origin.sheet !== caret.sheet || !rest.marks.settled) return;
+  if (origin.block !== rest.caret?.block || caret.block !== frame.caret?.block) return;
+  if (rest.marks.settled !== frame.marks.settled) return;
+  if ([rest, frame].some(({ marks }) => marks.notes || marks.crops.length)) return;
+
+  const sheet = caret.sheet;
+  const source = columnOf(origin, g);
+  const destination = source + 1;
+  const columns = geometryOnPage(g, sheet).columns;
+  if (source < 0 || source !== columnOf(caret, g) || !columns[destination]) return;
+  const onSheet = (f: Frame) => f.rows.filter((r) => r.sheet === sheet && r.kind !== 'folio');
+  const earlier = onSheet(rest);
+  const current = onSheet(frame);
+  if ([...earlier, ...current].some((r) => r.kind !== 'line' || across(r, g) || columnOf(r, g) < 0))
+    return;
+  const inColumn = (rows: Row[], col: number) =>
+    rows.filter((r) => columnOf(r, g) === col).sort((a, b) => a.base - b.base);
+  const oldSource = inColumn(earlier, source);
+  const newSource = inColumn(current, source);
+  const rightBefore = inColumn(earlier, destination);
+  const rightAfter = inColumn(current, destination);
+  const tail = oldSource.at(-1);
+  const preceding = oldSource.at(-2);
+  const lastLeft = newSource.at(-1);
+  const head = rightBefore[0];
+  const arrival = rightAfter[0];
+  if (!tail || !preceding || !lastLeft || !head || !arrival) return;
+  if (oldSource.length !== newSource.length + 1 || tail.block <= origin.block) return;
+  if (matches.get(arrival) !== tail || matches.get(lastLeft) !== preceding) return;
+
+  const near = (a: number, b: number) => Math.abs(a - b) <= MOVE_PT;
+  const splitStart = newSource.findIndex((r) => r.block === caret.block);
+  const firstHalfEnd = newSource[splitStart - 1];
+  if (!firstHalfEnd || firstHalfEnd.block !== origin.block) return;
+  if (!near(newSource[splitStart]!.base - firstHalfEnd.base, lineH + paraGap)) return;
+  const pitch = lineH + (tail.block === preceding.block ? 0 : paraGap);
+  if (!near(tail.base - preceding.base, pitch)) return;
+  if (!near(lastLeft.base - preceding.base, paraGap)) return;
+  if (tail.base > bounds.last + MOVE_PT || tail.base + paraGap <= bounds.last + MOVE_PT) return;
+  if (!near(head.base, bounds.first) || !near(arrival.base, head.base)) return;
+  if (!near(tail.left - columns[source]!.left, arrival.left - columns[destination]!.left)) return;
+
+  const moved = new Set([arrival]);
+  const advance = lineH + (tail.block === head.block ? 0 : paraGap);
+  for (const [i, was] of rightBefore.entries()) {
+    const row = rightAfter[i + 1];
+    if (!row || matches.get(row) !== was) break;
+    if (row.base > bounds.last + MOVE_PT) break;
+    if (!near(row.left, was.left) || !near(row.base - was.base, advance)) break;
+    moved.add(row);
+  }
+  return moved;
+}
+
 export type TypingEvidence = {
   /** The observed caret after Enter in a scripted split and join. */
   split?: Pick<Frame, 't' | 'caret'>;
@@ -445,6 +511,8 @@ export function typing(
     const anew = new Map<number, string[]>();
     const gone = new Map<number, string[]>();
     const { matches, matched } = matchOccurrences(restText, f.rows, sameParagraph);
+    const transferred =
+      addsGap && at0 && now ? splitColumnTransfer(rest, f, at0, now, current, matches) : undefined;
     const known = outsideWindow?.length
       ? matchOccurrences(
           outsideWindow,
@@ -458,6 +526,7 @@ export function typing(
       // Lines above the caret are counted above; the edited block's own lines are the edit.
       if (before(now, at, current, atGeometry) || now === at) continue;
       if (now.block === block) continue;
+      if (transferred?.has(now)) continue;
       const earlier = matches.get(now);
       const was = earlier ?? known?.get(now);
       if (!was) {
