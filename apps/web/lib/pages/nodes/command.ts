@@ -425,14 +425,16 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     const fit = width / natural;
     return natural > 0 && fit > 2 / 3 && fit < 1.5 ? { em: shown.em, width, fit } : null;
   };
-  /**
-   * How wide `text` is in ems of the body's size, under the marks it is in: the room a citation
-   * not built yet takes (`Shown.room`), drawn in its block's size as a box is.
-   */
-  const roomOf = (text: string, marks: readonly string[]) => {
-    const px = parseFloat(getComputedStyle(probe).fontSize);
-    const w = measure(text, marks);
-    return px > 0 && w > 0 ? Math.round((w / px) * 1e4) / 1e4 : null;
+  /** The placeholder's full width at body size and the padding on each side in ems. */
+  const pendingRoom = (shown: Shown, marks: readonly string[]) => {
+    if (shown.room === undefined) return null;
+    const mark = measure(shown.text, marks);
+    const fontSize = parseFloat(getComputedStyle(probe).fontSize);
+    if (!(fontSize > 0)) return { width: mark, padding: 0 };
+    // The mark can be wider than the sample ("[…]" and "[1]"). Keep the whole mark, and add
+    // padding only where the sample is wider. The breaker reserves that same full width.
+    const side = Math.max(0, (measure(shown.room, marks) - mark) / 2);
+    return { width: mark + 2 * side, padding: side / fontSize };
   };
   /** The transform that fits a box's letters to it: none within 0.2%. */
   const fitOf = (fit: number) => (Math.abs(fit - 1) > 0.002 ? `scaleX(${fit.toFixed(4)})` : '');
@@ -452,14 +454,14 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     if (shown.how === 'source') return env.source(shown.text);
     if (shown.how === 'quiet') return 0;
     // Drawn in its block's size (the abstract's, smaller), and measured in the body's.
-    const box = boxOf(shown, marksOf(node));
+    const marks = marksOf(node);
+    const box = boxOf(shown, marks);
     if (box) return size * box.width;
-    // As wide as the text it stands for the room of (a citation not built yet).
-    if (shown.room !== undefined) return size * measure(shown.room, marksOf(node));
-    const face = classesOf(shown.face, marksOf(node));
+    const room = pendingRoom(shown, marks);
+    if (room) return size * room.width;
+    const face = classesOf(shown.face, marks);
     return (
-      size *
-      measure(shown.text, marksOf(node), shown.mono, liftOf(shown), undefined, face, shown.logo)
+      size * measure(shown.text, marks, shown.mono, liftOf(shown), undefined, face, shown.logo)
     );
   };
   /**
@@ -504,12 +506,13 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       this.show();
     }
 
-    /**
-     * Fitted again, where a box's fit is not what its letters now measure: drawn again then (a
-     * face it is drawn in has arrived since it was drawn in the face's stand-in).
-     */
+    /** Refit a box or recalculate placeholder padding when its face arrives. */
     refit() {
       const shown = this.kind.shown(this.node.attrs.src, this.node);
+      if (shown.room !== undefined) {
+        this.show();
+        return;
+      }
       if (shown.how !== 'build' || shown.em === undefined) return;
       const box = boxOf(shown, marksOf(this.node));
       const fit = this.dom.querySelector<HTMLElement>(':scope > .pw-c-fit');
@@ -530,16 +533,15 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
         shown.how === 'source'
           ? `pw-atom pw-${this.kind.type} pw-c pw-c-source`
           : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}${liftOf(shown) ? ` pw-c-${liftOf(shown)}` : ''}`;
-      const face = classesOf(shown.face, marksOf(this.node));
+      const marks = marksOf(this.node);
+      const face = classesOf(shown.face, marks);
       if (shown.how === 'build' || shown.how === 'typeset') dom.classList.add(...face);
       // At the width the build set it, where it said (G1-F18): one box, its characters across it.
-      const box = boxOf(shown, marksOf(this.node));
+      const box = boxOf(shown, marks);
       // A citation not built yet: its mark in the middle of the room its print is likely to take.
-      const room = shown.room === undefined ? null : roomOf(shown.room, marksOf(this.node));
-      const mark = room === null ? null : roomOf(shown.text, marksOf(this.node));
-      const side = room !== null && mark !== null ? Math.max(0, (room - mark) / 2) : 0;
+      const room = pendingRoom(shown, marks);
       dom.style.width = box ? `${box.em}em` : '';
-      dom.style.paddingLeft = dom.style.paddingRight = side ? `${side.toFixed(4)}em` : '';
+      dom.style.paddingLeft = dom.style.paddingRight = room?.padding ? `${room.padding}em` : '';
       if (room) {
         dom.classList.add('pw-c-room');
         dom.replaceChildren(shown.text);

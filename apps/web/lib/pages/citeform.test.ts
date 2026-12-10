@@ -338,11 +338,73 @@ describe("natbib's commands the PDF did not prove, by natbib's rules", () => {
   });
 
   test("a paper's macro for a natbib command shows its marks (\\yrcite for \\citeyearpar)", () => {
-    const f = nat([['\\yrcite{knuth1984}', '(1984)']], '', { yrcite: 'citeyearpar' });
+    const printed: [string, string][] = [
+      ['\\citet{knuth1984}', 'Knuth (1984)'],
+      ['\\yrcite{knuth1984,lamport1978}', '(1984 | 1978)'],
+    ];
+    const f = nat(printed, '', { yrcite: 'citeyearpar' });
     expect(citeByForm('\\citep{larson2014}', f, NAT)).toBe('(Larson et al., 2014)');
     expect(citeByForm('\\citeyearpar{larson2014}', f, NAT)).toBe('(2014)');
-    // Not known to stand for one: it shows nothing.
+    const two = '\\citep{knuth1984,larson2014}';
+    expect(citeByForm(two, f, NAT)).toBe('(Knuth, 1984 | Larson et al., 2014)');
+    // The unknown alias alone supplies neither evidence of the mode nor marks.
     expect(nat([['\\yrcite{knuth1984}', '(1984)']]).has('citep')).toBe(false);
+    // Without the alias, only the textual citation supplies marks.
+    expect(citeByForm(two, nat(printed), NAT)).toBe('(Knuth, 1984; Larson et al., 2014)');
+  });
+
+  test('a printed year in square brackets does not distinguish natbib citation modes', () => {
+    // Stock natbib prints [1984] in both modes; their .aux label records are identical.
+    const year: [string, string][] = [['\\citeyearpar{knuth1984}', '[1984]']];
+    for (const options of ['numbers', 'authoryear,square']) {
+      const f = nat(year, `\\usepackage[${options}]{natbib}`);
+      expect(citeByForm('\\citeyearpar{larson2014}', f, NAT), options).toBe('[2014]');
+      expect(citeByForm('\\citep{larson2014}', f, NAT), options).toBeUndefined();
+    }
+    const f = nat([...year, ['\\citet{knuth1984}', 'Knuth [1984]']]);
+    expect(citeByForm('\\citep{larson2014}', f, NAT)).toBe('[Larson et al., 2014]');
+  });
+
+  test('an inferred citation only uses an order that sorting would preserve', () => {
+    const printed: [string, string][] = [['\\citet{knuth1984}', 'Knuth (1984)']];
+    for (const preamble of [
+      '',
+      '\\usepackage[sort]{natbib}',
+      '\\usepackage[sort&compress]{natbib}',
+    ]) {
+      const f = nat(printed, preamble);
+      expect(citeByForm('\\citep{larson2014,knuth1984}', f, NAT), preamble).toBeUndefined();
+      expect(citeByForm('\\citep{knuth1984,larson2014}', f, NAT), preamble).toBe(
+        '(Knuth, 1984; Larson et al., 2014)',
+      );
+    }
+    const unranked = { ...NAT, other: { number: 'other', year: '2025', short: 'Other' } };
+    expect(citeByForm('\\citep{knuth1984,other}', nat(printed), unranked)).toBeUndefined();
+    // A command the PDF proved keeping its keys in source order can still use that order.
+    const observed = nat([
+      ...printed,
+      ['\\citep{larson2014,knuth1984}', '(Larson et al., 2014; Knuth, 1984)'],
+    ]);
+    expect(citeByForm('\\citep{larson2014,lamport1978}', observed, NAT)).toBe(
+      '(Larson et al., 2014; Lamport, 1978)',
+    );
+  });
+
+  test('a natbib default cannot replace a conflicting observed base', () => {
+    const parenthetical: [string, string] = ['\\citep{knuth1984}', '(Knuth, 1984)'];
+    const slash: [string, string] = ['\\citet{knuth1984}', 'Knuth/1984'];
+    const ordinary: [string, string] = ['\\citet{lamport1978}', 'Lamport (1978)'];
+    const query = '\\citet{larson2014}';
+    for (const seen of [
+      [slash, ordinary],
+      [ordinary, slash],
+    ]) {
+      const f = nat([parenthetical, ...seen]);
+      expect(f.get('citet')?.base).toBe(false);
+      expect(citeByForm(query, f, NAT)).toBeUndefined();
+    }
+    expect(citeByForm(query, nat([parenthetical, slash]), NAT)).toBe('Larson et al./2014');
+    expect(citeByForm(query, nat([parenthetical]), NAT)).toBe('Larson et al. (2014)');
   });
 
   test('nothing by rule: labels, a proven number, no proven natbib citation, marks that disagree', () => {

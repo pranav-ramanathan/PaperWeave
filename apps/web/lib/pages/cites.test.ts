@@ -6,8 +6,8 @@ import { describe, expect, test, vi } from 'vitest';
 import type { Bibliography } from '../bibliography';
 import type { Numbers } from '../numbers';
 import { drawnAgain } from './features/cites';
-import { citeKeys, citeShown } from './nodes/cite';
-import { oneCommand } from './nodes/command';
+import { citeKeys, citeKind, citeShown } from './nodes/cite';
+import { type AtomEnv, createAtoms, oneCommand } from './nodes/command';
 import { commandKind, commandShown, isCommandNode } from './nodes/rawcmd';
 import { refKeys, refShown } from './nodes/ref';
 import { type FeedDeps, printedFeed } from './printedfeed';
@@ -34,6 +34,88 @@ const NUMBERS: Numbers = {
   known: true,
   stale: false,
 };
+
+test('the breaker reserves the drawn width of both narrow and wide citation placeholders', () => {
+  // Nimbus Roman advances at 10 px. The ellipsis is wider than the single digit it stands for.
+  const size = 10;
+  const widths: Record<string, number> = { '[1]': 11.66, '[…]': 16.66, '[123456]': 36.66 };
+  let fontsArrived = () => {};
+  class Element {
+    textContent = '';
+    classList = { add() {} };
+    style = { paddingLeft: '', paddingRight: '', getPropertyValue: () => '' };
+    append() {}
+    remove() {}
+    setAttribute() {}
+    replaceChildren(text: string) {
+      this.textContent = text;
+    }
+    getBoundingClientRect() {
+      const padding = [this.style.paddingLeft, this.style.paddingRight];
+      return {
+        width:
+          widths[this.textContent] + size * padding.reduce((w, p) => w + (parseFloat(p) || 0), 0),
+      };
+    }
+  }
+  vi.stubGlobal('document', {
+    createElement: () => new Element(),
+    createTextNode: (text: string) => text,
+    head: new Element(),
+    fonts: {
+      addEventListener: (_type: string, notify: () => void) => {
+        fontsArrived = notify;
+      },
+    },
+  });
+  vi.stubGlobal('getComputedStyle', () => ({ fontSize: `${size}px` }));
+  try {
+    const printed = new Map([
+      ['\\cite{a}', '[1]'],
+      ['\\citep{b}', '[123456]'],
+    ]);
+    const atoms = createAtoms(
+      {
+        root: new Element() as unknown as HTMLElement,
+        nonce: '',
+        bridge: {} as AtomEnv['bridge'],
+        editable: () => false,
+        source: () => 0,
+        version: () => 0,
+        resize: () => {},
+        colW: 100,
+      },
+      [
+        citeKind(
+          () => printed,
+          () => NONE,
+        ),
+      ],
+    );
+    const draw = atoms.nodeViews.cite;
+    for (const [src, width] of [
+      ['\\cite{new}', 16.66],
+      ['\\citep{new}', 36.66],
+    ] as const) {
+      const node = { type: { name: 'cite' }, marks: [], attrs: { src } } as Parameters<
+        typeof draw
+      >[0];
+      const view = draw(node, {} as Parameters<typeof draw>[1], () => 0);
+      const mark = view.dom as HTMLElement;
+      expect(mark.textContent).toBe('[…]');
+      expect(mark.getBoundingClientRect().width).toBeCloseTo(width);
+      expect(atoms.widths.cite(node)).toBeCloseTo(mark.getBoundingClientRect().width);
+      if (src.startsWith('\\citep')) {
+        widths['[123456]'] = 26.66;
+        fontsArrived();
+        expect(mark.getBoundingClientRect().width).toBeCloseTo(26.66);
+        expect(atoms.widths.cite(node)).toBeCloseTo(mark.getBoundingClientRect().width);
+      }
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 describe('citations', () => {
   test('the keys are those of the last brace group', () => {

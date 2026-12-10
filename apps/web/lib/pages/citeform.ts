@@ -220,8 +220,9 @@ export type Form = {
   between?: string | false;
   beforeKeys?: string | false;
   afterKeys?: string | false;
-  /** A proven citation kept its keys out of increasing order, or a run of three uncompressed. */
+  /** True if a proven citation kept its keys out of rank order. False requires known ranks. */
   keepsOrder?: boolean;
+  /** Whether a run of three or more keys can be drawn without compressing it. */
   keepsRuns?: boolean;
 };
 
@@ -296,9 +297,9 @@ export function citeForms(
 // citation says how the others print: `\citep{k}` "(Knuth, 1984)" says that `\citet{k}` prints
 // "Knuth (1984)", `\citeyearpar{k}` "(1984)" and `\citep{a,b}` "(Knuth, 1984; Lamport, 1978)".
 // A command the PDF proved keeps its own form; this fills in only the others. It does so only
-// where the paper's citations are natbib's in author-year: some proven citation of `\citep`,
-// `\citet` or `\citeyearpar` (or a macro of the paper's that stands for one) printed its key's
-// author list and year, or its year alone, in brackets as natbib does, and none printed a number.
+// where a proven `\citep` or `\citet` (or a macro that stands for one) printed its key's author
+// list and year in brackets as natbib does, and none printed a number. `\citeyearpar` supplies
+// marks, but its year alone looks the same in numeric mode.
 // A mark no proven citation showed is natbib's default, or the one its built-in style for the
 // paper's `\bibliographystyle` sets (natbib.sty's `\bibstyle@plainnat`: square brackets, a comma
 // between); where the paper sets its own (`\bibpunct`, `\setcitestyle`, `\citestyle`) it is not
@@ -402,13 +403,13 @@ export function withNatbib(
 ): Map<string, Form> {
   const out = new Map(forms);
   const proven: Partial<Marks> = {};
-  let natbib = false;
+  let authorYear = false;
   for (const [cmd, form] of forms) {
     // A proven citation of a number: natbib's numeric mode, or not natbib at all.
     if (form.base && form.base.fields.some((f) => f === 'number' || f === 'label')) return out;
     const m = marksOf(aliases[cmd] ?? cmd, form);
     if (!m) continue;
-    natbib = true;
+    if (form.base && form.base.fields.length === 2) authorYear = true;
     for (const k of Object.keys(m) as Mark[]) {
       const v = m[k];
       if (v === undefined) continue;
@@ -417,7 +418,7 @@ export function withNatbib(
       proven[k] = v;
     }
   }
-  if (!natbib) return out;
+  if (!authorYear) return out;
   const live = paper
     .split('\n')
     .map((l) => l.replace(/(^|[^\\])%.*$/, '$1'))
@@ -428,11 +429,12 @@ export function withNatbib(
   for (const [name, { needs, form }] of Object.entries(NAT_FORMS)) {
     if (needs.some((k) => marks[k] === undefined)) continue;
     for (const cmd of STARRED.has(name) ? [name, `${name}*`] : [name]) {
-      if (out.get(cmd)?.base) continue;
+      if (out.get(cmd)?.base !== undefined) continue;
       const made = form(marks as Marks, cmd.endsWith('*') ? 'long' : 'short');
       if (made.between === undefined) delete made.between;
-      // natbib keeps the order the keys are written in, and never runs them together.
-      out.set(cmd, { ...made, keepsOrder: true, keepsRuns: true });
+      // natbib can sort its keys. Author-year mode does not compress numeric ranges, but without
+      // a proven order for this command, only draw keys whose order sorting would preserve.
+      out.set(cmd, { ...made, keepsOrder: false, keepsRuns: true });
     }
   }
   return out;
@@ -496,7 +498,7 @@ export function citeByForm(
     if (ranks.every((r) => r !== undefined)) {
       if (!form.keepsOrder && !increasing(ranks as number[])) return undefined;
       if (!form.keepsRuns && runOfThree(ranks as number[])) return undefined;
-    }
+    } else if (form.keepsOrder === false) return undefined;
     // natbib prints one author's years together ("Knuth, 1984, 1986"): not drawn.
     const names = base.fields.filter((f) => f === 'short' || f === 'long');
     for (let i = 1; i < keys.length; i++)
