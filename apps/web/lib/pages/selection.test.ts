@@ -3,7 +3,13 @@
 // stand-in that records what it was asked to do.
 import { Bridge, schema, wholeSpans } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { EditorState, NodeSelection, Plugin, type Transaction, TextSelection } from '@tiptap/pm/state';
+import {
+  EditorState,
+  NodeSelection,
+  Plugin,
+  type Transaction,
+  TextSelection,
+} from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { expect, onTestFinished, test } from 'vitest';
 import * as Y from 'yjs';
@@ -26,7 +32,11 @@ function liveHarness(ytext: Y.Text, history: Y.UndoManager, focusedElsewhere = f
   const dom = {
     getClientRects: () => [{}],
     contains: () => false,
-    ownerDocument: { body, activeElement: focusedElsewhere ? outside : body, getSelection: () => null },
+    ownerDocument: {
+      body,
+      activeElement: focusedElsewhere ? outside : body,
+      getSelection: () => null,
+    },
   };
   const view = {
     dom,
@@ -181,7 +191,13 @@ test('grouped history reveals the rightmost edit in a paper of several files', a
   const original = latex('Intro text.\n\n\\input{section}\n\nAfter the section.');
   main.insert(0, original);
   included.insert(0, 'A book.');
-  const paper = paperText('main.tex', new Map([['main.tex', main], ['section.tex', included]]));
+  const paper = paperText(
+    'main.tex',
+    new Map([
+      ['main.tex', main],
+      ['section.tex', included],
+    ]),
+  );
   const h = liveHarness(paper.ytext, paper.undo);
   onTestFinished(() => {
     h.destroy();
@@ -316,7 +332,13 @@ test.each([
   const original = `${preamble}\n\\maketitle\n\n\\input{body}\n\\end{document}\n`;
   main.insert(0, original);
   included.insert(0, body);
-  const paper = paperText('main.tex', new Map([['main.tex', main], ['body.tex', included]]));
+  const paper = paperText(
+    'main.tex',
+    new Map([
+      ['main.tex', main],
+      ['body.tex', included],
+    ]),
+  );
   const h = liveHarness(paper.ytext, paper.undo);
   onTestFinished(() => {
     h.destroy();
