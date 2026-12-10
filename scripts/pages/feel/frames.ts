@@ -9,7 +9,9 @@
 //              a picture of another block;
 //  2 hidden    a line has something else on top at one of three points, or an ancestor clips it;
 //  3 outside   a line ends more than 1.5 pt outside its column (the text block, for a block set
-//              across the page), or starts in the gutter;
+//              across the page), or starts in the gutter; a line drawn from the PDF's own runs
+//              (a reference list) more than 1.5 pt outside where the PDF prints it, if that is
+//              past its column (TeX hangs a hyphen or a comma into the margin);
 //  4 spaces    a word space drawn narrower than 2/3 of the face's space, or wider than twice it;
 //  7 foreign   something on a sheet that a PDF does not print (record.ts `Foreign`).
 //
@@ -105,7 +107,10 @@ export function outside(f: Frame, g: Geometry): string[] {
     if (!r.text.trim()) continue;
     const c = across(r, g) ? { left, right } : g.columns[columnOf(r, g)];
     if (!c) out.push(`p${r.sheet} in the gutter: "${r.text.slice(0, 50)}" at ${r.left}`);
-    else if (r.left < c.left - OUTSIDE_PT || r.right > c.right + OUTSIDE_PT)
+    else if (
+      r.left < Math.min(c.left, r.printed?.left ?? Infinity) - OUTSIDE_PT ||
+      r.right > Math.max(c.right, r.printed?.right ?? -Infinity) + OUTSIDE_PT
+    )
       out.push(
         `p${r.sheet} past its column by ${Math.max(c.left - r.left, r.right - c.right).toFixed(1)} pt: "${r.text.slice(0, 50)}"`,
       );
