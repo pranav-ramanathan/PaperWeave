@@ -70,6 +70,17 @@ brings back the LuaTeX SyncTeX difference. A `(` in the code shifts which file a
 reported in. Removing the version mark means a later change to the values could not be told
 apart from this one.
 
+**Changing the line changes two caches.** A build is reused for every later request with its
+key, log and all, and a paper's look is made from that log and then kept through every body edit
+(its key holds the preamble, not the body: `apps/workers/src/pagesjobs.ts` `lookKey`). Since
+PAPER-SPACING the build's key holds the line's text (`apps/workers/src/builder.ts` `buildKey`), so
+a build made with an older line is not reused: pressing Compile now with nothing edited builds
+again, and its log has the new values. The look's key does not hold the line; a look is made
+again only when `LOOK_VERSION` (`packages/latex/src/look.ts`) changes. Printing a new value
+changes the look the fixtures make (written again with `LOOK_FIXTURES=write`), and a test in
+`look.test.ts` pins that by version, so it fails until the version is bumped. Without the bump,
+a paper that already had a look would never get the new value.
+
 ## 2. Getting the line into the build: `preludeArgs`
 
 Without the prelude, latexmk runs `pdflatex <options> "main.tex"`, and TeX opens `main.tex` as the
