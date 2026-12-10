@@ -1,7 +1,7 @@
 # Pages: hand-off for the "feels like editing the PDF" round
 
 _Written when the owner paused the work, at 05:42 UTC on 10 December 2026, and brought up to date
-at about 06:45 UTC after two read-only checks of it against the repo. Nothing is running. Every branch below is committed and pushed. This file
+at about 06:30 UTC, and again after a re-check, from two read-only checks of it against the repo. Nothing is running. Every branch below is committed and pushed. This file
 replaces Part 1 of [`NEXT-COORDINATOR.md`](NEXT-COORDINATOR.md) for this round. Its Part 2, how
 the job is done, still holds where Part 7 here does not say otherwise; Part 7 lists the
 differences._
@@ -42,8 +42,7 @@ None of these has `main` at 3843d27 (#577) merged in yet. Each must merge it and
 
 **What to do first, in order:**
 
-0. **Check `main`'s CI.** #577's merge commit (3843d27) finished green on every check at about
-   06:20 UTC on 10 Dec. If a later commit on `main` is red, that comes first.
+0. **Check `main`'s CI.** #577's merge commit (3843d27) finished green on every check at 06:17 UTC on 10 Dec. If a later commit on `main` is red, that comes first.
 1. **Bring the machine back** (Part 7, "The machine"): Docker and the TeX image, then the kit.
    - **The ICML kit is not in the repo**, and a new container does not have the old copy. Ask the
      owner to upload their `icml2027.zip` again. It must be the file the baselines were measured
@@ -60,15 +59,18 @@ None of these has `main` at 3843d27 (#577) merged in yet. Each must merge it and
    "Next steps"): the page-5 overlap (criterion 1) first, then criteria 10 and 15.
 3. **Finish the five paused branches**, one workflow each, alongside step 2. Part 4 has each
    one's next steps; Part 6 has the merge order and its hard rules. Until step 2 is on `main`,
-   compare each branch's kit criteria 1, 10 and 15 with `main`'s own run from step 1, not with the
-   JSON, and say so in its PR. When step 2 merges, merge `main` again and compare with the JSON.
+   compare each branch's kit criteria 1, 10 and 15 with a run on `main` under the same feel check,
+   not with `tests/e2e/pages-feel.baseline.json`, and say so in its PR. That run is step 1's,
+   except for feel-check-review, which compares with its own run of the new check on `main` (its
+   next step 3), and for any branch measured after feel-check-review has merged (run the kit on
+   `main` again first). When step 2 merges, merge `main` again and compare with the baseline
+   file.
 4. **Then the next wave** (Part 5), once step 2 and the five branches are on `main`: a feel run on
    `main` with the kit, the advisor re-ranks, then flow-delta, list-x, printed-furniture,
    breaker-params and land-once.
 5. **The owner can try it now.** They asked at 21:11 UTC on 9 Dec: "keep going, tell me when I can
    try it". The promised moment was "paper-spacing and line-fit both merged", which is true since
-   05:54 UTC on 10 Dec. The outgoing coordinator sent them the steps (Part 2), with the page-5
-   caveat, in the same chat message as this hand-off. When the overlap fix lands, send one push
+   05:54 UTC on 10 Dec. The outgoing coordinator sent them the steps (Part 2), with the page-5 caveat, in chat with this hand-off, at about 06:40 UTC on 10 Dec. When the overlap fix lands, send one push
    notification with what has made it in since.
 
 ### Words used here
@@ -94,35 +96,36 @@ None of these has `main` at 3843d27 (#577) merged in yet. Each must merge it and
 - **Edit 2, edit 10:** the feel check's scripted edits, numbered; edit 10 is the four undos.
 - **after-2:** the name of a builder's own feel run.
 - **Wave 1:** the plan's first steps: feel-check, paper-spacing, rest-in-step and line-fit.
-- **Copied and Perturbed, real-tikz:** papers in `fixtures/` (the first is the acmart two-column
-  paper in `pages-columns.spec.ts`).
+- **Copied and Perturbed, real-tikz:** test papers. Copied and Perturbed is the acmart `sigconf`
+  two-column paper in `research/pdf-edit/corpus2/copied-perturbed/`, used by
+  `pages-columns.spec.ts`; real-tikz is `fixtures/real-tikz/`.
 - **The gate:** the shared script that limits browser runs at once (Part 7).
 - **Ultracode:** a Claude Code session mode in which the coordinator runs each substantive task as
-  a multi-agent workflow (the Workflow tool). Saying "ultracode" in the first message turns it on;
-  the prompt in Part 8 does.
+  a multi-agent workflow (the Workflow tool). In this round it came from the session's effort
+  setting: the session showed "Ultracode is on" at 17:18 UTC on 8 Dec, and the owner did not type
+  the word. Turn it on the same way in the new session, and check that the session confirms it.
 
 ## Part 1: the goal and the owner's decisions
 
 These are standing. Do not ask again.
 
-| When (UTC)         | The owner said                                                                                                                                                                                                                                        | What it means                                                                                                                                                                                           |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 9 Dec 16:05        | "Okay abandon everything I just want the editing of the pdf to feel like I am editing the actual pdf focus and worry about nothing else we can fix the performance later use [the frontier reasoning model, named] as an advisor to get to this goal" | The one goal. Everything else is dropped. The advisor advises, plans and reviews; it is read-only.                                                                                                      |
-| 9 Dec 16:19        | "turn auto merge on"                                                                                                                                                                                                                                  | Every PR gets squash auto-merge as soon as it opens.                                                                                                                                                    |
-| 9 Dec 19:19        | (not the owner's words: the coordinator's comment on #569, applying the 16:05 "we can fix the performance later")                                                                                                                                     | `pages-perf` numbers are recorded, never a reason to hold a PR.                                                                                                                                         |
-| 9 Dec 19:12        | "pages should be on by default I don't want the other visual view"                                                                                                                                                                                    | Done in #570 and #571.                                                                                                                                                                                  |
-| 9 Dec 21:11        | "keep going, tell me when I can try it"                                                                                                                                                                                                               | Push-notify once paper-spacing and line-fit are both merged (true since 05:54 UTC 10 Dec).                                                                                                              |
-| 9 Dec 23:44        | "yes to both, go ahead"                                                                                                                                                                                                                               | (a) Notes, pills and strips leave the sheet for one quiet toolbar indicator. This reverses decision D7 in [`../DESIGN.md`](../DESIGN.md); quiet-page records it there. (b) The S3 prune, which is done. |
-| 10 Dec 01:15–01:20 | "Like we don't care about repeat, we don't care about performance, right? … I just want a working product, and then we can look at improving efficiency."                                                                                             | `repeat`, `pages-perf`, `timing` and `slow` never hold a PR. The owner does not want to babysit merges.                                                                                                 |
-| 10 Dec 05:42       | "pause the work here"                                                                                                                                                                                                                                 | This hand-off.                                                                                                                                                                                          |
+| When (UTC)         | The owner said                                                                                                                                                                                                                                        | What it means                                                                                                                                                                                                                                       |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 9 Dec 16:05        | "Okay abandon everything I just want the editing of the pdf to feel like I am editing the actual pdf focus and worry about nothing else we can fix the performance later use [the frontier reasoning model, named] as an advisor to get to this goal" | The one goal. Everything else is dropped. The advisor advises, plans and reviews; it is read-only.                                                                                                                                                  |
+| 9 Dec 16:19        | "turn auto merge on"                                                                                                                                                                                                                                  | Every PR gets squash auto-merge as soon as it opens.                                                                                                                                                                                                |
+| 9 Dec 19:12        | "pages should be on by default I don't want the other visual view"                                                                                                                                                                                    | Done in #570 and #571.                                                                                                                                                                                                                              |
+| 9 Dec 19:19        | (not the owner's words: the coordinator's comment on #569, applying the 16:05 "we can fix the performance later")                                                                                                                                     | `pages-perf` numbers are recorded, never a reason to hold a PR.                                                                                                                                                                                     |
+| 9 Dec 21:11        | "keep going, tell me when I can try it"                                                                                                                                                                                                               | Tell them when they can try it. Paper-spacing and line-fit are both merged (05:54 UTC 10 Dec); the steps went to them in chat with this hand-off at about 06:40 UTC (Part 0, step 5). Send one push notification when the page-5 overlap fix lands. |
+| 9 Dec 23:44        | "yes to both, go ahead"                                                                                                                                                                                                                               | (a) Notes, pills and strips leave the sheet for one quiet toolbar indicator. This reverses decision D7 in [`../DESIGN.md`](../DESIGN.md); quiet-page records it there. (b) The S3 prune, which is done.                                             |
+| 10 Dec 01:15–01:20 | "Like we don't care about repeat, we don't care about performance, right? … I just want a working product, and then we can look at improving efficiency."                                                                                             | `repeat`, `pages-perf`, `timing` and `slow` never hold a PR. The owner does not want to babysit merges.                                                                                                                                             |
+| 10 Dec 05:42       | "pause the work here"                                                                                                                                                                                                                                 | This hand-off.                                                                                                                                                                                                                                      |
 
 **Rules from earlier that still hold:**
 
 - **Models.** The owner chose two models. The advisor is a frontier reasoning model: it plans and
   reviews, read-only. A strong coder model writes all the code: builders, skeptics, fixers. The
   fast class writes no code. Committed text names the classes only, so the prompt in Part 8 has
-  `<ADVISOR_MODEL>` and `<CODER_MODEL>` to fill in; the outgoing coordinator gave the owner a
-  filled-in copy in chat.
+  `<ADVISOR_MODEL>` and `<CODER_MODEL>` to fill in; the outgoing coordinator gave the owner a filled-in copy in chat at about 06:40 UTC on 10 Dec. If the owner no longer has it, ask them which two models.
 - **Code.** No "icml" in product code. Fix causes by reading what the build prints, never by adding
   a case for one class.
 - **The ICML kit.** Never commit it, or long passages from it: it has no licence to redistribute.
@@ -222,11 +225,12 @@ Each section says what the owner will see, the cause, what was checked, what is 
 next steps. They are in merge order (Part 6). Every paused branch first merges `main` (3843d27,
 which has #577) and measures the feel numbers again. Until the line-fit follow-up is on `main`,
 its kit criteria 1, 10 and 15 are compared with `main`'s own run (Part 0, step 3). To pick a
-branch up in a new container, see Part 7, "Worktrees". Line numbers are on 3843d27 unless a
-section says otherwise.
+branch up in a new container, see Part 7, "Worktrees". Line numbers in "Cause (main's code)" are on 3843d27; the others are the branch's, unless marked.
 
 The PR drafts in [`feel-round/pr-drafts/`](feel-round/pr-drafts/) are the builders' own, as they
-were at the pause. Their numbers and placeholders need filling from new runs. The probes and
+were at the pause. Their numbers and placeholders need filling from new runs, and their
+file:line references are from db2442c, before #577 moved lines in `lines.ts`, `view.ts`,
+`settled.ts` and `pages-view.css`: check each against the merged head. The probes and
 replay scripts the builders left are in [`feel-round/probes.md`](feel-round/probes.md).
 
 ### line-fit: #577, merged at 05:54 UTC on 10 Dec as 3843d27 (follow-up on slot B)
@@ -434,7 +438,11 @@ Any rise the replay does not explain is a Pages defect to fix or name, not to re
 4. Write the baseline from the merged head's run:
    - a `measured` count per paper;
    - a `parts` row;
-   - the risen and fallen numbers.
+     - the risen and fallen numbers;
+   - the kit's 1, 10 and 15, which #577 raised: if the line-fit follow-up is not on `main` yet,
+     write `main`'s baseline number plus only the rise the replay attributes to the new counting,
+     never the merged head's own number. Say in the PR that these three still fail until the
+     follow-up merges.
 
    Run once more to show it passes, and lower one number by hand to show it fails.
 
@@ -494,7 +502,8 @@ records it.
      [`feel-round/probes.md`](feel-round/probes.md)): at
      scroll 0 that line's first `[data-line]` piece has one zero-size client rect. It has a normal
      rect after `scrollIntoView`.
-   - **What the recorder does:** it drops rects without height (`record.ts` around 416/475/521/614),
+   - **What the recorder does:** it drops rects without height (`record.ts` around 416/475/521/614
+     on the branch, 421/480/526/619 on 3843d27),
      so the line counts as not drawn.
    - **When:** it appeared after BIB-FIT (#574) was merged in. Main reads 42 lines there, the branch 43.
    - **Cause unknown.** Either a line the page really loses, or a recorder artefact.
@@ -582,7 +591,7 @@ CSS rules are now unused.
 **Open:**
 
 1. **The title test fails in its setup**, not in the undo it tests
-   (`pages-caret-undo.spec.ts:403`).
+   (the title test, `pages-caret-undo.spec.ts:371`; it fails at line 403).
    - **What happens:** Ctrl+Home then Ctrl+Shift+End did not select the title, so the typed title
      went in front of the old one.
    - **How often:** 1 in 10 with `main`'s keys too, and 1 of 1 on the latest branch run.
@@ -597,8 +606,10 @@ CSS rules are now unused.
      `main` counts the same lines when its window is put in the same place. The advisor decides from
      that evidence, and the PR says so.
 3. **The baseline numbers are from before #576 and #577.** The old run had kit 14 = 561, 15 = 39
-   and 1 = 25 (the 25 is already in the branch's baseline). After merging 3843d27, write in only
-   what the merged head measures lower than `main`'s baseline; expect these to change. Drop the
+   and 1 = 25 (the 25 is already in the branch's baseline). After merging 3843d27, set every number back to `main`'s (merging gives no conflict there, so the branch's kit 1 = 25
+   would stay) and write in only what the merged head measures lower than `main`'s baseline; expect
+   these to change. Left at 25 unmeasured, kit 1 hides behind #577's expected kit-1 failure, and
+   once on `main` it would fail the line-fit follow-up at 26. Drop the
    old twocol 4 = 652 check: `main` is 0 there now. The CARET-UNDO paragraph in
    `docs/pages-feel.md` needs the new numbers.
 4. **The specs near the change were not run on 6c0c6f8.** The last such run was 63 of 63 on
@@ -616,7 +627,8 @@ CSS rules are now unused.
 **Next steps:**
 
 1. Find why the title test's keys are sometimes lost. Write the probe again:
-   `--repeat-each=20` on the setup of `pages-caret-undo.spec.ts:403`, logging `getSelection()`
+   `--repeat-each=20` on the setup of the title test (`pages-caret-undo.spec.ts:371`, its
+   presses at lines 397-398), logging `getSelection()`
    after Ctrl+Home and after Ctrl+Shift+End, on slot F.
    - If it happens on `main` too, harden the test's setup: wait until the title's text is
      selected before typing. Say in the PR that it was already there.
@@ -723,7 +735,9 @@ This overlaps flow-delta (Part 5). Merge it before flow-delta starts.
    - `pages-settle.spec.ts` (the whole-line assertion);
    - `pages-rest.spec.ts` with the kit;
    - the feel check with the kit, on `main` and on the merged head.
-5. Compare criteria 1, 10, 14 and 15 per paper with `main`'s baseline (Part 3):
+5. Compare criteria 1, 10, 14 and 15 per paper with `main`'s baseline (Part 3). While the
+   line-fit follow-up is not on `main`, compare the kit's 1, 10 and 15 with the run on `main` from
+   step 4 instead (Part 0, step 3), because #577 alone puts them at about 37, 93 and 46:
    - higher: find the edit and fix it in `rejoins`;
    - lower: write it into the baseline.
 6. Open the PR from
@@ -731,7 +745,8 @@ This overlaps flow-delta (Part 5). Merge it before flow-delta starts.
    filled in (`RESULT_SETTLE`, `FEEL_TABLE`, `SPECS`). Title: "Pages REST-IN-STEP, after review:
    what follows a typed paragraph moves by the lines it gained or lost". Then auto-merge, the advisor's
    review, skeptics and fixes.
-7. Keep it the only open PR on `settled.ts` until it merges.
+7. Keep it the only open PR on `settled.ts` until it merges. If the line-fit follow-up needs
+   `settled.ts` too, Part 6 says which goes first.
 
 ### printed-inline (`pages/printed-inline`, 690ad77, slot A, no PR yet)
 
@@ -861,7 +876,8 @@ follow-up and the five paused branches are on `main` (Part 0, step 4). The advis
 remove most of the "more than 0.5 pt off" count and of the landing movement, so land-once and
 breaker-params may turn out smaller than planned. Give the advisor these too, gathered during the round:
 
-- `pages-columns.spec.ts:396`: the long "Approximate" status (`far.ts:156`, `view.ts:1697`).
+- `pages-columns.spec.ts:396`: the long "Approximate" status (`far.ts:156`; `view.ts:1744` on 3843d27, the
+  `ctx.sizes++` that restarts the far pass on every rebreak).
 - In-flight landing moves coming from paragraph glue, and `anchors.ts:135`.
 - #574's review:
   - the recorder may miscount things drawn outside `[data-line]`;
@@ -944,7 +960,10 @@ That is the preferred order. The hard rules:
 - the line-fit follow-up first, or at least before the re-rank;
 - feel-check-review before quiet-page and caret-undo, or else those two resolve the baseline by
   re-running, never by hand;
-- rest-in-step-review is the only open PR on `settled.ts`, and merges before flow-delta.
+- one open PR at a time on `packages/layout/src/settled.ts`. That is rest-in-step-review, unless
+  the line-fit follow-up's fix for criterion 10 or 15 needs the file too. Then whichever opens
+  second waits for the first to merge, and merges `main` before it opens. rest-in-step-review
+  merges before flow-delta.
 
 Otherwise merge whatever is green first. After each merge, the next branch merges `main` in and
 measures again. #577 is already on `main`, so every paused branch first merges 3843d27.
@@ -1015,7 +1034,8 @@ reusing one. Two things to know:
 
 ### The rules every builder follows
 
-These are in the briefs. [`../AGENT-RULES.md`](../AGENT-RULES.md) is the base, and the owner
+Put these in every brief. The scripts' `RULES` predate the four exceptions below and the
+`PAGES=1` rule; [`feel-round/README.md`](feel-round/README.md) says where to add them. [`../AGENT-RULES.md`](../AGENT-RULES.md) is the base, and the owner
 decisions in Part 1 override it. **Where AGENT-RULES does not apply in this round:**
 
 - Skip its Setup reading list; read this file's Part 4 section for your branch instead.
@@ -1163,8 +1183,7 @@ docker build -t paperweave-tex infra/tex
 
 Then `export PAPERWEAVE_TEX_IMAGE=paperweave-tex`, and use that tag in every brief.
 
-**Docker after a container restart.** Docker does not come back by itself. The recipe that has
-worked ten times:
+**Docker after a container restart.** Docker does not come back by itself. The containerd path below has worked ten times; the new-machine branch is untested:
 
 ```
 L=<scratch dir>
@@ -1172,13 +1191,15 @@ rm -f /var/run/docker/containerd/containerd.pid
 if [ -f /var/run/docker/containerd/containerd.toml ]; then
   containerd --config /var/run/docker/containerd/containerd.toml >"$L/containerd.log" 2>&1 &
   # the socket may be stale until containerd says it booted
-  until grep -q 'containerd successfully booted' "$L/containerd.log"; do sleep 1; done
+  for i in $(seq 60); do grep -q 'containerd successfully booted' "$L/containerd.log" && break; sleep 1; done
+  grep -q 'containerd successfully booted' "$L/containerd.log" || tail -20 "$L/containerd.log"
   dockerd --containerd=/var/run/docker/containerd/containerd.sock >"$L/dockerd.log" 2>&1 &
 else
   # a new machine: dockerd starts its own containerd and writes that file
   dockerd >"$L/dockerd.log" 2>&1 &
 fi
-until docker info >/dev/null 2>&1; do sleep 1; done
+for i in $(seq 120); do docker info >/dev/null 2>&1 && break; sleep 1; done
+docker info >/dev/null 2>&1 || tail -20 "$L/dockerd.log"
 docker compose -f infra/compose.yaml up -d --wait
 ```
 
@@ -1224,10 +1245,11 @@ the owner for it (Part 0).
 
 Paste this into a new Claude Code session on this repository. Before pasting, replace
 `<ADVISOR_MODEL>` and `<CODER_MODEL>` with the two models the owner chose (committed text names no
-models). Use `<CODER_MODEL>` as the coordinator. The word "ultracode" in it turns on workflows.
+models). Use `<CODER_MODEL>` as the coordinator. Turn ultracode on in the new session first ("Words used here"); the prompt also tells the
+coordinator to run each step as a Workflow.
 
 ```text
-ultracode. You are taking over as coordinator of the Pages "feels like editing the PDF" round in
+You are taking over as coordinator of the Pages "feels like editing the PDF" round in
 the GitHub repository pranav-ramanathan/PaperWeave. The previous coordinator paused at 05:42 UTC
 on 10 Dec 2026, at the owner's request. Everything is committed and pushed; nothing is running.
 
@@ -1241,8 +1263,9 @@ SCOPE OF THE REPO
 - The rest of PaperWeave (dashboard, review, assistant, submit) is out of scope.
 
 READ FIRST, IN THIS ORDER
-1. docs/pages/handoff/FEEL-ROUND.md (on main via PR #578; if that has not merged, it is on
-   branch pages/feel-round-handoff). It is your brief: the state, the owner's decisions, each
+1. docs/pages/handoff/FEEL-ROUND.md (on main via PR #578, which has squash auto-merge; if it has not merged, read it on
+   branch pages/feel-round-handoff, check its CI, and start the docs PRs that keep Part 0 and
+   Part 4 current only once it is on main). It is your brief: the state, the owner's decisions, each
    paused branch's next steps, the plan, merge order, and how the work was run. Its "Words used
    here" defines the terms.
 2. docs/pages/AGENT-RULES.md. FEEL-ROUND.md Part 1 and Part 7 override it where they differ.
@@ -1288,7 +1311,8 @@ HOW TO WORK
 - The machine has 4 cores: at most about 3 browser runs at once (the gate script in Part 7).
 
 DO THIS, IN ORDER
-0. Check main's CI (green on 3843d27 at the pause). Bring the machine back (FEEL-ROUND.md Part 7):
+0. Check main's CI (3843d27, #577, merged at 05:54 UTC after the pause and went green on every
+   check at 06:17 UTC; if a later commit on main is red, that comes first). Bring the machine back (FEEL-ROUND.md Part 7):
    - Docker by the recipe, then `docker compose -f infra/compose.yaml up -d --wait`;
    - the TeX image: `docker build -t paperweave-tex infra/tex`, then
      `export PAPERWEAVE_TEX_IMAGE=paperweave-tex`;
@@ -1306,7 +1330,8 @@ DO THIS, IN ORDER
 2. At the same time, finish the five paused branches, each from its "Next steps" in Part 4:
    feel-check-review, quiet-page, caret-undo, rest-in-step-review, printed-inline.
    - Each merges main first (it has #577 now) and measures again. Until step 1 is on main,
-     compare kit criteria 1, 10 and 15 with main's own run from step 0, and say so in the PR.
+     compare kit criteria 1, 10 and 15 with a run on main under the same feel check (step 0's
+     run; after feel-check-review merges, a new kit run on main), and say so in the PR.
    - Each opens its PR from the draft in docs/pages/handoff/feel-round/pr-drafts/, refreshed with
      the new numbers. quiet-page's PR cites the owner's yes at 23:44 UTC on 9 Dec, which replaces
      DESIGN.md D7.

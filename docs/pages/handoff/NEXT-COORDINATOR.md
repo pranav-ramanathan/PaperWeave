@@ -4,7 +4,7 @@ _Kept current by the coordinator at each merge and each hourly check-in. Last up
 2026, 19:05 UTC._
 
 > [!IMPORTANT]
-> **Since 9 December the work is the "feels like editing the PDF" round, paused at 05:45 UTC on
+> **Since 9 December the work is the "feels like editing the PDF" round, paused at 05:42 UTC on
 > 10 December. Start from [`FEEL-ROUND.md`](FEEL-ROUND.md).** It replaces Part 1 below: the state,
 > the owner's decisions, the paused branches and a new prompt to paste. Part 2 below still
 > describes the job, with the changes in FEEL-ROUND.md Part 7.
