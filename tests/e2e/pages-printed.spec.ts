@@ -474,7 +474,7 @@ async function coverOf(page: Page) {
   return said;
 }
 
-test('a paper that cites in its text hides no line, before its build and after', async ({
+test('a paper that cites in its text hides no line: before its build, after it, typed in, built again', async ({
   browser,
 }) => {
   test.setTimeout(300_000);
@@ -490,22 +490,37 @@ test('a paper that cites in its text hides no line, before its build and after',
   await open(page, email, CITED);
   await expect(page.locator(GALLEY)).toContainText('down the columns');
   await atRest(page, { held: true });
-  // Each citation a placeholder until the build prints it, never its key (on main: its key,
-  // muted, which made its row wider than TeX's). (`\nocite{*}` prints nothing.)
   expect(await coverOf(page), 'rows hidden before the build').toBe('0');
+  // Each citation a placeholder until the build prints it, never its key (on main: its key,
+  // muted, which made its row wider than TeX's). (`\nocite{*}` prints nothing.) Soft, so that the
+  // hidden rows after it are looked for too.
   const cites = page.locator(`${CITES}:not(.pw-c-quiet)`);
-  await expect(cites).toHaveText(['…', '…', '…']);
+  await expect.soft(cites).toHaveText(['…', '…', '…']);
 
   release();
   const build = await built(page);
   const made = await madeOf(page, build);
   await landed(page, build);
   expect(await coverOf(page), 'rows hidden once built').toBe('0');
-  await expect(cites).toHaveText([
+  const printed = [
     '(Okafor et al., 2022)',
     'Marlow and Quist (2019)',
     '(Lindqvist, 2020; Haddad, 2018)',
-  ]);
+  ];
+  await expect.soft(cites).toHaveText(printed);
+
+  // Typed into, as pages-bib-far.spec.ts types (its builds held back), and built again.
+  const hold = await holdAfter(page, build);
+  await typeAt(page, 'This paragraph', 'This paragraph'.length, ' long');
+  await atRest(page, { held: true });
+  expect(await coverOf(page), 'rows hidden while typed in').toBe('0');
+  await expect.soft(cites).toHaveText(printed);
+  hold();
+  const next = await built(page);
+  const again = await madeOf(page, next);
+  await landed(page, next);
+  expect(await coverOf(page), 'rows hidden once built again').toBe('0');
+  await expect(cites).toHaveText(printed);
   const rows = await rowsOf(page);
   // Of the rows in the window, none has something drawn over it or is clipped (feel criterion 2).
   expect(
@@ -513,5 +528,6 @@ test('a paper that cites in its text hides no line, before its build and after',
       .filter((r) => r.covered || r.clipped)
       .map((r) => `${r.text.slice(0, 40)} (${r.coveredBy})`),
   ).toEqual([]);
-  expect(latexIn(rows, made.text)).toEqual([]);
+  expect(latexIn(rows, again.text)).toEqual([]);
+  expect(made.text).toContain('Okafor');
 });
