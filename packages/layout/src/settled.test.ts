@@ -184,6 +184,171 @@ describe('rejoining around a held figure', () => {
   });
 });
 
+describe('rejoining at an exact pin after a line count changes', () => {
+  const figure: Block = {
+    id: 'figure',
+    kind: 'box',
+    height: 8,
+    float: true,
+    at: rows(0, 52, 1),
+  };
+  const before = text('before', 1, { at: rows(0, 0, 1) });
+  const edit = { changed: true, built: 4, space: 10 };
+  const edited = text('edited', 3, edit);
+  const following = text('following', 1, { space: 10, at: rows(0, 62, 1) });
+  const noteRules: Rules = {
+    ...RULES,
+    notes: { skip: 10, sep: 8, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
+  };
+
+  test('deleting one line can keep the original pin below the figure', () => {
+    const built = [figure, before, text('edited', 4, { space: 10, at: rows(0, 10, 4) }), following];
+    const settled = paginateSettled(built, RULES, SHAPE);
+    expect(where(settled, built)).toEqual([
+      'figure@0/52',
+      'before@0/0',
+      'edited@0/10',
+      'following@0/62',
+    ]);
+    expect(settled.places[3].fixed).toBe(0);
+
+    const blocks = [figure, before, edited, following];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(page.places[0].apart).toBe(true);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/52',
+      'before@0/0',
+      'edited@0/20',
+      'following@0/62',
+    ]);
+    expect(page.places[3].fixed).toBe(0);
+  });
+
+  test.each([
+    { glue: 10, waitingAt: 'waiting@0/50', followingAt: 'following@0/80', fixed: 0 },
+    { glue: 12, waitingAt: 'waiting@1/0', followingAt: 'following@1/28', fixed: undefined },
+  ])('keeps the builder’s boundary for waiting rows with $glue px of glue', (c) => {
+    const blocks = [
+      { ...figure, height: 20, at: rows(0, 60, 1) },
+      before,
+      text('edited', 3, { ...edit, space: c.glue }),
+      text('waiting', 1),
+      text('following', 1, { space: 30 - c.glue, at: rows(0, 80, 1) }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/60',
+      'before@0/0',
+      `edited@0/${10 + c.glue}`,
+      c.waitingAt,
+      c.followingAt,
+    ]);
+    expect(page.places[4].fixed).toBe(c.fixed);
+  });
+
+  test('rejects a pin that starts inside the figure', () => {
+    const blocks = [{ ...figure, height: 14 }, before, edited, following];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/52',
+      'before@0/0',
+      'edited@0/20',
+      'following@1/0',
+    ]);
+    expect(page.places[3].fixed).toBeUndefined();
+  });
+
+  test.each([
+    { slice: 0, top: 76 },
+    { slice: 1, top: 30 },
+  ])('checks the later fixed row against a second figure on slice $slice', ({ slice, top }) => {
+    const blocks = [
+      figure,
+      { ...figure, id: 'second figure', at: rows(slice, top, 1) },
+      before,
+      edited,
+      text('following', 2, {
+        space: 10,
+        at: [
+          { slice: 0, top: 62 },
+          { slice, top: top - 1 },
+        ],
+      }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(page.places.slice(0, 2).map((p) => p.apart)).toEqual([true, true]);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/52',
+      `second figure@${slice}/${top}`,
+      'before@0/0',
+      'edited@0/20',
+      'following@1/0',
+    ]);
+    expect(page.places[4].fixed).toBeUndefined();
+  });
+
+  test.each([
+    { height: 90, headingAt: 'heading@0/60', linesAt: 'lines@0/70', fixed: 0 },
+    { height: 75, headingAt: 'heading@1/0', linesAt: 'lines@1/10', fixed: undefined },
+  ])('a heading at the figure’s edge keeps both lines with it in $height px', (c) => {
+    const blocks = [
+      figure,
+      before,
+      edited,
+      heading('heading', { space: 10, at: rows(0, 60, 1) }),
+      text('lines', 2),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: c.height } };
+    const page = paginateSettled(blocks, RULES, shape);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/52',
+      'before@0/0',
+      'edited@0/20',
+      c.headingAt,
+      c.linesAt,
+    ]);
+    expect(page.places[3].fixed).toBe(c.fixed);
+    expect(page.places[4].splits).toEqual([]);
+  });
+
+  test.each([
+    { height: 110, at: 'following@0/80', slice: 0, fixed: 0 },
+    { height: 100, at: 'following@1/0', slice: 1, fixed: undefined },
+  ])('checks the note marked below a figure against the $height px column', (c) => {
+    const blocks = [
+      { ...figure, height: 30, at: rows(0, 50, 1) },
+      before,
+      edited,
+      text('following', 1, { space: 30, at: rows(0, 80, 1), notes: [{ row: 0, lines: 1 }] }),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: c.height } };
+    const page = paginateSettled(blocks, noteRules, shape);
+    expect(where(page, blocks)).toEqual(['figure@0/50', 'before@0/0', 'edited@0/20', c.at]);
+    expect(page.places[3].fixed).toBe(c.fixed);
+    expect(page.columns[c.slice].feet).toEqual([{ block: 3, note: 0, from: 0, to: 1 }]);
+  });
+
+  test('does not squeeze away the waiting box’s space to keep an exact pin', () => {
+    const blocks = [
+      { ...figure, height: 20, at: rows(0, 60, 1) },
+      before,
+      edited,
+      { id: 'waiting', kind: 'box', height: 10, space: 5 } satisfies Block,
+      text('following', 1, { space: 20, at: rows(0, 80, 1) }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/60',
+      'before@0/0',
+      'edited@0/20',
+      'waiting@1/0',
+      'following@1/30',
+    ]);
+    expect(page.places[3].room).toBeUndefined();
+    expect(page.places[4].fixed).toBeUndefined();
+  });
+});
+
 describe('paginateSettled', () => {
   test('without a block a build set, it is the paginator', () => {
     const blocks = [text('a', 6), heading('h'), text('b', 9), text('c', 4)];

@@ -336,8 +336,8 @@ export function paginateSettled(
   /**
    * Where `rows` reach when set below `from`, and how far down they may go: TeX's page goal, less
    * the room of the notes at its foot and of those marked on these rows (as `notesOf` would set
-   * them), the notes' glue shrunk as far as it may. Record where the waiting rows end before
-   * applying any anchors that follow them.
+   * them), the notes' glue shrunk as far as it may. A rejoin probe also records where the waiting
+   * rows end and checks the actual row positions against the floats already set on the slice.
    */
   type Offset = { top?: number; room?: number; proven?: boolean };
   type RowPosition = (b: number, r: number, i: number) => Offset | undefined;
@@ -347,41 +347,41 @@ export function paginateSettled(
     from: number,
     position?: RowPosition,
     budget: Budget = { slice: k, foot, empty },
-    waitingCount = 0,
+    rejoin?: { waitingCount: number; floats: readonly Room[] },
   ) => {
     const f = budget.foot.clone();
     let natural = from;
     let bottom = from;
     let waitingEnd: number | undefined;
+    let overlapsFloat = false;
     rows.forEach(([w, r], i) => {
       const at = position?.(w, r, i);
       if (at?.top !== undefined) natural = at.top;
       else if (r === 0 && !(budget.empty && i === 0)) natural += blocks[w].space ?? 0;
+      const top = natural;
       natural += at?.room ?? rowHeight(blocks[w], rules);
       bottom = Math.max(bottom, natural);
-      if (i + 1 === waitingCount) waitingEnd = bottom;
+      if (rejoin) {
+        if (i + 1 === rejoin.waitingCount) waitingEnd = bottom;
+        overlapsFloat ||= rejoin.floats.some(
+          (f) => Math.min(f.bottom, natural) - Math.max(f.top, top) > FIT,
+        );
+      }
       notesOf(f, w, r, natural, !!at?.proven, budget.later, budget.slice);
     });
-    return { end: bottom, waitingEnd, goal: f.goal + f.shrink, foot: f };
+    return { end: bottom, waitingEnd, overlapsFloat, goal: f.goal + f.shrink, foot: f };
   };
   type RejoinLimit = { bottom: number; whole?: boolean };
   const withinBudget = (
-    { end, waitingEnd, goal }: { end: number; waitingEnd?: number; goal: number },
+    { end, goal }: { end: number; goal: number },
     slice: number,
-    limit?: RejoinLimit,
+    {
+      bottom = height(slice),
+      allowOverfull = false,
+    }: { bottom?: number; allowOverfull?: boolean } = {},
   ) => {
-    const column = height(slice);
-    const reserve = Math.max(0, column - goal);
-    // Waiting rows still flow from the builder's position. A proved anchor can be below a float.
-    if (
-      limit &&
-      limit.bottom < column &&
-      waitingEnd !== undefined &&
-      waitingEnd > limit.bottom - reserve + FIT
-    )
-      return false;
-    const bottom = limit?.whole ? limit.bottom : column;
-    return (!limit?.whole && reserve === 0) || end <= bottom - reserve + FIT;
+    const reserve = Math.max(0, height(slice) - goal);
+    return (allowOverfull && reserve === 0) || end <= bottom - reserve + FIT;
   };
   const openHead = (to: number) => {
     const top = done.reduce(
@@ -595,8 +595,7 @@ export function paginateSettled(
             for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
           const end = rejoinEnd(rows, back.b);
           const position: RowPosition = (w, r) => (w === back.b && r === 0 ? back : undefined);
-          const limit = { bottom, whole: true };
-          if (withinBudget(goalWith(rows, empty ? 0 : y, position), k, limit)) {
+          if (withinBudget(goalWith(rows, empty ? 0 : y, position), k, { bottom })) {
             for (const [block, row] of rows) {
               stack(block, row, block === back.b && row === 0 ? back.top : undefined);
             }
@@ -653,9 +652,8 @@ export function paginateSettled(
     limit?: RejoinLimit,
     turn?: { before: PendingRows; start: [number, number]; head: number },
   ) => {
-    const hasFloatLimit = limit !== undefined && limit.bottom < height(k);
-    if (!limit?.whole && !(hasFloatLimit && waiting.rows.length) && !(flowed && hasNotes))
-      return true;
+    const checkFloats = limit !== undefined && done.length > 0;
+    if (!limit?.whole && !checkFloats && !(flowed && hasNotes)) return true;
     const future = new Map(later);
     let budget: Budget = { slice: k, foot, empty, later: future };
     let used = empty ? 0 : y;
@@ -685,9 +683,24 @@ export function paginateSettled(
         const a = w === b ? at[r] : null;
         if (a) return { top: a.top, proven: true };
       };
-      const trial = goalWith(rows, used, position, budget, waiting.rows.length);
-      if (!withinBudget(trial, budget.slice, limit)) return false;
-      if (end[0] !== b || !hasNotes) return true;
+      const trial = goalWith(rows, used, position, budget, {
+        waitingCount: waiting.rows.length,
+        floats: checkFloats ? done.filter((f) => f.slice === budget.slice) : [],
+      });
+      // The waiting rows still flow above the builder's boundary. The rows that follow can be
+      // pinned below a float if their actual positions leave room for the notes.
+      if (trial.overlapsFloat) return false;
+      if (
+        limit &&
+        limit.bottom < height(budget.slice) &&
+        trial.waitingEnd !== undefined &&
+        !withinBudget({ end: trial.waitingEnd, goal: trial.goal }, budget.slice, {
+          bottom: limit.bottom,
+        })
+      )
+        return false;
+      if (!withinBudget(trial, budget.slice, { allowOverfull: !limit?.whole })) return false;
+      if (end[0] !== b || !(hasNotes || checkFloats)) return true;
       line = end[1];
       budget.foot = trial.foot;
       const slice = at[line]!.slice;
