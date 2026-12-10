@@ -12,8 +12,9 @@
 //              or it is inside a picture of the PDF whose rectangle is within 0.5 pt of the
 //              build's. Counted: the lines that are not. (A line drawn in smaller letters, its word
 //              spaces widened to reach the PDF's right edge, is not where the PDF has it either.)
-//  6 starts    every column of every page starts with the PDF's first line. Counted: the columns
-//              that do not.
+//  6 starts    every column of every page starts with the PDF's first line (under a picture of
+//              the PDF drawn where the build has it: a float at the column's top). Counted: the
+//              columns that do not.
 //  8 missing   the words of every PDF line are on the sheet, in reading order, or in a picture.
 //              Counted: the lines whose words are not (the running head, a reference list not
 //              drawn, a heading number).
@@ -69,7 +70,7 @@ export function pdfLines(pages: LineMapPage[], g: Geometry): PdfLine[] {
     const gutter = g.columns.length > 1 ? g.columns[1]!.left - g.columns[0]!.right : Infinity;
     // (Wider than the space between a heading's number and its words, a quad.)
     const gap = gutter * 0.75;
-    const lines: (Omit<PdfLine, 'col'> & { items: It[] })[] = [];
+    const lines: (Omit<PdfLine, 'col' | 'body'> & { items: It[] })[] = [];
     // Full-size items first, left to right, then the small ones (superscripts) join the line they
     // sit on.
     const sorted = [...items].sort((a, b) => b.size - a.size || a.y - b.y || a.x - b.x);
@@ -213,8 +214,13 @@ export function rest(
     }
     // 6.
     const body = (y: number) => y >= block.first - 2 && y <= block.last + 2;
+    // A column that starts with a picture of the PDF (a figure, a table), drawn where the build
+    // has it, starts as the PDF's: its first line is the first one under the picture.
+    const pictured = (l: PdfLine) => pics.some((p) => inside(l, p) && pictureInPlace(p, rects));
     for (let c = 0; c < g.columns.length; c++) {
-      const first = pl.filter((l) => l.col === c && body(l.y)).sort((a, b) => a.y - b.y)[0];
+      const first = pl
+        .filter((l) => l.col === c && body(l.y) && !pictured(l))
+        .sort((a, b) => a.y - b.y)[0];
       if (!first) continue;
       out.starts.of++;
       const drawn = rows

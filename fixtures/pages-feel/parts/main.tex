@@ -1,0 +1,184 @@
+% A two-column paper for tests/e2e/pages-feel.spec.ts, in our own words, with the parts of a
+% conference paper that the other two feel papers lack: footnotes and a notice set as a note
+% without a mark, a figure and a table placed at the top of the right column, theorems and a proof,
+% a heading in small capitals, a web address and inline code, a list indented as a conference style
+% indents it (2em, the label 5pt from the text) and an appendix in one column after \onecolumn.
+% Its style is the two-column paper's (fixtures/pages-feel/twocol/confstyle.sty, which the spec
+% sends with it): ICML's lengths, Times, 6 points between paragraphs.
+\documentclass{article}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{url}
+\usepackage{tikz}
+\usepackage{confstyle}
+
+\makeatletter
+% Lists: indented 2em, the label 5pt from the text, a little tighter than the class's.
+\leftmargin 2em \leftmargini\leftmargin \leftmarginii 2em
+\labelsep 5pt \labelwidth\leftmargini \advance\labelwidth-\labelsep
+\def\@listi{\leftmargin\leftmargini \labelwidth\leftmargini \advance\labelwidth-\labelsep
+  \topsep 4pt plus 1pt minus 2pt \parsep 2pt plus 1pt minus 0.5pt \itemsep \parsep}
+\let\@listI\@listi
+\@listi
+% Third-level headings: small capitals, flush left.
+\renewcommand\subsubsection{\@startsection{subsubsection}{3}{\z@}{-0.08in}{0.01in}%
+  {\normalsize\sc\raggedright}}
+\makeatother
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\runninghead{Notes, Floats and an Appendix}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{What a Printed Page Holds Besides Its Paragraphs}
+
+\begin{center}
+{\bf Anonymous Authors}\\
+{\small Anonymous Institution, Anonymous City}
+\end{center}
+\vskip 0.3in
+]
+
+{\let\thefootnote\relax\footnotetext{Preliminary work. Under review for a workshop. Please do
+not pass this paper on.}}
+
+\begin{abstract}
+A paper is more than its paragraphs. Notes sit at the foot of a column, figures and tables float
+to the top of one, theorems are set in their own style, and an appendix may change the page to a
+single column. An editor that draws the printed page has to keep each of these where the
+typesetter put it while the person types around them.
+\end{abstract}
+
+\section{Introduction}
+
+Footnotes are the first thing that an editor of printed pages gets wrong, because a note belongs
+to the column in which its mark is set.\footnote{A note is set in smaller type at the foot of the
+column, under a short rule.} When the paragraph with the mark grows, the note has to stay at the
+foot of the same column, and the lines above it have to make room.
+
+Floats are the second. A figure or a table is placed where the typesetter finds room for it, most
+often at the top of the next column, and the text runs on around it.
+
+The third is the appendix, which many conference styles set in a single column after the
+references. Here is what the rest of this paper covers:
+\begin{itemize}
+\item Notes at the foot of a column, and the notice that has no mark.
+\item Figures and tables that float to the top of a column, with captions above or below them.
+\item Theorems, definitions and proofs, which a style sets in its own way, and code in the text.
+\end{itemize}
+
+\subsection{Code and Addresses}
+
+Short pieces of code are set in a typewriter face in the middle of a sentence, such as
+\verb|count = count + 1| or the name \texttt{settle}, and a web address is set the same way, as in
+\url{https://example.org/printed-pages}. None of them may be drawn as the source that makes them.
+
+A second paragraph follows, so that the section ends with ordinary text. It says that the check
+reads every line on every sheet, from the first page to the last.\footnote{Including this one,
+which is the last note on the first page.}
+
+\section{Floats}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.8]
+  \draw[->] (0,0) -- (8,0) node[right] {edits};
+  \draw[->] (0,0) -- (0,3) node[above] {lines};
+  \draw[thick] (0.3,2.6) -- (2,1.8) -- (4,1.1) -- (6,0.7) -- (7.7,0.5);
+\end{tikzpicture}
+\caption{Lines that moved after each edit, as the check counts them. The caption is set under the
+figure, in smaller type, and runs over two lines.}
+\end{figure}
+
+\begin{table}[t]
+\caption{What each part of the page is drawn from.}
+\begin{center}
+\begin{small}
+\begin{sc}
+\begin{tabular}{lcc}
+\hline
+Part & Lines & Pictures \\
+\hline
+Paragraph & yes & no \\
+Footnote & yes & no \\
+Figure & no & yes \\
+Table & no & yes \\
+\hline
+\end{tabular}
+\end{sc}
+\end{small}
+\end{center}
+\end{table}
+
+A figure is drawn as a picture of the printed page, cut out where the typesetter placed it. Its
+caption is part of the picture, so the person cannot type in it, but every line around it is text
+that the person can edit. When the person types in the paragraph above a figure, the figure stays
+where it is and the lines below the caret move by whole lines.
+
+A table is drawn the same way. Its caption is set above it, in the same small type as a figure's,
+and the rule above the first row is part of the picture. The table at the top of this column is
+a float like the figure: it stays where it is while the person types.
+
+When a paragraph grows by a line in a column that holds a float, the last line of the column moves
+to the top of the next one, and the float does not move at all. When a paragraph shrinks, the
+first line of the next column comes back. In both cases the lines move by whole lines, and the
+float and the notes at the foot keep their places.
+
+\section{Theorems}
+
+A theorem is set in italic type, with its number in bold, and a definition is set in upright type.
+A proof ends with a small square at the end of its last line.
+
+\begin{definition}
+A line is \emph{in place} when its baseline and its left edge are within half a point of the
+printed ones, and its right edge within a point and a half.
+\end{definition}
+
+\begin{lemma}
+If every line of a column is in place, the column starts with the printed first line.
+\end{lemma}
+
+\begin{proof}
+The first line of a column is the line with the smallest baseline, and a line in place has the
+printed baseline.
+\end{proof}
+
+\begin{theorem}
+If every line of every column is in place, every column starts with the printed first line.
+\end{theorem}
+
+\subsubsection{Headings in Small Capitals}
+
+A heading of the third level is set in small capitals, and a heading of this kind at the top of a
+column is the first line of that column. The check compares the first line of every column with
+the printed one, so a heading drawn in another face is seen there.
+
+The last paragraph of the body says that the references come next, and then the appendix, which
+is set in one column on a page of its own.
+
+\begin{thebibliography}{1}
+\bibitem[Marlow and Quist(2019)]{marlow2019}
+Marlow, A. and Quist, B.
+\newblock Lines on the screen and lines on the page.
+\newblock In \emph{Proceedings of the Workshop on Document Tools}, pp.\ 1--8, 2019.
+\end{thebibliography}
+
+\appendix
+\onecolumn
+\section{The Appendix in One Column}
+
+The appendix is set in a single column as wide as the text block, so each of its lines holds
+about twice as many words as a line of the body. A person who types in it expects the same as
+anywhere else: the lines above the caret stay where they are, and the lines below it move by whole
+lines when the paragraph gains or loses one.
+
+A second paragraph of the appendix follows the first, so that there is something below the
+paragraph that is typed in. It ends the paper.
+
+\end{document}

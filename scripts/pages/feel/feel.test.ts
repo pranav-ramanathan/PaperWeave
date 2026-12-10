@@ -19,7 +19,7 @@ import {
 import type { Caret, Frame, Marks, Row } from './record.ts';
 import { type Held, nextAnswer, said } from './answers.ts';
 import { paragraphGap, pdfLines, rest } from './rest.ts';
-import { type Baseline, better, worse, zero } from './score.ts';
+import { type Baseline, better, fewer, worse, zero } from './score.ts';
 
 const ONE: Geometry = { columns: [{ left: 72, right: 540 }], lineH: 12, paraGap: 0 };
 const TWO: Geometry = {
@@ -533,6 +533,31 @@ describe('at rest against the PDF (5, 6, 8)', () => {
     expect(r.placed.n).toBe(1);
   });
 
+  it('6: a column that starts with a picture drawn where the PDF has it starts as the PDF’s', () => {
+    // The right column starts with a figure (its words, a label, are in the PDF's text), drawn as
+    // a picture of the PDF; the column's first line of text comes under it.
+    const f = drawn();
+    const pic = row({
+      kind: 'picture',
+      block: 3,
+      text: '',
+      base: 104,
+      top: 90,
+      bottom: 104,
+      left: 306,
+      right: 540,
+      size: 0,
+    });
+    const figure = { ...f, rows: [...f.rows.filter((r) => r.block !== 2), pic, f.rows[4]!] };
+    const rect = (y: number) => [{ page: 1, x: 306, y, w: 234, h: 14 }];
+    expect(rest(figure, lines, g, block, rect(90)).starts.n).toBe(0);
+    expect(rest(figure, lines, g, block, null).starts.n).toBe(0);
+    // Drawn 10 pt off the build's rectangle: the column starts with the PDF's line, not drawn.
+    const off = rest(figure, lines, g, block, rect(80));
+    expect(off.starts.n).toBe(1);
+    expect(off.placed.n).toBe(1);
+  });
+
   it('5: a line drawn in smaller letters between the PDF’s edges, more than 3% smaller', () => {
     const at = (size: number) => {
       const f = drawn();
@@ -566,6 +591,18 @@ describe('the scorecard', () => {
     expect(worse('p', got, base)).toEqual([expect.stringMatching(/^p 5 /)]);
     expect(better('p', got, base)).toHaveLength(15);
     expect(worse('q', got, base)).toEqual(['q: not in the baseline']);
+  });
+});
+
+describe('what the numbers are counted over', () => {
+  const base: Baseline = { papers: {}, measured: { p: { 5: 300, 6: 40, 16: 17 } } };
+  it('fails when less is measured than the baseline’s (a number may fall for that alone)', () => {
+    expect(fewer('p', { 5: 300, 6: 40, 16: 17 }, base)).toEqual([]);
+    expect(fewer('p', { 5: 310, 6: 40, 16: 17 }, base)).toEqual([]);
+    expect(fewer('p', { 5: 300, 6: 40, 16: 11 }, base)).toEqual([
+      'p 16: 11 body paragraphs compared, the baseline 17',
+    ]);
+    expect(fewer('q', { 5: 1, 6: 1, 16: 1 }, base)).toEqual(['q: not in the baseline']);
   });
 });
 

@@ -48,6 +48,8 @@ import {
   type Baseline,
   better,
   type Criterion,
+  fewer,
+  type Measured,
   table,
   worse,
   zero,
@@ -592,6 +594,54 @@ const PAPERS: Paper[] = [
       { name: '10', act: undo, typed: false },
     ],
   },
+  {
+    // The parts of a conference paper that the two papers above lack and the owner's has, in our
+    // own words (fixtures/pages-feel/parts, in twocol's style): notes at a column's foot, a figure
+    // and a table at the top of the next column, theorems, a heading in small capitals, a web
+    // address and inline code, a list indented 2em, and an appendix in one column. The CI's stand-in
+    // for the owner's paper: a change that breaks these on it is seen here too.
+    name: 'parts',
+    root: 'main.tex',
+    files: () => [
+      ...folder(join(FIXTURES, 'parts')),
+      ...folder(join(FIXTURES, 'twocol'), ['confstyle.sty']),
+    ],
+    edits: [
+      // In the paragraph with the first note's mark.
+      { name: '1', act: typeAt('Footnotes are', 'Footnotes are', ' almost') },
+      // At the left column's foot, over the notes, until the words go on under the figure and
+      // the table at the top of the right column.
+      {
+        name: '2',
+        act: flow('the source that makes them.', 'the source that makes them.', 'column', RUN_ON),
+      },
+      // Enter in the paragraph that leads into the list, then Backspace.
+      { name: '4', act: splitJoin('Here is what the rest') },
+      {
+        name: '6',
+        act: typeAt(
+          'float to the top of a column,',
+          'float to the top of a column,',
+          ' as the typesetter finds room,',
+        ),
+      },
+      // In a lemma, set in italic.
+      {
+        name: '11',
+        act: typeAt(
+          'If every line of a column is in place,',
+          'If every line of a column is in place,',
+          ' as the PDF has it,',
+        ),
+      },
+      // In the appendix, in one column.
+      {
+        name: '12',
+        act: typeAt('A person who types in it', 'A person who types in it', ' on any page'),
+      },
+      { name: '10', act: undo, typed: false },
+    ],
+  },
 ];
 
 /** The official ICML 2027 kit, where FEEL_ICML_KIT names its folder (not in the repo: no licence). */
@@ -837,14 +887,23 @@ for (const paper of PAPERS)
         JSON.stringify({ source: original, blocks: made.map.blocks, look: made.look.look }),
       );
     add(16, agree.paragraphs - agree.same, 'first build', agree.differ);
+    // What the numbers are counted over: fewer than the baseline's fails (a number that falls
+    // because less was measured is not an improvement).
+    const measured: Measured = { 5: 0, 6: 0, 16: agree.paragraphs };
 
     /** The page at rest against its build's PDF (5, 6, 8), and its frame counts (1-4, 7). */
     const atRestNow = async (where: string) => {
       const snap = await snapshot(page, where);
+      // The page says which build it is settled on, and the newest it knows (17 and the landing
+      // read them: a page that stopped saying them would count nothing there).
+      expect(snap.marks.settled, `${where}: the build the page is settled on`).not.toBe('');
+      expect(snap.marks.newest, `${where}: the newest build the page knows`).not.toBe('');
       const r = rest(snap, pdfLines(made.pdf, g), g, g.block, made.map.rects ?? null);
       add(5, r.placed.n, where, r.placed.what);
       add(6, r.starts.n, where, r.starts.what);
       add(8, r.missing.n, where, r.missing.what);
+      measured[5] += r.placed.of;
+      measured[6] += r.starts.of;
       return snap;
     };
     const moment = (where: string, frames: Frame[]) => {
@@ -1023,6 +1082,11 @@ for (const paper of PAPERS)
         }
         const settled = await atRestNow(`${where}, at rest`);
         if (landed.length) {
+          // Every frame of the landing that draws lines says which build they are drawn from.
+          expect(
+            landed.filter((f) => f.rows.length && !f.marks.settled).length,
+            `${where}: frames of the landing without the build their lines are drawn from`,
+          ).toBe(0);
           // Landing: from the last frame held.
           const heldLast = heldFrames.at(-1) ?? typed.at(-1) ?? restFrame!;
           // The blocks typed in (a paragraph the page broke anew below them is not one: 10 and 14
@@ -1056,15 +1120,21 @@ for (const paper of PAPERS)
         writeFileSync(join(RESULTS, `${tag}-frames.json`), JSON.stringify(frames));
       details.seconds = Math.round((Date.now() - t0) / 1000);
       details.scores = scores;
+      details.measured = measured;
       writeFileSync(join(RESULTS, `${tag}.json`), JSON.stringify(details, null, 1));
     }
     const base = JSON.parse(readFileSync(BASELINE, 'utf8')) as Baseline;
     console.log(table(paper.name, scores, base));
+    console.log(`feel check, ${paper.name}: counted over ${JSON.stringify(measured)}`);
     const lower = better(paper.name, scores, base);
     if (lower.length)
       console.log(
         `feel check, ${paper.name}: lower than the baseline (write these into it):\n  ${lower.join('\n  ')}`,
       );
+    expect(
+      fewer(paper.name, measured, base),
+      `${paper.name}: less measured than tests/e2e/pages-feel.baseline.json says`,
+    ).toEqual([]);
     expect(
       worse(paper.name, scores, base),
       `${paper.name}: numbers worse than tests/e2e/pages-feel.baseline.json (details in test-results/feel/${tag}.json)`,

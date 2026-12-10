@@ -26,7 +26,21 @@ export type Criterion = keyof typeof CRITERIA;
 export const ALL = Object.keys(CRITERIA).map(Number) as Criterion[];
 
 export type Scores = Record<Criterion, number>;
-export type Baseline = { papers: Record<string, Partial<Record<string, number>>> };
+export type Baseline = {
+  papers: Record<string, Partial<Record<string, number>>>;
+  /** What each paper's numbers are counted over (`MEASURED`): a number that falls only because
+   * less was measured is not an improvement. */
+  measured?: Record<string, Partial<Record<string, number>>>;
+};
+
+/** The counts behind 5, 6 and 16: the PDF's lines compared at rest, the columns compared, and the
+ * body paragraphs broken. */
+export const MEASURED = {
+  5: 'PDF lines compared',
+  6: 'columns compared',
+  16: 'body paragraphs compared',
+} as const;
+export type Measured = Record<keyof typeof MEASURED, number>;
 
 export const zero = (): Scores => Object.fromEntries(ALL.map((c) => [c, 0])) as Scores;
 
@@ -61,4 +75,18 @@ export function table(paper: string, got: Scores, base: Baseline): string {
         `  ${String(c).padStart(2)} ${String(got[c]).padStart(5)}  (baseline ${row[String(c)] ?? '-'})  ${CRITERIA[c]}`,
     ),
   ].join('\n');
+}
+
+/** Every count of `got` that is smaller than the baseline's: less was measured than before (a page
+ * the PDF reader missed, a paragraph the line map no longer proves). */
+export function fewer(paper: string, got: Measured, base: Baseline): string[] {
+  const row = base.measured?.[paper];
+  if (!row) return [`${paper}: not in the baseline`];
+  const out: string[] = [];
+  for (const k of Object.keys(MEASURED).map(Number) as (keyof typeof MEASURED)[]) {
+    const b = row[String(k)];
+    if (b === undefined) out.push(`${paper} ${k}: not in the baseline`);
+    else if (got[k] < b) out.push(`${paper} ${k}: ${got[k]} ${MEASURED[k]}, the baseline ${b}`);
+  }
+  return out;
 }
