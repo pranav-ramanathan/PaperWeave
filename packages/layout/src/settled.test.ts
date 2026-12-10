@@ -1717,6 +1717,236 @@ describe('a paragraph typed in, whose lines the build counted (REST-IN-STEP, aft
   });
 });
 
+describe('line counts across pitches and column starts', () => {
+  const two: Shape = { ...SHAPE, cols: 2 };
+
+  test('shortening a smaller-pitch paragraph keeps the following body on its grid', () => {
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 200 } };
+    const blocks = [
+      text('abstract heading', 1, { at: rows(0, 0, 1) }),
+      text('abstract', 2, { lineHeight: 9, space: 4, changed: true, built: 3 }),
+      heading('introduction', { space: 5 }),
+      text('body', 3, { space: 4, at: rows(0, 63, 3) }),
+      text('following', 2, { space: 6, at: rows(0, 99, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, shape);
+    expect(where(page, blocks)).toEqual([
+      'abstract heading@0/0',
+      'abstract@0/14',
+      'introduction@0/37',
+      'body@0/63',
+      'following@0/99',
+    ]);
+    expect(page.places.slice(3).map((p) => p.fixed)).toEqual([0, 0]);
+  });
+
+  test('an abstract edit that keeps its line count keeps the following pins', () => {
+    const rules = { ...RULES, leading: 15.9375 };
+    const shape = { ...two, rest: { ...two.rest, height: 200 } };
+    const lineHeight = 14.34375;
+    const blocks = [
+      text('abstract opening', 2, { lineHeight, at: rows(0, 20, 2, rules.leading) }),
+      text('edited abstract', 2, { lineHeight, space: 10.40625, changed: true, built: 2 }),
+      text('abstract following', 2, { lineHeight, at: rows(0, 101.375, 2, rules.leading) }),
+      text('abstract tail', 1, { lineHeight, space: 7.1875, at: rows(0, 137.25, 1) }),
+    ];
+    const page = paginateSettled(blocks, rules, shape);
+    expect(where(page, blocks)).toEqual([
+      'abstract opening@0/20',
+      'edited abstract@0/60.6875',
+      'abstract following@0/101.375',
+      'abstract tail@0/137.25',
+    ]);
+    expect(page.places.slice(2).map((p) => p.fixed)).toEqual([0, 0]);
+  });
+
+  test('a list that grows within the left column keeps the proved rows on the right', () => {
+    const blocks = [
+      text('left', 1, { at: rows(0, 50, 1) }),
+      text('list', 3, { changed: true, built: 2 }),
+      heading('right heading', { space: 5 }),
+      text('right paragraph', 6, { space: 4, at: rows(1, 11, 6) }),
+      text('right tail', 2, { space: 4, at: rows(1, 75, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, two);
+    expect(where(page, blocks).slice(2)).toEqual([
+      'right heading@1/0',
+      'right paragraph@1/11',
+      'right tail@1/75',
+    ]);
+    expect(page.places.slice(3).map((p) => p.splits)).toEqual([[], []]);
+    expect(page.places.slice(3).map((p) => p.fixed)).toEqual([0, 0]);
+  });
+
+  test.each([
+    { proof: 'proved', opening: { slice: 1, top: 0 } },
+    { proof: 'unproved', opening: null },
+  ])('an existing continuation with a $proof opening keeps its rejoin', ({ opening }) => {
+    const blocks = [
+      text('left', 1, { at: rows(0, 30, 1) }),
+      text('prior edit', 4, { changed: true, built: 3 }),
+      text('existing split', 4, {
+        at: [{ slice: 0, top: 70 }, null, opening, { slice: 1, top: 10 }],
+      }),
+      heading('right heading', { space: 5 }),
+      text('right paragraph', 4, { space: 4, at: rows(1, 36, 4) }),
+      text('right tail', 2, { space: 4, at: rows(1, 82, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, two);
+    expect(page.places[2].splits).toEqual([2]);
+    expect(where(page, blocks).slice(3)).toEqual([
+      'right heading@1/25',
+      'right paragraph@1/36',
+      'right tail@1/82',
+    ]);
+    expect(page.places.slice(4).map((p) => p.fixed)).toEqual([0, 0]);
+  });
+
+  test('a newly carried row restores the old column head paragraph’s glue', () => {
+    const blocks = [
+      text('left', 1, { at: rows(0, 30, 1) }),
+      text('longer', 7, { changed: true, built: 6 }),
+      text('old head', 4, { space: 6, at: rows(1, 0, 4) }),
+      text('following', 2, { space: 6, at: rows(1, 67, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, two);
+    expect(page.places[1].splits).toEqual([6]);
+    expect(where(page, blocks).slice(2)).toEqual(['old head@1/16', 'following@1/62']);
+  });
+
+  test.each([0, 1, -1])(
+    'editing the displaced column head keeps its glue with a %i-row change',
+    (delta) => {
+      const before = [
+        text('left', 1, { at: rows(0, 30, 1) }),
+        text('longer', 7, { changed: true, built: 6 }),
+        text('old head', 4, { space: 6, at: rows(1, 0, 4) }),
+        text('following', 2, { space: 6, at: rows(1, 67, 2) }),
+      ];
+      const edited = [
+        ...before.slice(0, 2),
+        text('old head', 4 + delta, { space: 6, changed: true, built: 4 }),
+        before[3],
+      ];
+      const control = paginateSettled(before, RULES, two);
+      const page = paginateSettled(edited, RULES, two);
+      expect(page.places[1].splits).toEqual(control.places[1].splits);
+      expect(where(control, before).slice(2)).toEqual(['old head@1/16', 'following@1/62']);
+      expect(where(page, edited).slice(2)).toEqual([
+        'old head@1/16',
+        `following@1/${62 + delta * RULES.leading}`,
+      ]);
+    },
+  );
+
+  test('an edit after a proved column-head continuation keeps the following rows in place', () => {
+    const before = [
+      text('earlier edit', 9, { changed: true, built: 6 }),
+      text('continuation', 3, { at: [...rows(0, 66, 2), ...rows(1, 0, 1)] }),
+      text('local paragraph', 4, { space: 6, at: rows(1, 16, 4) }),
+      text('following', 2, { space: 6, at: rows(1, 67, 2) }),
+    ];
+    const edited = [
+      ...before.slice(0, 2),
+      text('local paragraph', 4, { space: 6, changed: true, built: 4 }),
+      before[3],
+    ];
+    const control = paginateSettled(before, RULES, two);
+    const page = paginateSettled(edited, RULES, two);
+    expect(control.places[1].splits).toEqual([1]);
+    expect(page.places[1].splits).toEqual([1]);
+    expect(where(control, before).slice(2)).toEqual(['local paragraph@1/26', 'following@1/77']);
+    expect(where(page, edited)).toEqual(where(control, before));
+  });
+
+  test.each([
+    { count: 'known', built: 6, box: false, first: [30, 40, 20] },
+    { count: 'unknown', built: undefined, box: false, first: [30, 40, 20] },
+    { count: 'known', built: 6, box: true, first: [40, 50, 30] },
+    { count: 'unknown', built: undefined, box: true, first: [50, 50, 50] },
+  ])('a local edit after a $count carry places its followers with box=$box', (example) => {
+    const blocksWith = (delta?: number) => [
+      text('earlier edit', 9, { changed: true, built: example.built }),
+      text('carried paragraph', 2, { at: rows(0, 66, 2) }),
+      text(
+        'local paragraph',
+        delta === undefined ? 2 : 2 + delta,
+        delta === undefined ? { at: rows(1, 0, 2) } : { changed: true, built: 2 },
+      ),
+      ...(example.box ? [{ id: 'display', kind: 'box' as const, height: 4 }] : []),
+      ...rows(1, 50, 5).map((at, i) => text(`follower ${i + 1}`, 1, { at: [at] })),
+    ];
+    const followers = (delta?: number) => {
+      const blocks = blocksWith(delta);
+      const page = paginateSettled(blocks, RULES, two);
+      expect(page.places[1].splits).toEqual([1]);
+      const placed = where(page, blocks);
+      expect(placed.slice(0, 3)).toEqual([
+        'earlier edit@0/0',
+        'carried paragraph@0/90',
+        'local paragraph@1/10',
+      ]);
+      if (example.box) expect(placed[3]).toBe(`display@1/${30 + (delta ?? 0) * RULES.leading}`);
+      return placed.slice(example.box ? 4 : 3);
+    };
+    const expected = (top: number) =>
+      Array.from({ length: 5 }, (_, i) => `follower ${i + 1}@1/${top + i * RULES.leading}`);
+    const unchanged = followers();
+    expect(unchanged).toEqual(expected(example.first[0]));
+    expect(followers(0)).toEqual(unchanged);
+    expect(followers(1)).toEqual(expected(example.first[1]));
+    expect(followers(-1)).toEqual(expected(example.first[2]));
+  });
+
+  test('a later edit can use whole-line shifts after the column rejoins', () => {
+    const shape = { ...two, first: [SHAPE.rest], rest: { ...SHAPE.rest, height: 200 } };
+    const blocks = [
+      text('left', 1, { at: rows(0, 30, 1) }),
+      text('longer', 7, { changed: true, built: 6 }),
+      text('old head', 2, { space: 6, at: rows(1, 0, 2) }),
+      heading('heading', { space: 5 }),
+      text('rejoin', 1, { space: 4, at: rows(1, 58, 1) }),
+      text('later edit', 3, { space: 4, changed: true, built: 2 }),
+      text('following', 2, { space: 4, at: rows(1, 104, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, shape);
+    expect(page.places[1].splits).toEqual([6]);
+    expect(page.places[4].fixed).toBe(0);
+    expect(where(page, blocks).slice(2)).toEqual([
+      'old head@1/16',
+      'heading@1/41',
+      'rejoin@1/58',
+      'later edit@1/72',
+      'following@1/114',
+    ]);
+  });
+
+  test.each([
+    { built: 3, change: 'keeps its count' },
+    { built: 2, change: 'grows' },
+    { built: 4, change: 'shrinks' },
+  ])('a right-column edit uses its own count when the left edit $change', ({ built }) => {
+    const blocks = [
+      text('left proof', 1, { at: rows(0, 50, 1) }),
+      text('left edit', 3, { changed: true, built }),
+      heading('right heading', { space: 5 }),
+      text('right edit', 3, { space: 4, changed: true, built: 2 }),
+      text('right following', 1, { at: rows(1, 40, 1) }),
+      text('right tail', 1, { space: 8, at: rows(1, 66, 1) }),
+    ];
+    const page = paginateSettled(blocks, RULES, two);
+    expect(where(page, blocks)).toEqual([
+      'left proof@0/50',
+      'left edit@0/60',
+      'right heading@1/0',
+      'right edit@1/14',
+      'right following@1/50',
+      'right tail@1/76',
+    ]);
+    expect(page.places.map((p) => p.splits)).toEqual([[], [], [], [], [], []]);
+  });
+});
+
 describe('a paragraph moved by whole lines still fits its column', () => {
   const noteRules: Rules = {
     ...RULES,

@@ -196,12 +196,16 @@ export function paginateSettled(
   // around it). Any other box set apart is laid out again where it is written once what is before
   // it flows.
   const held = apart.map((is, b) => is && (spanning[b] || !!blocks[b].float));
-  /** The top of the first row of text the build proved on each slice. */
-  const firstText: number[] = [];
+  const outOfFlow = (b: number) =>
+    held[b] || (blocks[b].kind === 'box' && !blocks[b].height && !blocks[b].space);
+  /** The first proved text row on each slice and the paragraph space above it in running text. */
+  const firstText: { top: number; space: number }[] = [];
   blocks.forEach((block, b) => {
     if (isBox(block) || block.changed) return;
-    for (const a of anchors[b] ?? [])
-      if (a) firstText[a.slice] = Math.min(firstText[a.slice] ?? Infinity, a.top);
+    (anchors[b] ?? []).forEach((a, row) => {
+      if (a && a.top < (firstText[a.slice]?.top ?? Infinity))
+        firstText[a.slice] = { top: a.top, space: row === 0 ? (block.space ?? 0) : 0 };
+    });
   });
   const reserve = (rooms: Room[], b: number) => {
     const a = anchors[b]![0]!;
@@ -414,7 +418,9 @@ export function paginateSettled(
   const openHead = (to: number) => {
     const top = done.reduce(
       (h, f) =>
-        held[f.b] && f.slice === to && f.top < (firstText[to] ?? 0) ? Math.max(h, f.bottom) : h,
+        held[f.b] && f.slice === to && f.top < (firstText[to]?.top ?? 0)
+          ? Math.max(h, f.bottom)
+          : h,
       0,
     );
     return clearOf(done, to, top);
@@ -548,6 +554,35 @@ export function paginateSettled(
     for (let j = b; j < n; j++) if (!apart[j] && anchors[j]) return anchors[j]![0]!.slice === s;
     return false;
   };
+  type FlowSlice = { index: number; carried: boolean; keepHeadSpace: boolean };
+  const flowSliceOf = (start: number): FlowSlice => {
+    const opening = columns[k];
+    const openingAnchors = anchors[opening.block];
+    const oldOpening = openingAnchors?.[opening.line];
+    const openingCount = blocks[opening.block].built;
+    const carried =
+      opening.block >= start &&
+      (oldOpening
+        ? oldOpening.slice < k
+        : openingCount !== undefined && opening.line >= openingCount);
+    if (!carried) return { index: k, carried, keepHeadSpace: false };
+
+    const head = firstText[k];
+    if (head && head.space > FIT && head.top <= openHead(k) + FIT)
+      return { index: k, carried, keepHeadSpace: true };
+
+    // A later row of this paragraph was already in this column in the build.
+    if (openingAnchors?.some((a, row) => row > opening.line && a?.slice === k))
+      return { index: k, carried, keepHeadSpace: false };
+
+    // Editing the first paragraph after the continuation can remove its head anchor. Its space
+    // still belongs to the live flow, whose grid cannot be read from the later proved row.
+    let following = opening.block + 1;
+    while (following < n && outOfFlow(following)) following++;
+    const next = blocks[following];
+    const keepHeadSpace = next?.kind === 'text' && !!next.changed && (next.space ?? 0) > FIT;
+    return { index: k, carried, keepHeadSpace };
+  };
   /**
    * Lay blocks out by the page builder from row `line` of block `b`, below what is in the slice
    * being filled: up to the end (null), or to a slice that starts in step with the build, its
@@ -574,6 +609,7 @@ export function paginateSettled(
     flowed = true;
     done = done.filter((f) => held[f.b] || f.b < b);
     const start = b;
+    let slice = { index: -1, carried: false, keepHeadSpace: false };
     const atHead = () =>
       inStep(b, line, k) && feetAsBuilt() && fixedFits(b, line, anchors[b]![line]!, { rows: [] });
     for (;;) {
@@ -594,6 +630,7 @@ export function paginateSettled(
       )
         return [b, line, true];
       open(k, b, line);
+      if (slice.index !== k) slice = flowSliceOf(start);
       let used = empty ? 0 : y;
       let bottom = used;
       // What is set so far ends in a float's room, or less than a line above one: a block goes
@@ -613,7 +650,7 @@ export function paginateSettled(
       for (let i = b; i <= next.block && i < n; i++) {
         if (held[i]) continue;
         const from = i === b ? line : 0;
-        const back = from === 0 && i > after ? rejoins(i, start, bottom) : -1;
+        const back = from === 0 && i > after ? rejoins(i, start, bottom, slice) : -1;
         if (typeof back !== 'number') {
           // Keep the rows through the first legal break, including both lines a heading keeps
           // with the next paragraph. Check their notes and the same float limit as the page
@@ -974,8 +1011,9 @@ export function paginateSettled(
    * again once in step, is on this slice above what is set: the rows laid out here are not clear
    * of it.
    *
-   * Where the blocks typed in since the walk went out of step (at `start`) say how many rows the
-   * build set them in (`Block.built`), each of them:
+   * Where the blocks typed in since the walk went out of step (at `start`) have build counts
+   * (`Block.built`), the same number of rows or a change on the body grid, and the current slice
+   * contains the edit or its continuation:
    *
    * - As many as now: in step again whatever room is left (the difference is the page's guess
    *   at TeX's glue, a display's, a heading's).
@@ -995,7 +1033,7 @@ export function paginateSettled(
    * is laid out is paragraphs only and, set under what is set, they would leave half a row of
    * room or more above it, less what the page's glue lacks against TeX's between them (`lack`).
    */
-  const rejoins = (i: number, start: number, bottom: number): number | Snap => {
+  const rejoins = (i: number, start: number, bottom: number, slice: FlowSlice): number | Snap => {
     let j = i;
     while (j < n && !anchors[j] && !blocks[j].changed && !apart[j] && !held[j]) j++;
     const at = anchors[j];
@@ -1009,27 +1047,31 @@ export function paginateSettled(
     for (const w of wait) for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
     // Where the page builder would set its first row: under what waits, as it is.
     const under = set + tall(rows, empty) + (rows.length || !empty ? (blocks[j].space ?? 0) : 0);
-    // How much taller than the build set them the blocks typed in since `start` are, if the build's
-    // count of rows is known of each of them; and whether they all end on this slice.
-    let grown = 0;
-    let counted = false;
-    let unknown = false;
-    let here = true;
+    if (slice.keepHeadSpace && under > a.top + FIT) return -1;
+    // Keep the change on this slice separate from the counts that may have caused a carry.
+    const local = { seen: false, complete: true, delta: 0 };
+    const earlier = { seen: false, complete: true, delta: 0 };
     for (let t = start; t < i; t++) {
       const { changed, built } = blocks[t];
       if (!changed) continue;
-      if (built === undefined) unknown = true;
-      else {
-        counted = true;
-        grown += (rowsOf(blocks[t]) - built) * rowHeight(blocks[t], rules);
-        if (places[t].slice + places[t].splits.length !== k) here = false;
-      }
+      const count = places[t].slice === k ? local : earlier;
+      count.seen = true;
+      const delta = built === undefined ? undefined : rowsOf(blocks[t]) - built;
+      if (delta === undefined || (delta !== 0 && rowHeight(blocks[t], rules) !== rules.leading))
+        count.complete = false;
+      else count.delta += delta;
     }
-    if (counted && !unknown && Math.abs(grown) > FIT) {
+    // After a proved carry, the rows actually set above the candidate give the distance from the
+    // old pin. With unknown counts or restored head space the usual flow and fit decide.
+    const countedHere =
+      local.complete &&
+      (slice.carried ? earlier.seen && earlier.complete : local.seen) &&
+      !slice.keepHeadSpace;
+    if (countedHere && (local.delta !== 0 || (slice.carried && earlier.delta !== 0))) {
       const lh = rules.leading;
-      const from = here ? grown : 0;
+      const from = local.delta * lh;
       const by = Math.max(
-        here ? grown : -Infinity,
+        !slice.carried && local.delta !== 0 ? from : -Infinity,
         from + lh * Math.ceil((under - a.top - from - FIT) / lh),
       );
       if (Math.abs(by) <= FIT)
@@ -1039,20 +1081,18 @@ export function paginateSettled(
       return { b: j, top };
     }
     if (!feetAsBuilt()) return -1;
-    if (counted && !unknown) return between(wait, j, 0, a, { bottom }) ? j : -1;
+    if (countedHere) return between(wait, j, 0, a, { bottom }) ? j : -1;
     // The room says the text is shorter only where it is paragraphs, one after another (with the
     // page's plain glue between two, `lack` short of TeX's). A box or a heading among them has
     // room around it that TeX sets and the page only guesses at (a title's, a `\begin{center}`'s,
     // a section's): there the build's place is kept. What prints nothing and takes no room (a
     // `\label`, a `% comment`, a float set apart) is not among them.
-    const none = (t: number) =>
-      held[t] || (blocks[t].kind === 'box' && !blocks[t].height && !blocks[t].space);
     let short = 0;
     let known = true;
     let last = start - 1;
-    while (last >= 0 && none(last)) last--;
+    while (last >= 0 && outOfFlow(last)) last--;
     for (let t = start; t <= j && known; t++) {
-      if (none(t)) continue;
+      if (outOfFlow(t)) continue;
       if (last >= 0) {
         known = blocks[last].kind === 'text' && blocks[t].kind === 'text';
         if ((blocks[t].space ?? 0) === plain) short += lack;
