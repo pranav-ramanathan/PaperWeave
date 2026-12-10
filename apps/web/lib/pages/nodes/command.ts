@@ -38,16 +38,26 @@ import { NOTE_CSS, type NoteBox, openNote } from './footnote';
 /** What an atom shows, and where that came from. */
 export type Shown = {
   text: string;
-  /** `build`: printed by the build; `key`: not yet, the key stands in; `unknown`: the build or the
-   * bibliography knows no such thing; `quiet`: it prints nothing; `source`: not yet, its LaTeX
-   * stands in, drawn and measured as the page draws LaTeX (a command only). */
-  how: 'build' | 'key' | 'unknown' | 'quiet' | 'source';
+  /** `build`: printed by the build; `typeset`: set by the page as TeX sets it, from its LaTeX
+   * alone (macro.ts: `\url`, `\textsuperscript`, ...); `key`: not yet, the key stands in;
+   * `pending`: a citation not built yet, a neutral mark as wide as its print is likely to be, in
+   * the text's colour (cite.ts); `unknown`: the build or the bibliography knows no such thing;
+   * `quiet`: it prints nothing; `source`: not yet, its LaTeX stands in, drawn and measured as the
+   * page draws LaTeX (a command only). */
+  how: 'build' | 'typeset' | 'key' | 'pending' | 'unknown' | 'quiet' | 'source';
   /** For a screen reader: what it names. */
   says: string;
   /** The build set it in a fixed-pitch face: it is drawn in the galley's monospaced one. */
   mono?: boolean;
   /** It is raised and small, as a footnote's mark (G1-F8). */
   sup?: boolean;
+  /** It is lowered and small (`\textsubscript`). */
+  sub?: boolean;
+  /**
+   * A text it is as wide as, drawn in the middle of that width (a citation not built yet: as wide
+   * as another the build printed, cite.ts).
+   */
+  room?: string;
   /** How wide the build set it, in ems of its size (printed.ts `Run.em`, G1-F18). */
   em?: number;
   /** It is one of TeX's logos: drawn as the kernel sets it (logo.ts), spelled as `text`. */
@@ -59,6 +69,10 @@ export type Shown = {
    */
   face?: MacroFace | null;
 };
+
+/** Raised (a footnote's mark, `\textsuperscript`), lowered (`\textsubscript`), or on the line. */
+type Lift = '' | 'sup' | 'sub';
+const liftOf = (shown: Shown): Lift => (shown.sup ? 'sup' : shown.sub ? 'sub' : '');
 
 /** One kind of atom: its node type and what it shows for its command. */
 export type Kind = {
@@ -213,6 +227,10 @@ const CSS = `
 /* A footnote's mark, raised. No height of its own in the line (LINEMAP-FOOTNOTE): at the line's
    height and a smaller size, its box reached below the line's and made its row 1.5 pt taller. */
 .pw-c.pw-c-sup{font-size:.7em;position:relative;top:-.45em;line-height:0}
+/* \textsubscript: small, and lowered as TeX lowers a subscript of text. */
+.pw-c.pw-c-sub{font-size:.7em;position:relative;top:.2em;line-height:0}
+/* A citation not built yet: a mark in the text's colour in the middle of the room it will take. */
+.pw-c.pw-c-room{text-align:center}
 .pw-c.pw-c-box{display:inline-block;vertical-align:baseline}
 .pw-c-fit{display:inline-block;transform-origin:0 50%}
 /* The face the build set a command in (G1-F27): TeX's sans is Computer Modern's (KaTeX's copy of
@@ -334,7 +352,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     text: string,
     marks: readonly string[],
     mono = false,
-    sup = false,
+    lift: Lift = '',
     em?: number,
     face: readonly string[] = [],
     logo = false,
@@ -344,11 +362,11 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       sizes.clear();
       sizesFor = v;
     }
-    const k = `${marks.join(',')}${mono ? ',mono' : ''}${sup ? ',sup' : ''}${em === undefined ? '' : `,${em}em`}${face.length ? `,${face.join(',')}` : ''}${logo ? ',logo' : ''}|${text}`;
+    const k = `${marks.join(',')}${mono ? ',mono' : ''}${lift ? `,${lift}` : ''}${em === undefined ? '' : `,${em}em`}${face.length ? `,${face.join(',')}` : ''}${logo ? ',logo' : ''}|${text}`;
     let n = sizes.get(k);
     if (n === undefined) {
       const holder = document.createElement('span');
-      holder.className = sup ? 'pw-c pw-c-sup' : 'pw-c';
+      holder.className = lift ? `pw-c pw-c-${lift}` : 'pw-c';
       holder.classList.add(...face);
       holder.replaceChildren(...lettersOf(text, face, logo));
       if (em !== undefined) {
@@ -386,10 +404,19 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const boxOf = (shown: Shown, marks: readonly string[]) => {
     if (shown.em === undefined || shown.how !== 'build') return null;
     const face = classesOf(shown.face, marks);
-    const natural = measure(shown.text, marks, shown.mono, shown.sup, undefined, face, shown.logo);
-    const width = measure(shown.text, marks, shown.mono, shown.sup, shown.em, face, shown.logo);
+    const natural = measure(shown.text, marks, shown.mono, liftOf(shown), undefined, face, shown.logo);
+    const width = measure(shown.text, marks, shown.mono, liftOf(shown), shown.em, face, shown.logo);
     const fit = width / natural;
     return natural > 0 && fit > 2 / 3 && fit < 1.5 ? { em: shown.em, width, fit } : null;
+  };
+  /**
+   * How wide `text` is in ems of the body's size, under the marks it is in: the room a citation
+   * not built yet takes (`Shown.room`), drawn in its block's size as a box is.
+   */
+  const roomOf = (text: string, marks: readonly string[]) => {
+    const px = parseFloat(getComputedStyle(probe).fontSize);
+    const w = measure(text, marks);
+    return px > 0 && w > 0 ? Math.round((w / px) * 1e4) / 1e4 : null;
   };
   /** The transform that fits a box's letters to it: none within 0.2%. */
   const fitOf = (fit: number) => (Math.abs(fit - 1) > 0.002 ? `scaleX(${fit.toFixed(4)})` : '');
@@ -411,9 +438,12 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     // Drawn in its block's size (the abstract's, smaller), and measured in the body's.
     const box = boxOf(shown, marksOf(node));
     if (box) return size * box.width;
+    // As wide as the text it stands for the room of (a citation not built yet).
+    if (shown.room !== undefined) return size * measure(shown.room, marksOf(node));
     const face = classesOf(shown.face, marksOf(node));
     return (
-      size * measure(shown.text, marksOf(node), shown.mono, shown.sup, undefined, face, shown.logo)
+      size *
+      measure(shown.text, marksOf(node), shown.mono, liftOf(shown), undefined, face, shown.logo)
     );
   };
   /**
@@ -483,13 +513,18 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       dom.className =
         shown.how === 'source'
           ? `pw-atom pw-${this.kind.type} pw-c pw-c-source`
-          : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}${shown.sup ? ' pw-c-sup' : ''}`;
+          : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}${liftOf(shown) ? ` pw-c-${liftOf(shown)}` : ''}`;
       const face = classesOf(shown.face, marksOf(this.node));
-      if (shown.how === 'build') dom.classList.add(...face);
+      if (shown.how === 'build' || shown.how === 'typeset') dom.classList.add(...face);
       // At the width the build set it, where it said (G1-F18): one box, its characters across it.
       const box = boxOf(shown, marksOf(this.node));
-      dom.style.width = box ? `${box.em}em` : '';
-      if (box) {
+      // A citation not built yet: its mark in the middle of the room its print is likely to take.
+      const room = shown.room === undefined ? null : roomOf(shown.room, marksOf(this.node));
+      dom.style.width = box ? `${box.em}em` : room ? `${room}em` : '';
+      if (room) {
+        dom.classList.add('pw-c-box', 'pw-c-room');
+        dom.replaceChildren(shown.text);
+      } else if (box) {
         dom.classList.add('pw-c-box');
         const fit = document.createElement('span');
         fit.className = 'pw-c-fit';
@@ -506,8 +541,10 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       dom.setAttribute('role', 'group');
       dom.setAttribute(
         'aria-label',
-        shown.how === 'build'
+        shown.how === 'build' || shown.how === 'typeset'
           ? `${this.kind.noun} ${shown.text}: ${shown.says}`
+          : shown.how === 'pending'
+            ? `${this.kind.noun}, not built yet: ${shown.says}`
           : shown.how === 'quiet'
             ? `${this.kind.noun}, not printed: ${shown.says}`
             : `${this.kind.noun} ${shown.says}`,

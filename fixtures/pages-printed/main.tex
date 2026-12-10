@@ -1,0 +1,61 @@
+% A two-column paper for tests/e2e/pages-printed.spec.ts, in our own words: commands and citations
+% must be drawn as the PDF prints them, never as their LaTeX or their keys, also while typing. It
+% has the shape of the owner's paper where a raised mark drawn as its LaTeX made a paragraph one
+% row longer than TeX's, over the paragraph after it: a long paragraph with \textsuperscript{*} in
+% its middle, and a paragraph right below it. And an address set by \url, a \verb, natbib's \citet
+% and \citep with one key and with two, and a shorthand of the style's for \citeyearpar.
+\documentclass{article}
+\usepackage{printstyle}
+
+\begin{document}
+
+\twocolumn[
+\begin{center}
+{\Large\bf Drawing Commands as the Printed Page Shows Them\par}
+\vskip 0.2in
+{\bf Anonymous Authors}
+\end{center}
+\vskip 0.3in
+]
+
+\section{Marks and Addresses}
+
+A paper names its authors once, at the top of its first page, and tells the reader where each of
+them works in a block of notes at the foot of the first column. Every place of work is listed in
+that block exactly once, and each author points to it with a small raised number after the name.
+Two authors who did an equal share of the work are each given a small raised star after the name,
+and the note that explains the star is written ``\textsuperscript{*}Equal share of the work'' and
+is put at the head of the block, before the places of work are listed one after the other. A
+reader who wants to write to an author finds the address in the same block, after the places, so
+that nothing about the authors is spread over the rest of the page.
+
+The block of notes is set in a smaller size than the text above it, with a short rule between the
+two, and it stays at the foot of the first column whatever the length of the text in that column.
+
+Its notes are kept at \url{http://pages.example/v1.2/}.
+
+To build the paper without its pictures, run the build with \verb|--draft| and look at the pages.
+
+\section{Citations}
+
+In a first study, \citet{marlow2019} compared the lines drawn on a screen with the lines of the
+printed file for a single paper, one page at a time.
+
+Later studies took the same measure over whole papers \citep{quist2021,marlow2019}, and one of
+them gave its year as \yearcite{quist2021} in a footnote that nobody read.
+
+Words typed next to the citation \cite{quist2021} in this paragraph are on the same line as
+the citation, and they push it along that line as they are typed.
+
+\begin{thebibliography}{2}
+\bibitem[Marlow and Quist(2019)]{marlow2019}
+Marlow, A. and Quist, B.
+\newblock Lines on the screen and lines on the page.
+\newblock In \emph{Proceedings of the Workshop on Document Tools}, pp.\ 1--8, 2019.
+\bibitem[Quist(2021)]{quist2021}
+Quist, B.
+\newblock Whole papers, frame by frame.
+\newblock \emph{Journal of Drawn Pages}, 3:\penalty0 10--20, 2021.
+\end{thebibliography}
+
+\end{document}

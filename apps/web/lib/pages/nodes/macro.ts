@@ -1,2 +1,239 @@
-// Stub: P33 fills this in (custom macros).
-export type MacroPiece = { readonly kind: 'macro' };
+// Pages: the inline commands the page sets itself, from their LaTeX alone (PRINTED-INLINE). The
+// owner, 9 December: editing the page must feel like editing the PDF, and the PDF has no LaTeX in
+// it. A command the build has not printed yet, or whose print the line map cannot read (a raised
+// mark is off its line; an address with a full stop in it is matched in two places), was drawn as
+// its LaTeX: `\textsuperscript{*}` as nineteen characters of typewriter where TeX set one small
+// raised star. The line was then far wider than TeX's: pinned, it ran on past its column into the
+// next one; broken by the page, the paragraph took a row more than TeX's and its last row was
+// drawn over the paragraph below it (ICML kit, sheet 3).
+//
+// These are set here as LaTeX sets them, without a build:
+//
+// - an address, `\url{..}`, `\nolinkurl{..}`, `\path{..}`: its characters, in the typewriter face
+//   (url.sty's default style, `\urlstyle{tt}`); `\href{..}{words}`: the words;
+// - `\verb|..|` (`\verb*` shows its spaces as ␣) and `\mintinline{lang}{..}` in the typewriter
+//   face; `\lstinline|..|` in the text's face, as listings' default style sets it;
+// - `\textsuperscript{..}` raised and small, `\textsubscript{..}` lowered and small;
+// - TeX's logos (`\LaTeX`, drawn as the kernel sets it: logo.ts);
+// - a few text symbols that are commands of their own (`\dag`, `\S`, `\P`, ...);
+// - the face commands (`\textsf{..}`, `\emph{..}`, ...) around any of these or plain words;
+// - a paper's own macro, written with its arguments in braces, read through its body (its face is
+//   told by macroface.ts, as for a built one).
+//
+// Each gives the characters TeX prints for it, and how they are set. Anything else gives null:
+// the build's print stands in where there is one (printed.ts), and otherwise the LaTeX, as before.
+//
+// And `citationOf`: a paper's macro that stands for one citation command (`\yrcite{k}`, defined by
+// a style as `\citeyearpar{#1}`) is that citation, drawn from the citation data as one is.
+//
+// Pure: no DOM.
+import { CITES, logoOf } from '@paperweave/latex';
+
+/** What the page sets for a command: its characters, and how they are set. */
+export type Typeset = {
+  text: string;
+  /** In the typewriter face. */
+  mono?: boolean;
+  /** Raised and small (`\textsuperscript`). */
+  sup?: boolean;
+  /** Lowered and small (`\textsubscript`). */
+  sub?: boolean;
+  /** One of TeX's logos, drawn as the kernel sets it (logo.ts). */
+  logo?: boolean;
+};
+
+/** Text symbols written as a command of their own, and what each prints. */
+const SYMBOLS: Record<string, string> = {
+  dag: '†',
+  ddag: '‡',
+  textdagger: '†',
+  textdaggerdbl: '‡',
+  S: '§',
+  textsection: '§',
+  P: '¶',
+  textparagraph: '¶',
+  textbullet: '•',
+  textasteriskcentered: '∗',
+  textperiodcentered: '·',
+  textbar: '|',
+  textbackslash: '\\',
+  textasciitilde: '~',
+  textasciicircum: '^',
+  textunderscore: '_',
+  textbraceleft: '{',
+  textbraceright: '}',
+  textquotesingle: "'",
+  textquotedbl: '"',
+  textonehalf: '½',
+  textmu: 'µ',
+  textordfeminine: 'ª',
+  textordmasculine: 'º',
+  checkmark: '✓',
+};
+
+/** The face commands, whose words are printed as they are (their face is macroface.ts's). */
+const FACES = new Set([
+  ...['textrm', 'textsf', 'texttt', 'textup', 'textit', 'emph', 'textsl', 'textsc', 'textmd'],
+  ...['textbf', 'textnormal', 'mbox', 'text'],
+]);
+
+/** How deep a paper's macros are read through one another. */
+const DEPTH = 8;
+
+/** The end of the brace group that opens at `at` (just after its `}`), or -1. */
+function groupEnd(tex: string, at: number): number {
+  let depth = 0;
+  for (let i = at; i < tex.length; i++) {
+    const c = tex[i];
+    if (c === '\\') i++;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return i + 1;
+  }
+  return -1;
+}
+
+/** The brace groups that follow a command's name, up to `n` of them, and what is left after. */
+function groupsOf(after: string, n: number): { args: string[]; rest: string } | null {
+  const args: string[] = [];
+  let rest = after;
+  for (let i = 0; i < n; i++) {
+    rest = rest.trimStart();
+    const end = rest.startsWith('{') ? groupEnd(rest, 0) : -1;
+    if (end < 0) return null;
+    args.push(rest.slice(1, end - 1));
+    rest = rest.slice(end);
+  }
+  return { args, rest };
+}
+
+/** A paper's macro written alone with its arguments in braces: its body with them put in. */
+function expand(src: string, macros: Readonly<Record<string, string>>): string | null {
+  const m = /^\\([a-zA-Z]+)\s*/.exec(src);
+  if (!m) return null;
+  const body = macros[`\\${m[1]}`];
+  if (body === undefined) return null;
+  const params = Math.max(0, ...[...body.matchAll(/#(\d)/g)].map((p) => Number(p[1])));
+  const got = groupsOf(src.slice(m[0].length), params);
+  if (!got || got.rest.replace(/^\{\}/, '').trim()) return null;
+  return body.replace(/#(\d)/g, (_, k: string) => got.args[Number(k) - 1] ?? '').trim();
+}
+
+/**
+ * Plain words as TeX prints them: groups are only grouping, a tie is a space; null for anything
+ * else that is special (a command, maths, an alignment mark).
+ */
+function words(tex: string): string | null {
+  if (/[\\$&#^_%]/.test(tex)) return null;
+  return tex.replace(/[{}]/g, '').replace(/~/g, ' ').replace(/\s+/g, ' ');
+}
+
+/** The characters of a command's argument: plain words, or one command the page sets. */
+function inner(tex: string, macros: Readonly<Record<string, string>>, depth: number) {
+  const plain = words(tex);
+  if (plain !== null) return { text: plain } as Typeset;
+  return set(tex.trim(), macros, depth + 1);
+}
+
+/** An argument written between two equal characters (`\verb|x|`), or null. */
+function delimited(rest: string): string | null {
+  const d = rest[0];
+  if (!d || /[\sa-zA-Z*{]/.test(d)) return null;
+  const end = rest.indexOf(d, 1);
+  return end === rest.length - 1 ? rest.slice(1, -1) : null;
+}
+
+function set(src: string, macros: Readonly<Record<string, string>>, depth: number): Typeset | null {
+  if (depth > DEPTH) return null;
+  const logo = logoOf(src);
+  if (logo) return { text: logo.replace(/2e$/, '2ε'), logo: true };
+  const m = /^\\([a-zA-Z]+)(\*?)/.exec(src);
+  if (!m) return null;
+  const [, name, star] = m;
+  const rest = src.slice(m[0].length);
+  if (name === 'verb') {
+    const body = delimited(rest);
+    if (body === null || /\n/.test(body)) return null;
+    return { text: star ? body.replace(/ /g, '␣') : body, mono: true };
+  }
+  if (star) return null;
+  if (name === 'url' || name === 'nolinkurl' || name === 'path') {
+    const got = groupsOf(rest, 1);
+    if (!got || got.rest || /[\\{}\n]/.test(got.args[0]!)) return null;
+    return { text: got.args[0]!, mono: true };
+  }
+  if (name === 'href') {
+    const got = groupsOf(rest, 2);
+    if (!got || got.rest) return null;
+    return inner(got.args[1]!, macros, depth);
+  }
+  if (name === 'lstinline' || name === 'mintinline') {
+    let r = rest;
+    if (r.startsWith('[')) {
+      const close = r.indexOf(']');
+      if (close < 0) return null;
+      r = r.slice(close + 1);
+    }
+    if (name === 'mintinline') {
+      const lang = groupsOf(r, 1);
+      if (!lang) return null;
+      r = lang.rest;
+    }
+    const body = r.startsWith('{') ? (groupsOf(r, 1)?.args[0] ?? null) : delimited(r);
+    if (body === null || /\n/.test(body)) return null;
+    if (r.startsWith('{') && groupsOf(r, 1)?.rest) return null;
+    return { text: body, mono: name === 'mintinline' };
+  }
+  if (name === 'textsuperscript' || name === 'textsubscript') {
+    const got = groupsOf(rest, 1);
+    if (!got || got.rest) return null;
+    const got1 = inner(got.args[0]!, macros, depth);
+    if (!got1 || got1.sup || got1.sub || got1.logo) return null;
+    return { ...got1, ...(name === 'textsuperscript' ? { sup: true } : { sub: true }) };
+  }
+  if (FACES.has(name)) {
+    const got = groupsOf(rest, 1);
+    if (!got || got.rest) return null;
+    const got1 = inner(got.args[0]!, macros, depth);
+    return got1 && (name === 'texttt' ? { ...got1, mono: true } : got1);
+  }
+  if (SYMBOLS[name] !== undefined) {
+    if (rest.replace(/^\{\}/, '').trim()) return null;
+    return { text: SYMBOLS[name] };
+  }
+  const body = expand(src, macros);
+  if (body === null) return null;
+  const plain = words(body);
+  if (plain !== null) return plain.trim() ? { text: plain.trim() } : null;
+  return set(body, macros, depth + 1);
+}
+
+/**
+ * What the page sets for an inline command written as `src`, from its LaTeX alone (`macros`: the
+ * paper's definitions, by name with its backslash), or null where it does not set it.
+ */
+export function typeset(src: string, macros: Readonly<Record<string, string>> = {}): Typeset | null {
+  return set(src.trim(), macros, 0);
+}
+
+/**
+ * The citation a paper's macro stands for (`\yrcite{k}` for `\citeyearpar{k}`, where the paper or
+ * its style defines `\yrcite[1]{\citeyearpar{#1}}`), read through its body as written; null where
+ * it is not one citation command.
+ */
+export function citationOf(
+  src: string,
+  macros: Readonly<Record<string, string>> = {},
+): string | null {
+  let at = src.trim();
+  for (let depth = 0; depth < DEPTH; depth++) {
+    const name = /^\\([a-zA-Z]+)\*?/.exec(at)?.[1];
+    if (!name) return null;
+    // A citation command itself, unless the paper has made it a macro of its own (`\cite` as
+    // `\citep`, which is read on).
+    if (CITES.has(name) && macros[`\\${name}`] === undefined) return depth ? at : null;
+    const next = expand(at, macros);
+    if (next === null) return CITES.has(name) && depth ? at : null;
+    at = next;
+  }
+  return null;
+}
