@@ -137,7 +137,7 @@ async function madeOf(page: Page, build: string) {
 }
 
 /** Open a paper's root in Pages, with the recorder in the page. */
-async function open(page: Page, email: string, paper: Paper) {
+async function open(page: Page, email: string, paper: Pick<Paper, 'name' | 'root' | 'files'>) {
   await page.goto('/sign-in');
   await signIn(page, email);
   const zip = join(
@@ -410,4 +410,108 @@ test('typing next to a citation keeps it printed', async ({ browser }) => {
   await madeOf(page, next);
   await landed(page, next);
   await printed('built again');
+});
+
+// fixtures/pages-bib/far (BIB-FIT, #574) cites nothing in its text: with citations in it, the page
+// said "a line is hidden on page 1" (the row of `okafor2022`, drawn as its key), and the fixture
+// was made to list its works with `\nocite{*}` instead. Real papers cite in their text: here it
+// does, in the introduction's two paragraphs and the method's first, as `\citep` and `\citet`.
+const FAR = join(import.meta.dirname, '..', '..', 'fixtures', 'pages-bib', 'far');
+const CITED = {
+  name: 'far-cited',
+  root: 'main.tex',
+  files: (): File[] => {
+    const tex = readFileSync(join(FAR, 'main.tex'), 'utf8');
+    const cited = [
+      [
+        'later ones followed the typed words down the columns.',
+        'later ones followed the typed words down the columns~\\citep{okafor2022}.',
+      ],
+      [
+        'drawn again with it when the build lands.',
+        'drawn again with it when the build lands, as \\citet{marlow2019} drew theirs.',
+      ],
+      [
+        'compared with the line drawn in its place.',
+        'compared with the line drawn in its place~\\citep{lindqvist2020,haddad2018}.',
+      ],
+    ];
+    let text = tex;
+    for (const [from, to] of cited) {
+      expect(text, `the fixture has "${from}"`).toContain(from);
+      text = text.replace(from!, to!);
+    }
+    return [
+      { path: 'main.tex', bytes: new TextEncoder().encode(text) },
+      ...folder(FAR, ['refs.bib']),
+      {
+        path: 'confstyle.sty',
+        bytes: readFileSync(
+          join(
+            import.meta.dirname,
+            '..',
+            '..',
+            'fixtures',
+            'pages-feel',
+            'twocol',
+            'confstyle.sty',
+          ),
+        ),
+      },
+    ];
+  },
+};
+
+/** How many rows the page found hidden when it last looked (`data-cover`, features/settle.ts). */
+async function coverOf(page: Page) {
+  let said: string | null = null;
+  await expect
+    .poll(async () => (said = await page.locator(ROOT).getAttribute('data-cover')), {
+      message: 'the page has looked for hidden lines',
+      timeout: 30_000,
+    })
+    .not.toBeNull();
+  return said;
+}
+
+test('a paper that cites in its text hides no line, before its build and after', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-printed-far');
+  // Its build's line map and labels held back: the page as it is before it has the build's word.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  for (const what of ['lines', 'labels'])
+    await page.route(`**/projects/*/builds/*/${what}`, async (route) => {
+      await held;
+      await route.fallback();
+    });
+  await open(page, email, CITED);
+  await expect(page.locator(GALLEY)).toContainText('down the columns');
+  await atRest(page, { held: true });
+  // Each citation a placeholder until the build prints it, never its key (on main: its key,
+  // muted, which made its row wider than TeX's). (`\nocite{*}` prints nothing.)
+  expect(await coverOf(page), 'rows hidden before the build').toBe('0');
+  const cites = page.locator(`${CITES}:not(.pw-c-quiet)`);
+  await expect(cites).toHaveText(['…', '…', '…']);
+
+  release();
+  const build = await built(page);
+  const made = await madeOf(page, build);
+  await landed(page, build);
+  expect(await coverOf(page), 'rows hidden once built').toBe('0');
+  await expect(cites).toHaveText([
+    '(Okafor et al., 2022)',
+    'Marlow and Quist (2019)',
+    '(Lindqvist, 2020; Haddad, 2018)',
+  ]);
+  const rows = await rowsOf(page);
+  // Of the rows in the window, none has something drawn over it or is clipped (feel criterion 2).
+  expect(
+    rows
+      .filter((r) => r.covered || r.clipped)
+      .map((r) => `${r.text.slice(0, 40)} (${r.coveredBy})`),
+  ).toEqual([]);
+  expect(latexIn(rows, made.text)).toEqual([]);
 });
