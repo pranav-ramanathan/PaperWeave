@@ -368,15 +368,21 @@ test('a poor look is said in the indicator’s details, in its words, not above 
   // Not on the page area, at all.
   expect(await notThePage(page), 'the page area').toEqual([]);
   await expect(page.locator(VIEW)).not.toContainText(note);
-  // The indicator says the page is approximate, as the status did; its details say why, in the
-  // note's words, and list it as a part.
+  // The indicator says the page is approximate, in the words the status said on main (the look,
+  // and the paragraph it may break otherwise); the dot says its details hold a note, and they say
+  // why, in the note's words, and list the look as one of the parts.
   await expect(page.locator(PAGES_STATUS)).toHaveText(
-    'Approximate: 1 part of this page isn’t drawn as in the PDF yet.',
+    'Approximate: 2 parts of this page aren’t drawn as in the PDF yet.',
   );
   await expect(page.locator(PAGES_STATUS)).toHaveAttribute('data-state', 'approximate');
+  await expect(page.locator(`${PAGES_BAR} .pg-indicator`)).toHaveAccessibleName(
+    'Pages details, with a note',
+  );
   await openDetails(page);
   await expect(page.locator(`${PAGES_DETAILS} .pages-note`)).toHaveText(note);
-  await expect(page.locator(`${PAGES_DETAILS} .pg-unlike li`)).toHaveText([
+  const parts = page.locator(`${PAGES_DETAILS} .pg-unlike li`);
+  await expect(parts).toHaveCount(2);
+  await expect(parts.filter({ hasText: 'The paper’s look:' })).toHaveText(
     `The paper’s look: ${note}`,
-  ]);
+  );
 });
