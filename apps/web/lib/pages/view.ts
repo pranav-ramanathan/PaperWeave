@@ -559,7 +559,8 @@ const listIndent = (f: Frame) => q(2.5 * f.size);
 /** The old lines of the text block now at `pos`, kept through a composition, or null. */
 type Hold = (pos: number, para: Para, set: Setting) => Line[] | null;
 
-const builtLinesOf = (node: PMNode, ctx: Ctx) => ctx.provedLines.get(node) ?? ctx.carried?.get(node);
+const builtLinesOf = (node: PMNode, ctx: Ctx) =>
+  ctx.provedLines.get(node) ?? ctx.carried?.get(node);
 
 /** The lines of a text block: from the cache, or held through a composition, or broken now. */
 function partOf(
