@@ -416,6 +416,8 @@ test('typing next to a citation keeps it printed', async ({ browser }) => {
 // said "a line is hidden on page 1" (the row of `okafor2022`, drawn as its key), and the fixture
 // was made to list its works with `\nocite{*}` instead. Real papers cite in their text: here it
 // does, in the introduction's two paragraphs and the method's first, as `\citep` and `\citet`.
+// On main as this test was written (fa9984e) no row is hidden at any of its four steps either: the
+// hidden row did not come back there. What main fails here is the placeholder, drawn as its key.
 const FAR = join(import.meta.dirname, '..', '..', 'fixtures', 'pages-bib', 'far');
 const CITED = {
   name: 'far-cited',
@@ -491,9 +493,9 @@ test('a paper that cites in its text hides no line: before its build, after it, 
   await expect(page.locator(GALLEY)).toContainText('down the columns');
   await atRest(page, { held: true });
   expect(await coverOf(page), 'rows hidden before the build').toBe('0');
-  // Each citation a placeholder until the build prints it, never its key (on main: its key,
-  // muted, which made its row wider than TeX's). (`\nocite{*}` prints nothing.) Soft, so that the
-  // hidden rows after it are looked for too.
+  // Each citation a placeholder until the build prints it, never its key (on main: its key, muted,
+  // LaTeX the PDF never shows). (`\nocite{*}` prints nothing.) Soft, so that the hidden rows after
+  // it are looked for too.
   const cites = page.locator(`${CITES}:not(.pw-c-quiet)`);
   await expect.soft(cites).toHaveText(['…', '…', '…']);
 
