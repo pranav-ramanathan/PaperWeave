@@ -66,6 +66,7 @@ export function commandShown(
   macros: Readonly<Record<string, string>> = {},
   cite?: (source: string, citation: string) => Shown,
   inTypewriter = false,
+  opaqueMacros?: ReadonlySet<string>,
 ): Shown {
   const run = runs.get(src);
   const set = typeset(src, macros, !inTypewriter);
@@ -91,7 +92,11 @@ export function commandShown(
       return shown;
     }
     const citation = cite && citationOf(src, macros);
-    if (citation) return { ...cite(src, citation), says: src };
+    if (citation) {
+      // A possible citation can still use evidence for its own spelling when a target is opaque.
+      const target = opaqueMacros?.size ? (citationOf(src, macros, opaqueMacros) ?? src) : citation;
+      return { ...cite(src, target), says: src };
+    }
     return { text: src, how: 'source', says: src };
   }
   // A logo's raised and lowered letters are off its line, so the PDF's line has "LTEX" for
@@ -113,6 +118,7 @@ export const commandKind = (
   runs: () => ReadonlyMap<string, Run>,
   macros: () => Readonly<Record<string, string>> | undefined = () => undefined,
   cite?: (source: string, citation: string) => Shown,
+  opaqueMacros?: () => ReadonlySet<string> | undefined,
 ): Kind => ({
   type: 'raw_inline',
   noun: 'command',
@@ -123,6 +129,7 @@ export const commandKind = (
       macros(),
       cite,
       node?.marks.some((m) => m.type.name === 'texttt'),
+      opaqueMacros?.(),
     ),
   draws: isCommandNode,
   accepts: (next) => isCommand(next) && oneAtom(next, (type) => type === 'raw', true),

@@ -145,6 +145,8 @@ export type PagesSource = {
   held?: HeldEdits;
   /** The paper's own macros, for drawing formulas that use them. */
   macros?(): Record<string, string> | undefined;
+  /** Preamble definitions known to the same reader but unavailable for expansion. */
+  opaqueMacros?(): ReadonlySet<string> | undefined;
   /**
    * The person asked for a tool of the editor's toolbar by its shortcut (tools.ts, G1-F6), or by a
    * command typed in the text (`\cite{`, G1-F20). `over`: the typed letters, as two places in the

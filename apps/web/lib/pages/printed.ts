@@ -226,8 +226,9 @@ export function printedRuns(
   file?: string | null,
   paper?: string,
   macros?: Readonly<Record<string, string>>,
+  opaqueMacros?: ReadonlySet<string>,
 ): Map<string, Run> {
-  return printedReading(map, pages, here, file, paper, macros).runs;
+  return printedReading(map, pages, here, file, paper, macros, opaqueMacros).runs;
 }
 
 /** The build's runs and a citation typer learned once from its direct PDF readings. */
@@ -238,6 +239,7 @@ export function printedReading(
   file?: string | null,
   paper?: string,
   macros?: Readonly<Record<string, string>>,
+  opaqueMacros?: ReadonlySet<string>,
 ): { runs: Map<string, Run>; cite: CiteTyper | null } {
   const out = new Map<string, Run>();
   if (!pages.length) return { runs: out, cite: null };
@@ -264,7 +266,7 @@ export function printedReading(
     out.set(src, { text: run.text, mono: run.mono });
   }
   for (const src of unsure) out.delete(src);
-  const cite = citeTyper(map, out, paper, macros);
+  const cite = citeTyper(map, out, paper, macros, opaqueMacros);
   if (cite) addCitedByLabel(map, here, out, cite, file);
   return { runs: out, cite };
 }
@@ -314,17 +316,19 @@ export function citeTyper(
   proven: ReadonlyMap<string, Run>,
   paper?: string,
   macros: Readonly<Record<string, string>> = {},
+  opaqueMacros?: ReadonlySet<string>,
 ): CiteTyper | null {
   if (!map.cites || typeof map.cites !== 'object') return null;
   const cites = drawableCites(map.cites, paper);
   const direct = new Map([...proven].map(([src, run]) => [src, run.text] as const));
   const forms = citeForms(direct, cites);
   if (!forms.size) return null;
-  const defined = (cmd: string) => Object.hasOwn(macros, '\\' + cmd.replace(/\*$/, ''));
   const inferred = natbibForms(forms, (cmd) => {
-    if (!defined(cmd)) return cmd;
+    const name = '\\' + cmd.replace(/\*$/, '');
+    if (opaqueMacros?.has(name)) return undefined;
+    if (!Object.hasOwn(macros, name)) return cmd;
     // Only this simple forwarding shape says that the observed marks are the target's own.
-    const as = citationOf('\\' + cmd + '{k}', macros);
+    const as = citationOf('\\' + cmd + '{k}', macros, opaqueMacros);
     return as ? /^\\([a-zA-Z]+\*?)\{k\}$/.exec(as)?.[1] : undefined;
   });
   const conflicts = (src: string) => {
@@ -341,9 +345,10 @@ export function citeTyper(
   return (src) => {
     const text = citeByForm(src, forms, cites);
     if (text !== undefined || conflicts(src)) return text;
-    const cmd = /^\\([a-zA-Z]+)/.exec(src)?.[1];
-    if (!cmd || !defined(cmd)) return citeByForm(src, inferred, cites);
-    const target = citationOf(src, macros);
+    const name = /^\\[a-zA-Z]+/.exec(src)?.[0];
+    if (!name || opaqueMacros?.has(name)) return undefined;
+    if (!Object.hasOwn(macros, name)) return citeByForm(src, inferred, cites);
+    const target = citationOf(src, macros, opaqueMacros);
     if (!target) return undefined;
     const exact = direct.get(target);
     if (exact !== undefined || conflicts(target)) return exact;

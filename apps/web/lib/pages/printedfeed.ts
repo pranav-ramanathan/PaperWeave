@@ -122,6 +122,8 @@ export function printedFeed(
     paper?(): string;
     /** The paper's definitions, by name: a macro may stand for a citation command. */
     macros?(): Readonly<Record<string, string>> | undefined;
+    /** Names the same macro reader recognized but left out of expansion. */
+    opaqueMacros?(): ReadonlySet<string> | undefined;
     told(build: string, changed: boolean): void;
     /** Where the builds are heard from; the build pane's, unless a test says otherwise. */
     builds?: (tell: (h: Heard | null) => void) => () => void;
@@ -197,10 +199,10 @@ export function printedFeed(
       const wanted = pagesNeeded(map, o.here(), o.file());
       const pages = wanted.size ? await deps.pages(`${base}/pdf`, wanted).catch(() => []) : [];
       if (stopped || asking !== build) return;
-      const [paper, macros] = [o.paper?.(), o.macros?.() ?? {}];
+      const [paper, macros, opaque] = [o.paper?.(), o.macros?.() ?? {}, o.opaqueMacros?.()];
       // Read the current blocks again after loading pages. A valid map also replaces citation
       // evidence when the PDF has no readable citation.
-      finish(build, printedReading(map, pages, o.here(), o.file(), paper, macros), macros);
+      finish(build, printedReading(map, pages, o.here(), o.file(), paper, macros, opaque), macros);
     };
     deps.fetch(`${base}/lines`).then(
       (res) =>

@@ -6,7 +6,7 @@ import {
   listMembers,
   modelProcessing,
   openFile,
-  paperMacros,
+  paperMacroRegistry,
   paperProse,
   paperTextMacros,
   rootText,
@@ -42,7 +42,7 @@ async function FilePage({
     paperOf(user.id, id),
     openFile(db(), user.id, fileId),
     importReport(db(), user.id, id),
-    paperMacros(db(), blobs(), user.id, id),
+    paperMacroRegistry(db(), blobs(), user.id, id),
     paperProse(db(), blobs(), user.id, id),
     paperTextMacros(db(), blobs(), user.id, id),
     listMembers(db(), user.id, id),
@@ -52,7 +52,7 @@ async function FilePage({
     if (err instanceof AppError && err.code !== 'permission_denied') notFound();
     throw err;
   });
-  const [project, file, report, macros, prose, words, members, canReview, root] = loaded;
+  const [project, file, report, registry, prose, words, members, canReview, root] = loaded;
   // A file ID from another paper must not open under this paper's address.
   if (file.projectId !== project.id) notFound();
   return (
@@ -62,7 +62,8 @@ async function FilePage({
       fileId={fileId}
       visual={/\.(tex|ltx)$/i.test(file.path)}
       pages={pagesEnabled()}
-      macros={macros}
+      macros={registry.macros}
+      opaqueMacros={registry.opaque}
       prose={prose}
       words={words}
       sourceOnly={!!report?.files.find((f) => f.path === file.path)?.sourceOnly}

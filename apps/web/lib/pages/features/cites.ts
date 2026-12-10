@@ -66,6 +66,7 @@ export const cites: PagesFeature = {
         () => feed?.runs() ?? new Map(),
         () => source.macros?.(),
         (src, target) => citeShown(src, printed(), bibliography(), typed, target),
+        () => source.opaqueMacros?.(),
       ),
       footmarkKind(env.bridge, () => {
         // Asked while the editor is being made too (its first layout): then there is none yet.
@@ -211,6 +212,7 @@ export const cites: PagesFeature = {
           file: () => source.path ?? null,
           paper: () => source.ytext.toString(),
           macros: () => source.macros?.(),
+          opaqueMacros: () => source.opaqueMacros?.(),
           told(build, differs) {
             printedBy = build;
             // The look may have named another sans (Helvetica beside Times): asked for.

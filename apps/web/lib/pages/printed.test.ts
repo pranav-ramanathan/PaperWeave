@@ -2,7 +2,7 @@
 // characters where the line map has proven the text around them. The builds here are typeset by
 // hand, as settle.test.ts does it: each line a line box, each word a text item and an `x` record
 // tagged with the source line TeX was reading when it set it.
-import { lineMap, mathMacros, parse, parseSyncTeX } from '@paperweave/latex';
+import { lineMap, macroRegistry, mathMacros, parse, parseSyncTeX } from '@paperweave/latex';
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import { describe, expect, test } from 'vitest';
 import type { Here } from './carry';
@@ -15,6 +15,7 @@ import {
   type PageText,
   pagesNeeded,
   printedAtoms,
+  printedReading,
   printedRuns,
 } from './printed';
 import { printedFeed } from './printedfeed';
@@ -865,6 +866,114 @@ describe('printedRuns: citation labels from the .aux', () => {
       const bib = { entries: {}, known: false };
       expect(citeShown(query, new Map([[query, '[PDF run]']]), bib, typed).text).toBe('[PDF run]');
       expect(typed(query)).toBe('(Larson et al., 2014)');
+    });
+
+    const citationPaper = (preamble: string) => String.raw`\documentclass{article}
+\usepackage{natbib}
+${preamble}
+\begin{document}
+Survey evidence \citep{k} supports the claim.
+\end{document}`;
+    const optionalCitet = '\\renewcommand{\\citet}[2][]{\\citep{#2}}';
+
+    const opaqueProjects: [string, Record<string, string>][] = [
+      ['the root', { 'main.tex': citationPaper(optionalCitet) }],
+      ['a loaded style', { 'main.tex': citationPaper('\\usepackage{own}'), 'own.sty': optionalCitet }],
+    ];
+    test.each(opaqueProjects)(
+      'an opaque declaration in %s leaves the citation pending without its own evidence',
+      (_where, files) => {
+        const source = SRC2.replace('\\cite{k}', '\\citep{k}');
+        const { map, pages } = withFirstCite(source, '(Knuth, 1984)');
+        const paper = files['main.tex'];
+        const { macros, opaque } = macroRegistry(files, 'main.tex');
+        const knownOpaque = new Set(opaque);
+        expect(macros).not.toHaveProperty(['\\citet']);
+        expect(opaque).toEqual(['\\citet']);
+        const { runs, cite } = printedReading(
+          map,
+          pages,
+          here(source),
+          'main.tex',
+          paper,
+          macros,
+          knownOpaque,
+        );
+        expect(runs.get('\\citep{k}')?.text).toBe('(Knuth, 1984)');
+        const query = '\\citet{l}';
+        const bib = { entries: {}, known: false };
+        expect(citeShown(query, new Map(), bib, cite ?? undefined)).toMatchObject({
+          text: '…',
+          how: 'pending',
+        });
+        const pdf = new Map([[query, '(Larson et al., 2014)']]);
+        expect(citeShown(query, pdf, bib, cite ?? undefined)).toMatchObject({
+          text: '(Larson et al., 2014)',
+          how: 'build',
+        });
+        const direct = new Map(runs).set('\\citet{k}', { text: '(Knuth, 1984)', mono: false });
+        expect(citeTyper(map, direct, paper, macros, knownOpaque)?.(query)).toBe(
+          '(Larson et al., 2014)',
+        );
+      },
+    );
+
+    test('a supported declaration after an opaque style definition restores alias expansion', () => {
+      const { map } = withCitet(SRC3);
+      const proven = new Map([['\\citep{k}', { text: '(Knuth, 1984)', mono: false }]]);
+      const paper = citationPaper('\\usepackage{own}\n\\renewcommand{\\citet}[1]{\\citep{#1}}');
+      const files = { 'main.tex': paper, 'own.sty': optionalCitet };
+      const { macros, opaque } = macroRegistry(files, 'main.tex');
+      expect(opaque).toEqual([]);
+      const query = '\\citet{l}';
+      expect(citeTyper(map, proven, paper, macros, new Set(opaque))?.(query)).toBe(
+        '(Larson et al., 2014)',
+      );
+      const stock = citationPaper('');
+      const withoutStyle = macroRegistry({ ...files, 'main.tex': stock }, 'main.tex');
+      expect(
+        citeTyper(map, proven, stock, withoutStyle.macros, new Set(withoutStyle.opaque))?.(query),
+      ).toBe('Larson et al. (2014)');
+    });
+
+    test('an opaque alias can use its original form without donating stock natbib marks', () => {
+      const { map } = withCitet(SRC3);
+      const paper = citationPaper('\\renewcommand{\\citep}[2][]{\\citet{#2}}');
+      const { macros, opaque } = macroRegistry({ 'main.tex': paper }, 'main.tex');
+      const proven = new Map([['\\citep{k}', { text: 'Knuth (1984)', mono: false }]]);
+      const typed = citeTyper(map, proven, paper, macros, new Set(opaque))!;
+      expect(typed('\\citep{l}')).toBe('Larson et al. (2014)');
+      expect(typed('\\citeyearpar{l}')).toBeUndefined();
+    });
+
+    test('a supported citation alias cannot expand through an opaque target', () => {
+      const { map } = withCitet(SRC3);
+      const paper = citationPaper('\\newcommand{\\mycite}[1]{\\citet{#1}}\n' + optionalCitet);
+      const { macros, opaque } = macroRegistry({ 'main.tex': paper }, 'main.tex');
+      expect(macros).toEqual({ '\\mycite': '\\citet{#1}' });
+      const proven = new Map([['\\citet{k}', { text: '(Knuth, 1984)', mono: false }]]);
+      const knownOpaque = new Set(opaque);
+      const typed = citeTyper(map, proven, paper, macros, knownOpaque)!;
+      expect(typed('\\citet{l}')).toBe('(Larson et al., 2014)');
+      expect(typed('\\mycite{l}')).toBeUndefined();
+      const drawn = () => {
+        const results = new Map([...proven].map(([src, run]) => [src, run.text]));
+        const typer = citeTyper(map, proven, paper, macros, knownOpaque);
+        return commandShown(
+          '\\mycite{l}',
+          proven,
+          macros,
+          (src, target) =>
+            citeShown(src, results, { entries: {}, known: false }, typer ?? undefined, target),
+          false,
+          knownOpaque,
+        );
+      };
+      expect(drawn()).toMatchObject({ text: '…', how: 'pending' });
+      proven.set('\\citet{l}', { text: '(Larson et al., 2014)', mono: false });
+      expect(drawn()).toMatchObject({ text: '…', how: 'pending' });
+      proven.set('\\mycite{k}', { text: '[Knuth, 1984]', mono: false });
+      expect(drawn()).toMatchObject({ text: '[Larson et al., 2014]', how: 'build' });
     });
 
     test.each<Readonly<Record<string, string>>>([

@@ -309,11 +309,13 @@ export function typeset(
 export function citationOf(
   src: string,
   macros: Readonly<Record<string, string>> = {},
+  opaqueMacros?: ReadonlySet<string>,
 ): string | null {
   let at = src.trim();
   for (let depth = 0; depth < DEPTH; depth++) {
     const name = /^\\([a-zA-Z]+)/.exec(at)?.[1];
     if (!name) return null;
+    if (opaqueMacros?.has('\\' + name)) return null;
     // A citation command itself, unless the paper has made it a macro of its own (`\cite` as
     // `\citep`, which is read on).
     if (CITES.has(name) && !Object.hasOwn(macros, `\\${name}`))

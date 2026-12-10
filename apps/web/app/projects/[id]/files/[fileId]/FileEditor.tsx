@@ -439,6 +439,8 @@ export default function FileEditor(props: {
   sourceFirst: string | null;
   /** The paper's own macros, so that formulas written with them are drawn as formulas. */
   macros: Record<string, string>;
+  /** Known preamble definitions opaque to the simple macro reader. */
+  opaqueMacros: string[];
   /** Environments the paper declares with \\newtheorem: prose in the visual view. */
   prose: string[];
   /** The paper's macros that only print words (\\newcommand{\\sys}{PaperWeave}), and what each prints. */
@@ -605,6 +607,7 @@ export default function FileEditor(props: {
   );
   // The paper's macros as they were when the page was made. Not a reason to rebuild the editors.
   const macros = useRef(props.macros);
+  const opaqueMacros = useRef(props.opaqueMacros);
   // The same for the paper's own theorem environments: a \\newtheorem added since shows raw until reload.
   const prose = useRef(props.prose);
   // And the macros that print words: one defined since shows as a command until reload.
@@ -1817,6 +1820,7 @@ export default function FileEditor(props: {
         setPagesSource(source);
       });
     };
+    const opaque = new Set(opaqueMacros.current);
     if (visual)
       toPages({
         ytext: text,
@@ -1826,6 +1830,7 @@ export default function FileEditor(props: {
         run,
         held,
         macros: () => macros.current,
+        opaqueMacros: () => opaque,
         path: props.path,
         // The toolbar's shortcuts, pressed on the page.
         tool: (what, over, cancelled) => {
