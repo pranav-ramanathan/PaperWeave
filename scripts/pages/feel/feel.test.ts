@@ -291,6 +291,90 @@ describe('typing (9, 10, 11) and a new paragraph (12)', () => {
     expect(typing(before, [shorter], ONE).below.n).toBe(1);
   });
 
+  const oneLineSplit = (base: number) => {
+    const following = { text: 'Unrelated follow-up.', right: 171 };
+    const before = frame(
+      [
+        row({ block: 1, text: 'First second.', base, right: 129 }),
+        row({ ...following, block: 2, base: base + 12 }),
+      ],
+      { t: 10, sheets: [1], caret: caret({ block: 1, top: base - 8, bottom: base + 2 }) },
+    );
+    const split = frame(
+      [
+        row({ block: 1, text: 'First', base, right: 94 }),
+        row({ block: 2, text: 'second.', base: base + 12, right: 105 }),
+        row({ ...following, block: 3, base: base + 24 }),
+      ],
+      { t: 20, sheets: [1], caret: caret({ block: 2, x: 72, top: base + 4, bottom: base + 14 }) },
+    );
+    const joined = { ...before, t: 40 };
+    const evidence = { split: { t: 30, caret: split.caret } };
+    return { before, split, joined, evidence };
+  };
+
+  it('10: both halves of Enter can add a line and push the next paragraph by one line', () => {
+    const { before, split, joined, evidence } = oneLineSplit(100);
+    expect(typing(before, [split, joined], ONE, undefined, evidence).below).toEqual({
+      n: 0,
+      what: [],
+    });
+  });
+
+  it('10: a split that adds one line still counts a five-point shift with zero paragraph gap', () => {
+    const { before, split, joined, evidence } = oneLineSplit(100);
+    const moved = { ...split, rows: shift(split.rows, (r) => (r.block === 3 ? -7 : 0)) };
+    expect(typing(before, [moved, joined], ONE, undefined, evidence).below).toEqual({
+      n: 1,
+      what: ['p1 moved 5.00 pt: "Unrelated follow-up."'],
+    });
+  });
+
+  it('10: one line gained by splitting can displace only one tail row from the window', () => {
+    const { before, split, joined } = oneLineSplit(688);
+    const window = { ...split, rows: split.rows.slice(0, 2) };
+    const settledSplit = frame(
+      [...window.rows, row({ ...split.rows[2]!, sheet: 2, base: 88, top: 80, bottom: 90 })],
+      { t: 30, sheets: [1, 2], allSheets: true, caret: split.caret },
+    );
+    const evidence = { split: { t: settledSplit.t, caret: settledSplit.caret } };
+    expect.soft(typing(before, [window, joined], ONE, undefined, evidence).below.n).toBe(0);
+
+    const twoTail = oneLineSplit(676);
+    const original = {
+      ...twoTail.before,
+      rows: [...twoTail.before.rows, row({ block: 2, text: 'Final line.', base: 700, right: 124 })],
+    };
+    const lost = { ...twoTail.split, rows: twoTail.split.rows.slice(0, 2) };
+    expect(typing(original, [lost], ONE, undefined, twoTail.evidence).below).toEqual({
+      n: 1,
+      what: ['p1 gone below the caret: "Unrelated follow-up."'],
+    });
+  });
+
+  it('10: a split that keeps its line count permits the paper’s paragraph gap', () => {
+    const first = row({ block: 1, text: 'First half.', base: 100, right: 124 });
+    const second = row({ block: 1, text: 'Second half.', base: 112, right: 130 });
+    const following = row({ block: 2, text: 'Following paragraph.', base: 130, right: 170 });
+    const before = frame([first, second, following], {
+      t: 10,
+      caret: caret({ block: 1, top: 104, bottom: 114 }),
+    });
+    const split = frame(
+      [first, ...shift([second, following], () => 6).map((r) => ({ ...r, block: r.block + 1 }))],
+      { t: 20, caret: caret({ block: 2, x: 72, top: 110, bottom: 120 }) },
+    );
+    const joined = { ...before, t: 40 };
+    const evidence = { split: { t: 30, caret: split.caret } };
+    const g = { ...ONE, paraGap: 6 };
+    expect(typing(before, [split, joined], g, undefined, evidence).below.n).toBe(0);
+    const moved = { ...split, rows: shift(split.rows, (r) => (r.block === 3 ? 6 : 0)) };
+    expect(typing(before, [moved, joined], g, undefined, evidence).below).toEqual({
+      n: 1,
+      what: ['p1 moved 12.00 pt: "Following paragraph."'],
+    });
+  });
+
   it('10: Enter keeps the old following paragraph in scope as its index changes', () => {
     const original = [
       row({ block: 0, text: 'Prior paragraph', base: 82 }),

@@ -411,9 +411,12 @@ export function typing(
       secondTarget.caret?.block === block
         ? block
         : undefined;
-    const mine = f.rows.filter((r) => isText(r) && r.block === block).length;
+    // Both split children contribute to the edited paragraph's line count.
+    const editedBlock = activeSplit === undefined ? block : edited0;
+    const mine = f.rows.filter((r) => isText(r) && referenceBlock(r) === editedBlock).length;
     const growth = mine - restCount;
     const same = growth === 0 || mine === 0;
+    const addsGap = activeSplit !== undefined && growth === 0 && mine > 0 && current.paraGap > 0;
     const above: string[] = [];
     const below: string[] = [];
     const shown = shownIn(rest, f);
@@ -480,7 +483,10 @@ export function typing(
         continue;
       }
       const dy = now.base - was.base;
-      if (same || Math.abs(was.left - now.left) > MOVE_PT || !wholeLines(dy, current))
+      const followsEdit = same
+        ? addsGap && Math.abs(dy - current.paraGap) <= MOVE_PT
+        : wholeLines(dy, current);
+      if (Math.abs(was.left - now.left) > MOVE_PT || !followsEdit)
         below.push(`p${now.sheet} moved ${dy.toFixed(2)} pt: "${now.text.slice(0, 40)}"`);
     }
     // Lost lines below the edit, allowing new lines to push the tail out of the window.
