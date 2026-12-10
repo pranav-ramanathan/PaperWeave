@@ -2,7 +2,7 @@
 
 <!-- Written by tests/e2e/pages-fidelity.spec.ts (scripts/pages/fidelity.ts). Do not edit by hand. -->
 
-Measured 2026-12-08. What the page Pages draws, against the PDF the build made of the same text,
+Measured 2026-12-10. What the page Pages draws, against the PDF the build made of the same text,
 per fixture and per line-breaking policy (`tex`: total fit with hyphenation; `first-fit`: as a
 browser breaks), before the build's line map is applied ("live": the page as its own breaker set
 it, as it is while typing) and after ("settled": blocks the build saw unchanged pinned to TeX's
@@ -30,13 +30,13 @@ citation, a reference, a macro) that the PDF prints as its result.
 | article-basic            | tex       | settled | 11 of 11 (found 11)   | 11     | 100% (11/11)     | 100% (18/18)   | 100% (18/18)        | 2 / 2              | 0.01 / 0.02          | 0.05        | 100% (2/2)                 | 0                     | 0                   |
 | article-basic            | first-fit | live    | 11 of 11 (found 11)   | 0      | 64% (7/11)       | 50% (9/18)     | 89% (16/18)         | 3 / 2              | – / –                | –           | none pinned                | 0                     | 1                   |
 | article-basic            | first-fit | settled | 11 of 11 (found 11)   | 11     | 100% (11/11)     | 100% (18/18)   | 100% (18/18)        | 2 / 2              | 0.01 / 0.02          | 0.05        | 100% (2/2)                 | 0                     | 0                   |
-| article-long (generated) | tex       | live    | 36 of 36 (found 36)   | 0      | 28% (10/36)      | 42% (159/380)  | 95% (362/380)       | 11 / 11            | – / –                | –           | none pinned                | 0                     | 0                   |
+| article-long (generated) | tex       | live    | 36 of 36 (found 36)   | 0      | 28% (10/36)      | 42% (159/380)  | 97% (368/380)       | 11 / 11            | – / –                | –           | none pinned                | 0                     | 0                   |
 | article-long (generated) | tex       | settled | 36 of 36 (found 36)   | 36     | 100% (36/36)     | 100% (380/380) | 100% (380/380)      | 11 / 11            | 0.01 / 0.01          | 0.02        | 100% (11/11)               | 0                     | 0                   |
-| article-long (generated) | first-fit | live    | 36 of 36 (found 36)   | 0      | 3% (1/36)        | 9% (33/380)    | 80% (305/380)       | 11 / 11            | – / –                | –           | none pinned                | 0                     | 0                   |
+| article-long (generated) | first-fit | live    | 36 of 36 (found 36)   | 0      | 3% (1/36)        | 9% (33/380)    | 78% (298/380)       | 11 / 11            | – / –                | –           | none pinned                | 0                     | 0                   |
 | article-long (generated) | first-fit | settled | 36 of 36 (found 36)   | 36     | 100% (36/36)     | 100% (380/380) | 100% (380/380)      | 11 / 11            | 0.01 / 0.01          | 0.02        | 100% (11/11)               | 0                     | 0                   |
-| real-tikz                | tex       | live    | 4 of 4 (found 4)      | 0      | 75% (3/4)        | 67% (4/6)      | 67% (4/6)           | 2 / 2              | – / –                | –           | none pinned                | 0                     | 2                   |
+| real-tikz                | tex       | live    | 4 of 4 (found 4)      | 0      | 75% (3/4)        | 67% (4/6)      | 100% (6/6)          | 2 / 2              | – / –                | –           | none pinned                | 0                     | 2                   |
 | real-tikz                | tex       | settled | 4 of 4 (found 4)      | 4      | 100% (4/4)       | 100% (6/6)     | 100% (6/6)          | 2 / 2              | 0.00 / 0.75          | 0.00        | 50% (1/2)                  | 0                     | 0                   |
-| real-tikz                | first-fit | live    | 4 of 4 (found 4)      | 0      | 75% (3/4)        | 67% (4/6)      | 67% (4/6)           | 2 / 2              | – / –                | –           | none pinned                | 0                     | 2                   |
+| real-tikz                | first-fit | live    | 4 of 4 (found 4)      | 0      | 75% (3/4)        | 67% (4/6)      | 100% (6/6)          | 2 / 2              | – / –                | –           | none pinned                | 0                     | 2                   |
 | real-tikz                | first-fit | settled | 4 of 4 (found 4)      | 4      | 100% (4/4)       | 100% (6/6)     | 100% (6/6)          | 2 / 2              | 0.00 / 0.75          | 0.00        | 50% (1/2)                  | 0                     | 0                   |
 | phd-student              | tex       | live    | 13 of 14 (found 13)   | 0      | 69% (9/13)       | 61% (19/31)    | 87% (27/31)         | 3 / 3              | – / –                | –           | none pinned                | 0                     | 0                   |
 | phd-student              | tex       | settled | 13 of 14 (found 13)   | 13     | 100% (13/13)     | 100% (31/31)   | 100% (31/31)        | 3 / 3              | 0.01 / 0.01          | 0.05        | 100% (3/3)                 | 0                     | 0                   |

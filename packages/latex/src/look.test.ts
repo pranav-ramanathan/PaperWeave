@@ -1,9 +1,12 @@
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
 import type { Look as LayoutLook } from '../../layout/src/types.ts';
 import {
+  headingKey,
+  LOOK_VERSION,
   learnLook,
   type LookFont,
   type LookInput,
@@ -306,6 +309,51 @@ describe('heading styles, found by matching the source to the print', () => {
     expect(h.paragraph).toMatchObject({ runIn: true });
   });
 
+  test("each heading's own gaps: CVPR's abstract ends with \\vspace*{12pt}, above its Introduction", () => {
+    const s = learnLook(input('lind-jepa')).headings.section!;
+    const own = (title: string) => s.each!.find((h) => h.key === headingKey(title))!;
+    // cvpr.sty: \endabstract is \vspace*{12pt}, and a section's skip above is 10pt plus or minus
+    // 2pt, so the Introduction stands 12pt (11.96 PDF points) further down than the others.
+    expect(own('Introduction').above! - s.above!).toBeGreaterThan(11.96 - 2);
+    expect(own('Introduction').above! - s.above!).toBeLessThan(11.96 + 2);
+    expect(Math.abs(own('Related Work').above! - s.above!)).toBeLessThan(2);
+    // Below each: the class's 7pt and a line, give or take the column's stretch.
+    expect(own('Introduction').below! - s.below!).toBeLessThan(1);
+    // One for each section found, in the source's order.
+    expect(s.each).toHaveLength(s.found);
+    expect(s.each![0].key).toBe('introduction');
+  });
+
+  test("a line that only starts with a heading's title gives it no gaps of its own", () => {
+    // "Experiments" is first found as the list item "• Experiments on four image-goal control",
+    // in the body's font, not the sections'.
+    const s = learnLook(input('lind-jepa')).headings.section!;
+    expect(s.each!.find((h) => h.key === 'experiments')).toEqual({
+      key: 'experiments',
+      above: null,
+      below: null,
+    });
+  });
+
+  test("a heading's own gaps are to lines of its column: not a caption across both", () => {
+    // acmart: the appendix's "Experimental Setup" is printed under Figure 7's caption, which runs
+    // across both columns; the line below it is its column's.
+    const s = learnLook(input('copied-perturbed')).headings.subsection!;
+    const own = s.each!.find((h) => h.key === 'experimentalsetup')!;
+    expect(own.above).toBeNull();
+    expect(own.below).toBeCloseTo(13.7, 1);
+  });
+
+  test("a heading's own gaps are to lines inside the text block: not a running head", () => {
+    // article-basic's "Results" starts page 2. A running head over the text block there, in the
+    // body's font, is not the line above it.
+    const i = input('article-basic');
+    const body = i.pages[1].items.find((it) => it.y < 690 && it.str.length > 3)!;
+    i.pages[1].items.push({ ...body, str: 'A running head', y: 740 });
+    const s = learnLook(i).headings.section!;
+    expect(s.each!.find((h) => h.key === 'results')!.above).toBeNull();
+  });
+
   test('the source headings: command and title as displayed, formulas left out', () => {
     expect(
       sourceHeadings(
@@ -514,5 +562,39 @@ describe('the traps', () => {
   test('a look is a Look of the layout package', () => {
     const look: LayoutLook = learnLook(input('ams-multifile'));
     expect(look.page.name).toBe('A4');
+  });
+});
+
+describe("the look's version", () => {
+  // The worker keeps a paper's look for every later build whose key matches, and the key holds
+  // LOOK_VERSION but not the body (apps/workers/src/pagesjobs.ts lookKey): a look stored by older
+  // code is kept through every body edit, until the preamble or a style file changes, unless the
+  // version is new. So what learnLook makes from the fixtures is pinned here by version.
+  //
+  // When this fails:
+  // - learnLook makes something else from the same input, or the build's prelude line prints
+  //   something else (the fixtures were written again with LOOK_FIXTURES=write): add the new
+  //   digest under LOOK_VERSION + 1 and bump LOOK_VERSION. Never change an old version's digest.
+  // - Only a fixture's source changed, so a stored look of that paper would not be reused anyway:
+  //   pin the new digest under the same version.
+  const MADE: Record<number, string> = {
+    // #563: two columns under a long one-column appendix (ICML).
+    2: '853e37dfabcc96cd6a3e0389a3b2798088affff4be4d56777b6369f5d652d676',
+    // PAPER-SPACING: each heading's own gaps (`each`), and the list lengths (\topsep, \itemsep,
+    // \parsep, \leftmargini) the prelude now prints.
+    3: 'f517ff0734561bdbfd5f15287e5d3ddac097eb59cca3b557ac4c58072b9a92de',
+  };
+
+  test('what learnLook makes from the fixtures is the digest its version names', () => {
+    const made = createHash('sha256');
+    // The version itself is left out: the digest is of what the code makes.
+    for (const name of Object.keys(SOURCES).sort())
+      made.update(`${name}\0${JSON.stringify({ ...learnLook(input(name)), v: undefined })}\n`);
+    expect(made.digest('hex'), `LOOK_VERSION ${LOOK_VERSION}`).toBe(MADE[LOOK_VERSION]);
+  });
+
+  test('each version names a digest of its own, and the newest is the version', () => {
+    expect(new Set(Object.values(MADE)).size).toBe(Object.keys(MADE).length);
+    expect(Math.max(...Object.keys(MADE).map(Number))).toBe(LOOK_VERSION);
   });
 });
