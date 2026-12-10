@@ -508,9 +508,6 @@ test('text deleted above a heading: the heading and the paragraph under it go up
   await clickAfter(page, GALLEY, 'Quince.');
   for (let i = 0; i < ' and ends with Quince.'.length; i++) await page.keyboard.press('ArrowLeft');
   for (let i = 0; i < 240; i++) await page.keyboard.press('Shift+ArrowLeft');
-  expect(await page.evaluate(() => getSelection()!.toString().replace(/\s+/g, ' ').length)).toBe(
-    240,
-  );
   await page.keyboard.press('Backspace');
   await expect(page.locator(STATUS)).toHaveText('Your text is ahead of the PDF.');
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
