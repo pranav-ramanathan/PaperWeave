@@ -32,6 +32,7 @@ import {
   type Geometry,
   landing,
   newParagraphGap,
+  typedBlocks,
   typing,
   worst,
 } from '../../scripts/pages/feel/frames.ts';
@@ -1008,7 +1009,7 @@ for (const paper of PAPERS)
         // Typing (not undo): from the frame before the first key.
         const restFrame = aim.at(-1) ?? typed[0];
         if (edit.typed !== false && restFrame && typed.length) {
-          const t = typing(restFrame, typed, g);
+          const t = typing(restFrame, typed, g, before);
           add(9, t.above.n, where, t.above.what);
           add(10, t.below.n, where, t.below.what);
           add(11, t.caret.n, where, t.caret.what);
@@ -1024,7 +1025,12 @@ for (const paper of PAPERS)
         if (landed.length) {
           // Landing: from the last frame held.
           const heldLast = heldFrames.at(-1) ?? typed.at(-1) ?? restFrame!;
-          const l = landing(heldLast, [...landed, settled], editedBlocks(before, heldLast), g);
+          // The blocks typed in (a paragraph the page broke anew below them is not one: 10 and 14
+          // count it); for undo, every block it changed.
+          const keys =
+            edit.typed === false ? new Set<number>() : typedBlocks([...typed, ...heldFrames]);
+          const edited = keys.size ? keys : editedBlocks(before, heldLast);
+          const l = landing(heldLast, [...landed, settled], edited, g);
           add(14, l.moved.n, where, l.moved.what);
           add(15, l.jumped.n, where, l.jumped.what);
           add(17, l.mixed.n, where, l.mixed.what);

@@ -8,8 +8,10 @@
 // by its words (letters and digits, in one spelling):
 //
 //  5 placed    every PDF line has a drawn row with its words, its baseline and left edge within
-//              0.5 pt and its right edge within 1.5 pt; or it is inside a picture of the PDF whose
-//              rectangle is within 0.5 pt of the build's. Counted: the lines that are not.
+//              0.5 pt, its right edge within 1.5 pt and its letters within 3% of the PDF's size;
+//              or it is inside a picture of the PDF whose rectangle is within 0.5 pt of the
+//              build's. Counted: the lines that are not. (A line drawn in smaller letters, its word
+//              spaces widened to reach the PDF's right edge, is not where the PDF has it either.)
 //  6 starts    every column of every page starts with the PDF's first line. Counted: the columns
 //              that do not.
 //  8 missing   the words of every PDF line are on the sheet, in reading order, or in a picture.
@@ -22,6 +24,8 @@ import type { Frame, Row } from './record.ts';
 export const BASE_PT = 0.5;
 export const LEFT_PT = 0.5;
 export const RIGHT_PT = 1.5;
+/** How far a line's letters may be drawn from the PDF's size, as a share of it. */
+export const SIZE_SHARE = 0.03;
 
 export type PdfLine = {
   page: number;
@@ -30,6 +34,8 @@ export type PdfLine = {
   left: number;
   right: number;
   size: number;
+  /** The size of most of its text (by width): not a superscript's, not a large symbol's. */
+  body: number;
   text: string;
 };
 
@@ -96,6 +102,9 @@ export function pdfLines(pages: LineMapPage[], g: Geometry): PdfLine[] {
       g.columns.findIndex((c) => l.left >= c.left - 3 && l.right <= c.right + 3);
     for (const l of lines) {
       l.items.sort((a, b) => a.x - b.x);
+      const widths = new Map<number, number>();
+      for (const it of l.items) widths.set(it.size, (widths.get(it.size) ?? 0) + it.w);
+      const body = [...widths].sort((a, b) => b[1] - a[1])[0]![0];
       let text = '';
       let end = -Infinity;
       for (const it of l.items) {
@@ -110,6 +119,7 @@ export function pdfLines(pages: LineMapPage[], g: Geometry): PdfLine[] {
         left: +l.left.toFixed(2),
         right: +l.right.toFixed(2),
         size: +l.size.toFixed(2),
+        body: +body.toFixed(2),
         text: text.trim(),
       });
     }
@@ -195,9 +205,10 @@ export function rest(
       const dy = r.base - l.y;
       const dl = r.left - l.left;
       const dr = r.right - l.right;
-      if (Math.abs(dy) > BASE_PT || Math.abs(dl) > LEFT_PT || Math.abs(dr) > RIGHT_PT)
+      const resized = r.size > 0 && l.body > 0 && Math.abs(r.size / l.body - 1) > SIZE_SHARE;
+      if (Math.abs(dy) > BASE_PT || Math.abs(dl) > LEFT_PT || Math.abs(dr) > RIGHT_PT || resized)
         out.placed.what.push(
-          `p${n} off by ${dy.toFixed(2)} down, ${dl.toFixed(2)} left, ${dr.toFixed(2)} right: "${l.text.slice(0, 50)}"`,
+          `p${n} off by ${dy.toFixed(2)} down, ${dl.toFixed(2)} left, ${dr.toFixed(2)} right${resized ? `, drawn at ${r.size} pt, the PDF’s ${l.body} pt` : ''}: "${l.text.slice(0, 50)}"`,
         );
     }
     // 6.

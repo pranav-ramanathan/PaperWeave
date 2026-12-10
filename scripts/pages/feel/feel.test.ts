@@ -12,6 +12,7 @@ import {
   overlaps,
   hidden,
   spaces,
+  typedBlocks,
   typing,
   worst,
 } from './frames.ts';
@@ -226,6 +227,70 @@ describe('typing (9, 10, 11) and a new paragraph (12)', () => {
     expect(typing(rest, [out], ONE).caret.n).toBe(1);
   });
 
+  it('9: lines above that move in a frame where the caret is not drawn', () => {
+    const moved = shift(rows, (r) => (r.block === 0 ? 0.8 : 0));
+    expect(typing(rest, [frame(moved)], ONE).above.n).toBe(2);
+  });
+
+  it('9, 10: a frame that draws no sheet loses every line', () => {
+    const blank = frame([], { sheets: [] });
+    const t = typing(rest, [blank], ONE);
+    expect(t.above.n).toBe(2);
+    expect(t.below.n).toBe(2);
+  });
+
+  it('10: the paragraph below the caret broken into other lines', () => {
+    const rebroken = [
+      ...rows.slice(0, 3),
+      row({ block: 2, text: 'below one below', base: 136 }),
+      row({ block: 2, text: 'two', base: 148 }),
+    ];
+    const t = typing(rest, [frame(rebroken, { caret: at('typed in') })], ONE);
+    expect(t.below.n).toBe(2);
+    expect(t.below.what[0]).toContain('below one below');
+  });
+
+  it('10: lines below that vanish, unless pushed off the last sheet by a new line', () => {
+    // Its last line gone, the paragraph's first still where it was.
+    const gone = frame(rows.slice(0, 4), { caret: at('typed in') });
+    expect(typing(rest, [gone], ONE).below.n).toBe(1);
+    // The typed paragraph gains a line: the last line below goes on past the sheet's foot onto
+    // the next sheet, which is not in the window. Nothing is lost.
+    const pushed = frame(
+      [
+        ...rows.slice(0, 2),
+        row({ block: 1, text: 'typed in here and', base: 124 }),
+        row({ block: 1, text: 'a line more', base: 136 }),
+        ...shift(rows.slice(3, 4), () => 12),
+      ],
+      { caret: at('typed in here and'), sheets: [1] },
+    );
+    expect(typing({ ...rest, sheets: [1] }, [pushed], ONE).below.n).toBe(0);
+  });
+
+  it('10: a line pulled up from a sheet out of the window is not one broken anew', () => {
+    const two = [
+      row({ block: 1, text: 'typed in here', base: 124 }),
+      row({ block: 1, text: 'and a second line', base: 136 }),
+      row({ block: 2, text: 'below one', base: 148 }),
+    ];
+    const before = frame(two, { caret: at('typed in'), sheets: [1] });
+    // The snapshot at rest has every sheet; the window had only the first.
+    const all = frame([...two, row({ block: 3, text: 'from the next page', base: 100, sheet: 2 })]);
+    // A word deleted: the paragraph loses a line, and the next page's first line comes up.
+    const shorter = frame(
+      [
+        row({ block: 1, text: 'typed in here and a second', base: 124 }),
+        row({ block: 2, text: 'below one', base: 136 }),
+        row({ block: 3, text: 'from the next page', base: 148 }),
+      ],
+      { caret: at('typed in here and a second'), sheets: [1] },
+    );
+    expect(typing(before, [shorter], ONE, all).below.n).toBe(0);
+    // Without the snapshot, it would be taken for a line broken anew.
+    expect(typing(before, [shorter], ONE).below.n).toBe(1);
+  });
+
   it('12: the gap a new paragraph opens, against the paper’s', () => {
     const split = (base: number) =>
       frame(
@@ -293,6 +358,101 @@ describe('landing (14, 15, 17)', () => {
     // They catch up and draw the same: nothing was seen of the older build.
     const same = { ...landed, marks: { ...MARKS, settled: 'b', printed: 'b' } };
     expect(landing(held, [landed, same], new Set([1]), TWO).mixed.n).toBe(0);
+  });
+
+  it('14: a landing that draws nothing for a moment loses every line outside the edited block', () => {
+    const blank = frame([], { sheets: [] });
+    const empty = frame([], { sheets: [1] });
+    expect(landing(held, [blank, held], new Set([1]), TWO).moved.n).toBe(2);
+    expect(landing(held, [empty, held], new Set([1]), TWO).moved.n).toBe(2);
+    // Nor are the frame criteria anything but 0 for it: 14 is where it shows.
+    expect(worst([blank, empty], TWO)[1].n).toBe(0);
+  });
+
+  const four = (dy = 0, n = 4) =>
+    [124, 136, 148, 160]
+      .slice(0, n)
+      .map((base, i) =>
+        row({ block: 2, text: `after ${i + 1}`, base: base + dy, left: 54, right: 288 }),
+      );
+  const heldFour = frame(
+    [
+      row({ block: 0, text: 'a line before', base: 100 }),
+      row({ block: 1, text: 'the edited one', base: 112, left: 54, right: 288 }),
+      ...four(),
+    ],
+    { sheets: [1] },
+  );
+
+  it('14: lines outside the edited block that are gone once it lands', () => {
+    const landed = frame([...heldFour.rows.slice(0, 2), ...four(0, 1)], { sheets: [1] });
+    const l = landing(heldFour, [landed], new Set([1]), TWO);
+    expect(l.moved.n).toBe(3);
+    expect(l.moved.what).toContain('p1 gone: "after 4"');
+  });
+
+  it('14: not a line pushed past the last sheet shown by a line more in the edited block', () => {
+    const landed = frame(
+      [
+        heldFour.rows[0]!,
+        row({ block: 1, text: 'the edited', base: 112, left: 54, right: 288 }),
+        row({ block: 1, text: 'one', base: 124, left: 54, right: 288 }),
+        ...four(12, 3),
+      ],
+      { sheets: [1] },
+    );
+    expect(landing(heldFour, [landed], new Set([1]), TWO).moved.n).toBe(0);
+  });
+
+  it('14: a paragraph rebroken while typing and put back when the build lands', () => {
+    const rebroken = frame(
+      [
+        ...heldFour.rows.slice(0, 2),
+        row({ block: 2, text: 'after 1 after', base: 124, left: 54, right: 288 }),
+        row({ block: 2, text: '2', base: 136, left: 54, right: 288 }),
+      ],
+      { sheets: [1] },
+    );
+    const back = frame(
+      [
+        ...heldFour.rows.slice(0, 2),
+        row({ block: 2, text: 'after 1', base: 124.8, left: 54, right: 288 }),
+        row({ block: 2, text: 'after 2', base: 136.8, left: 54, right: 288 }),
+      ],
+      { sheets: [1] },
+    );
+    // Where the keys went is the edited block, not the paragraph below that the page rebroke.
+    const typed = [
+      frame(rebroken.rows, { caret: caret({ block: 1 }) }),
+      frame(rebroken.rows, { caret: caret({ block: 1 }) }),
+    ];
+    expect([...typedBlocks(typed)]).toEqual([1]);
+    expect(landing(rebroken, [back], typedBlocks(typed), TWO).moved.n).toBe(2);
+    // As it was counted, with every block that has new words: nothing.
+    expect(landing(rebroken, [back], editedBlocks(heldFour, rebroken), TWO).moved.n).toBe(0);
+  });
+
+  it('the blocks typed in: where the caret starts and ends, not where Enter took it for a moment', () => {
+    const at = (block: number) => frame([], { caret: caret({ block }) });
+    // Enter, then Backspace: the new paragraph is the next block for a moment.
+    expect([...typedBlocks([at(1), at(2), at(1)])]).toEqual([1]);
+    // After a citation in one paragraph, then after maths in the next one.
+    expect([...typedBlocks([frame([]), at(1), at(1), at(3)])].sort()).toEqual([1, 3]);
+    expect(typedBlocks([frame([])]).size).toBe(0);
+  });
+
+  it('15: a line with the words of one on a sheet out of the window has not jumped', () => {
+    const settled = frame(
+      [
+        ...heldFour.rows,
+        row({ sheet: 2, block: 9, text: 'after 2', base: 100, left: 54, right: 288 }),
+        row({ sheet: 2, block: 9, text: 'after 2', base: 112, left: 306, right: 540 }),
+      ],
+      { sheets: [1, 2] },
+    );
+    const l = landing(heldFour, [settled], new Set([1]), TWO);
+    expect(l.jumped.n).toBe(0);
+    expect(l.moved.n).toBe(0);
   });
 
   it('the edited blocks are those with a line the page did not have before', () => {
@@ -371,6 +531,23 @@ describe('at rest against the PDF (5, 6, 8)', () => {
     expect(r.starts.n).toBe(1);
     expect(r.missing.n).toBe(1);
     expect(r.placed.n).toBe(1);
+  });
+
+  it('5: a line drawn in smaller letters between the PDF’s edges, more than 3% smaller', () => {
+    const at = (size: number) => {
+      const f = drawn();
+      return {
+        ...f,
+        rows: f.rows.map((r) => (r.text === 'left column last.' ? { ...r, size } : r)),
+      };
+    };
+    const r = rest(at(6), lines, g, block, null);
+    expect(r.placed.n).toBe(1);
+    expect(r.placed.what[0]).toContain('drawn at 6 pt, the PDF’s 10 pt');
+    expect(rest(at(9.75), lines, g, block, null).placed.n).toBe(0);
+    expect(rest(at(9.6), lines, g, block, null).placed.n).toBe(1);
+    // A line's size is that of most of its text, not of a superscript on it (`x1`).
+    expect(lines.find((l) => l.text === 'x1')?.body).toBe(10);
   });
 
   it('the paragraph gap is read from the line map', () => {

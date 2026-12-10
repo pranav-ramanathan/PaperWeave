@@ -245,11 +245,33 @@ export type Typing = {
   caret: { n: number; what: string[] };
 };
 
+/** The sheets two frames both read. A frame that reads none (the view torn down, or no sheet
+ * where the window is) shows the earlier frame's sheets with nothing on them. */
+const shownIn = (then: Frame, now: Frame) =>
+  new Set(now.sheets.length ? then.sheets.filter((n) => now.sheets.includes(n)) : then.sheets);
+
+/**
+ * The lines of a block that are not drawn as they were: `anew` (lines with words the earlier frame
+ * did not have) and `gone` (lines of the earlier frame whose words are drawn nowhere now), by
+ * block. A paragraph broken into other lines has both: it counts as many lines as the larger.
+ */
+function rebroken(anew: Map<number, string[]>, gone: Map<number, string[]>): string[] {
+  const out: string[] = [];
+  for (const b of new Set([...anew.keys(), ...gone.keys()])) {
+    const a = anew.get(b) ?? [];
+    const o = gone.get(b) ?? [];
+    out.push(...(a.length >= o.length ? a : o));
+  }
+  return out;
+}
+const put = (m: Map<number, string[]>, b: number, s: string) => m.set(b, [...(m.get(b) ?? []), s]);
+
 /**
  * Typing: `rest` is the frame before the first key, `frames` every frame from the first key on.
- * Rows are followed by their text; the caret's block is the edited one.
+ * Rows are followed by their text; the caret's block is the edited one. `all` is the page at rest
+ * on every sheet (a snapshot): where a line now drawn was, when it was on a sheet out of the window.
  */
-export function typing(rest: Frame, frames: Frame[], g: Geometry): Typing {
+export function typing(rest: Frame, frames: Frame[], g: Geometry, all?: Frame): Typing {
   const out: Typing = {
     above: { n: 0, what: [] },
     below: { n: 0, what: [] },
@@ -265,14 +287,21 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry): Typing {
   const above0 = at0
     ? rest.rows.filter((r) => isText(r) && norm(r.text) && r !== at0 && before(r, at0, g))
     : [];
+  const kept = new Set(above0);
+  // Where the caret is in a frame that does not draw it: where it was last drawn.
+  let at: Row | null = at0;
+  let block = edited0;
   for (const f of frames) {
-    const at = caretRow(f);
-    if (!at) continue;
-    const block = f.caret!.block;
-    const same = f.rows.filter((r) => isText(r) && r.block === block).length === restLines(edited0);
+    const now = caretRow(f);
+    if (now) {
+      at = now;
+      block = f.caret!.block;
+    }
+    const mine = f.rows.filter((r) => isText(r) && r.block === block).length;
+    const same = mine === restLines(edited0) || mine === 0;
     const above: string[] = [];
     const below: string[] = [];
-    const shown = new Set(rest.sheets.filter((n) => f.sheets.includes(n)));
+    const shown = shownIn(rest, f);
     for (const was of above0) {
       if (!shown.has(was.sheet)) continue;
       const now = f.rows.filter((r) => isText(r) && norm(r.text) === norm(was.text));
@@ -295,11 +324,23 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry): Typing {
           `p${was.sheet} moved ${(near.base - was.base).toFixed(2)} pt: "${was.text.slice(0, 40)}"`,
         );
     }
-    for (const { now, was } of follow(rest.rows, f.rows)) {
-      if (!shown.has(now.sheet)) continue;
+    const anew = new Map<number, string[]>();
+    const gone = new Map<number, string[]>();
+    const known = all ? follow(all.rows, f.rows) : null;
+    for (const [i, { now, was: inWindow }] of follow(rest.rows, f.rows).entries()) {
+      if (!shown.has(now.sheet) || !at) continue;
       // Lines above the caret are counted above; the edited block's own lines are the edit.
       if (before(now, at, g) || now === at) continue;
-      if (now.block === block || !was) continue;
+      if (now.block === block) continue;
+      const was = inWindow ?? known?.[i]?.was ?? null;
+      if (!was) {
+        put(
+          anew,
+          now.block,
+          `p${now.sheet} broken anew below the caret: "${now.text.slice(0, 40)}"`,
+        );
+        continue;
+      }
       if (
         Math.abs(was.base - now.base) <= MOVE_PT &&
         Math.abs(was.left - now.left) <= MOVE_PT &&
@@ -315,6 +356,20 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry): Typing {
       if (same || Math.abs(was.left - now.left) > MOVE_PT || !wholeLines(dy, g))
         below.push(`p${now.sheet} moved ${dy.toFixed(2)} pt: "${now.text.slice(0, 40)}"`);
     }
+    // Lines below that are drawn nowhere now (a paragraph broken anew, a line lost), but those the
+    // edited block's new lines pushed on past the last sheet in the window.
+    if (at) {
+      const words = new Set(f.rows.filter(isText).map((r) => norm(r.text)));
+      const last = Math.max(...shown);
+      for (const was of rest.rows) {
+        if (!isText(was) || !norm(was.text) || kept.has(was) || was === at0) continue;
+        if (was.block === edited0 || was.block === block || !shown.has(was.sheet)) continue;
+        if (words.has(norm(was.text))) continue;
+        if (!same && was.sheet === last && !before(was, at, g)) continue;
+        put(gone, was.block, `p${was.sheet} gone below the caret: "${was.text.slice(0, 40)}"`);
+      }
+    }
+    below.push(...rebroken(anew, gone));
     if (above.length > out.above.n) out.above = { n: above.length, what: above };
     if (below.length > out.below.n) out.below = { n: below.length, what: below };
   }
@@ -399,8 +454,20 @@ export function editedBlocks(before: Frame, after: Frame): Set<number> {
 }
 
 /**
+ * The blocks a typed edit changed: where the keys went, the caret's block where it starts and where
+ * it ends (after a citation in one paragraph, then after maths in the next). Not a block the page
+ * broke into other lines while the person typed elsewhere: that is what 10 and 14 count. Not a
+ * block the caret was in for a moment (a new paragraph, Enter then Backspace).
+ */
+export function typedBlocks(frames: Frame[]): Set<number> {
+  const at = frames.filter((f) => f.caret);
+  return new Set([at[0], at.at(-1)].filter((f) => f !== undefined).map((f) => f.caret!.block));
+}
+
+/**
  * The build landing: `held` is the last frame before it was let through, `frames` every frame
- * after, the last at rest. `edited` are the blocks the edit changed (`editedBlocks`).
+ * after, the last at rest. `edited` are the blocks the edit changed (`typedBlocks`, or for an
+ * undo `editedBlocks`).
  */
 export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Geometry): Landing {
   const out: Landing = {
@@ -414,12 +481,14 @@ export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Ge
     const mine = f.rows.filter((r) => isText(r) && edited.has(r.block)).length;
     const sameCount = mine === heldLines.length || mine === 0;
     const what: string[] = [];
-    const shown = new Set(held.sheets.filter((n) => f.sheets.includes(n)));
+    const anew = new Map<number, string[]>();
+    const gone = new Map<number, string[]>();
+    const shown = shownIn(held, f);
     for (const { now, was } of follow(held.rows, f.rows)) {
       if (!shown.has(now.sheet) || (was && !shown.has(was.sheet))) continue;
       if (edited.has(now.block) || (was && edited.has(was.block))) continue;
       if (!was) {
-        what.push(`p${now.sheet} drawn anew: "${now.text.slice(0, 40)}"`);
+        put(anew, now.block, `p${now.sheet} drawn anew: "${now.text.slice(0, 40)}"`);
         continue;
       }
       const dy = now.base - was.base;
@@ -442,6 +511,18 @@ export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Ge
         `p${was.sheet}->p${now.sheet} moved ${dy.toFixed(2)} pt: "${now.text.slice(0, 40)}"`,
       );
     }
+    // Lines that were drawn and are drawn nowhere now (a blank frame loses them all), but those the
+    // edited block's new lines pushed on past the last sheet in the window.
+    const words = new Set(f.rows.filter(isText).map((r) => norm(r.text)));
+    const last = Math.max(...shown);
+    for (const was of held.rows) {
+      if (!isText(was) || !norm(was.text) || !shown.has(was.sheet) || edited.has(was.block))
+        continue;
+      if (words.has(norm(was.text))) continue;
+      if (!sameCount && heldLast && was.sheet === last && !before(was, heldLast, g)) continue;
+      put(gone, was.block, `p${was.sheet} gone: "${was.text.slice(0, 40)}"`);
+    }
+    what.push(...rebroken(anew, gone));
     if (what.length > out.moved.n) out.moved = { n: what.length, what };
     const b = buildsOf(f);
     // Seen: what the page draws changes when the part that lagged catches up (a citation drawn
@@ -454,10 +535,13 @@ export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Ge
       );
   }
   out.mixed.n = out.mixed.what.length ? 1 : 0;
+  // 15: each line held, where it is once landed (the nearest line with its words). From the held
+  // line, not the landed one: the page at rest has every sheet, and a line on a sheet out of the
+  // window with the words of one in it is not that line.
   const last = frames.at(-1);
   if (last)
-    for (const { now, was } of follow(held.rows, last.rows)) {
-      if (!was) continue;
+    for (const { now: was, was: now } of follow(last.rows, held.rows)) {
+      if (!now) continue;
       if (was.sheet !== now.sheet || columnOf(was, g) !== columnOf(now, g))
         out.jumped.what.push(
           `p${was.sheet} col ${columnOf(was, g)} -> p${now.sheet} col ${columnOf(now, g)}: "${now.text.slice(0, 40)}"`,
