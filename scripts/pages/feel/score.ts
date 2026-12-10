@@ -51,6 +51,36 @@ export function better(paper: string, got: Scores, base: Baseline): string[] {
   );
 }
 
+/** How many lines of a moment are written into its details for each page. */
+export const PER_PAGE = 3;
+/** How many of a moment's lines that name no page (a caret, a paragraph) are written down. */
+export const NO_PAGE = 12;
+
+/**
+ * What a moment's details keep of the lines it counted ("p6 …", "p2->p3 …"): how many there are
+ * on each page, and the first `perPage` of each page in their order, so that the lines left on a
+ * late page are named and not only counted. Lines that name no page keep their first `noPage`.
+ */
+export function kept(
+  what: string[],
+  perPage = PER_PAGE,
+  noPage = NO_PAGE,
+): { pages: Record<string, number>; what: string[] } {
+  const pages: Record<string, number> = {};
+  const out: string[] = [];
+  let none = 0;
+  for (const w of what) {
+    const p = /^p(\d+)\b/.exec(w)?.[1];
+    if (p === undefined) {
+      if (none++ < noPage) out.push(w);
+      continue;
+    }
+    pages[p] = (pages[p] ?? 0) + 1;
+    if (pages[p] <= perPage) out.push(w);
+  }
+  return { pages, what: out };
+}
+
 /** One paper's numbers as a table for the log. */
 export function table(paper: string, got: Scores, base: Baseline): string {
   const row = base.papers[paper] ?? {};

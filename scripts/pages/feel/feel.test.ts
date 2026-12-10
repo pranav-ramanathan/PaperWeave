@@ -18,7 +18,7 @@ import {
 import type { Caret, Frame, Marks, Row } from './record.ts';
 import { type Held, nextAnswer, said } from './answers.ts';
 import { paragraphGap, pdfLines, rest } from './rest.ts';
-import { type Baseline, better, worse, zero } from './score.ts';
+import { type Baseline, better, kept, worse, zero } from './score.ts';
 
 const ONE: Geometry = { columns: [{ left: 72, right: 540 }], lineH: 12, paraGap: 0 };
 const TWO: Geometry = {
@@ -389,6 +389,18 @@ describe('the scorecard', () => {
     expect(worse('p', got, base)).toEqual([expect.stringMatching(/^p 5 /)]);
     expect(better('p', got, base)).toHaveLength(15);
     expect(worse('q', got, base)).toEqual(['q: not in the baseline']);
+  });
+  it('names the first lines of every page, not only those of the first pages', () => {
+    // 20 lines on page 1, then 3 on page 6: the first 12 overall would all be page 1's.
+    const p1 = Array.from({ length: 20 }, (_, i) => `p1 off by ${i}.00 down: "line ${i}"`);
+    const p6 = ['p6: "Langley, P."', 'p6 not drawn as a line: "Mitchell"', 'p6: "Samuel"'];
+    const { pages, what } = kept([...p1, 'p2->p3 moved 12.00 pt: "x"', ...p6], 2);
+    expect(pages).toEqual({ 1: 20, 2: 1, 6: 3 });
+    expect(what).toEqual([p1[0], p1[1], 'p2->p3 moved 12.00 pt: "x"', p6[0], p6[1]]);
+    // Lines that name no page are kept as before, the first 12.
+    const caret = Array.from({ length: 14 }, (_, i) => `out of the window after "${i}"`);
+    expect(kept(caret)).toEqual({ pages: {}, what: caret.slice(0, 12) });
+    expect(kept(['p6: "a"', 'p6: "b"', 'p6: "c"', 'p6: "d"']).what).toHaveLength(3);
   });
 });
 
