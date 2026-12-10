@@ -431,8 +431,9 @@ test('Backspace at a paragraph start keeps the preceding paragraph’s lines abo
         const paragraphs = [...document.querySelector(galley)!.children];
         const block = paragraphs.findIndex((p) => p.textContent?.startsWith(start));
         const recorder = (window as unknown as { __feel: RecorderApi }).__feel;
-        return recorder.snapshot('paragraph join').rows
-          .filter((row) => row.block === block)
+        return recorder
+          .snapshot('paragraph join')
+          .rows.filter((row) => row.block === block)
           .map(({ text, sheet, left, base }) => ({ text, sheet, left, base }));
       },
       { galley: GALLEY, start: 'The first field office' },

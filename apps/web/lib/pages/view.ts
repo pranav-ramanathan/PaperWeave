@@ -625,8 +625,7 @@ function partOf(
     const broken = breakText(para, set, ctx.measure, {
       policy: ctx.policy,
       frozen,
-      overfull: (canWrap) =>
-        open() ? unlike() || !ctx.loose.has(node) : unlike() && !canWrap,
+      overfull: (canWrap) => (open() ? unlike() || !ctx.loose.has(node) : unlike() && !canWrap),
     });
     // Asked only where it fell back, or had: `overfull` above has asked `unlike` already then.
     if ((broken.loose || ctx.loose.has(node)) && !unlike() && !open()) {
