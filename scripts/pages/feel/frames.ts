@@ -610,7 +610,8 @@ export function landing(
         now.sheet === was.sheet
       )
         continue;
-      const below = heldLast && was.sheet === heldLast.sheet && !before(was, heldLast, heldGeometry);
+      const below =
+        heldLast && was.sheet === heldLast.sheet && !before(was, heldLast, heldGeometry);
       if (
         !sameCount &&
         below &&
