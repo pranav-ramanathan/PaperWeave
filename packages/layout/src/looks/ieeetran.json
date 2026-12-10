@@ -71,7 +71,7 @@
     { "name": "NimbusRomNo9L-MediItal", "type": "Type1", "chars": 19, "sizes": [8.97] }
   ],
   "ms": 0,
-  "v": 2,
+  "v": 3,
   "confidence": "high",
   "reasons": [],
   "usable": true,
@@ -158,6 +158,10 @@
       "shrinkUnit": "pt"
     },
     "footnotesep": 7.20003,
+    "topsep": { "width": 6, "stretch": 0, "stretchUnit": "pt", "shrink": 0, "shrinkUnit": "pt" },
+    "itemsep": { "width": 0, "stretch": 0, "stretchUnit": "pt", "shrink": 0, "shrinkUnit": "pt" },
+    "parsep": { "width": 0, "stretch": 0, "stretchUnit": "pt", "shrink": 0, "shrinkUnit": "pt" },
+    "leftmargini": 20,
     "tolerance": 9999,
     "pretolerance": 100,
     "hyphenpenalty": 750,
