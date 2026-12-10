@@ -692,8 +692,9 @@ test('a list item that goes on from the left column to the right: none of its li
   // ---- Between builds (the next build's line map held back): words typed in the paragraph
   // above the list, enough for one more line. The page builder sets the list, its items on
   // TeX's lines, not at the build's places.
+  let lineMapHeld = true;
   await page.route('**/builds/*/lines', (route) =>
-    route.fulfill({ status: 202, json: { pending: true } }),
+    lineMapHeld ? route.fulfill({ status: 202, json: { pending: true } }) : route.fallback(),
   );
   await clickAfter(page, GALLEY, 'equally');
   const WORDS = ', and in every way we could measure them just as';
@@ -711,7 +712,8 @@ test('a list item that goes on from the left column to the right: none of its li
 
   // ---- Settled on the next build, of the text with the words (a control, as settled).
   expect((await built(page, build)).status).toBe('succeeded');
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  // Removing the route while Chromium is dispatching a request can leave the fetch unresolved.
+  lineMapHeld = false;
   await settledOn(page, build);
   await inColumns('settled on the next build');
   expect(await exported(page)).toBe(want);
