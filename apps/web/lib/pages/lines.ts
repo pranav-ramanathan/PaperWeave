@@ -234,6 +234,8 @@ export type BreakOptions = {
    * reports an overfull line after the frozen prefix with room for a break between words.
    */
   overfull?: (canWrap: boolean) => boolean;
+  /** Whether an overfull retry can start after the lines that already fit. */
+  keepFittingPrefix?: () => boolean;
 };
 
 /** A text block's lines, and how many of them were kept frozen. */
@@ -257,7 +259,8 @@ export function breakText(
 ): Broken {
   if (opts.policy === 'tex' && /[^ \u00a0]/.test(para.text)) {
     const tex = texLines(para, set, measure, opts.frozen ?? []);
-    if (!tooWide(para, tex.lines, set)) return tex;
+    const firstOverfull = tex.lines.findIndex((line, i) => lineTooWide(para, line, set, i));
+    if (firstOverfull < 0) return tex;
     if (
       opts.overfull?.(
         tex.lines.some(
@@ -273,10 +276,18 @@ export function breakText(
     // lines; with a command at the PDF's width, CellFormer's paragraph did): TeX's lines with
     // any looseness allowed (`\sloppy`), which never runs a line past its column where another
     // break can be had. Where one still is, after the lines kept frozen, first fit's.
-    const sloppy = texLines(para, set, measure, opts.frozen ?? [], { tolerance: 10000 });
-    if (!tooWide(para, sloppy.lines, set)) return { ...sloppy, loose: true };
-    const kept = tex.lines.slice(0, tex.frozen);
-    return { frozen: kept.length, lines: firstFit(para, set, measure, kept), loose: true };
+    // A wide source command can spoil the line that holds it without spoiling those above it.
+    // Hold those earlier lines for this retry only; the view tracks only the caret's frozen lines.
+    const prefix = opts.keepFittingPrefix?.()
+      ? tex.lines.slice(0, Math.max(tex.frozen, firstOverfull))
+      : null;
+    const sloppy = texLines(para, set, measure, prefix ?? opts.frozen ?? [], {
+      tolerance: 10000,
+    });
+    if (!tooWide(para, sloppy.lines, set))
+      return { ...sloppy, frozen: Math.min(tex.frozen, sloppy.frozen), loose: true };
+    const kept = prefix ?? tex.lines.slice(0, tex.frozen);
+    return { frozen: tex.frozen, lines: firstFit(para, set, measure, kept), loose: true };
   }
   // First fit never breaks inside a word or at a tie: a kept line must end after spaces.
   const kept: Line[] = [];

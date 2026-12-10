@@ -626,6 +626,7 @@ function partOf(
       policy: ctx.policy,
       frozen,
       overfull: (canWrap) => (open() ? unlike() || !ctx.loose.has(node) : unlike() && !canWrap),
+      keepFittingPrefix: () => !open() && unlike(),
     });
     // Asked only where it fell back, or had: `overfull` above has asked `unlike` already then.
     if ((broken.loose || ctx.loose.has(node)) && !unlike() && !open()) {

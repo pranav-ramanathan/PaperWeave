@@ -115,6 +115,43 @@ test('tex: an oversized inline atom may stand alone, but a breakable line reserv
   expect(alone.lines.map((line) => drawnWidth(atom, line))).toEqual([350]);
 });
 
+test('tex: repairing a wide raw atom preserves the fitting lines above it', () => {
+  const text = `Field crews check the bridge before opening the lane each morning. ${ATOM} an extra label at the end of the report.`;
+  const at = text.indexOf(ATOM);
+  const p: Para = {
+    text,
+    runs: [
+      { from: 0, to: at, font: 'f' },
+      { from: at, to: at + 1, font: '', atom: 131 },
+      { from: at + 1, to: text.length, font: 'f' },
+    ],
+  };
+  const s = { width: 175, indent: 0, justify: true };
+  const original = breakText(p, s, measure, { policy: 'tex', overfull: () => true });
+  const prefix = original.lines.slice(0, 2);
+  expect(prefix.map(({ from, to }) => text.slice(from, to))).toEqual([
+    'Field crews check the bridge ',
+    'before opening the lane each ',
+  ]);
+  expect(prefix.every((line) => drawnWidth(p, line) <= s.width)).toBe(true);
+  expect(drawnWidth(p, original.lines[2])).toBeGreaterThan(s.width);
+
+  for (const frozen of [[], prefix.slice(0, 1)]) {
+    const options = {
+      policy: 'tex' as const,
+      frozen,
+      overfull: (canWrap: boolean) => !canWrap,
+      keepFittingPrefix: () => true,
+    };
+    const repaired = breakText(p, s, measure, options);
+    expect(repaired.lines.slice(0, 2)).toEqual(prefix);
+    expect(repaired.frozen).toBe(frozen.length);
+    expect(repaired.lines).toHaveLength(6);
+    expect(repaired.lines.every((line) => drawnWidth(p, line) <= s.width)).toBe(true);
+    expect(repaired.lines.map(({ from, to }) => text.slice(from, to)).join('')).toBe(text);
+  }
+});
+
 test('tex: every character on one line, justified lines filled, shrinking as TeX does', () => {
   const rnd = seeded(3);
   let shrunk = 0;
