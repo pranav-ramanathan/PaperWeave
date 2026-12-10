@@ -36,6 +36,7 @@ export * from './sentences.ts';
 export * from './prelude.ts';
 export * from './tfm.ts';
 export {
+  headingKey,
   learnLook,
   LOOK_VERSION,
   sourceHeadings,
@@ -45,6 +46,7 @@ export {
   type TheoremStyle,
   type ColumnBox as LookColumn,
   type HeadingCmd,
+  type HeadingGaps,
   type HeadingStyle as LookHeadingStyle,
   type LookFont,
   type LookFrom,

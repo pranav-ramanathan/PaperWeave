@@ -68,7 +68,7 @@
     { "name": "LinBiolinumTB", "type": "Type1", "chars": 14, "sizes": [17.22] }
   ],
   "ms": 0,
-  "v": 2,
+  "v": 3,
   "confidence": "high",
   "reasons": [],
   "usable": true,
@@ -143,6 +143,16 @@
       "shrinkUnit": "pt"
     },
     "footnotesep": 6.03513,
+    "topsep": {
+      "width": 1.92499,
+      "stretch": 1.92499,
+      "stretchUnit": "pt",
+      "shrink": 0,
+      "shrinkUnit": "pt"
+    },
+    "itemsep": { "width": 0, "stretch": 0, "stretchUnit": "pt", "shrink": 0, "shrinkUnit": "pt" },
+    "parsep": { "width": 0, "stretch": 0, "stretchUnit": "pt", "shrink": 0, "shrinkUnit": "pt" },
+    "leftmargini": 24.5,
     "tolerance": 200,
     "pretolerance": 100,
     "hyphenpenalty": 50,
