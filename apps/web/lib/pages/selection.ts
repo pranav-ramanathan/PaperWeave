@@ -5,14 +5,15 @@
 // - `keepSide`: where a paragraph wraps onto its next line, one place in the text is two on the
 //   screen: after the last space of the line above, at its right edge, and before the first
 //   letter of the line below, at its left edge. The editor writes a caret at such a place as the
-//   first (`domAtPos(pos, -1)`, prosemirror-view's `selectionToDOM`), and so does the browser where
-//   the paragraph wraps its lines itself (a paragraph typed in, until its build lands: no element
-//   at its line ends, `lineDecorations` in lines.ts): a click before the first word of a line put
-//   the caret at the end of the line above (the feel check's edit 3), and what was typed next was
-//   drawn there. Where the press was on the line below, the caret is now put before that line's
-//   first letter, and kept there while it stays at that place: the editor writes its own again
-//   when the paragraph under the caret is drawn again (`chromeKludge`, prosemirror-view's
-//   `updateStateInner`), which the page does often (a build landing).
+//   first (`domAtPos(pos, -1)`, prosemirror-view's `selectionToDOM`). Where the paragraph wraps its
+//   lines itself (a paragraph typed in, until its build lands: no element at its line ends,
+//   `lineDecorations` in lines.ts), a click before the first word of a line got the first too: the
+//   caret was drawn at the end of the line above (the feel check's edit 3). Where a build set the
+//   lines, the editor writes it after the element that ends the line above, a place with no box of
+//   its own, whenever the paragraph under the caret is drawn again (`chromeKludge`,
+//   prosemirror-view's `updateStateInner`), as it is when a build lands. So a caret a press put at
+//   such a place, pressed on the line below, is put before that line's first letter, and kept
+//   there while it stays at that place.
 // - `showChange`: an undo or a redo changes the text where the change was made, which can be
 //   pages away from what the person is looking at, and the editor's own selection is only carried
 //   along through it (the history is Yjs's, `PagesSource.undo`, shared with the source view, not

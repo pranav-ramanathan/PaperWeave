@@ -156,10 +156,14 @@ const charOf = (page: Page, phrase: string, k: number) =>
     { GALLEY, phrase, k },
   );
 
-/** Bring `phrase` into the middle of the window with the mouse wheel, as a person scrolls to it. */
+/**
+ * Bring `phrase` into the middle of the window with the mouse wheel, as a person scrolls to it;
+ * not where it is well in the window already (the page may scroll no further).
+ */
 async function scrollTo(page: Page, phrase: string) {
   const at = await charOf(page, phrase, 0);
   expect(at, `"${phrase}" is drawn`).not.toBeNull();
+  if (at!.top > 350 && at!.bottom < 1150) return;
   await page.mouse.move(700, 750);
   await page.mouse.wheel(0, at!.top - 700);
   let last = at!.top;
@@ -194,13 +198,14 @@ test('a click just before the first word of a wrapped line puts the caret there'
   await scrollTo(page, paragraph);
 
   // Words typed at the end of the paragraph: until their build lands, the paragraph's lines are
-  // wrapped by the browser, as any paragraph just typed in is.
-  const end = 'for every page of the paper.';
-  const typed = ' Every line counts.';
+  // wrapped by the browser, as any paragraph just typed in is. (Once it lands, TeX breaks its
+  // first lines as before: the line clicked starts with the same word.)
+  const end = 'for every page of the paper';
+  const typed = ' and more here';
   const last = await charOf(page, end, end.replace(/\s/g, '').length);
   await page.mouse.click(last!.right - 0.6, (last!.top + last!.bottom) / 2);
   await expect
-    .poll(async () => (await caretOf(page))?.before.trimEnd().endsWith('paper.'))
+    .poll(async () => (await caretOf(page))?.before.trimEnd().endsWith('paper'))
     .toBe(true);
   await keysArrive(page, typed.length, () => page.keyboard.type(typed, { delay: 30 }));
   const source = insertAfter(sourceOf('twocol'), end, typed);
