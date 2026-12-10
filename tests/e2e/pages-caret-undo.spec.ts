@@ -300,12 +300,14 @@ test('a click just before the first word of a wrapped line puts the caret there'
   const word = await charOf(page, `Q${line!.word}`, 2);
   const before = await charOf(page, `${previous}Q${line!.word}`, previous.length);
   expect(q && word && before, `"${previous} Q${line!.word}" is drawn`).toBeTruthy();
+  // (A letter's box is as tall as its face's ascent and descent, which can reach past the next
+  // line's top: the letter before is on a line above where its middle is above that line.)
   expect(
     {
       onTheWordsLine: Math.abs(q!.top - word!.top) < 1,
-      startsTheLine: before!.bottom <= q!.top + 1,
+      startsTheLine: (before!.top + before!.bottom) / 2 < q!.top,
     },
-    'the letter typed is drawn where the line clicked starts',
+    `the letter typed is drawn where the line clicked starts ("Q" at x ${q!.left.toFixed(1)}, y ${q!.top.toFixed(1)}-${q!.bottom.toFixed(1)}; "${line!.word}" at y ${word!.top.toFixed(1)}; the letter before at x ${before!.left.toFixed(1)}, y ${before!.top.toFixed(1)}-${before!.bottom.toFixed(1)})`,
   ).toEqual({ onTheWordsLine: true, startsTheLine: true });
 });
 
