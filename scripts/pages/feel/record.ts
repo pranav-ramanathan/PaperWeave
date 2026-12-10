@@ -132,10 +132,15 @@ export function installRecorder() {
   const faceOf = (cs: CSSStyleDeclaration) => {
     // (Its variant is left out: the page turns ligatures off, `none`, which a font shorthand does
     // not take.)
-    const key = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    // Measured as the element draws it: where it is drawn unhinted (`text-rendering`), each glyph
+    // at its design width; else rounded as the browser rounds it.
+    const precise = cs.textRendering.toLowerCase() === 'geometricprecision';
+    const key = `${precise ? 'precise ' : ''}${font}`;
     let f = fontCache.get(key);
     if (!f) {
-      canvas.font = key;
+      canvas.font = font;
+      canvas.textRendering = precise ? 'geometricPrecision' : 'auto';
       const m = canvas.measureText('x');
       f = {
         space: canvas.measureText(' ').width,
@@ -145,7 +150,7 @@ export function installRecorder() {
       // A face still loading measures as its fallback: not kept, measured again next time.
       let loaded: boolean;
       try {
-        loaded = document.fonts.check(key);
+        loaded = document.fonts.check(font);
       } catch {
         loaded = false;
       }

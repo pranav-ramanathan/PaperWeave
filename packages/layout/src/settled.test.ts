@@ -670,6 +670,27 @@ describe('settled pages break where the build’s do (G1-F22)', () => {
     expect(pag.places[2].fixed).toBe(0);
   });
 
+  test('a display the build set at the foot of a page stays there when a third of it is a hair less than it must give', () => {
+    // The phd-student paper (pages-fidelity.spec.ts): display (1), drawn in three lines, is the
+    // last thing on page 1, in a room of two lines less a fifth of a pixel. Where a row's baseline
+    // is in its box is the face's rounding: drawn with each glyph at its design width, the rows
+    // above it were set a pixel lower in their boxes, the display could not give that pixel, and
+    // went to page 2 with everything after it, 47 pt below the PDF there.
+    const blocks = [
+      text('a', 8, { at: rows(0, 0.2, 8) }),
+      { id: 'eq', kind: 'box', height: 30, space: 0 } as Block,
+      text('b', 2, { at: rows(1, 0, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(slicesOf(pag)).toEqual([0, 0, 1]);
+    // Given the room left, 19.8, kept to the 1/64 the page is laid out in.
+    expect(pag.places[1].room).toBe(1267 / 64);
+    expect(pag.places[2].fixed).toBe(0);
+    // A full pixel short is more than the third, as before: the display goes to page 2.
+    const short = [text('a', 8, { at: rows(0, 1, 8) }), blocks[1], blocks[2]];
+    expect(slicesOf(paginateSettled(short, RULES, SHAPE))).toEqual([0, 1, 1]);
+  });
+
   test('a box is never given more than a line less than its height', () => {
     // A place-holder of 30 in a room of 12 would lose its last rows: the rows after it are laid
     // out below it, as before (G1-F8).
