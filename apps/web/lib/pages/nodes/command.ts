@@ -233,9 +233,7 @@ const CSS = `
 /* \textsubscript: small, and lowered as TeX lowers a subscript of text. */
 .pw-c.pw-c-sub{font-size:.7em;position:relative;top:.2em;line-height:0}
 /* A citation not built yet: a mark in the text's colour in the middle of the room it will take,
-   the room on either side of it as padding (show). Inline, as a citation by its key was: drawn as
-   a box (an inline-block), a press on it in a paragraph the page broke itself did not select it,
-   and Enter did not open it (pages-cite.spec.ts, a co-author's change). */
+   the room on either side of it as padding (show), inline as a citation by its key was. */
 .pw-c.pw-c-box{display:inline-block;vertical-align:baseline}
 .pw-c-fit{display:inline-block;transform-origin:0 50%}
 /* The face the build set a command in (G1-F27): TeX's sans is Computer Modern's (KaTeX's copy of

@@ -502,11 +502,13 @@ test('a paper that cites in its text hides no line: before its build, after it, 
   const made = await madeOf(page, build);
   await landed(page, build);
   expect(await coverOf(page), 'rows hidden once built').toBe('0');
+  // As the PDF prints them: natbib under `plainnat`, in square brackets, keys apart by a comma.
   const printed = [
-    '(Okafor et al., 2022)',
-    'Marlow and Quist (2019)',
-    '(Lindqvist, 2020; Haddad, 2018)',
+    '[Okafor et al., 2022]',
+    'Marlow and Quist [2019]',
+    '[Lindqvist, 2020, Haddad, 2018]',
   ];
+  for (const p of printed) expect(squash(made.text), 'the PDF prints it').toContain(squash(p));
   await expect.soft(cites).toHaveText(printed);
 
   // Typed into, as pages-bib-far.spec.ts types (its builds held back), and built again.

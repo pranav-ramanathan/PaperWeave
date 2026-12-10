@@ -10,6 +10,10 @@
 // text's colour, between the brackets other citations of its command print, and as wide as one of
 // them. Its key, muted, which it was drawn as until now, is LaTeX the PDF never shows; the
 // placeholder is no truer, but it is not source, and it takes about the room the citation will.
+// Where no citation of its command is printed, nothing says how wide it will be, and it is its mark
+// alone: as wide as its keys, it made a line wider than TeX's, which ran past its column and was
+// cut off (the two-column paper's one citation, which TeX breaks over two lines), or the browser
+// wrapped it onto a row the page had not counted and a press on it went to the row below.
 import { citeParts } from '../citeform';
 import { type Bibliography } from '../../bibliography';
 import type { Printed } from '../printed';
@@ -54,7 +58,7 @@ function placeholder(sample: string | undefined): string {
  * What a citation shows. What the build printed where it stands, if it has; else what the latest
  * build's labels say it prints (`typed`, printed.ts `citeTyper`); "[?]" when the bibliography is
  * known and has none of its keys (TeX prints "[?]" for a key it does not know); else a placeholder
- * as wide as a printed citation of its command (`room`), or as its keys where there is none.
+ * as wide as a printed citation of its command (`room`), or its mark alone where there is none.
  * `\nocite` prints nothing, and takes no room.
  */
 export function citeShown(
@@ -71,12 +75,8 @@ export function citeShown(
   if (bib.known && keys.length > 0 && keys.every((k) => !(k in bib.entries)))
     return { text: '[?]', how: 'unknown', says: `${keys.join(', ')}: not in the bibliography` };
   const sample = sampleOf(src, printed);
-  return {
-    text: placeholder(sample),
-    how: 'pending',
-    says: keys.join(', '),
-    room: sample ?? (keys.join(', ') || src),
-  };
+  const shown: Shown = { text: placeholder(sample), how: 'pending', says: keys.join(', ') };
+  return sample === undefined ? shown : { ...shown, room: sample };
 }
 
 /** The citation as a kind of atom the page draws. */

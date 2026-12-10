@@ -263,6 +263,15 @@ test('a citation is a placeholder until the build prints it; Enter opens the com
   await expect(page.locator(CITES).first()).not.toHaveCSS('color', 'rgb(89, 89, 89)');
   await expect(page.locator(REFS).first()).toHaveCSS('color', 'rgb(89, 89, 89)');
   expect(await wrong(page)).toEqual([]);
+  // A press on one selects it, and Enter opens its command. (As wide as its keys, the first ran its
+  // line past the column; the browser wrapped it onto the row below, which the page had not
+  // counted, and the press went to "Earlie|r" there: Enter split the paragraph.)
+  await page.locator(CITES).first().click();
+  await page.keyboard.press('Enter');
+  await expect(field(page, 'citation')).toHaveValue('\\cite{shapiro2011}');
+  await page.keyboard.press('Escape');
+  await expect(field(page, 'citation')).toHaveCount(0);
+  expect(await fileText(page)).toBe(MAIN);
 
   // The build runs and is mapped; the page has not heard of it.
   const build = await firstBuild(page);

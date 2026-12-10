@@ -380,11 +380,14 @@ const citeAndMaths =
       page.evaluate(
         ({ GALLEY, what, re, flags }) => {
           const g = document.querySelector(GALLEY)!;
+          const cites = [...g.querySelectorAll<HTMLElement>('[class*="cite"]')];
+          const test = (s: string | null) => new RegExp(re, flags).test(s ?? '');
+          // By what it shows; or, where it shows none of it (a citation not built yet is "…"),
+          // by the keys it names to a screen reader.
           const hit =
             what === 'cite'
-              ? [...g.querySelectorAll<HTMLElement>('[class*="cite"]')].find((e) =>
-                  new RegExp(re, flags).test(e.textContent ?? ''),
-                )
+              ? (cites.find((e) => test(e.textContent)) ??
+                cites.find((e) => test(e.getAttribute('aria-label'))))
               : [...g.querySelectorAll<HTMLElement>('.pw-m-i')].find((m) => {
                   const block = m.closest('.pg-galley > *');
                   if (!block) return false;

@@ -43,14 +43,13 @@ describe('citations', () => {
   });
 
   // PRINTED-INLINE: before a build a citation was its keys, muted: LaTeX the PDF never shows.
-  // It is now a mark in the text's colour, as wide as its keys until a citation of its command
-  // has been printed (the test below).
-  test('before a build, a placeholder as wide as its keys; after one, what it printed', () => {
+  // It is now a mark in the text's colour, its mark alone until a citation of its command has been
+  // printed (the test below): as wide as its keys, it ran a line TeX had set past its column.
+  test('before a build, a placeholder of its mark alone; after one, what it printed', () => {
     expect(citeShown('\\cite{a,b}', new Map(), NONE)).toEqual({
       text: '…',
       how: 'pending',
       says: 'a, b',
-      room: 'a, b',
     });
     const printed = new Map([['\\cite{a,b}', '[1, 2]']]);
     expect(citeShown('\\cite{a,b}', printed, NONE).text).toBe('[1, 2]');
@@ -106,10 +105,11 @@ describe('citations', () => {
       text: '…',
       room: 'Doe (2020)',
     });
-    // No citation of its command printed: as wide as its keys.
-    expect(citeShown('\\citeauthor{new1}', printed, NONE)).toMatchObject({
+    // No citation of its command printed: nothing says how wide it will be, its mark alone.
+    expect(citeShown('\\citeauthor{new1}', printed, NONE)).toEqual({
       text: '…',
-      room: 'new1',
+      how: 'pending',
+      says: 'new1',
     });
   });
 
