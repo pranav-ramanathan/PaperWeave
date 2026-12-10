@@ -39,6 +39,151 @@ const where = (pag: Pagination, blocks: readonly Block[]) =>
     return `${b.id}@${s}/${+(pag.tops[i] - pag.slices[s].top).toFixed(6)}`;
   });
 
+describe('rejoining around a held figure', () => {
+  const figure: Block = {
+    id: 'figure',
+    kind: 'box',
+    height: 30,
+    float: true,
+    at: rows(0, 50, 1),
+  };
+  const edited = { changed: true, built: 3 };
+  const noteRules: Rules = {
+    ...RULES,
+    notes: { skip: 10, sep: 8, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
+  };
+  const blocksAroundFigure = (edit: Partial<Block>) => [
+    figure,
+    text('before', 1, { at: rows(0, 0, 1) }),
+    text('edited', 3, { space: 10, ...edit }),
+    text('waiting', 1),
+    text('following', 1, { at: rows(0, 80, 1) }),
+  ];
+  const waitingOnNextSlice = [
+    'figure@0/50',
+    'before@0/0',
+    'edited@0/20',
+    'waiting@1/0',
+    'following@1/10',
+  ];
+
+  test('the build placed the waiting row above the figure and the proved row below it', () => {
+    const blocks = blocksAroundFigure({ at: rows(0, 10, 3) });
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(page.places[0].apart).toBe(true);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/50',
+      'before@0/0',
+      'edited@0/10',
+      'waiting@0/40',
+      'following@0/80',
+    ]);
+    expect(page.places[4].fixed).toBe(0);
+  });
+
+  test('an edit that keeps its lines cannot rejoin through the figure even without notes', () => {
+    const blocks = blocksAroundFigure(edited);
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(page.places[0].apart).toBe(true);
+    expect(where(page, blocks)).toEqual(waitingOnNextSlice);
+    expect(page.places[4].fixed).toBeUndefined();
+  });
+
+  test('a note on a later slice does not let a waiting row enter the figure', () => {
+    const blocks = [
+      ...blocksAroundFigure(edited),
+      text('later', 1, { at: rows(1, 20, 1), notes: [{ row: 0, lines: 1, slices: [1] }] }),
+    ];
+    const page = paginateSettled(blocks, noteRules, SHAPE);
+    expect(page.places[0].apart).toBe(true);
+    expect(where(page, blocks)).toEqual([...waitingOnNextSlice, 'later@1/20']);
+    expect(page.columns[0].feet).toBeUndefined();
+    expect(page.columns[1].feet).toEqual([{ block: 5, note: 0, from: 0, to: 1 }]);
+  });
+
+  test('without a build count the builder keeps the same break before the figure', () => {
+    const blocks = blocksAroundFigure({ changed: true });
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual(waitingOnNextSlice);
+  });
+
+  test('without the figure the waiting row can stay on the same slice', () => {
+    const blocks = blocksAroundFigure(edited).slice(1);
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/50',
+      'following@0/80',
+    ]);
+    expect(page.places[3].fixed).toBe(0);
+  });
+
+  test('a proved row below the figure can rejoin with nothing waiting above it', () => {
+    const blocks = blocksAroundFigure(edited).filter((b) => b.id !== 'waiting');
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/50',
+      'before@0/0',
+      'edited@0/20',
+      'following@0/80',
+    ]);
+    expect(page.places[3].fixed).toBe(0);
+  });
+
+  test('a proved row and its note can fit below the figure', () => {
+    const blocks = [
+      ...blocksAroundFigure(edited).slice(0, 3),
+      text('following', 1, { at: rows(0, 80, 1), notes: [{ row: 0, lines: 1, slices: [0] }] }),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 110 } };
+    const page = paginateSettled(blocks, noteRules, shape);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/50',
+      'before@0/0',
+      'edited@0/20',
+      'following@0/80',
+    ]);
+    expect(page.places[3].fixed).toBe(0);
+    expect(page.columns[0].feet).toEqual([{ block: 3, note: 0, from: 0, to: 1 }]);
+    expect(page.slices[0].bottom - page.slices[0].top).toBe(90);
+  });
+
+  test('a waiting row may end at the figure when the proved row is below it', () => {
+    const blocks = blocksAroundFigure({ ...edited, space: 0 });
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/50',
+      'before@0/0',
+      'edited@0/10',
+      'waiting@0/40',
+      'following@0/80',
+    ]);
+    expect(page.places[4].fixed).toBe(0);
+  });
+
+  test('a fitted waiting box can rejoin above the figure', () => {
+    const edited = { changed: true, built: 2 };
+    const blocks = [
+      { ...figure, at: rows(0, 55, 1) },
+      text('before', 1, { at: rows(0, 0, 1) }),
+      text('edited', 2, edited),
+      { id: 'waiting', kind: 'box', height: 13, space: 14 } satisfies Block,
+      text('following', 1, { at: rows(0, 40, 1) }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/55',
+      'before@0/0',
+      'edited@0/10',
+      'waiting@0/30',
+      'following@0/40',
+    ]);
+    expect(page.places[3].room).toBe(10);
+    expect(page.places[4].fixed).toBe(0);
+  });
+});
+
 describe('paginateSettled', () => {
   test('without a block a build set, it is the paginator', () => {
     const blocks = [text('a', 6), heading('h'), text('b', 9), text('c', 4)];
