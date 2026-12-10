@@ -617,19 +617,16 @@ function partOf(
   if (!lines) {
     // In the caret's block, the lines above the caret stay as they are (DESIGN 4.2).
     const frozen = caret && typing.was.key === key ? frozenOf(typing, para) : undefined;
-    // A line too wide as drawn is kept only where the width is not the face's: an atom drawn
-    // otherwise than the PDF prints it (its key, its LaTeX), or one open in a field. Never
-    // because the block changed since the build (G1-F26): a co-author's change makes the block
-    // anew, not `built`, and its first line was then kept as TeX's breaker left it, wider than
-    // the column even with its spaces shrunk by all they may be. It was drawn with no room
-    // between its words, the browser wrapped it onto a row the layout had not counted, and the
-    // paragraph's last row was cut off by its box, in the place of the picture after it.
+    // An unlike atom may be too wide for a line of its own. Where there is a word break, count
+    // the rows ourselves: an overfull line can wrap in the browser at the atom's edge, over the
+    // next paragraph or picture. An open field keeps the lines it was opened on.
     let other: boolean | undefined;
     const unlike = () => (other ??= unlikeOf(ctx, node));
     const broken = breakText(para, set, ctx.measure, {
       policy: ctx.policy,
       frozen,
-      overfull: () => unlike() || (open() && !ctx.loose.has(node)),
+      overfull: (canWrap) =>
+        open() ? unlike() || !ctx.loose.has(node) : unlike() && !canWrap,
     });
     // Asked only where it fell back, or had: `overfull` above has asked `unlike` already then.
     if ((broken.loose || ctx.loose.has(node)) && !unlike() && !open()) {

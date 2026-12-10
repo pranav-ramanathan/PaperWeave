@@ -230,11 +230,10 @@ export type BreakOptions = {
    */
   frozen?: readonly Kept[];
   /**
-   * Whether to keep TeX's lines where one is too wide as drawn (`tooWide`), as an overfull line
-   * of TeX's last pass; asked only then. The view keeps them where the width is not the face's
-   * (an atom drawn as its key, or open in a field, wider than what it stands for).
+   * Whether to keep TeX's lines where one is too wide as drawn, asked only then. `canWrap`
+   * reports an overfull line after the frozen prefix with room for a break between words.
    */
-  overfull?: () => boolean;
+  overfull?: (canWrap: boolean) => boolean;
 };
 
 /** A text block's lines, and how many of them were kept frozen. */
@@ -258,7 +257,18 @@ export function breakText(
 ): Broken {
   if (opts.policy === 'tex' && /[^ \u00a0]/.test(para.text)) {
     const tex = texLines(para, set, measure, opts.frozen ?? []);
-    if (!tooWide(para, tex.lines, set) || opts.overfull?.()) return tex;
+    if (!tooWide(para, tex.lines, set)) return tex;
+    if (
+      opts.overfull?.(
+        tex.lines.some(
+          (line, i) =>
+            i >= tex.frozen &&
+            lineTooWide(para, line, set, i) &&
+            para.text.slice(line.from, line.to - line.trail).includes(' '),
+        ),
+      )
+    )
+      return tex;
     // A line TeX's model lets be wider than the page draws it (its last pass keeps overfull
     // lines; with a command at the PDF's width, CellFormer's paragraph did): TeX's lines with
     // any looseness allowed (`\sloppy`), which never runs a line past its column where another
@@ -594,6 +604,9 @@ export function drawnWidth(para: Para, l: Line): number {
   return (l.fitted ?? l.natural) + l.space * gaps;
 }
 
+const lineTooWide = (para: Para, l: Line, set: Setting, i: number) =>
+  drawnWidth(para, l) > set.width - (i === 0 ? set.indent : 0) + 0.01;
+
 /**
  * Whether any of a block's lines is wider than its room even fitted as far as it may be
  * (`fitLine`): the page draws the text wider than TeX's lines or TeX's model of them have it (a
@@ -603,7 +616,7 @@ export function drawnWidth(para: Para, l: Line): number {
  * breaker gives way to first fit (`breakText`). A hundredth of a pixel is rounding, not room.
  */
 export function tooWide(para: Para, lines: readonly Line[], set: Setting): boolean {
-  return lines.some((l, i) => drawnWidth(para, l) > set.width - (i === 0 ? set.indent : 0) + 0.01);
+  return lines.some((l, i) => lineTooWide(para, l, set, i));
 }
 
 /**

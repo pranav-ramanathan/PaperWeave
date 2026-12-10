@@ -3,6 +3,7 @@
 import { schema } from '@paperweave/bridge';
 import { expect, test } from 'vitest';
 import {
+  ATOM,
   breakText,
   drawnWidth,
   FIT,
@@ -92,6 +93,27 @@ function wellFormed(p: Para, lines: Line[], s: Setting, policy: 'tex' | 'first-f
 }
 
 const ends = (lines: Line[]) => lines.map((l) => `${l.to}${l.hyphen ? '-' : ''}`);
+
+test('tex: an oversized inline atom may stand alone, but a breakable line reserves each row', () => {
+  const s = { width: 330, indent: 0, justify: true };
+  const p: Para = {
+    text: `Here ${ATOM} ends.`,
+    runs: [
+      { from: 0, to: 5, font: 'f' },
+      { from: 5, to: 6, font: '', atom: 274 },
+      { from: 6, to: 12, font: 'f' },
+    ],
+  };
+  const overfull = (canWrap: boolean) => !canWrap;
+  const lines = breakText(p, s, measure, { policy: 'tex', overfull }).lines;
+  expect(lines).toHaveLength(2);
+  expect(lines.every((line) => drawnWidth(p, line) <= s.width)).toBe(true);
+
+  const atom: Para = { text: ATOM, runs: [{ from: 0, to: 1, font: '', atom: 350 }] };
+  const alone = breakText(atom, s, measure, { policy: 'tex', overfull });
+  expect(alone.loose).toBeUndefined();
+  expect(alone.lines.map((line) => drawnWidth(atom, line))).toEqual([350]);
+});
 
 test('tex: every character on one line, justified lines filled, shrinking as TeX does', () => {
   const rnd = seeded(3);
