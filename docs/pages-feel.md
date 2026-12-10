@@ -215,6 +215,24 @@ to 3 at each of the 12 rests) and 8 from 312 to 12 (from 26 to 1). The list's li
 1.6 to 1.7 pt past the column (a hyphen or a comma in the margin, from microtype) are drawn there,
 and 3 counts a list's line only past where the PDF prints it.
 
+After an undo or a redo the page now shows the change (CARET-UNDO): the caret goes to it and the
+window is scrolled to it. The kit's edit 10 is four undos; the last one puts the title back, so
+the edit now ends with the window on page 1. On `main` the window stayed on pages 2 and 3, where
+edit 9 typed. Nothing is drawn differently, but while typing and landing the check reads the
+sheets in the window (1, 2, 4, 14, 15), and at rest it reads every sheet (5, 8): a page more than
+two pages below the window is drawn in the quick form until it is scrolled to (far.ts). Only edit
+10's numbers changed:
+
+- 1 went from 2 to 1, 14 from 166 to 147 and 15 from 18 to 12.
+- 2 went from 3 to 4: on page 1, the box of `dvips` commands covers its own lines.
+- 4 went from 28 to 30: page 1's abstract is in the window, not page 2's lines.
+- 5 went from 192 to 194 and 8 from 36 to 39, all on page 5.
+
+Every other page has the same numbers, and so has every other edit, but for 17: it came out one
+lower in edit 7 in one of the two runs with the change, and as before in the other, so it is left
+as it was. The baseline has the three lower numbers. 2, 4, 5 and 8 were not raised, so the kit's
+check fails on them by 1, 2, 2 and 3 until the owner decides.
+
 ### How long it takes
 
 On this machine (4 cores, shared with other builds, load 5 to 11), with two workers:
