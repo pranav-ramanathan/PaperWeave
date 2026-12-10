@@ -311,16 +311,19 @@ export function paginateSettled(
     }
   };
   /**
-   * How far down the slice being filled its text may go once `rows` are set on it below `from`:
-   * TeX's page goal, less the room of the notes at its foot and of those marked on these rows (as
-   * `notesOf` would set them), the notes' glue shrunk as far as it may.
+   * Where `rows` reach when set below `from`, and how far down they may go: TeX's page goal, less
+   * the room of the notes at its foot and of those marked on these rows (as `notesOf` would set
+   * them), the notes' glue shrunk as far as it may.
    */
-  const goalWith = (rows: [number, number][], from: number) => {
+  const goalWith = (rows: Rows, from: number, snap?: Snap) => {
     const f = foot.clone();
     let natural = from;
+    let bottom = from;
     rows.forEach(([w, r], i) => {
-      if (r === 0 && !(empty && i === 0)) natural += blocks[w].space ?? 0;
+      if (r === 0 && snap?.b === w) natural = snap.top;
+      else if (r === 0 && !(empty && i === 0)) natural += blocks[w].space ?? 0;
       natural += rowHeight(blocks[w], rules);
+      bottom = Math.max(bottom, natural);
       for (const [ni, note] of (blocks[w].notes ?? []).entries()) {
         if (note.row !== r) continue;
         const at = builds(f, w, ni, note, natural, false);
@@ -328,7 +331,7 @@ export function paginateSettled(
         else f.arrive({ block: w, note: ni, from: 0, to: note.lines }, natural);
       }
     });
-    return f.goal + f.shrink;
+    return { end: bottom, goal: f.goal + f.shrink };
   };
   /** Slice `to` (and any before it not yet started) starts with row `line` of block `b`. */
   const open = (to: number, b: number, line: number) => {
@@ -522,25 +525,38 @@ export function paginateSettled(
       const notes = foot.clone();
       notes.goal -= height(k) - bottom;
       const next = buildColumn(flowing, b, line, bottom, rules, used, [], notes);
-      let snap: Snap | null = null;
+      let resume: [number, number] | null = null;
       for (let i = b; i <= next.block && i < n; i++) {
         if (held[i]) continue;
         const from = i === b ? line : 0;
         const back = from === 0 && i > after ? rejoins(i, start) : -1;
         if (typeof back !== 'number') {
-          // A whole number of lines from where the build set it: what waits above it as it is,
-          // its first row there, and the slice laid out again from its next row.
-          for (let w = i; w < back.b; w++) for (let r = 0; r < rowsOf(blocks[w]); r++) stack(w, r);
-          stack(back.b, 0, back.top);
-          snap = back;
-          break;
-        }
-        if (back >= 0) return [back, 0, false];
+          // Keep the rows through the first legal break, including both lines a heading keeps
+          // with the next paragraph. Check their notes and the same float limit as the page
+          // builder before setting any of them.
+          const rows: Rows = [];
+          for (let w = i; w < back.b; w++)
+            for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
+          let [w, r] = [back.b, 0];
+          do {
+            if (!held[w]) rows.push([w, r]);
+            if (++r === rowsOf(blocks[w])) [w, r] = [w + 1, 0];
+          } while (w < n && penaltyAt(flowing, w, r, rules) >= INF_PENALTY);
+          const { end, goal } = goalWith(rows, empty ? 0 : y, back);
+          const noteRoom = Math.max(0, height(k) - goal);
+          if (end <= bottom - noteRoom + FIT) {
+            for (const [block, row] of rows) {
+              stack(block, row, block === back.b && row === 0 ? back.top : undefined);
+            }
+            resume = [w, r];
+            break;
+          }
+        } else if (back >= 0) return [back, 0, false];
         const to = i === next.block ? next.line : rowsOf(blocks[i]);
         for (let r = from; r < to; r++) stack(i, r);
       }
-      if (snap) {
-        [b, line] = rowsOf(blocks[snap.b]) > 1 ? [snap.b, 1] : [snap.b + 1, 0];
+      if (resume) {
+        [b, line] = resume;
         continue;
       }
       if (next.block >= n) return null;
@@ -701,7 +717,7 @@ export function paginateSettled(
       tall(rows.slice(i), head === 0) <= to.top - head + (head === 0 ? SHARE * rules.leading : FIT);
     const kept = (i: number) => {
       const h = tall(rows.slice(0, i), empty);
-      return h === 0 || used + h <= Math.min(foot, goalWith(rows.slice(0, i), used)) + FIT;
+      return h === 0 || used + h <= Math.min(foot, goalWith(rows.slice(0, i), used).goal) + FIT;
     };
     let cut = -1;
     let fallback = -1;
@@ -720,7 +736,7 @@ export function paginateSettled(
     const here = rows.slice(0, cut);
     const there = rows.slice(cut);
     // The room on this slice, the notes at its foot left theirs.
-    const bottom = Math.min(foot, goalWith(here, used));
+    const bottom = Math.min(foot, goalWith(here, used).goal);
     const squeeze = !kept(cut) && fits(here, bottom - used);
     if (!kept(cut) && !squeeze) {
       // Kept here, they would run into the room drawn at this slice's foot (it is shorter than
@@ -830,7 +846,6 @@ export function paginateSettled(
       if (Math.abs(by) <= FIT) return feetAsBuilt() && between(wait, j, 0, a, false) ? j : -1;
       const top = a.top + by;
       if (Math.abs(top - under) <= FIT) return -1;
-      if (top + rowHeight(blocks[j], rules) > footOf(done, k, top) + FIT) return -1;
       return { b: j, top };
     }
     if (!feetAsBuilt()) return -1;

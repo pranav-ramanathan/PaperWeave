@@ -341,10 +341,40 @@ function charWidth(ctx: Ctx, font: FontKey) {
 /**
  * The text block the caret is in after a change, where in it, and its lines before the change:
  * the lines above the caret's line whose text the change left alone are kept as they were.
- * `from`: the text block it was before the change, where the change was made in it (it starts
- * where it did): what the build knew of that one is known of this one (`Ctx.carried`).
+ * `from`: the text block it was before the change, when both block edges survived. What the
+ * build knew of that one is known of this one (`Ctx.carried`).
  */
 type Typing = { node: PMNode; offset: number; was: Cached; from?: PMNode };
+
+/** The caret's text block after a change, and its lines before it (see `Typing`). */
+export function typingOf(
+  old: EditorState,
+  state: EditorState,
+  texts: Ctx['texts'],
+  mapping: Mapping,
+): Typing | null {
+  const $head = state.selection.$head;
+  if (!$head.parent.inlineContent) return null;
+  // Its lines before: those of the block that started where it starts, if one did (a block
+  // joined to the one before it by Backspace goes on from that one's lines), else of the block
+  // the caret was in. Only lines whose text the change left alone are kept (`frozenOf`).
+  const at = $head.start();
+  const $at = at <= old.doc.content.size ? old.doc.resolve(at) : null;
+  const $was = old.selection.$head;
+  const startedHere = $at?.parent.inlineContent && $at.start() === at ? $at.parent : null;
+  const was = texts.get(startedHere ?? $was.parent);
+  // A forward Delete can keep the start but consume the boundary at the end of the block.
+  const start = mapping.mapResult($was.start(), -1);
+  const end = mapping.mapResult($was.end(), 1);
+  const sameBlock =
+    $was.start() === at &&
+    start.pos === at &&
+    end.pos === $head.end() &&
+    !start.deleted &&
+    !end.deleted;
+  const from = sameBlock ? $was.parent : undefined;
+  return was ? { node: $head.parent, offset: $head.parentOffset, was, from } : null;
+}
 
 /** Where two versions of a text block first differ, in text or in font. */
 function sameUpTo(a: Para, b: Para): number {
@@ -1774,7 +1804,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         let next = before;
         if (told && 'rebreak' in told) {
           ctx.sizes++;
-          const typing = typingOf(old, state);
+          const typing = typingOf(old, state, ctx.texts, tr.mapping);
           for (const node of ctx.held) ctx.texts.delete(node);
           ctx.held.clear();
           next = lay(state.doc, before, before.decos, ctx, near(), null, typing);
@@ -1786,7 +1816,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
             ctx,
             near(),
             change,
-            typingOf(old, state),
+            typingOf(old, state, ctx.texts, tr.mapping),
           );
         } else if (told && 'settle' in told) {
           // Settled on a newer build, which may have seen some of the keys: a block it did not
@@ -1968,23 +1998,6 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       };
     },
   });
-
-  /** The caret's text block after a change, and its lines before it (see `Typing`). */
-  const typingOf = (old: EditorState, state: EditorState): Typing | null => {
-    const $head = state.selection.$head;
-    if (!$head.parent.inlineContent) return null;
-    // Its lines before: those of the block that started where it starts, if one did (a block
-    // joined to the one before it by Backspace goes on from that one's lines), else of the block
-    // the caret was in. Only lines whose text the change left alone are kept (`frozenOf`).
-    const at = $head.start();
-    const $at = at <= old.doc.content.size ? old.doc.resolve(at) : null;
-    const $was = old.selection.$head;
-    const startedHere = $at?.parent.inlineContent && $at.start() === at ? $at.parent : null;
-    const was = ctx.texts.get(startedHere ?? $was.parent);
-    // Carry the build's line count only when the caret's block keeps its start.
-    const from = $was.start() === at ? $was.parent : undefined;
-    return was ? { node: $head.parent, offset: $head.parentOffset, was, from } : null;
-  };
 
   /** Mod+Alt+Shift+B: the other line breaker, until gate G1 keeps one (policy.ts). */
   const switchPolicy = () => (setBreakPolicy(otherPolicy(ctx.policy)), true);
