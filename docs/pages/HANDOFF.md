@@ -8,6 +8,11 @@ Pages is the editable view that looks like the compiled PDF. All of milestone 1 
 Fix work was paused at hand-off. Five fix PRs are open, each with a "State at pause" section, and
 three more fixes are queued. A fourth persona run comes after them.
 
+> [!IMPORTANT]
+> **This file is older than the current work.** Since 9 December, Pages work is one round: make
+> editing feel like editing the actual PDF. It is paused, and its hand-off is
+> [`handoff/FEEL-ROUND.md`](handoff/FEEL-ROUND.md). Start there.
+
 **Start here:** read this file, then [`AGENT-RULES.md`](AGENT-RULES.md),
 [`gates/RUNBOOK.md`](gates/RUNBOOK.md) and [`tasks/tasks-remaining.md`](tasks/tasks-remaining.md).
 
