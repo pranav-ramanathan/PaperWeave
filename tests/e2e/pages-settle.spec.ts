@@ -18,11 +18,11 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { lineMapNext, pdfText } from '../../apps/workers/src/linemap';
-import { canon } from '../../packages/latex/src/linemap.ts';
+import { blockHash, canon, type LineMap, type MapLine } from '../../packages/latex/src/linemap.ts';
 import { writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { clickAfter, ORIGIN, person, run, signIn } from './helpers';
+import { clickAfter, ORIGIN, person, run, signIn, typingSaved } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -112,10 +112,6 @@ async function nextBuild(page: Page, after: string | null) {
   return id;
 }
 
-type LineMapJson = {
-  blocks: { file: string; confidence: string; lines: unknown[]; hash: string }[];
-};
-
 /** Whether the page may hear that a build's line map is made, by page. */
 const gates = new WeakMap<Page, { open: boolean }>();
 async function gateLines(page: Page) {
@@ -130,7 +126,7 @@ async function gateLines(page: Page) {
  * Map a build, then wait for the page to settle on it. Returns the map and how long the page took
  * from the map being there to the status saying so (the "settle" row of DESIGN 5).
  */
-async function settleOn(page: Page, build: string, status: string) {
+async function settleOn(page: Page, build: string, status?: string) {
   const url = `/projects/${projectOf(page)}/builds/${build}/lines`;
   await expect
     .poll(
@@ -145,7 +141,7 @@ async function settleOn(page: Page, build: string, status: string) {
   gates.get(page)!.open = true;
   const t0 = Date.now();
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 10_000 });
-  await expect(page.locator(STATUS)).toHaveText(status, { timeout: 10_000 });
+  if (status) await expect(page.locator(STATUS)).toHaveText(status, { timeout: 10_000 });
   const ms = Date.now() - t0;
   gates.get(page)!.open = false;
   // The lines are drawn, the pages below too, and no animation is still running.
@@ -153,7 +149,7 @@ async function settleOn(page: Page, build: string, status: string) {
   await page.waitForFunction(() =>
     document.getAnimations().every((a) => a.playState !== 'running'),
   );
-  return { map: (await res.json()) as LineMapJson, ms };
+  return { map: (await res.json()) as LineMap, ms };
 }
 
 /** The PDF's lines, in reading order, each as its text in the line map's spelling. */
@@ -253,13 +249,13 @@ const countAnimations = (page: Page) =>
 const animations = (page: Page) =>
   page.evaluate(() => (window as unknown as { __settled: number }).__settled);
 
-async function openPaper(page: Page, name: string) {
+async function openPaper(page: Page, name: string, source = article(), marker = 'Plum.') {
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `${name} ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(article()) }]));
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(source) }]));
   await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
-  await expect(page.locator(GALLEY)).toContainText('Plum.', { timeout: 30_000 });
+  await expect(page.locator(GALLEY)).toContainText(marker, { timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready.then(() => null));
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
 }
@@ -473,6 +469,97 @@ const spans = (page: Page) =>
     },
     { galley: GALLEY, root: ROOT },
   );
+
+test('a newer build with unchanged pins retires the live paragraph’s old line count', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-settle-built-count');
+  await gateLines(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  const before = 'Before the edit.';
+  const edited = 'Edit this paragraph.';
+  const following = 'Following paragraph.';
+  const source = String.raw`\documentclass[11pt]{article}
+\begin{document}
+${before}
+
+${edited}
+
+\vspace{\fill}
+\section*{Stable heading}
+${following}
+
+\vspace*{18\baselineskip}
+\end{document}
+`;
+  await openPaper(page, 'Settle built count', source, following);
+  const first = await nextBuild(page, null);
+  await page.route('**/projects/*/builds', (route) =>
+    route.request().method() === 'POST' ? route.abort() : route.fallback(),
+  );
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
+  const { map: initial } = await settleOn(page, first);
+  const mounted = await page.locator(GALLEY).elementHandle();
+  const line = await page
+    .locator(ROOT)
+    .evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--pg-line')));
+  const para = async (ends: string) =>
+    (await paragraphs(page)).find((p) => p.marker.endsWith(ends));
+  const followingTop = async () =>
+    (await spans(page)).find((p) => p.marker === following.slice(-12))!.top;
+  expect(await para(edited.slice(-12))).toMatchObject({ pinned: true });
+  expect(await para(following.slice(-12))).toMatchObject({ pinned: true });
+  const original = await followingTop();
+
+  const snapshot = ` ${prose(17, 36)} Snapshot.`;
+  await clickAfter(page, GALLEY, edited);
+  await page.keyboard.type(snapshot);
+  await typingSaved(page);
+  const url = `/projects/${projectOf(page)}/builds`;
+  expect((await page.request.post(url, { headers: { origin: ORIGIN } })).ok()).toBe(true);
+  const second = await nextBuild(page, first);
+
+  // The worker has already frozen and built the snapshot. Keep the map at the gate until the
+  // live paragraph has grown again, so those new lines cannot be pinned to the second build.
+  await clickAfter(page, GALLEY, 'Snapshot.');
+  await page.keyboard.type(` ${prose(23, 30)} Current.`);
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  const live = await para('Current.');
+  expect(live?.pinned).toBe(false);
+  expect(await followingTop()).toBeGreaterThan(original + line);
+  const { map: next } = await settleOn(page, second);
+  const exact = (map: LineMap, text: string) => {
+    const block = map.blocks.find((b) => b.hash === blockHash(text));
+    expect(block?.confidence).toBe('exact');
+    return block!.lines;
+  };
+  const snapshotRows = exact(next, `${edited}${snapshot}`).length;
+  expect(snapshotRows).toBeGreaterThan(exact(initial, edited).length);
+  expect(live!.lines.length).toBeGreaterThan(snapshotRows);
+  const pin = ({ page, x, y, width, lead, hyphen }: MapLine) => ({
+    page,
+    x,
+    y,
+    width,
+    lead,
+    hyphen,
+  });
+  for (const text of [before, following]) {
+    expect(exact(next, text).map(pin)).toEqual(exact(initial, text).map(pin));
+  }
+  expect(await mounted!.evaluate((el) => el.isConnected)).toBe(true);
+  expect(await para('Current.')).toMatchObject({ pinned: false });
+  expect(Math.abs((await followingTop()) - original)).toBeLessThan(0.02);
+
+  await clickAfter(page, GALLEY, 'Current.');
+  await page.keyboard.type('x');
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  expect((await para('Current.x'))!.lines).toHaveLength(live!.lines.length);
+  expect(Math.abs((await followingTop()) - original)).toBeLessThan(0.02);
+});
 
 test('text deleted above a heading: the heading and the paragraph under it go up with it at once (REST-IN-STEP)', async ({
   browser,

@@ -301,12 +301,10 @@ type Ctx = {
   sizes: number;
   /** What `settledOf` last said of each block, and from what (`settledFor`). */
   settled: WeakMap<PMNode, SettledFrom>;
-  /**
-   * How many lines the build the page is settled on set a text block in that has been typed in
-   * since (`Block.built`): those of its pin before the first key, handed on from key to key
-   * (`Typing.from`). Until the next settle, whose build may have seen some of the keys.
-   */
-  carried: WeakMap<PMNode, number>;
+  /** The line counts proved by the current build, independent of the pins in force. */
+  provedLines: WeakMap<PMNode, number>;
+  /** Counts handed on through edits (`Typing.from`) since the current build. */
+  carried: WeakMap<PMNode, number> | null;
   /** A box set where the build put it (`boxSettled`): what it was made from, and the answer. */
   boxAt: WeakMap<
     PMNode,
@@ -561,6 +559,8 @@ const listIndent = (f: Frame) => q(2.5 * f.size);
 /** The old lines of the text block now at `pos`, kept through a composition, or null. */
 type Hold = (pos: number, para: Para, set: Setting) => Line[] | null;
 
+const builtLinesOf = (node: PMNode, ctx: Ctx) => ctx.provedLines.get(node) ?? ctx.carried?.get(node);
+
 /** The lines of a text block: from the cache, or held through a composition, or broken now. */
 function partOf(
   node: PMNode,
@@ -589,11 +589,10 @@ function partOf(
       over: had.over,
     };
   const caret = typing !== null && typing.node === node;
-  // Typed in since its pin: as many lines as the build set it in, the block it was typed from.
+  // A plain edit keeps the line count of the block it was typed from.
   if (caret && !pin && typing.from) {
-    const was = ctx.pins.get(typing.from);
-    const lines = was ? was.ends.length + 1 : ctx.carried.get(typing.from);
-    if (lines !== undefined) ctx.carried.set(node, lines);
+    const lines = builtLinesOf(typing.from, ctx);
+    if (lines !== undefined) (ctx.carried ??= new WeakMap()).set(node, lines);
   }
   // Far from the screen and not broken for this setting: the lines it had stand for now, or an
   // estimate (far.ts). It is broken in a later step, or once it comes near.
@@ -721,14 +720,13 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
 }
 
 /**
- * How many lines the build set a block's text blocks in (`Block.built`): each its pin's, or, typed
- * in since, the count it carried (`Ctx.carried`). Undefined if that is not known of every one.
+ * How many lines the build set a block's text blocks in (`Block.built`), counting edits that
+ * carried the build's count. Undefined if that count is missing for any text block.
  */
 function builtOf(parts: readonly Part[], ctx: Ctx): number | undefined {
   let lines = 0;
   for (const part of parts) {
-    const pin = ctx.pins.get(part.node);
-    const n = pin ? pin.ends.length + 1 : ctx.carried.get(part.node);
+    const n = builtLinesOf(part.node, ctx);
     if (n === undefined) return undefined;
     lines += n;
   }
@@ -1597,6 +1595,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   // for; they tell it when a size or a pin changes.
   const pins = new WeakMap<PMNode, Pin>();
   const built = new WeakSet<PMNode>();
+  let lineBuild: string | null = null;
   const now = () => layoutKey.getState(view.state)!;
   /**
    * Lay the view out again: a transaction that changes nothing but what is drawn. Every
@@ -1652,6 +1651,16 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     lastKey: () => lastKey,
     pins,
     built,
+    setBuiltLines(build, proved) {
+      const expired = lineBuild !== build && ctx.carried !== null;
+      if (lineBuild !== build) {
+        lineBuild = build;
+        ctx.carried = null;
+      }
+      ctx.provedLines = new WeakMap();
+      for (const { node, lines } of proved) if (node !== null) ctx.provedLines.set(node, lines);
+      return expired;
+    },
     layout: {
       count: () => now().blocks.length,
       rows: (b) => now().blocks[b].rows,
@@ -1775,7 +1784,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     boxH: new WeakMap(),
     sizes: 0,
     settled: new WeakMap(),
-    carried: new WeakMap(),
+    provedLines: new WeakMap(),
+    carried: null,
     boxAt: new WeakMap(),
   };
   root.dataset.breaker = ctx.policy;
@@ -1819,9 +1829,6 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
             typingOf(old, state, ctx.texts, tr.mapping),
           );
         } else if (told && 'settle' in told) {
-          // Settled on a newer build, which may have seen some of the keys: a block it did not
-          // pin is not known to have the build's lines any more.
-          ctx.carried = new WeakMap();
           next = lay(state.doc, before, before.decos, ctx, near(), null);
         } else if (told)
           next = lay(

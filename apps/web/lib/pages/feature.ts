@@ -31,7 +31,7 @@ import type { EditorView, NodeViewConstructor } from '@tiptap/pm/view';
 import type { AtomSaid } from './erase';
 import type { KeyLayout } from './keys';
 import type { Line } from './lines';
-import type { Pin } from './settle';
+import type { Pin, Proved } from './settle';
 import type { Frame } from './sheets';
 import type { PagesOptions, PagesSource } from './view';
 
@@ -72,6 +72,8 @@ export type FeatureEnv = {
    * build's did (DESIGN 4.2, "Vertical glue"; packages/layout/src/settled.ts).
    */
   built: WeakSet<PMNode>;
+  /** Record the lines proved by this build. True when carried counts in the layout expired. */
+  setBuiltLines(build: string, proved: readonly Proved<PMNode>[]): boolean;
   /** The layout as it is now, by blocks and rows (keys.ts says what each answers). */
   layout: Omit<KeyLayout, 'frame'> & {
     /** How block `b` is placed, for the status (honest.ts). */

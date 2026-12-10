@@ -1461,6 +1461,68 @@ describe('a paragraph moved by whole lines still fits its column', () => {
     expect(page.columns[0].feet).toEqual([{ block: 1, note: 0, from: 0, to: 1 }]);
   });
 
+  test.each([120, 136])('a zero-shift rejoin leaves room for waiting notes in %i px', (height) => {
+    const blocks = [
+      text('before', 1, { at: rows(0, 0, 1) }),
+      text('edited', 6, { changed: true, built: 7, space: 10 }),
+      text('waiting', 2, { notes: [{ row: 1, lines: 1, slices: [1] }] }),
+      text('following', 1, { at: rows(0, 106, 1) }),
+    ];
+    const page = paginateSettled(blocks, noteRules, { ...SHAPE, rest: { ...SHAPE.rest, height } });
+    expect(where(page, blocks)).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/80',
+      height === 120 ? 'following@1/0' : 'following@0/106',
+    ]);
+    expect(page.columns[0].feet).toEqual([{ block: 2, note: 0, from: 0, to: 1 }]);
+    const textBottom = height === 120 ? page.tops[2] + 20 : page.tops[3] + 10;
+    expect(textBottom - page.slices[0].top + 20).toBe(height);
+  });
+
+  test('a zero-shift rejoin budgets all fixed rows and the notes the build proved for them', () => {
+    const blocks = [
+      text('before', 1, { at: rows(0, 0, 1) }),
+      text('edited', 6, { changed: true, built: 7, space: 10 }),
+      text('waiting', 2),
+      text('following', 2, {
+        at: rows(0, 106, 2),
+        notes: [{ row: 1, lines: 3, slices: [0, 0, 0] }],
+      }),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 152 } };
+    const page = paginateSettled(blocks, noteRules, shape);
+    expect(where(page, blocks)).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/80',
+      'following@0/100',
+    ]);
+    expect(page.places[3].fixed).toBeUndefined();
+    expect(page.columns[0].feet).toEqual([{ block: 3, note: 0, from: 0, to: 2 }]);
+    expect(page.columns[1].feet).toEqual([{ block: 3, note: 0, from: 2, to: 3 }]);
+  });
+
+  test('a zero-shift rejoin budgets the notes on both rows kept with a heading', () => {
+    const blocks = [
+      text('before', 1, { at: rows(0, 0, 1) }),
+      text('edited', 6, { changed: true, built: 7, space: 10 }),
+      text('waiting', 2),
+      heading('heading', { space: 0, at: rows(0, 106, 1) }),
+      text('following', 2, { notes: [{ row: 1, lines: 1 }] }),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 150 } };
+    const page = paginateSettled(blocks, noteRules, shape);
+    expect(where(page, blocks)).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/80',
+      'heading@0/100',
+      'following@0/110',
+    ]);
+    expect(page.columns[0].feet).toEqual([{ block: 4, note: 0, from: 0, to: 1 }]);
+  });
+
   test.each([100, 106])('both lines kept with a heading fit in a %i px column', (height) => {
     const blocks = [
       text('edited', 7, { changed: true, built: 4 }),

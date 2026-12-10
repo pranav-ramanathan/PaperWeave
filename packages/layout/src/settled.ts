@@ -290,13 +290,20 @@ export function paginateSettled(
     const tex = probe.feet.length > f.feet.length ? probe.feet.at(-1)!.to : 0;
     return at.filter((s) => s === k).length <= tex ? at : null;
   };
-  /** The notes marked on row `line` of block `b`, just set: its bottom is `y` on the slice. */
-  const notesOf = (b: number, line: number, proven: boolean) => {
+  /** Set the notes marked at row bottom `natural`. A probe need only fill its own foot. */
+  const notesOf = (
+    f: Foot,
+    b: number,
+    line: number,
+    natural: number,
+    proven: boolean,
+    next?: Map<number, NotePart[]>,
+  ) => {
     for (const [i, note] of (blocks[b].notes ?? []).entries()) {
       if (note.row !== line) continue;
-      const at = builds(foot, b, i, note, y, proven);
+      const at = builds(f, b, i, note, natural, proven);
       if (!at) {
-        foot.arrive({ block: b, note: i, from: 0, to: note.lines }, y);
+        f.arrive({ block: b, note: i, from: 0, to: note.lines }, natural);
         continue;
       }
       // Where the build set its lines: a part on each slice it set some on.
@@ -304,8 +311,8 @@ export function paginateSettled(
         let to = from + 1;
         while (to < at.length && at[to] === at[from]) to++;
         const part = { block: b, note: i, from, to };
-        if (at[from] <= k) foot.put(part);
-        else later.set(at[from], [...(later.get(at[from]) ?? []), part]);
+        if (at[from] <= k) f.put(part);
+        else if (next) next.set(at[from], [...(next.get(at[from]) ?? []), part]);
         from = to;
       }
     }
@@ -315,23 +322,29 @@ export function paginateSettled(
    * the room of the notes at its foot and of those marked on these rows (as `notesOf` would set
    * them), the notes' glue shrunk as far as it may.
    */
-  const goalWith = (rows: Rows, from: number, snap?: Snap) => {
+  type RowPosition = (
+    b: number,
+    r: number,
+    i: number,
+  ) => { top: number; proven?: boolean } | undefined;
+  const goalWith = (rows: Rows, from: number, position?: RowPosition) => {
     const f = foot.clone();
     let natural = from;
     let bottom = from;
     rows.forEach(([w, r], i) => {
-      if (r === 0 && snap?.b === w) natural = snap.top;
+      const at = position?.(w, r, i);
+      if (at) natural = at.top;
       else if (r === 0 && !(empty && i === 0)) natural += blocks[w].space ?? 0;
       natural += rowHeight(blocks[w], rules);
       bottom = Math.max(bottom, natural);
-      for (const [ni, note] of (blocks[w].notes ?? []).entries()) {
-        if (note.row !== r) continue;
-        const at = builds(f, w, ni, note, natural, false);
-        if (at) f.put({ block: w, note: ni, from: 0, to: at.filter((s) => s === k).length });
-        else f.arrive({ block: w, note: ni, from: 0, to: note.lines }, natural);
-      }
+      notesOf(f, w, r, natural, !!at?.proven);
     });
     return { end: bottom, goal: f.goal + f.shrink };
+  };
+  /** Keep the page builder's float boundary as well as the notes' room. */
+  const fitsRejoin = (rows: Rows, bottom: number, position: RowPosition) => {
+    const { end, goal } = goalWith(rows, empty ? 0 : y, position);
+    return end <= bottom - Math.max(0, height(k) - goal) + FIT;
   };
   /** Slice `to` (and any before it not yet started) starts with row `line` of block `b`. */
   const open = (to: number, b: number, line: number) => {
@@ -380,7 +393,7 @@ export function paginateSettled(
     lastH = room ?? rowHeight(blocks[b], rules);
     y += lastH;
     empty = false;
-    notesOf(b, line, false);
+    notesOf(foot, b, line, y, false, later);
   };
   /** Set block `b`'s rows from `from` on where the build set them (one it did not prove, below). */
   const fix = (b: number, from: number) => {
@@ -398,7 +411,7 @@ export function paginateSettled(
       empty = false;
       below = false;
       mark = a;
-      notesOf(b, r, true);
+      notesOf(foot, b, r, y, true, later);
     }
     places[b].fixed = from;
   };
@@ -529,7 +542,7 @@ export function paginateSettled(
       for (let i = b; i <= next.block && i < n; i++) {
         if (held[i]) continue;
         const from = i === b ? line : 0;
-        const back = from === 0 && i > after ? rejoins(i, start) : -1;
+        const back = from === 0 && i > after ? rejoins(i, start, bottom) : -1;
         if (typeof back !== 'number') {
           // Keep the rows through the first legal break, including both lines a heading keeps
           // with the next paragraph. Check their notes and the same float limit as the page
@@ -537,18 +550,13 @@ export function paginateSettled(
           const rows: Rows = [];
           for (let w = i; w < back.b; w++)
             for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
-          let [w, r] = [back.b, 0];
-          do {
-            if (!held[w]) rows.push([w, r]);
-            if (++r === rowsOf(blocks[w])) [w, r] = [w + 1, 0];
-          } while (w < n && penaltyAt(flowing, w, r, rules) >= INF_PENALTY);
-          const { end, goal } = goalWith(rows, empty ? 0 : y, back);
-          const noteRoom = Math.max(0, height(k) - goal);
-          if (end <= bottom - noteRoom + FIT) {
+          const end = rejoinEnd(rows, back.b);
+          const position: RowPosition = (w, r) => (w === back.b && r === 0 ? back : undefined);
+          if (end && fitsRejoin(rows, bottom, position)) {
             for (const [block, row] of rows) {
               stack(block, row, block === back.b && row === 0 ? back.top : undefined);
             }
-            resume = [w, r];
+            resume = end;
             break;
           }
         } else if (back >= 0) return [back, 0, false];
@@ -567,6 +575,25 @@ export function paginateSettled(
   };
   /** The rows of the blocks waiting, in order: [block, row]. */
   type Rows = [number, number][];
+  /** Add the rows committed here and those the break penalties keep with them. */
+  const rejoinEnd = (
+    rows: Rows,
+    candidate: number,
+    fixed?: readonly (Anchor | null)[],
+  ): [number, number] | null => {
+    let [b, r] = [candidate, 0];
+    do {
+      const at = b === candidate ? fixed?.[r] : null;
+      if (at && at.slice !== k)
+        return penaltyAt(flowing, b, r, rules) < INF_PENALTY ? [b, r] : null;
+      if (!held[b]) rows.push([b, r]);
+      if (++r === rowsOf(blocks[b])) [b, r] = [b + 1, 0];
+    } while (
+      b < n &&
+      ((fixed && b === candidate) || penaltyAt(flowing, b, r, rules) >= INF_PENALTY)
+    );
+    return [b, r];
+  };
   /** The height of `rows`, set from the head of a slice (`head`) or below a row. */
   const tall = (rows: Rows, head: boolean) => {
     let h = 0;
@@ -661,9 +688,9 @@ export function paginateSettled(
    * nothing waits and the proven row before is itself in the way (a picture taller than the room
    * the build gave it: the rows after it are laid out below it, never under it, G1-F8). At the
    * head of a slice where the build set a float (written further down: the first page's `[t]`
-   * table, INV-1), they are set below the float, as at the head of a later slice. Without `give`,
-   * only where they fit as they are, their glue and the proven row's whole: neither fitted, nor
-   * set over the proven row by a SHARE of a row (`rejoins`, after a paragraph typed taller).
+   * table, INV-1), they are set below the float, as at the head of a later slice. With `limit`,
+   * a zero-shift rejoin keeps the waiting rows and their glue whole and checks the column's
+   * budget through the proven rows and their first legal break before setting any of them.
    *
    * On a later slice: cut where the page builder may cut, as much as fits staying on this slice
    * and the rest at the head of `to`'s, below a float there: under a float they are set down to
@@ -674,7 +701,13 @@ export function paginateSettled(
    * the column: G1-F16). (Past a whole column's foot, as the page builder itself may set a block
    * that cannot be cut, they are kept as before: nothing is drawn there.)
    */
-  const between = (wait: number[], b: number, line: number, to: Anchor, give = true): boolean => {
+  const between = (
+    wait: number[],
+    b: number,
+    line: number,
+    to: Anchor,
+    limit?: number,
+  ): boolean => {
     const rows: Rows = [];
     for (const w of wait) for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
     const after = line === 0 ? (blocks[b].space ?? 0) : 0;
@@ -685,21 +718,33 @@ export function paginateSettled(
       // the float, as at the head of a later slice: down to the proven row, or fitted into the
       // room between the two.
       const head = empty ? headOf(floats, k, to.top) : 0;
+      if (limit !== undefined) {
+        const h = tall(rows, empty);
+        const first = head > 0 && rows.length ? Math.max(head, to.top - after - h) : undefined;
+        if ((first ?? used) + h + (rows.length || !empty ? after : 0) > to.top + FIT) return false;
+        const committed = [...rows];
+        const at = anchors[b]!;
+        if (!rejoinEnd(committed, b, at)) return false;
+        const position: RowPosition = (w, r, i) => {
+          const a = w === b ? at[r] : null;
+          if (a) return { top: a.top, proven: true };
+          if (i === 0 && first !== undefined) return { top: first };
+        };
+        if (!fitsRejoin(committed, limit, position)) return false;
+        rows.forEach(([w, r], i) => stack(w, r, i === 0 ? first : undefined));
+        return true;
+      }
       if (head > 0 && rows.length) {
         const room = to.top - head;
         if (tall(rows, true) + after <= room + FIT) {
           const first = to.top - after - tall(rows, true);
           rows.forEach(([w, r], i) => stack(w, r, i === 0 ? Math.max(head, first) : undefined));
-        } else if (give && fits(rows, room)) fit(rows, head, to.top, after, true);
+        } else if (fits(rows, room)) fit(rows, head, to.top, after, true);
         else return false;
         return true;
       }
-      // Without `give`: only as they are, their glue and the proven row's above it whole.
-      const asTheyAre = give
-        ? !over(rows, b, to)
-        : used + tall(rows, empty) + (rows.length || !empty ? after : 0) <= to.top + FIT;
-      if (asTheyAre) rows.forEach(([w, r]) => stack(w, r));
-      else if (give && fits(rows, to.top - used)) fit(rows, used, to.top, after, empty);
+      if (!over(rows, b, to)) rows.forEach(([w, r]) => stack(w, r));
+      else if (fits(rows, to.top - used)) fit(rows, used, to.top, after, empty);
       else return false;
       return true;
     }
@@ -806,7 +851,7 @@ export function paginateSettled(
    * is laid out is paragraphs only and, set under what is set, they would leave half a row of
    * room or more above it, less what the page's glue lacks against TeX's between them (`lack`).
    */
-  const rejoins = (i: number, start: number): number | Snap => {
+  const rejoins = (i: number, start: number, bottom: number): number | Snap => {
     let j = i;
     while (j < n && !anchors[j] && !blocks[j].changed && !apart[j] && !held[j]) j++;
     const at = anchors[j];
@@ -843,7 +888,7 @@ export function paginateSettled(
         here ? grown : -Infinity,
         from + lh * Math.ceil((under - a.top - from - FIT) / lh),
       );
-      if (Math.abs(by) <= FIT) return feetAsBuilt() && between(wait, j, 0, a, false) ? j : -1;
+      if (Math.abs(by) <= FIT) return feetAsBuilt() && between(wait, j, 0, a, bottom) ? j : -1;
       const top = a.top + by;
       if (Math.abs(top - under) <= FIT) return -1;
       return { b: j, top };
