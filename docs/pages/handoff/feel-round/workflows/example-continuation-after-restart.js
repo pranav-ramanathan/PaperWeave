@@ -22,6 +22,8 @@ export const meta = {
 /* eslint-disable -- a Workflow-tool script kept as reference; the tool provides agent, parallel, pipeline and phase */
 // The advisor's model (the frontier reasoning class), passed as args.advisorModel when run.
 const ADVISOR_MODEL = args && args.advisorModel;
+// The coder's model (the strong coder class) for builds, skeptics and fixes, passed as args.coderModel.
+const CODER_MODEL = args && args.coderModel;
 
 const S = '/tmp/claude-0/-home-user/9ccad506-fb98-50eb-93c3-2042155a9fb3/scratchpad';
 const PLAN = `${S}/feel/advisor-plan.json`;
@@ -163,7 +165,7 @@ const results = await pipeline(
   (t) =>
     agent(
       `${GOAL}\n${RULES(t)}\n${RESUMING}\n\n${t.task}\n\nReturn the PR you opened (with auto-merge on) and its evidence.`,
-      { label: `build:${t.name}`, phase: 'Build', schema: BUILT },
+      { label: `build:${t.name}`, phase: 'Build', schema: BUILT, model: CODER_MODEL },
     ),
   async (built, t) => {
     if (!built || !built.pr) return { step: t.name, built };
@@ -184,6 +186,7 @@ const results = await pipeline(
             {
               label: `verify:${t.name}:${(f.title || '').slice(0, 24)}`,
               phase: 'Verify',
+              model: CODER_MODEL,
               schema: VERDICT,
             },
           ).then((v) => ({ ...f, verdict: v })),
@@ -205,7 +208,7 @@ const results = await pipeline(
     if (!r || !r.built || !((r.upheld || []).length || (r.minors || []).length)) return r;
     const fix = await agent(
       `${GOAL}\n${RULES(t)}\nYou continue PR #${r.built.pr} (branch pages/${t.name}, worktree /home/user/PaperWeave/.claude/worktrees/${t.name}; if it is gone, add it again from origin/pages/${t.name} without -b). First: git fetch, and check whether the PR has merged (gh api repos/pranav-ramanathan/PaperWeave/pulls/${r.built.pr} --jq .merged). If it has, make a new branch pages/${t.name}-review from origin/main in a new worktree .claude/worktrees/${t.name}-review and open a follow-up PR for the fixes (with auto-merge on). If not, push to the same branch.\nThe advisor's review, with a coder skeptic's check on each serious finding:\n${JSON.stringify({ upheld: r.upheld, minors: r.minors, advice: r.review.nextAdvice }, null, 1)}\nFix every upheld finding, and each minor where it is small, each with a test that fails without the fix first. Where you are sure a finding is wrong, give the proof instead. Add an "After review" section to the PR body (gh api -X PATCH .../pulls/<n> -F body=@<file>, keeping the ending lines).`,
-      { label: `fix:${t.name}`, phase: 'Fix', schema: FIXED },
+      { label: `fix:${t.name}`, phase: 'Fix', schema: FIXED, model: CODER_MODEL },
     );
     return { ...r, fix };
   },

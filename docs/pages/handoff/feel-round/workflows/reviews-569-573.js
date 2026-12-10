@@ -15,6 +15,8 @@ export const meta = {
 /* eslint-disable -- a Workflow-tool script kept as reference; the tool provides agent, parallel, pipeline and phase */
 // The advisor's model (the frontier reasoning class), passed as args.advisorModel when run.
 const ADVISOR_MODEL = args && args.advisorModel;
+// The coder's model (the strong coder class) for builds, skeptics and fixes, passed as args.coderModel.
+const CODER_MODEL = args && args.coderModel;
 
 const S = '/tmp/claude-0/-home-user/9ccad506-fb98-50eb-93c3-2042155a9fb3/scratchpad';
 const PLAN = `${S}/feel/advisor-plan.json`;
@@ -178,6 +180,7 @@ const results = await pipeline(
             {
               label: `verify:${t.name}:${(f.title || '').slice(0, 24)}`,
               phase: 'Verify',
+              model: CODER_MODEL,
               schema: VERDICT,
             },
           ).then((v) => ({ ...f, verdict: v })),
@@ -199,7 +202,7 @@ const results = await pipeline(
     if (!r || !r.review || !((r.upheld || []).length || (r.minors || []).length)) return r;
     const fix = await agent(
       `${GOAL}\n${RULES(t)}\nPR #${t.pr} (step ${t.name}) has merged, so ignore the "Your worktree" line above: make a new branch pages/${t.name}-review from origin/main in a new worktree (git -C /home/user/PaperWeave fetch -q origin && git -C /home/user/PaperWeave worktree add .claude/worktrees/${t.name}-review -b pages/${t.name}-review origin/main, then pnpm install --frozen-lockfile --prefer-offline) and open a follow-up PR for the fixes (title starting "Pages ${t.id}, after review: ", with auto-merge on).\nThe advisor's review, with a coder skeptic's check on each serious finding:\n${JSON.stringify({ upheld: r.upheld, minors: r.minors, refuted: r.refuted, advice: r.review.nextAdvice }, null, 1)}\nFix every upheld finding, and each minor where it is small, each with a test that fails without the fix first. Where you are sure a finding is wrong, give the proof instead. Other builders are changing view.ts, lines.ts, settle.ts, the feel baseline, PagesView.ts and nodes/*: keep your change small, and merge main in before opening the PR. The PR body says what each fix is, with its evidence, and ends with exactly:\n${PR_END}`,
-      { label: `fix:${t.name}`, phase: 'Fix', schema: FIXED },
+      { label: `fix:${t.name}`, phase: 'Fix', schema: FIXED, model: CODER_MODEL },
     );
     return { ...r, fix };
   },
