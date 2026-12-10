@@ -5,7 +5,7 @@
 // its LaTeX: `\textsuperscript{*}` as nineteen characters of typewriter where TeX set one small
 // raised star. The line was then far wider than TeX's: pinned, it ran on past its column into the
 // next one; broken by the page, the paragraph took a row more than TeX's and its last row was
-// drawn over the paragraph below it (ICML kit, sheet 3).
+// drawn over the paragraph below it (the owner's conference paper, sheet 3).
 //
 // These are set here as LaTeX sets them, without a build:
 //
@@ -104,8 +104,9 @@ const SYMBOLS: Record<string, string> = {
 
 /**
  * Commands that print nothing where they stand: they start a page or a column, turn the columns,
- * or set how the paragraphs after them are set (ICML's appendix: `\newpage \appendix \onecolumn`
- * as a paragraph of their own). The layout reads what they do (sheets.ts `columnSwitch`).
+ * or set how the paragraphs after them are set (a conference kit's appendix: `\newpage
+ * \appendix \onecolumn` as a paragraph of their own). The layout reads what they do (sheets.ts
+ * `columnSwitch`).
  */
 const NOTHING = new Set([
   ...['newpage', 'clearpage', 'cleardoublepage', 'pagebreak', 'nopagebreak', 'appendix'],
