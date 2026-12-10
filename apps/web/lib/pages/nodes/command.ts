@@ -58,7 +58,10 @@ export type Shown = {
    * as another the build printed, cite.ts).
    */
   room?: string;
-  /** How wide the build set it, in ems of its size (printed.ts `Run.em`, G1-F18). */
+  /**
+   * How wide the build set it, in ems of its size (printed.ts `Run.em`, G1-F18); for one set by
+   * the page in the typewriter face, as wide as the build sets those characters (rawcmd.ts).
+   */
   em?: number;
   /** It is one of TeX's logos: drawn as the kernel sets it (logo.ts), spelled as `text`. */
   logo?: boolean;
@@ -405,9 +408,17 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
    * at (half again as wide, or less than two thirds): they are then as wide as they are.
    */
   const boxOf = (shown: Shown, marks: readonly string[]) => {
-    if (shown.em === undefined || shown.how !== 'build') return null;
+    if (shown.em === undefined || (shown.how !== 'build' && shown.how !== 'typeset')) return null;
     const face = classesOf(shown.face, marks);
-    const natural = measure(shown.text, marks, shown.mono, liftOf(shown), undefined, face, shown.logo);
+    const natural = measure(
+      shown.text,
+      marks,
+      shown.mono,
+      liftOf(shown),
+      undefined,
+      face,
+      shown.logo,
+    );
     const width = measure(shown.text, marks, shown.mono, liftOf(shown), shown.em, face, shown.logo);
     const fit = width / natural;
     return natural > 0 && fit > 2 / 3 && fit < 1.5 ? { em: shown.em, width, fit } : null;
@@ -548,9 +559,9 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
           ? `${this.kind.noun} ${shown.text}: ${shown.says}`
           : shown.how === 'pending'
             ? `${this.kind.noun}, not built yet: ${shown.says}`
-          : shown.how === 'quiet'
-            ? `${this.kind.noun}, not printed: ${shown.says}`
-            : `${this.kind.noun} ${shown.says}`,
+            : shown.how === 'quiet'
+              ? `${this.kind.noun}, not printed: ${shown.says}`
+              : `${this.kind.noun} ${shown.says}`,
       );
     }
 

@@ -39,6 +39,23 @@ export const isCommandNode = (node: PMNode) =>
   isCommand(node.attrs.src);
 
 /**
+ * How wide the paper's typewriter face sets one character, in ems of the body's size, where the
+ * build proved how wide it set a command in it (`Run.em`: `\verb|--draft|`, 4.2 em for seven
+ * characters): a fixed-pitch face sets every character as wide. The middle of those it proved.
+ */
+const advances = new WeakMap<ReadonlyMap<string, Run>, number | null>();
+export function monoAdvance(runs: ReadonlyMap<string, Run>): number | undefined {
+  if (!advances.has(runs)) {
+    const each = [...runs.values()]
+      .filter((r) => r.mono && r.em !== undefined && [...r.text].length >= 3)
+      .map((r) => r.em! / [...r.text].length)
+      .sort((a, b) => a - b);
+    advances.set(runs, each.length ? each[(each.length - 1) >> 1]! : null);
+  }
+  return advances.get(runs) ?? undefined;
+}
+
+/**
  * What a command shows: what the build printed, in the face its LaTeX names (`macros`: the
  * paper's definitions); else what the page sets for it (macro.ts); else, for a paper's macro that
  * stands for a citation, what `cite` draws for that citation (cite.ts); else its LaTeX.
@@ -57,6 +74,11 @@ export function commandShown(
       // Set by the page, not proven by a build: no width the PDF said, the face its LaTeX names.
       const shown: Shown = { text: set.text, how: 'typeset', says: src };
       if (set.mono) shown.mono = true;
+      // In the typewriter face, as wide as the paper's sets it, where a build has shown how wide
+      // that is (an address of 26 characters is 15.6 em in Courier; the page's own monospaced face
+      // is wider, and the line it was on, full in the PDF, was too wide for its column).
+      const advance = set.mono && !set.sup && !set.sub ? monoAdvance(runs) : undefined;
+      if (advance) shown.em = Math.round(advance * [...set.text].length * 1e4) / 1e4;
       if (set.sup) shown.sup = true;
       if (set.sub) shown.sub = true;
       if (set.logo) shown.logo = true;

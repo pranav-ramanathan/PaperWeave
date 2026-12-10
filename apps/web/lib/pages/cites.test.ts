@@ -1,5 +1,6 @@
-// Pages, citations and references (P26): what each shows (the build's print, else the key, muted),
-// which command text may replace one, and how the feed asks each build what it printed.
+// Pages, citations and references (P26): what each shows (the build's print, else what the latest
+// build's labels say it prints, else a placeholder: PRINTED-INLINE), which command text may
+// replace one, and how the feed asks each build what it printed.
 import type { LineMap } from '@paperweave/latex';
 import { describe, expect, test, vi } from 'vitest';
 import type { Bibliography } from '../bibliography';
@@ -22,6 +23,7 @@ vi.mock('./printed', async (actual) => ({
 import type { Run } from './printed';
 const run = (text: string, mono = false): Run => ({ text, mono });
 import type { Heard } from './settle';
+import type { Here } from './carry';
 import type { Build } from '@paperweave/server';
 
 const NONE: Bibliography = { entries: {}, known: false };
@@ -40,11 +42,15 @@ describe('citations', () => {
     expect(citeKeys('\\cite')).toEqual([]);
   });
 
-  test('before a build, the key; after one, what it printed', () => {
+  // PRINTED-INLINE: before a build a citation was its keys, muted: LaTeX the PDF never shows.
+  // It is now a mark in the text's colour, as wide as its keys until a citation of its command
+  // has been printed (the test below).
+  test('before a build, a placeholder as wide as its keys; after one, what it printed', () => {
     expect(citeShown('\\cite{a,b}', new Map(), NONE)).toEqual({
-      text: 'a, b',
-      how: 'key',
+      text: '…',
+      how: 'pending',
       says: 'a, b',
+      room: 'a, b',
     });
     const printed = new Map([['\\cite{a,b}', '[1, 2]']]);
     expect(citeShown('\\cite{a,b}', printed, NONE).text).toBe('[1, 2]');
@@ -56,9 +62,55 @@ describe('citations', () => {
       text: '[?]',
       how: 'unknown',
     });
-    // One that is there, or only some of them: the keys stand in.
-    expect(citeShown('\\cite{knuth84}', new Map(), BIB).how).toBe('key');
-    expect(citeShown('\\cite{knuth84,nobody}', new Map(), BIB).how).toBe('key');
+    // One that is there, or only some of them: not built yet (PRINTED-INLINE: a placeholder,
+    // where the keys stood in).
+    expect(citeShown('\\cite{knuth84}', new Map(), BIB).how).toBe('pending');
+    expect(citeShown('\\cite{knuth84,nobody}', new Map(), BIB).how).toBe('pending');
+  });
+
+  // PRINTED-INLINE (the owner, 9 December: the PDF has no LaTeX in it). A citation written since
+  // the last build, or in a paragraph the line map could not prove, was drawn as its key, muted.
+  test('not printed where it stands: as the latest build says it prints, the print first', () => {
+    const typed = (src: string) => (src === '\\citep{roe21}' ? '(Roe, 2021)' : undefined);
+    expect(citeShown('\\citep{roe21}', new Map(), BIB, typed)).toEqual({
+      text: '(Roe, 2021)',
+      how: 'build',
+      says: 'roe21',
+    });
+    const printed = new Map([['\\citep{roe21}', '(Roe, 2022)']]);
+    expect(citeShown('\\citep{roe21}', printed, BIB, typed).text).toBe('(Roe, 2022)');
+    // A key the bibliography does not have is still "[?]".
+    expect(citeShown('\\citep{nobody}', new Map(), BIB, typed).how).toBe('unknown');
+  });
+
+  test('not built and not known: a placeholder as wide as a printed citation of its command', () => {
+    const printed = new Map([
+      ['\\ref{sec:a}', 'Section 2'],
+      ['\\citet{doe20}', 'Doe (2020)'],
+      ['\\citep{doe20}', '(Doe, 2020)'],
+      ['\\citep{doe20,roe21}', '(Doe, 2020; Roe, 2021)'],
+      ['\\cite{doe20}', '[1]'],
+    ]);
+    // Of its command and its number of keys, between the brackets it is printed in.
+    expect(citeShown('\\citep{new1}', printed, NONE)).toEqual({
+      text: '(…)',
+      how: 'pending',
+      says: 'new1',
+      room: '(Doe, 2020)',
+    });
+    expect(citeShown('\\citep{new1,new2}', printed, NONE).room).toBe('(Doe, 2020; Roe, 2021)');
+    expect(citeShown('\\citep{new1,new2,new3}', printed, NONE).room).toBe('(Doe, 2020)');
+    expect(citeShown('\\cite{new1}', printed, NONE)).toMatchObject({ text: '[…]', room: '[1]' });
+    // Not printed in brackets: the mark alone, as wide as the print.
+    expect(citeShown('\\citet{new1}', printed, NONE)).toMatchObject({
+      text: '…',
+      room: 'Doe (2020)',
+    });
+    // No citation of its command printed: as wide as its keys.
+    expect(citeShown('\\citeauthor{new1}', printed, NONE)).toMatchObject({
+      text: '…',
+      room: 'new1',
+    });
   });
 
   test('\\nocite prints nothing', () => {
@@ -245,8 +297,103 @@ describe('any other inline command (G1)', () => {
     });
     expect(commandShown('\\TeX', logos).text).toBe('TeX');
     expect(commandShown('\\LaTeXe', logos).text).toBe('LaTeX2ε');
-    // Before a build, its LaTeX stands in, as for any command.
-    expect(commandShown('\\LaTeX', new Map()).how).toBe('source');
+    // PRINTED-INLINE: before a build, set by the page as the kernel sets it (where its LaTeX stood
+    // in, as for any command).
+    expect(commandShown('\\LaTeX', new Map())).toEqual({
+      text: 'LaTeX',
+      how: 'typeset',
+      says: '\\LaTeX',
+      logo: true,
+    });
+  });
+
+  // PRINTED-INLINE (the owner's ICML paper, sheet 3): a command no build had printed, or whose
+  // print the line map could not read (a raised mark is off its line; an address holds a full
+  // stop), was drawn as its LaTeX: `\textsuperscript{*}` nineteen characters wide where TeX set one
+  // small star, and the line ran on into the next column.
+  test('not printed: set by the page as LaTeX sets it, where it knows how', () => {
+    const none = new Map<string, Run>();
+    const shown = (src: string, macros?: Record<string, string>) => commandShown(src, none, macros);
+    expect(shown('\\textsuperscript{*}')).toEqual({
+      text: '*',
+      how: 'typeset',
+      says: '\\textsuperscript{*}',
+      sup: true,
+    });
+    expect(shown('\\textsubscript{2}')).toMatchObject({ text: '2', sub: true });
+    expect(shown('\\url{http://pages.example/v1.2/}')).toEqual({
+      text: 'http://pages.example/v1.2/',
+      how: 'typeset',
+      says: '\\url{http://pages.example/v1.2/}',
+      mono: true,
+    });
+    expect(shown('\\verb|--draft|')).toMatchObject({ text: '--draft', mono: true });
+    expect(shown('\\verb*|a b|').text).toBe('a␣b');
+    expect(shown('\\href{http://a.example}{the site}')).toMatchObject({ text: 'the site' });
+    expect(shown('\\href{http://a.example}{the site}').mono).toBeUndefined();
+    expect(shown('\\lstinline|q.len|')).toMatchObject({ text: 'q.len' });
+    expect(shown('\\mintinline{python}{x = 1}')).toMatchObject({ text: 'x = 1', mono: true });
+    expect(shown('\\dag').text).toBe('†');
+    // A face around any of them: in its face (macroface.ts).
+    expect(shown('\\textsf{Ward}')).toMatchObject({ text: 'Ward', how: 'typeset' });
+    expect(shown('\\texttt{\\textsuperscript{a}}')).toMatchObject({
+      text: 'a',
+      sup: true,
+      mono: true,
+    });
+    // A paper's macro, through its body.
+    const macros = { '\\email': '\\texttt{#1}', '\\ours': 'Weave', '\\eq': '\\textsuperscript{*}' };
+    expect(shown('\\email{a@b.example}', macros)).toMatchObject({
+      text: 'a@b.example',
+      mono: true,
+    });
+    expect(shown('\\ours{}', macros)).toMatchObject({ text: 'Weave', how: 'typeset' });
+    expect(shown('\\eq', macros)).toMatchObject({ text: '*', sup: true });
+    // In the typewriter face, as wide as the build set its typewriter characters where it proved
+    // how wide (seven in 4.2 em: 0.6 em each, Courier's); a raised one is not.
+    const proven = new Map<string, Run>([
+      ['\\verb|--draft|', { text: '--draft', mono: true, em: 4.2 }],
+      ['\\method{}', { text: 'Weave', mono: false, em: 2.9 }],
+    ]);
+    expect(commandShown('\\url{http://a.example/}', proven)).toEqual({
+      text: 'http://a.example/',
+      how: 'typeset',
+      says: '\\url{http://a.example/}',
+      mono: true,
+      em: 10.2,
+    });
+    expect(commandShown('\\texttt{\\textsuperscript{a}}', proven).em).toBeUndefined();
+    expect(commandShown('\\textsf{Ward}', proven).em).toBeUndefined();
+    // What the page cannot set is its LaTeX, as before.
+    expect(shown('\\other{}').how).toBe('source');
+    expect(shown('\\url{a\\b}').how).toBe('source');
+    // Printed by a build: its print, raised where its LaTeX raises it.
+    const runs = new Map<string, Run>([
+      ['\\textsuperscript{*}', { text: '*', mono: false, em: 0.5 }],
+    ]);
+    expect(commandShown('\\textsuperscript{*}', runs)).toEqual({
+      text: '*',
+      how: 'build',
+      says: '\\textsuperscript{*}',
+      mono: false,
+      sup: true,
+    });
+  });
+
+  test("a paper's macro that stands for a citation is drawn as that citation", () => {
+    const macros = { '\\yrcite': '\\citeyearpar{#1}', '\\cite': '\\citep{#1}' };
+    const cite = (src: string) =>
+      citeShown(src, new Map(), NONE, (s) => (s === '\\citeyearpar{roe21}' ? '(2021)' : undefined));
+    expect(commandShown('\\yrcite{roe21}', new Map(), macros, cite)).toEqual({
+      text: '(2021)',
+      how: 'build',
+      says: '\\yrcite{roe21}',
+    });
+    expect(commandShown('\\yrcite{new1}', new Map(), macros, cite)).toMatchObject({
+      text: '…',
+      how: 'pending',
+      says: '\\yrcite{new1}',
+    });
   });
 
   test('the command kind: one command by itself replaces one', () => {
@@ -301,7 +448,7 @@ const heard = (id: string | null): Heard => ({
 // A map with one exact block: the feed only reads it through printed.ts, tested there.
 const MAP = { v: 1, revision: 'r', blocks: [], pages: [] } as unknown as LineMap;
 
-function rig(over: Partial<FeedDeps> = {}) {
+function rig(over: Partial<FeedDeps> = {}, here: () => Here<unknown>[] = () => []) {
   const asked: string[] = [];
   const told: string[] = [];
   const differed: boolean[] = [];
@@ -324,7 +471,7 @@ function rig(over: Partial<FeedDeps> = {}) {
   };
   const feed = printedFeed(
     {
-      here: () => [],
+      here,
       file: () => 'main.tex',
       told: (b, differs) => {
         told.push(b);
@@ -371,6 +518,45 @@ describe('the feed', () => {
       ['\\cite{k}', '[3]'],
       ['\\ref{a}', '2'],
     ]);
+  });
+
+  // PRINTED-INLINE: a citation written since the last build was its key until a build had seen it.
+  test("a citation no build printed where it stands: by the latest build's labels, drawn again when they change", async () => {
+    const cites = {
+      k: { number: '1', year: '1984', short: 'Knuth' },
+      l: { number: '2', year: '2014', short: 'Larson' },
+    };
+    let map: unknown = { ...MAP, cites };
+    const text = 'See \\citet{l}.';
+    const here = [
+      { node: {}, text, start: 0, pieces: [{ k: 'atom', type: 'cite', s: 4, e: 13 }] },
+    ] as unknown as Here<unknown>[];
+    const r = rig({ fetch: async () => ({ status: 200, json: async () => map }) }, () => here);
+    const proves = () => answers.push(new Map([['\\citet{k}', run('Knuth (1984)')]]));
+    proves();
+    r.hear(heard('b1'));
+    await settled();
+    expect(r.feed.cite('\\citet{l}')).toBe('Larson (2014)');
+    expect(r.feed.cite('\\citet{z}')).toBeUndefined();
+    // The same print and the same labels: nothing to draw again.
+    proves();
+    r.hear(heard('b2'));
+    await settled();
+    expect(r.differed).toEqual([true, false]);
+    // Another year for the key: drawn again, though nothing printed changed.
+    map = { ...MAP, cites: { ...cites, l: { ...cites.l, year: '2015' } } };
+    proves();
+    r.hear(heard('b3'));
+    await settled();
+    expect(r.feed.cite('\\citet{l}')).toBe('Larson (2015)');
+    expect(r.differed).toEqual([true, false, true]);
+    // A build whose map has no labels: the last ones stand.
+    map = MAP;
+    proves();
+    r.hear(heard('b4'));
+    await settled();
+    expect(r.feed.cite('\\citet{l}')).toBe('Larson (2015)');
+    expect(r.differed).toEqual([true, false, true, false]);
   });
 
   test('asks a build with a PDF once, and says when it has what it printed', async () => {

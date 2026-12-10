@@ -69,6 +69,35 @@ const SYMBOLS: Record<string, string> = {
   textordfeminine: 'ª',
   textordmasculine: 'º',
   checkmark: '✓',
+  textless: '<',
+  textgreater: '>',
+  ldots: '…',
+  dots: '…',
+  textellipsis: '…',
+  textendash: '–',
+  textemdash: '—',
+  textquoteleft: '‘',
+  textquoteright: '’',
+  textquotedblleft: '“',
+  textquotedblright: '”',
+  textregistered: '®',
+  texttrademark: '™',
+  textcopyright: '©',
+  copyright: '©',
+  textdegree: '°',
+  pounds: '£',
+  textsterling: '£',
+  ss: 'ß',
+  ae: 'æ',
+  AE: 'Æ',
+  oe: 'œ',
+  OE: 'Œ',
+  aa: 'å',
+  AA: 'Å',
+  o: 'ø',
+  O: 'Ø',
+  l: 'ł',
+  L: 'Ł',
 };
 
 /** The face commands, whose words are printed as they are (their face is macroface.ts's). */
@@ -211,7 +240,10 @@ function set(src: string, macros: Readonly<Record<string, string>>, depth: numbe
  * What the page sets for an inline command written as `src`, from its LaTeX alone (`macros`: the
  * paper's definitions, by name with its backslash), or null where it does not set it.
  */
-export function typeset(src: string, macros: Readonly<Record<string, string>> = {}): Typeset | null {
+export function typeset(
+  src: string,
+  macros: Readonly<Record<string, string>> = {},
+): Typeset | null {
   return set(src.trim(), macros, 0);
 }
 

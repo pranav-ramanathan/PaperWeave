@@ -1,8 +1,9 @@
 // Pages, citations and references as the build printed them (P26; DESIGN 2.3). Runs only where the
 // web server was started with PAGES=1 (README.md, "Test slots").
 //
-// - Before a build has printed them, a citation or a reference is its key, muted, and the page
-//   shows no LaTeX. Once the build has, it is what the PDF has where the command stands: "[2]",
+// - Before a build has printed them, a citation is a placeholder in the text's colour (PRINTED-
+//   INLINE: it was its key, muted, which is LaTeX the PDF never shows), a reference its key, muted,
+//   and the page shows no LaTeX. Once the build has, it is what the PDF has where the command stands: "[2]",
 //   "[1, 2]", "2". Every paragraph the build saw is then set on TeX's own lines, and each of its
 //   lines is a line of the PDF, word for word: so what the breaker measured for a citation is what
 //   TeX printed, and no pinned line is wider than its column.
@@ -240,7 +241,7 @@ async function wrong(page: Page) {
 const field = (page: Page, what: 'citation' | 'reference') =>
   page.getByRole('textbox', { name: `LaTeX of ${what}` });
 
-test('a citation is its key until the build prints it; Enter opens the command; the bytes around it stay', async ({
+test('a citation is a placeholder until the build prints it; Enter opens the command; the bytes around it stay', async ({
   browser,
 }) => {
   test.setTimeout(300_000);
@@ -249,15 +250,18 @@ test('a citation is its key until the build prints it; Enter opens the command; 
   await signInWithPaper(page, email, `Cites ${run}`, FILES);
   await settled(page);
 
-  // Not yet printed: the keys, muted, and none of their commands on the page.
-  await expect(page.locator(CITES)).toHaveText([
-    'shapiro2011',
-    'nicolaescu2016, shapiro2011',
-    'nicolaescu2016',
-  ]);
+  // Not yet printed: each citation a placeholder in the text's colour, named by its keys to a
+  // reader (PRINTED-INLINE: it was its keys, muted); the references their keys, muted; and none of
+  // their commands on the page.
+  await expect(page.locator(CITES)).toHaveText(['…', '…', '…']);
+  await expect(page.locator(CITES).nth(1)).toHaveAttribute(
+    'aria-label',
+    'citation, not built yet: nicolaescu2016, shapiro2011',
+  );
   await expect(page.locator(REFS)).toHaveText(['sec:method', 'sec:intro', 'sec:intro']);
   await expect(page.locator(GALLEY)).not.toContainText(COMMANDS);
-  await expect(page.locator(CITES).first()).toHaveCSS('color', 'rgb(89, 89, 89)');
+  await expect(page.locator(CITES).first()).not.toHaveCSS('color', 'rgb(89, 89, 89)');
+  await expect(page.locator(REFS).first()).toHaveCSS('color', 'rgb(89, 89, 89)');
   expect(await wrong(page)).toEqual([]);
 
   // The build runs and is mapped; the page has not heard of it.
@@ -273,7 +277,7 @@ test('a citation is its key until the build prints it; Enter opens the command; 
       { message: 'the build has a line map', timeout: 60_000, intervals: [500] },
     )
     .toBe(200);
-  await expect(page.locator(CITES).first()).toHaveText('shapiro2011');
+  await expect(page.locator(CITES).first()).toHaveText('…');
   const before = (await fileText(page))!;
   expect(before).toBe(MAIN);
 

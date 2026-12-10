@@ -6,6 +6,7 @@ import {
   citeParts,
   drawableCites,
   noteText,
+  withNatbib,
 } from './citeform';
 
 // What pdflatex printed and pdf.js read for each citation of three small papers (CITE-AUX), and
@@ -269,5 +270,108 @@ describe('a citation drawn in the form proven citations of its command print', (
         odd,
       ).size,
     ).toBe(0);
+  });
+});
+
+// PRINTED-INLINE: the owner's paper cites with natbib's \citep, \citet and a style's \yrcite. A
+// citation of a command no proven citation showed (a \citet where the PDF proved only \citep's)
+// was drawn as its key until a build printed it where it stands. natbib prints each of its
+// author-year commands from the same four marks (natbib.sty), so one proven citation says how the
+// others print.
+describe("natbib's commands the PDF did not prove, by natbib's rules", () => {
+  const nat = (printed: [string, string][], paper = '', aliases = {}) =>
+    withNatbib(forms(printed, NAT), NAT, paper, aliases);
+
+  test("one proven \\citep: the other commands, in its marks and natbib's defaults", () => {
+    const f = nat([['\\citep{knuth1984}', '(Knuth, 1984)']]);
+    const drawn = (src: string) => citeByForm(src, f, NAT);
+    expect(drawn('\\citep{larson2014}')).toBe('(Larson et al., 2014)');
+    expect(drawn('\\citet{larson2014}')).toBe('Larson et al. (2014)');
+    expect(drawn('\\citet[p.~3]{larson2014}')).toBe('Larson et al. (2014, p. 3)');
+    expect(drawn('\\citet*{larson2014}')).toBe('Larson, Smith, and Jones (2014)');
+    expect(drawn('\\citeyearpar{larson2014}')).toBe('(2014)');
+    expect(drawn('\\citeyear{larson2014}')).toBe('2014');
+    expect(drawn('\\citeauthor{larson2014}')).toBe('Larson et al.');
+    expect(drawn('\\citealt{larson2014}')).toBe('Larson et al. 2014');
+    expect(drawn('\\citealp{larson2014}')).toBe('Larson et al., 2014');
+    // Between two citations, natbib's default mark: the paper sets none of its own.
+    expect(drawn('\\citet{knuth1984,larson2014}')).toBe('Knuth (1984); Larson et al. (2014)');
+    expect(drawn('\\citeyearpar{knuth1984,larson2014}')).toBe('(1984; 2014)');
+    // A command the PDF proved keeps its own form: a piece it never showed is not drawn.
+    expect(drawn('\\citep{knuth1984,larson2014}')).toBeUndefined();
+    expect(drawn('\\citep[see][]{larson2014}')).toBeUndefined();
+    // natbib's capitalised commands, and \cite (natbib's \citet, or the paper's own), are not.
+    expect(drawn('\\Citet{larson2014}')).toBeUndefined();
+    expect(drawn('\\cite{larson2014}')).toBeUndefined();
+  });
+
+  test("plainnat, as a build printed it: every \\citet from the \\citep's alone", () => {
+    const citeps = NAT_PRINTED.filter(([src]) => src.startsWith('\\citep'));
+    const f = nat(citeps, '\\bibliographystyle{plainnat}');
+    for (const [src, printed] of NAT_PRINTED.filter(([src]) => src.startsWith('\\citet')))
+      expect(citeByForm(src, f, NAT), src).toBe(printed);
+  });
+
+  test("a mark no proven citation shows: the bibliography style's, unless the paper sets its own", () => {
+    const citet: [string, string][] = [['\\citet{knuth1984}', 'Knuth [1984]']];
+    const two = '\\citep{knuth1984,larson2014}';
+    // natbib's plainnat style: a comma between citations.
+    expect(citeByForm(two, nat(citet, '\\bibliographystyle{plainnat}'), NAT)).toBe(
+      '[Knuth, 1984, Larson et al., 2014]',
+    );
+    // No style natbib knows (or none): its defaults.
+    expect(citeByForm(two, nat(citet, '\\bibliographystyle{icmlish}'), NAT)).toBe(
+      '[Knuth, 1984; Larson et al., 2014]',
+    );
+    // In a comment, the style says nothing.
+    expect(citeByForm(two, nat(citet, '% \\bibliographystyle{plainnat}'), NAT)).toBe(
+      '[Knuth, 1984; Larson et al., 2014]',
+    );
+    // The paper's own marks: those no proven citation showed are not known.
+    for (const own of ['\\setcitestyle{aysep={}}', '\\bibpunct{[}{]}{,}{a}{}{,}']) {
+      const f = nat(citet, own);
+      expect(citeByForm('\\citep{larson2014}', f, NAT), own).toBeUndefined();
+      expect(citeByForm(two, f, NAT), own).toBeUndefined();
+      expect(citeByForm('\\citeyearpar{larson2014}', f, NAT), own).toBe('[2014]');
+      expect(citeByForm('\\citeyearpar{knuth1984,larson2014}', f, NAT), own).toBeUndefined();
+    }
+  });
+
+  test("a paper's macro for a natbib command shows its marks (\\yrcite for \\citeyearpar)", () => {
+    const f = nat([['\\yrcite{knuth1984}', '(1984)']], '', { yrcite: 'citeyearpar' });
+    expect(citeByForm('\\citep{larson2014}', f, NAT)).toBe('(Larson et al., 2014)');
+    expect(citeByForm('\\citeyearpar{larson2014}', f, NAT)).toBe('(2014)');
+    // Not known to stand for one: it shows nothing.
+    expect(nat([['\\yrcite{knuth1984}', '(1984)']]).has('citep')).toBe(false);
+  });
+
+  test('nothing by rule: labels, a proven number, no proven natbib citation, marks that disagree', () => {
+    const plain = forms(PLAIN_PRINTED, PLAIN);
+    expect([...withNatbib(plain, PLAIN).keys()]).toEqual([...plain.keys()]);
+    const none = (printed: [string, string][]) =>
+      citeByForm('\\citet{larson2014}', nat(printed), NAT);
+    // natbib's numbers: the .aux has the years and the authors, the PDF prints numbers.
+    expect(none([['\\citep{knuth1984}', '[1]']])).toBeUndefined();
+    expect(
+      none([
+        ['\\citep{knuth1984}', '[1]'],
+        ['\\citeyearpar{knuth1984}', '(1984)'],
+      ]),
+    ).toBeUndefined();
+    // Only commands that show no brackets.
+    expect(none([['\\citeauthor{knuth1984}', 'Knuth']])).toBeUndefined();
+    expect(none([])).toBeUndefined();
+    // Two proven commands in other brackets.
+    expect(
+      none([
+        ['\\citep{knuth1984}', '(Knuth, 1984)'],
+        ['\\citeyearpar{lamport1978}', '[1978]'],
+      ]),
+    ).toBeUndefined();
+    // Labels of another kind than natbib's.
+    const labels = withNatbib(forms([['\\citep{a}', '(Doe, 2020)']], { a: 'Doe, 2020' }), {
+      a: 'Doe, 2020',
+    });
+    expect(labels.has('citet')).toBe(false);
   });
 });

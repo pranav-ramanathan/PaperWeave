@@ -86,10 +86,12 @@ test("a citation in a paragraph with a footnote is drawn as the PDF prints it, f
   await signInWithPaper(page, email, `Vaccine uptake ${run}`, FILES);
   await expect(page.locator(GALLEY)).toContainText('distance matters most', { timeout: 30_000 });
 
-  // Before the build's word: each citation is its key, muted.
-  await expect(page.locator(CITES)).toHaveText(['knuth1984', 'larson2014', 'knuth1984']);
+  // Before the build's word: each citation is a placeholder in the text's colour (PRINTED-INLINE:
+  // it was its key, muted), named by its key to a reader.
+  await expect(page.locator(CITES)).toHaveText(['…', '…', '…']);
   const larson = page.locator(CITES).nth(1);
-  await expect(larson).toHaveCSS('color', MUTED);
+  await expect(larson).toHaveAttribute('aria-label', 'citation, not built yet: larson2014');
+  await expect(larson).not.toHaveCSS('color', MUTED);
 
   const build = await firstBuild(page);
   await expect

@@ -350,8 +350,14 @@ const NAT_FORMS: Record<string, { needs: Mark[]; form(m: Marks, name: string): F
       between: m.citesep,
     }),
   },
-  citeauthor: { needs: [], form: (_m, n) => ({ base: { open: '', fields: [n], inner: [], close: '' } }) },
-  citeyear: { needs: [], form: () => ({ base: { open: '', fields: ['year'], inner: [], close: '' } }) },
+  citeauthor: {
+    needs: [],
+    form: (_m, n) => ({ base: { open: '', fields: [n], inner: [], close: '' } }),
+  },
+  citeyear: {
+    needs: [],
+    form: () => ({ base: { open: '', fields: ['year'], inner: [], close: '' } }),
+  },
   citeyearpar: {
     needs: ['open', 'close'],
     form: (m) => ({

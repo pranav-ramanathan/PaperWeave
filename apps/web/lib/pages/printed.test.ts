@@ -6,7 +6,14 @@ import { lineMap, parse, parseSyncTeX } from '@paperweave/latex';
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import { describe, expect, test } from 'vitest';
 import type { Here } from './carry';
-import { isCommand, type PageText, pagesNeeded, printedAtoms, printedRuns } from './printed';
+import {
+  citeTyper,
+  isCommand,
+  type PageText,
+  pagesNeeded,
+  printedAtoms,
+  printedRuns,
+} from './printed';
 
 const pt = (n: number) => Math.round(n * 65781.76);
 const at = (x: number, y: number) => `${pt(x)},${pt(y)}`;
@@ -620,5 +627,65 @@ describe('printedRuns: citation labels from the .aux', () => {
     expect(said(`\\usepackage[longnamesfirst]{natbib}\n${src}`)).toEqual([
       ['\\citet{k}', 'Knuth (1984)'],
     ]);
+  });
+
+  // PRINTED-INLINE: the owner's paper cites with natbib (`\citep`, `\citet`) and a style's
+  // `\yrcite`, and its style makes `\cite` a `\citep`. A citation in a paragraph the map cannot
+  // prove, of a command no proven citation showed, was its key; and one written since the build
+  // was its key whatever the build had proved.
+  describe('natbib, and citations written since the build', () => {
+    const NATC = {
+      k: { number: '1', year: '1984', short: 'Knuth' },
+      l: { number: '2', year: '2014', short: 'Larson et al.', long: 'Larson, Smith, and Jones' },
+    };
+    const withCitet = (src: string) => {
+      const words = [
+        ...line1('Knuth').words.slice(0, 5),
+        w('(1984)', 1),
+        ...line1('').words.slice(5),
+      ];
+      const b = built(src, [{ ...line1(''), words }, line2]);
+      return { map: { ...b.map, cites: NATC }, pages: b.pages };
+    };
+    const SRC3 = SRC2.replace('\\cite{k}', '\\citet{k}');
+
+    test("a command no proven citation showed, by natbib's rules; the paper's \\cite as its macro says", () => {
+      const src = SRC3.replace('\\cite{l}', '\\citep{l}');
+      const runs = (text: string, macros?: Record<string, string>) => {
+        const { map, pages } = withCitet(text);
+        return [...printedRuns(map, pages, here(text), 'main.tex', '', macros)].map(([k, r]) => [
+          k,
+          r.text,
+        ]);
+      };
+      expect(runs(src)).toEqual([
+        ['\\citet{k}', 'Knuth (1984)'],
+        ['\\citep{l}', '(Larson et al., 2014)'],
+      ]);
+      // natbib's \cite, unless the paper says otherwise, is not drawn by rule...
+      const cite = SRC3;
+      expect(runs(cite)).toEqual([['\\citet{k}', 'Knuth (1984)']]);
+      // ...and as the command the paper makes it, where it does.
+      expect(runs(cite, { '\\cite': '\\citep{#1}' })).toEqual([
+        ['\\citet{k}', 'Knuth (1984)'],
+        ['\\cite{l}', '(Larson et al., 2014)'],
+      ]);
+    });
+
+    test('any citation, written since the build or not in the text: as that build would print it', () => {
+      const { map, pages } = withCitet(SRC3);
+      const proven = printedRuns(map, pages, here(SRC3), 'main.tex');
+      const typed = citeTyper(map, proven, '', { '\\yrcite': '\\citeyearpar{#1}' })!;
+      expect(typed('\\citet{l}')).toBe('Larson et al. (2014)');
+      expect(typed('\\citep[p.~3]{l}')).toBe('(Larson et al., 2014, p. 3)');
+      expect(typed('\\yrcite{l}')).toBe('(2014)');
+      expect(typed('\\citet*{l}')).toBe('Larson, Smith, and Jones (2014)');
+      // A key the build did not know: nothing.
+      expect(typed('\\citet{z}')).toBeUndefined();
+      // With no labels on the map, or no form known: none at all.
+      const bare = { ...map, cites: undefined };
+      expect(citeTyper(bare, proven)).toBeNull();
+      expect(citeTyper(map, new Map())).toBeNull();
+    });
   });
 });
