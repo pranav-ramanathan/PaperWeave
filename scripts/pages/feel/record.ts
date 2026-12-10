@@ -88,6 +88,8 @@ export type Frame = {
   foreign: Foreign[];
   /** The sheets read (in the window, or all for a snapshot). */
   sheets: number[];
+  /** A snapshot reads every sheet, including any outside the window. */
+  allSheets?: boolean;
 };
 
 export type RecorderApi = {
@@ -195,6 +197,7 @@ export function installRecorder() {
       marks,
       foreign: [],
       sheets: [],
+      allSheets: all,
     };
     if (!view || !galley) return empty;
     const H = innerHeight;
@@ -805,6 +808,7 @@ export function installRecorder() {
       marks,
       foreign,
       sheets: sheets.map((s) => s.n),
+      allSheets: all,
     };
   };
 

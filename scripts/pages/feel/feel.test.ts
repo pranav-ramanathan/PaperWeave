@@ -291,6 +291,42 @@ describe('typing (9, 10, 11) and a new paragraph (12)', () => {
     expect(typing(before, [shorter], ONE).below.n).toBe(1);
   });
 
+  it('10: Enter keeps the old following paragraph in scope as its index changes', () => {
+    const original = [
+      row({ block: 0, text: 'Prior paragraph', base: 82 }),
+      row({ block: 1, text: 'First half', base: 100 }),
+      row({ block: 1, text: 'Second half', base: 112 }),
+      row({ block: 2, text: 'Following first line', base: 130 }),
+      row({ block: 2, text: 'Hidden line', base: 142 }),
+      row({ block: 2, text: 'Following last line', base: 154 }),
+    ];
+    const before = frame(original, { caret: caret({ block: 1, top: 104, bottom: 114 }) });
+    const split = frame(
+      [
+        ...original.slice(0, 2),
+        ...shift(original.slice(2), () => 6).map((r) => ({ ...r, block: r.block + 1 })),
+      ],
+      { caret: caret({ block: 2, top: 110, bottom: 120 }) },
+    );
+    const g = { ...ONE, paraGap: 6 };
+    expect(typing(before, [split, before], g).below.n).toBe(0);
+    const missing = { ...split, rows: split.rows.filter((r) => r.text !== 'Hidden line') };
+    expect(typing(before, [missing, before], g).below).toEqual({
+      n: 1,
+      what: ['p1 gone below the caret: "Hidden line"'],
+    });
+  });
+
+  it('10: a second paragraph receiving keys stays out of scope once its only line changes', () => {
+    const before = { ...rest, rows: rows.slice(0, 4) };
+    const later = frame(before.rows, { caret: caret({ block: 2, top: 128, bottom: 138 }) });
+    const changed = {
+      ...later,
+      rows: later.rows.map((r) => (r.block === 2 ? { ...r, text: 'below one changed' } : r)),
+    };
+    expect(typing(before, [later, changed], ONE).below.n).toBe(0);
+  });
+
   it('12: the gap a new paragraph opens, against the paper’s', () => {
     const split = (base: number) =>
       frame(
@@ -402,6 +438,29 @@ describe('landing (14, 15, 17)', () => {
       { sheets: [1] },
     );
     expect(landing(heldFour, [landed], new Set([1]), TWO).moved.n).toBe(0);
+  });
+
+  it('14: a displaced tail line must still be drawn somewhere in the all-sheet snapshot', () => {
+    const window = frame(
+      [
+        ...heldFour.rows.slice(0, 2),
+        row({ block: 1, text: 'a gained line', base: 124, left: 54, right: 288 }),
+        ...four(12, 3),
+      ],
+      { sheets: [1] },
+    );
+    const lost = { ...window, allSheets: true };
+    const repaginated = {
+      ...lost,
+      sheets: [1, 2],
+      rows: [...lost.rows, { ...four()[3]!, sheet: 2 }],
+    };
+    const edited = new Set([1]);
+    expect(landing(heldFour, [window, repaginated], edited, TWO).moved.n).toBe(0);
+    expect(landing(heldFour, [window, lost], edited, TWO).moved).toEqual({
+      n: 1,
+      what: ['p1 gone: "after 4"'],
+    });
   });
 
   it('14: a paragraph rebroken while typing and put back when the build lands', () => {
@@ -523,6 +582,78 @@ describe('vanished occurrences while typing and landing (10, 14)', () => {
       what: [`p1 broken anew below the caret: "${interior.text}"`],
     });
     expect(moved).toEqual({ n: 1, what: [`p1 drawn anew: "${interior.text}"`] });
+  });
+});
+
+describe('frame geometry on marked pages and across builds', () => {
+  const mixed = { ...TWO, columnChanges: [2] };
+  const marksB = { ...MARKS, settled: 'b', newest: 'b' };
+  const byBuild = new Map([
+    ['a', TWO],
+    ['b', mixed],
+  ]);
+  const g = { ...TWO, byBuild };
+
+  it('3: uses the full text block on a marked page and the body columns elsewhere', () => {
+    const appendix = row({ text: 'appendix line', sheet: 2, base: 100, left: 54, right: 295 });
+    const body = { ...appendix, text: 'body line', sheet: 1 };
+    const overflow = { ...appendix, text: 'past the text block', base: 112, right: 542 };
+    expect(outside(frame([appendix, body, overflow]), mixed)).toEqual([
+      'p1 past its column by 7.0 pt: "body line"',
+      'p2 past its column by 2.0 pt: "past the text block"',
+    ]);
+  });
+
+  it('3: uses the geometry of the build drawing each frame in a landing', () => {
+    const line = row({ text: 'appendix line', sheet: 2, base: 100, left: 54, right: 295 });
+    const held = frame([line], { marks: { ...MARKS, newest: 'b' } });
+    const settled = frame([line], { marks: marksB });
+    expect(worst([held], g)[3].n).toBe(1);
+    expect(worst([held, settled], g)[3].n).toBe(1);
+    expect(worst([settled], g)[3].n).toBe(0);
+  });
+
+  it('9, 10, 14: a wide row lower on a marked page follows a short edited row', () => {
+    const short = row({ block: 1, text: 'typed here', sheet: 2, base: 100, left: 54, right: 140 });
+    const wide = row({ block: 2, text: 'one wide line below', sheet: 2, base: 150, left: 54 });
+    const at = caret({ block: 1, sheet: 2, top: 92, bottom: 102 });
+    const before = frame([short, wide], { caret: at });
+    const grown = frame(
+      [
+        short,
+        row({ ...short, text: 'new line', base: 112, top: 104, bottom: 114 }),
+        ...shift([wide], () => 12),
+      ],
+      { caret: at },
+    );
+    expect(typing(before, [grown], TWO).above.n).toBe(1);
+    const typed = typing(before, [grown], mixed);
+    expect.soft([typed.above.n, typed.below.n]).toEqual([0, 0]);
+    expect(landing(before, [grown], new Set([1]), mixed).moved.n).toBe(0);
+  });
+
+  it('12: finds the previous paragraph in the column of the split frame’s build', () => {
+    const split = frame(
+      [
+        row({ block: 0, text: 'previous ending', sheet: 2, base: 100, left: 54, right: 288 }),
+        row({ block: 1, text: 'new paragraph', sheet: 2, base: 118, left: 306 }),
+      ],
+      { marks: marksB, caret: caret({ block: 1, sheet: 2, top: 110, bottom: 120, x: 306 }) },
+    );
+    expect(newParagraphGap(split, TWO)).toBeNull();
+    expect(newParagraphGap(split, g)).toBe(0);
+  });
+
+  it('15: compares the held and settled columns using their own builds', () => {
+    const line = row({ text: 'same words', sheet: 2, base: 100, left: 306 });
+    const held = frame([line], { marks: { ...MARKS, newest: 'b' } });
+    const settled = frame([line], { marks: marksB });
+    const edited = new Set<number>();
+    expect(landing(held, [settled], edited, TWO).jumped.n).toBe(0);
+    expect(landing(held, [settled], edited, g).jumped).toEqual({
+      n: 1,
+      what: ['p2 col 1 -> p2 col 0: "same words"'],
+    });
   });
 });
 

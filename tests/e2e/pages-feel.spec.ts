@@ -772,7 +772,7 @@ async function built(page: Page): Promise<Build> {
 }
 
 /** What the build made that the page reads: its line map and look, once the worker has made them. */
-async function madeOf(page: Page, build: string) {
+async function layoutOf(page: Page, build: string) {
   const base = `/projects/${projectOf(page)}/builds/${build}`;
   let map: (LineMap & { rects?: Rect[] }) | null = null;
   let look: FeelLook | null = null;
@@ -791,9 +791,14 @@ async function madeOf(page: Page, build: string) {
       { message: 'the build’s line map and look are made', timeout: 120_000, intervals: [500] },
     )
     .toBe('made');
-  const pdf = await page.request.get(`${base}/pdf`);
+  return { map: map!, look: look! };
+}
+
+async function madeOf(page: Page, build: string) {
+  const layout = await layoutOf(page, build);
+  const pdf = await page.request.get(`/projects/${projectOf(page)}/builds/${build}/pdf`);
   expect(pdf.status()).toBe(200);
-  return { map: map!, look: look!, pdf: await pdfText(new Uint8Array(await pdf.body())) };
+  return { ...layout, pdf: await pdfText(new Uint8Array(await pdf.body())) };
 }
 
 const editorText = (page: Page) =>
@@ -870,8 +875,10 @@ for (const paper of PAPERS)
     await page.evaluate(installRecorder);
     await still(page);
     let made = await madeOf(page, build.id);
-    const g = geometryOf(made.look, made.map);
-    details.geometry = g;
+    const initialGeometry = geometryOf(made.look, made.map);
+    const byBuild = new Map([[build.id, initialGeometry]]);
+    const g = { ...initialGeometry, byBuild };
+    details.geometry = initialGeometry;
 
     // 16: the page's breaker against TeX's lines, over the first build's body paragraphs.
     const original = (await editorText(page))!;
@@ -908,7 +915,7 @@ for (const paper of PAPERS)
       // read them: a page that stopped saying them would count nothing there).
       expect(snap.marks.settled, `${where}: the build the page is settled on`).not.toBe('');
       expect(snap.marks.newest, `${where}: the newest build the page knows`).not.toBe('');
-      const settledGeometry = geometryOf(made.look, made.map);
+      const settledGeometry = byBuild.get(build.id)!;
       const r = rest(
         snap,
         pdfLines(made.pdf, settledGeometry),
@@ -1045,6 +1052,7 @@ for (const paper of PAPERS)
         const next = await built(page);
         if (next.id !== prev) {
           made = await madeOf(page, next.id);
+          byBuild.set(next.id, geometryOf(made.look, made.map));
           await expect
             .poll(() => held.some((h) => h.id === next.id && h.what === 'lines' && !h.pictures), {
               message: 'the page has asked for the new line map',
@@ -1077,6 +1085,15 @@ for (const paper of PAPERS)
         ).frames;
         await page.unrouteAll({ behavior: 'ignoreErrors' });
         if (process.env.FEEL_DEBUG) frames[where] = all;
+        const split = notes.split as Frame | undefined;
+        // If a build between the held and settled builds drew rows, score them with its look.
+        const observed = new Set(all.filter((f) => f.rows.length).map((f) => f.marks.settled));
+        if (split?.rows.length) observed.add(split.marks.settled);
+        for (const id of observed) {
+          if (!id || byBuild.has(id)) continue;
+          const layout = await layoutOf(page, id);
+          byBuild.set(id, geometryOf(layout.look, layout.map));
+        }
         const aim = all.filter((f) => f.label === 'aim');
         const typed = all.filter((f) => f.label === 'typing');
         const heldFrames = all.filter((f) => f.label === 'held');
@@ -1096,7 +1113,6 @@ for (const paper of PAPERS)
           add(10, t.below.n, where, t.below.what);
           add(11, t.caret.n, where, t.caret.what);
         }
-        const split = notes.split as Frame | undefined;
         if (split) {
           const off = newParagraphGap(split, g);
           notes.split = { gapOff: off };
@@ -1141,6 +1157,7 @@ for (const paper of PAPERS)
     } finally {
       if (process.env.FEEL_DEBUG)
         writeFileSync(join(RESULTS, `${tag}-frames.json`), JSON.stringify(frames));
+      details.geometryByBuild = Object.fromEntries(byBuild);
       details.seconds = Math.round((Date.now() - t0) / 1000);
       details.scores = scores;
       details.measured = measured;

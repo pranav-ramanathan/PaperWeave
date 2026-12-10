@@ -31,6 +31,18 @@ export type Geometry = {
   paraGap: number;
 };
 
+type FrameGeometry = Geometry & { byBuild?: ReadonlyMap<string, Geometry> };
+
+/** A held or landing frame uses the build that drew its lines, even if it knows a newer one. */
+const geometryFor = (f: Frame, g: FrameGeometry) => g.byBuild?.get(f.marks.settled) ?? g;
+
+export function geometryOnPage(g: Geometry, page: number): Geometry {
+  if (g.columns.length < 2 || !g.columnChanges?.includes(page)) return g;
+  const left = Math.min(...g.columns.map((c) => c.left));
+  const right = Math.max(...g.columns.map((c) => c.right));
+  return { ...g, columns: [{ left, right }] };
+}
+
 export const OVERLAP_PT = 0.5;
 export const OUTSIDE_PT = 1.5;
 export const SPACE_MIN = 2 / 3;
@@ -86,28 +98,33 @@ export function hidden(f: Frame): string[] {
 
 /** The column a row is in by its left edge (-1: none, in the gutter or a margin). */
 export function columnOf(r: Row, g: Geometry): number {
-  return g.columns.findIndex((c) => r.left >= c.left - OUTSIDE_PT && r.left <= c.right);
+  return geometryOnPage(g, r.sheet).columns.findIndex(
+    (c) => r.left >= c.left - OUTSIDE_PT && r.left <= c.right,
+  );
 }
 
 /** Whether a row is set across the page (into the next column: the title, a wide table). By the
  * row, not its block: a paragraph that runs on into the next column has a box around both. A line
  * only a little past its column (less than half the gutter) is in its column, and past it (3). */
 export const across = (r: Row, g: Geometry) => {
-  if (g.columns.length < 2) return false;
+  const { columns } = geometryOnPage(g, r.sheet);
+  if (columns.length < 2) return false;
   // A title's words (a field over its picture) belong to the title block, which spans the page.
   if (r.kind === 'field') return true;
-  const gutter = g.columns[1]!.left - g.columns[0]!.right;
-  return r.right - r.left > Math.max(...g.columns.map((c) => c.right - c.left)) + gutter / 2;
+  const gutter = columns[1]!.left - columns[0]!.right;
+  return r.right - r.left > Math.max(...columns.map((c) => c.right - c.left)) + gutter / 2;
 };
 
-export function outside(f: Frame, g: Geometry): string[] {
+export function outside(f: Frame, g: FrameGeometry): string[] {
   const out: string[] = [];
-  const left = Math.min(...g.columns.map((c) => c.left));
-  const right = Math.max(...g.columns.map((c) => c.right));
+  const build = geometryFor(f, g);
+  const left = Math.min(...build.columns.map((c) => c.left));
+  const right = Math.max(...build.columns.map((c) => c.right));
   for (const r of f.rows) {
     if (r.kind !== 'line' && r.kind !== 'box') continue;
     if (!r.text.trim()) continue;
-    const c = across(r, g) ? { left, right } : g.columns[columnOf(r, g)];
+    const page = geometryOnPage(build, r.sheet);
+    const c = across(r, page) ? { left, right } : page.columns[columnOf(r, page)];
     if (!c) out.push(`p${r.sheet} in the gutter: "${r.text.slice(0, 50)}" at ${r.left}`);
     else if (
       r.left < Math.min(c.left, r.printed?.left ?? Infinity) - OUTSIDE_PT ||
@@ -139,14 +156,14 @@ export function foreign(f: Frame): string[] {
 
 export type FrameCounts = { 1: string[]; 2: string[]; 3: string[]; 4: string[]; 7: string[] };
 
-export function frameCounts(f: Frame, g: Geometry): FrameCounts {
+export function frameCounts(f: Frame, g: FrameGeometry): FrameCounts {
   return { 1: overlaps(f), 2: hidden(f), 3: outside(f, g), 4: spaces(f), 7: foreign(f) };
 }
 
 /** A moment's number for each frame criterion: its worst frame, with what that frame showed. */
 export function worst(
   frames: Frame[],
-  g: Geometry,
+  g: FrameGeometry,
 ): Record<1 | 2 | 3 | 4 | 7, { n: number; what: string[] }> {
   const out = {
     1: { n: 0, what: [] },
@@ -170,9 +187,9 @@ function order(r: Row, g: Geometry) {
   const c = across(r, g) ? -1 : columnOf(r, g);
   return [r.sheet, c, r.base] as const;
 }
-const before = (a: Row, b: Row, g: Geometry) => {
-  const [s1, c1, y1] = order(a, g);
-  const [s2, c2, y2] = order(b, g);
+const before = (a: Row, b: Row, geometryA: Geometry, geometryB = geometryA) => {
+  const [s1, c1, y1] = order(a, geometryA);
+  const [s2, c2, y2] = order(b, geometryB);
   return s1 !== s2 ? s1 < s2 : c1 !== c2 ? c1 < c2 : y1 < y2 - 1;
 };
 
@@ -283,11 +300,12 @@ function pushedPastLast(
   growth: number,
   after: Row,
   g: Geometry,
+  afterGeometry = g,
 ): Set<Row> {
   const pushed = new Set<Row>();
   if (growth <= 0) return pushed;
   const tail = rows
-    .filter((r) => r.sheet === last && !before(r, after, g))
+    .filter((r) => r.sheet === last && !before(r, after, g, afterGeometry))
     .sort((a, b) => order(b, g)[1] - order(a, g)[1] || b.base - a.base);
   for (const r of tail.slice(0, growth)) {
     if (matched.has(r)) break;
@@ -316,7 +334,7 @@ const put = (m: Map<number, string[]>, b: number, s: string) => m.set(b, [...(m.
  * Rows are followed by their text; the caret's block is the edited one. `all` is the page at rest
  * on every sheet (a snapshot): where a line now drawn was, when it was on a sheet out of the window.
  */
-export function typing(rest: Frame, frames: Frame[], g: Geometry, all?: Frame): Typing {
+export function typing(rest: Frame, frames: Frame[], g: FrameGeometry, all?: Frame): Typing {
   const out: Typing = {
     above: { n: 0, what: [] },
     below: { n: 0, what: [] },
@@ -325,10 +343,16 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry, all?: Frame): 
   // Where the person types: the caret's line before the first key (after it, where a selection
   // was deleted). Every line before it stays as it was: its words, its place.
   const first = frames.find((f) => caretRow(f));
-  const at0 = caretRow(rest) ?? (first ? caretRow(first) : null);
+  const restGeometry = geometryFor(rest, g);
+  const allGeometry = all ? geometryFor(all, g) : restGeometry;
+  const restCaret = caretRow(rest);
+  const at0 = restCaret ?? (first ? caretRow(first) : null);
+  const at0Geometry = !restCaret && first ? geometryFor(first, g) : restGeometry;
   const edited0 = rest.caret?.block ?? first?.caret?.block ?? -1;
   const above0 = at0
-    ? rest.rows.filter((r) => isText(r) && norm(r.text) && r !== at0 && before(r, at0, g))
+    ? rest.rows.filter(
+        (r) => isText(r) && norm(r.text) && r !== at0 && before(r, at0, restGeometry, at0Geometry),
+      )
     : [];
   const kept = new Set(above0);
   const restCount = rest.rows.filter((r) => isText(r) && r.block === edited0).length;
@@ -336,12 +360,19 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry, all?: Frame): 
   const outsideWindow = all?.rows.filter((r) => !rest.sheets.includes(r.sheet));
   // Where the caret is in a frame that does not draw it: where it was last drawn.
   let at: Row | null = at0;
+  let atGeometry = at0Geometry;
   let block = edited0;
+  let editedInReference = new Set([edited0]);
   for (const f of frames) {
+    const current = geometryFor(f, g);
     const now = caretRow(f);
     if (now) {
       at = now;
-      block = f.caret!.block;
+      atGeometry = current;
+      if (f.caret!.block !== block) {
+        block = f.caret!.block;
+        editedInReference = new Set([edited0]);
+      }
     }
     const mine = f.rows.filter((r) => isText(r) && r.block === block).length;
     const growth = mine - restCount;
@@ -374,6 +405,9 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry, all?: Frame): 
     const anew = new Map<number, string[]>();
     const gone = new Map<number, string[]>();
     const { matches, matched } = matchOccurrences(restText, f.rows);
+    // Block numbers are positions within one frame. Follow surviving rows back to the old block
+    // when the caret moves, keeping its identity if typing then changes its last matching row.
+    for (const [row, was] of matches) if (row.block === block) editedInReference.add(was.block);
     const known = outsideWindow?.length
       ? matchOccurrences(
           outsideWindow,
@@ -384,9 +418,10 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry, all?: Frame): 
       if (!isText(now) || !norm(now.text)) continue;
       if (!shown.has(now.sheet) || !at) continue;
       // Lines above the caret are counted above; the edited block's own lines are the edit.
-      if (before(now, at, g) || now === at) continue;
+      if (before(now, at, current, atGeometry) || now === at) continue;
       if (now.block === block) continue;
-      const was = matches.get(now) ?? known?.get(now);
+      const earlier = matches.get(now);
+      const was = earlier ?? known?.get(now);
       if (!was) {
         put(
           anew,
@@ -401,21 +436,32 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry, all?: Frame): 
         was.sheet === now.sheet
       )
         continue;
-      if (was.sheet !== now.sheet || columnOf(was, g) !== columnOf(now, g)) {
+      if (
+        was.sheet !== now.sheet ||
+        columnOf(was, earlier ? restGeometry : allGeometry) !== columnOf(now, current)
+      ) {
         if (same)
           below.push(`p${was.sheet}->p${now.sheet} changed column: "${now.text.slice(0, 40)}"`);
         continue;
       }
       const dy = now.base - was.base;
-      if (same || Math.abs(was.left - now.left) > MOVE_PT || !wholeLines(dy, g))
+      if (same || Math.abs(was.left - now.left) > MOVE_PT || !wholeLines(dy, current))
         below.push(`p${now.sheet} moved ${dy.toFixed(2)} pt: "${now.text.slice(0, 40)}"`);
     }
     // Lost lines below the edit, allowing new lines to push the tail out of the window.
     if (at) {
       const belowEdit = restText.filter(
-        (r) => !kept.has(r) && r !== at0 && r.block !== edited0 && r.block !== block,
+        (r) => !kept.has(r) && r !== at0 && !editedInReference.has(r.block),
       );
-      const pushed = pushedPastLast(belowEdit, matched, Math.max(...shown), growth, at0 ?? at, g);
+      const pushed = pushedPastLast(
+        belowEdit,
+        matched,
+        Math.max(...shown),
+        growth,
+        at0 ?? at,
+        restGeometry,
+        at0 ? at0Geometry : atGeometry,
+      );
       for (const was of belowEdit) {
         if (!shown.has(was.sheet) || matched.has(was) || pushed.has(was)) continue;
         put(gone, was.block, `p${was.sheet} gone below the caret: "${was.text.slice(0, 40)}"`);
@@ -448,9 +494,10 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry, all?: Frame): 
  * the paragraph before it. Returns how far it is from the paper's own gap (lineH + paraGap), in
  * points, or null if the two lines are not in one column.
  */
-export function newParagraphGap(split: Frame, g: Geometry): number | null {
+export function newParagraphGap(split: Frame, geometry: FrameGeometry): number | null {
   const at = caretRow(split);
   if (!at || !split.caret) return null;
+  const g = geometryFor(split, geometry);
   const prev = split.rows
     .filter(
       (r) =>
@@ -521,7 +568,12 @@ export function typedBlocks(frames: Frame[]): Set<number> {
  * after, the last at rest. `edited` are the blocks the edit changed (`typedBlocks`, or for an
  * undo `editedBlocks`).
  */
-export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Geometry): Landing {
+export function landing(
+  held: Frame,
+  frames: Frame[],
+  edited: Set<number>,
+  g: FrameGeometry,
+): Landing {
   const out: Landing = {
     moved: { n: 0, what: [] },
     jumped: { n: 0, what: [] },
@@ -531,7 +583,9 @@ export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Ge
   const heldLast = heldLines.sort((a, b) => b.sheet - a.sheet || b.base - a.base)[0];
   const heldText = held.rows.filter((r) => isText(r) && norm(r.text));
   const outsideEdit = heldText.filter((r) => !edited.has(r.block));
+  const heldGeometry = geometryFor(held, g);
   for (const f of frames) {
+    const current = geometryFor(f, g);
     const mine = f.rows.filter((r) => isText(r) && edited.has(r.block)).length;
     const growth = mine - heldLines.length;
     const sameCount = growth === 0 || mine === 0;
@@ -556,25 +610,26 @@ export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Ge
         now.sheet === was.sheet
       )
         continue;
-      const below = heldLast && was.sheet === heldLast.sheet && !before(was, heldLast, g);
+      const below = heldLast && was.sheet === heldLast.sheet && !before(was, heldLast, heldGeometry);
       if (
         !sameCount &&
         below &&
         now.sheet === was.sheet &&
         Math.abs(now.left - was.left) <= MOVE_PT &&
-        wholeLines(dy, g)
+        wholeLines(dy, current)
       )
         continue;
       what.push(
         `p${was.sheet}->p${now.sheet} moved ${dy.toFixed(2)} pt: "${now.text.slice(0, 40)}"`,
       );
     }
-    // Lost lines outside the edit, allowing new lines to push the tail out of the window.
-    const pushed = heldLast
-      ? pushedPastLast(outsideEdit, matched, Math.max(...shown), growth, heldLast, g)
-      : null;
+    // The tail may move past the window, but a snapshot can look for it on every sheet.
+    const pushed =
+      heldLast && !f.allSheets
+        ? pushedPastLast(outsideEdit, matched, Math.max(...shown), growth, heldLast, heldGeometry)
+        : null;
     for (const was of outsideEdit) {
-      if (!shown.has(was.sheet) || matched.has(was) || pushed?.has(was)) continue;
+      if ((!f.allSheets && !shown.has(was.sheet)) || matched.has(was) || pushed?.has(was)) continue;
       put(gone, was.block, `p${was.sheet} gone: "${was.text.slice(0, 40)}"`);
     }
     what.push(...rebroken(anew, gone));
@@ -594,14 +649,18 @@ export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Ge
   // line, not the landed one: the page at rest has every sheet, and a line on a sheet out of the
   // window with the words of one in it is not that line.
   const last = frames.at(-1);
-  if (last)
+  if (last) {
+    const settled = geometryFor(last, g);
     for (const { now: was, was: now } of follow(last.rows, held.rows)) {
       if (!now) continue;
-      if (was.sheet !== now.sheet || columnOf(was, g) !== columnOf(now, g))
+      const from = columnOf(was, heldGeometry);
+      const to = columnOf(now, settled);
+      if (was.sheet !== now.sheet || from !== to)
         out.jumped.what.push(
-          `p${was.sheet} col ${columnOf(was, g)} -> p${now.sheet} col ${columnOf(now, g)}: "${now.text.slice(0, 40)}"`,
+          `p${was.sheet} col ${from} -> p${now.sheet} col ${to}: "${now.text.slice(0, 40)}"`,
         );
     }
+  }
   out.jumped.n = out.jumped.what.length;
   return out;
 }

@@ -19,7 +19,7 @@
 //              Counted: the lines whose words are not (the running head, a reference list not
 //              drawn, a heading number).
 import type { LineMapPage } from '../../../packages/latex/src/linemap.ts';
-import { across, columnOf, type Geometry, norm } from './frames.ts';
+import { across, columnOf, type Geometry, geometryOnPage, norm } from './frames.ts';
 import type { Frame, Row } from './record.ts';
 
 export const BASE_PT = 0.5;
@@ -45,13 +45,6 @@ export type Block = { first: number; last: number };
 
 /** A rectangle of the build (a picture of a block), PDF points from the page's top-left. */
 export type Rect = { page: number; x: number; y: number; w: number; h: number };
-
-function geometryOnPage(g: Geometry, page: number): Geometry {
-  if (g.columns.length < 2 || !g.columnChanges?.includes(page)) return g;
-  const left = Math.min(...g.columns.map((c) => c.left));
-  const right = Math.max(...g.columns.map((c) => c.right));
-  return { ...g, columns: [{ left, right }] };
-}
 
 /** The PDF's lines: items grouped by page, column (-1: across the columns) and baseline. */
 export function pdfLines(pages: LineMapPage[], g: Geometry): PdfLine[] {
