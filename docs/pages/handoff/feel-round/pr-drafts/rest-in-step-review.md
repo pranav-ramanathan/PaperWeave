@@ -1,4 +1,4 @@
-Follow-up to #569 (REST-IN-STEP), after Fable's review. It fixes the two should-fix findings. The third finding was judged minor, and this PR does not fix it; the reasons are at the end.
+Follow-up to #569 (REST-IN-STEP), after the advisor's review. It fixes the two should-fix findings. The third finding was judged minor, and this PR does not fix it; the reasons are at the end.
 
 ## What the owner will notice
 

@@ -1,27 +1,28 @@
 export const meta = {
   name: 'pdf-feel-reviews-569-573',
   description:
-    "Fable's reviews of the two merged wave-1 PRs that never ran because of the restart (#569 rest-in-step, #573 feel-check); an Opus skeptic checks each serious finding; upheld ones fixed in follow-up PRs from main, browser runs through the shared gate",
+    "the advisor's reviews of the two merged wave-1 PRs that never ran because of the restart (#569 rest-in-step, #573 feel-check); a coder skeptic checks each serious finding; upheld ones fixed in follow-up PRs from main, browser runs through the shared gate",
   phases: [
     {
       title: 'Review',
-      detail: 'Fable reviews the merged PR against the plan and the feel criteria',
+      detail: 'the advisor reviews the merged PR against the plan and the feel criteria',
     },
-    { title: 'Verify', detail: 'an Opus skeptic tries to refute each blocker or should-fix' },
+    { title: 'Verify', detail: 'a coder skeptic tries to refute each blocker or should-fix' },
     { title: 'Fix', detail: 'upheld findings fixed in a follow-up PR from main, with auto-merge' },
   ],
 };
 
 /* eslint-disable -- a Workflow-tool script kept as reference; the tool provides agent, parallel, pipeline and phase */
+// The advisor's model (the frontier reasoning class), passed as args.advisorModel when run.
+const ADVISOR_MODEL = args && args.advisorModel;
 
 const S = '/tmp/claude-0/-home-user/9ccad506-fb98-50eb-93c3-2042155a9fb3/scratchpad';
-const PLAN = `${S}/feel/fable-plan.json`;
-const TRAILERS =
-  'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01HtDHS7V1DAi51eUioSkWG3';
+const PLAN = `${S}/feel/advisor-plan.json`;
+const TRAILERS = (args && args.trailers) || '<your commit trailers>';
 const PR_END =
   '🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01HtDHS7V1DAi51eUioSkWG3';
 
-const GOAL = `THE OWNER'S GOAL (their words, 9 Dec): "I just want the editing of the pdf to feel like I am editing the actual pdf. Focus and worry about nothing else; we can fix the performance later." Pages (apps/web/lib/pages, on by default) draws a LaTeX paper as its compiled PDF's pages and lets the person type in them. The owner's paper is ICML (the official ICML 2027 kit, read-only at ${S}/icml2027-upload/x; zip ${S}/feel/icml2027.zip). Fable, the advisor, measured main and wrote a plan: read ${PLAN} (the entry with "steps": its "definition" is the acceptance criteria 1-17, "acceptance" is the feel check, "steps" the work, "stopDoing" and "risks").`;
+const GOAL = `THE OWNER'S GOAL (their words, 9 Dec): "I just want the editing of the pdf to feel like I am editing the actual pdf. Focus and worry about nothing else; we can fix the performance later." Pages (apps/web/lib/pages, on by default) draws a LaTeX paper as its compiled PDF's pages and lets the person type in them. The owner's paper is ICML (the official ICML 2027 kit, read-only at ${S}/icml2027-upload/x; zip ${S}/feel/icml2027.zip). The advisor (a frontier reasoning model) measured main and wrote a plan: read ${PLAN} (the entry with "steps": its "definition" is the acceptance criteria 1-17, "acceptance" is the feel check, "steps" the work, "stopDoing" and "risks").`;
 
 const RULES = (t) => `
 Repo: /home/user/PaperWeave (GitHub pranav-ramanathan/PaperWeave). Read docs/pages/AGENT-RULES.md and follow it, with two owner decisions that override it for this work: performance budgets (pages.perf, timing) are recorded, not enforced ("we can fix the performance later"); and new structure is allowed where the step needs it.
@@ -161,8 +162,8 @@ const results = await pipeline(
   STEPS,
   async (t) => {
     const review = await agent(
-      `${GOAL}\n\nYou are Fable, the advisor, reviewing PR #${t.pr} (branch pages/${t.name}) for the step "${t.name}" of your own plan. It has merged already; its review was due before it merged but a container restart stopped it. Read-only: do not edit, commit, push or comment on GitHub. Read the PR body (the builder's report: gh api repos/pranav-ramanathan/PaperWeave/pulls/${t.pr} --jq .body) and its diff (gh api repos/pranav-ramanathan/PaperWeave/pulls/${t.pr} --jq .merge_commit_sha, then git -C /home/user/PaperWeave fetch -q origin && git -C /home/user/PaperWeave show <sha>). Read what has merged since (git log <sha>..origin/main) so you do not report what a later PR already changed. For unit tests use a throwaway worktree under ${S}/review-${t.name}/ (removed after); no browser runs.\nJudge: did it do the step and move the owner closer to "feels like editing the actual PDF" by the criteria? Is the cause the real one? Does each new test fail on main for that cause? Regressions on papers it does not target (article papers, footnotes, floats, the one-column appendix pages, lists, one-column papers)? For the feel check: is anything it measures wrong, blind, or easy to game, so that a later PR could pass it while the page looks worse? "icml" in product code? Anything from your stopDoing list? Report only problems you can show, as they stand on main today.`,
-      { label: `review:${t.name}`, phase: 'Review', schema: FINDINGS, model: 'fable' },
+      `${GOAL}\n\nYou are the advisor (a frontier reasoning model), reviewing PR #${t.pr} (branch pages/${t.name}) for the step "${t.name}" of your own plan. It has merged already; its review was due before it merged but a container restart stopped it. Read-only: do not edit, commit, push or comment on GitHub. Read the PR body (the builder's report: gh api repos/pranav-ramanathan/PaperWeave/pulls/${t.pr} --jq .body) and its diff (gh api repos/pranav-ramanathan/PaperWeave/pulls/${t.pr} --jq .merge_commit_sha, then git -C /home/user/PaperWeave fetch -q origin && git -C /home/user/PaperWeave show <sha>). Read what has merged since (git log <sha>..origin/main) so you do not report what a later PR already changed. For unit tests use a throwaway worktree under ${S}/review-${t.name}/ (removed after); no browser runs.\nJudge: did it do the step and move the owner closer to "feels like editing the actual PDF" by the criteria? Is the cause the real one? Does each new test fail on main for that cause? Regressions on papers it does not target (article papers, footnotes, floats, the one-column appendix pages, lists, one-column papers)? For the feel check: is anything it measures wrong, blind, or easy to game, so that a later PR could pass it while the page looks worse? "icml" in product code? Anything from your stopDoing list? Report only problems you can show, as they stand on main today.`,
+      { label: `review:${t.name}`, phase: 'Review', schema: FINDINGS, model: ADVISOR_MODEL },
     );
     return { step: t.name, built: { pr: t.pr, branch: `pages/${t.name}` }, review };
   },
@@ -197,7 +198,7 @@ const results = await pipeline(
   async (r, t) => {
     if (!r || !r.review || !((r.upheld || []).length || (r.minors || []).length)) return r;
     const fix = await agent(
-      `${GOAL}\n${RULES(t)}\nPR #${t.pr} (step ${t.name}) has merged, so ignore the "Your worktree" line above: make a new branch pages/${t.name}-review from origin/main in a new worktree (git -C /home/user/PaperWeave fetch -q origin && git -C /home/user/PaperWeave worktree add .claude/worktrees/${t.name}-review -b pages/${t.name}-review origin/main, then pnpm install --frozen-lockfile --prefer-offline) and open a follow-up PR for the fixes (title starting "Pages ${t.id}, after review: ", with auto-merge on).\nFable's review, with an Opus skeptic's check on each serious finding:\n${JSON.stringify({ upheld: r.upheld, minors: r.minors, refuted: r.refuted, advice: r.review.nextAdvice }, null, 1)}\nFix every upheld finding, and each minor where it is small, each with a test that fails without the fix first. Where you are sure a finding is wrong, give the proof instead. Other builders are changing view.ts, lines.ts, settle.ts, the feel baseline, PagesView.ts and nodes/*: keep your change small, and merge main in before opening the PR. The PR body says what each fix is, with its evidence, and ends with exactly:\n${PR_END}`,
+      `${GOAL}\n${RULES(t)}\nPR #${t.pr} (step ${t.name}) has merged, so ignore the "Your worktree" line above: make a new branch pages/${t.name}-review from origin/main in a new worktree (git -C /home/user/PaperWeave fetch -q origin && git -C /home/user/PaperWeave worktree add .claude/worktrees/${t.name}-review -b pages/${t.name}-review origin/main, then pnpm install --frozen-lockfile --prefer-offline) and open a follow-up PR for the fixes (title starting "Pages ${t.id}, after review: ", with auto-merge on).\nThe advisor's review, with a coder skeptic's check on each serious finding:\n${JSON.stringify({ upheld: r.upheld, minors: r.minors, refuted: r.refuted, advice: r.review.nextAdvice }, null, 1)}\nFix every upheld finding, and each minor where it is small, each with a test that fails without the fix first. Where you are sure a finding is wrong, give the proof instead. Other builders are changing view.ts, lines.ts, settle.ts, the feel baseline, PagesView.ts and nodes/*: keep your change small, and merge main in before opening the PR. The PR body says what each fix is, with its evidence, and ends with exactly:\n${PR_END}`,
       { label: `fix:${t.name}`, phase: 'Fix', schema: FIXED },
     );
     return { ...r, fix };

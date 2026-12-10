@@ -11,7 +11,7 @@ The other parts are reference. Part 8 is a prompt to paste into a new session.
 ## Part 0: where things stand, and what to do first
 
 **The goal** (owner, 16:05 UTC, 9 Dec): editing a paper in Pages should feel like editing the
-actual PDF. Performance comes later. Fable advises; Opus writes the code.
+actual PDF. Performance comes later. The advisor (a frontier reasoning model) plans and reviews; a strong coder model writes the code.
 
 **On `main`** (3843d27), merged in this round:
 
@@ -33,8 +33,8 @@ actual PDF. Performance comes later. Fable advises; Opus writes the code.
 | `pages/quiet-page`          | cc79579 | Notes off the sheet into one toolbar indicator (the owner's yes, 23:46 UTC 9 Dec). One kit number off by 1; verifying. |
 | `pages/caret-undo`          | 6c0c6f8 | Click at a line's start; undo shows its change. A test's setup is unreliable; verifying.                               |
 | `pages/printed-inline`      | 690ad77 | `\url`, `\textsuperscript` and citations drawn as printed. Work in progress.                                           |
-| `pages/rest-in-step-review` | bf1b8de | Fixes for Fable's review of #569. Its last feel run with the kit failed.                                               |
-| `pages/feel-check-review`   | 1c15620 | Fixes for Fable's review of #573, including a third CI paper. Baseline not updated yet.                                |
+| `pages/rest-in-step-review` | bf1b8de | Fixes for the advisor's review of #569. Its last feel run with the kit failed.                                         |
+| `pages/feel-check-review`   | 1c15620 | Fixes for the advisor's review of #573, including a third CI paper. Baseline not updated yet.                          |
 
 None of these has `main` at 3843d27 (#577) merged in yet. Each must merge it and re-measure.
 
@@ -51,7 +51,7 @@ None of these has `main` at 3843d27 (#577) merged in yet. Each must merge it and
 3. **Finish the five paused branches**, one workflow each. Part 4 has each one's next steps. Merge
    them in the order in Part 6. They share files, so after each merge re-measure the feel numbers
    on the next one.
-4. **Then the next wave** (Part 5): a feel run on `main` with the kit, Fable re-ranks, then
+4. **Then the next wave** (Part 5): a feel run on `main` with the kit, the advisor re-ranks, then
    flow-delta, list-x, printed-furniture, breaker-params and land-once.
 5. **The owner can try it now.** They asked at 21:15 UTC on 9 Dec: "keep going, tell me when I can
    try it". The promised moment was "paper-spacing and line-fit both merged", which is true since
@@ -62,20 +62,20 @@ None of these has `main` at 3843d27 (#577) merged in yet. Each must merge it and
 
 These are standing. Do not ask again.
 
-| When (UTC)         | The owner said                                                                                                                                                                                                        | What it means                                                                                                                                                                                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 9 Dec 16:05        | "Okay abandon everything I just want the editing of the pdf to feel like I am editing the actual pdf focus and worry about nothing else we can fix the performance later use fable as an advisor to get to this goal" | The one goal. Everything else is dropped. Fable advises, plans and reviews; it is read-only.                                                                                                            |
-| 9 Dec 16:10        | "turn auto merge on"                                                                                                                                                                                                  | Every PR gets squash auto-merge as soon as it opens.                                                                                                                                                    |
-| 9 Dec 19:19        | (comment on #569) performance is for later                                                                                                                                                                            | `pages-perf` numbers are recorded, never a reason to hold a PR.                                                                                                                                         |
-| 9 Dec 19:20        | "pages should be on by default I don't want the other visual view"                                                                                                                                                    | Done in #570 and #571.                                                                                                                                                                                  |
-| 9 Dec 21:15        | "keep going, tell me when I can try it"                                                                                                                                                                               | Push-notify once paper-spacing and line-fit are both merged (true since 05:54 UTC 10 Dec).                                                                                                              |
-| 9 Dec 23:46        | "yes to both, go ahead"                                                                                                                                                                                               | (a) Notes, pills and strips leave the sheet for one quiet toolbar indicator. This reverses decision D7 in [`../DESIGN.md`](../DESIGN.md); quiet-page records it there. (b) The S3 prune, which is done. |
-| 10 Dec 01:15–01:20 | "Like we don't care about repeat, we don't care about performance, right? … I just want a working product, and then we can look at improving efficiency."                                                             | `repeat`, `pages-perf`, `timing` and `slow` never hold a PR. The owner does not want to babysit merges.                                                                                                 |
-| 10 Dec 05:42       | "pause the work here"                                                                                                                                                                                                 | This hand-off.                                                                                                                                                                                          |
+| When (UTC)         | The owner said                                                                                                                                                                                                                                        | What it means                                                                                                                                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 9 Dec 16:05        | "Okay abandon everything I just want the editing of the pdf to feel like I am editing the actual pdf focus and worry about nothing else we can fix the performance later use [the frontier reasoning model, named] as an advisor to get to this goal" | The one goal. Everything else is dropped. The advisor advises, plans and reviews; it is read-only.                                                                                                      |
+| 9 Dec 16:10        | "turn auto merge on"                                                                                                                                                                                                                                  | Every PR gets squash auto-merge as soon as it opens.                                                                                                                                                    |
+| 9 Dec 19:19        | (comment on #569) performance is for later                                                                                                                                                                                                            | `pages-perf` numbers are recorded, never a reason to hold a PR.                                                                                                                                         |
+| 9 Dec 19:20        | "pages should be on by default I don't want the other visual view"                                                                                                                                                                                    | Done in #570 and #571.                                                                                                                                                                                  |
+| 9 Dec 21:15        | "keep going, tell me when I can try it"                                                                                                                                                                                                               | Push-notify once paper-spacing and line-fit are both merged (true since 05:54 UTC 10 Dec).                                                                                                              |
+| 9 Dec 23:46        | "yes to both, go ahead"                                                                                                                                                                                                                               | (a) Notes, pills and strips leave the sheet for one quiet toolbar indicator. This reverses decision D7 in [`../DESIGN.md`](../DESIGN.md); quiet-page records it there. (b) The S3 prune, which is done. |
+| 10 Dec 01:15–01:20 | "Like we don't care about repeat, we don't care about performance, right? … I just want a working product, and then we can look at improving efficiency."                                                                                             | `repeat`, `pages-perf`, `timing` and `slow` never hold a PR. The owner does not want to babysit merges.                                                                                                 |
+| 10 Dec 05:42       | "pause the work here"                                                                                                                                                                                                                                 | This hand-off.                                                                                                                                                                                          |
 
 **Rules from earlier that still hold:**
 
-- **Models.** Opus writes all code: builders, skeptics, fixers. Fable advises and reviews. No Sonnet.
+- **Models.** The strong coder class writes all code: builders, skeptics, fixers. The frontier reasoning class is the advisor: it plans and reviews, read-only. The fast class writes no code. (The owner named the two models; the hand-off prompt given to them in chat names them too.)
 - **Code.** No "icml" in product code. Fix causes by reading what the build prints, never by adding
   a case for one class.
 - **The ICML kit.** Never commit it, or long passages from it: it has no licence to redistribute.
@@ -85,7 +85,7 @@ These are standing. Do not ask again.
 - **GitHub.** Only `gh api` REST. `gh pr` and GraphQL are refused here.
 - **Tests.** Never loosen, skip, quarantine or retry one to get green.
 
-**Fable's "stop doing" list** (from its plan; still the reviewers' checklist):
+**The advisor's "stop doing" list** (from its plan; still the reviewers' checklist):
 
 1. Notes on the sheet (D7). Removed by quiet-page, not yet merged.
 2. Telling the person to reload when a line is hidden. A hidden line is a bug for the tests to
@@ -112,7 +112,7 @@ What to send the owner once #577 is merged (and whatever else has landed by then
 3. Open the paper, wait for its first build, then type in it.
 
 Ask them for **one screenshot from their Mac** of a paragraph just after its build lands. All the
-evidence so far is from headless Linux, and Fable expects the Mac to look different: the
+evidence so far is from headless Linux, and the advisor expects the Mac to look different: the
 `text-rendering: geometricPrecision` part of #577 probably changes nothing there.
 
 ## Part 3: the scorecard (the feel check)
@@ -221,7 +221,7 @@ The branch sets `SHRINK = 1/3`, `STRETCH = 1`, `LAST_SHRINK = 3/4`, `FIT = 0.03`
 The baseline only lowers numbers. The three higher kit numbers were not raised, so the kit run
 fails on purpose.
 
-**Fable's review** (read-only, not posted on GitHub). "It does the line-fit step and its stated
+**The advisor's review** (read-only, not posted on GitHub). "It does the line-fit step and its stated
 causes hold up, but it lands one new visible defect on the owner's paper." The findings were not
 yet checked by a skeptic when the work stopped; check them first.
 
@@ -290,7 +290,7 @@ yet checked by a skeptic when the work stopped; check them first.
 
 ### feel-check-review (`pages/feel-check-review`, 1c15620, slot E, no PR yet)
 
-A follow-up to the merged #573, fixing Fable's review of it. It changes the check, not Pages.
+A follow-up to the merged #573, fixing the advisor's review of it. It changes the check, not Pages.
 
 **What it does.**
 
@@ -452,7 +452,7 @@ records it.
 4. Run the 44-spec sweep, plus `pages-quiet`, `pages-status`, `pages-clear`, `pages-bib-far` and
    `pages-spacing`. Then lint, typecheck and unit tests.
 5. **Open the PR** from [`feel-round/pr-drafts/quiet-page.md`](feel-round/pr-drafts/quiet-page.md),
-   refreshed and citing the 23:46 yes. Then auto-merge, Fable's review, skeptics and fixes.
+   refreshed and citing the 23:46 yes. Then auto-merge, the advisor's review, skeptics and fixes.
 6. Delete the probe spec from the worktree.
 
 **Not done, says the draft:** comments (`nodes/comment.ts`) are still drawn on the page; at 400%
@@ -513,7 +513,7 @@ CSS rules are now unused.
    - **The agent's explanation:** after the undo the window now ends on page 1, so the recorder
      reads different sheets, and page 5 is drawn in its quick form at rest. Not proven.
    - **Do not raise the baseline on that explanation.** Show which lines are counted, and whether
-     `main` counts the same lines when its window is put in the same place. Fable decides from
+     `main` counts the same lines when its window is put in the same place. The advisor decides from
      that evidence, and the PR says so.
 3. **The baseline is stale since the #576 merge.** The branch measures kit 14 = 561 and 15 = 39,
    lower than `main`'s 580 and 45. Write those in, and kit 1 = 25. Check twocol 4 = 652 against
@@ -544,7 +544,7 @@ CSS rules are now unused.
 3. Run the feel check with `main`'s `keys.ts` and the branch's, on all three papers. Settle item 2
    above with evidence, and write the lower numbers into the baseline.
 4. Open the PR from [`feel-round/pr-drafts/caret-undo.md`](feel-round/pr-drafts/caret-undo.md),
-   filled in. Then auto-merge, Fable's review, skeptics and fixes.
+   filled in. Then auto-merge, the advisor's review, skeptics and fixes.
 5. The bib/far scroll (item 6), as its own PR.
 
 **Risks to review:**
@@ -562,7 +562,7 @@ baseline numbers interact: kit 4 and 5 have not been measured with both branches
 
 ### rest-in-step-review (`pages/rest-in-step-review`, bf1b8de, slot C, no PR yet)
 
-A follow-up to the merged #569, fixing Fable's review of it (Part 4's review table below).
+A follow-up to the merged #569, fixing the advisor's review of it (Part 4's review table below).
 
 **What the owner sees.**
 
@@ -644,7 +644,7 @@ This overlaps flow-delta (Part 5). Merge it before flow-delta starts.
 6. Open the PR from
    [`feel-round/pr-drafts/rest-in-step-review.md`](feel-round/pr-drafts/rest-in-step-review.md),
    filled in (`RESULT_SETTLE`, `FEEL_TABLE`, `SPECS`). Title: "Pages REST-IN-STEP, after review:
-   what follows a typed paragraph moves by the lines it gained or lost". Then auto-merge, Fable's
+   what follows a typed paragraph moves by the lines it gained or lost". Then auto-merge, the advisor's
    review, skeptics and fixes.
 7. Keep it the only open PR on `settled.ts` until it merges.
 
@@ -726,7 +726,7 @@ fixture in our own words, `fixtures/pages-printed/`, and `tests/e2e/pages-printe
 4. Do item 5. Then run `pages-printed` (with the kit), `pages-macros`, `pages-cite-aux` and
    `pages-cite-forms`.
 5. Open the PR from [`feel-round/pr-drafts/printed-inline.md`](feel-round/pr-drafts/printed-inline.md),
-   filled in. Then auto-merge, Fable's review, skeptics and fixes.
+   filled in. Then auto-merge, the advisor's review, skeptics and fixes.
 
 **Conflicts:**
 
@@ -734,9 +734,9 @@ fixture in our own words, `fixtures/pages-printed/`, and `tests/e2e/pages-printe
 - **`pages-feel.spec.ts`:** shared with feel-check-review; separate hunks.
 - **`pages-cite-aux.spec.ts`:** shared with quiet-page; nearby hunks.
 
-### Fable's reviews of merged PRs, and where each finding went
+### The advisor's reviews of merged PRs, and where each finding went
 
-Each review was read-only, and then an Opus skeptic tried to refute each serious finding. The
+Each review was read-only, and then a coder skeptic tried to refute each serious finding. The
 review results are in the old session's workflow journals; they are reproduced here.
 
 | PR   | Finding                                                                                      | Verdict                             | Where it is                                       |
@@ -763,15 +763,15 @@ review results are in the old session's workflow journals; they are reproduced h
 
 ## Part 5: what is left of the plan
 
-Fable's plan had 14 steps. These are done: feel-check (#573), rest-in-step (#569), paper-spacing
+the advisor's plan had 14 steps. These are done: feel-check (#573), rest-in-step (#569), paper-spacing
 (#576), title-overlap (#567, #572), bib-fit (#574, #575) and line-fit (#577, with its follow-up
 still to do). In flight: quiet-page, caret-undo and printed-inline (Part 4). Five are not started.
 File references are from `main` at 1f44537 and may have moved.
 
-**First: a feel run on `main` with the kit, then Fable re-ranks.** Do this once line-fit's overlap fix
-is merged, which completes wave 1. Fable expected paper-spacing and rest-in-step to
+**First: a feel run on `main` with the kit, then the advisor re-ranks.** Do this once line-fit's overlap fix
+is merged, which completes wave 1. The advisor expected paper-spacing and rest-in-step to
 remove most of the "more than 0.5 pt off" count and of the landing movement, so land-once and
-breaker-params may turn out smaller than planned. Give Fable these too, gathered during the round:
+breaker-params may turn out smaller than planned. Give the advisor these too, gathered during the round:
 
 - `pages-columns.spec.ts:396`: the long "Approximate" status (`far.ts:156`, `view.ts:1697`).
 - In-flight landing moves coming from paragraph glue, and `anchors.ts:135`.
@@ -831,7 +831,7 @@ breaker-params may turn out smaller than planned. Give Fable these too, gathered
    - **Test:** criterion 17 (twocol 9, kit 10).
    - **Starts after** line-fit and quiet-page; `printedfeed.ts` is also printed-inline's.
 
-**Risks Fable named that are still open:**
+**Risks the advisor named that are still open:**
 
 - `settled.ts` is the most intricate file; regressions with floats, footnotes and the one-column
   appendix are likely. Check kit pages 4 and 7 by eye.
@@ -882,10 +882,10 @@ feel-check-review's `parts` paper. CI's `check` job fails otherwise.
 
 ### Who does what
 
-- **Fable is the advisor.** It wrote the round's plan, reviews every PR against it, and re-ranks
-  the next steps from a feel run on `main`. Fable reviews are read-only.
-- **Opus writes all the code**: the builders, the skeptics that check each review finding, and
-  the fixers. No Sonnet, by the owner's choice (5–6 Dec).
+- **The advisor (frontier reasoning class).** It wrote the round's plan, reviews every PR against
+  it, and re-ranks the next steps from a feel run on `main`. Its reviews are read-only.
+- **The strong coder class writes all the code**: the builders, the skeptics that check each
+  review finding, and the fixers. The fast class writes none, by the owner's choice (5–6 Dec).
 - **The coordinator** briefs the agents, reads every PR's diff and every changed test line, turns
   on auto-merge, fixes CI failures at their cause, and keeps the owner told.
 
@@ -893,14 +893,14 @@ feel-check-review's `parts` paper. CI's `check` job fails otherwise.
 
 Each step ran as a workflow (the Workflow tool, "ultracode"):
 
-1. **Build** (Opus, in the step's worktree and test slot): cause first, a test that fails on
+1. **Build** (coder, in the step's worktree and test slot): cause first, a test that fails on
    `main` for that cause, the fix, then lint, typecheck, unit tests, the specs it touches, and the
    feel check with the kit. It opens the PR (gh api REST) and turns on auto-merge.
-2. **Review** (Fable, read-only): does it do the plan's step, is the cause the real one, does each
+2. **Review** (the advisor, read-only): does it do the plan's step, is the cause the real one, does each
    new test fail on `main`, any regression on papers it does not target, any feel number raised?
-3. **Verify** (Opus skeptic, one per blocker or should-fix): tries to refute the finding. If unsure,
+3. **Verify** (coder skeptic, one per blocker or should-fix): tries to refute the finding. If unsure,
    it counts as refuted.
-4. **Fix** (Opus): every upheld finding, and the small minors, each with a failing test first;
+4. **Fix** (coder): every upheld finding, and the small minors, each with a failing test first;
    pushed to the PR, or as a follow-up PR named "Pages <STEP>, after review: …" if it has merged.
    It adds an "After review" section to the PR body.
 
@@ -1062,18 +1062,18 @@ All of this was in the old session's scratch folder
 a new container, and nothing in this hand-off depends on it. Each branch's own commits, PR drafts
 (in [`feel-round/pr-drafts/`](feel-round/pr-drafts/)) and this file carry what is needed.
 
-| Folder                                                          | What                                                                                        |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `icml2027-upload/x/`                                            | The owner's ICML 2027 kit, unzipped (`FEEL_ICML_KIT`). Never commit it.                     |
-| `line-fit/`, `qp/`, `caret-undo/`, `pi/`, `ris-review/`, `fcr/` | Each builder's logs (`feel-*.log`, batches), probes and PR body drafts.                     |
-| `feel/fable-plan.json`                                          | Fable's plan. Not committed: it quotes the kit. Part 5 is its remaining steps in our words. |
-| `followups-8dec.md`                                             | The coordinator's running log of the round.                                                 |
-| `browser-turn.sh`, `s3-origins.override.yaml`                   | The gate script and the S3 override (both reproduced above).                                |
+| Folder                                                          | What                                                                                              |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `icml2027-upload/x/`                                            | The owner's ICML 2027 kit, unzipped (`FEEL_ICML_KIT`). Never commit it.                           |
+| `line-fit/`, `qp/`, `caret-undo/`, `pi/`, `ris-review/`, `fcr/` | Each builder's logs (`feel-*.log`, batches), probes and PR body drafts.                           |
+| `feel/` (the plan JSON)                                         | The advisor's plan. Not committed: it quotes the kit. Part 5 is its remaining steps in our words. |
+| `followups-8dec.md`                                             | The coordinator's running log of the round.                                                       |
+| `browser-turn.sh`, `s3-origins.override.yaml`                   | The gate script and the S3 override (both reproduced above).                                      |
 
 ## Part 8: a prompt to paste into a new session
 
-Paste this into a new Claude Code session on this repository. Use the strongest Opus model as the
-coordinator. Turn ultracode on, so it runs the work as workflows.
+Paste this into a new Claude Code session on this repository. Use a frontier reasoning or strong coder model as
+the coordinator. Turn ultracode on, so it runs the work as workflows.
 
 ```text
 You are taking over as coordinator of the Pages "feels like editing the PDF" round in the
@@ -1097,15 +1097,16 @@ READ FIRST, IN THIS ORDER
 4. README.md "Test slots" and "Pages".
 
 THE GOAL (the owner's words, 9 Dec): "I just want the editing of the pdf to feel like I am
-editing the actual pdf ... we can fix the performance later use fable as an advisor".
+editing the actual pdf ... we can fix the performance later use [the frontier reasoning model] as an advisor".
 The owner, 10 Dec: "I just want a working product, and then we can look at improving efficiency."
 The owner does not want to babysit merges. Do not re-ask anything FEEL-ROUND.md Part 1 settles.
 
 HOW TO WORK
-- Fable is the advisor. It plans, reviews every PR read-only, and re-ranks the next steps from
-  feel runs. Opus writes all code: builders, skeptics, fixers. Never Sonnet.
-- Run each step as a Workflow: Opus build, then Fable review, then an Opus skeptic per blocker or
-  should-fix (a finding counts as refuted when unsure), then an Opus fix. Each builder gets its
+- The advisor is the frontier reasoning model. It plans, reviews every PR read-only, and
+  re-ranks the next steps from feel runs. The strong coder model writes all code: builders,
+  skeptics, fixers. The fast class writes none.
+- Run each step as a Workflow: coder build, then the advisor review, then a coder skeptic per blocker or
+  should-fix (a finding counts as refuted when unsure), then a coder fix. Each builder gets its
   own worktree under .claude/worktrees/<step> and its own test slot (FEEL-ROUND.md Part 7).
   Reuse the briefs in docs/pages/handoff/feel-round/workflows/.
 - Cause first: every fix has a test that fails on main for that cause and passes after. Never
@@ -1141,7 +1142,7 @@ DO THIS, IN ORDER
    the feel check on main with the kit once, and compare it with the baseline in Part 3.
 1. PR #577 (line-fit) merged by auto-merge at 05:54 UTC on 10 Dec (3843d27), with one known
    defect: on the owner's paper, page 5, a paragraph is drawn over the next one (criterion 1,
-   26 -> 37). In a follow-up PR from main, skeptic-check Fable's finding, then fix it with a failing
+   26 -> 37). In a follow-up PR from main, skeptic-check the advisor's finding, then fix it with a failing
    test first, bringing criterion 1 back to 26 or lower: FEEL-ROUND.md Part 4, line-fit,
    finding 1. Add the Backspace-join test (finding 4).
 2. Finish the five paused branches, each from its "Next steps" in Part 4:
@@ -1150,12 +1151,12 @@ DO THIS, IN ORDER
    - Each opens its PR from the draft in docs/pages/handoff/feel-round/pr-drafts/, refreshed with
      the new numbers. quiet-page's PR cites the owner's yes at 23:46 UTC on 9 Dec, which replaces
      DESIGN.md D7.
-   - Each gets a Fable review, skeptics and fixes.
+   - Each gets a the advisor review, skeptics and fixes.
    - Merge in the order of Part 6, re-measuring after each.
 3. When the overlap fix is on main, send the owner one push notification: what has landed and
    how to try it (Part 2). Ask for one screenshot from their Mac of a paragraph just after its
    build lands.
-4. Run the feel check on main with the kit. Give Fable the numbers and the re-rank inputs in
+4. Run the feel check on main with the kit. Give the advisor the numbers and the re-rank inputs in
    Part 5, and have it re-rank. Then build flow-delta, list-x, printed-furniture, breaker-params
    and land-once in its order. Only one open PR may touch packages/layout/src/settled.ts at a
    time.

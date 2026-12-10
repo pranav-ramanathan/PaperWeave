@@ -1,14 +1,17 @@
 export const meta = {
   name: 'pdf-feel-wave-1-resume2',
   description:
-    'Resume after the interrupt: line-fit, the PR the owner waits on to try Pages, finishes its last spec batch and opens its PR with auto-merge, then Fable review, skeptic check, fixes',
+    'Resume after the interrupt: line-fit, the PR the owner waits on to try Pages, finishes its last spec batch and opens its PR with auto-merge, then the advisor review, skeptic check, fixes',
   phases: [
     {
       title: 'Build',
-      detail: 'Opus builder resumes from its pushed head, opens the PR with auto-merge',
+      detail: 'coder builder resumes from its pushed head, opens the PR with auto-merge',
     },
-    { title: 'Review', detail: 'Fable reviews the PR against the plan and the feel criteria' },
-    { title: 'Verify', detail: 'an Opus skeptic tries to refute each blocker or should-fix' },
+    {
+      title: 'Review',
+      detail: 'the advisor reviews the PR against the plan and the feel criteria',
+    },
+    { title: 'Verify', detail: 'a coder skeptic tries to refute each blocker or should-fix' },
     {
       title: 'Fix',
       detail: 'upheld findings fixed on the branch, or in a follow-up PR if it merged',
@@ -17,15 +20,16 @@ export const meta = {
 };
 
 /* eslint-disable -- a Workflow-tool script kept as reference; the tool provides agent, parallel, pipeline and phase */
+// The advisor's model (the frontier reasoning class), passed as args.advisorModel when run.
+const ADVISOR_MODEL = args && args.advisorModel;
 
 const S = '/tmp/claude-0/-home-user/9ccad506-fb98-50eb-93c3-2042155a9fb3/scratchpad';
-const PLAN = `${S}/feel/fable-plan.json`;
-const TRAILERS =
-  'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01HtDHS7V1DAi51eUioSkWG3';
+const PLAN = `${S}/feel/advisor-plan.json`;
+const TRAILERS = (args && args.trailers) || '<your commit trailers>';
 const PR_END =
   '🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01HtDHS7V1DAi51eUioSkWG3';
 
-const GOAL = `THE OWNER'S GOAL (their words, 9 Dec): "I just want the editing of the pdf to feel like I am editing the actual pdf. Focus and worry about nothing else; we can fix the performance later." Pages (apps/web/lib/pages, on by default) draws a LaTeX paper as its compiled PDF's pages and lets the person type in them. The owner's paper is ICML (the official ICML 2027 kit, read-only at ${S}/icml2027-upload/x; zip ${S}/feel/icml2027.zip). Fable, the advisor, measured main and wrote a plan: read ${PLAN} (the entry with "steps": its "definition" is the acceptance criteria 1-17, "acceptance" is the feel check, "steps" the work, "stopDoing" and "risks").`;
+const GOAL = `THE OWNER'S GOAL (their words, 9 Dec): "I just want the editing of the pdf to feel like I am editing the actual pdf. Focus and worry about nothing else; we can fix the performance later." Pages (apps/web/lib/pages, on by default) draws a LaTeX paper as its compiled PDF's pages and lets the person type in them. The owner's paper is ICML (the official ICML 2027 kit, read-only at ${S}/icml2027-upload/x; zip ${S}/feel/icml2027.zip). The advisor (a frontier reasoning model) measured main and wrote a plan: read ${PLAN} (the entry with "steps": its "definition" is the acceptance criteria 1-17, "acceptance" is the feel check, "steps" the work, "stopDoing" and "risks").`;
 
 const RULES = (t) => `
 Repo: /home/user/PaperWeave (GitHub pranav-ramanathan/PaperWeave). Read docs/pages/AGENT-RULES.md and follow it, with two owner decisions that override it for this work: performance budgets (pages.perf, timing) are recorded, not enforced ("we can fix the performance later"); and new structure is allowed where the step needs it.
@@ -164,8 +168,8 @@ const results = await pipeline(
   async (built, t) => {
     if (!built || !built.pr) return { step: t.name, built };
     const review = await agent(
-      `${GOAL}\n\nYou are Fable, the advisor, reviewing PR #${built.pr} (branch ${built.branch}) for the step "${t.name}" of your own plan. Read-only: do not edit, commit, push or comment on GitHub. Read the diff: git -C /home/user/PaperWeave fetch -q origin && git -C /home/user/PaperWeave diff origin/main...origin/${built.branch} (if it has merged already, diff its merge commit). For unit tests use a throwaway worktree under ${S}/review-${t.name}/ (removed after); no browser runs.\nThe builder's report: ${JSON.stringify(built, null, 1)}\nJudge: does it do the step and move the owner closer to "feels like editing the actual PDF" by the criteria? Is the cause the real one? Does each new test fail on main for that cause? Regressions on papers it does not target (article papers, footnotes, floats, the one-column appendix pages, lists, one-column papers)? A feel or fidelity number made worse, or a baseline raised? "icml" in product code? Anything from your stopDoing list? Report only problems you can show.`,
-      { label: `review:${t.name}`, phase: 'Review', schema: FINDINGS, model: 'fable' },
+      `${GOAL}\n\nYou are the advisor (a frontier reasoning model), reviewing PR #${built.pr} (branch ${built.branch}) for the step "${t.name}" of your own plan. Read-only: do not edit, commit, push or comment on GitHub. Read the diff: git -C /home/user/PaperWeave fetch -q origin && git -C /home/user/PaperWeave diff origin/main...origin/${built.branch} (if it has merged already, diff its merge commit). For unit tests use a throwaway worktree under ${S}/review-${t.name}/ (removed after); no browser runs.\nThe builder's report: ${JSON.stringify(built, null, 1)}\nJudge: does it do the step and move the owner closer to "feels like editing the actual PDF" by the criteria? Is the cause the real one? Does each new test fail on main for that cause? Regressions on papers it does not target (article papers, footnotes, floats, the one-column appendix pages, lists, one-column papers)? A feel or fidelity number made worse, or a baseline raised? "icml" in product code? Anything from your stopDoing list? Report only problems you can show.`,
+      { label: `review:${t.name}`, phase: 'Review', schema: FINDINGS, model: ADVISOR_MODEL },
     );
     return { step: t.name, built, review };
   },
@@ -200,7 +204,7 @@ const results = await pipeline(
   async (r, t) => {
     if (!r || !r.built || !((r.upheld || []).length || (r.minors || []).length)) return r;
     const fix = await agent(
-      `${GOAL}\n${RULES(t)}\nYou continue PR #${r.built.pr} (branch pages/${t.name}, worktree /home/user/PaperWeave/.claude/worktrees/${t.name}; if it is gone, add it again from origin/pages/${t.name} without -b). First: git fetch, and check whether the PR has merged (gh api repos/pranav-ramanathan/PaperWeave/pulls/${r.built.pr} --jq .merged). If it has, make a new branch pages/${t.name}-review from origin/main in a new worktree .claude/worktrees/${t.name}-review and open a follow-up PR for the fixes (with auto-merge on). If not, push to the same branch.\nFable's review, with an Opus skeptic's check on each serious finding:\n${JSON.stringify({ upheld: r.upheld, minors: r.minors, advice: r.review.nextAdvice }, null, 1)}\nFix every upheld finding, and each minor where it is small, each with a test that fails without the fix first. Where you are sure a finding is wrong, give the proof instead. Add an "After review" section to the PR body (gh api -X PATCH .../pulls/<n> -F body=@<file>, keeping the ending lines).`,
+      `${GOAL}\n${RULES(t)}\nYou continue PR #${r.built.pr} (branch pages/${t.name}, worktree /home/user/PaperWeave/.claude/worktrees/${t.name}; if it is gone, add it again from origin/pages/${t.name} without -b). First: git fetch, and check whether the PR has merged (gh api repos/pranav-ramanathan/PaperWeave/pulls/${r.built.pr} --jq .merged). If it has, make a new branch pages/${t.name}-review from origin/main in a new worktree .claude/worktrees/${t.name}-review and open a follow-up PR for the fixes (with auto-merge on). If not, push to the same branch.\nThe advisor's review, with a coder skeptic's check on each serious finding:\n${JSON.stringify({ upheld: r.upheld, minors: r.minors, advice: r.review.nextAdvice }, null, 1)}\nFix every upheld finding, and each minor where it is small, each with a test that fails without the fix first. Where you are sure a finding is wrong, give the proof instead. Add an "After review" section to the PR body (gh api -X PATCH .../pulls/<n> -F body=@<file>, keeping the ending lines).`,
       { label: `fix:${t.name}`, phase: 'Fix', schema: FIXED },
     );
     return { ...r, fix };
