@@ -1,9 +1,9 @@
 # Pages: hand-off for the "feels like editing the PDF" round
 
-_Written when the owner paused the work, at 05:45 UTC on 10 December 2026. Nothing is running.
-Every branch below is committed and pushed. This file replaces Part 1 of
-[`NEXT-COORDINATOR.md`](NEXT-COORDINATOR.md) for this round. Its Part 2, how the job is done, still
-holds, with the changes in Part 7 here._
+_Written when the owner paused the work, at 05:45 UTC on 10 December 2026, and brought up to date
+at about 06:00 UTC. Nothing is running. Every branch below is committed and pushed. This file
+replaces Part 1 of [`NEXT-COORDINATOR.md`](NEXT-COORDINATOR.md) for this round. Its Part 2, how
+the job is done, still holds, with the changes in Part 7 here._
 
 Read this in order: **Part 0** (what to do first), then Part 1 (the goal and the owner's decisions).
 The other parts are reference. Part 8 is a prompt to paste into a new session.
@@ -13,46 +13,50 @@ The other parts are reference. Part 8 is a prompt to paste into a new session.
 **The goal** (owner, 16:05 UTC, 9 Dec): editing a paper in Pages should feel like editing the
 actual PDF. Performance comes later. Fable advises; Opus writes the code.
 
-**On `main`** (db2442c), merged in this round:
+**On `main`** (3843d27), merged in this round:
 
-| PR                       | What the owner gets                                                              |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| #569 REST-IN-STEP        | A paper at rest sits at TeX's positions, instead of drifting 6 pt per paragraph. |
-| #570, #571               | Pages is on by default; the old visual view is offered to no one.                |
-| #567, #572 TITLE-OVERLAP | A list item running into the right column no longer overlaps the title.          |
-| #573 FEEL-CHECK          | The scorecard: `tests/e2e/pages-feel.spec.ts`, 17 numbers per paper (Part 3).    |
-| #574, #575 BIB-FIT       | The reference list is drawn on its page. Before, that page was blank.            |
-| #576 PAPER-SPACING       | The paper's own gaps between paragraphs, around lists, headings and displays.    |
+| PR                       | What the owner gets                                                                                                                                                                                                                |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #569 REST-IN-STEP        | A paper at rest sits at TeX's positions, instead of drifting 6 pt per paragraph.                                                                                                                                                   |
+| #570, #571               | Pages is on by default; the old visual view is offered to no one.                                                                                                                                                                  |
+| #567, #572 TITLE-OVERLAP | A list item running into the right column no longer overlaps the title.                                                                                                                                                            |
+| #573 FEEL-CHECK          | The scorecard: `tests/e2e/pages-feel.spec.ts`, 17 numbers per paper (Part 3).                                                                                                                                                      |
+| #574, #575 BIB-FIT       | The reference list is drawn on its page. Before, that page was blank.                                                                                                                                                              |
+| #576 PAPER-SPACING       | The paper's own gaps between paragraphs, around lists, headings and displays.                                                                                                                                                      |
+| #577 LINE-FIT            | A landed line keeps its word spaces; its letters give the rest, within 3%. **Merged by auto-merge at 05:54 UTC, after the pause, with one known defect on the owner's paper** (a paragraph drawn over the next on page 5; Part 4). |
 
-**Paused, all pushed, none merged:**
+**Paused, all pushed, none merged, no PRs open:**
 
-| Branch                      | Head    | PR                                                                                  | State in one line                                                                             |
-| --------------------------- | ------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `pages/line-fit`            | dcef547 | [#577](https://github.com/pranav-ramanathan/PaperWeave/pull/577), auto-merge **on** | Done and reviewed, but the review found one new overlap on the owner's paper. Fix it next.    |
-| `pages/quiet-page`          | cc79579 | none                                                                                | Notes off the sheet into one toolbar indicator (the owner's yes, 23:46 UTC 9 Dec). Verifying. |
-| `pages/caret-undo`          | 6c0c6f8 | none                                                                                | Click at a line's start; undo shows its change. Verifying.                                    |
-| `pages/printed-inline`      | 690ad77 | none                                                                                | `\url`, `\textsuperscript`, citations drawn as printed. Work in progress, three open items.   |
-| `pages/rest-in-step-review` | bf1b8de | none                                                                                | Fixes for Fable's review of #569. Its last feel run with the kit failed.                      |
-| `pages/feel-check-review`   | 1c15620 | none                                                                                | Fixes for Fable's review of #573, including a third CI paper. Baseline not updated yet.       |
+| Branch                      | Head    | State in one line                                                                                                      |
+| --------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| (new) line-fit follow-up    | —       | Fix #577's page-5 overlap. **Do this first.**                                                                          |
+| `pages/quiet-page`          | cc79579 | Notes off the sheet into one toolbar indicator (the owner's yes, 23:46 UTC 9 Dec). One kit number off by 1; verifying. |
+| `pages/caret-undo`          | 6c0c6f8 | Click at a line's start; undo shows its change. A test's setup is unreliable; verifying.                               |
+| `pages/printed-inline`      | 690ad77 | `\url`, `\textsuperscript` and citations drawn as printed. Work in progress.                                           |
+| `pages/rest-in-step-review` | bf1b8de | Fixes for Fable's review of #569. Its last feel run with the kit failed.                                               |
+| `pages/feel-check-review`   | 1c15620 | Fixes for Fable's review of #573, including a third CI paper. Baseline not updated yet.                                |
+
+None of these has `main` at 3843d27 (#577) merged in yet. Each must merge it and re-measure.
 
 **What to do first, in order:**
 
-1. **#577.** It may merge on its own while you read this: auto-merge is on, and at the pause only
-   `pages-part (1)` and `(2)` were still running. Either way, fix its page-5 overlap first
-   (Part 4, line-fit). Until then the owner's paper fails the feel check, so the next builder
-   cannot see their own regressions.
-2. **Bring the machine back** (Part 7, "The machine"): Docker, the TeX image, the S3 override and
-   the kit folder. **The ICML kit is not in the repo**, and the scratchpad copy may be gone. If it
-   is, ask the owner to upload their `icml2027.zip` again, unzip it, and point `FEEL_ICML_KIT` at
-   the folder that holds `example_paper.tex`.
-3. **Finish the five paused branches**, one workflow each (Part 4 has each one's next steps). Merge
+1. **Bring the machine back** (Part 7, "The machine"): Docker, the TeX image, the S3 override and
+   the kit folder. **The ICML kit is not in the repo**, and the old copy may be gone. If it is, ask
+   the owner to upload their `icml2027.zip` again, unzip it, and point `FEEL_ICML_KIT` at the
+   folder that holds `example_paper.tex`. Then run the feel check on `main` with the kit once, to
+   have today's numbers.
+2. **Fix #577's page-5 overlap** in a follow-up PR from `main` (Part 4, line-fit, finding 1).
+   Until it is fixed the owner's paper fails the feel check, and the next builder cannot see their
+   own regressions on it.
+3. **Finish the five paused branches**, one workflow each. Part 4 has each one's next steps. Merge
    them in the order in Part 6. They share files, so after each merge re-measure the feel numbers
    on the next one.
 4. **Then the next wave** (Part 5): a feel run on `main` with the kit, Fable re-ranks, then
    flow-delta, list-x, printed-furniture, breaker-params and land-once.
-5. **Tell the owner when they can try it.** They asked at 21:15 UTC on 9 Dec: "keep going, tell me
-   when I can try it". The promised moment was "paper-spacing and line-fit both merged". Paper-spacing
-   is in; line-fit is #577. Send one push notification with the steps (Part 2) and what made it in.
+5. **The owner can try it now.** They asked at 21:15 UTC on 9 Dec: "keep going, tell me when I can
+   try it". The promised moment was "paper-spacing and line-fit both merged", which is true since
+   05:54 UTC on 10 Dec. They were told at the pause, with the page-5 caveat. When the overlap fix
+   lands, send one push notification with the steps (Part 2) and what has made it in since.
 
 ## Part 1: the goal and the owner's decisions
 
@@ -64,7 +68,7 @@ These are standing. Do not ask again.
 | 9 Dec 16:10        | "turn auto merge on"                                                                                                                                                                                                  | Every PR gets squash auto-merge as soon as it opens.                                                                                                                                                    |
 | 9 Dec 19:19        | (comment on #569) performance is for later                                                                                                                                                                            | `pages-perf` numbers are recorded, never a reason to hold a PR.                                                                                                                                         |
 | 9 Dec 19:20        | "pages should be on by default I don't want the other visual view"                                                                                                                                                    | Done in #570 and #571.                                                                                                                                                                                  |
-| 9 Dec 21:15        | "keep going, tell me when I can try it"                                                                                                                                                                               | Push-notify once paper-spacing and line-fit are both merged.                                                                                                                                            |
+| 9 Dec 21:15        | "keep going, tell me when I can try it"                                                                                                                                                                               | Push-notify once paper-spacing and line-fit are both merged (true since 05:54 UTC 10 Dec).                                                                                                              |
 | 9 Dec 23:46        | "yes to both, go ahead"                                                                                                                                                                                               | (a) Notes, pills and strips leave the sheet for one quiet toolbar indicator. This reverses decision D7 in [`../DESIGN.md`](../DESIGN.md); quiet-page records it there. (b) The S3 prune, which is done. |
 | 10 Dec 01:15–01:20 | "Like we don't care about repeat, we don't care about performance, right? … I just want a working product, and then we can look at improving efficiency."                                                             | `repeat`, `pages-perf`, `timing` and `slow` never hold a PR. The owner does not want to babysit merges.                                                                                                 |
 | 10 Dec 05:42       | "pause the work here"                                                                                                                                                                                                 | This hand-off.                                                                                                                                                                                          |
@@ -142,13 +146,17 @@ numbers" table is stale, so read the JSON.
 `tests/e2e/pages-feel.baseline.json`, never raise one. Lower it only to a number measured on the
 head you open the PR with. Measure again after every merge of `main`.
 
-**`main`'s baseline** (db2442c), criteria 1 to 17:
+**`main`'s baseline** (3843d27, after #577), criteria 1 to 17:
 
 ```
-article       0  0  0    2   63  0   0   0  6  12 0 0 0 111  3  0  0
-twocol        2 22  0  654  394  0  23  36 15   3 1 1 2 419  7 11  9
-icml2027-kit 26 22 57 1220 2274 36 320 444 24  86 0 1 0 580 45 13 10
+article       0  0  0   0    14  0   0   0  6   0 0 0 0  96  3  0  0
+twocol        2 22  0   0   312  0  23  36 15   2 1 1 2 419  7 11  9
+icml2027-kit 26 22 57  28  2207 36 320 444 23  86 0 1 0 580 45 13 10
 ```
+
+The kit's row is the last one measured on `main` before #577, with #577's lower numbers written
+in. #577 itself measured kit 1 at 37, 10 at 93 and 15 at 46, above this row, so the kit's check
+fails on `main` now until the line-fit follow-up fixes them (Part 4).
 
 **CI runs `article` and `twocol` only.** The kit's row runs only on a machine where `FEEL_ICML_KIT`
 is set, so a PR can make the owner's paper worse and still be green. That already happened on
@@ -162,12 +170,12 @@ before and after, and the reviewer refuses a PR without it. A kit run takes abou
 ## Part 5: what is left of the plan
 
 Fable's plan had 14 steps. These are done: feel-check (#573), rest-in-step (#569), paper-spacing
-(#576), title-overlap (#567, #572) and bib-fit (#574, #575). In flight: line-fit, quiet-page,
-caret-undo and printed-inline (Part 4). Five are not started. File references are from `main` at
-1f44537 and may have moved.
+(#576), title-overlap (#567, #572), bib-fit (#574, #575) and line-fit (#577, with its follow-up
+still to do). In flight: quiet-page, caret-undo and printed-inline (Part 4). Five are not started.
+File references are from `main` at 1f44537 and may have moved.
 
-**First: a feel run on `main` with the kit, then Fable re-ranks.** Do this once line-fit is merged
-and its overlap fixed, which completes wave 1. Fable expected paper-spacing and rest-in-step to
+**First: a feel run on `main` with the kit, then Fable re-ranks.** Do this once line-fit's overlap fix
+is merged, which completes wave 1. Fable expected paper-spacing and rest-in-step to
 remove most of the "more than 0.5 pt off" count and of the landing movement, so land-once and
 breaker-params may turn out smaller than planned. Give Fable these too, gathered during the round:
 
@@ -242,30 +250,30 @@ breaker-params may turn out smaller than planned. Give Fable these too, gathered
 
 **Order:**
 
-1. line-fit (#577), then its overlap fix.
+1. The line-fit follow-up (the page-5 overlap).
 2. feel-check-review. It makes the scorecard stricter, and adds the "parts" paper to CI.
 3. quiet-page.
 4. caret-undo.
 5. rest-in-step-review.
 6. printed-inline.
 
-Any order works if a branch is ready first; after each merge, the next branch merges `main` in and
-measures again.
+Any order works if a branch is ready first. After each merge, the next branch merges `main` in and
+measures again. #577 is already on `main`, so every paused branch first merges 3843d27.
 
-**Files several branches change:**
+**Files several branches change** ("main" means #577's change is already there):
 
-| File                                 | Branches                                                                      |
-| ------------------------------------ | ----------------------------------------------------------------------------- |
-| `tests/e2e/pages-feel.baseline.json` | line-fit, quiet-page, caret-undo (and feel-check-review once it adds its row) |
-| `scripts/pages/feel/record.ts`       | line-fit, quiet-page, feel-check-review                                       |
-| `docs/pages-feel.md`                 | caret-undo, quiet-page, feel-check-review                                     |
-| `tests/e2e/pages-feel.spec.ts`       | printed-inline, feel-check-review                                             |
-| `fixtures/digests.json`              | printed-inline, feel-check-review                                             |
-| `packages/layout/src/settled.ts`     | line-fit, rest-in-step-review (and flow-delta next)                           |
-| `apps/web/lib/pages/view.ts`         | line-fit, rest-in-step-review                                                 |
-| `pages-columns`, `pages-sizes` specs | line-fit, quiet-page                                                          |
-| `pages-settle.spec.ts`               | quiet-page, rest-in-step-review                                               |
-| `pages-cite-aux.spec.ts`             | printed-inline, quiet-page                                                    |
+| File                                 | Branches                                                                         |
+| ------------------------------------ | -------------------------------------------------------------------------------- |
+| `tests/e2e/pages-feel.baseline.json` | main (#577), quiet-page, caret-undo, and feel-check-review once it adds its row  |
+| `scripts/pages/feel/record.ts`       | main (#577), quiet-page, feel-check-review (both carry the same recorder change) |
+| `docs/pages-feel.md`                 | caret-undo, quiet-page, feel-check-review                                        |
+| `tests/e2e/pages-feel.spec.ts`       | printed-inline, feel-check-review                                                |
+| `fixtures/digests.json`              | printed-inline, feel-check-review                                                |
+| `packages/layout/src/settled.ts`     | main (#577), rest-in-step-review, and flow-delta next                            |
+| `apps/web/lib/pages/view.ts`         | main (#577), rest-in-step-review (conflict in `typingOf`)                        |
+| `pages-columns`, `pages-sizes` specs | main (#577), quiet-page (conflict at `pages-columns.spec.ts:405`)                |
+| `pages-settle.spec.ts`               | quiet-page, rest-in-step-review                                                  |
+| `pages-cite-aux.spec.ts`             | printed-inline, quiet-page                                                       |
 
 **On a conflict in the baseline JSON**, take the lower of the two numbers only where both are
 measured. Then run the feel check (with the kit) on the merged head and write what it measures. A
