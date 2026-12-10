@@ -124,14 +124,38 @@ export function frontOf(m: Model, doc: PMNode, at: number): FrontField[] {
   return all.filter((f) => f.name === 'author' || f === last(f.name));
 }
 
-/** Position of the block printing the declaration that overlaps the edit in block `i`. */
-export function frontOwnerOf(m: Model, doc: PMNode, i: number, from: number, to: number) {
+/** Position of the block printing a declaration changed by the edit in block `i`. */
+export function frontOwnerOf(
+  m: Model,
+  doc: PMNode,
+  i: number,
+  from: number,
+  to: number,
+  before: { model: Model; doc: PMNode },
+) {
+  const earlier = new Map<string, number[]>();
+  before.doc.forEach((node, _pos, j) => {
+    if (!isFrontBlock(node)) return;
+    const label = String(node.attrs.label);
+    const positions = earlier.get(label) ?? [];
+    positions.push(j);
+    earlier.set(label, positions);
+  });
+
   let owner: number | undefined;
   doc.forEach((node, pos, j) => {
-    if (owner !== undefined || j < i || !isFrontBlock(node)) return;
+    if (owner !== undefined || !isFrontBlock(node)) return;
+    // Pair the title blocks in their order for each form, even when earlier blocks moved.
+    const priorAt = earlier.get(String(node.attrs.label))?.shift();
+    if (j < i) return;
+    const fields = frontOf(m, doc, j);
     // A removal leaves a point, which must be inside the declaration's edges.
-    const changed = frontOf(m, doc, j).some((f) => f.index === i && f.s < to && from < f.e);
-    if (changed) owner = pos;
+    const touched = fields.filter((f) => f.index === i && f.s < to && from < f.e);
+    if (!touched.length) return;
+    // Paper setup can replace the entire preamble, including unchanged declarations.
+    const prior = priorAt === undefined ? [] : frontOf(before.model, before.doc, priorAt);
+    const source = new Map(prior.map((f) => [keyOf(prior, f), f.source]));
+    if (touched.some((f) => f.source !== source.get(keyOf(fields, f)))) owner = pos;
   });
   return owner;
 }

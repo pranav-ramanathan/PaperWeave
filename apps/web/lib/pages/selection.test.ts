@@ -8,7 +8,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { expect, onTestFinished, test } from 'vitest';
 import * as Y from 'yjs';
 import { eraseKey, namedBySource } from './erase';
-import { paperText } from './paper';
+import { paperText, runHere } from './paper';
 import { showChange } from './selection';
 
 const stepOver = () => new Promise<void>((done) => queueMicrotask(done));
@@ -216,7 +216,7 @@ test.each([
   {
     owner: 'twocolumn',
     declaration: 'twocolumn',
-    original: latex('\\twocolumn[\\title{A Title}]\n\nText follows.'),
+    original: latex('\\twocolumn[\n\\title{A Title}\n]\n\nText follows.'),
   },
   {
     owner: 'maketitle',
@@ -294,6 +294,70 @@ test.each(['Weave', 'Earlier Title'])(
   },
 );
 
+test.each([
+  { words: ['Weave'], target: 'preamble' },
+  { words: ['Earlier Title'], target: 'preamble' },
+  { words: ['Weave', 'Splice'], target: 'preamble' },
+  { words: ['Printed Title'], target: 'maketitle' },
+])('whole Paper setup edit of $words reveals $target', async ({ words, target }) => {
+  const preamble = [
+    '\\documentclass{article}',
+    '\\newcommand{\\method}{Weave}',
+    '\\title{Earlier Title}',
+    '\\title{Printed Title}',
+    '\\newcommand{\\operation}{Splice}',
+    '\\begin{document}',
+  ].join('\n');
+  const root = new Y.Doc();
+  const section = new Y.Doc();
+  const main = root.getText('source');
+  const included = section.getText('source');
+  const body = 'Text follows.';
+  const original = `${preamble}\n\\maketitle\n\n\\input{body}\n\\end{document}\n`;
+  main.insert(0, original);
+  included.insert(0, body);
+  const paper = paperText('main.tex', new Map([['main.tex', main], ['body.tex', included]]));
+  const h = liveHarness(paper.ytext, paper.undo);
+  onTestFinished(() => {
+    h.destroy();
+    paper.destroy();
+    root.destroy();
+    section.destroy();
+  });
+  expect(paper.ytext.toString()).toBe(original.replace('\\input{body}', body));
+  const setup = h.view.state.doc.firstChild!;
+  expect(setup.attrs.label).toBe('preamble');
+  const targetAt = target === 'preamble' ? 0 : setup.nodeSize;
+  expect(h.view.state.doc.nodeAt(targetAt)?.attrs.label).toBe(target);
+
+  const replacement = words.reduce((src, word) => src.replace(word, `New ${word}`), preamble);
+  const edited = original.replace(preamble, replacement);
+  const command = h.bridge.atomCommand(h.view.state, 0, replacement);
+  expect(command?.expected).toBe(preamble);
+  expect(runHere(paper.ytext, command!)).toBe('applied');
+  expect(main.toString()).toBe(edited);
+  expect(included.toString()).toBe(body);
+
+  paper.undo.undo();
+  await stepOver();
+  expect(main.toString()).toBe(original);
+  expect(included.toString()).toBe(body);
+  expect(h.view.state.selection).toBeInstanceOf(NodeSelection);
+  expect.soft(h.view.state.selection.from, `undo selects ${target}`).toBe(targetAt);
+  expect(h.asked.splice(0)).toEqual(['focus', 'into view']);
+
+  paper.undo.redo();
+  await stepOver();
+  expect(main.toString()).toBe(edited);
+  expect(included.toString()).toBe(body);
+  expect(h.view.state.selection).toBeInstanceOf(NodeSelection);
+  expect(h.view.state.selection.from, `redo selects ${target}`).toBe(targetAt);
+  expect(h.asked).toEqual(['focus', 'into view']);
+});
+
+// Hocuspocus supplies the receiving provider as the origin, outside the local history.
+const remoteProvider = {};
+
 function coauthorInsert(doc: Y.Doc, before: string, insert: string) {
   const theirs = new Y.Doc();
   Y.applyUpdate(theirs, Y.encodeStateAsUpdate(doc));
@@ -301,7 +365,7 @@ function coauthorInsert(doc: Y.Doc, before: string, insert: string) {
   const at = source.toString().indexOf(before);
   expect(at, 'the co-author can see the insertion point').toBeGreaterThanOrEqual(0);
   source.insert(at, insert);
-  Y.applyUpdate(doc, Y.encodeStateAsUpdate(theirs, Y.encodeStateVector(doc)));
+  Y.applyUpdate(doc, Y.encodeStateAsUpdate(theirs, Y.encodeStateVector(doc)), remoteProvider);
   theirs.destroy();
 }
 

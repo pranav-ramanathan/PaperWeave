@@ -142,8 +142,16 @@ type HistoryRange = {
   inserted: boolean;
 };
 
+type Projection = { model: Model; doc: PMNode };
+
 /** Select an atom only where its source overlaps an insert, or a removal was inside it. */
-function selectionAfter(model: Model, doc: PMNode, from: number, to: number): Selection | null {
+function selectionAfter(
+  model: Model,
+  doc: PMNode,
+  from: number,
+  to: number,
+  before: Projection | null,
+): Selection | null {
   const inserted = from < to;
   // Read the last changed character itself, so an insert ending at the next block does not
   // select that block. Deletions at a block boundary give no evidence of a change inside it.
@@ -160,8 +168,8 @@ function selectionAfter(model: Model, doc: PMNode, from: number, to: number): Se
       if (inserted ? start < to && from < end : start < to && to < end) {
         // The printed title can be elsewhere, even though the field's bytes are in this atom.
         const owner =
-          block.body.kind === 'raw' && block.body.front
-            ? frontOwnerOf(model, doc, i, from - start, to - start)
+          before && block.body.kind === 'raw' && block.body.front
+            ? frontOwnerOf(model, doc, i, from - start, to - start, before)
             : undefined;
         return NodeSelection.create(doc, owner ?? at);
       }
@@ -173,8 +181,14 @@ function selectionAfter(model: Model, doc: PMNode, from: number, to: number): Se
 
 /** Show the rightmost source change once all the projections of a history step have landed. */
 export function showChange(view: () => EditorView, bridge: Bridge, history: Y.UndoManager) {
+  const paper = history instanceof PaperUndo ? history : null;
   const pending: HistoryRange[] = [];
+  let before: Projection | null = null;
+  let queued = false;
   const show = () => {
+    queued = false;
+    const previous = before;
+    before = null;
     const ranges = pending.splice(0);
     if (!ranges.length) return;
     const v = view();
@@ -194,14 +208,12 @@ export function showChange(view: () => EditorView, bridge: Bridge, history: Y.Un
       const b = Y.createAbsolutePositionFromRelativePosition(end, text.doc);
       if (!a || !b || a.type !== text || b.type !== text || (inserted && a.index >= b.index))
         return [];
-      return history instanceof PaperUndo
-        ? history.historyPlaces(text, a.index, b.index)
-        : [{ from: a.index, to: b.index }];
+      return paper ? paper.historyPlaces(text, a.index, b.index) : [{ from: a.index, to: b.index }];
     });
     places.sort((a, b) => b.to - a.to || a.from - b.from);
     const model = bridge.model;
     for (const { from, to } of places) {
-      const selection = selectionAfter(model, v.state.doc, from, to);
+      const selection = selectionAfter(model, v.state.doc, from, to, previous);
       if (!selection) continue;
       v.focus();
       v.dispatch(v.state.tr.setSelection(selection).scrollIntoView());
@@ -209,9 +221,20 @@ export function showChange(view: () => EditorView, bridge: Bridge, history: Y.Un
     }
   };
 
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(show);
+  };
+  const beforeHistory = (tr: Y.Transaction) => {
+    // A paper's joined text follows the file histories while their step is still in progress.
+    if (before || !(paper ? paper.undoing || paper.redoing : tr.origin === history)) return;
+    before = { model: bridge.model, doc: view().state.doc };
+    schedule();
+  };
   const heard = (text: Y.Text, delta: Y.YTextEvent['delta']) => {
     const edits = editsOf(delta);
-    if (edits.length && !pending.length) queueMicrotask(show);
+    if (edits.length) schedule();
     // A delta's edits start in the old text. The anchors name positions in its new text.
     let shift = 0;
     for (const edit of edits) {
@@ -228,14 +251,18 @@ export function showChange(view: () => EditorView, bridge: Bridge, history: Y.Un
   const singleFile = (event: Y.YTextEvent, tr: Y.Transaction) => {
     if (tr.origin === history) heard(bridge.ytext, event.delta);
   };
+  const sourceDoc = bridge.ytext.doc;
+  sourceDoc?.on('beforeTransaction', beforeHistory);
   let unwatch: () => void;
-  if (history instanceof PaperUndo) unwatch = history.observeHistory(heard);
+  if (paper) unwatch = paper.observeHistory(heard);
   else {
     bridge.ytext.observe(singleFile);
     unwatch = () => bridge.ytext.unobserve(singleFile);
   }
   return () => {
+    sourceDoc?.off('beforeTransaction', beforeHistory);
     unwatch();
+    before = null;
     pending.length = 0;
   };
 }
