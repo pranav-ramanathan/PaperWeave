@@ -100,8 +100,10 @@ export function agreement(
   const measure = (text: string, font: string) =>
     text
       .split(/[ \u00a0]/)
-      .reduce((w, word, i) => w + (i ? space : 0) + metrics.width(word, { name: font, size: 1 }), 0) *
-    frame.size;
+      .reduce(
+        (w, word, i) => w + (i ? space : 0) + metrics.width(word, { name: font, size: 1 }),
+        0,
+      ) * frame.size;
   const PX = 96 / 72;
   const colLeft = (x: number) =>
     frame.cols === 1 || x < (frame.x + frame.colW + frame.colGap / 2) / PX;

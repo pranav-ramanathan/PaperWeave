@@ -230,7 +230,7 @@ describe('pinnedLines', () => {
   test("a TeX line wider than its column keeps word spaces of two thirds of the face's; its letters give the rest (line-fit)", () => {
     // "aaaaaaaaaaaaa bbbbbbbbbbbbb cccc" is 216 px with two gaps of 3 px: in 211.98 px (212 less
     // the line's slack) each gap would have to give 2.01 px, two thirds of a space. TeX never
-    // shrinks a space below two thirds of itself (owner's ICML paper, edit 1: the landed line
+    // shrinks a space below two thirds of itself (the owner's paper, edit 1: the landed line
     // was drawn "will bealmostentirelyelectronic,").
     const p = para('aaaaaaaaaaaaa bbbbbbbbbbbbb cccc dd');
     const [line] = pinnedLines(
@@ -326,7 +326,7 @@ describe('pinnedLines', () => {
     // As Chromium draws: each glyph's advance at the size it is drawn at, to its layout unit
     // (1/64 px). Letters at 98% of their size are then not 98% of their width, by up to half a
     // pixel over a line (Termes, 13 to 27 px), and a line fitted by its share wrapped while the
-    // paper was typed in (owner's ICML paper, edit 2: "to spec-" went onto a row of its own).
+    // paper was typed in (the owner's paper, edit 2: "to spec-" went onto a row of its own).
     const drawnAt: Measure = (text, font) => {
       const px = Number(/([\d.]+)px/.exec(font)![1]);
       return [...text].reduce((s, c) => s + Math.round((c === ' ' ? 0.3 : 0.7) * px * 64) / 64, 0);
@@ -369,7 +369,7 @@ describe('pinnedLines', () => {
     // The browser's width of a line moves in steps as its size does (a glyph's advance changes
     // by a layout unit at once): here every 0.0022 of the size, by 30/64 px. This line needs
     // 0.01 px of its letters, a share of 0.9999, at which nothing moves: that size, and the
-    // next few, were drawn as wide as at 1, and the line ran past its column (owner's ICML
+    // next few, were drawn as wide as at 1, and the line ran past its column (the owner's
     // paper, page 5: then set on the page's own lines, a line more than the PDF's).
     const drawnAt: Measure = (text, font) => {
       const px = Number(/([\d.]+)px/.exec(font)![1]);

@@ -231,9 +231,7 @@ const notFilled = (lines: Drawn[]) =>
  * wrapped at an atom's edge, onto a row TeX did not make (owner's ICML paper: "to spec-").
  */
 const pastColumn = (lines: Drawn[]) =>
-  lines
-    .filter((l) => l.short < -1 / 64)
-    .map((l) => `${-l.short} px past the column: “${l.text}”`);
+  lines.filter((l) => l.short < -1 / 64).map((l) => `${-l.short} px past the column: “${l.text}”`);
 
 test('the lines a build lands keep word spaces between two thirds and twice the face’s, and fill their column', async ({
   browser,
