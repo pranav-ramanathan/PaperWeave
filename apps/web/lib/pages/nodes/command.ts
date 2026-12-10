@@ -236,6 +236,9 @@ const CSS = `
 .pg-root[data-reading] .pw-c-fit{transform:none!important}
 .pw-c-quiet{display:inline-block;width:0;overflow:visible}
 .pw-c-quiet::before{content:'\\00b7';color:${MUTED};position:absolute;left:0}
+/* On the sheets a citation that prints nothing (\\nocite) draws nothing, as the PDF: its dot is
+   shown only while it is selected. */
+.pg-root:not([data-reading]) .pw-c-quiet:not(.ProseMirror-selectednode)::before{content:none}
 .pw-c.pw-open{display:inline-block;vertical-align:top;height:var(--pg-line)}
 .pg-galley .pw-c.pw-open.ProseMirror-selectednode{outline:none}
 .pw-c .pw-mini{box-sizing:border-box;display:block;margin:0;padding:0 ${PAD}px;border:0;border-radius:2px;resize:none;overflow:hidden;white-space:pre;text-indent:0;color:#14325c;background:#e8effa;box-shadow:0 0 0 1.5px #2f6fd0;font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;font-style:normal;word-spacing:0;height:var(--pg-line)}
