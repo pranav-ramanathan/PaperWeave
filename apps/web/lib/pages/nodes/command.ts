@@ -232,8 +232,6 @@ const CSS = `
 .pw-c.pw-c-sup{font-size:.7em;position:relative;top:-.45em;line-height:0}
 /* \textsubscript: small, and lowered as TeX lowers a subscript of text. */
 .pw-c.pw-c-sub{font-size:.7em;position:relative;top:.2em;line-height:0}
-/* A citation not built yet: a mark in the text's colour in the middle of the room it will take,
-   the room on either side of it as padding (show), inline as a citation by its key was. */
 .pw-c.pw-c-box{display:inline-block;vertical-align:baseline}
 .pw-c-fit{display:inline-block;transform-origin:0 50%}
 /* The face the build set a command in (G1-F27): TeX's sans is Computer Modern's (KaTeX's copy of
@@ -255,6 +253,9 @@ const CSS = `
    wide as it is drawn, never a box of the PDF's width that its letters wrap inside. */
 .pg-root[data-reading] .pw-c.pw-c-box{width:auto!important;overflow-wrap:normal}
 .pg-root[data-reading] .pw-c-fit{transform:none!important}
+/* A citation not built yet: its mark in the text's colour, inline as a citation by its key was,
+   in the middle of the room its print is likely to take, the room on either side as padding
+   (show). In the reading layout, which wraps to the window, its mark alone. */
 .pg-root[data-reading] .pw-c.pw-c-room{padding:0!important}
 .pw-c-quiet{display:inline-block;width:0;overflow:visible}
 .pw-c-quiet::before{content:'\\00b7';color:${MUTED};position:absolute;left:0}
