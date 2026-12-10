@@ -618,13 +618,10 @@ const PAPERS: Paper[] = [
       },
       // Enter in the paragraph that leads into the list, then Backspace.
       { name: '4', act: splitJoin('Here is what the rest') },
+      // In a list item, set as ICML sets lists (indented 2em, the label 5pt from the text).
       {
         name: '6',
-        act: typeAt(
-          'float to the top of a column,',
-          'float to the top of a column,',
-          ' as the typesetter finds room,',
-        ),
+        act: typeAt('Figures and tables that float', 'Figures and tables that float', ' as a rule'),
       },
       // In a lemma, set in italic.
       {
