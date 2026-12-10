@@ -1151,7 +1151,7 @@ DO THIS, IN ORDER
    - Each opens its PR from the draft in docs/pages/handoff/feel-round/pr-drafts/, refreshed with
      the new numbers. quiet-page's PR cites the owner's yes at 23:46 UTC on 9 Dec, which replaces
      DESIGN.md D7.
-   - Each gets a the advisor review, skeptics and fixes.
+   - Each gets an advisor review, skeptics and fixes.
    - Merge in the order of Part 6, re-measuring after each.
 3. When the overlap fix is on main, send the owner one push notification: what has landed and
    how to try it (Part 2). Ask for one screenshot from their Mac of a paragraph just after its
