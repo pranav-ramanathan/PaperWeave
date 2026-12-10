@@ -402,22 +402,21 @@ test('Copied and Perturbed (acmart, sigconf): it builds, its title is a picture 
   const { page, email } = await person(browser, 'pages-columns-acm');
   await openInPages(page, email, files);
   // (Its acknowledgements environment is drawn as its LaTeX: only the title need be a picture.)
-  // Its status names 5 lines hidden on page 1. Three, as before: acmart's first `\author`, after a
+  // Its status names 4 lines hidden on page 1. Three, as before: acmart's first `\author`, after a
   // comment line, is read as a paragraph, and its `\affiliation`, drawn as its LaTeX, keeps that
-  // LaTeX's line breaks: four rows, where the layout counted one. Two more since the whole paper
+  // LaTeX's line breaks: four rows, where the layout counted one. One more since the whole paper
   // opens (more than 30 files, #560): the abstract, in a file of its own, is drawn now, on TeX's
-  // lines. One of them ("\method is insensitive to…", with `\method` drawn as its LaTeX) is too
-  // wide for the column and wraps, a row the layout did not count, so the abstract's last two
-  // lines are under a picture of the front matter after it. (Four, and 7 in all, before the page
-  // drew its letters at their design widths and fitted TeX's lines (LINE-FIT): two more lines
-  // wrapped so.) That is the front matter of a class other than `article` (M4, as
-  // pages-fidelity.spec.ts has acmart), not its columns; it is held to as it is, so that a change
-  // to it is seen.
+  // lines. Its rows that hold `\method`, drawn as its LaTeX, are a pixel or more taller than its
+  // others, so its last line is under a picture of the front matter after it. (Four, and 7 in
+  // all, before the page fitted TeX's lines to its column (LINE-FIT): three of the abstract's
+  // lines were too wide for it and wrapped, rows the layout did not count.) That is the front
+  // matter of a class other than `article` (M4, as pages-fidelity.spec.ts has acmart), not its
+  // columns; it is held to as it is, so that a change to it is seen.
   const { build, map } = await settledOn(
     page,
     '',
     '[data-crop="maketitle"]',
-    /^5 lines are hidden, the first on page 1: “”\./,
+    /^4 lines are hidden, the first on page 1: “”\./,
   );
 
   // ---- The title, across both columns: the part of what \maketitle printed that spans them.

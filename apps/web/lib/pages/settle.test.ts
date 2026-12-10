@@ -9,7 +9,16 @@ import { describe, expect, test } from 'vitest';
 import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
 import { carry, contentOffset, type Here, printedSpan } from './carry';
 import { AHEAD, BUILDING, MATCHES, pageStatus } from './honest';
-import { ATOM, drawnWidth, FIT, type Line, type Measure, type Para, type Setting } from './lines';
+import {
+  ATOM,
+  drawnWidth,
+  FIT,
+  LAST_SHRINK,
+  type Line,
+  type Measure,
+  type Para,
+  type Setting,
+} from './lines';
 import {
   type Heard,
   heardBuilds,
@@ -280,6 +289,31 @@ describe('pinnedLines', () => {
     const last = pinnedLines(p, [], at(200), measure)!;
     expect(tooWide(p, last, at(200))).toBe(true);
     expect(tooWide(p, last, at(260))).toBe(false);
+  });
+
+  test('a line kept on TeX’s lines though too wide: its letters at their least, then its spaces down to a quarter of the face’s, so that it ends at its room (line-fit)', () => {
+    // At 207 px (above), fitted as TeX lets it, the line is 0.7 px too wide. A block the page
+    // keeps on TeX's lines even so (view.ts: an atom of it is drawn otherwise than the PDF printed
+    // it, or a formula of it is open in its field) ran past its column by that much, and its last
+    // words were not seen (pages-faces.spec.ts). Its spaces go on giving, as far as the page ever
+    // let them (`LAST_SHRINK`), its letters at their least.
+    const p = para('aaaaaaaaaaaaa bbbbbbbbbbbbb cccc dd');
+    const ends = [{ to: 33, hyphen: false }];
+    const at = (width: number) => ({ ...set, width, indent: 0 });
+    const [line] = pinnedLines(p, ends, at(207), measure, LAST_SHRINK)!;
+    expect(line.fit).toBe(1 - FIT);
+    expect(gapOf(line)).toBeLessThan(2);
+    expect(gapOf(line)).toBeGreaterThan(0.75);
+    expect(widthDrawn(p, line)).toBeCloseTo(207 - 0.02, 6);
+    expect(tooWide(p, [line], at(207))).toBe(false);
+    // A quarter of a space is the least: 0.97 * 210 + 2 * 0.75 = 205.2 px, too wide for 205.
+    const [over] = pinnedLines(p, ends, at(205), measure, LAST_SHRINK)!;
+    expect(gapOf(over)).toBeCloseTo(0.75, 9);
+    expect(tooWide(p, [over], at(205))).toBe(true);
+    // A line that fits as TeX lets it is fitted as before.
+    expect(pinnedLines(p, ends, at(208), measure, LAST_SHRINK)).toEqual(
+      pinnedLines(p, ends, at(208), measure),
+    );
   });
 
   test("a loose TeX line: word spaces at most twice the face's, letters at most 3% larger (line-fit)", () => {

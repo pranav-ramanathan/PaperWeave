@@ -616,6 +616,14 @@ export const SHRINK = 1 / 3;
 export const STRETCH = 1;
 
 /**
+ * How far a word space may give on a line the page keeps on TeX's lines though they are too wide
+ * for it (view.ts: an atom of its block is drawn otherwise than the PDF printed it, or a formula
+ * of it is open in its field): as far as the page ever let a space go, so that the line ends at
+ * its column rather than past it. A line drawn so tight is counted (`squeezedLine`).
+ */
+export const LAST_SHRINK = 3 / 4;
+
+/**
  * How much smaller or larger a line's letters may be drawn where its word spaces cannot take
  * what is left of its width (`fitLine`). TeX with microtype draws its glyphs up to 2% narrower or
  * wider to fit a line; the page's face, measured, differs from TeX's metrics by a few tenths of
@@ -632,7 +640,8 @@ export const FIT = 0.03;
  * letters' share of their size (`Line.fit`) and the line's width so drawn before its spacing
  * (`Line.fitted`). Where even that is not enough the spaces stay at their least or most: the line
  * is then wider than its room (`tooWide`), or ends short of it. A line without spaces is only
- * narrowed.
+ * narrowed. With `squeeze` past `SHRINK` (`LAST_SHRINK`), the spaces of a line still too wide with
+ * its letters at their least go on giving, down to that share less than the face's.
  */
 export function fitLine(
   sized: number,
@@ -641,8 +650,10 @@ export function fitLine(
   face: number,
   room: number,
   at: (share: number) => number = (share) => share * sized,
+  squeeze = SHRINK,
 ): { space: number; fit: number; drawn: number } {
   const least = (1 - SHRINK) * face;
+  const floor = (1 - Math.max(squeeze, SHRINK)) * face;
   const most = (1 + STRETCH) * face;
   let fit = 1;
   let drawn = sized;
@@ -675,7 +686,7 @@ export function fitLine(
   if (!gaps) return { space: 0, fit, drawn: drawn + fixed };
   const space = (room - drawn - fixed) / gaps;
   return {
-    space: Math.min(most - fit * face, Math.max(least - fit * face, space)),
+    space: Math.min(most - fit * face, Math.max(floor - fit * face, space)),
     fit,
     drawn: drawn + fixed,
   };
@@ -704,7 +715,8 @@ export function atShare(measure: Measure, share: number): Measure {
  * A line of TeX's, `[from, to)` of a block with `trail` spaces at its end, set in `avail`: a
  * justified one (`justify`) fitted to its width as TeX fitted it (`fitLine`), and any line wider
  * than its room fitted into it (TeX shrinks the last line and an unjustified one too). `face` is
- * the space of the block's body face. Used for TeX's breaks here and for a build's (settle.ts).
+ * the space of the block's body face, `squeeze` how far its spaces may give (`fitLine`). Used for
+ * TeX's breaks here and for a build's (settle.ts).
  */
 export function texLine(
   para: Para,
@@ -716,6 +728,7 @@ export function texLine(
   justify: boolean,
   measure: Measure,
   face: number,
+  squeeze = SHRINK,
 ): Line {
   const end = to - trail;
   const dash = hyphen ? measure('-', fontAt(para, to)) : 0;
@@ -734,7 +747,7 @@ export function texLine(
   }
   // The letters at a share of their size, measured so: what of the line is not at its own size.
   const at = (share: number) => widthOf(para, from, end, atShare(measure, share)) - fixed + dash;
-  const { space, fit, drawn } = fitLine(natural - fixed, fixed, gaps, face, room, at);
+  const { space, fit, drawn } = fitLine(natural - fixed, fixed, gaps, face, room, at, squeeze);
   return { from, to, trail, hyphen, space, natural, ...(fit !== 1 ? { fit, fitted: drawn } : {}) };
 }
 

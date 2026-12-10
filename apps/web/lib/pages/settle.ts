@@ -36,6 +36,7 @@ import {
   type Measure,
   type Para,
   type Setting,
+  SHRINK,
   texLine,
   tooWide,
 } from './lines';
@@ -79,7 +80,8 @@ function bodyFont(para: Para): FontKey | null {
  * A text block's lines on TeX's line ends (`ends`: where each line but the last ends, in the
  * block's content), each fitted to the column as TeX fitted it (lines.ts `texLine`): its word
  * spaces stretched or shrunk as far as TeX lets a space go, and what they cannot take out of its
- * letters, within a few percent (`tooWide` says where that is not enough). Null if the ends are
+ * letters, within a few percent (`tooWide` says where that is not enough; `squeeze` lets the spaces
+ * of a line kept so go further, lines.ts `LAST_SHRINK`). Null if the ends are
  * not ends this text can have (a line that would start with a space or be empty, a hyphen after
  * a space): the block is then not pinned.
  */
@@ -88,6 +90,7 @@ export function pinnedLines(
   ends: readonly End[],
   set: Setting,
   measure: Measure,
+  squeeze = SHRINK,
 ): Line[] | null {
   const { text } = para;
   const n = text.length;
@@ -105,7 +108,8 @@ export function pinnedLines(
     if (!last && trail === to - from) return null;
     if (hyphen && trail > 0) return null;
     const avail = set.width - (li === 0 ? set.indent : 0);
-    lines.push(texLine(para, from, to, trail, hyphen, avail, set.justify && !last, measure, face));
+    const justify = set.justify && !last;
+    lines.push(texLine(para, from, to, trail, hyphen, avail, justify, measure, face, squeeze));
     from = to;
   }
   return lines;
