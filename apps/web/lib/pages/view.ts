@@ -297,6 +297,12 @@ type Ctx = {
   sizes: number;
   /** What `settledOf` last said of each block, and from what (`settledFor`). */
   settled: WeakMap<PMNode, SettledFrom>;
+  /**
+   * How many lines the build the page is settled on set a text block in that has been typed in
+   * since (`Block.built`): those of its pin before the first key, handed on from key to key
+   * (`Typing.from`). Until the next settle, whose build may have seen some of the keys.
+   */
+  carried: WeakMap<PMNode, number>;
   /** A box set where the build put it (`boxSettled`): what it was made from, and the answer. */
   boxAt: WeakMap<
     PMNode,
@@ -331,8 +337,10 @@ function charWidth(ctx: Ctx, font: FontKey) {
 /**
  * The text block the caret is in after a change, where in it, and its lines before the change:
  * the lines above the caret's line whose text the change left alone are kept as they were.
+ * `from`: the text block it was before the change, where the change was made in it (it starts
+ * where it did): what the build knew of that one is known of this one (`Ctx.carried`).
  */
-type Typing = { node: PMNode; offset: number; was: Cached };
+type Typing = { node: PMNode; offset: number; was: Cached; from?: PMNode };
 
 /** Where two versions of a text block first differ, in text or in font. */
 function sameUpTo(a: Para, b: Para): number {
@@ -518,6 +526,12 @@ function partOf(
       over: had.over,
     };
   const caret = typing !== null && typing.node === node;
+  // Typed in since its pin: as many lines as the build set it in, the block it was typed from.
+  if (caret && !pin && typing.from) {
+    const was = ctx.pins.get(typing.from);
+    const lines = was ? was.ends.length + 1 : ctx.carried.get(typing.from);
+    if (lines !== undefined) ctx.carried.set(node, lines);
+  }
   // Far from the screen and not broken for this setting: the lines it had stand for now, or an
   // estimate (far.ts). It is broken in a later step, or once it comes near.
   if (!caret && !hold && !exact()) {
@@ -628,6 +642,7 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
     had.penalty === want.penalty &&
     had.at === want.at &&
     had.changed === want.changed &&
+    had.built === want.built &&
     had.whole === want.whole &&
     sameNotes(had.notes, want.notes)
   )
@@ -637,6 +652,21 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
   const unit: Block = { id, ...want };
   ctx.units.set(node, unit);
   return unit;
+}
+
+/**
+ * How many lines the build set a block's text blocks in (`Block.built`): each its pin's, or, typed
+ * in since, the count it carried (`Ctx.carried`). Undefined if that is not known of every one.
+ */
+function builtOf(parts: readonly Part[], ctx: Ctx): number | undefined {
+  let lines = 0;
+  for (const part of parts) {
+    const pin = ctx.pins.get(part.node);
+    const n = pin ? pin.ends.length + 1 : ctx.carried.get(part.node);
+    if (n === undefined) return undefined;
+    lines += n;
+  }
+  return parts.length ? lines : undefined;
 }
 
 /**
@@ -895,6 +925,7 @@ function lay(
                 penalty: laid.kind === 'heading' && node.attrs.level === 1 ? -300 : 0,
                 at,
                 changed,
+                built: laid.settled.changed ? builtOf(laid.parts, ctx) : undefined,
                 // Its footnotes, set at the foot of the page their marks are on (P15c).
                 notes: notesOf(ctx.parts, laid.parts),
                 whole,
@@ -1667,6 +1698,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     boxH: new WeakMap(),
     sizes: 0,
     settled: new WeakMap(),
+    carried: new WeakMap(),
     boxAt: new WeakMap(),
   };
   root.dataset.breaker = ctx.policy;
@@ -1709,9 +1741,12 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
             change,
             typingOf(old, state),
           );
-        } else if (told && 'settle' in told)
+        } else if (told && 'settle' in told) {
+          // Settled on a newer build, which may have seen some of the keys: a block it did not
+          // pin is not known to have the build's lines any more.
+          ctx.carried = new WeakMap();
           next = lay(state.doc, before, before.decos, ctx, near(), null);
-        else if (told)
+        } else if (told)
           next = lay(
             state.doc,
             before,
@@ -1891,8 +1926,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const typingOf = (old: EditorState, state: EditorState): Typing | null => {
     const $head = state.selection.$head;
     if (!$head.parent.inlineContent) return null;
-    const was = ctx.texts.get(old.selection.$head.parent);
-    return was ? { node: $head.parent, offset: $head.parentOffset, was } : null;
+    const $was = old.selection.$head;
+    const was = ctx.texts.get($was.parent);
+    // Typed in, not split or joined to another: the block starts where it did.
+    const from = $was.start() === $head.start() ? $was.parent : undefined;
+    return was ? { node: $head.parent, offset: $head.parentOffset, was, from } : null;
   };
 
   /** Mod+Alt+Shift+B: the other line breaker, until gate G1 keeps one (policy.ts). */

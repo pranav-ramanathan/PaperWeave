@@ -455,3 +455,80 @@ test('an edit inside a settled page unpins its block and re-flows the page only 
   for (let i = at + 1; i < after.length; i++) expect(after[i].pinned).toBe(true);
   expect(after[at + 1].top - before[at + 1].top).toBeGreaterThan(line / 2);
 });
+
+/** Every paragraph: its first line's and last line's tops, from the view's root, and its lines. */
+const spans = (page: Page) =>
+  page.evaluate(
+    ({ galley, root }) => {
+      const o = document.querySelector(root)!.getBoundingClientRect();
+      return [...document.querySelectorAll(`${galley} p`)].map((p) => {
+        const lines = [...p.querySelectorAll('[data-line]')];
+        return {
+          marker: p.textContent!.slice(-12),
+          top: lines[0]!.getBoundingClientRect().top - o.top,
+          last: lines.at(-1)!.getBoundingClientRect().top - o.top,
+          lines: lines.length,
+        };
+      });
+    },
+    { galley: GALLEY, root: ROOT },
+  );
+
+test('text deleted above a heading: the heading and the paragraph under it go up with it at once (REST-IN-STEP)', async ({
+  browser,
+}) => {
+  // The paragraph that ends "Quince." is the last of Part 1: "Part 2" is right under it. Settled
+  // on its build, a long stretch of it is deleted. Until the build lands, the page had the
+  // heading go up under it and the paragraph under the heading stay where the build set it: a
+  // hole of the lines deleted between the heading and its text. TeX closes it up, and so does
+  // the page now: it knows the paragraph was set in more lines by the build than it has now.
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-settle-close-up');
+  await gateLines(page);
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await openPaper(page, 'Settle close up');
+  const first = await page.locator(GALLEY).elementHandle();
+  const b0 = await nextBuild(page, null);
+  await expect
+    .poll(() => first!.evaluate((el) => el.isConnected), {
+      message: 'the view is drawn in the paper’s own look',
+      timeout: 90_000,
+    })
+    .toBe(false);
+  await expect(page.locator(GALLEY)).toContainText('Plum.');
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  const s0 = await settleOn(page, b0, 'Matches the PDF');
+  settleMs.push(s0.ms);
+  const before = await spans(page);
+  const at = before.findIndex((p) => p.marker.endsWith('Quince.'));
+  expect(at).toBeGreaterThan(0);
+
+  // From before " and ends with Quince.", 240 characters back: two lines or more of it.
+  await clickAfter(page, GALLEY, 'Quince.');
+  for (let i = 0; i < ' and ends with Quince.'.length; i++) await page.keyboard.press('ArrowLeft');
+  for (let i = 0; i < 240; i++) await page.keyboard.press('Shift+ArrowLeft');
+  expect(await page.evaluate(() => getSelection()!.toString().replace(/\s+/g, ' ').length)).toBe(
+    240,
+  );
+  await page.keyboard.press('Backspace');
+  await expect(page.locator(STATUS)).toHaveText('Your text is ahead of the PDF.');
+  await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
+  const after = await spans(page);
+  const line = await page
+    .locator(ROOT)
+    .evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--pg-line')));
+  const lost = before[at].lines - after[at].lines;
+  /** From the last line of the paragraph to the first line under the heading. */
+  const gap = (ps: typeof before) => ps[at + 1].top - ps[at].last;
+  console.log(
+    `pages settle, text deleted above a heading: ${JSON.stringify({ at, lost, line, gap: [gap(before), gap(after)], moved: after.map((p, i) => +(p.top - before[i].top).toFixed(3)) })}`,
+  );
+  expect(lost).toBeGreaterThanOrEqual(2);
+  // The paragraphs before it are where the build set them, and it starts where it started.
+  for (let i = 0; i <= at; i++) expect(Math.abs(after[i].top - before[i].top)).toBeLessThan(0.02);
+  // The paragraph under the heading went up with it: no hole between them, less than half a line
+  // off TeX's room for the heading (the page's own glue around it).
+  expect(after[at + 1].top - before[at + 1].top).toBeLessThan(-line / 2);
+  expect(Math.abs(gap(after) - gap(before))).toBeLessThan(line / 2);
+});

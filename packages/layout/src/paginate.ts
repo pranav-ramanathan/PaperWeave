@@ -78,6 +78,10 @@ export type Block = {
   /** The block is not as the build that set the others saw it (edited, or new): the pages after
    * it are the page builder's again, until one starts where the build's did (settled.ts). */
   changed?: boolean;
+  /** Of a block that `changed`, where it is known: how many rows that build set it in (a
+   * paragraph typed in, from its lines before the first key). Says whether it is shorter or
+   * taller now than TeX's: read only by `paginateSettled` (settled.ts `rejoins`). */
+  built?: number;
   /** Its footnotes, in the order of their marks: set at the foot of a column (`Rules.notes`). */
   notes?: readonly Note[];
   /** Set across the whole text, on a page of one column (after `\onecolumn`; see the top). */

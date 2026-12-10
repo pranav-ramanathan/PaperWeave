@@ -1174,3 +1174,155 @@ describe('a settled paper is where the build set it, at rest (ICML)', () => {
     ]);
   });
 });
+
+// A paragraph typed in since the build: the page knows how many lines the build set it in
+// (`Block.built`, from its pin before the first key). Out of step from it, the walk decides from
+// that alone whether what follows goes back to the build's places, not from the room left above
+// the next block the build proved (a heading's, a display's or a picture's room is TeX's, which
+// the page only guesses at). Each case is in rows of 10, in a column of 200.
+describe('a paragraph typed in, whose lines the build counted (REST-IN-STEP, after review)', () => {
+  const TALL: Shape = { first: [], rest: { x: 72, y: 72, height: 200 } };
+  const display = (id: string, height: number): Block => ({ id, kind: 'box', height, space: 5 });
+  /** The blocks whose rows are drawn into each other's on a slice. */
+  const overlaps = (pag: Pagination, blocks: readonly Block[]) => {
+    const rooms = blocks.map((b, i) => {
+      const s = pag.places[i].slice;
+      const top = pag.tops[i] - pag.slices[s].top;
+      const h = pag.places[i].room ?? (b.kind === 'box' ? b.height! : b.lines! * RULES.leading);
+      return { id: b.id, s, top, bottom: top + h };
+    });
+    return rooms.flatMap((a, i) =>
+      rooms
+        .slice(i + 1)
+        .filter((b) => a.s === b.s && a.top < b.bottom && b.top < a.bottom)
+        .map((b) => `${a.id} and ${b.id}`),
+    );
+  };
+
+  describe('a sentence deleted: what follows closes up at once, whatever is around it', () => {
+    test('the first paragraph under a heading', () => {
+      // TeX set "p" in 4 lines; 2 are left. "q" and "r" go up under it, as TeX will set them,
+      // and leave no hole of two lines between "p" and "q" until the build lands.
+      const blocks: Block[] = [
+        text('p0', 2, { at: rows(0, 0, 2) }),
+        heading('h'),
+        text('p', 2, { space: 4, changed: true, built: 4 }),
+        text('q', 2, { at: rows(0, 86, 2) }),
+        text('r', 2, { at: rows(0, 106, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['p0@0/0', 'h@0/32', 'p@0/46', 'q@0/66', 'r@0/86']);
+    });
+
+    test('the paragraph above a heading: the heading and its paragraph go up together', () => {
+      const blocks: Block[] = [
+        text('p0', 2, { at: rows(0, 0, 2) }),
+        text('p', 2, { changed: true, built: 4 }),
+        heading('h'),
+        text('q', 2, { space: 4, at: rows(0, 86, 2) }),
+        text('r', 2, { at: rows(0, 106, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['p0@0/0', 'p@0/20', 'h@0/52', 'q@0/66', 'r@0/86']);
+    });
+
+    test('the paragraph above a display: the display and the text under it go up together', () => {
+      const blocks: Block[] = [
+        text('p0', 2, { at: rows(0, 0, 2) }),
+        text('p', 2, { changed: true, built: 4 }),
+        display('disp', 30),
+        text('q', 2, { space: 5, at: rows(0, 100, 2) }),
+        text('r', 2, { at: rows(0, 120, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['p0@0/0', 'p@0/20', 'disp@0/45', 'q@0/80', 'r@0/100']);
+    });
+
+    test('the first paragraph under a picture', () => {
+      const blocks: Block[] = [
+        { id: 'pic', kind: 'box', height: 30, at: rows(0, 0, 1) },
+        text('p', 2, { space: 5, changed: true, built: 4 }),
+        text('q', 2, { space: 10, at: rows(0, 85, 2) }),
+        text('r', 2, { at: rows(0, 105, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['pic@0/0', 'p@0/35', 'q@0/65', 'r@0/85']);
+    });
+
+    test('on a paper with 6 between paragraphs that the page does not draw, under a heading', () => {
+      // TeX: "q", "r" and "s" are 6 under the paragraph before each (its \parskip); the page's
+      // glue between them is none. "p" lost one of its 3 lines: what follows goes up under it,
+      // as before the build's places were kept (the 6 the page lacks is the page's glue, which
+      // paper-spacing gives it).
+      const blocks: Block[] = [
+        heading('h'),
+        text('p', 2, { space: 4, changed: true, built: 3 }),
+        text('q', 2, { at: rows(0, 50, 2) }),
+        text('r', 2, { at: rows(0, 76, 2) }),
+        text('s', 2, { at: rows(0, 102, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['h@0/0', 'p@0/14', 'q@0/34', 'r@0/54', 's@0/74']);
+    });
+  });
+
+  test('an edit that keeps its lines goes back to the build’s places, whatever room is left', () => {
+    // TeX set "p" 8 below "p0" and "q" 8 below "p"; the page's glue is none, and the build shows
+    // that gap only once ("q" to "r"), so the page cannot tell it is the paper's. Two lines then,
+    // two lines now: "q" and "r" are where the build set them, not closed up into the 8.
+    const blocks: Block[] = [
+      text('p0', 2, { at: rows(0, 0, 2) }),
+      text('p', 2, { changed: true, built: 2 }),
+      text('q', 2, { at: rows(0, 56, 2) }),
+      text('r', 2, { at: rows(0, 84, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, TALL);
+    expect(where(pag, blocks)).toEqual(['p0@0/0', 'p@0/20', 'q@0/56', 'r@0/84']);
+  });
+
+  describe('a line typed: what follows is pushed down, never fitted into TeX’s old room', () => {
+    test('a display under it keeps its glue: it goes down with the text after it', () => {
+      // "p" was 3 lines, it is 4. Fitted into TeX's room, the display lost the glue on both
+      // sides (it touched the text above and below) and "q" did not move.
+      const blocks: Block[] = [
+        text('p', 4, { changed: true, built: 3 }),
+        display('disp', 30),
+        text('q', 2, { space: 5, at: rows(0, 70, 2) }),
+        text('r', 2, { at: rows(0, 90, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['p@0/0', 'disp@0/45', 'q@0/80', 'r@0/100']);
+      expect(pag.places[1].room).toBeUndefined();
+      expect(overlaps(pag, blocks)).toEqual([]);
+    });
+
+    test('a display under it is drawn whole, never in less room than its height', () => {
+      // "p" was 3 lines, it is 5: in TeX's room the 40 of the display was drawn in 30.
+      const blocks: Block[] = [
+        text('p', 5, { changed: true, built: 3 }),
+        display('disp', 40),
+        text('q', 2, { space: 5, at: rows(0, 80, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['p@0/0', 'disp@0/55', 'q@0/100']);
+      expect(pag.places[1].room).toBeUndefined();
+      expect(overlaps(pag, blocks)).toEqual([]);
+    });
+
+    test('on a paper with 6 between paragraphs that the page does not draw, no row is set over another', () => {
+      // "p" was 2 lines, it is 4. "r" went back to the build's place 2 into the last row of "q",
+      // which the page builder had set below it. Now "r" is under "q", and "s", whose place the
+      // text above leaves free, is where the build set it.
+      const blocks: Block[] = [
+        text('p0', 2, { at: rows(0, 0, 2) }),
+        text('p', 4, { changed: true, built: 2 }),
+        text('q', 2, { at: rows(0, 52, 2) }),
+        text('r', 2, { at: rows(0, 78, 2) }),
+        text('s', 2, { at: rows(0, 104, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(overlaps(pag, blocks)).toEqual([]);
+      expect(where(pag, blocks)).toEqual(['p0@0/0', 'p@0/20', 'q@0/60', 'r@0/80', 's@0/104']);
+    });
+  });
+});

@@ -30,9 +30,12 @@
 //   (`rejoins`), the blocks before it that the build did not prove fitted into the room left as
 //   in step: a paragraph TeX printed nothing for (no line of it to prove), or one typed in that
 //   kept its lines, moves only what is between it and that block, not the rest of the paper.
-//   Where what is laid out there is paragraphs only, and the room is half a row or more beyond
-//   what the page's own glue between them lacks against TeX's, the text above is shorter than
-//   the build's (a line deleted) and closes up, as TeX's does. Failing that, from
+//   A paragraph typed in with fewer lines than the build set it in (`Block.built`) closes up as
+//   TeX's does: what follows stays out of step. One with more is not fitted into TeX's old room:
+//   what follows is in step again only where it fits above its place as it is. Where the build's
+//   count is not known, what is laid out there is paragraphs only, and the room is half a row or
+//   more beyond what the page's own glue between them lacks against TeX's, the text above is
+//   taken to be shorter than the build's (a line deleted) and closes up. Failing all that, from
 //   a page that starts where the build's page of the same number started (a block and line with
 //   `at`), as the paginator's incremental run stops where a page starts where it did before.
 //   - A title across the columns, and a LaTeX float set apart (`Block.float`), stay where the
@@ -624,7 +627,9 @@ export function paginateSettled(
    * nothing waits and the proven row before is itself in the way (a picture taller than the room
    * the build gave it: the rows after it are laid out below it, never under it, G1-F8). At the
    * head of a slice where the build set a float (written further down: the first page's `[t]`
-   * table, INV-1), they are set below the float, as at the head of a later slice.
+   * table, INV-1), they are set below the float, as at the head of a later slice. Without `give`,
+   * only where they fit as they are, their glue and the proven row's whole: neither fitted, nor
+   * set over the proven row by a SHARE of a row (`rejoins`, after a paragraph typed taller).
    *
    * On a later slice: cut where the page builder may cut, as much as fits staying on this slice
    * and the rest at the head of `to`'s, below a float there: under a float they are set down to
@@ -635,7 +640,7 @@ export function paginateSettled(
    * the column: G1-F16). (Past a whole column's foot, as the page builder itself may set a block
    * that cannot be cut, they are kept as before: nothing is drawn there.)
    */
-  const between = (wait: number[], b: number, line: number, to: Anchor): boolean => {
+  const between = (wait: number[], b: number, line: number, to: Anchor, give = true): boolean => {
     const rows: Rows = [];
     for (const w of wait) for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
     const after = line === 0 ? (blocks[b].space ?? 0) : 0;
@@ -651,12 +656,16 @@ export function paginateSettled(
         if (tall(rows, true) + after <= room + FIT) {
           const first = to.top - after - tall(rows, true);
           rows.forEach(([w, r], i) => stack(w, r, i === 0 ? Math.max(head, first) : undefined));
-        } else if (fits(rows, room)) fit(rows, head, to.top, after, true);
+        } else if (give && fits(rows, room)) fit(rows, head, to.top, after, true);
         else return false;
         return true;
       }
-      if (!over(rows, b, to)) rows.forEach(([w, r]) => stack(w, r));
-      else if (fits(rows, to.top - used)) fit(rows, used, to.top, after, empty);
+      // Without `give`: only as they are, their glue and the proven row's above it whole.
+      const asTheyAre = give
+        ? !over(rows, b, to)
+        : used + tall(rows, empty) + (rows.length || !empty ? after : 0) <= to.top + FIT;
+      if (asTheyAre) rows.forEach(([w, r]) => stack(w, r));
+      else if (give && fits(rows, to.top - used)) fit(rows, used, to.top, after, empty);
       else return false;
       return true;
     }
@@ -735,10 +744,21 @@ export function paginateSettled(
    * slice's foot so far as the build set them. That block, or -1 (nothing is set). Not where a
    * box after `i` that the build set out of reading order, and that the walk would set apart
    * again once in step, is on this slice above what is set: the rows laid out here are not clear
-   * of it. Nor where what is laid out since the walk went out of step (at `start`) is paragraphs
-   * only and, set under what is set, they would leave half a row of room or more above it, less
-   * what the page's glue lacks against TeX's between them (`lack`): what is laid out above is
-   * shorter than the build's (a sentence deleted), and TeX will close it up.
+   * of it.
+   *
+   * Whether what is laid out since the walk went out of step (at `start`) is shorter or taller
+   * than the build set it is said by the blocks typed in among it, where the build's count of
+   * their rows is known of each (`Block.built`): shorter (a sentence deleted), TeX will close it
+   * up, and the walk stays out of step (what follows goes up with it, a heading, a display or a
+   * picture among it or not); taller (a line typed), TeX will push what follows down: in step
+   * again only where the blocks before it fit above its place as they are (`between` without
+   * `give`), never fitted into TeX's old room; as tall, in step again whatever room is left (the
+   * difference is the page's guess at TeX's glue, a display's, a heading's).
+   *
+   * Where that is not known (a paragraph TeX printed nothing for, one it printed but the page
+   * cannot prove, one new since the build), it is said by the room: not in step again where what
+   * is laid out is paragraphs only and, set under what is set, they would leave half a row of
+   * room or more above it, less what the page's glue lacks against TeX's between them (`lack`).
    */
   const rejoins = (i: number, start: number) => {
     let j = i;
@@ -752,6 +772,24 @@ export function paginateSettled(
     const wait = Array.from({ length: j - i }, (_, w) => i + w);
     const rows: Rows = [];
     for (const w of wait) for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
+    // How much taller than the build set them the blocks typed in since `start` are, if the build's
+    // count of rows is known of each of them.
+    let grown = 0;
+    let counted = false;
+    let unknown = false;
+    for (let t = start; t < i; t++) {
+      const { changed, built } = blocks[t];
+      if (!changed) continue;
+      if (built === undefined) unknown = true;
+      else {
+        counted = true;
+        grown += (rowsOf(blocks[t]) - built) * rowHeight(blocks[t], rules);
+      }
+    }
+    if (counted && !unknown) {
+      if (grown < -FIT) return -1;
+      return between(wait, j, 0, a, grown <= FIT) ? j : -1;
+    }
     const under = set + tall(rows, empty) + (rows.length || !empty ? (blocks[j].space ?? 0) : 0);
     // The room says the text is shorter only where it is paragraphs, one after another (with the
     // page's plain glue between two, `lack` short of TeX's). A box or a heading among them has
