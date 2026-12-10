@@ -772,12 +772,16 @@ export function createHard(env: HardEnv): Hards {
     const tops = new Map<number, number>();
     const marks = new Map<string, { mark: string | null; text: string }>();
     const keep = new Set<PMNode>();
+    const occurrences: { source: string; hash: string }[] = [];
     /** The notes drawn as text at the foot (P15c, features/feet.ts): the lines the build printed. */
     const printed: Promise<[string, PrintedNote] | null>[] = [];
     let marked_ = false;
     const generation = ++feetGeneration;
     let asText = false;
     for (const { node, block } of feet) {
+      const marked = isFootnote(node);
+      const source = String(node.attrs.src);
+      if (marked) occurrences.push({ source, hash: hashOf(node) });
       const pieces = piecesOf(node);
       const state = cropState({
         pieces,
@@ -785,7 +789,6 @@ export function createHard(env: HardEnv): Hards {
         build: b?.now ?? 'done',
       });
       if (!pieces || state === 'source' || !b) continue;
-      const marked = isFootnote(node);
       const r = pieces[0]!;
       const doc = (docs.open(b.build, b.pdf), docs.doc(b.build) ?? null);
       doc?.catch(() => {});
@@ -812,7 +815,7 @@ export function createHard(env: HardEnv): Hards {
               doc,
               pieces,
             ).then(
-              (lines) => [String(node.attrs.src), lines] as [string, PrintedNote],
+              (lines) => [source, lines] as [string, PrintedNote],
               () => null,
             ),
           );
@@ -859,7 +862,11 @@ export function createHard(env: HardEnv): Hards {
     feetAsText = asText;
     void Promise.all(printed).then((read) => {
       if (generation !== feetGeneration) return;
-      setPrinted(env.bridge, b?.build ?? '', new Map(read.filter((r) => r !== null)));
+      setPrinted(env.bridge, b?.build ?? '', new Map(read.filter((r) => r !== null)), {
+        file: env.path,
+        marks: occurrences,
+        rects: b?.rects ?? [],
+      });
       // The page looks again at whether it has caught up (settle.ts watches `data-notes`).
       env.root.dataset.notes = b?.build ?? '';
     });

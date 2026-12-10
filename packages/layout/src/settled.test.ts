@@ -1935,6 +1935,67 @@ describe('a paragraph moved by whole lines still fits its column', () => {
     expect(page.columns[0].feet).toEqual([{ block: 4, note: 0, from: 0, to: 1 }]);
   });
 
+  const underNotice = (
+    baselines?: readonly number[],
+    { tail = 88, moved = false, repeated = false } = {},
+  ) => {
+    const note = { row: 1, lines: 2, slices: moved ? [1, 1] : [0, 0], baselines };
+    const blocks = [
+      text('notice', 1, { changed: true }),
+      text('begin', 1, { at: rows(0, 10, 1) }),
+      text('mark', 2, {
+        space: 38,
+        at: rows(0, 58, 2),
+        notes: repeated ? [note, note] : [note],
+        changed: moved,
+      }),
+      text('tail', 1, { space: 10, at: rows(0, tail, 1) }),
+      text('next column', 1, { at: rows(1, 0, 1) }),
+    ];
+    // The pictured notice reserves everything below 100 on the first slice. Its unproved
+    // source at the start makes the walk flow before it resumes on the PDF's rows.
+    const shape = { first: [SHAPE.rest], rest: { ...SHAPE.rest, height: 150 }, cols: 2 };
+    return { blocks, page: paginateSettled(blocks, noteRules, shape) };
+  };
+
+  test('a note printed below a pictured notice shares its reserved room', () => {
+    const { blocks, page } = underNotice([118, 128], { tail: 90 });
+    expect(where(page, blocks)).toEqual([
+      'notice@0/0',
+      'begin@0/10',
+      'mark@0/58',
+      'tail@0/90',
+      'next column@1/0',
+    ]);
+    expect(page.places.slice(1).map((place) => place.fixed)).toEqual([0, 0, 0, 0]);
+    expect(page.columns.map((column) => column.feet ?? [])).toEqual([
+      [{ block: 2, note: 0, from: 0, to: 2 }],
+      [],
+    ]);
+  });
+
+  test.each([
+    { baselines: [106, 116], tail: 88, boundary: 'printed note' },
+    { baselines: [128, 138], tail: 100, boundary: 'pictured notice' },
+  ])('exact rows stay above the $boundary', ({ baselines, tail }) => {
+    const { page } = underNotice(baselines, { tail });
+    expect(page.places[2].fixed).toBe(0);
+    expect(page.places[3].fixed).toBeUndefined();
+    expect(page.places[3].slice).toBe(1);
+    expect(page.columns[0].feet).toEqual([{ block: 2, note: 0, from: 0, to: 2 }]);
+  });
+
+  test.each([
+    { baselines: undefined, name: 'unknown' },
+    { baselines: [89, 99], name: 'outside the pictured region' },
+    { baselines: [119, 129], moved: true, name: 'moved' },
+    { baselines: [119, 129], repeated: true, name: 'duplicated' },
+  ])('a note with $name positions cannot release the pictured room', (fixture) => {
+    const { page } = underNotice(fixture.baselines, fixture);
+    expect(page.places[2].fixed).toBeUndefined();
+    expect(page.places[3].slice).toBe(1);
+  });
+
   test.each([100, 106])('both lines kept with a heading fit in a %i px column', (height) => {
     const blocks = [
       text('edited', 7, { changed: true, built: 4 }),

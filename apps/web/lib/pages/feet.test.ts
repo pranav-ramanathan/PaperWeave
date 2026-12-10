@@ -2,6 +2,8 @@
 // from the PDF's lines, and how the notes are set by the body's size.
 import { expect, test } from 'vitest';
 import type { Bridge } from '@paperweave/bridge';
+import { type Block, paginateSettled } from '@paperweave/layout';
+import { cropState, matchRects, type Rect } from './crops';
 import {
   drawnNotes,
   noteDocOf,
@@ -83,6 +85,151 @@ test('what the build printed of the notes: the same map until it changes, and wh
   setPrinted(bridge, 'b3', new Map());
   expect([printedBuild(bridge), printedNotes(bridge).size, told]).toEqual(['b3', 0, 2]);
   stop();
+});
+
+test('a repeated note source retains its lines but has no unique baseline proof', () => {
+  const bridge = {} as Bridge;
+  const source = '\\footnote{Repeated text.}';
+  const note: PrintedNote = {
+    pieces: [{ page: 1, x: 0, lines: [{ y: 600, text: '2Repeated text.' }] }],
+  };
+  const available = new Map([[source, note]]);
+  let told = 0;
+  const stop = onPrinted(bridge, () => told++);
+  const mark = { source, hash: 'note' };
+  const unique = { file: 'main.tex', marks: [mark], rects: [] };
+  const shared = { ...unique, marks: [mark, mark] };
+  setPrinted(bridge, 'unique', available, unique);
+  expect(printedNotes(bridge).get(source)).toEqual(note);
+
+  // A second occurrence may be present even though only one could be read from this build.
+  setPrinted(bridge, 'first', available, shared);
+  const repeated = printedNotes(bridge);
+  expect(repeated.get(source)).toEqual({ ...note, sharedSource: true });
+  expect(available.get(source)).toBe(note);
+
+  setPrinted(bridge, 'second', available, shared);
+  expect(printedNotes(bridge)).toBe(repeated);
+  expect(printedBuild(bridge)).toBe('second');
+  expect(told).toBe(2);
+
+  setPrinted(bridge, 'third', available, unique);
+  expect(printedNotes(bridge).get(source)).toEqual(note);
+  expect(told).toBe(3);
+  stop();
+});
+
+test('a later identical note cannot prove room for a partially pinned list', () => {
+  const bridge = {} as Bridge;
+  const source = '\\footnote{Repeated text.}';
+  // The earlier note was printed at 116 and 126 px. The text-key lookup kept the note printed
+  // later at 164 and 174 px. The earlier note's first baseline leaves room for the original
+  // two rows of the list at 67, but not for the five rows the view needs now.
+  const lines = [164, 174].map((y) => ({ y: y * 0.75, text: 'Repeated text.' }));
+  const found = { source, hash: 'note' };
+  setPrinted(bridge, 'build', new Map([[source, { pieces: [{ page: 1, x: 0, lines }] }]]), {
+    file: 'main.tex',
+    marks: [found, found],
+    rects: [],
+  });
+  const note = printedNotes(bridge).get(source)!;
+  const baselines = note.sharedSource ? undefined : note.pieces[0].lines.map((l) => l.y / 0.75);
+  const mark = { row: 0, lines: 2, slices: [0, 0], baselines };
+  const at = (top: number) => ({ slice: 0, top });
+  const blocks: Block[] = [
+    { id: 'edited', kind: 'text', lines: 1, changed: true, built: 1 },
+    { id: 'begin', kind: 'text', lines: 1, at: [at(10)] },
+    { id: 'first mark', kind: 'text', lines: 1, at: [at(20)], notes: [mark] },
+    { id: 'list', kind: 'text', lines: 5, at: [at(67), null, null, null, null], space: 4 },
+    { id: 'second mark', kind: 'text', lines: 1, at: [at(87)], notes: [mark] },
+    { id: 'next column', kind: 'text', lines: 1, at: [{ slice: 1, top: 0 }] },
+  ];
+  const page = paginateSettled(
+    blocks,
+    {
+      leading: 10,
+      club: 150,
+      widow: 150,
+      notes: { skip: 10, sep: 8, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
+    },
+    { first: [{ x: 0, y: 0, height: 130 }], rest: { x: 100, y: 0, height: 176 }, cols: 2 },
+  );
+  expect(page.places[3].fixed).toBeUndefined();
+  expect(page.tops[3]).toBe(34);
+  expect(page.slices[0].bottom - page.slices[0].top).toBe(84);
+  expect(page.columns.map((column) => column.feet)).toEqual([
+    [{ block: 2, note: 0, from: 0, to: 2 }],
+    [{ block: 4, note: 0, from: 0, to: 2 }],
+  ]);
+});
+
+test('one remaining mark cannot prove which identical note it matched in an older build', () => {
+  const bridge = {} as Bridge;
+  const source = '\\footnote{Repeated text.}';
+  const file = 'main.tex';
+  const hash = 'note';
+  const env = 'footnote';
+  const a: Rect = {
+    file,
+    hash,
+    env,
+    n: 1,
+    from: 100,
+    to: 120,
+    page: 1,
+    x: 0,
+    y: 116,
+    w: 90,
+    h: 20,
+  };
+  const b = { ...a, n: 2, from: 300, to: 320, y: 164 };
+  const rects = [a, b];
+  // The second mark was deleted and comments moved the first mark nearer the second old crop.
+  // The hash still matches, but what the crop calls fresh is the other occurrence.
+  const [pieces] = matchRects([{ file, hash, env, from: 250 }], rects);
+  expect(pieces).toEqual([b]);
+  expect(cropState({ pieces, hash, build: 'building' })).toBe('fresh');
+  const note = { pieces: [{ page: 1, x: b.x, lines: [{ y: b.y, text: '2Repeated text.' }] }] };
+  setPrinted(bridge, 'older', new Map([[source, note]]), {
+    file,
+    marks: [{ source, hash }],
+    rects,
+  });
+  expect(printedNotes(bridge).get(source)).toEqual({ ...note, sharedSource: true });
+});
+
+test('two pieces of one printed note still prove its positions', () => {
+  const bridge = {} as Bridge;
+  const source = '\\footnote{Continued text.}';
+  const file = 'main.tex';
+  const hash = 'note';
+  const env = 'footnote';
+  const a: Rect = {
+    file,
+    hash,
+    env,
+    n: 1,
+    from: 100,
+    to: 120,
+    page: 1,
+    x: 0,
+    y: 600,
+    w: 90,
+    h: 20,
+  };
+  const b = { ...a, page: 2, y: 610 };
+  const otherFile = { ...a, file: 'other.tex', n: 2 };
+  const otherKind = { ...a, env: 'footnotetext', n: 3 };
+  const rects = [a, b, otherFile, otherKind];
+  const note = {
+    pieces: [a, b].map(({ page, x, y }) => ({ page, x, lines: [{ y, text: 'Continued text.' }] })),
+  };
+  setPrinted(bridge, 'build', new Map([[source, note]]), {
+    file,
+    marks: [{ source, hash }],
+    rects,
+  });
+  expect(printedNotes(bridge).get(source)).toEqual(note);
 });
 
 test('what the notes at the foot were last drawn from: nothing, until they are drawn', () => {

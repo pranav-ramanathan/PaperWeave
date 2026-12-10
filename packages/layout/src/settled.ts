@@ -383,6 +383,34 @@ export function paginateSettled(
     const reserve = Math.max(0, height(slice) - goal);
     return (allowOverfull && reserve === 0) || end <= bottom - reserve + FIT;
   };
+  /**
+   * A pictured note reserves everything from just above it to the column foot. A note drawn at
+   * its printed baselines can be in that room already. For fixed rows, leave room for both the
+   * picture and the actual note positions, with the same clearance as the view gives the notes.
+   */
+  const printedNoteGoal = (foot: Foot, slice: number) => {
+    const nr = rules.notes;
+    const cap = height(slice);
+    if (!nr || cap >= shape.rest.height || !foot.feet.length) return;
+    let first: number | undefined;
+    let last = -Infinity;
+    for (const part of foot.feet) {
+      const note = blocks[part.block].notes?.[part.note];
+      for (let l = part.from; l < part.to; l++) {
+        const baseline = note?.baselines?.[l];
+        if (
+          note?.slices?.[l] !== slice ||
+          baseline === undefined ||
+          !Number.isFinite(baseline) ||
+          baseline <= last
+        )
+          return;
+        first ??= baseline;
+        last = baseline;
+      }
+    }
+    if (first !== undefined) return Math.min(cap, first - nr.sep - nr.skip + nr.shrink);
+  };
   const openHead = (to: number) => {
     const top = done.reduce(
       (h, f) =>
@@ -699,7 +727,10 @@ export function paginateSettled(
         })
       )
         return false;
-      if (!withinBudget(trial, budget.slice, { allowOverfull: !limit?.whole })) return false;
+      const printedGoal = printedNoteGoal(trial.foot, budget.slice);
+      if (printedGoal !== undefined) {
+        if (trial.end > printedGoal + FIT) return false;
+      } else if (!withinBudget(trial, budget.slice, { allowOverfull: !limit?.whole })) return false;
       if (end[0] !== b || !(hasNotes || checkFloats)) return true;
       line = end[1];
       budget.foot = trial.foot;
