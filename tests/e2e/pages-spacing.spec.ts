@@ -18,6 +18,8 @@ import { atRest, choosePages, clickAfter, keysArrive, person, run } from './help
 import { GALLEY, PX, VIEW } from './pages-drawn';
 import { signInWithPaper } from './review-kit';
 
+test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
+
 const MAIN = readFileSync(join(import.meta.dirname, '../../fixtures/pages-spacing/main.tex'));
 /** TeX points to PDF points. */
 const BP = 72 / 72.27;
