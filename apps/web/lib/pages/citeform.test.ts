@@ -373,6 +373,49 @@ describe("natbib's commands the PDF did not prove, by natbib's rules", () => {
     );
   });
 
+  test('natbib package punctuation takes precedence over the bibliography style', () => {
+    const textual: [string, string][] = [['\\citet{knuth1984}', 'Knuth (1984)']];
+    const query = '\\citep{knuth1984,larson2014}';
+    const cases = [
+      ['\\usepackage[comma]{natbib}', '(Knuth, 1984, Larson et al., 2014)'],
+      ['\\documentclass[comma]{article}', '(Knuth, 1984, Larson et al., 2014)'],
+      [
+        '\\PassOptionsToPackage{comma}{natbib}\n\\usepackage{natbib}',
+        '(Knuth, 1984, Larson et al., 2014)',
+      ],
+      ['\\usepackage[semicolon,comma]{natbib}', '(Knuth, 1984; Larson et al., 2014)'],
+      ['\\bibliographystyle{agsm}', '(Knuth 1984, Larson et al. 2014)'],
+      [
+        '\\usepackage[comma]{natbib}\n\\bibliographystyle{agsm}',
+        '(Knuth, 1984, Larson et al., 2014)',
+      ],
+      [
+        '\\usepackage[comma,bibstyle]{natbib}\n\\bibliographystyle{agsm}',
+        '(Knuth 1984, Larson et al. 2014)',
+      ],
+      ['% \\usepackage[comma]{natbib}', '(Knuth, 1984; Larson et al., 2014)'],
+      ['\\usepackage[comma]{otherpkg}', '(Knuth, 1984; Larson et al., 2014)'],
+    ];
+    for (const [paper, text] of cases)
+      expect(citeByForm(query, nat(textual, paper), NAT), paper).toBe(text);
+    expect(
+      citeByForm(query, nat(textual, '\\PassOptionsToPackage{comma}{natbib}'), NAT),
+    ).toBeUndefined();
+
+    // The one textual citation has no separator to fall back on under custom punctuation.
+    const custom = '\\usepackage[comma]{natbib}\n\\setcitestyle{citesep={:}}';
+    const printed: [string, string] = ['\\citep{knuth1984}', '(Knuth, 1984)'];
+    const starred = '\\citep*{knuth1984,larson2014}';
+    expect(citeByForm(starred, nat([...textual, printed], custom), NAT)).toBeUndefined();
+    const observed: [string, string] = [
+      '\\citet{knuth1984,lamport1978}',
+      'Knuth (1984): Lamport (1978)',
+    ];
+    expect(citeByForm(starred, nat([printed, observed], custom), NAT)).toBe(
+      '(Knuth, 1984: Larson, Smith, and Jones, 2014)',
+    );
+  });
+
   test("a paper's macro for a natbib command shows its marks (\\yrcite for \\citeyearpar)", () => {
     const printed: [string, string][] = [
       ['\\citet{knuth1984}', 'Knuth (1984)'],

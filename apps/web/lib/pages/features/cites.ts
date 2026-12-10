@@ -146,12 +146,13 @@ export const cites: PagesFeature = {
     // Find reads an atom as the page draws it (shown.ts, G1-F31): a citation, a reference, a
     // command, by the words it shows now. A footnote's mark is not words of the sentence.
     offs.push(
-      pageShows((type, src) => {
+      pageShows((type, src, node) => {
         const kind = kinds.find(
           (k) =>
             k.type === type && (type !== 'raw_inline' || (k.noun === 'command' && isCommand(src))),
         );
-        return kind ? kind.shown(src).text : null;
+        const shown = kind?.shown(src, node);
+        return shown?.printedText ?? shown?.text ?? null;
       }),
     );
     // A command drawn in sans is drawn in the look's sans (G1-F27: KaTeX's copy of Computer

@@ -473,6 +473,32 @@ describe('any other inline command (G1)', () => {
     });
   });
 
+  test('inferred roman punctuation is available to Find, while literal text stays literal', () => {
+    const runs = new Map<string, Run>();
+    const macros = { '\\dashword': 'A--B---C' };
+    const roman = '\\href{https://example.org}{A--B}';
+    expect(commandShown(roman, runs)).toMatchObject({ text: 'A--B', printedText: 'A–B' });
+    expect(commandShown('\\dashword{}', runs, macros)).toMatchObject({
+      text: 'A--B---C',
+      printedText: 'A–B—C',
+    });
+    expect(commandShown(roman, runs, macros, undefined, true).printedText).toBeUndefined();
+    for (const src of [
+      '\\url{A--B}',
+      '\\path{A--B}',
+      '\\verb|A--B|',
+      '\\verb*|A--B|',
+      '\\lstinline|A--B|',
+      '\\mintinline{python}{A--B}',
+      '\\texttt{A--B}',
+      '\\texttt{\\dashword{}}',
+    ]) {
+      const shown = commandShown(src, runs, macros);
+      expect(shown.text, src).toContain('A--B');
+      expect(shown.printedText, src).toBeUndefined();
+    }
+  });
+
   test('URL commands with whitespace need PDF evidence of how their spaces were set', () => {
     const runs = new Map([['\\verb|sample|', { text: 'sample', mono: true, em: 3.6 }]]);
     for (const name of ['url', 'nolinkurl', 'path']) {

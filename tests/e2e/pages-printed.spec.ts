@@ -376,6 +376,184 @@ test('a \\url line stays inside its column', async ({ browser }) => {
   await expect(url).toHaveClass(/\bpw-c-mono\b/);
 });
 
+const START = 'Typing starts here';
+const article = (name: string, preamble: string) => ({
+  name,
+  root: 'main.tex',
+  files: () => [
+    {
+      path: 'main.tex',
+      bytes: Buffer.from(
+        `\\documentclass{article}\n${preamble}\n\\begin{document}\n${START} in the text.\n\\end{document}\n`,
+      ),
+    },
+  ],
+});
+
+test('an inferred unstarred verb preserves an extra space in both drawing and measurement', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-printed-verb-space');
+  await open(page, email, article('verb-space', ''));
+  const build = await built(page);
+  await landed(page, build);
+  await page.evaluate(() => {
+    // See what the breaker read before its temporary measurement holder was removed.
+    const rect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const bounds = rect.call(this);
+      const probe = this.closest<HTMLElement>('.pw-c-probe');
+      if (this.matches('.pw-c') && probe) {
+        if (this.textContent === 'p q') probe.dataset.oneSpace = String(bounds.width);
+        if (this.textContent === 'p  q') probe.dataset.twoSpaces = String(bounds.width);
+      }
+      return bounds;
+    };
+  });
+  const release = await holdAfter(page, build);
+  try {
+    await typeAt(page, START, START.length, ' \\verb|p q| and \\verb|p  q|');
+    const atoms = page.locator(`${GALLEY} .pw-c-typeset.pw-c-mono`);
+    await expect(atoms).toHaveCount(2);
+    expect(await atoms.allTextContents()).toEqual(['p q', 'p  q']);
+    const [one, two] = await atoms.evaluateAll((els) =>
+      els.map((el) => ({
+        box: el.classList.contains('pw-c-box'),
+        width: el.getBoundingClientRect().width,
+      })),
+    );
+    expect(one!.box || two!.box).toBe(false);
+    expect(two!.width - one!.width, 'one more visible monospace cell').toBeCloseTo(
+      one!.width / 3,
+      0,
+    );
+    const probe = page.locator(`${ROOT} .pw-c-probe`);
+    const measuredOne = Number(await probe.getAttribute('data-one-space'));
+    const measuredTwo = Number(await probe.getAttribute('data-two-spaces'));
+    expect(measuredOne).toBeGreaterThan(0);
+    expect(measuredTwo - measuredOne, 'one more measured monospace cell').toBeCloseTo(
+      measuredOne / 3,
+      0,
+    );
+  } finally {
+    release();
+  }
+});
+
+test('Find matches inferred roman dashes and keeps literal hyphens', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-printed-find-dash');
+  await open(
+    page,
+    email,
+    article('find-dash', '\\usepackage{hyperref,listings}\n\\newcommand{\\dashword}{A--B}'),
+  );
+  const build = await built(page);
+  await landed(page, build);
+  const release = await holdAfter(page, build);
+  try {
+    await typeAt(
+      page,
+      START,
+      START.length,
+      ' Macro \\dashword{} Link \\href{https://example.org}{A--B} Literal \\verb|A--B|' +
+        ' Listing \\lstinline|A--B| Address \\url{https://example.org/A--B}' +
+        ' Typewriter \\texttt{\\href{https://example.org}{A--B}}',
+    );
+    await expect(page.locator(`${GALLEY} .pw-c-typeset.pw-raw_inline`)).toHaveCount(6);
+    await page.keyboard.press('ControlOrMeta+Home');
+    await page.keyboard.press('ControlOrMeta+f');
+    const find = page.getByRole('search', { name: 'Find and replace in the text' });
+    const box = find.getByRole('searchbox', { name: 'Find' });
+    const count = find.locator('span[aria-live="polite"]:not(.note)');
+    await box.fill('A–B');
+    await expect(count).toHaveText(/^[12] of 2$/);
+    await box.fill('A--B');
+    await expect(count).toHaveText(/^[1-4] of 4$/);
+    await box.fill('Link A–B');
+    await expect(count).toHaveText('1 of 1');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(find).toBeHidden();
+    await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe('Link A--B');
+    await expect(page.getByRole('group', { name: /^command A–B: \\href/ })).toHaveCount(1);
+  } finally {
+    release();
+  }
+});
+
+test('a late mono font refits an inferred URL and reevaluates its width guard', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-printed-late-mono');
+  await open(page, email, FIXTURE);
+  const build = await built(page);
+  await landed(page, build);
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+  const release = await holdAfter(page, build);
+  const font = readFileSync(
+    join(
+      import.meta.dirname,
+      '../../apps/web/app/fonts/atkinson-hyperlegible-mono-latin-wght-normal.woff2',
+    ),
+  );
+  await page.route('**/pages-regression-mono.woff2*', (route) =>
+    route.fulfill({ contentType: 'font/woff2', body: font }),
+  );
+  try {
+    const anchor = 'Its notes are kept at';
+    const address = 'https://example.org/fresh';
+    await typeAt(page, anchor, anchor.length, ` \\url{${address}} and`);
+    const atom = page.locator(`${GALLEY} .pw-c-typeset.pw-c-mono`, { hasText: address });
+    await expect(atom).toHaveClass(/\bpw-c-box\b/);
+    const before = await atom.evaluate((el) => {
+      const fit = el.querySelector<HTMLElement>('.pw-c-fit')!;
+      const scale = fit.style.transform ? new DOMMatrix(fit.style.transform).a : 1;
+      return {
+        natural: fit.getBoundingClientRect().width / scale,
+        box: el.getBoundingClientRect().width,
+      };
+    });
+    const loadMono = (family: string, naturalToBox: number) =>
+      page.evaluate(
+        async ({ root, family, adjust }) => {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(
+            `@font-face { font-family: ${family}; src: url(/pages-regression-mono.woff2?${family});` +
+              ` font-display: swap; size-adjust: ${adjust}%; }`,
+          );
+          document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+          document.querySelector<HTMLElement>(root)!.style.setProperty('--pw-font-mono', family);
+          const faces = await document.fonts.load(`16px ${family}`);
+          await document.fonts.ready;
+          return faces.map((face) => face.status);
+        },
+        { root: ROOT, family, adjust: (100 * naturalToBox * before.box) / before.natural },
+      );
+    const paintedGap = () =>
+      atom.evaluate((el) =>
+        Math.abs(
+          el.getBoundingClientRect().width -
+            el.querySelector('.pw-c-fit')!.getBoundingClientRect().width,
+        ),
+      );
+
+    // First fit the new advances to the same learned width. Then cross the limit on a fit,
+    // and return to the range where the known width can be used.
+    expect(await loadMono('PagesLateMonoFit', 1.25)).toEqual(['loaded']);
+    await expect.poll(paintedGap).toBeLessThan(0.5);
+    expect(await loadMono('PagesLateMonoWide', 1.75)).toEqual(['loaded']);
+    await expect(atom).not.toHaveClass(/\bpw-c-box\b/);
+    expect(await loadMono('PagesLateMonoFitAgain', 1.25)).toEqual(['loaded']);
+    await expect(atom).toHaveClass(/\bpw-c-box\b/);
+    await expect.poll(paintedGap).toBeLessThan(0.5);
+  } finally {
+    release();
+  }
+});
+
 test('typing next to a citation keeps it printed', async ({ browser }) => {
   test.setTimeout(300_000);
   const { page, email } = await person(browser, 'pages-printed-cite');

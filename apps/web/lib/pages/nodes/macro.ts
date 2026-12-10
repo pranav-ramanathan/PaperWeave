@@ -34,6 +34,10 @@ import { CITES, logoOf } from '@paperweave/latex';
 /** What the page sets for a command: its characters, and how they are set. */
 export type Typeset = {
   text: string;
+  /** The punctuation shaped by the roman font, for Find and the accessible name. */
+  printedText?: string;
+  /** Keep each literal ASCII space when drawing and measuring unstarred verbatim. */
+  preserveSpaces?: boolean;
   /** In the typewriter face. */
   mono?: boolean;
   /** Raised and small (`\textsuperscript`). */
@@ -166,16 +170,29 @@ function expand(src: string, macros: Readonly<Record<string, string>>): string |
  * Plain words as TeX prints them: groups are only grouping, a tie is a space; null for anything
  * else that is special (a command, maths, an alignment mark).
  */
-function words(tex: string): string | null {
+function words(tex: string, roman: boolean, trim = false): Typeset | null {
   if (/[\\$&#^_%]/.test(tex)) return null;
-  return tex.replace(/[{}]/g, '').replace(/~/g, ' ').replace(/\s+/g, ' ');
+  const plain = (s: string) => {
+    const text = s.replace(/[{}]/g, '').replace(/~/g, ' ').replace(/\s+/g, ' ');
+    return trim ? text.trim() : text;
+  };
+  const text = plain(tex);
+  // Read the dashes inside their TeX groups before dropping the grouping braces.
+  const printed =
+    roman && /--/.test(tex)
+      ? plain(tex.replace(/---|--/g, (d) => (d === '---' ? '—' : '–')))
+      : text;
+  return printed === text ? { text } : { text, printedText: printed };
 }
 
 /** The characters of a command's argument: plain words, or one command the page sets. */
-function inner(tex: string, macros: Readonly<Record<string, string>>, depth: number) {
-  const plain = words(tex);
-  if (plain !== null) return { text: plain } as Typeset;
-  return set(tex.trim(), macros, depth + 1);
+function inner(
+  tex: string,
+  macros: Readonly<Record<string, string>>,
+  depth: number,
+  roman: boolean,
+) {
+  return words(tex, roman) ?? set(tex.trim(), macros, depth + 1, roman);
 }
 
 /** An argument written between two equal characters (`\verb|x|`), or null. */
@@ -186,7 +203,12 @@ function delimited(rest: string): string | null {
   return end === rest.length - 1 ? rest.slice(1, -1) : null;
 }
 
-function set(src: string, macros: Readonly<Record<string, string>>, depth: number): Typeset | null {
+function set(
+  src: string,
+  macros: Readonly<Record<string, string>>,
+  depth: number,
+  roman: boolean,
+): Typeset | null {
   if (depth > DEPTH) return null;
   const logo = logoOf(src);
   if (logo) return { text: logo.replace(/2e$/, '2ε'), logo: true };
@@ -197,7 +219,9 @@ function set(src: string, macros: Readonly<Record<string, string>>, depth: numbe
   if (name === 'verb') {
     const body = delimited(rest);
     if (body === null || /\n/.test(body)) return null;
-    return { text: star ? body.replace(/ /g, '␣') : body, mono: true };
+    return star
+      ? { text: body.replace(/ /g, '␣'), mono: true }
+      : { text: body, mono: true, preserveSpaces: true };
   }
   if (star) return null;
   if (name === 'url' || name === 'nolinkurl' || name === 'path') {
@@ -209,7 +233,7 @@ function set(src: string, macros: Readonly<Record<string, string>>, depth: numbe
   if (name === 'href') {
     const got = groupsOf(rest, 2);
     if (!got || got.rest) return null;
-    return inner(got.args[1]!, macros, depth);
+    return inner(got.args[1]!, macros, depth, roman);
   }
   if (name === 'lstinline' || name === 'mintinline') {
     let r = rest;
@@ -231,14 +255,18 @@ function set(src: string, macros: Readonly<Record<string, string>>, depth: numbe
   if (name === 'textsuperscript' || name === 'textsubscript') {
     const got = groupsOf(rest, 1);
     if (!got || got.rest) return null;
-    const got1 = inner(got.args[0]!, macros, depth);
+    const got1 = inner(got.args[0]!, macros, depth, roman);
     if (!got1 || got1.sup || got1.sub || got1.logo) return null;
     return { ...got1, ...(name === 'textsuperscript' ? { sup: true } : { sub: true }) };
   }
   if (FACES.has(name)) {
     const got = groupsOf(rest, 1);
     if (!got || got.rest) return null;
-    const got1 = inner(got.args[0]!, macros, depth);
+    const inRoman =
+      name === 'textrm' ||
+      name === 'textnormal' ||
+      (roman && name !== 'texttt' && name !== 'textsf');
+    const got1 = inner(got.args[0]!, macros, depth, inRoman);
     return got1 && (name === 'texttt' ? { ...got1, mono: true } : got1);
   }
   if (NOTHING.has(name)) {
@@ -251,9 +279,9 @@ function set(src: string, macros: Readonly<Record<string, string>>, depth: numbe
   }
   const body = expand(src, macros);
   if (body === null) return null;
-  const plain = words(body);
-  if (plain !== null) return plain.trim() ? { text: plain.trim() } : null;
-  return set(body, macros, depth + 1);
+  const plain = words(body, roman, true);
+  if (plain !== null) return plain.text ? plain : null;
+  return set(body, macros, depth + 1, roman);
 }
 
 /**
@@ -263,8 +291,9 @@ function set(src: string, macros: Readonly<Record<string, string>>, depth: numbe
 export function typeset(
   src: string,
   macros: Readonly<Record<string, string>> = {},
+  roman = true,
 ): Typeset | null {
-  return set(src.trim(), macros, 0);
+  return set(src.trim(), macros, 0, roman);
 }
 
 /**

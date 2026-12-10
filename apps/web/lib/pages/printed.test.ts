@@ -790,5 +790,16 @@ describe('printedRuns: citation labels from the .aux', () => {
       expect(citeTyper(bare, proven)).toBeNull();
       expect(citeTyper(map, new Map())).toBeNull();
     });
+
+    test('a newly typed pair observes the natbib comma option from the paper', () => {
+      const { map, pages } = withCitet(SRC3);
+      const direct = printedRuns({ ...map, cites: undefined }, pages, here(SRC3), 'main.tex');
+      expect([...direct.keys()]).toEqual(['\\citet{k}']);
+      const typed = citeTyper(map, direct, '\\usepackage[comma]{natbib}');
+      const bib = { entries: {}, known: false };
+      expect(citeShown('\\citep{k,l}', new Map(), bib, typed ?? undefined).text).toBe(
+        '(Knuth, 1984, Larson et al., 2014)',
+      );
+    });
   });
 });

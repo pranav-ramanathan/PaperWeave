@@ -300,25 +300,83 @@ export function citeForms(
 // where a proven `\citep` or `\citet` (or a macro that stands for one) printed its key's author
 // list and year in brackets as natbib does, and none printed a number. `\citeyearpar` supplies
 // marks, but its year alone looks the same in numeric mode.
-// A mark no proven citation showed is natbib's default, or the one its built-in style for the
-// paper's `\bibliographystyle` sets (natbib.sty's `\bibstyle@plainnat`: square brackets, a comma
-// between); where the paper sets its own (`\bibpunct`, `\setcitestyle`, `\citestyle`) it is not
-// known, and a command that needs it is not drawn by rule. This includes the post-note separator
-// shared by `\citep` and `\citet`.
+// A textual singleton shows the brackets, but neither separator. Missing separators can come
+// from stock natbib's settings, including package options that disable bibliography-style
+// punctuation. Where the paper sets its own marks (`\bibpunct`, `\setcitestyle`, `\citestyle`),
+// use the PDF's marks alone. This includes the post-note separator shared by `\citep` and `\citet`.
 
 /** The four marks of natbib's author-year citations, each with the space natbib puts after it. */
 type Marks = { open: string; close: string; citesep: string; aysep: string };
-/** natbib's defaults (natbib.sty: `\bibpunct{(}{)}{;}{a}{,}{,}`). */
-const NATBIB: Marks = { open: '(', close: ')', citesep: '; ', aysep: ', ' };
-/** natbib's built-in styles, for the bibliography style of the same name (natbib.sty). */
-const NATBIB_STYLES: Record<string, Marks> = {
-  plainnat: { open: '[', close: ']', citesep: ', ', aysep: ', ' },
-  abbrvnat: { open: '[', close: ']', citesep: ', ', aysep: ', ' },
-  unsrtnat: { open: '[', close: ']', citesep: ', ', aysep: ', ' },
-  chicago: NATBIB,
-  named: { open: '[', close: ']', citesep: '; ', aysep: ', ' },
-};
 type Mark = keyof Marks;
+
+const NUMERIC_STYLES = new Set(['plain', 'alpha', 'abbrv', 'unsrt', 'cospar', 'esa', 'nature']);
+const COMMA_STYLES = new Set(['plainnat', 'abbrvnat', 'unsrtnat', 'agsm', 'kluwer']);
+const SEMICOLON_STYLES = new Set([
+  'chicago',
+  'named',
+  'agu',
+  'copernicus',
+  'egu',
+  'egs',
+  'dcu',
+  'aa',
+  'pass',
+  'anngeo',
+  'nlinproc',
+]);
+const SPACE_STYLES = new Set(['agsm', 'kluwer', 'aa']);
+const DISABLE_BIBSTYLE = [
+  'round',
+  'square',
+  'angle',
+  'curly',
+  'comma',
+  'semicolon',
+  'colon',
+  'nobibstyle',
+];
+
+/** Stock natbib's separators; the proof already tells us which brackets it used. */
+function natbibSeparators(paper: string): Pick<Marks, 'aysep' | 'citesep'> | undefined {
+  const preamble = paper.split(/\\begin\s*\{\s*document\s*\}/, 1)[0]!;
+  const options = new Set<string>();
+  const add = (list: string) => list.split(',').forEach((option) => options.add(option.trim()));
+  const hasNatbib = (packages: string) => packages.split(',').some((p) => p.trim() === 'natbib');
+  let loadAt: number | undefined;
+  for (const match of preamble.matchAll(
+    /\\(documentclass|usepackage|RequirePackage)\s*(?:\[([^\]]*)\]\s*)?\{([^{}]*)\}/g,
+  )) {
+    const [, command, list, packages] = match;
+    if (command === 'documentclass') add(list ?? '');
+    else if (hasNatbib(packages!)) {
+      loadAt ??= match.index;
+      add(list ?? '');
+    }
+  }
+  for (const match of preamble.matchAll(/\\PassOptionsToPackage\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g)) {
+    const [, list, packages] = match;
+    if (!hasNatbib(packages!)) continue;
+    // An indirect package load could have happened on either side of these options.
+    if (loadAt === undefined) return undefined;
+    if (match.index < loadAt) add(list!);
+  }
+  if (options.has('numbers') || options.has('super')) return undefined;
+
+  // natbib processes options in declaration order. `colon` is an alias for `semicolon`, and
+  // an explicit `bibstyle` comes last and re-enables the usual bibliography-style override.
+  const useStyle =
+    options.has('bibstyle') || !DISABLE_BIBSTYLE.some((option) => options.has(option));
+  const style = useStyle
+    ? (/\\bibliographystyle\s*\{\s*([^}\s]+)\s*\}/.exec(paper)?.[1] ?? '')
+    : '';
+  if (NUMERIC_STYLES.has(style)) return undefined;
+  const commaOption = options.has('comma') && !options.has('semicolon') && !options.has('colon');
+  const citesep =
+    COMMA_STYLES.has(style) || (!SEMICOLON_STYLES.has(style) && commaOption) ? ', ' : '; ';
+  const aysep = SPACE_STYLES.has(style) ? ' ' : style === 'dcu' ? '; ' : ', ';
+  return { aysep, citesep };
+}
+
 /** natbib's author-year commands, the marks each needs, and its form from them (natbib.sty). */
 const NAT_FORMS: Record<
   string,
@@ -433,15 +491,15 @@ export function withNatbib(
     .map((l) => l.replace(/(^|[^\\])%.*$/, '$1'))
     .join('\n');
   const own = /\\(?:bibpunct|setcitestyle|citestyle)(?![a-zA-Z])/.test(live);
-  const style = /\\bibliographystyle\s*\{\s*([^}\s]+)\s*\}/.exec(live)?.[1] ?? '';
-  const marks: Partial<Marks> = { ...(own ? {} : (NATBIB_STYLES[style] ?? NATBIB)), ...proven };
+  const stock = own ? undefined : natbibSeparators(live);
+  const marks: Partial<Marks> = { ...stock, ...proven };
   for (const [name, { needs, form }] of Object.entries(NAT_FORMS)) {
     if (needs.some((k) => marks[k] === undefined)) continue;
     for (const cmd of STARRED.has(name) ? [name, `${name}*`] : [name]) {
       const known = out.get(cmd);
       if (known?.base !== undefined) continue;
       const made = form(
-        { ...(marks as Marks), afterKeys: notesep ?? (own ? undefined : ', ') },
+        { ...(marks as Marks), afterKeys: notesep ?? (stock && ', ') },
         cmd.endsWith('*') ? 'long' : 'short',
       );
       if (known?.afterKeys === false) made.afterKeys = false;

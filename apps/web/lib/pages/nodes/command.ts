@@ -38,6 +38,10 @@ import { NOTE_CSS, type NoteBox, openNote } from './footnote';
 /** What an atom shows, and where that came from. */
 export type Shown = {
   text: string;
+  /** The font's shaped punctuation in the text made available to Find and screen readers. */
+  printedText?: string;
+  /** The run preserves each space, including adjacent spaces. */
+  preserveSpaces?: boolean;
   /** `build`: printed by the build; `typeset`: set by the page as TeX sets it, from its LaTeX
    * alone (macro.ts: `\url`, `\textsuperscript`, ...); `key`: not yet, the key stands in;
    * `pending`: a citation not built yet, a neutral mark as wide as its print is likely to be, in
@@ -75,7 +79,10 @@ export type Shown = {
 
 /** Raised (a footnote's mark, `\textsuperscript`), lowered (`\textsubscript`), or on the line. */
 type Lift = '' | 'sup' | 'sub';
-const liftOf = (shown: Shown): Lift => (shown.sup ? 'sup' : shown.sub ? 'sub' : '');
+const liftOf = (shown: Pick<Shown, 'sup' | 'sub'>): Lift =>
+  shown.sup ? 'sup' : shown.sub ? 'sub' : '';
+const boxEm = (shown: Shown) =>
+  shown.how === 'build' || shown.how === 'typeset' ? shown.em : undefined;
 
 /** One kind of atom: its node type and what it shows for its command. */
 export type Kind = {
@@ -207,6 +214,7 @@ const CSS = `
 .pw-c-probe strong{font-weight:700}
 .pw-c-probe code{font-family:var(--pw-font-mono),monospace}
 .pw-c{position:relative;white-space:nowrap;word-spacing:0!important;letter-spacing:0;text-indent:0}
+.pw-c.pw-c-spaces{white-space:pre;tab-size:1}
 /* What the build printed, in every face, unhinted (BOX-FIT): its advances are the face's own at
    every size. An atom is measured once, in the probe at the body's size: a box's fit is that
    width over the box's, and an atom in a block of another size is given that width times the
@@ -359,23 +367,24 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const measure = (
     text: string,
     marks: readonly string[],
-    mono = false,
-    lift: Lift = '',
-    em?: number,
+    shown: Pick<Shown, 'mono' | 'sup' | 'sub' | 'logo' | 'preserveSpaces'> = {},
     face: readonly string[] = [],
-    logo = false,
+    em?: number,
   ) => {
+    const { mono, logo, preserveSpaces } = shown;
+    const lift = liftOf(shown);
     const v = env.version();
     if (v !== sizesFor) {
       sizes.clear();
       sizesFor = v;
     }
-    const k = `${marks.join(',')}${mono ? ',mono' : ''}${lift ? `,${lift}` : ''}${em === undefined ? '' : `,${em}em`}${face.length ? `,${face.join(',')}` : ''}${logo ? ',logo' : ''}|${text}`;
+    const k = `${marks.join(',')}${mono ? ',mono' : ''}${lift ? `,${lift}` : ''}${em === undefined ? '' : `,${em}em`}${face.length ? `,${face.join(',')}` : ''}${logo ? ',logo' : ''}${preserveSpaces ? ',spaces' : ''}|${text}`;
     let n = sizes.get(k);
     if (n === undefined) {
       const holder = document.createElement('span');
       holder.className = lift ? `pw-c pw-c-${lift}` : 'pw-c';
       holder.classList.add(...face);
+      if (preserveSpaces) holder.classList.add('pw-c-spaces');
       holder.replaceChildren(...lettersOf(text, face, logo));
       if (em !== undefined) {
         holder.classList.add('pw-c-box');
@@ -410,20 +419,13 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
    * at (half again as wide, or less than two thirds): they are then as wide as they are.
    */
   const boxOf = (shown: Shown, marks: readonly string[]) => {
-    if (shown.em === undefined || (shown.how !== 'build' && shown.how !== 'typeset')) return null;
+    const em = boxEm(shown);
+    if (em === undefined) return null;
     const face = classesOf(shown.face, marks);
-    const natural = measure(
-      shown.text,
-      marks,
-      shown.mono,
-      liftOf(shown),
-      undefined,
-      face,
-      shown.logo,
-    );
-    const width = measure(shown.text, marks, shown.mono, liftOf(shown), shown.em, face, shown.logo);
+    const natural = measure(shown.text, marks, shown, face);
+    const width = measure(shown.text, marks, shown, face, em);
     const fit = width / natural;
-    return natural > 0 && fit > 2 / 3 && fit < 1.5 ? { em: shown.em, width, fit } : null;
+    return natural > 0 && fit > 2 / 3 && fit < 1.5 ? { em, width, fit } : null;
   };
   /** The placeholder's full width at body size and the padding on each side in ems. */
   const pendingRoom = (shown: Shown, marks: readonly string[]) => {
@@ -460,9 +462,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     const room = pendingRoom(shown, marks);
     if (room) return size * room.width;
     const face = classesOf(shown.face, marks);
-    return (
-      size * measure(shown.text, marks, shown.mono, liftOf(shown), undefined, face, shown.logo)
-    );
+    return size * measure(shown.text, marks, shown, face);
   };
   /**
    * Why an atom the build printed is not drawn as the PDF has it (G1-F27), or null: a face its
@@ -513,7 +513,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
         this.show();
         return;
       }
-      if (shown.how !== 'build' || shown.em === undefined) return;
+      if (boxEm(shown) === undefined) return;
       const box = boxOf(shown, marksOf(this.node));
       const fit = this.dom.querySelector<HTMLElement>(':scope > .pw-c-fit');
       if (!box || !fit) {
@@ -536,6 +536,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       const marks = marksOf(this.node);
       const face = classesOf(shown.face, marks);
       if (shown.how === 'build' || shown.how === 'typeset') dom.classList.add(...face);
+      if (shown.preserveSpaces) dom.classList.add('pw-c-spaces');
       // At the width the build set it, where it said (G1-F18): one box, its characters across it.
       const box = boxOf(shown, marks);
       // A citation not built yet: its mark in the middle of the room its print is likely to take.
@@ -563,7 +564,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       dom.setAttribute(
         'aria-label',
         shown.how === 'build' || shown.how === 'typeset'
-          ? `${this.kind.noun} ${shown.text}: ${shown.says}`
+          ? `${this.kind.noun} ${shown.printedText ?? shown.text}: ${shown.says}`
           : shown.how === 'pending'
             ? `${this.kind.noun}, not built yet: ${shown.says}`
             : shown.how === 'quiet'
@@ -606,7 +607,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
           this.later(() => {
             if (this.noteBox && !this.noteBox.sync()) this.closeNote('blur');
           });
-      } else if (node.attrs.src !== was.attrs.src) this.show();
+      } else if (!node.sameMarkup(was)) this.show();
       return true;
     }
 

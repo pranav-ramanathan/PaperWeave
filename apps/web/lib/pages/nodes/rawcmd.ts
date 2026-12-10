@@ -65,9 +65,10 @@ export function commandShown(
   runs: ReadonlyMap<string, Run>,
   macros: Readonly<Record<string, string>> = {},
   cite?: (citation: string) => Shown,
+  inTypewriter = false,
 ): Shown {
   const run = runs.get(src);
-  const set = typeset(src, macros);
+  const set = typeset(src, macros, !inTypewriter);
   const face = commandFace(src, macros);
   if (!run) {
     // A command that prints nothing where it stands: no room (`\newpage`).
@@ -76,6 +77,8 @@ export function commandShown(
       // Set by the page, not proven by a build: no width the PDF said, the face its LaTeX names.
       const shown: Shown = { text: set.text, how: 'typeset', says: src };
       if (set.mono) shown.mono = true;
+      if (set.printedText !== undefined && !set.mono) shown.printedText = set.printedText;
+      if (set.preserveSpaces) shown.preserveSpaces = true;
       // In the typewriter face, as wide as the paper's sets it, where a build has shown how wide
       // that is (an address of 26 characters is 15.6 em in Courier; the page's own monospaced face
       // is wider, and the line it was on, full in the PDF, was too wide for its column).
@@ -96,6 +99,7 @@ export function commandShown(
   const logo = logoOf(src)?.replace(/2e$/, '2ε');
   const shown: Shown = { text: logo ?? run.text, how: 'build', says: src, mono: run.mono };
   if (logo) shown.logo = true;
+  if (set?.preserveSpaces) shown.preserveSpaces = true;
   // Raised or lowered by its LaTeX (the PDF's line holds it only where TeX left it on the line).
   if (set?.sup) shown.sup = true;
   else if (set?.sub) shown.sub = true;
@@ -112,7 +116,14 @@ export const commandKind = (
 ): Kind => ({
   type: 'raw_inline',
   noun: 'command',
-  shown: (src) => commandShown(src, runs(), macros(), cite),
+  shown: (src, node) =>
+    commandShown(
+      src,
+      runs(),
+      macros(),
+      cite,
+      node?.marks.some((m) => m.type.name === 'texttt'),
+    ),
   draws: isCommandNode,
   accepts: (next) => isCommand(next) && oneAtom(next, (type) => type === 'raw', true),
   one: 'one command',
