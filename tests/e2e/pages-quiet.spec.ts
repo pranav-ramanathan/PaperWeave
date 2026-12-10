@@ -375,6 +375,11 @@ test('a poor look is said in the indicator’s details, in its words, not above 
     'Approximate: 2 parts of this page aren’t drawn as in the PDF yet.',
   );
   await expect(page.locator(PAGES_STATUS)).toHaveAttribute('data-state', 'approximate');
+  // The row may have room for only its start; the whole of it is its title.
+  await expect(page.locator(PAGES_STATUS)).toHaveAttribute(
+    'title',
+    'Approximate: 2 parts of this page aren’t drawn as in the PDF yet.',
+  );
   await expect(page.locator(`${PAGES_BAR} .pg-indicator`)).toHaveAccessibleName(
     'Pages details, with a note',
   );

@@ -699,8 +699,12 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
   return {
     show(f) {
       const { state, words } = pageStatus(f);
-      // Written only when it changes: a status says a thing once.
-      if (line.textContent !== words) line.textContent = words;
+      // Written only when it changes: a status says a thing once. Its title holds the whole of
+      // it for when the toolbar's row has room for only its start.
+      if (line.textContent !== words) {
+        line.textContent = words;
+        line.title = words;
+      }
       line.dataset.state = state;
       line.dataset.pdf = f.pdf;
       const here = state === 'failed' && f.error?.line && f.error.file === env.source.path;
