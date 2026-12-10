@@ -1413,6 +1413,29 @@ describe('a paragraph moved by whole lines still fits its column', () => {
     notes: { skip: 10, sep: 8, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
   };
 
+  const waitingNote = (
+    height: number,
+    built: number,
+    following: number,
+    note: 'none' | 'unmapped' | number,
+    tail = false,
+  ) => {
+    const blocks = [
+      text('before', 1, { at: rows(0, 0, 1) }),
+      text('edited', 6, { changed: true, built, space: 10 }),
+      text('waiting', 2, {
+        notes:
+          note === 'none'
+            ? []
+            : [{ row: 1, lines: 1, slices: note === 'unmapped' ? undefined : [note] }],
+      }),
+      text('following', 1, { at: rows(0, following, 1) }),
+    ];
+    if (tail) blocks.push(text('tail', 1, { at: rows(0, 116, 1) }));
+    const page = paginateSettled(blocks, noteRules, { ...SHAPE, rest: { ...SHAPE.rest, height } });
+    return { page, positions: where(page, blocks) };
+  };
+
   test('the following paragraph stays clear of a held figure', () => {
     const blocks = [
       { id: 'figure', kind: 'box', height: 30, float: true, at: rows(0, 50, 1) } satisfies Block,
@@ -1462,14 +1485,8 @@ describe('a paragraph moved by whole lines still fits its column', () => {
   });
 
   test.each([120, 136])('a zero-shift rejoin leaves room for waiting notes in %i px', (height) => {
-    const blocks = [
-      text('before', 1, { at: rows(0, 0, 1) }),
-      text('edited', 6, { changed: true, built: 7, space: 10 }),
-      text('waiting', 2, { notes: [{ row: 1, lines: 1, slices: [1] }] }),
-      text('following', 1, { at: rows(0, 106, 1) }),
-    ];
-    const page = paginateSettled(blocks, noteRules, { ...SHAPE, rest: { ...SHAPE.rest, height } });
-    expect(where(page, blocks)).toEqual([
+    const { page, positions } = waitingNote(height, 7, 106, 1);
+    expect(positions).toEqual([
       'before@0/0',
       'edited@0/20',
       'waiting@0/80',
@@ -1478,6 +1495,91 @@ describe('a paragraph moved by whole lines still fits its column', () => {
     expect(page.columns[0].feet).toEqual([{ block: 2, note: 0, from: 0, to: 1 }]);
     const textBottom = height === 120 ? page.tops[2] + 20 : page.tops[3] + 10;
     expect(textBottom - page.slices[0].top + 20).toBe(height);
+  });
+
+  test('an unchanged line count still leaves room for a note on the waiting rows', () => {
+    const { page, positions } = waitingNote(120, 6, 106, 1);
+    expect(positions).toEqual(['before@0/0', 'edited@0/20', 'waiting@0/80', 'following@1/0']);
+    expect(page.columns[0].feet).toEqual([{ block: 2, note: 0, from: 0, to: 1 }]);
+    expect(page.slices[0].bottom - page.slices[0].top).toBe(100);
+  });
+
+  test('an unchanged line count can keep the pin when the fitted rows and note fit exactly', () => {
+    const blocks = [
+      text('before', 1, { at: rows(0, 0, 1) }),
+      text('edited', 6, { changed: true, built: 6, space: 10 }),
+      text('waiting', 2, { space: 10, notes: [{ row: 1, lines: 1, slices: [0] }] }),
+      text('following', 1, { at: rows(0, 102, 1) }),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 132 } };
+    const page = paginateSettled(blocks, noteRules, shape);
+    expect(where(page, blocks)).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/82',
+      'following@0/102',
+    ]);
+    expect(page.places[3].fixed).toBe(0);
+    expect(page.columns[0].feet).toEqual([{ block: 2, note: 0, from: 0, to: 1 }]);
+  });
+
+  test('a later pin still leaves room for the note reserved during a zero-shift rejoin', () => {
+    const { page, positions } = waitingNote(136, 7, 106, 1, true);
+    expect(positions).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/80',
+      'following@0/106',
+      'tail@1/0',
+    ]);
+    expect(page.places[3].fixed).toBe(0);
+    expect(page.columns[0].feet).toEqual([{ block: 2, note: 0, from: 0, to: 1 }]);
+    expect(page.slices[0].bottom - page.slices[0].top).toBe(116);
+  });
+
+  test.each([
+    { height: 136, built: 6, following: 106, note: 'none', tail: 'tail@0/116' },
+    { height: 146, built: 6, following: 106, note: 0, tail: 'tail@0/116' },
+    { height: 136, built: 6, following: 106, note: 'unmapped', tail: 'tail@1/0' },
+    { height: 136, built: 5, following: 96, note: 1, tail: 'tail@1/0' },
+    { height: 136, built: 8, following: 116, note: 1, tail: 'tail@1/0' },
+  ] as const)('budgets a pinned continuation with $built built lines and note $note', (c) => {
+    const { page, positions } = waitingNote(c.height, c.built, c.following, c.note, true);
+    expect(positions.slice(3)).toEqual(['following@0/106', c.tail]);
+    expect(page.columns[0].feet ?? []).toEqual(
+      c.note === 'none' ? [] : [{ block: 2, note: 0, from: 0, to: 1 }],
+    );
+    for (const s of page.slices) {
+      const noteRoom = page.columns[s.page].feet?.length ? 20 : 0;
+      expect(s.bottom - s.top + noteRoom).toBeLessThanOrEqual(c.height);
+    }
+  });
+
+  test('a fixed paragraph leaves room for note parts carried into its later slice', () => {
+    const blocks = [
+      text('before', 1, { at: rows(0, 0, 1) }),
+      text('edited', 6, { changed: true, built: 7, space: 10 }),
+      text('waiting', 2, { notes: [{ row: 1, lines: 4, slices: [0, 1, 1, 1] }] }),
+      text('following', 2, {
+        at: [
+          { slice: 0, top: 106 },
+          { slice: 1, top: 96 },
+        ],
+      }),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 136 } };
+    const page = paginateSettled(blocks, noteRules, shape);
+    expect(where(page, blocks)).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/80',
+      'following@1/0',
+    ]);
+    expect(page.columns.map((c) => c.feet)).toEqual([
+      [{ block: 2, note: 0, from: 0, to: 1 }],
+      [{ block: 2, note: 0, from: 1, to: 4 }],
+    ]);
+    expect(page.slices[1].bottom - page.slices[1].top).toBe(20);
   });
 
   test('a zero-shift rejoin budgets all fixed rows and the notes the build proved for them', () => {
