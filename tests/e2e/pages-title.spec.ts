@@ -191,6 +191,39 @@ test('article: the title and the authors drawn as text, typed in, and the block 
   await abstractIsProse(page, want, 'We measure how long', 'Here ');
 });
 
+test('article title history selects the printed title and Enter edits it again', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const files = fixture('article-basic');
+  const original = files.find((f) => f.path === 'main.tex')!.text;
+  const { page } = await settledPaper(browser, { name: 'article', files }, 'pages-title-history');
+  const block = page.locator(BLOCK);
+  const title = block.getByRole('textbox', { name: 'Paper title' });
+  const printed = 'A Small Study of Merge Latency';
+  const retitled = original.replace(`\\title{${printed}}`, `\\title{${printed}!}`);
+  await expect(title).toHaveText(printed);
+  await toEnd(page, title);
+  await page.keyboard.type('!');
+  await savedAs(page, retitled);
+  await expect(title).toBeFocused();
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await savedAs(page, original);
+  await expect(page.locator(GALLEY)).toBeFocused();
+  await expect(block, 'undo selects the printed title').toHaveClass(/ProseMirror-selectednode/);
+
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await savedAs(page, retitled);
+  await expect(page.locator(GALLEY)).toBeFocused();
+  await expect(block, 'redo selects the printed title').toHaveClass(/ProseMirror-selectednode/);
+
+  await page.keyboard.press('Enter');
+  await expect(title).toBeFocused();
+  await page.keyboard.type('?');
+  await savedAs(page, original.replace(`\\title{${printed}}`, `\\title{${printed}!?}`));
+});
+
 test('article whose title the PDF does not print as written: the block is the picture, and opens as the title’s LaTeX', async ({
   browser,
 }) => {

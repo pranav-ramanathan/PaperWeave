@@ -144,13 +144,13 @@ export class PaperUndo extends Y.UndoManager {
   private done: Y.Text[][][] = [];
   private undone: Y.Text[][][] = [];
   private last = 0;
+  private readonly paper: () => Paper;
+  private readonly texts: ReadonlyMap<string, Y.Text>;
 
-  constructor(
-    text: Y.Text,
-    private paper: () => Paper,
-    private texts: ReadonlyMap<string, Y.Text>,
-  ) {
+  constructor(text: Y.Text, paper: () => Paper, texts: ReadonlyMap<string, Y.Text>) {
     super(text, { trackedOrigins: new Set([ASKED]) });
+    this.paper = paper;
+    this.texts = texts;
   }
 
   /** The changes each file's history actually made, before the joined text is compared again. */

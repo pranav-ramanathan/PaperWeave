@@ -85,6 +85,13 @@ export function wordsOf(f: Field, text: string): string | null {
   return out;
 }
 
+const hasOwnFront = (src: string) => /^\s*\\twocolumn\s*\[/.test(src);
+
+/** A raw block the build draws the title in. */
+export const isFrontBlock = (node: PMNode) =>
+  node.type.name === 'raw_block' &&
+  (/^\s*\\maketitle(?![a-zA-Z])/.test(node.attrs.src) || hasOwnFront(node.attrs.src));
+
 /**
  * The fields the title block at `at` (an index of the visual document) prints: for `\maketitle`,
  * those written before it; for ICML's `\twocolumn[…]`, its own. As LaTeX keeps them: the last
@@ -93,7 +100,7 @@ export function wordsOf(f: Field, text: string): string | null {
  */
 export function frontOf(m: Model, doc: PMNode, at: number): FrontField[] {
   if (at < 0 || at >= doc.childCount) return [];
-  const own = /^\s*\\twocolumn\s*\[/.test(String(doc.child(at).attrs.src ?? ''));
+  const own = hasOwnFront(String(doc.child(at).attrs.src ?? ''));
   const all: FrontField[] = [];
   for (let i = own ? at : 0; i <= at && i < doc.childCount; i++) {
     if (!own && i === at) break;
@@ -115,6 +122,18 @@ export function frontOf(m: Model, doc: PMNode, at: number): FrontField[] {
   }
   const last = (name: Field['name']) => all.findLast((f) => f.name === name);
   return all.filter((f) => f.name === 'author' || f === last(f.name));
+}
+
+/** Position of the block printing the declaration that overlaps the edit in block `i`. */
+export function frontOwnerOf(m: Model, doc: PMNode, i: number, from: number, to: number) {
+  let owner: number | undefined;
+  doc.forEach((node, pos, j) => {
+    if (owner !== undefined || j < i || !isFrontBlock(node)) return;
+    // A removal leaves a point, which must be inside the declaration's edges.
+    const changed = frontOf(m, doc, j).some((f) => f.index === i && f.s < to && from < f.e);
+    if (changed) owner = pos;
+  });
+  return owner;
 }
 
 /** A field's key: what it is and which of that kind (the second author), not where it is. */

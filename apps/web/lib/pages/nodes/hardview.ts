@@ -121,7 +121,15 @@ import {
   type PrintedCaption,
 } from './float';
 import { isTable, TABLE_CSS, TableView } from './table';
-import { Front, FRONT_CSS, frontOf, type FrontField, type FrontLine, keyOf } from './title';
+import {
+  Front,
+  FRONT_CSS,
+  frontOf,
+  type FrontField,
+  type FrontLine,
+  isFrontBlock,
+  keyOf,
+} from './title';
 import {
   drawHard,
   type Hard,
@@ -306,8 +314,8 @@ export function commentHides(next: string, c: Command, ytext: Y.Text): boolean {
 export const isHard = (node: PMNode) =>
   node.type.name === 'raw_block' &&
   (/^\s*\\begin\s*\{(?!document\})/.test(node.attrs.src) ||
-    /^\s*\\(?:maketitle|bibliography|printbibliography)(?![a-zA-Z])/.test(node.attrs.src) ||
-    /^\s*\\twocolumn\s*\[/.test(node.attrs.src) ||
+    /^\s*\\(?:bibliography|printbibliography)(?![a-zA-Z])/.test(node.attrs.src) ||
+    isFrontBlock(node) ||
     !!sizedVerbatimAt(node.attrs.src));
 
 const CHANGED =

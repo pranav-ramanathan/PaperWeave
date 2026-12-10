@@ -24,6 +24,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import * as Y from 'yjs';
+import { frontOwnerOf } from './nodes/title';
 import { editsOf, PaperUndo } from './paper';
 
 /** The editor's watch on the page (prosemirror-view's `DOMObserver`): what is used of it here. */
@@ -156,8 +157,14 @@ function selectionAfter(model: Model, doc: PMNode, from: number, to: number): Se
     if (block) {
       const start = block.start;
       const end = start + block.body.text.length;
-      if (inserted ? start < to && from < end : start < to && to < end)
-        return NodeSelection.create(doc, at);
+      if (inserted ? start < to && from < end : start < to && to < end) {
+        // The printed title can be elsewhere, even though the field's bytes are in this atom.
+        const owner =
+          block.body.kind === 'raw' && block.body.front
+            ? frontOwnerOf(model, doc, i, from - start, to - start)
+            : undefined;
+        return NodeSelection.create(doc, owner ?? at);
+      }
     }
   }
   const $end = doc.resolve(fromSrc(model, doc, to));

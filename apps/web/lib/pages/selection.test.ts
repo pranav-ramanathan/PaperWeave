@@ -123,7 +123,7 @@ test('redo of the first display deletion leaves the second safe from one Delete'
     expect(
       eraseKey(h.editor, { key: 'Delete', preventDefault() {} } as KeyboardEvent, {
         editable: () => true,
-        atom: namedBySource,
+        atom: (node) => ({ name: namedBySource(node) }),
         say: (message) => said.push(message),
       }),
     ).toBe(true);
@@ -144,7 +144,7 @@ test('redo of the first display deletion leaves the second safe from one Delete'
   expect.soft(h.view.state.selection).toBeInstanceOf(TextSelection);
   pressDelete();
   expect(h.ytext.toString()).toBe(deleted);
-  expect(said.at(-1)).toContain('selected; Delete again to delete it.');
+  expect(said.at(-1)).toBe(`Block ${second} selected; Delete again to delete it.`);
 });
 
 /** Position within the text block that contains the named text. */
@@ -212,36 +212,87 @@ test('grouped history reveals the rightmost edit in a paper of several files', a
   expect(h.asked).toEqual(['focus', 'into view']);
 });
 
-test('undo of typing into a title field still selects the changed title block', async () => {
-  const original = latex('\\twocolumn[\\title{A Title}]\n\nText follows.');
+test.each([
+  {
+    owner: 'twocolumn',
+    declaration: 'twocolumn',
+    original: latex('\\twocolumn[\\title{A Title}]\n\nText follows.'),
+  },
+  {
+    owner: 'maketitle',
+    declaration: 'preamble',
+    original: latex('\\maketitle\n\nText follows.').replace(
+      '\\begin{document}',
+      '\\title{A Title}\n\\begin{document}',
+    ),
+  },
+])('undo and redo of a title edit select the printed $owner block', async (example) => {
+  const { original, declaration, owner } = example;
   const h = singleFile(original);
-  let titleAt = -1;
+  let declarationAt = -1;
+  let ownerAt = -1;
   h.view.state.doc.forEach((node, at) => {
-    if (node.attrs.label === 'twocolumn') titleAt = at;
+    if (node.attrs.label === declaration) declarationAt = at;
+    if (node.attrs.label === owner) ownerAt = at;
   });
-  expect(titleAt).toBeGreaterThanOrEqual(0);
-  const title = h.bridge.titlePart(h.view.state, titleAt, 0);
+  expect(declarationAt).toBeGreaterThanOrEqual(0);
+  expect(ownerAt).toBeGreaterThanOrEqual(0);
+  const title = h.bridge.titlePart(h.view.state, declarationAt, 0);
   expect(title, 'the title has an editable field').not.toBeNull();
   const field = EditorState.create({ doc: title!.doc });
   const typing = field.tr.insertText('New ', 3);
   expect(h.bridge.noteFilter(title!, typing, field)).toBe(true);
   h.bridge.noteApplied(typing);
-  expect(h.ytext.toString()).toBe(original.replace('A Title', 'A New Title'));
+  const retitled = original.replace('A Title', 'A New Title');
+  expect(h.ytext.toString()).toBe(retitled);
 
   h.history.undo();
   await stepOver();
   expect(h.ytext.toString()).toBe(original);
   expect(h.view.state.selection).toBeInstanceOf(NodeSelection);
-  expect(h.view.state.selection.from).toBe(titleAt);
+  expect.soft(h.view.state.selection.from, 'undo selects the printed title').toBe(ownerAt);
   expect(h.asked).toEqual(['focus', 'into view']);
 
   h.history.redo();
   await stepOver();
-  expect(h.ytext.toString()).toBe(original.replace('A Title', 'A New Title'));
+  expect(h.ytext.toString()).toBe(retitled);
   expect(h.view.state.selection).toBeInstanceOf(NodeSelection);
-  expect(h.view.state.selection.from).toBe(titleAt);
+  expect(h.view.state.selection.from, 'redo selects the printed title').toBe(ownerAt);
   expect(h.asked).toEqual(['focus', 'into view', 'focus', 'into view']);
 });
+
+test.each(['Weave', 'Earlier Title'])(
+  'history of an edit to %s stays in the preamble',
+  async (word) => {
+    const original = latex('\\maketitle\n\nText follows.').replace(
+      '\\begin{document}',
+      '\\newcommand{\\method}{Weave}\n\\title{Earlier Title}\n\\title{Printed Title}\n\\begin{document}',
+    );
+    const h = singleFile(original);
+    const at = original.indexOf(word);
+    expect(at).toBeGreaterThan(0);
+    const command = h.bridge.atomCommand(h.view.state, 0, `New ${word}`, {
+      at,
+      end: at + word.length,
+    });
+    expect(command).not.toBeNull();
+    expect(h.bridge.applyCommand(command!)).toBe('applied');
+    const edited = original.replace(word, `New ${word}`);
+    expect(h.ytext.toString()).toBe(edited);
+
+    h.history.undo();
+    await stepOver();
+    expect(h.ytext.toString()).toBe(original);
+    expect(h.view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(h.view.state.selection.from).toBe(0);
+
+    h.history.redo();
+    await stepOver();
+    expect(h.ytext.toString()).toBe(edited);
+    expect(h.view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(h.view.state.selection.from).toBe(0);
+  },
+);
 
 function coauthorInsert(doc: Y.Doc, before: string, insert: string) {
   const theirs = new Y.Doc();
