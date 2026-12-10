@@ -354,6 +354,12 @@ test('a paragraph the PDF indents and the page draws flush turns “Matches” i
   test.setTimeout(300_000);
   // `\\indent` after a display: TeX goes on with the display's paragraph but puts an indent box
   // first. The page reads it as the sentence going on, and draws it flush.
+  //
+  // The sentence is short enough that its line, with `\indent` drawn as its LaTeX (about 48 pt,
+  // where TeX's indent is 17 pt), still fits the PDF's line. A sentence that fills the PDF's line
+  // ("…, and the rest of this sentence goes on for a while.", 358.66 pt of 360) does not: its word
+  // spaces would have to go below two thirds of a space, TeX's least (lines.ts `SHRINK`), so the
+  // page sets it on its own lines and says that instead.
   const main = [
     '\\documentclass[11pt]{article}',
     '\\begin{document}',
@@ -362,7 +368,7 @@ test('a paragraph the PDF indents and the page draws flush turns “Matches” i
     '\\begin{equation}',
     '  q = 2',
     '\\end{equation}',
-    '\\indent where $q$ is a constant, and the rest of this sentence goes on for a while.',
+    '\\indent where $q$ is a constant.',
     '\\end{document}',
     '',
   ].join('\n');

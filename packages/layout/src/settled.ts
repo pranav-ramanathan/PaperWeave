@@ -551,6 +551,8 @@ export function paginateSettled(
    * has up to a line of room that is not ink, but a box given less than that would lose some of
    * what it draws (a place-holder's last rows or a one-line box's only line). A PDF crop can have
    * ink down to its edge and needs its full height. A box that draws nothing can give all of it.
+   * Each with `FIT` to spare, as every height here: where a row's baseline is in its box is the
+   * face's rounding, so the room the rows above leave a box is known to a pixel, not to the line.
    */
   const fits = (rows: Rows, room: number) => {
     let lines = 0;
@@ -564,8 +566,9 @@ export function paginateSettled(
     }
     if (!rows.length || lines > room + FIT) return false;
     if (lines + boxes <= room) return true;
-    const less = 1 - (room - lines) / boxes;
-    return less <= GIVE && most * less <= rules.leading + FIT;
+    // What the boxes give, and of it what the tallest gives (each gives the same share).
+    const give = lines + boxes - room;
+    return give <= GIVE * boxes + FIT && (most / boxes) * give <= rules.leading + FIT;
   };
   /**
    * Set `rows` in the room the build left for them on the slice being filled, from `from` down to

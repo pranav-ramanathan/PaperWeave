@@ -4,6 +4,8 @@ import { schema } from '@paperweave/bridge';
 import { expect, test } from 'vitest';
 import {
   breakText,
+  drawnWidth,
+  FIT,
   type Line,
   lineDecorations,
   type LineSetting,
@@ -20,8 +22,10 @@ import {
 const measure: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 3 : 7), 0);
 const para = (text: string): Para => ({ text, runs: [{ from: 0, to: text.length, font: 'f' }] });
 const set: Setting = { width: 420, indent: 21, justify: true };
-/** The most a space is shrunk: three quarters of one (3 px; `SHRINK`, G1-F18). */
-const LEAST = -2.25 + 1e-9;
+/** A word space of TeX's lines is drawn between two thirds of the face's (3 px) and twice it
+ * (`SHRINK`, `STRETCH`); its letters within `FIT` of their size. */
+const LEAST = 2;
+const MOST = 6;
 
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -44,31 +48,46 @@ function wellFormed(p: Para, lines: Line[], s: Setting, policy: 'tex' | 'first-f
     if (i > 0) expect(l.from).toBe(lines[i - 1].to);
     const avail = s.width - (i === 0 ? s.indent : 0);
     const gaps = [...p.text.slice(l.from, l.to - l.trail)].filter((c) => c === ' ').length;
+    const fit = l.fit ?? 1;
+    const drawn = drawnWidth(p, l);
+    // First fit draws its letters at their size; TeX's lines within `FIT` of it, and their word
+    // spaces between two thirds of the face's and twice it.
+    const gap = fit * 3 + l.space;
+    const inside =
+      policy === 'first-fit'
+        ? l.fit === undefined
+        : Math.abs(fit - 1) <= FIT + 1e-9 && (!gaps || (gap >= LEAST - 1e-9 && gap <= MOST + 1e-9));
+    expect(inside, `line ${i}: letters at ${fit} of their size, spaces of ${gap} px`).toBe(true);
+    // Where the letters may not give more, a line is wider than its room (and stands out) or,
+    // stretched, ends short of it; else it fills it, short of 0.02 px.
+    const filled = () =>
+      fit <= 1 - FIT + 1e-9
+        ? expect(drawn).toBeGreaterThan(avail - 0.02)
+        : fit >= 1 + FIT - 1e-9
+          ? expect(drawn).toBeLessThan(avail - 0.02)
+          : expect(drawn).toBeCloseTo(avail - 0.02, 6);
     // The last line is not stretched; where it is too wide, TeX shrinks it as any other.
     if (i === lines.length - 1) {
       // First fit never shrinks: its lines fit to 0.01 px.
       if (policy === 'first-fit') return expect(l.space).toBe(0);
-      if (l.natural <= avail - 0.02 || !gaps) return expect(l.space).toBe(0);
-      expect(l.space).toBeLessThan(0);
-      if (l.space > LEAST) return expect(l.natural + gaps * l.space).toBeCloseTo(avail - 0.02, 6);
-      return;
+      if (l.natural <= avail - 0.02) return expect([l.space, fit]).toEqual([0, 1]);
+      expect(fit * 3 + l.space).toBeLessThan(3);
+      return filled();
     }
     expect(l.to).toBeGreaterThan(l.from);
     // No line but the first starts with a space; a hyphen ends inside a word.
     expect(p.text[l.to]).not.toBe(' ');
     if (l.hyphen) expect(l.trail).toBe(0);
     else expect(l.trail).toBeGreaterThan(0);
-    // Justified: the natural width and the spaces' share fill the line, short of 0.02 px. A line
-    // TeX had to leave overfull shrinks its spaces by half a space at most, and stands out.
-    // A line of one word has no space to stretch.
+    // Justified: the line as drawn fills its width, short of 0.02 px. A line of one word has no
+    // space to stretch.
     if (!gaps) return expect(l.space).toBe(0);
     // First fit only stretches: a line that already fits to the 0.02 px is left as it is.
-    if (l.space === 0) {
+    if (l.space === 0 && fit === 1) {
       expect(l.natural).toBeGreaterThanOrEqual(avail - 0.02);
       return expect(l.natural).toBeLessThanOrEqual(avail + 0.01);
     }
-    if (l.space > LEAST) expect(l.natural + gaps * l.space).toBeCloseTo(avail - 0.02, 6);
-    else expect(l.natural + gaps * l.space).toBeGreaterThan(avail);
+    filled();
   });
 }
 
@@ -329,8 +348,7 @@ test('tex: the word space is TeX’s glue from the setting, not the face’s spa
       breakText(p, s, narrow, { policy: 'tex' })
         .lines.slice(0, -1)
         .filter((l, i) => {
-          const gaps = [...p.text.slice(l.from, l.to - l.trail)].filter((c) => c === ' ').length;
-          return l.natural + gaps * l.space > s.width - (i === 0 ? s.indent : 0) + 0.01;
+          return drawnWidth(p, l) > s.width - (i === 0 ? s.indent : 0) + 0.01;
         }).length;
     overfullFace += past(set);
     overfullTex += past({ ...set, space: glue });
