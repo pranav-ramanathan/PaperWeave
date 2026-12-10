@@ -11,7 +11,8 @@ import { type Frame, installRecorder, type RecorderApi } from '../../scripts/pag
 test.skip(process.env.PAGES !== '1', 'runs with the Pages specs (PAGES=1)');
 
 /** A sheet of letter paper at 96/72 px a point, a galley of three blocks on it, and the view's own
- * parts as `extra` puts them (inside the view, before the root). */
+ * parts as `extra` puts them (inside the view, before the root). The title is a field of its own,
+ * as the page draws it: a block the galley does not edit, holding a text that is edited. */
 const view = (extra: string, galley = '') => `<!doctype html>
 <html><body style="margin:0;font:13.33px serif">
 <div data-testid="pages-view" style="position:relative">
@@ -23,7 +24,7 @@ const view = (extra: string, galley = '') => `<!doctype html>
       style="position:absolute;left:136px;top:136px;width:624px;outline:none">
       <p style="margin:0 0 16px"><span data-line="0">A line of the paper, with words across the column of the sheet</span></p>
       <p style="margin:0 0 16px;position:relative"><span data-line="0">A second line of the paper</span>${galley}</p>
-      <div><div role="textbox" contenteditable="true" class="pg-front-text">A Title</div></div>
+      <div contenteditable="false"><div role="textbox" contenteditable="true" class="pg-front-text">A Title</div></div>
     </div>
   </div>
 </div>
@@ -73,13 +74,14 @@ test('the recorder counts a note held fixed or sticky over a sheet', async ({ pa
   ]);
 });
 
-test('the recorder counts a mark in the margin, and a box round the part typed in', async ({
-  page,
-}) => {
+test('the recorder counts a mark in the margin', async ({ page }) => {
   const mark = `<button class="pg-mark" aria-label="\\label{intro}"
     style="position:absolute;left:-30px;top:0;width:16px;height:16px">¶</button>`;
   const f = await read(page, view('', mark));
   expect(foreign(f)).toEqual(['p1 a mark in the margin: "\\label{intro}"']);
+});
+
+test('the recorder counts a box round the part typed in', async ({ page }) => {
   // The title typed in, with a ring round it (the page's style for a field that has the keys).
   const ring = await read(
     page,
