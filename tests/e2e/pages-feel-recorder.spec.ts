@@ -13,7 +13,7 @@ test.skip(process.env.PAGES !== '1', 'runs with the Pages specs (PAGES=1)');
 /** A sheet of letter paper at 96/72 px a point, a galley of three blocks on it, and the view's own
  * parts as `extra` puts them (inside the view, before the root). The title is a field of its own,
  * as the page draws it: a block the galley does not edit, holding a text that is edited. */
-const view = (extra: string, galley = '') => `<!doctype html>
+const view = (extra: string, galley = '', block = '') => `<!doctype html>
 <html><body style="margin:0;font:13.33px serif">
 <div data-testid="pages-view" style="position:relative">
   ${extra}
@@ -24,6 +24,7 @@ const view = (extra: string, galley = '') => `<!doctype html>
       style="position:absolute;left:136px;top:136px;width:624px;outline:none">
       <p style="margin:0 0 16px"><span data-line="0">A line of the paper, with words across the column of the sheet</span></p>
       <p style="margin:0 0 16px;position:relative"><span data-line="0">A second line of the paper</span>${galley}</p>
+      ${block}
       <div contenteditable="false"><div role="textbox" contenteditable="true" class="pg-front-text">A Title</div></div>
     </div>
   </div>
@@ -79,6 +80,27 @@ test('the recorder counts a mark in the margin', async ({ page }) => {
     style="position:absolute;left:-30px;top:0;width:16px;height:16px">¶</button>`;
   const f = await read(page, view('', mark));
   expect(foreign(f)).toEqual(['p1 a mark in the margin: "\\label{intro}"']);
+});
+
+test('the recorder exempts a selected margin mark and counts it when idle', async ({ page }) => {
+  const mark = `<div class="pw-atom pg-nil" style="position:relative;height:0">
+    <button class="pg-mark" aria-label="\\label{selected}"
+      style="position:absolute;left:-30px;top:0;width:16px;height:16px">¶</button>
+  </div>`;
+  // Put the unprinted block directly in the galley, as the editor does when it is selectable.
+  await read(page, view('', '', mark));
+  await page.mouse.move(10, 10);
+  const block = page.locator('.pg-nil');
+  const button = block.locator('.pg-mark');
+  const readForeign = async () =>
+    foreign(
+      await page.evaluate(() => (window as unknown as { __feel: RecorderApi }).__feel.snapshot('mark')),
+    );
+  await expect(button).toBeVisible();
+  expect(await readForeign()).toEqual(['p1 a mark in the margin: "\\label{selected}"']);
+  await block.evaluate((el) => el.classList.add('ProseMirror-selectednode'));
+  await expect(button).toBeVisible();
+  expect(await readForeign()).toEqual([]);
 });
 
 test('the recorder counts a box round the part typed in', async ({ page }) => {

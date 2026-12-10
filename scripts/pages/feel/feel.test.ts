@@ -468,6 +468,64 @@ describe('landing (14, 15, 17)', () => {
   });
 });
 
+describe('vanished occurrences while typing and landing (10, 14)', () => {
+  const at = caret({ block: 1, top: 92, bottom: 102 });
+  const onSheet = (rows: Row[]) => frame(rows, { caret: at, sheets: [1] });
+  const first = row({ block: 1, text: 'edited', base: 100 });
+  const second = row({ block: 1, text: 'paragraph', base: 112 });
+  const interior = row({ block: 2, text: 'an unrelated line', base: 124 });
+  const tail = row({ block: 3, text: 'the following line', base: 136 });
+  const scoresOf = (before: Frame, after: Frame) => ({
+    below: typing(before, [after], ONE, before).below,
+    moved: landing(before, [after, before], new Set([1]), ONE).moved,
+  });
+  const expectLoss = (before: Frame, after: Frame, text: string) => {
+    const { below, moved } = scoresOf(before, after);
+    expect.soft(below).toEqual({ n: 1, what: [`p1 gone below the caret: "${text}"`] });
+    expect(moved).toEqual({ n: 1, what: [`p1 gone: "${text}"`] });
+  };
+
+  it('10, 14: a shrinking edit cannot hide the loss of the next unrelated line', () => {
+    const before = onSheet([first, second, interior, tail]);
+    const shorter = { ...first, text: 'edited paragraph' };
+    expectLoss(before, onSheet([shorter, ...shift([tail], () => -12)]), interior.text);
+    const intact = scoresOf(before, onSheet([shorter, ...shift([interior, tail], () => -12)]));
+    expect([intact.below.n, intact.moved.n]).toEqual([0, 0]);
+  });
+
+  it('10, 14: a growing edit cannot push an interior line past a surviving line', () => {
+    const before = onSheet([first, interior, tail]);
+    expectLoss(before, onSheet([first, second, ...shift([tail], () => 12)]), interior.text);
+  });
+
+  it('10, 14: one gained line can account for at most one lost tail line', () => {
+    const following = row({ block: 4, text: 'the final line', base: 148 });
+    const before = onSheet([first, interior, tail, following]);
+    expectLoss(before, onSheet([first, second, ...shift([interior], () => 12)]), tail.text);
+  });
+
+  it('10, 14: a surviving copy cannot account for a separately drawn occurrence', () => {
+    const duplicate = { ...tail, text: interior.text };
+    const before = onSheet([first, interior, duplicate]);
+    expectLoss(before, onSheet([first, duplicate]), interior.text);
+    const intact = scoresOf(before, onSheet([first, interior, duplicate]));
+    expect([intact.below.n, intact.moved.n]).toEqual([0, 0]);
+  });
+
+  it('10, 14: a new copy leaves the nearer occurrence in place', () => {
+    const duplicate = { ...tail, text: interior.text };
+    const { below, moved } = scoresOf(
+      onSheet([first, duplicate]),
+      onSheet([first, interior, duplicate]),
+    );
+    expect.soft(below).toEqual({
+      n: 1,
+      what: [`p1 broken anew below the caret: "${interior.text}"`],
+    });
+    expect(moved).toEqual({ n: 1, what: [`p1 drawn anew: "${interior.text}"`] });
+  });
+});
+
 describe('at rest against the PDF (5, 6, 8)', () => {
   // A letter page in two columns: one item a line, pdf.js style (y from the page's foot).
   const item = (x: number, y: number, w: number, str: string, size = 10) => ({
@@ -558,21 +616,47 @@ describe('at rest against the PDF (5, 6, 8)', () => {
     expect(off.placed.n).toBe(1);
   });
 
-  it('5: a line drawn in smaller letters between the PDF’s edges, more than 3% smaller', () => {
-    const at = (size: number) => {
-      const f = drawn();
-      return {
-        ...f,
-        rows: f.rows.map((r) => (r.text === 'left column last.' ? { ...r, size } : r)),
-      };
+  it('6: counts a full-width opener with the columns of its own page', () => {
+    const mixed = { ...g, columnChanges: [2] };
+    const opener = 'Full-width appendix opener';
+    const pdf = pdfLines(
+      [page, { ...page, items: [item(54, 100, 486, opener)] }, { ...page, items: [] }],
+      mixed,
+    );
+    const drawnMain = { ...drawn(), sheets: [1, 2, 3] };
+    const missing = rest(drawnMain, pdf, mixed, block, null);
+    expect(missing.starts.of).toBe(3);
+    expect(missing.starts.what).toEqual([`p2 column 1 starts "(nothing)", the PDF's "${opener}"`]);
+    expect(missing.starts).toMatchObject({ ofByPage: { 1: 2, 2: 1, 3: 0 } });
+    drawnMain.rows.push(row({ text: opener, sheet: 2, base: 100, left: 54, right: 540 }));
+    const intact = rest(drawnMain, pdf, mixed, block, null);
+    expect([intact.starts.of, intact.starts.n]).toEqual([3, 0]);
+  });
+
+  const atSize = (size: number) => {
+    const f = drawn();
+    return {
+      ...f,
+      rows: f.rows.map((r) => (r.text === 'left column last.' ? { ...r, size } : r)),
     };
-    const r = rest(at(6), lines, g, block, null);
+  };
+
+  it('5: a line drawn in smaller letters between the PDF’s edges, more than 3% smaller', () => {
+    const r = rest(atSize(6), lines, g, block, null);
     expect(r.placed.n).toBe(1);
     expect(r.placed.what[0]).toContain('drawn at 6 pt, the PDF’s 10 pt');
-    expect(rest(at(9.75), lines, g, block, null).placed.n).toBe(0);
-    expect(rest(at(9.6), lines, g, block, null).placed.n).toBe(1);
+    expect(rest(atSize(9.75), lines, g, block, null).placed.n).toBe(0);
+    expect(rest(atSize(9.6), lines, g, block, null).placed.n).toBe(1);
     // A line's size is that of most of its text, not of a superscript on it (`x1`).
     expect(lines.find((l) => l.text === 'x1')?.body).toBe(10);
+  });
+
+  it.each([
+    [9.7, 9.69],
+    [10.3, 10.31],
+  ])('5: accepts a 10 pt line drawn at %s pt and rejects %s pt', (limit, outside) => {
+    expect(rest(atSize(limit), lines, g, block, null).placed.n).toBe(0);
+    expect(rest(atSize(outside), lines, g, block, null).placed.n).toBe(1);
   });
 
   it('the paragraph gap is read from the line map', () => {

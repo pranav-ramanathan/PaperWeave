@@ -25,8 +25,8 @@ import type { Frame, Row } from './record.ts';
 export const BASE_PT = 0.5;
 export const LEFT_PT = 0.5;
 export const RIGHT_PT = 1.5;
-/** How far a line's letters may be drawn from the PDF's size, as a share of it. */
-export const SIZE_SHARE = 0.03;
+/** How far a line's letters may be drawn from the PDF's size, as a percentage of it. */
+const SIZE_PERCENT = 3;
 
 export type PdfLine = {
   page: number;
@@ -46,12 +46,20 @@ export type Block = { first: number; last: number };
 /** A rectangle of the build (a picture of a block), PDF points from the page's top-left. */
 export type Rect = { page: number; x: number; y: number; w: number; h: number };
 
-/** The PDF's lines: items grouped by page, column (-1: across the columns) and baseline. */
-export function pdfLines(pages: LineMapPage[], g: Geometry): PdfLine[] {
+function geometryOnPage(g: Geometry, page: number): Geometry {
+  if (g.columns.length < 2 || !g.columnChanges?.includes(page)) return g;
   const left = Math.min(...g.columns.map((c) => c.left));
   const right = Math.max(...g.columns.map((c) => c.right));
+  return { ...g, columns: [{ left, right }] };
+}
+
+/** The PDF's lines: items grouped by page, column (-1: across the columns) and baseline. */
+export function pdfLines(pages: LineMapPage[], g: Geometry): PdfLine[] {
   const out: PdfLine[] = [];
   pages.forEach((p, i) => {
+    const columns = geometryOnPage(g, i + 1).columns;
+    const left = Math.min(...columns.map((c) => c.left));
+    const right = Math.max(...columns.map((c) => c.right));
     const H = p.view[3]!;
     type It = { x: number; y: number; w: number; size: number; str: string };
     const items: It[] = p.items
@@ -67,7 +75,7 @@ export function pdfLines(pages: LineMapPage[], g: Geometry): PdfLine[] {
       .filter((it) => it.x + it.w > left - 2 && it.x < right + 2);
     // Items of one line are next to each other; two columns' lines on one baseline are a gutter
     // apart.
-    const gutter = g.columns.length > 1 ? g.columns[1]!.left - g.columns[0]!.right : Infinity;
+    const gutter = columns.length > 1 ? columns[1]!.left - columns[0]!.right : Infinity;
     // (Wider than the space between a heading's number and its words, a quad.)
     const gap = gutter * 0.75;
     const lines: (Omit<PdfLine, 'col' | 'body'> & { items: It[] })[] = [];
@@ -100,7 +108,7 @@ export function pdfLines(pages: LineMapPage[], g: Geometry): PdfLine[] {
     }
     // A line in one column is that column's; one wider (the title) is across them (-1).
     const colOf = (l: { left: number; right: number }) =>
-      g.columns.findIndex((c) => l.left >= c.left - 3 && l.right <= c.right + 3);
+      columns.findIndex((c) => l.left >= c.left - 3 && l.right <= c.right + 3);
     for (const l of lines) {
       l.items.sort((a, b) => a.x - b.x);
       const widths = new Map<number, number>();
@@ -165,7 +173,7 @@ export type Rest = {
   /** 5: PDF lines not drawn where the PDF has them (or not drawn with their words at all). */
   placed: { n: number; of: number; what: string[] };
   /** 6: columns that start with another line than the PDF's. */
-  starts: { n: number; of: number; what: string[] };
+  starts: { n: number; of: number; ofByPage: Record<number, number>; what: string[] };
   /** 8: PDF lines whose words are not on the sheet. */
   missing: { n: number; what: string[] };
 };
@@ -180,11 +188,14 @@ export function rest(
 ): Rest {
   const out: Rest = {
     placed: { n: 0, of: lines.length, what: [] },
-    starts: { n: 0, of: 0, what: [] },
+    starts: { n: 0, of: 0, ofByPage: {}, what: [] },
     missing: { n: 0, what: [] },
   };
   const pages = [...new Set(lines.map((l) => l.page))];
+  for (const n of [...snap.sheets, ...(g.columnChanges ?? [])]) out.starts.ofByPage[n] = 0;
   for (const n of pages) {
+    const pageGeometry = geometryOnPage(g, n);
+    out.starts.ofByPage[n] = 0;
     const pl = lines.filter((l) => l.page === n);
     const rows = snap.rows.filter((r) => r.sheet === n && isText(r) && norm(r.text));
     const pics = snap.rows.filter((r) => r.sheet === n && r.kind === 'picture');
@@ -206,7 +217,11 @@ export function rest(
       const dy = r.base - l.y;
       const dl = r.left - l.left;
       const dr = r.right - l.right;
-      const resized = r.size > 0 && l.body > 0 && Math.abs(r.size / l.body - 1) > SIZE_SHARE;
+      // Both sizes are recorded in hundredths of a point. Compare the exact percentage there.
+      const drawnSize = Math.round(r.size * 100);
+      const pdfSize = Math.round(l.body * 100);
+      const resized =
+        drawnSize > 0 && pdfSize > 0 && Math.abs(drawnSize - pdfSize) * 100 > pdfSize * SIZE_PERCENT;
       if (Math.abs(dy) > BASE_PT || Math.abs(dl) > LEFT_PT || Math.abs(dr) > RIGHT_PT || resized)
         out.placed.what.push(
           `p${n} off by ${dy.toFixed(2)} down, ${dl.toFixed(2)} left, ${dr.toFixed(2)} right${resized ? `, drawn at ${r.size} pt, the PDF’s ${l.body} pt` : ''}: "${l.text.slice(0, 50)}"`,
@@ -217,14 +232,21 @@ export function rest(
     // A column that starts with a picture of the PDF (a figure, a table), drawn where the build
     // has it, starts as the PDF's: its first line is the first one under the picture.
     const pictured = (l: PdfLine) => pics.some((p) => inside(l, p) && pictureInPlace(p, rects));
-    for (let c = 0; c < g.columns.length; c++) {
+    for (let c = 0; c < pageGeometry.columns.length; c++) {
       const first = pl
         .filter((l) => l.col === c && body(l.y) && !pictured(l))
         .sort((a, b) => a.y - b.y)[0];
       if (!first) continue;
       out.starts.of++;
+      out.starts.ofByPage[n]++;
       const drawn = rows
-        .filter((r) => r.kind !== 'folio' && body(r.base) && columnOf(r, g) === c && !across(r, g))
+        .filter(
+          (r) =>
+            r.kind !== 'folio' &&
+            body(r.base) &&
+            columnOf(r, pageGeometry) === c &&
+            !across(r, pageGeometry),
+        )
         .sort((a, b) => a.base - b.base)[0];
       if (!drawn || norm(drawn.text) !== norm(first.text))
         out.starts.what.push(
@@ -233,7 +255,7 @@ export function rest(
     }
     // 8.
     const read = rows
-      .map((r) => ({ r, c: across(r, g) ? -1 : columnOf(r, g) }))
+      .map((r) => ({ r, c: across(r, pageGeometry) ? -1 : columnOf(r, pageGeometry) }))
       .sort((a, b) => a.c - b.c || a.r.base - b.r.base)
       .map((x) => norm(x.r.text))
       .join('');

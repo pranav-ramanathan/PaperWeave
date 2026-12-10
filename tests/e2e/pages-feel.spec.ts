@@ -24,6 +24,7 @@ import { join } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
 import { reportOf, type ServedLook as Served } from '../../apps/web/lib/pages/styles.ts';
 import type { LineMap } from '../../packages/latex/src/linemap.ts';
+import type { PaperLook } from '../../packages/latex/src/look.ts';
 import { readZip, writeZip } from '../../packages/server/src/archive';
 import { type Held, nextAnswer, said } from '../../scripts/pages/feel/answers.ts';
 import { agreement, type Agreement, type ServedLook } from '../../scripts/pages/feel/breaks.ts';
@@ -741,6 +742,7 @@ if (KIT)
 
 const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
 type Build = { id: string; status: string; stale: boolean };
+type FeelLook = ServedLook & { look: Served & Partial<Pick<PaperLook, 'columnChanges'>> };
 const latest = async (page: Page) =>
   (
     (await (await page.request.get(`/projects/${projectOf(page)}/builds`)).json()) as {
@@ -773,7 +775,7 @@ async function built(page: Page): Promise<Build> {
 async function madeOf(page: Page, build: string) {
   const base = `/projects/${projectOf(page)}/builds/${build}`;
   let map: (LineMap & { rects?: Rect[] }) | null = null;
-  let look: ServedLook | null = null;
+  let look: FeelLook | null = null;
   await expect
     .poll(
       async () => {
@@ -781,7 +783,7 @@ async function madeOf(page: Page, build: string) {
         if (l.status() === 200) map = (await l.json()) as LineMap & { rects?: Rect[] };
         const k = await page.request.get(`${base}/look`);
         if (k.status() === 200) {
-          const served = (await k.json()) as Served;
+          const served = (await k.json()) as FeelLook['look'];
           look = { look: served, report: reportOf(served) };
         } else if (k.status() === 404) return 'no look';
         return map && look ? 'made' : 'making';
@@ -808,13 +810,14 @@ async function exported(page: Page, root: string) {
   return Buffer.from(entries.find((e) => e.path === root)!.bytes).toString();
 }
 
-const geometryOf = (look: ServedLook, map: LineMap): Geometry & { block: Block } => {
+const geometryOf = (look: FeelLook, map: LineMap): Geometry & { block: Block } => {
   const L = look.look;
   const tex = (what: string) => look.report?.find((r) => r.what === what)?.tex ?? null;
   const lineH = tex('line spacing (\\baselineskip)') ?? L.leading.value ?? 12;
   const first = L.margins.topToFirstBaseline ?? 72;
   return {
     columns: L.columns.map((c) => ({ left: c.left, right: c.right })),
+    columnChanges: L.columnChanges ?? [],
     lineH,
     paraGap: paragraphGap(
       map.blocks.filter((b) => b.confidence === 'exact'),
@@ -890,6 +893,13 @@ for (const paper of PAPERS)
     // What the numbers are counted over: fewer than the baseline's fails (a number that falls
     // because less was measured is not an improvement).
     const measured: Measured = { 5: 0, 6: 0, 16: agree.paragraphs };
+    const columnCoverage: {
+      where: string;
+      build: string;
+      changes: number[];
+      of: Record<number, number>;
+    }[] = [];
+    details.columnCoverage = columnCoverage;
 
     /** The page at rest against its build's PDF (5, 6, 8), and its frame counts (1-4, 7). */
     const atRestNow = async (where: string) => {
@@ -898,12 +908,25 @@ for (const paper of PAPERS)
       // read them: a page that stopped saying them would count nothing there).
       expect(snap.marks.settled, `${where}: the build the page is settled on`).not.toBe('');
       expect(snap.marks.newest, `${where}: the newest build the page knows`).not.toBe('');
-      const r = rest(snap, pdfLines(made.pdf, g), g, g.block, made.map.rects ?? null);
+      const settledGeometry = geometryOf(made.look, made.map);
+      const r = rest(
+        snap,
+        pdfLines(made.pdf, settledGeometry),
+        settledGeometry,
+        settledGeometry.block,
+        made.map.rects ?? null,
+      );
       add(5, r.placed.n, where, r.placed.what);
       add(6, r.starts.n, where, r.starts.what);
       add(8, r.missing.n, where, r.missing.what);
       measured[5] += r.placed.of;
       measured[6] += r.starts.of;
+      columnCoverage.push({
+        where,
+        build: build.id,
+        changes: settledGeometry.columnChanges ?? [],
+        of: r.starts.ofByPage,
+      });
       return snap;
     };
     const moment = (where: string, frames: Frame[]) => {
