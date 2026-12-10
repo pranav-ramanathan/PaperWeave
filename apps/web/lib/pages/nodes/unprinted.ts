@@ -70,11 +70,10 @@ const key = new PluginKey('pages-unprinted');
 const CSS = `
 .pg-galley div.pw-atom.pg-nil{position:relative;height:0;overflow:visible;content-visibility:visible;text-indent:0;white-space:normal}
 .pg-galley div.pg-nil.ProseMirror-selectednode .pg-mark{box-shadow:0 0 0 2px rgb(20 110 220 / 60%)}
-.pg-mark{position:absolute;left:calc(-1 * var(--pg-mark-x,30px));top:calc(-0.5 * var(--pg-mark-size,18px));box-sizing:border-box;width:var(--pg-mark-size,18px);height:var(--pg-mark-size,18px);margin:0;padding:0;border:1px solid #b7c0d3;border-radius:9px;background:#f3f5fa;color:#44506f;font:600 11px/16px var(--pw-font-sans,system-ui),sans-serif;text-align:center;text-indent:0;cursor:pointer;opacity:0;transition:opacity 120ms ease-out}
+.pg-mark{position:absolute;left:calc(-1 * var(--pg-mark-x,30px));top:calc(-0.5 * var(--pg-mark-size,18px));box-sizing:border-box;width:var(--pg-mark-size,18px);height:var(--pg-mark-size,18px);margin:0;padding:0;border:1px solid #b7c0d3;border-radius:9px;background:#f3f5fa;color:#44506f;font:600 11px/16px var(--pw-font-sans,system-ui),sans-serif;text-align:center;text-indent:0;cursor:pointer;opacity:0}
 .pg-mark::before{content:attr(data-mark)}
 .pg-mark:hover,.pg-mark:focus-visible,.pg-galley div.pg-nil.ProseMirror-selectednode .pg-mark{opacity:1}
 .pg-mark:hover,.pg-mark:focus-visible{background:#e5ebf8;outline:2px solid rgb(20 110 220 / 60%);outline-offset:1px}
-@media (prefers-reduced-motion:reduce){.pg-mark{transition:none}}
 .pg-galley span.pw-atom.pg-nil-inline{display:inline-block;width:0;height:var(--pg-line);overflow:hidden;vertical-align:top;text-indent:0;white-space:nowrap;font-size:0}
 .pg-galley p.pg-abs{font-size:var(--pg-abstract-size);line-height:var(--pg-abstract-line)}
 .pg-galley p.pg-b.pg-abs{margin:0 var(--pg-abstract-margin);text-indent:var(--pg-abstract-margin)}

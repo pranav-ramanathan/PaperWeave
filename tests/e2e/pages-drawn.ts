@@ -120,10 +120,14 @@ export async function lookHeldPaper(
 }
 
 /** Wait until the page's own check has finished and found no hidden rows. */
-export async function expectNoHiddenRows(page: Page) {
+export async function expectNoHiddenRows(page: Page, options?: { timeout: number }) {
   const root = page.locator(ROOT);
-  await expect(root).toHaveAttribute('data-cover', '0');
-  await expect(root).not.toHaveAttribute('data-hidden', /./);
+  await expect(root, 'the page has checked for hidden rows (data-cover="0")').toHaveAttribute(
+    'data-cover',
+    '0',
+    options,
+  );
+  await expect(root).not.toHaveAttribute('data-hidden', /./, options);
 }
 
 /**

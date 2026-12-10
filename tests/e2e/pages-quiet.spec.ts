@@ -46,6 +46,7 @@ import {
   run,
   signIn,
 } from './helpers';
+import { expectNoHiddenRows } from './pages-drawn';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -243,6 +244,7 @@ test('the page area shows only the page; what Pages says is one indicator in the
   await atRest(page);
 
   // A mark is there under the pointer, in the margin, clear of the text.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const mark = page.locator(`${GALLEY} .pg-mark`).first();
   await expect(mark).toHaveAccessibleName('Label sec:intro. Edit');
   const text = (await page.locator(`${GALLEY} > p.pg-b`).first().boundingBox())!;
@@ -252,6 +254,30 @@ test('the page area shows only the page; what Pages says is one indicator in the
   await expect(mark).toHaveCSS('opacity', '1');
   await page.mouse.move(1, 1);
   await expect(mark).toHaveCSS('opacity', '0');
+
+  // Use the node view's selection class and read the opacity in the task that removes it.
+  await mark.evaluate((button) =>
+    button.closest('.pg-nil')!.classList.add('ProseMirror-selectednode'),
+  );
+  await expect(mark).toHaveCSS('opacity', '1');
+  const released = await mark.evaluate((button) => {
+    const before = getComputedStyle(button).opacity;
+    button.closest('.pg-nil')!.classList.remove('ProseMirror-selectednode');
+    return [before, getComputedStyle(button).opacity];
+  });
+  expect(released, 'opacity before and immediately after deselection').toEqual(['1', '0']);
+
+  await page.keyboard.press('Tab');
+  await mark.focus();
+  await expect(mark).toBeFocused();
+  expect(await mark.evaluate((button) => button.matches(':focus-visible'))).toBe(true);
+  await expect(mark).toHaveCSS('opacity', '1');
+  const blurred = await mark.evaluate((button) => {
+    const before = getComputedStyle(button).opacity;
+    button.blur();
+    return [before, getComputedStyle(button).opacity];
+  });
+  expect(blurred, 'opacity before and immediately after keyboard focus leaves').toEqual(['1', '0']);
 
   // The indicator is the toolbar's return stop when focus enters the paper's setup.
   const indicator = page.locator(`${PAGES_BAR} .pg-indicator`);
@@ -417,6 +443,28 @@ test('the line map waits for the next fresh build', async () => {
   ];
   const build = await waitForBuild(async () => results.shift() ?? null, 'already-used');
   expect(build).toBe('fresh');
+});
+
+test('the zero-hidden guard waits for a completed clear check', async ({ page }) => {
+  await page.setContent('<div data-testid="pages-view"><div class="pg-root"></div></div>');
+  const root = page.locator(ROOT);
+  await expect(root).toHaveCount(1);
+  const rejectsCover = /data-cover="0"[\s\S]*unexpected value/;
+  const options = { timeout: 1000 };
+  // An invalidated check has no attributes yet.
+  await expect(expectNoHiddenRows(page, options)).rejects.toThrow(rejectsCover);
+
+  await root.evaluate((el) => {
+    el.setAttribute('data-cover', '1');
+    el.setAttribute('data-hidden', 'A line is hidden on page 1: “A short row”.');
+  });
+  await expect(expectNoHiddenRows(page, options)).rejects.toThrow(rejectsCover);
+
+  await root.evaluate((el) => {
+    el.setAttribute('data-cover', '0');
+    el.removeAttribute('data-hidden');
+  });
+  await expectNoHiddenRows(page);
 });
 
 test('the feel recorder counts an idle margin mark and exempts the selected mark', async ({
