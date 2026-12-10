@@ -108,9 +108,11 @@ prints the smaller number, and that change writes it into the baseline. That way
 cannot quietly be lost later. A real-kit row is added only when the check is run with
 `FEEL_ICML_KIT` set.
 
-Each run writes its details to `test-results/feel/<paper>.json`: for each criterion, where it
-happened and which lines were involved. `FEEL_DEBUG=1` also writes every recorded frame and the
-first build's line map and look.
+Each run writes its details to `test-results/feel/<paper>.json`. For each criterion and moment
+it says where it happened, how many lines it counted on each page, and the first three of each
+page by name (`kept` in `score.ts`), so that what is left on a late page is named and not only
+counted. Lines that name no page, such as a caret or a paragraph, keep their first 12.
+`FEEL_DEBUG=1` also writes every recorded frame and the first build's line map and look.
 
 ## Running it
 
@@ -214,6 +216,25 @@ from 2615 to 2315 and its 8 from 744 to 444. On page 6 alone, 5 went from 336 to
 to 3 at each of the 12 rests) and 8 from 312 to 12 (from 26 to 1). The list's lines that TeX hangs
 1.6 to 1.7 pt past the column (a hyphen or a comma in the margin, from microtype) are drawn there,
 and 3 counts a list's line only past where the PDF prints it.
+
+What is left on page 6 is the same at all 12 rests, and none of it is in the reference list. In
+the build's PDF the page starts with the end of the Impact Statement's quoted sample statement and
+the paragraph after it, then the list.
+
+- **5** (3 lines at each rest):
+  - The running head, "Submission and Formatting Instructions for ICML 2027", is not drawn at all.
+    Pages draws no running head on any page.
+  - "specifically highlighted here.”", the last line of the quoted statement, is drawn 3.13 pt
+    longer than the PDF's (the right edge may be off by 1.5 pt).
+  - "be apparent if the paper is later flagged for ethics review.", the last line of the next
+    paragraph, is drawn 2.00 pt longer.
+
+  Both of these sit on the PDF's baseline and left edge. The PDF sets them at the face's own word
+  space (2.49 pt in the kit's own PDF), and Pages draws them at its face's own space too, so the
+  extra length is in the letters. A paragraph's full lines are fitted to the column, but its last
+  line is drawn at its natural width (`pinnedLines` in `apps/web/lib/pages/settle.ts`).
+
+- **8** (1 line at each rest): the same running head. Its words are nowhere on the sheet.
 
 ### How long it takes
 
