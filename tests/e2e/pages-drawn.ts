@@ -119,6 +119,13 @@ export async function lookHeldPaper(
   return { page, release };
 }
 
+/** Wait until the page's own check has finished and found no hidden rows. */
+export async function expectNoHiddenRows(page: Page) {
+  const root = page.locator(ROOT);
+  await expect(root).toHaveAttribute('data-cover', '0');
+  await expect(root).not.toHaveAttribute('data-hidden', /./);
+}
+
 /**
  * The paper open in Pages on `page` is settled on its latest build (see `settledPaper`); `after`:
  * a build later than that one, of the text as it is now. `pictures`: the blocks that must be drawn
@@ -165,7 +172,7 @@ export async function settledOn(
   await expect(page.locator(STATUS)).toHaveText(status, { timeout: 90_000 });
   if (hidden)
     await expect(page.locator(ROOT)).toHaveAttribute('data-hidden', hidden, { timeout: 90_000 });
-  else await expect(page.locator(ROOT)).not.toHaveAttribute('data-hidden', /./);
+  else await expectNoHiddenRows(page);
   // Every picture is the build's: drawn, and named by what the PDF prints there. (The reference
   // list is drawn as the PDF's text, P52: read from the build in the same way.)
   const crops = page.locator(`${GALLEY} > ${pictures}:not(.pg-covered)`);

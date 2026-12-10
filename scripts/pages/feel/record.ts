@@ -727,12 +727,13 @@ export function installRecorder() {
     };
     visit(view as HTMLElement);
     // And in the galley, beside the paper's text: a mark drawn in the margin for what prints nothing
-    // (a label, a comment), but where the pointer is on it or the keyboard has reached it; and a box
-    // drawn round a part of the page being typed in as text (a title's field). The caret and the
-    // selection are all a PDF viewer draws there.
+    // (a label, a comment) while it is idle. A hovered, focused or selected mark is interaction
+    // feedback. Also count a box drawn around a part being typed in (a title's field).
     for (const el of galley.querySelectorAll<HTMLElement>('.pg-mark')) {
       if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-      if (el.matches(':hover, :focus-visible')) continue;
+      if (el.matches(':hover, :focus-visible, div.pg-nil.ProseMirror-selectednode .pg-mark')) {
+        continue;
+      }
       const s = overSheet(el);
       if (s)
         foreign.push({

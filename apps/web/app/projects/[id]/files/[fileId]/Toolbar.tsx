@@ -77,7 +77,7 @@ export default function Toolbar(props: {
   /** Exactly one button is a Tab stop: the last one used, or the first if that one has gone. */
   const settle = (now?: HTMLButtonElement) => {
     const all = buttons();
-    if (now) stop.current = now;
+    if (now && all.includes(now)) stop.current = now;
     if (!stop.current || !all.includes(stop.current)) stop.current = all[0] ?? null;
     for (const b of all) b.tabIndex = b === stop.current ? 0 : -1;
   };

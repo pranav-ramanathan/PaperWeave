@@ -42,7 +42,7 @@ import { join, relative } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
 import { readZip } from '../../packages/server/src/archive';
 import { atRest, clickAfter, person, run, savedBytes } from './helpers';
-import { builds, GALLEY, norm, PX, ROOT, settledOn, VIEW } from './pages-drawn';
+import { builds, expectNoHiddenRows, GALLEY, norm, PX, settledOn, VIEW } from './pages-drawn';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -322,7 +322,7 @@ test('DAWN, in two columns: each row where the PDF prints it, the wide figure a 
   const { page, email } = await person(browser, 'pages-columns-dawn');
   await openInPages(page, email, files);
   const { build, map } = await settledOn(page);
-  await expect(page.locator(ROOT)).not.toHaveAttribute('data-hidden', /./);
+  await expectNoHiddenRows(page);
   const printed = await printedLines(page, build);
 
   // ---- Each row in its column, at its height.
@@ -359,7 +359,7 @@ test('DAWN, in two columns: each row where the PDF prints it, the wide figure a 
   await savedBytes(page, want, () => exported(page), { within: 30_000 });
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
   await atRest(page, { held: true });
-  await expect(page.locator(ROOT)).not.toHaveAttribute('data-hidden', /./);
+  await expectNoHiddenRows(page);
   const live = await drawnRows(page);
   const typed = live.find((r) => r.text.includes('Kestrel'));
   expect(typed && { sheet: typed.sheet, col: typed.col }).toEqual({ sheet: 1, col: 1 });
@@ -465,7 +465,7 @@ test('ICML’s appendix after \\onecolumn: a new page, then one column across th
   const { page, email } = await person(browser, 'pages-columns-onecolumn');
   await openInPages(page, email, files);
   const { build } = await settledOn(page);
-  await expect(page.locator(ROOT)).not.toHaveAttribute('data-hidden', /./);
+  await expectNoHiddenRows(page);
   const printed = await printedLines(page, build);
   const first = printed.find((l) => norm(l.text).startsWith(norm('Every bound below is')))!;
   expect(first && { page: first.page, col: first.col }).toEqual({ page: 3, col: 0 });
@@ -521,7 +521,7 @@ test('ICML’s appendix after \\onecolumn: a new page, then one column across th
   await savedBytes(page, want, () => exported(page), { within: 30_000 });
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
   await atRest(page, { held: true });
-  await expect(page.locator(ROOT)).not.toHaveAttribute('data-hidden', /./);
+  await expectNoHiddenRows(page);
   const live = await drawnRows(page);
   const typed = live.find((r) => r.text.includes('Kestrel'));
   expect(typed && { sheet: typed.sheet, col: typed.col }).toEqual({ sheet: 3, col: 0 });

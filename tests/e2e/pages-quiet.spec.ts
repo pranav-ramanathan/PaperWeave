@@ -33,6 +33,8 @@ import { lineMapNext } from '../../apps/workers/src/linemap';
 import { writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
+import { foreign } from '../../scripts/pages/feel/frames.ts';
+import { installRecorder, type RecorderApi } from '../../scripts/pages/feel/record.ts';
 import {
   atRest,
   closeDetails,
@@ -62,6 +64,23 @@ const builds = async (page: Page) =>
   (await (await page.request.get(`/projects/${projectOf(page)}/builds`)).json()) as {
     latest: B | null;
   };
+
+/** Wait for a successful build of the current revision before asking for its line map. */
+async function waitForBuild(latest: () => Promise<B | null>, after: string | null = null) {
+  let build = '';
+  await expect
+    .poll(
+      async () => {
+        const b = await latest();
+        if (!b?.id || b.id === after || b.stale) return 'waiting';
+        if (b.status === 'succeeded') build = b.id;
+        return b.status;
+      },
+      { message: 'the paper has built', timeout: 180_000, intervals: [500] },
+    )
+    .toBe('succeeded');
+  return build;
+}
 
 /** Run the worker's line-map job until it has nothing left to map (as the worker would). */
 async function mapBuilds() {
@@ -107,18 +126,7 @@ async function openPaper(browser: Browser, who: string) {
 
   /** The latest build (after `after`) has succeeded and its map is let through: settled on it. */
   const arrive = async (after: string | null = null) => {
-    let build = '';
-    await expect
-      .poll(
-        async () => {
-          const b = (await builds(page)).latest;
-          if (!b || b.id === after) return 'waiting';
-          if (b.status === 'succeeded' && !b.stale) build = b.id;
-          return b.status;
-        },
-        { message: 'the paper has built', timeout: 180_000, intervals: [500] },
-      )
-      .toBe('succeeded');
+    const build = await waitForBuild(async () => (await builds(page)).latest, after);
     const url = `/projects/${projectOf(page)}/builds/${build}/lines`;
     open = true;
     await expect
@@ -216,7 +224,8 @@ test('the page area shows only the page; what Pages says is one indicator in the
   await expect(status).toHaveAttribute('data-state', 'matches');
   expect(await notThePage(page), 'the page area, settled').toEqual([]);
   // The indicator is in the toolbar's row: as high as its tools, left of nothing on the page.
-  const tools = (await page.getByRole('toolbar', { name: 'Editor tools' }).boundingBox())!;
+  const toolbar = page.getByRole('toolbar', { name: 'Editor tools' });
+  const tools = (await toolbar.boundingBox())!;
   const shown = (await status.boundingBox())!;
   expect(shown.y).toBeGreaterThanOrEqual(tools.y);
   expect(shown.y + shown.height).toBeLessThanOrEqual(tools.y + tools.height);
@@ -244,15 +253,24 @@ test('the page area shows only the page; what Pages says is one indicator in the
   await page.mouse.move(1, 1);
   await expect(mark).toHaveCSS('opacity', '0');
 
-  // The details, one click away: the paper's setup, and its way in.
-  await openDetails(page);
+  // The indicator is the toolbar's return stop when focus enters the paper's setup.
+  const indicator = page.locator(`${PAGES_BAR} .pg-indicator`);
   const setup = page.locator(PAGES_DETAILS).getByRole('region', { name: 'Paper setup' });
+  const editSetup = setup.getByRole('button', { name: 'Edit setup' });
+  await toolbar.getByRole('button', { name: 'Pages', exact: true }).focus();
+  await page.keyboard.press('End');
+  await expect(indicator).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(setup).toContainText('article, 11pt');
+  await page.keyboard.press('Tab');
+  await expect(editSetup).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(indicator).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator(PAGES_DETAILS)).toBeHidden();
-  await expect(page.locator(`${PAGES_BAR} .pg-indicator`)).toBeFocused();
+  await expect(indicator).toBeFocused();
   await openDetails(page);
-  await setup.getByRole('button', { name: 'Edit setup' }).click();
+  await editSetup.click();
   const field = page.getByRole('textbox', { name: 'LaTeX of paper setup' });
   await expect(field).toHaveValue(/\\documentclass\[11pt\]\{article\}[\s\S]*\\begin\{document\}$/);
   await field.press('Escape');
@@ -302,6 +320,13 @@ test('the page area shows only the page; what Pages says is one indicator in the
   await expect(status).toHaveText(words!);
   await expect(page.locator(PAGES_BAR)).not.toContainText(/hidden|Reload/);
   expect(await notThePage(page), 'the page area, a line hidden').toEqual([]);
+  // A scroll invalidates the completed count while the line is still hidden.
+  const cleared = await page.locator(ROOT).evaluate((root) => {
+    document.dispatchEvent(new Event('scroll'));
+    return [root.getAttribute('data-cover'), root.getAttribute('data-hidden')];
+  });
+  expect(cleared).toEqual([null, null]);
+  await expect(page.locator(ROOT)).toHaveAttribute('data-cover', '1', { timeout: 30_000 });
   await page.evaluate(() => {
     const { __short } = window as unknown as { __short: CSSStyleSheet };
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sh) => sh !== __short);
@@ -339,17 +364,7 @@ test('a poor look is said in the indicator’s details, in its words, not above 
   await importZip(page, zip);
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
-  let build = '';
-  await expect
-    .poll(
-      async () => {
-        const b = (await builds(page)).latest;
-        if (b?.status === 'succeeded') build = b.id;
-        return b?.status;
-      },
-      { message: 'the paper has built', timeout: 180_000, intervals: [500] },
-    )
-    .toBe('succeeded');
+  const build = await waitForBuild(async () => (await builds(page)).latest);
   await expect
     .poll(
       async () => {
@@ -390,4 +405,44 @@ test('a poor look is said in the indicator’s details, in its words, not above 
   await expect(parts.filter({ hasText: 'The paper’s look:' })).toHaveText(
     `The paper’s look: ${note}`,
   );
+});
+
+test('the line map waits for the next fresh build', async () => {
+  const results = [
+    { id: 'already-used', status: 'succeeded', stale: false },
+    { id: 'stale', status: 'succeeded', stale: true },
+    { id: '', status: 'succeeded', stale: false },
+    { id: 'fresh', status: 'running', stale: false },
+    { id: 'fresh', status: 'succeeded', stale: false },
+  ];
+  const build = await waitForBuild(async () => results.shift() ?? null, 'already-used');
+  expect(build).toBe('fresh');
+});
+
+test('the feel recorder counts an idle margin mark and exempts the selected mark', async ({
+  page,
+}) => {
+  await page.setContent(`
+    <div data-testid="pages-view">
+      <div class="pg-root" style="position:relative;width:200px;height:200px">
+        <div class="pg-sheet" data-page="1" style="position:absolute;inset:0"></div>
+        <div class="pg-galley" style="position:absolute;inset:40px" contenteditable="true">
+          <div class="pw-atom pg-nil" contenteditable="false">
+            <button class="pg-mark" aria-label="A label" type="button"
+              style="position:absolute;left:-20px;width:16px;height:16px">¶</button>
+          </div>
+        </div>
+      </div>
+    </div>`);
+  await page.mouse.move(0, 0);
+  await page.evaluate(installRecorder);
+  const read = async () =>
+    foreign(
+      await page.evaluate(() =>
+        (window as unknown as { __feel: RecorderApi }).__feel.snapshot('margin mark'),
+      ),
+    );
+  expect(await read()).toEqual(['p1 a mark in the margin: "A label"']);
+  await page.locator('.pg-nil').evaluate((block) => block.classList.add('ProseMirror-selectednode'));
+  expect(await read()).toEqual([]);
 });
