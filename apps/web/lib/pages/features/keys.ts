@@ -21,7 +21,7 @@ export const keys: PagesFeature = {
     return {
       plugins: [new Plugin({ view: (v) => ({ destroy: k.watch(v) }) }), keepSide()],
       keys: { moves: k.moves, down: k.down },
-      applied: showChange(env.view, env.source.undo),
+      destroy: showChange(env.view, env.bridge, env.source.undo),
     };
   },
 };

@@ -139,10 +139,44 @@ const splice = (t: Y.Text, e: Edit) => {
  * own undo has them, unless `stopCapturing` says the next is new.
  */
 export class PaperUndo extends Y.UndoManager {
-  private files = new Map<Y.Text, Y.UndoManager>();
+  private files = new Map<Y.Text, { history: Y.UndoManager; unwatch(): void }>();
+  private listeners = new Set<(text: Y.Text, delta: Y.YTextEvent['delta']) => void>();
   private done: Y.Text[][][] = [];
   private undone: Y.Text[][][] = [];
   private last = 0;
+
+  constructor(
+    text: Y.Text,
+    private paper: () => Paper,
+    private texts: ReadonlyMap<string, Y.Text>,
+  ) {
+    super(text, { trackedOrigins: new Set([ASKED]) });
+  }
+
+  /** The changes each file's history actually made, before the joined text is compared again. */
+  observeHistory(hear: (text: Y.Text, delta: Y.YTextEvent['delta']) => void): () => void {
+    this.listeners.add(hear);
+    return () => void this.listeners.delete(hear);
+  }
+
+  /** Where a file's changed range is shown, after all the files in the step have changed. */
+  historyPlaces(text: Y.Text, from: number, to: number): { from: number; to: number }[] {
+    const path = [...this.texts].find(([, file]) => file === text)?.[0];
+    if (path === undefined) return [];
+    const paper = this.paper();
+    if (from === to) {
+      const at = toPaper(paper, path, from);
+      return at === undefined ? [] : [{ from: at, to: at }];
+    }
+    const places: { from: number; to: number }[] = [];
+    for (const run of paper.runs) {
+      if (run.file !== path) continue;
+      const start = Math.max(from, run.from);
+      const end = Math.min(to, run.to);
+      if (start < end) places.push({ from: run.at + start - run.from, to: run.at + end - run.from });
+    }
+    return places;
+  }
 
   /** Whether a change of the paper's text with this origin is the page's to undo. */
   tracks(origin: unknown): boolean {
@@ -154,12 +188,16 @@ export class PaperUndo extends Y.UndoManager {
 
   /** The page is about to change these files' texts, each in a transaction of its own, `UNDOABLE`. */
   step(texts: Y.Text[]) {
-    for (const t of texts)
-      if (!this.files.has(t))
-        this.files.set(
-          t,
-          new Y.UndoManager(t, { trackedOrigins: new Set([UNDOABLE]), captureTimeout: 0 }),
-        );
+    for (const t of texts) {
+      if (this.files.has(t)) continue;
+      const history = new Y.UndoManager(t, { trackedOrigins: new Set([UNDOABLE]), captureTimeout: 0 });
+      const changed = (event: Y.YTextEvent, tr: Y.Transaction) => {
+        if (tr.origin === history)
+          for (const hear of this.listeners) hear(t, event.delta);
+      };
+      t.observe(changed);
+      this.files.set(t, { history, unwatch: () => t.unobserve(changed) });
+    }
     const now = Date.now();
     if (this.done.length && this.last && now - this.last < this.captureTimeout)
       this.done.at(-1)!.push(texts);
@@ -175,7 +213,7 @@ export class PaperUndo extends Y.UndoManager {
     if (!steps) return null;
     this.undoing = true;
     try {
-      for (const texts of [...steps].reverse()) for (const t of texts) this.files.get(t)!.undo();
+      for (const texts of [...steps].reverse()) for (const t of texts) this.files.get(t)!.history.undo();
     } finally {
       this.undoing = false;
     }
@@ -189,7 +227,7 @@ export class PaperUndo extends Y.UndoManager {
     if (!steps) return null;
     this.redoing = true;
     try {
-      for (const texts of steps) for (const t of texts) this.files.get(t)!.redo();
+      for (const texts of steps) for (const t of texts) this.files.get(t)!.history.redo();
     } finally {
       this.redoing = false;
     }
@@ -204,7 +242,11 @@ export class PaperUndo extends Y.UndoManager {
   }
 
   override destroy() {
-    for (const m of this.files.values()) m.destroy();
+    for (const { history, unwatch } of this.files.values()) {
+      unwatch();
+      history.destroy();
+    }
+    this.listeners.clear();
     super.destroy();
   }
 }
@@ -232,7 +274,7 @@ export function paperText(root: string, texts: Map<string, Y.Text>): PaperText {
   const ytext = doc.getText('paper');
   let paper = read();
   doc.transact(() => ytext.insert(0, paper.text), FROM_FILES);
-  const undo = new PaperUndo(ytext, { trackedOrigins: new Set([ASKED]) });
+  const undo = new PaperUndo(ytext, () => paper, texts);
 
   /** Inside a change of the paper's text: what the files say is taken when it is over. */
   let busy = false;

@@ -1,142 +1,311 @@
 // After an undo or a redo the caret is at what the step changed, the text has the keyboard and the
 // change is brought into view (selection.ts, `showChange`; the feel check's edit 10). The view is a
 // stand-in that records what it was asked to do.
-import { schema } from '@paperweave/bridge';
+import { Bridge, schema, wholeSpans } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { EditorState, NodeSelection, type Transaction, TextSelection } from '@tiptap/pm/state';
+import { EditorState, NodeSelection, Plugin, type Transaction, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import { expect, test } from 'vitest';
-import { selectionAfter, showChange, spanAfter, type Steps } from './selection';
+import { expect, onTestFinished, test } from 'vitest';
+import * as Y from 'yjs';
+import { eraseKey, namedBySource } from './erase';
+import { paperText } from './paper';
+import { showChange } from './selection';
 
-const p = (text: string) => schema.node('paragraph', null, [schema.text(text)]);
-const DOC = schema.node('doc', null, [
-  p('Page one, where the person is looking.'),
-  schema.node('raw_block', { src: '\\twocolumn[\\icmltitle{A Title}]' }),
-  p('Page three, where the change is.'),
-]);
-
-function harness(doc: PMNode = DOC, focusedElsewhere = false) {
-  const history: Steps = { undoing: false, redoing: false };
-  const asked: string[] = [];
-  const outside = { isContentEditable: true, matches: () => false };
-  const body = {};
-  const view = {
-    isDestroyed: false,
-    editable: true,
-    state: EditorState.create({ doc, selection: TextSelection.create(doc, 5) }),
-    dom: {
-      getClientRects: () => [{}],
-      contains: () => false,
-      ownerDocument: { body, activeElement: focusedElsewhere ? outside : body },
-    },
-    focus: () => asked.push('focus'),
-    dispatch(tr: Transaction) {
-      asked.push(`select ${tr.selection.toJSON().type} ${tr.selection.from}-${tr.selection.to}`);
-      if (tr.scrolledIntoView) asked.push('into view');
-      view.state = view.state.apply(tr);
-    },
-  };
-  const applied = showChange(() => view as unknown as EditorView, history);
-  /** A change of the text, told to the view (and to what `showChange` returned). */
-  const change = (tr: Transaction) => {
-    view.state = view.state.apply(tr);
-    applied(tr);
-  };
-  return { view, history, asked, change };
-}
-
-/** Let what was queued to run once the step is over run. */
 const stepOver = () => new Promise<void>((done) => queueMicrotask(done));
 
-const threeStart = () => {
-  let at = 0;
-  DOC.forEach((_node, offset, i) => {
-    if (i === 2) at = offset + 1;
-  });
-  return at;
-};
+const latex = (body: string) =>
+  ['\\documentclass{article}', '\\begin{document}', body, '\\end{document}', ''].join('\n');
 
-test('an undo of words far from the caret puts the caret where they were, in view, with the keyboard', async () => {
-  const h = harness();
-  const from = threeStart() + 'Page three, '.length;
-  h.history.undoing = true;
-  // The words the step takes out ("where the change is").
-  h.change(h.view.state.tr.delete(from, from + 'where the change is'.length));
-  h.history.undoing = false;
-  expect(h.asked, 'nothing until the step is over').toEqual([]);
-  await stepOver();
-  expect(h.asked).toEqual(['focus', `select text ${from}-${from}`, 'into view']);
-});
-
-test('a redo that puts words back puts the caret after them', async () => {
-  const h = harness();
-  const at = threeStart() + 'Page three, '.length;
-  h.history.redoing = true;
-  h.change(h.view.state.tr.insertText('again ', at));
-  h.history.redoing = false;
-  await stepOver();
-  expect(h.asked).toEqual(['focus', `select text ${at + 6}-${at + 6}`, 'into view']);
-});
-
-test('a step told in two changes (a paper of several files) is shown once, over both', async () => {
-  const h = harness();
-  const one = 3;
-  const three = threeStart() + 4;
-  h.history.undoing = true;
-  h.change(h.view.state.tr.insertText('X', three));
-  h.change(h.view.state.tr.insertText('Y', one));
-  h.history.undoing = false;
-  await stepOver();
-  // The second change moved the first one place on: the caret goes after the later of the two.
-  expect(h.asked).toEqual(['focus', `select text ${three + 2}-${three + 2}`, 'into view']);
-});
-
-test('a block the step changed whole (the title block) is selected whole', async () => {
-  const h = harness();
-  let at = 0;
-  DOC.forEach((node, offset) => {
-    if (node.type.name === 'raw_block') at = offset;
-  });
-  h.history.undoing = true;
-  h.change(
-    h.view.state.tr.setNodeMarkup(at, undefined, {
-      src: '\\twocolumn[\\icmltitle{Another Title}]',
+/** Only the browser surface is a stand-in. Accepted edits and projections use the real bridge. */
+function liveHarness(ytext: Y.Text, history: Y.UndoManager, focusedElsewhere = false) {
+  const bridge = new Bridge(ytext, schema, { ligatures: true });
+  history.addTrackedOrigin(bridge);
+  const asked: string[] = [];
+  const body = {};
+  const outside = { isContentEditable: true };
+  const dom = {
+    getClientRects: () => [{}],
+    contains: () => false,
+    ownerDocument: { body, activeElement: focusedElsewhere ? outside : body, getSelection: () => null },
+  };
+  const view = {
+    dom,
+    editable: true,
+    isDestroyed: false,
+    state: EditorState.create({
+      doc: bridge.doc(),
+      plugins: [new Plugin({ filterTransaction: bridge.filter })],
     }),
-  );
-  h.history.undoing = false;
-  await stepOver();
-  expect(h.asked).toEqual(['focus', `select node ${at}-${at + 1}`, 'into view']);
-});
+    focus: () => asked.push('focus'),
+    dispatch(tr: Transaction) {
+      const result = view.state.applyTransaction(tr);
+      expect(result.transactions, 'the bridge accepts the transaction').not.toHaveLength(0);
+      view.state = result.state;
+      if (tr.scrolledIntoView) asked.push('into view');
+      bridge.applied(tr);
+    },
+  };
+  const editor = view as unknown as EditorView;
+  const stopShowing = showChange(() => editor, bridge, history);
+  bridge.attach({ getState: () => view.state, dispatch: view.dispatch });
+  const textAt = (at: number) =>
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+  const nodeAt = (at: number) =>
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+  const type = (text: string, at: number) => {
+    textAt(at);
+    view.dispatch(view.state.tr.insertText(text));
+  };
+  const destroy = () => {
+    if (view.isDestroyed) return;
+    view.isDestroyed = true;
+    stopShowing();
+    bridge.destroy();
+    history.removeTrackedOrigin(bridge);
+  };
+  return { asked, bridge, destroy, editor, nodeAt, textAt, type, view };
+}
 
-test('changes that are not steps of the history (typing, a co-author) move nothing', async () => {
-  const h = harness();
-  h.change(h.view.state.tr.insertText('Z', threeStart()));
-  await stepOver();
-  expect(h.asked).toEqual([]);
-});
-
-test('a step taken from another editor (the source view, with the keyboard) is left to it', async () => {
-  const h = harness(DOC, true);
-  h.history.undoing = true;
-  h.change(h.view.state.tr.insertText('Z', threeStart()));
-  h.history.undoing = false;
-  await stepOver();
-  expect(h.asked).toEqual([]);
-});
-
-test('spanAfter follows a stretch through later changes, and selectionAfter keeps to text', () => {
-  const state = EditorState.create({ doc: DOC });
-  const tr = state.tr.insertText('abc', 3);
-  expect(spanAfter(tr, null)).toEqual({ from: 3, to: 6 });
-  expect(spanAfter(state.tr.insertText('Q', 1), { from: 3, to: 6 }, false)).toEqual({
-    from: 4,
-    to: 7,
+function singleFile(source: string, focusedElsewhere = false) {
+  const doc = new Y.Doc();
+  const ytext = doc.getText('source');
+  ytext.insert(0, source);
+  const history = wholeSpans(new Y.UndoManager(ytext));
+  const h = liveHarness(ytext, history, focusedElsewhere);
+  onTestFinished(() => {
+    h.destroy();
+    history.destroy();
+    doc.destroy();
   });
-  // A stretch that ends between two blocks: the caret goes to the end of the text before it.
-  const sel = selectionAfter(DOC, { from: 0, to: DOC.child(0).nodeSize });
-  expect(sel).toBeInstanceOf(TextSelection);
-  expect(sel.head).toBe(DOC.child(0).nodeSize - 1);
-  expect(
-    selectionAfter(DOC, { from: DOC.child(0).nodeSize, to: DOC.child(0).nodeSize + 1 }),
-  ).toBeInstanceOf(NodeSelection);
+  return { ...h, doc, history, ytext };
+}
+
+test('repeated letters leave the caret at the source edit on undo and redo', async () => {
+  const h = singleFile(latex('A book.'));
+  h.type('o', 5);
+  expect(h.ytext.toString()).toBe(latex('A boook.'));
+
+  h.history.undo();
+  await stepOver();
+  expect(h.ytext.toString()).toBe(latex('A book.'));
+  expect.soft(h.view.state.selection.head, 'undo places the caret before the first o').toBe(5);
+
+  h.history.redo();
+  await stepOver();
+  expect(h.ytext.toString()).toBe(latex('A boook.'));
+  expect(h.view.state.selection.head, 'redo places the caret after the inserted o').toBe(6);
+});
+
+test('typing after undo of a repeated letter writes at the actual position', async () => {
+  const h = singleFile(latex('A book.'));
+  h.type('o', 5);
+  h.history.undo();
+  await stepOver();
+  h.view.dispatch(h.view.state.tr.insertText('X'));
+  expect(h.ytext.toString()).toBe(latex('A bXook.'));
+});
+
+test('redo of the first display deletion leaves the second safe from one Delete', async () => {
+  const first = '\\[p=3\\]';
+  const second = '\\[q=7\\]';
+  const intro = 'A note precedes the two equations.';
+  const original = latex([intro, first, second, 'The report continues here.'].join('\n\n'));
+  const deleted = original.replace(first + '\n\n', '');
+  const h = singleFile(original);
+  let firstAt = -1;
+  h.view.state.doc.forEach((node, at) => {
+    if (node.attrs.src === first) firstAt = at;
+  });
+  expect(firstAt).toBeGreaterThan(0);
+  expect(h.view.state.doc.nodeAt(firstAt)?.attrs.src).toBe(first);
+  const said: string[] = [];
+  const pressDelete = () =>
+    expect(
+      eraseKey(h.editor, { key: 'Delete', preventDefault() {} } as KeyboardEvent, {
+        editable: () => true,
+        atom: namedBySource,
+        say: (message) => said.push(message),
+      }),
+    ).toBe(true);
+
+  h.nodeAt(firstAt);
+  pressDelete();
+  expect(h.ytext.toString()).toBe(deleted);
+  h.history.undo();
+  await stepOver();
+  expect(h.ytext.toString()).toBe(original);
+  expect(h.view.state.selection).toBeInstanceOf(NodeSelection);
+  expect((h.view.state.selection as NodeSelection).node.attrs.src).toBe(first);
+
+  h.textAt(firstAt - 1);
+  h.history.redo();
+  await stepOver();
+  expect(h.ytext.toString()).toBe(deleted);
+  expect.soft(h.view.state.selection).toBeInstanceOf(TextSelection);
+  pressDelete();
+  expect(h.ytext.toString()).toBe(deleted);
+  expect(said.at(-1)).toContain('selected; Delete again to delete it.');
+});
+
+/** Position within the text block that contains the named text. */
+function textAt(doc: PMNode, text: string, offset: number): number {
+  let found = -1;
+  doc.descendants((node, at) => {
+    if (node.isTextblock && node.textContent.includes(text))
+      found = at + 1 + node.textContent.indexOf(text) + offset;
+  });
+  expect(found, `the view contains "${text}"`).toBeGreaterThan(0);
+  return found;
+}
+
+test('undo of a far edit takes the keyboard and requests one scroll after the step', async () => {
+  const source = latex('Page one.\n\nPage three, where the edit is.');
+  const h = singleFile(source);
+  const at = textAt(h.view.state.doc, 'where the edit is.', 0);
+  h.type('far away, ', at);
+  h.textAt(textAt(h.view.state.doc, 'Page one.', 0));
+
+  h.history.undo();
+  expect(h.asked).toEqual([]);
+  await stepOver();
+  expect(h.ytext.toString()).toBe(source);
+  expect(h.view.state.selection.head).toBe(at);
+  expect(h.asked).toEqual(['focus', 'into view']);
+});
+
+test('grouped history reveals the rightmost edit in a paper of several files', async () => {
+  const root = new Y.Doc();
+  const section = new Y.Doc();
+  const main = root.getText('source');
+  const included = section.getText('source');
+  const original = latex('Intro text.\n\n\\input{section}\n\nAfter the section.');
+  main.insert(0, original);
+  included.insert(0, 'A book.');
+  const paper = paperText('main.tex', new Map([['main.tex', main], ['section.tex', included]]));
+  const h = liveHarness(paper.ytext, paper.undo);
+  onTestFinished(() => {
+    h.destroy();
+    paper.destroy();
+    root.destroy();
+    section.destroy();
+  });
+  // Keep these edits in one history step independent of how the test process is scheduled.
+  paper.undo.captureTimeout = Number.POSITIVE_INFINITY;
+  const beforeFirstO = () => textAt(h.view.state.doc, 'A b', 3);
+  h.type('o', beforeFirstO());
+  h.type('new ', textAt(h.view.state.doc, 'Intro text.', 6));
+  expect(main.toString()).toBe(original.replace('Intro text.', 'Intro new text.'));
+  expect(included.toString()).toBe('A boook.');
+
+  paper.undo.undo();
+  await stepOver();
+  expect(main.toString()).toBe(original);
+  expect(included.toString()).toBe('A book.');
+  expect(h.view.state.selection.head).toBe(beforeFirstO());
+  expect(h.asked.splice(0)).toEqual(['focus', 'into view']);
+
+  paper.undo.redo();
+  await stepOver();
+  expect(main.toString()).toBe(original.replace('Intro text.', 'Intro new text.'));
+  expect(included.toString()).toBe('A boook.');
+  expect(h.view.state.selection.head).toBe(beforeFirstO() + 1);
+  expect(h.asked).toEqual(['focus', 'into view']);
+});
+
+test('undo of typing into a title field still selects the changed title block', async () => {
+  const original = latex('\\twocolumn[\\title{A Title}]\n\nText follows.');
+  const h = singleFile(original);
+  let titleAt = -1;
+  h.view.state.doc.forEach((node, at) => {
+    if (node.attrs.label === 'twocolumn') titleAt = at;
+  });
+  expect(titleAt).toBeGreaterThanOrEqual(0);
+  const title = h.bridge.titlePart(h.view.state, titleAt, 0);
+  expect(title, 'the title has an editable field').not.toBeNull();
+  const field = EditorState.create({ doc: title!.doc });
+  const typing = field.tr.insertText('New ', 3);
+  expect(h.bridge.noteFilter(title!, typing, field)).toBe(true);
+  h.bridge.noteApplied(typing);
+  expect(h.ytext.toString()).toBe(original.replace('A Title', 'A New Title'));
+
+  h.history.undo();
+  await stepOver();
+  expect(h.ytext.toString()).toBe(original);
+  expect(h.view.state.selection).toBeInstanceOf(NodeSelection);
+  expect(h.view.state.selection.from).toBe(titleAt);
+  expect(h.asked).toEqual(['focus', 'into view']);
+
+  h.history.redo();
+  await stepOver();
+  expect(h.ytext.toString()).toBe(original.replace('A Title', 'A New Title'));
+  expect(h.view.state.selection).toBeInstanceOf(NodeSelection);
+  expect(h.view.state.selection.from).toBe(titleAt);
+  expect(h.asked).toEqual(['focus', 'into view', 'focus', 'into view']);
+});
+
+function coauthorInsert(doc: Y.Doc, before: string, insert: string) {
+  const theirs = new Y.Doc();
+  Y.applyUpdate(theirs, Y.encodeStateAsUpdate(doc));
+  const source = theirs.getText('source');
+  const at = source.toString().indexOf(before);
+  expect(at, 'the co-author can see the insertion point').toBeGreaterThanOrEqual(0);
+  source.insert(at, insert);
+  Y.applyUpdate(doc, Y.encodeStateAsUpdate(theirs, Y.encodeStateVector(doc)));
+  theirs.destroy();
+}
+
+test('co-author changes carry the pending history location forward without taking focus', async () => {
+  const h = singleFile(latex('A book.'));
+  h.type('o', 5);
+  coauthorInsert(h.doc, 'A boook.', 'First. ');
+  await stepOver();
+  expect(h.asked).toEqual([]);
+  expect(h.ytext.toString()).toBe(latex('First. A boook.'));
+
+  h.history.undo();
+  // A second co-author edit arrives before the queued caret move.
+  coauthorInsert(h.doc, 'A book.', 'Also, ');
+  expect(h.asked).toEqual([]);
+  await stepOver();
+  expect(h.ytext.toString()).toBe(latex('First. Also, A book.'));
+  expect(h.view.state.selection.head).toBe(5 + 'First. Also, '.length);
+  expect(h.asked).toEqual(['focus', 'into view']);
+});
+
+test("whole-span history includes what a co-author wrote inside the person's insertion", async () => {
+  const h = singleFile(latex('A book.'));
+  h.type(' good', textAt(h.view.state.doc, 'A book.', 1));
+  coauthorInsert(h.doc, 'ood', 'r');
+  await stepOver();
+  expect(h.ytext.toString()).toBe(latex('A grood book.'));
+  expect(h.asked).toEqual([]);
+
+  h.history.undo();
+  await stepOver();
+  expect(h.ytext.toString()).toBe(latex('A book.'));
+  expect(h.view.state.selection.head).toBe(textAt(h.view.state.doc, 'A book.', 1));
+  h.history.redo();
+  await stepOver();
+  expect(h.ytext.toString()).toBe(latex('A grood book.'));
+  expect(h.view.state.selection.head).toBe(textAt(h.view.state.doc, ' grood', ' grood'.length));
+  expect(h.asked).toEqual(['focus', 'into view', 'focus', 'into view']);
+});
+
+test('history leaves the keyboard with a focused editor outside Pages', async () => {
+  const h = singleFile(latex('A book.'), true);
+  h.type('o', 5);
+  h.history.undo();
+  await stepOver();
+  expect(h.ytext.toString()).toBe(latex('A book.'));
+  expect(h.asked).toEqual([]);
+});
+
+test('destroying the view cancels a pending history reveal', async () => {
+  const h = singleFile(latex('A book.'));
+  h.type('o', 5);
+  h.history.undo();
+  h.destroy();
+  await stepOver();
+  expect(h.ytext.toString()).toBe(latex('A book.'));
+  expect(h.asked).toEqual([]);
 });

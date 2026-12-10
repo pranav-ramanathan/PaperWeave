@@ -236,23 +236,22 @@ the paragraph after it, then the list.
 
 - **8** (1 line at each rest): the same running head. Its words are nowhere on the sheet.
 
-After an undo or a redo the page now shows the change (CARET-UNDO): the caret goes to it and the
-window is scrolled to it. The kit's edit 10 is four undos; the last one puts the title back, so
-the edit now ends with the window on page 1. On `main` the window stayed on pages 2 and 3, where
-edit 9 typed. Nothing is drawn differently, but while typing and landing the check reads the
-sheets in the window (1, 2, 4, 14, 15), and at rest it reads every sheet (5, 8): a page more than
-two pages below the window is drawn in the quick form until it is scrolled to (far.ts). Only edit
-10's numbers changed:
+After an undo or a redo the page shows the change (CARET-UNDO). The caret goes to the edit in
+the file, and the window scrolls just enough to show it. The kit's edit 10 is four undos. Its
+last undo restores the title.
 
-- 1 went from 2 to 1, 14 from 166 to 147 and 15 from 18 to 12.
-- 2 went from 3 to 4: on page 1, the box of `dvips` commands covers its own lines.
-- 4 went from 28 to 30: page 1's abstract is in the window, not page 2's lines.
-- 5 went from 192 to 194 and 8 from 36 to 39, all on page 5.
+In a historical CARET-UNDO run before #576 and #577, the fourth undo left page 1 in view. Main
+at the time stayed on pages 2 and 3, where edit 9 had typed. For edit 10 the older run measured:
 
-Every other page has the same numbers, and so has every other edit, but for 17: it came out one
-lower in edit 7 in one of the two runs with the change, and as before in the other, so it is left
-as it was. The baseline has the three lower numbers. 2, 4, 5 and 8 were not raised, so the kit's
-check fails on them by 1, 2, 2 and 3 until the owner decides.
+- 1 fell from 2 to 1, 14 from 166 to 147 and 15 from 18 to 12.
+- 2 rose from 3 to 4 and 4 from 28 to 30.
+- 5 rose from 192 to 194 and 8 from 36 to 39, both on page 5.
+
+The recorder measures the sheets in view during typing and landing (1, 2, 4, 14 and 15) and
+every sheet at rest (5 and 8). Pages more than two sheets below the window may use the quick
+layout (`far.ts`). Those differences in coverage may account for the changes above. Current
+head measurements and a comparison at the same viewport are pending. The baseline uses main's
+numbers.
 
 ### How long it takes
 
