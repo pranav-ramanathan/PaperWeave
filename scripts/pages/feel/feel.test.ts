@@ -306,12 +306,13 @@ describe('typing (9, 10, 11) and a new paragraph (12)', () => {
         ...original.slice(0, 2),
         ...shift(original.slice(2), () => 6).map((r) => ({ ...r, block: r.block + 1 })),
       ],
-      { caret: caret({ block: 2, top: 110, bottom: 120 }) },
+      { t: 20, caret: caret({ block: 2, top: 110, bottom: 120 }) },
     );
+    const joined = { ...before, t: 40 };
     const g = { ...ONE, paraGap: 6 };
-    expect(typing(before, [split, before], g).below.n).toBe(0);
+    expect(typing(before, [split, joined], g, undefined, { split }).below.n).toBe(0);
     const missing = { ...split, rows: split.rows.filter((r) => r.text !== 'Hidden line') };
-    expect(typing(before, [missing, before], g).below).toEqual({
+    expect(typing(before, [missing, joined], g, undefined, { split }).below).toEqual({
       n: 1,
       what: ['p1 gone below the caret: "Hidden line"'],
     });
@@ -319,12 +320,70 @@ describe('typing (9, 10, 11) and a new paragraph (12)', () => {
 
   it('10: a second paragraph receiving keys stays out of scope once its only line changes', () => {
     const before = { ...rest, rows: rows.slice(0, 4) };
-    const later = frame(before.rows, { caret: caret({ block: 2, top: 128, bottom: 138 }) });
+    const later = frame(before.rows, { t: 20, caret: caret({ block: 2, top: 128, bottom: 138 }) });
     const changed = {
       ...later,
+      t: 30,
       rows: later.rows.map((r) => (r.block === 2 ? { ...r, text: 'below one changed' } : r)),
     };
-    expect(typing(before, [later, changed], ONE).below.n).toBe(0);
+    const typed = [later, changed];
+    expect(typing(before, typed, ONE, undefined, { secondTarget: later }).below.n).toBe(0);
+    expect.soft(typing(before, [changed], ONE, undefined, { secondTarget: later }).below.n).toBe(0);
+    const gone = { n: 1, what: ['p1 gone below the caret: "below one"'] };
+    expect.soft(typing(before, typed, ONE).below).toEqual(gone);
+    const wrongClick = { ...later, caret: { ...later.caret!, block: 3 } };
+    expect
+      .soft(typing(before, typed, ONE, undefined, { secondTarget: wrongClick }).below)
+      .toEqual(gone);
+    const lateClick = { ...later, t: 40 };
+    expect(typing(before, typed, ONE, undefined, { secondTarget: lateClick }).below).toEqual(gone);
+  });
+
+  it('10: a repeated Enter suffix cannot hide losses in the following paragraph', () => {
+    const following = [
+      row({ block: 2, text: 'Observations change.', base: 136 }),
+      row({ block: 2, text: 'Measurements explain variance.', base: 148 }),
+      row({ block: 2, text: 'Replication reduces noise.', base: 160 }),
+    ];
+    const original = [
+      row({ block: 1, text: 'Our initial measurements suggest', base: 88 }),
+      row({ block: 1, text: 'an effect. Observations change.', base: 100 }),
+      row({ block: 1, text: 'Counterexamples also matter.', base: 112 }),
+      row({ block: 1, text: 'Replication improves confidence.', base: 124 }),
+      ...following,
+    ];
+    const before = frame(original, {
+      caret: caret({ block: 1, top: 92, bottom: 102, before: 'an effect. ' }),
+    });
+    const split = frame(
+      [
+        original[0]!,
+        row({ block: 1, text: 'an effect.', base: 100 }),
+        row({ block: 2, text: 'Observations change.', base: 112 }),
+        ...shift(original.slice(2), () => 12).map((r) => ({ ...r, block: r.block + 1 })),
+      ],
+      { t: 20, caret: caret({ block: 2, top: 104, bottom: 114 }) },
+    );
+    const joined = { ...before, t: 60 };
+    const missing = {
+      ...split,
+      rows: split.rows.filter((r) => r.block !== 3 || r.base === 172),
+      t: 30,
+    };
+    const recovered = { ...split, t: 40 };
+    const typed = [split, missing, recovered, joined];
+    expect(typing(before, [split, joined], ONE, before, { split }).below.n).toBe(0);
+    expect.soft(typing(before, typed, ONE, before, { split }).below).toEqual({
+      n: 2,
+      what: [
+        'p1 gone below the caret: "Observations change."',
+        'p1 gone below the caret: "Measurements explain variance."',
+      ],
+    });
+    const gone = { n: 1, what: ['p1 gone below the caret: "Measurements explain variance."'] };
+    expect.soft(typing(before, typed, ONE, before).below).toEqual(gone);
+    const wrongSplit = { ...split, caret: { ...split.caret!, block: 3 } };
+    expect(typing(before, typed, ONE, before, { split: wrongSplit }).below).toEqual(gone);
   });
 
   it('12: the gap a new paragraph opens, against the paper’s', () => {
@@ -461,6 +520,67 @@ describe('landing (14, 15, 17)', () => {
       n: 1,
       what: ['p1 gone: "after 4"'],
     });
+  });
+
+  const grownWindow = frame(
+    [
+      ...heldFour.rows.slice(0, 2),
+      row({ block: 1, text: 'a gained line', base: 124, left: 54, right: 288 }),
+      ...four(12, 3),
+    ],
+    { sheets: [1] },
+  );
+  const offWindowCopy = row({
+    block: 8,
+    text: 'after 4',
+    sheet: 2,
+    base: 90,
+    left: 54,
+    right: 288,
+  });
+  const settledWithCopy = (rows: Row[]) =>
+    frame([...rows, offWindowCopy], { sheets: [1, 2], allSheets: true });
+
+  it('14, 15: an existing copy off-window cannot mask a lost tail or turn it into a jump', () => {
+    const edited = new Set([1]);
+    const landed = landing(heldFour, [grownWindow, settledWithCopy(grownWindow.rows)], edited, TWO);
+    expect.soft(landed.moved).toEqual({ n: 1, what: ['p1 gone: "after 4"'] });
+    expect(landed.jumped.n).toBe(0);
+  });
+
+  it('14, 15: a tail that truly moves off-window is followed even alongside an existing copy', () => {
+    const movedTail = { ...four()[3]!, sheet: 2 };
+    const edited = new Set([1]);
+    const partial = landing(heldFour, [grownWindow], edited, TWO);
+    expect([partial.moved.n, partial.jumped.n]).toEqual([0, 0]);
+    const settled = settledWithCopy([...grownWindow.rows, movedTail]);
+    const landed = landing(heldFour, [grownWindow, settled], edited, TWO);
+    expect(landed.moved.n).toBe(0);
+    expect(landed.jumped).toEqual({ n: 1, what: ['p1 col 0 -> p2 col 0: "after 4"'] });
+    const rightColumn = settledWithCopy([
+      { ...movedTail, left: 306, right: 540 },
+      ...grownWindow.rows,
+    ]);
+    const jumpedRight = landing(heldFour, [grownWindow, rightColumn], edited, TWO);
+    expect.soft(jumpedRight.moved.n).toBe(0);
+    expect(jumpedRight.jumped).toEqual({ n: 1, what: ['p1 col 0 -> p2 col 1: "after 4"'] });
+  });
+
+  it('14, 15: an existing copy cannot hide an off-window rebreak of the same source words', () => {
+    const beforeBreak = grownWindow.rows.slice(0, -1);
+    const rebroken = frame(
+      [...beforeBreak, row({ block: 2, text: 'after 3 after', base: 160, left: 54, right: 288 })],
+      { sheets: [1] },
+    );
+    const last = row({ block: 2, text: '4', sheet: 2, base: 84, left: 54, right: 288 });
+    const settled = settledWithCopy([...rebroken.rows, last]);
+    const withoutCopy = { ...settled, rows: settled.rows.filter((r) => r !== offWindowCopy) };
+    const edited = new Set([1]);
+    const moved = { n: 2, what: ['p1 gone: "after 3"', 'p1 gone: "after 4"'] };
+    expect(landing(heldFour, [rebroken, withoutCopy], edited, TWO).moved).toEqual(moved);
+    const landed = landing(heldFour, [rebroken, settled], edited, TWO);
+    expect.soft(landed.moved).toEqual(moved);
+    expect(landed.jumped.n).toBe(0);
   });
 
   it('14: a paragraph rebroken while typing and put back when the build lands', () => {

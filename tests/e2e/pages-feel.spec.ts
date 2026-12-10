@@ -35,6 +35,7 @@ import {
   newParagraphGap,
   typedBlocks,
   typing,
+  type TypingEvidence,
   worst,
 } from '../../scripts/pages/feel/frames.ts';
 import { type Frame, installRecorder, type RecorderApi } from '../../scripts/pages/feel/record.ts';
@@ -456,8 +457,9 @@ const citeAndMaths =
       // The caret should be right after it, as a person clicking there sees it. Where it is not,
       // that is counted (11), and the person types where the caret is (13 then counts the file).
       await still(page);
-      const caret = (await snapshot(page, 'caret')).caret;
-      ctx.note(`${what}Caret`, caret ?? null);
+      const { t, caret } = await snapshot(page, 'caret');
+      ctx.note(`${what}Caret`, caret);
+      if (what === 'math') ctx.note('secondTarget', { t, caret });
       const before = caret?.before ?? '';
       if (!bare(before).endsWith(bare(at.text).slice(-3)))
         ctx.misplaced(
@@ -1108,7 +1110,13 @@ for (const paper of PAPERS)
         // Typing (not undo): from the frame before the first key.
         const restFrame = aim.at(-1) ?? typed[0];
         if (edit.typed !== false && restFrame && typed.length) {
-          const t = typing(restFrame, typed, g, before);
+          const evidence: TypingEvidence = {
+            split: split && { t: split.t, caret: split.caret },
+            secondTarget: notes.secondTarget as TypingEvidence['secondTarget'],
+          };
+          if (process.env.FEEL_DEBUG && (evidence.split || evidence.secondTarget))
+            notes.typingEvidence = evidence;
+          const t = typing(restFrame, typed, g, before, evidence);
           add(9, t.above.n, where, t.above.what);
           add(10, t.below.n, where, t.below.what);
           add(11, t.caret.n, where, t.caret.what);

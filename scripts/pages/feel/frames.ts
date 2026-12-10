@@ -209,21 +209,24 @@ function byText(rows: Row[]) {
   return by;
 }
 
-/** Each row of `now` with the nearest row of `then` that has its text. */
-export function follow(then: Row[], now: Row[]) {
+type CanMatch = (was: Row, now: Row) => boolean;
+
+/** Each row of `now` with the nearest eligible row of `then` that has its text. */
+export function follow(then: Row[], now: Row[], canMatch?: CanMatch) {
   const by = byText(then);
   return now
     .filter((r) => isText(r) && norm(r.text))
     .map((r) => {
-      const c = by.get(norm(r.text));
-      const was = c?.reduce((a, b) => (distance(b, r) < distance(a, r) ? b : a)) ?? null;
+      const copies = by.get(norm(r.text));
+      const c = canMatch ? copies?.filter((was) => canMatch(was, r)) : copies;
+      const was = c?.length ? c.reduce((a, b) => (distance(b, r) < distance(a, r) ? b : a)) : null;
       return { now: r, was };
     });
 }
 
 /** Match individual occurrences, taking the closest pairs first so a new copy cannot take the
  * place of one still drawn where it was. */
-function matchOccurrences(then: Row[], now: Row[]) {
+function matchOccurrences(then: Row[], now: Row[], canMatch?: CanMatch) {
   const by = byText(then);
   const matches = new Map<Row, Row>();
   const matched = new Set<Row>();
@@ -231,11 +234,16 @@ function matchOccurrences(then: Row[], now: Row[]) {
     const earlier = by.get(text);
     if (!earlier) continue;
     if (rows.length === 1 && earlier.length === 1) {
+      if (canMatch && !canMatch(earlier[0]!, rows[0]!)) continue;
       matches.set(rows[0]!, earlier[0]!);
       matched.add(earlier[0]!);
       continue;
     }
-    const pairs = rows.flatMap((r) => earlier.map((was) => ({ r, was, d: distance(was, r) })));
+    const pairs = rows.flatMap((r) =>
+      earlier
+        .filter((was) => !canMatch || canMatch(was, r))
+        .map((was) => ({ r, was, d: distance(was, r) })),
+    );
     pairs.sort((a, b) => a.d - b.d);
     for (const { r, was } of pairs) {
       if (matches.has(r) || matched.has(was)) continue;
@@ -329,12 +337,25 @@ function rebroken(anew: Map<number, string[]>, gone: Map<number, string[]>): str
 }
 const put = (m: Map<number, string[]>, b: number, s: string) => m.set(b, [...(m.get(b) ?? []), s]);
 
+export type TypingEvidence = {
+  /** The observed caret after Enter in a scripted split and join. */
+  split?: Pick<Frame, 't' | 'caret'>;
+  /** The observed second click in a scripted edit that leaves the paragraph structure intact. */
+  secondTarget?: Pick<Frame, 't' | 'caret'>;
+};
+
 /**
  * Typing: `rest` is the frame before the first key, `frames` every frame from the first key on.
  * Rows are followed by their text; the caret's block is the edited one. `all` is the page at rest
  * on every sheet (a snapshot): where a line now drawn was, when it was on a sheet out of the window.
  */
-export function typing(rest: Frame, frames: Frame[], g: FrameGeometry, all?: Frame): Typing {
+export function typing(
+  rest: Frame,
+  frames: Frame[],
+  g: FrameGeometry,
+  all?: Frame,
+  evidence?: TypingEvidence,
+): Typing {
   const out: Typing = {
     above: { n: 0, what: [] },
     below: { n: 0, what: [] },
@@ -349,6 +370,12 @@ export function typing(rest: Frame, frames: Frame[], g: FrameGeometry, all?: Fra
   const at0 = restCaret ?? (first ? caretRow(first) : null);
   const at0Geometry = !restCaret && first ? geometryFor(first, g) : restGeometry;
   const edited0 = rest.caret?.block ?? first?.caret?.block ?? -1;
+  const split = evidence?.split;
+  const splitBlock =
+    rest.caret && split && split.t >= rest.t && split.caret?.block === edited0 + 1
+      ? edited0 + 1
+      : undefined;
+  const secondTarget = evidence?.secondTarget;
   const above0 = at0
     ? rest.rows.filter(
         (r) => isText(r) && norm(r.text) && r !== at0 && before(r, at0, restGeometry, at0Geometry),
@@ -362,18 +389,28 @@ export function typing(rest: Frame, frames: Frame[], g: FrameGeometry, all?: Fra
   let at: Row | null = at0;
   let atGeometry = at0Geometry;
   let block = edited0;
-  let editedInReference = new Set([edited0]);
   for (const f of frames) {
     const current = geometryFor(f, g);
     const now = caretRow(f);
     if (now) {
       at = now;
       atGeometry = current;
-      if (f.caret!.block !== block) {
-        block = f.caret!.block;
-        editedInReference = new Set([edited0]);
-      }
     }
+    if (f.caret) block = f.caret.block;
+    // Enter adds one galley child right after the old caret block. While it is split, the new
+    // child is the second half of the edit, and the following children's indices are one higher.
+    const activeSplit = splitBlock !== undefined && block === splitBlock ? splitBlock : undefined;
+    const referenceBlock = (r: Row) =>
+      activeSplit !== undefined && r.block >= activeSplit ? r.block - 1 : r.block;
+    const sameParagraph: CanMatch | undefined =
+      activeSplit === undefined ? undefined : (was, now) => was.block === referenceBlock(now);
+    const secondBlock =
+      secondTarget &&
+      secondTarget.t >= rest.t &&
+      f.t >= secondTarget.t &&
+      secondTarget.caret?.block === block
+        ? block
+        : undefined;
     const mine = f.rows.filter((r) => isText(r) && r.block === block).length;
     const growth = mine - restCount;
     const same = growth === 0 || mine === 0;
@@ -404,14 +441,12 @@ export function typing(rest: Frame, frames: Frame[], g: FrameGeometry, all?: Fra
     }
     const anew = new Map<number, string[]>();
     const gone = new Map<number, string[]>();
-    const { matches, matched } = matchOccurrences(restText, f.rows);
-    // Block numbers are positions within one frame. Follow surviving rows back to the old block
-    // when the caret moves, keeping its identity if typing then changes its last matching row.
-    for (const [row, was] of matches) if (row.block === block) editedInReference.add(was.block);
+    const { matches, matched } = matchOccurrences(restText, f.rows, sameParagraph);
     const known = outsideWindow?.length
       ? matchOccurrences(
           outsideWindow,
           f.rows.filter((r) => !matches.has(r)),
+          sameParagraph,
         ).matches
       : null;
     for (const now of f.rows) {
@@ -425,7 +460,7 @@ export function typing(rest: Frame, frames: Frame[], g: FrameGeometry, all?: Fra
       if (!was) {
         put(
           anew,
-          now.block,
+          referenceBlock(now),
           `p${now.sheet} broken anew below the caret: "${now.text.slice(0, 40)}"`,
         );
         continue;
@@ -451,7 +486,7 @@ export function typing(rest: Frame, frames: Frame[], g: FrameGeometry, all?: Fra
     // Lost lines below the edit, allowing new lines to push the tail out of the window.
     if (at) {
       const belowEdit = restText.filter(
-        (r) => !kept.has(r) && r !== at0 && !editedInReference.has(r.block),
+        (r) => !kept.has(r) && r !== at0 && r.block !== edited0 && r.block !== secondBlock,
       );
       const pushed = pushedPastLast(
         belowEdit,
@@ -584,6 +619,10 @@ export function landing(
   const heldText = held.rows.filter((r) => isText(r) && norm(r.text));
   const outsideEdit = heldText.filter((r) => !edited.has(r.block));
   const heldGeometry = geometryFor(held, g);
+  // Landing lays out the same source. A row beyond the held sheets must come from the same
+  // galley child to establish that a held line moved there.
+  const heldSheets = new Set(held.sheets);
+  const canLand: CanMatch = (was, now) => heldSheets.has(now.sheet) || was.block === now.block;
   for (const f of frames) {
     const current = geometryFor(f, g);
     const mine = f.rows.filter((r) => isText(r) && edited.has(r.block)).length;
@@ -593,7 +632,11 @@ export function landing(
     const anew = new Map<number, string[]>();
     const gone = new Map<number, string[]>();
     const shown = shownIn(held, f);
-    const { matches, matched } = matchOccurrences(heldText, f.rows);
+    const { matches, matched } = matchOccurrences(
+      heldText,
+      f.rows,
+      f.allSheets ? canLand : undefined,
+    );
     for (const now of f.rows) {
       if (!isText(now) || !norm(now.text)) continue;
       const was = matches.get(now);
@@ -652,7 +695,10 @@ export function landing(
   const last = frames.at(-1);
   if (last) {
     const settled = geometryFor(last, g);
-    for (const { now: was, was: now } of follow(last.rows, held.rows)) {
+    const canFollow: CanMatch | undefined = last.allSheets
+      ? (now, was) => canLand(was, now)
+      : undefined;
+    for (const { now: was, was: now } of follow(last.rows, held.rows, canFollow)) {
       if (!now) continue;
       const from = columnOf(was, heldGeometry);
       const to = columnOf(now, settled);
