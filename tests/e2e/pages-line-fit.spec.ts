@@ -27,7 +27,6 @@ import {
   atRest,
   choosePages,
   clickAfter,
-  editorText,
   person,
   run,
   savedBytes,
@@ -88,6 +87,13 @@ function paper(paragraphs = PARAGRAPHS) {
 }
 
 const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
+
+async function exported(page: Page): Promise<string> {
+  const res = await page.request.get(`/projects/${projectOf(page)}/export`);
+  expect(res.status()).toBe(200);
+  const { entries } = await readZip(new Uint8Array(await res.body()));
+  return Buffer.from(entries.find((entry) => entry.path === 'main.tex')!.bytes).toString();
+}
 
 /** The newest build has finished and succeeded (a build after `after`, if given). */
 async function built(page: Page, after = '') {
@@ -384,7 +390,7 @@ test('an unpinned line with a wide raw command keeps its wrapped text clear of t
       Math.min(...after.fragments.map((r) => r.top)),
     );
   }
-  expect(await editorText(page)).toBe(source);
+  await savedBytes(page, source, () => exported(page), { within: 30_000 });
 });
 
 test('Backspace at a paragraph start keeps the preceding paragraph’s lines above the join', async ({
@@ -436,17 +442,7 @@ test('Backspace at a paragraph start keeps the preceding paragraph’s lines abo
   await page.keyboard.press('Backspace');
   expect((await preceding()).slice(0, above.length)).toEqual(above);
   const want = source.replace(`${before}\n\n${right}`, `${before}${right}`);
-  await savedBytes(
-    page,
-    want,
-    async () => {
-      const res = await page.request.get(`/projects/${projectOf(page)}/export`);
-      expect(res.status()).toBe(200);
-      const { entries } = await readZip(new Uint8Array(await res.body()));
-      return Buffer.from(entries.find((entry) => entry.path === 'main.tex')!.bytes).toString();
-    },
-    { within: 30_000 },
-  );
+  await savedBytes(page, want, () => exported(page), { within: 30_000 });
 
   // Leaving the joined paragraph lets TeX choose new breaks for all of it. The fixture only
   // exercises freezing if an unrestricted break changes one of the lines we compared.
