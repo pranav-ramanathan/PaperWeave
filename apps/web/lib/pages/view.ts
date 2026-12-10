@@ -67,6 +67,7 @@ import {
   canvasMeasure,
   type FontKey,
   keepLines,
+  LAST_SHRINK,
   type Line,
   lineDecorations,
   type Para,
@@ -170,8 +171,8 @@ type Part = {
   wide?: boolean;
   /**
    * It is on its pin's lines, and one of them is wider than its room as drawn even with its
-   * spaces shrunk by all they may be (a formula of it is open in its field): the browser wraps
-   * that line onto a row TeX did not make.
+   * spaces shrunk by all they may be (lines.ts `LAST_SHRINK`; a formula of it is open in its
+   * field): the browser wraps that line onto a row TeX did not make.
    */
   over?: boolean;
   /** Its lines are an estimate (far.ts): it is far from the screen and not broken yet. */
@@ -607,7 +608,10 @@ function partOf(
       if (ctx.wide.has(node)) [lines, wide] = [null, true];
     }
     pinned = !!lines;
-    wraps = pinned && over;
+    // Kept on TeX's lines though too wide (an atom drawn unlike the PDF, a formula open): its
+    // spaces give as far as the page ever let them, so that it ends at its column, not past it.
+    if (lines && over) lines = pinnedLines(para, pin.ends, at, ctx.measure, LAST_SHRINK) ?? lines;
+    wraps = !!lines && over && tooWide(para, lines, at);
     if (lines && had && !had.rough && !sameEnds(had.lines, lines)) ctx.moved.add(node);
   }
   if (!lines) {
@@ -1934,7 +1938,13 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const typingOf = (old: EditorState, state: EditorState): Typing | null => {
     const $head = state.selection.$head;
     if (!$head.parent.inlineContent) return null;
-    const was = ctx.texts.get(old.selection.$head.parent);
+    // Its lines before: those of the block that started where it starts, if one did (a block
+    // joined to the one before it by Backspace goes on from that one's lines), else of the block
+    // the caret was in. Only lines whose text the change left alone are kept (`frozenOf`).
+    const at = $head.start();
+    const $at = at <= old.doc.content.size ? old.doc.resolve(at) : null;
+    const from = $at?.parent.inlineContent && $at.start() === at ? $at.parent : null;
+    const was = ctx.texts.get(from ?? old.selection.$head.parent);
     return was ? { node: $head.parent, offset: $head.parentOffset, was } : null;
   };
 
