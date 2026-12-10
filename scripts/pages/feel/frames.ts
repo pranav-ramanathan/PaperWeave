@@ -375,7 +375,10 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry, all?: Frame): 
     const gone = new Map<number, string[]>();
     const { matches, matched } = matchOccurrences(restText, f.rows);
     const known = outsideWindow?.length
-      ? matchOccurrences(outsideWindow, f.rows.filter((r) => !matches.has(r))).matches
+      ? matchOccurrences(
+          outsideWindow,
+          f.rows.filter((r) => !matches.has(r)),
+        ).matches
       : null;
     for (const now of f.rows) {
       if (!isText(now) || !norm(now.text)) continue;

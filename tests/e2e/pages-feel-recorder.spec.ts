@@ -94,7 +94,9 @@ test('the recorder exempts a selected margin mark and counts it when idle', asyn
   const button = block.locator('.pg-mark');
   const readForeign = async () =>
     foreign(
-      await page.evaluate(() => (window as unknown as { __feel: RecorderApi }).__feel.snapshot('mark')),
+      await page.evaluate(() =>
+        (window as unknown as { __feel: RecorderApi }).__feel.snapshot('mark'),
+      ),
     );
   await expect(button).toBeVisible();
   expect(await readForeign()).toEqual(['p1 a mark in the margin: "\\label{selected}"']);

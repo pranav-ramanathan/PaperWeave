@@ -221,7 +221,9 @@ export function rest(
       const drawnSize = Math.round(r.size * 100);
       const pdfSize = Math.round(l.body * 100);
       const resized =
-        drawnSize > 0 && pdfSize > 0 && Math.abs(drawnSize - pdfSize) * 100 > pdfSize * SIZE_PERCENT;
+        drawnSize > 0 &&
+        pdfSize > 0 &&
+        Math.abs(drawnSize - pdfSize) * 100 > pdfSize * SIZE_PERCENT;
       if (Math.abs(dy) > BASE_PT || Math.abs(dl) > LEFT_PT || Math.abs(dr) > RIGHT_PT || resized)
         out.placed.what.push(
           `p${n} off by ${dy.toFixed(2)} down, ${dl.toFixed(2)} left, ${dr.toFixed(2)} right${resized ? `, drawn at ${r.size} pt, the PDF’s ${l.body} pt` : ''}: "${l.text.slice(0, 50)}"`,
