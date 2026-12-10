@@ -215,14 +215,14 @@ export function installRecorder() {
     const bottom = sheets[sheets.length - 1]!.r.bottom + 2;
     const rows: Row[] = [];
     // Hit tests: what is on top at a point, if in the window and in the view. The app's own bars
-    // are not the page's: its toolbar, and Pages' status bar that floats at the window's top
-    // (what it is over depends on where the page is scrolled, and what it says on how long the
-    // build takes).
+    // (its toolbar, and what is in it) are not the page's: they are outside the view, and the
+    // pages scroll under them as under the window's edge. Anything of the view itself that is on
+    // top of a line hides it, a note that stays at the window's top as the pages scroll included.
     let over = '';
     const coveredAt = (block: Element, x: number, y: number) => {
       if (x < 0 || y < 0 || x >= W || y >= H) return null;
       const hit = document.elementFromPoint(x, y);
-      if (!hit || !view.contains(hit) || hit.closest('.pages-bar')) return null;
+      if (!hit || !view.contains(hit)) return null;
       if (block.contains(hit)) return 0;
       over = `${hit.tagName.toLowerCase()}${[...hit.classList].map((c) => `.${c}`).join('')}`;
       return 1;
@@ -640,7 +640,9 @@ export function installRecorder() {
       .filter(Boolean)
       .sort();
     // What a PDF does not print: drawn LaTeX, a citation drawn as its key, and anything over a sheet
-    // that is not the galley, a sheet or a page number (a note, a chip, a strip, a mark).
+    // that is not the galley, a sheet or a page number (a note, a chip, a strip, a mark), wherever
+    // it is held: a status that stays at the top of the window as the pages scroll under it is
+    // drawn over the page all the same.
     const foreign: Foreign[] = [];
     for (const row of rows)
       if ((row.kind === 'line' || row.kind === 'box') && /\\[A-Za-z@]/.test(row.text))
@@ -705,9 +707,6 @@ export function installRecorder() {
       if (el.classList.contains('pg-sheet') || el.classList.contains('pg-folio')) return;
       const holds = el.contains(galley) || el.querySelector('.pg-sheet');
       if (!holds) {
-        // A bar that stays on screen as the pages scroll under it is the app's, not the page's.
-        const pos = getComputedStyle(el).position;
-        if (pos === 'sticky' || pos === 'fixed') return;
         if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
         const s = paints(el) ? overSheet(el) : null;
         if (s) {
@@ -722,6 +721,34 @@ export function installRecorder() {
       for (const c of el.children) visit(c as HTMLElement);
     };
     visit(view as HTMLElement);
+    // And in the galley, beside the paper's text: a mark drawn in the margin for what prints nothing
+    // (a label, a comment), but where the pointer is on it or the keyboard has reached it; and a box
+    // drawn round a part of the page being typed in as text (a title's field). The caret and the
+    // selection are all a PDF viewer draws there.
+    for (const el of galley.querySelectorAll<HTMLElement>('.pg-mark')) {
+      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (el.matches(':hover, :focus-visible')) continue;
+      const s = overSheet(el);
+      if (s)
+        foreign.push({
+          sheet: s.n,
+          what: 'a mark in the margin',
+          text: el.getAttribute('aria-label') ?? '',
+        });
+    }
+    const typedIn = document.activeElement;
+    if (typedIn instanceof HTMLElement && typedIn !== galley && galley.contains(typedIn)) {
+      const cs = getComputedStyle(typedIn);
+      const ring =
+        cs.boxShadow !== 'none' || (parseFloat(cs.outlineWidth) > 0 && cs.outlineStyle !== 'none');
+      const s = typedIn.isContentEditable && ring ? overSheet(typedIn) : null;
+      if (s)
+        foreign.push({
+          sheet: s.n,
+          what: 'a box round the part typed in',
+          text: clean(typedIn.innerText ?? '').slice(0, 60),
+        });
+    }
     // The caret, and the character just before it.
     let caret: Caret | null = null;
     const sel = getSelection();
