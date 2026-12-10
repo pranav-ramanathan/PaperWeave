@@ -190,9 +190,20 @@ test('a click just before the first word of a wrapped line puts the caret there'
 }) => {
   test.setTimeout(10 * 60_000);
   const page = await open(browser, 'twocol');
-  const source = sourceOf('twocol');
   const paragraph = 'Papers are written in the same source format';
   await scrollTo(page, paragraph);
+
+  // Words typed at the end of the paragraph: until their build lands, the paragraph's lines are
+  // wrapped by the browser, as any paragraph just typed in is.
+  const end = 'for every page of the paper.';
+  const typed = ' Every line counts.';
+  const last = await charOf(page, end, end.replace(/\s/g, '').length);
+  await page.mouse.click(last!.right - 0.6, (last!.top + last!.bottom) / 2);
+  await expect
+    .poll(async () => (await caretOf(page))?.before.trimEnd().endsWith('paper.'))
+    .toBe(true);
+  await keysArrive(page, typed.length, () => page.keyboard.type(typed, { delay: 30 }));
+  const source = insertAfter(sourceOf('twocol'), end, typed);
 
   // The first line of the paragraph after its first that it wrapped onto after a space (not
   // inside a hyphenated word): its first word, the text before it, and where its first letter is
@@ -233,29 +244,40 @@ test('a click just before the first word of a wrapped line puts the caret there'
     { GALLEY, paragraph },
   );
   expect(line, 'the paragraph has a line it wrapped onto after a space').not.toBeNull();
+  const words = line!.before.trim().split(/\s+/).slice(-4);
+  const previous = words.at(-1)!;
+  /** Where the caret is to be: at the left edge of the word's first letter, on its line. */
+  const atTheWord = async (when: string) => {
+    const letter = (await charOf(page, `${previous}${line!.word}`, previous.length + 1))!;
+    const caret = await caretOf(page);
+    expect(caret, 'a caret in the text').not.toBeNull();
+    expect(
+      {
+        // Within a point (4/3 of a pixel) of the letter's left edge.
+        left: Math.abs(caret!.box.left - letter.left) <= 4 / 3,
+        onTheLine: caret!.box.bottom > letter.top && caret!.box.top < letter.bottom,
+      },
+      `${when}, the caret is drawn at the left edge of the line that starts with "${line!.word}", where it was clicked (it is drawn at x ${caret!.box.left.toFixed(1)}, y ${caret!.box.top.toFixed(1)}; the line is at x ${letter.left.toFixed(1)}, y ${letter.top.toFixed(1)})`,
+    ).toEqual({ left: true, onTheLine: true });
+    return caret!.box;
+  };
 
-  // Clicked where a person would, just inside the left edge of its first letter.
-  const at = { x: line!.box.left + 0.6, y: (line!.box.top + line!.box.bottom) / 2 };
-  await page.mouse.click(at.x, at.y);
-  await atRest(page);
+  // Clicked where a person would, just inside the left edge of its first letter, at once.
+  await page.mouse.click(line!.box.left + 0.6, (line!.box.top + line!.box.bottom) / 2);
   await drawn(page);
-  const caret = await caretOf(page);
-  expect(caret, 'a caret in the text').not.toBeNull();
-  expect(
-    {
-      // Within a point (4/3 of a pixel) of the letter's left edge.
-      left: Math.abs(caret!.box.left - line!.box.left) <= 4 / 3,
-      onTheLine: caret!.box.bottom > line!.box.top && caret!.box.top < line!.box.bottom,
-    },
-    `the caret is drawn at the left edge of the line that starts with "${line!.word}", where it was clicked (it was drawn at x ${caret!.box.left.toFixed(1)}, y ${caret!.box.top.toFixed(1)}; the line is at x ${line!.box.left.toFixed(1)}, y ${line!.box.top.toFixed(1)})`,
-  ).toEqual({ left: true, onTheLine: true });
+  const clicked = await atTheWord('Clicked');
   // And it stays there.
   await drawn(page);
-  expect((await caretOf(page))!.box).toEqual(caret!.box);
+  expect((await caretOf(page))!.box).toEqual(clicked);
+  await expect.poll(() => editorText(page)).toBe(source);
+  await typingSaved(page);
+  // The build of the words typed lands, and the paragraph is drawn again under the caret.
+  await atRest(page);
+  await drawn(page);
+  await atTheWord('Once the build has landed');
 
-  // What is typed lands before that word, and is drawn on that line.
+  // What is typed lands before that word, and is drawn at the start of that line.
   await keysArrive(page, 1, () => page.keyboard.type('Q'));
-  const words = line!.before.trim().split(/\s+/).slice(-4);
   const anchor = new RegExp(
     `${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+')}\\s+(?=${line!.word})`,
   );
@@ -267,13 +289,12 @@ test('a click just before the first word of a wrapped line puts the caret there'
     .toBe(want);
   await typingSaved(page);
   await drawn(page);
-  // The letter is drawn at the start of the line that starts with the word: on the word's line,
-  // and the letter before it on a line above. (The page itself may have moved since the click: a
-  // note on the PDF being behind comes and goes above the pages.)
+  // On the word's line, and the letter before it on a line above. (The page itself may have
+  // moved since the click: a note on the PDF being behind comes and goes above the pages.)
   const q = await charOf(page, `Q${line!.word}`, 1);
   const word = await charOf(page, `Q${line!.word}`, 2);
-  const before = await charOf(page, `${words.at(-1)}Q${line!.word}`, words.at(-1)!.length);
-  expect(q && word && before, `"${words.at(-1)} Q${line!.word}" is drawn`).toBeTruthy();
+  const before = await charOf(page, `${previous}Q${line!.word}`, previous.length);
+  expect(q && word && before, `"${previous} Q${line!.word}" is drawn`).toBeTruthy();
   expect(
     {
       onTheWordsLine: Math.abs(q!.top - word!.top) < 1,
