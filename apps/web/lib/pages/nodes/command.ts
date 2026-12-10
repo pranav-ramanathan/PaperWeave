@@ -232,8 +232,10 @@ const CSS = `
 .pw-c.pw-c-sup{font-size:.7em;position:relative;top:-.45em;line-height:0}
 /* \textsubscript: small, and lowered as TeX lowers a subscript of text. */
 .pw-c.pw-c-sub{font-size:.7em;position:relative;top:.2em;line-height:0}
-/* A citation not built yet: a mark in the text's colour in the middle of the room it will take. */
-.pw-c.pw-c-room{text-align:center}
+/* A citation not built yet: a mark in the text's colour in the middle of the room it will take,
+   the room on either side of it as padding (show). Inline, as a citation by its key was: drawn as
+   a box (an inline-block), a press on it in a paragraph the page broke itself did not select it,
+   and Enter did not open it (pages-cite.spec.ts, a co-author's change). */
 .pw-c.pw-c-box{display:inline-block;vertical-align:baseline}
 .pw-c-fit{display:inline-block;transform-origin:0 50%}
 /* The face the build set a command in (G1-F27): TeX's sans is Computer Modern's (KaTeX's copy of
@@ -255,6 +257,7 @@ const CSS = `
    wide as it is drawn, never a box of the PDF's width that its letters wrap inside. */
 .pg-root[data-reading] .pw-c.pw-c-box{width:auto!important;overflow-wrap:normal}
 .pg-root[data-reading] .pw-c-fit{transform:none!important}
+.pg-root[data-reading] .pw-c.pw-c-room{padding:0!important}
 .pw-c-quiet{display:inline-block;width:0;overflow:visible}
 .pw-c-quiet::before{content:'\\00b7';color:${MUTED};position:absolute;left:0}
 /* On the sheets a citation that prints nothing (\\nocite) draws nothing, as the PDF: its dot is
@@ -534,9 +537,12 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       const box = boxOf(shown, marksOf(this.node));
       // A citation not built yet: its mark in the middle of the room its print is likely to take.
       const room = shown.room === undefined ? null : roomOf(shown.room, marksOf(this.node));
-      dom.style.width = box ? `${box.em}em` : room ? `${room}em` : '';
+      const mark = room === null ? null : roomOf(shown.text, marksOf(this.node));
+      const side = room !== null && mark !== null ? Math.max(0, (room - mark) / 2) : 0;
+      dom.style.width = box ? `${box.em}em` : '';
+      dom.style.paddingLeft = dom.style.paddingRight = side ? `${side.toFixed(4)}em` : '';
       if (room) {
-        dom.classList.add('pw-c-box', 'pw-c-room');
+        dom.classList.add('pw-c-room');
         dom.replaceChildren(shown.text);
       } else if (box) {
         dom.classList.add('pw-c-box');
@@ -720,6 +726,8 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       current = byDom.get(this.dom) ?? null;
       const dom = this.dom;
       dom.className = `pw-c pw-${this.kind.type} pw-open`;
+      // (A placeholder's room around its mark is not the field's.)
+      dom.style.paddingLeft = dom.style.paddingRight = '';
       dom.replaceChildren(mini.dom, note);
       dom.removeAttribute('role');
       dom.removeAttribute('aria-label');
