@@ -14,6 +14,7 @@ import {
   readPara,
   type Setting,
   slackOf,
+  tooWide,
   widthOf,
   wordEnd,
 } from './lines';
@@ -459,6 +460,29 @@ test('each line starts with at most one column offset', () => {
   expect(decorations.filter((d) => d.spec.key === 'column-offset').map((d) => d.from)).toEqual([
     28, 36,
   ]);
+});
+
+test('a line TeX’s breaker leaves too wide, kept so by the view (`overfull`): its spaces give down to a quarter of the face’s, so that it ends at its column (line-fit)', () => {
+  // Four words held by ties, so one line: 112 px of letters and three spaces of 3 px. In 112 px,
+  // its letters at their least (97%) and its spaces at two thirds of the face's, it is 114.64 px.
+  // The view keeps such a line where an atom of it is drawn wider than the PDF printed it (the
+  // owner's paper: `\yrcite{Samuel59}` drawn as its LaTeX), and it wrapped onto a row the layout
+  // had not counted: the paragraph ran 12 px down onto the next. Its spaces go on giving, as far
+  // as the page ever let them (`LAST_SHRINK`).
+  const tied: Measure = (text) =>
+    [...text].reduce((w, c) => w + (c === ' ' || c === ' ' ? 3 : 7), 0);
+  const p = para('aaaa bbbb cccc dddd');
+  const at: Setting = { width: 112, indent: 0, justify: true };
+  const { lines } = breakText(p, at, tied, { policy: 'tex', overfull: () => true });
+  expect(lines).toHaveLength(1);
+  expect(lines[0].fit).toBe(1 - FIT);
+  expect(drawnWidth(p, lines[0])).toBeCloseTo(112 - 0.02, 6);
+  expect(tooWide(p, lines, at)).toBe(false);
+  // A quarter of a space is the least: in 110 px the line is still too wide, and is kept so.
+  const narrow = { ...at, width: 110 };
+  const over = breakText(p, narrow, tied, { policy: 'tex', overfull: () => true }).lines;
+  expect((over[0].fit ?? 1) * 3 + over[0].space).toBeCloseTo(0.75, 9);
+  expect(tooWide(p, over, narrow)).toBe(true);
 });
 
 test('squeezedLine: a line whose word spaces are drawn below half a space is found (G1-F27)', async () => {

@@ -232,7 +232,8 @@ export type BreakOptions = {
   /**
    * Whether to keep TeX's lines where one is too wide as drawn (`tooWide`), as an overfull line
    * of TeX's last pass; asked only then. The view keeps them where the width is not the face's
-   * (an atom drawn as its key, or open in a field, wider than what it stands for).
+   * (an atom drawn as its key, or open in a field, wider than what it stands for). Their spaces
+   * then give as far as the page ever let them (`LAST_SHRINK`).
    */
   overfull?: () => boolean;
 };
@@ -258,7 +259,11 @@ export function breakText(
 ): Broken {
   if (opts.policy === 'tex' && /[^ \u00a0]/.test(para.text)) {
     const tex = texLines(para, set, measure, opts.frozen ?? []);
-    if (!tooWide(para, tex.lines, set) || opts.overfull?.()) return tex;
+    if (!tooWide(para, tex.lines, set)) return tex;
+    // Kept though too wide: the same breaks, each line fitted with its spaces given further, so
+    // that it ends at its column where that is enough, not on a row the layout did not count.
+    if (opts.overfull?.())
+      return texLines(para, set, measure, opts.frozen ?? [], undefined, LAST_SHRINK);
     // A line TeX's model lets be wider than the page draws it (its last pass keeps overfull
     // lines; with a command at the PDF's width, CellFormer's paragraph did): TeX's lines with
     // any looseness allowed (`\sloppy`), which never runs a line past its column where another
@@ -521,6 +526,7 @@ function texLines(
   measure: Measure,
   frozen: readonly Kept[],
   params?: Partial<BreakParams>,
+  squeeze = SHRINK,
 ): Broken {
   const { text } = para;
   const n = text.length;
@@ -580,7 +586,7 @@ function texLines(
     }
     const avail = set.width - (li === 0 ? set.indent : 0);
     lines.push(
-      texLine(para, from, to, trail, l.hyphen, avail, set.justify && !last, measure, face),
+      texLine(para, from, to, trail, l.hyphen, avail, set.justify && !last, measure, face, squeeze),
     );
     from = to;
   });
