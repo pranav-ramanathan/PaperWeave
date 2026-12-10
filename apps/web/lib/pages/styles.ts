@@ -399,6 +399,15 @@ export type ServedLook = Pick<
     stretch?: number;
     shrink?: number;
     extraspace?: number;
+    /** The glue between blocks (TeX points); a look made before the prelude printed one has not. */
+    parskip?: { width: number };
+    abovedisplayskip?: { width: number };
+    belowdisplayskip?: { width: number };
+    topsep?: { width: number };
+    itemsep?: { width: number };
+    parsep?: { width: number };
+    leftmargini?: number;
+    flushbottom?: boolean;
   } | null;
 };
 
@@ -416,6 +425,19 @@ export function reportOf(look: ServedLook): { what: string; tex: number | null }
     { what: 'word stretch (\\fontdimen3)', tex: bp(t.stretch) },
     { what: 'word shrink (\\fontdimen4)', tex: bp(t.shrink) },
     { what: 'extra space (\\fontdimen7)', tex: bp(t.extraspace) },
+    // The glue between blocks, natural widths (sheets.ts `Skips`, spacing.ts).
+    { what: 'paragraph skip (\\parskip)', tex: bp(t.parskip?.width) },
+    { what: 'above a display (\\abovedisplayskip)', tex: bp(t.abovedisplayskip?.width) },
+    { what: 'below a display (\\belowdisplayskip)', tex: bp(t.belowdisplayskip?.width) },
+    { what: 'around a list (\\topsep)', tex: bp(t.topsep?.width) },
+    { what: 'between items (\\itemsep)', tex: bp(t.itemsep?.width) },
+    { what: 'between paragraphs of an item (\\parsep)', tex: bp(t.parsep?.width) },
+    { what: 'list indent (\\leftmargini)', tex: bp(t.leftmargini) },
+    // Not a length: 1 where TeX stretches every full column to its foot, 0 where it does not.
+    {
+      what: 'flush bottom (\\flushbottom)',
+      tex: t.flushbottom === undefined ? null : t.flushbottom ? 1 : 0,
+    },
   ];
 }
 

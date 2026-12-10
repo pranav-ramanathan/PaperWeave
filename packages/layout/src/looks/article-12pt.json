@@ -63,7 +63,7 @@
     { "name": "CMBX10", "type": "Type1", "chars": 8, "sizes": [10.91] }
   ],
   "ms": 0,
-  "v": 2,
+  "v": 3,
   "confidence": "high",
   "reasons": [],
   "usable": true,
@@ -138,6 +138,10 @@
       "shrinkUnit": "pt"
     },
     "footnotesep": 8.4,
+    "topsep": { "width": 10, "stretch": 4, "stretchUnit": "pt", "shrink": 6, "shrinkUnit": "pt" },
+    "itemsep": { "width": 5, "stretch": 2.5, "stretchUnit": "pt", "shrink": 1, "shrinkUnit": "pt" },
+    "parsep": { "width": 5, "stretch": 2.5, "stretchUnit": "pt", "shrink": 1, "shrinkUnit": "pt" },
+    "leftmargini": 29.3747,
     "tolerance": 200,
     "pretolerance": 100,
     "hyphenpenalty": 50,
