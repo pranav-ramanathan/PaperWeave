@@ -47,6 +47,10 @@
   position: relative;
   margin: 0 auto;
   overflow: clip;
+  /* Each glyph at its design width, as TeX's metrics have it, and as lines.ts measures it
+     (`canvasMeasure`): with hinting, Chrome rounds every glyph's advance to a whole pixel, and a
+     line of TeX's came out wider than its column by the sum of the roundings. */
+  text-rendering: geometricPrecision;
 }
 .pg-sheets {
   position: absolute;
@@ -218,6 +222,12 @@
 }
 .pg-l {
   white-space: pre;
+}
+/* A fitted line's letters are drawn a little smaller or larger (lines.ts `Line.fit`, an inline
+   size on the line); read as running text, they are at their size. */
+.pg-root[data-reading] .pg-l,
+.pg-root[data-reading] .pg-fit {
+  font-size: inherit !important;
 }
 /* A hyphen drawn by the style sheet, so that it is in no text: not found or copied. A screen
    reader hears the rest of its word in its place, and then, from an empty element after the

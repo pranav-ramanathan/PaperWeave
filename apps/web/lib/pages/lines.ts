@@ -64,6 +64,17 @@ export type Line = {
   space: number;
   /** The line's width before that is added (its indent not counted, its hyphen counted). */
   natural: number;
+  /**
+   * A line of TeX's that its word spaces alone could not fit to its width (`fitLine`): its
+   * letters, and the spaces' own width with them, are drawn at this share of their size. Absent:
+   * at their size.
+   */
+  fit?: number;
+  /**
+   * `natural` as drawn with the letters at `fit` of their size, measured at that size (`atShare`);
+   * its atoms, italic corrections and hyphen are at their own. Set with `fit`.
+   */
+  fitted?: number;
 };
 
 /** A CSS font, as `ctx.font` and the `font` property write it. */
@@ -547,10 +558,7 @@ function texLines(
   }
   const breaks = ends.length ? breaksAtOffsets(items, ends) : [];
   const result = breakParagraph(items, set.width * PT, { policy: 'tex', frozen: breaks, params });
-  // TeX's shrink is a third of a space; the page may give up to `SHRINK` of its own, where the
-  // face drawn is wider than TeX's model of it (G1-F18): with half, a line TeX's model let end
-  // after a command drawn at the PDF's width was drawn wider than its column and wrapped.
-  const least = -SHRINK * measure(' ', body);
+  const face = measure(' ', body);
   const lines: Line[] = [];
   let from = 0;
   result.lines.forEach((l, li) => {
@@ -570,41 +578,178 @@ function texLines(
       from = to;
       return;
     }
-    const natural =
-      widthOf(para, from, to - trail, measure) + (l.hyphen ? measure('-', fontAt(para, to)) : 0);
     const avail = set.width - (li === 0 ? set.indent : 0);
-    // TeX shrinks any line that needs it, the last one and an unjustified one too.
-    const fit = (set.justify && !last) || natural > avail - slackOf(para, from, to - trail);
-    lines.push(finish(para, from, to, trail, l.hyphen, natural, avail, fit, least));
+    lines.push(
+      texLine(para, from, to, trail, l.hyphen, avail, set.justify && !last, measure, face),
+    );
     from = to;
   });
   return { lines, frozen: result.frozen };
 }
 
-/**
- * Whether any of a block's lines is wider than its room even shrunk by all it may be (`SHRINK`):
- * the page draws the text wider than TeX's lines or TeX's model of them have it (a stand-in face,
- * a command drawn wider than it printed). Such lines are never drawn (G1-F18): they ran past the
- * column, or wrapped inside a box made for their number and hid the rest of the paragraph. A
- * block pinned on such lines is set on the page's own (settle.ts), and TeX's breaker gives way to
- * first fit (`breakText`). A hundredth of a pixel is rounding, not room.
- */
-export function tooWide(para: Para, lines: readonly Line[], set: Setting): boolean {
-  return lines.some((l, i) => {
-    let gaps = 0;
-    for (let c = l.from; c < l.to - l.trail; c++) if (isGap(para.text[c])) gaps++;
-    const avail = set.width - (i === 0 ? set.indent : 0);
-    return l.natural + l.space * gaps > avail + 0.01;
-  });
+/** A line's width as drawn: its letters at their size (`fit`), its spaces stretched. */
+export function drawnWidth(para: Para, l: Line): number {
+  let gaps = 0;
+  for (let c = l.from; c < l.to - l.trail; c++) if (isGap(para.text[c])) gaps++;
+  return (l.fitted ?? l.natural) + l.space * gaps;
 }
 
 /**
- * How much of its spaces a line may give up where the page draws it wider than TeX's model of it.
- * TeX gives up at most a third (Computer Modern's shrink); the page draws some things wider than
- * the PDF has them (an inline formula, about a tenth), and three quarters keeps such lines inside
- * their column. A line that needs more is drawn in a face wider than TeX's (settle.ts `tooWide`).
+ * Whether any of a block's lines is wider than its room even fitted as far as it may be
+ * (`fitLine`): the page draws the text wider than TeX's lines or TeX's model of them have it (a
+ * stand-in face, a command drawn wider than it printed). Such lines are never drawn (G1-F18):
+ * they ran past the column, or wrapped inside a box made for their number and hid the rest of
+ * the paragraph. A block pinned on such lines is set on the page's own (settle.ts), and TeX's
+ * breaker gives way to first fit (`breakText`). A hundredth of a pixel is rounding, not room.
  */
-export const SHRINK = 3 / 4;
+export function tooWide(para: Para, lines: readonly Line[], set: Setting): boolean {
+  return lines.some((l, i) => drawnWidth(para, l) > set.width - (i === 0 ? set.indent : 0) + 0.01);
+}
+
+/**
+ * How far a word space may be drawn from the face's own, as shares of it: a third less, TeX's
+ * least (the shrink of Computer Modern's and of Times's space), and as much again, where a space
+ * reads as a hole. A space is never drawn outside them, so that the words of a line of TeX's
+ * stand as far apart as TeX may set them, whatever the page's face makes of its width.
+ */
+export const SHRINK = 1 / 3;
+export const STRETCH = 1;
+
+/**
+ * How far a word space may give on a line the page keeps on TeX's lines though they are too wide
+ * for it (view.ts: an atom of its block is drawn otherwise than the PDF printed it, or a formula
+ * of it is open in its field): as far as the page ever let a space go, so that the line ends at
+ * its column rather than past it. A line drawn so tight is counted (`squeezedLine`).
+ */
+export const LAST_SHRINK = 3 / 4;
+
+/**
+ * How much smaller or larger a line's letters may be drawn where its word spaces cannot take
+ * what is left of its width (`fitLine`). TeX with microtype draws its glyphs up to 2% narrower or
+ * wider to fit a line; the page's face, measured, differs from TeX's metrics by a few tenths of
+ * a percent more. Three percent is not seen as a smaller type.
+ */
+export const FIT = 0.03;
+
+/**
+ * How a line of TeX's is fitted to its room (`room`): by its word spaces (`gaps` of them, the
+ * face's own `face` wide) as far as `SHRINK` and `STRETCH` let them go; what they cannot take is
+ * taken out of the letters, or given to them, within `FIT`. `sized` is the width that is drawn
+ * with the letters (the spaces' own in it), `fixed` the rest of the line; `at` gives `sized` as
+ * drawn at a share of its size (`atShare`). Gives the word spacing added to each space, the
+ * letters' share of their size (`Line.fit`) and the line's width so drawn before its spacing
+ * (`Line.fitted`). Where even that is not enough the spaces stay at their least or most: the line
+ * is then wider than its room (`tooWide`), or ends short of it. A line without spaces is only
+ * narrowed. With `squeeze` past `SHRINK` (`LAST_SHRINK`), the spaces of a line still too wide with
+ * its letters at their least go on giving, down to that share less than the face's.
+ */
+export function fitLine(
+  sized: number,
+  fixed: number,
+  gaps: number,
+  face: number,
+  room: number,
+  at: (share: number) => number = (share) => share * sized,
+  squeeze = SHRINK,
+): { space: number; fit: number; drawn: number } {
+  const least = (1 - SHRINK) * face;
+  const floor = (1 - Math.max(squeeze, SHRINK)) * face;
+  const most = (1 + STRETCH) * face;
+  let fit = 1;
+  let drawn = sized;
+  if (sized - gaps * face > 0) {
+    const plain = room - sized - fixed;
+    const narrow = gaps ? plain < gaps * (least - face) : plain < 0;
+    if (narrow || (gaps && plain > gaps * (most - face))) {
+      // The share that draws every space at `gap`: the letters without their spaces then take
+      // `want`. Drawn at a share of their size they are not that share of their width: the
+      // browser's width moves in steps as the size does (`atShare`), and a share within a step
+      // of their size may draw them as wide as at it. So the share is found from what they
+      // measure at it, going on from there by a step that doubles, until the spaces are inside.
+      // Kept to four places, as the style writes it, on the side that keeps them so.
+      const want = room - fixed - gaps * (narrow ? least : most);
+      const round = narrow ? Math.floor : Math.ceil;
+      const away = narrow ? -1 : 1;
+      let letters = sized - gaps * face;
+      for (let step = 1e-4; ; step *= 2) {
+        const guess = round(((fit * want) / letters) * 1e4) / 1e4;
+        const further = Math.round(away * Math.max(away * guess, away * fit + step) * 1e4) / 1e4;
+        const next = Math.min(1 + FIT, Math.max(1 - FIT, further));
+        if (next === fit) break;
+        fit = next;
+        drawn = at(fit);
+        letters = drawn - gaps * fit * face;
+        if (narrow ? letters <= want : letters >= want) break;
+      }
+    }
+  }
+  if (!gaps) return { space: 0, fit, drawn: drawn + fixed };
+  const space = (room - drawn - fixed) / gaps;
+  return {
+    space: Math.min(most - fit * face, Math.max(floor - fit * face, space)),
+    fit,
+    drawn: drawn + fixed,
+  };
+}
+
+/** The size a CSS font names, in pixels. */
+const FONT_PX = /(\d*\.?\d+)px/;
+
+/**
+ * `measure` for text drawn at `share` of its font's size (`Line.fit`), measured at that size: the
+ * browser rounds each glyph's advance to its layout unit at the size it draws it (1/64 px), so
+ * letters at 98% of their size are not 98% of their width, by up to half a pixel over a line
+ * (measured in Chromium: Termes at 13 to 27 px, shares 0.97 to 1.03). A font that names no size
+ * (a test's, a font table's) is scaled.
+ */
+export function atShare(measure: Measure, share: number): Measure {
+  return (text, font) => {
+    const px = FONT_PX.exec(font);
+    return px
+      ? measure(text, font.replace(FONT_PX, `${+px[1] * share}px`))
+      : share * measure(text, font);
+  };
+}
+
+/**
+ * A line of TeX's, `[from, to)` of a block with `trail` spaces at its end, set in `avail`: a
+ * justified one (`justify`) fitted to its width as TeX fitted it (`fitLine`), and any line wider
+ * than its room fitted into it (TeX shrinks the last line and an unjustified one too). `face` is
+ * the space of the block's body face, `squeeze` how far its spaces may give (`fitLine`). Used for
+ * TeX's breaks here and for a build's (settle.ts).
+ */
+export function texLine(
+  para: Para,
+  from: number,
+  to: number,
+  trail: number,
+  hyphen: boolean,
+  avail: number,
+  justify: boolean,
+  measure: Measure,
+  face: number,
+  squeeze = SHRINK,
+): Line {
+  const end = to - trail;
+  const dash = hyphen ? measure('-', fontAt(para, to)) : 0;
+  const natural = widthOf(para, from, end, measure) + dash;
+  // Room left at the line's end: a little per box the line is drawn in (`slackOf`).
+  const room = avail - slackOf(para, from, end);
+  if (!justify && natural <= room) return { from, to, trail, hyphen, space: 0, natural };
+  let gaps = 0;
+  let fixed = dash;
+  for (let c = from; c < end; c++) if (isGap(para.text[c])) gaps++;
+  for (const r of para.runs) {
+    if (r.to <= from) continue;
+    if (r.from >= end) break;
+    if (r.atom !== undefined) fixed += r.atom;
+    if (correctionIn(r, from, end, para.text.length)) fixed += r.italic!;
+  }
+  // The letters at a share of their size, measured so: what of the line is not at its own size.
+  const at = (share: number) => widthOf(para, from, end, atShare(measure, share)) - fixed + dash;
+  const { space, fit, drawn } = fitLine(natural - fixed, fixed, gaps, face, room, at, squeeze);
+  return { from, to, trail, hyphen, space, natural, ...(fit !== 1 ? { fit, fitted: drawn } : {}) };
+}
 
 /**
  * The least a word space may be drawn at, as a share of the face's space, for a line to count as
@@ -622,11 +767,11 @@ export const MIN_SPACE = 1 / 2;
 export function squeezedLine(para: Para, lines: readonly Line[], measure: Measure): number {
   const body = bodyOf(para);
   if (!body) return -1;
-  const least = -(1 - MIN_SPACE) * measure(' ', body);
-  return lines.findIndex((l) => l.space < least - 0.01);
+  const face = measure(' ', body);
+  return lines.findIndex((l) => (l.fit ?? 1) * face + l.space < MIN_SPACE * face - 0.01);
 }
 
-/** A line, its word spaces counted and its stretch worked out (never below `least`). */
+/** A line, its word spaces counted and its stretch worked out (never below the face's). */
 function finish(
   para: Para,
   from: number,
@@ -636,13 +781,12 @@ function finish(
   natural: number,
   avail: number,
   stretch: boolean,
-  least = 0,
 ): Line {
   const { text } = para;
   let gaps = 0;
   for (let c = from; c < to - trail; c++) if (isGap(text[c])) gaps++;
   const room = avail - natural - slackOf(para, from, to - trail);
-  const space = stretch && gaps ? Math.max(least, room / gaps) : 0;
+  const space = stretch && gaps ? Math.max(0, room / gaps) : 0;
   return { from, to, trail, hyphen, space, natural };
 }
 
@@ -767,24 +911,35 @@ export function lineDecorations(
           }),
         );
     }
-    const attrs = {
-      class: 'pg-l',
-      'data-line': '',
-      ...(line.space !== 0 ? { style: `word-spacing:${line.space.toFixed(3)}px` } : {}),
-    };
+    const spacing = line.space !== 0 ? `word-spacing:${line.space.toFixed(3)}px` : '';
+    const attrs = { class: 'pg-l', 'data-line': '', ...(spacing ? { style: spacing } : {}) };
     const to = ends[li];
     // The piece the hyphen before says is hidden; it ends where the line's element is already
     // parted (`goesOn`), so the line is drawn with the same elements as before.
     const hidden = li > 0 ? (said[li - 1]?.end ?? line.from) : line.from;
+    const piece = (from: number, end: number, a: Record<string, string>) => {
+      if (line.fit === undefined || !para) {
+        out.push(Decoration.inline(pos + from, pos + end, a));
+        return;
+      }
+      // A fitted line's letters are drawn at their share of their size (`Line.fit`), and its
+      // spaces' own width with them. On its text only: the editor puts a decoration's attributes
+      // on an atom's own element, which is drawn at its size (`Line.fitted`).
+      const sized = {
+        ...a,
+        style: `${spacing}${spacing ? ';' : ''}font-size:${+line.fit.toFixed(4)}em`,
+      };
+      let start = from;
+      for (let c = from; c <= end; c++) {
+        if (c < end && para.text[c] !== ATOM) continue;
+        if (c > start) out.push(Decoration.inline(pos + start, pos + c, sized));
+        if (c < end) out.push(Decoration.inline(pos + c, pos + c + 1, a));
+        start = c + 1;
+      }
+    };
     if (hidden > line.from)
-      out.push(
-        Decoration.inline(pos + line.from, pos + hidden, {
-          ...attrs,
-          class: 'pg-l pg-hy-next',
-          'aria-hidden': 'true',
-        }),
-      );
-    if (to > hidden) out.push(Decoration.inline(pos + hidden, pos + to, attrs));
+      piece(line.from, hidden, { ...attrs, class: 'pg-l pg-hy-next', 'aria-hidden': 'true' });
+    if (to > hidden) piece(hidden, to, attrs);
   });
   return out;
 }
@@ -859,6 +1014,9 @@ export function canvasMeasure(): Measure & { clear(): void } {
     if (w === undefined) {
       if (set !== font) ctx.font = set = font;
       ctx.fontKerning = 'normal';
+      // As the page draws its text (pages-view.css): each glyph at its design width, not rounded
+      // to a whole pixel, as TeX's metrics have it.
+      ctx.textRendering = 'geometricPrecision';
       w = ctx.measureText(text).width;
       // Words come back again and again; a whole line seldom does, and would only fill the cache.
       if (text.length <= 24) words.set(text, w);
