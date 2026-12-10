@@ -25,21 +25,23 @@ Made by the owner on 2026-12-03. D1 to D10 are decided exactly as section 9 reco
 | D4  | TeX Live's free fonts served as web fonts and shared across papers, a paper's own fonts served only to its members, after a licence check of the families in the image. Stand-ins as the fallback. |
 | D5  | Several files of one paper on one sync connection.                                                                                                                                                 |
 | D6  | Suggestions take room in the layout; the paragraph is marked "differs from the PDF while a suggestion is open".                                                                                    |
-| D7  | A poor look shows Pages, and falls back to the reading layout only if it has no usable columns. 2026-12-09: notes leave the sheet; one indicator stays outside the sheet.                          |
+| D7  | A poor look shows Pages, and falls back to the reading layout only if it has no usable columns. Owner, 23:46 UTC 2026-12-09: notes leave the sheet, to one indicator in the toolbar row.           |
 | D8  | The old visual view is kept for one release as a setting, then removed.                                                                                                                            |
 | D9  | Build speed is a separate, parallel track.                                                                                                                                                         |
 | D10 | The page is white in the dark theme; a dim option later.                                                                                                                                           |
 
-D7 as the owner changed it on 2026-12-09 ("I just want the editing of the pdf to feel like I am
-editing the actual pdf"): **notes leave the sheet; one indicator stays outside the sheet.** A PDF
-has no banners, so the page area shows only the page. Nothing Pages says is drawn on the pages or
-above them: not the status, not the "approximate" note on a poor look, not why a file is shown
-alone, not the "Paper setup" strip. One quiet indicator in the editor's toolbar row (a dot in the
-status's colour, and the status's words beside it) says what the status said, and opens the
-details on a click: what is not drawn as in the PDF, a failed build's line, the notes, the paper's
-setup (`PagesView.ts`, `features/settle.ts`). Marks in the margin show only under the pointer, and
-the title being typed in has no box round it. A line the page finds hidden is named to tests only
-(`data-hidden` on the page's root), and nobody is told to reload.
+D7 as the owner changed it: at 23:46 UTC on 2026-12-09 the owner answered "yes ... go ahead" to
+notes leaving the sheet into one quiet indicator in the toolbar row, in place of the recorded D7 (an
+"approximate" note on the page). The goal, in the owner's words: "I just want the editing of the pdf
+to feel like I am editing the actual pdf". **Notes leave the sheet; one indicator stays outside the
+sheet, in the toolbar row.** A PDF has no banners, so the page area shows only the page. Nothing
+Pages says is drawn on the pages or above them: not the status, not the "approximate" note on a poor
+look, not why a file is shown alone, not the "Paper setup" strip. One quiet indicator in the
+editor's toolbar row (a dot in the status's colour, and the status's words beside it) says what the
+status said, and opens the details on a click: what is not drawn as in the PDF, a failed build's
+line, the notes, the paper's setup (`PagesView.ts`, `features/settle.ts`). Marks in the margin show
+only under the pointer, and the title being typed in has no box round it. A line the page finds
+hidden is named to tests only (`data-hidden` on the page's root), and nobody is told to reload.
 
 Two changes the owner made to the design itself:
 
