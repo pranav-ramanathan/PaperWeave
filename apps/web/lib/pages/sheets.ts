@@ -1,7 +1,7 @@
 // Pages: the shape of a page, and the layer behind the text that draws the sheets (DESIGN 4.2:
 // "Sheets, column rules, page numbers and running heads are a layer behind the text,
 // `aria-hidden`"). Nothing here is in the document or the accessibility tree.
-import type { Look, SpaceGlue } from '@paperweave/layout';
+import type { HeadingStyle, Look, SpaceGlue } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { unprintedOf } from './pageone';
 
@@ -13,7 +13,44 @@ export const PX = 96 / 72;
 export const q = (px: number) => Math.round(px * 64) / 64;
 
 /** How a heading of one level is set, in CSS pixels. */
-export type HeadShape = { size: number; lineH: number; above: number; below: number };
+export type HeadShape = {
+  size: number;
+  lineH: number;
+  /** The glue above and below it in the galley where the PDF did not show it (`pitch`): article's. */
+  above: number;
+  below: number;
+  /**
+   * What the PDF shows (the look's `headings`, measured): from the baseline of the line above
+   * the heading to its first baseline, and from its baseline to the first baseline below it. Null
+   * where the look did not measure it. The view sets the glue that puts the baselines there
+   * (spacing.ts).
+   */
+  pitch: { above: number | null; below: number | null };
+  /**
+   * The same for one heading of the level, by its title (`headingKey`), where the PDF set it
+   * apart from the others (the look's `each`): the first after an abstract that ends with space
+   * of its own. A title the paper has twice with different gaps is not here.
+   */
+  own: Map<string, { above: number | null; below: number | null }>;
+};
+
+/**
+ * TeX's glue between blocks, natural widths in CSS pixels, as the paper's build printed them
+ * (prelude.ts); null for what it did not print (a look made before the prelude printed it, a
+ * build without the prelude). The view then sets what it set before it knew them (spacing.ts).
+ */
+export type Skips = {
+  /** `\parskip`: above every paragraph, the first of a list's item and a heading's included. */
+  par: number | null;
+  /** `\abovedisplayskip` and `\belowdisplayskip`: around a display. */
+  aboveDisplay: number | null;
+  belowDisplay: number | null;
+  /** `\topsep`: around a list of the first level (`\parskip` is added outside it). */
+  topsep: number | null;
+  /** `\itemsep` and `\parsep`: between a list's items (their sum). */
+  itemsep: number | null;
+  parsep: number | null;
+};
 
 /**
  * A paper's page, in CSS pixels, as the view lays it out. Learned from the paper's build in time
@@ -41,6 +78,12 @@ export type Frame = {
   glue?: SpaceGlue | null;
   /** By level: 1 is `\section`. */
   heads: Record<number, HeadShape>;
+  /** The glue TeX sets between blocks (spacing.ts). */
+  skips: Skips;
+  /** `\leftmargini`: a first-level list's text from the column's left, or null where not printed. */
+  listMargin: number | null;
+  /** `\flushbottom`: TeX stretches the glue of every full column to its foot. Null: not printed. */
+  flushBottom: boolean | null;
   /** The baseline of the page number, from the sheet's top, or null for none. */
   folio: number | null;
   /** The middle of the page number, from the sheet's left: the text block's, as the class sets it. */
@@ -50,7 +93,7 @@ export type Frame = {
   widow: number;
 };
 
-/** What of a look the frame is made from. */
+/** What of a look the frame is made from. A served look measures `\subsubsection`s too. */
 export type LookNumbers = Pick<
   Look,
   | 'page'
@@ -62,8 +105,7 @@ export type LookNumbers = Pick<
   | 'textBlock'
   | 'parIndent'
   | 'folio'
-  | 'headings'
->;
+> & { headings: Look['headings'] & { subsubsection?: HeadingStyle } };
 
 /** Computer Modern's word space, as `cmr10.tfm` has it: a third, a sixth and a ninth of an em. */
 const CM_GLUE = { width: 1 / 3, stretch: 1 / 6, shrink: 1 / 9, extra: 1 / 9 };
@@ -155,13 +197,48 @@ export function frameFromLook(file: {
     // about 0.43 of the body size).
     const ex = 0.43 * size;
     const [above, below] = level === 1 ? [3.5 * ex, 2.3 * ex] : [3.25 * ex, 1.5 * ex];
+    // The PDF's baselines around a heading of the level, as the look measured them (a run-in
+    // heading has nothing below it).
+    const gaps = look.headings[(['section', 'subsection', 'subsubsection'] as const)[level - 1]];
+    const px = (pt: number | null | undefined) =>
+      typeof pt === 'number' && pt > 0 ? pt * PX : null;
+    const own = new Map<string, { above: number | null; below: number | null }>();
+    const twice = new Set<string>();
+    for (const h of gaps?.each ?? []) {
+      const mine = { above: px(h.above), below: gaps?.runIn ? null : px(h.below) };
+      const had = own.get(h.key);
+      if (had && (had.above !== mine.above || had.below !== mine.below)) twice.add(h.key);
+      own.set(h.key, mine);
+    }
+    for (const key of twice) own.delete(key);
     return {
       size: s * PX,
       lineH: q(1.2 * s * PX),
       above: q(above * PX),
       below: q(below * PX),
+      pitch: { above: px(gaps?.above), below: gaps?.runIn ? null : px(gaps?.below) },
+      own,
     };
   };
+  const skip = (what: string) => {
+    const pt = tex(what);
+    return pt === null ? null : q(pt * PX);
+  };
+  const flush = tex('flush bottom (\\flushbottom)');
+  const par = skip('paragraph skip (\\parskip)');
+  // How much a column holds. TeX fills one while its last baseline is no further below its first
+  // than \textheight less \topskip (`firstToLastBaseline`); the galley fills one while its last
+  // row's foot is within `colH` of its top, a row being a line high with the baseline inside it.
+  // So a column holds what TeX's does at that span and one line. Whole lines are as much where the
+  // span is whole lines (article's sizes set \textheight so); where it is not (a style that sets
+  // \textheight in inches: 9in at 12pt leading is 53.37 lines), whole lines hold up to most of a
+  // line less than TeX's column, and a column TeX filled to its foot loses its last line to the
+  // next one as soon as the page lays it out itself. Only where the page sets TeX's glue between
+  // paragraphs: without it a column of the page is shorter than TeX's anyway, and a look without
+  // the numbers keeps the column it had.
+  const span = look.textBlock.firstToLastBaseline;
+  const over = par === null || span === null ? 0 : span - (lines - 1) * leading;
+  const colH = lines * lineH + (over > 0.01 ? q(over * PX) : 0);
   return {
     pageW: look.page.width * PX,
     pageH: look.page.height * PX,
@@ -172,12 +249,22 @@ export function frameFromLook(file: {
     colW: (col?.width ?? look.textBlock.width) * PX,
     colGap: (two ? right.left - col.right : look.columnSep) * PX,
     cols: two ? 2 : 1,
-    colH: lines * lineH,
+    colH,
     lineH,
     size: sizePx,
     indent: q((tex('paragraph indent (\\parindent)') ?? look.parIndent.value ?? 15) * PX),
     glue: glueOf(look.body.font, size, sizePx, tex),
     heads: { 1: head(1, size * 1.44), 2: head(2, size * 1.2), 3: head(3, size) },
+    skips: {
+      par,
+      aboveDisplay: skip('above a display (\\abovedisplayskip)'),
+      belowDisplay: skip('below a display (\\belowdisplayskip)'),
+      topsep: skip('around a list (\\topsep)'),
+      itemsep: skip('between items (\\itemsep)'),
+      parsep: skip('between paragraphs of an item (\\parsep)'),
+    },
+    listMargin: skip('list indent (\\leftmargini)'),
+    flushBottom: flush === null ? null : flush > 0,
     ...folioOf(look, baseline, baseline + (lines - 1) * leading),
     club: 150,
     widow: 150,
