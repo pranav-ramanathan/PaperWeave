@@ -337,6 +337,42 @@ describe("natbib's commands the PDF did not prove, by natbib's rules", () => {
     }
   });
 
+  test('a custom natbib post-note separator needs PDF evidence', () => {
+    const bare: [string, string][] = [
+      ['\\citep{knuth1984}', '(Knuth, 1984)'],
+      ['\\citet{knuth1984}', 'Knuth (1984)'],
+    ];
+    const textual = '\\citet*[p.~4]{larson2014}';
+    const parenthetical = '\\citep*[p.~4]{larson2014}';
+    for (const preamble of ['\\setcitestyle{notesep={: }}', '\\bibpunct[: ]{(}{)}{;}{a}{,}{,}']) {
+      const unknown = nat(bare, preamble);
+      expect(citeByForm(textual, unknown, NAT), preamble).toBeUndefined();
+      expect(citeByForm(parenthetical, unknown, NAT), preamble).toBeUndefined();
+      expect(citeByForm('\\citet*{larson2014}', unknown, NAT), preamble).toBe(
+        'Larson, Smith, and Jones (2014)',
+      );
+      const observed = nat(
+        [...bare, ['\\citep[p.~3]{knuth1984}', '(Knuth, 1984: p. 3)']],
+        preamble,
+      );
+      expect(citeByForm(textual, observed, NAT), preamble).toBe(
+        'Larson, Smith, and Jones (2014: p. 4)',
+      );
+      expect(citeByForm(parenthetical, observed, NAT), preamble).toBe(
+        '(Larson, Smith, and Jones, 2014: p. 4)',
+      );
+    }
+    const conflicting = nat([
+      ...bare,
+      ['\\citep[p.~3]{knuth1984}', '(Knuth, 1984: p. 3)'],
+      ['\\citep[p.~4]{knuth1984}', '(Knuth, 1984, p. 4)'],
+    ]);
+    expect(citeByForm(textual, conflicting, NAT)).toBeUndefined();
+    expect(citeByForm('\\citet*{larson2014}', conflicting, NAT)).toBe(
+      'Larson, Smith, and Jones (2014)',
+    );
+  });
+
   test("a paper's macro for a natbib command shows its marks (\\yrcite for \\citeyearpar)", () => {
     const printed: [string, string][] = [
       ['\\citet{knuth1984}', 'Knuth (1984)'],

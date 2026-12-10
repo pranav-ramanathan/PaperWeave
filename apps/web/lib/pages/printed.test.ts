@@ -6,14 +6,18 @@ import { lineMap, parse, parseSyncTeX } from '@paperweave/latex';
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import { describe, expect, test } from 'vitest';
 import type { Here } from './carry';
+import { citeShown } from './nodes/cite';
 import {
   citeTyper,
   isCommand,
+  type LabelledMap,
   type PageText,
   pagesNeeded,
   printedAtoms,
   printedRuns,
 } from './printed';
+import { printedFeed } from './printedfeed';
+import type { Heard } from './settle';
 
 const pt = (n: number) => Math.round(n * 65781.76);
 const at = (x: number, y: number) => `${pt(x)},${pt(y)}`;
@@ -648,6 +652,105 @@ describe('printedRuns: citation labels from the .aux', () => {
       return { map: { ...b.map, cites: NATC }, pages: b.pages };
     };
     const SRC3 = SRC2.replace('\\cite{k}', '\\citet{k}');
+
+    function feedRig() {
+      let hear: (h: Heard | null) => void = () => {};
+      let done: (changed: boolean) => void = () => {};
+      let src = '';
+      let map: LabelledMap;
+      let pages: PageText[];
+      const read: number[][] = [];
+      const feed = printedFeed(
+        {
+          here: () => here(src),
+          file: () => 'main.tex',
+          paper: () => src,
+          told: (_id, changed) => done(changed),
+          builds: (tell) => {
+            hear = tell;
+            return () => {};
+          },
+        },
+        {
+          fetch: async () => ({ status: 200, json: async () => map }),
+          pages: async (_url, wanted) => {
+            read.push([...wanted]);
+            return pages;
+          },
+          later: () => () => {},
+          now: () => 0,
+        },
+      );
+      return {
+        feed,
+        read,
+        build(id: string, source: string, result: { map: LabelledMap; pages: PageText[] }) {
+          src = source;
+          ({ map, pages } = result);
+          const build = { id, status: 'succeeded', hasPdf: true } as NonNullable<Heard['lastGood']>;
+          return new Promise<boolean>((resolve) => {
+            done = resolve;
+            hear({ url: '/builds', latest: build, lastGood: build });
+          });
+        },
+      };
+    }
+
+    test('an inferred bare citation leaves the PDF-based post-note form usable', async () => {
+      const src = SRC3.replace('\\cite{l}', '\\citep{l}');
+      const first = withCitet(src);
+      expect(first.map.blocks.map((b) => b.confidence)).toEqual(['exact', 'partial']);
+      const direct = printedRuns({ ...first.map, cites: undefined }, first.pages, here(src));
+      expect([...direct.keys()]).toEqual(['\\citet{k}']);
+      const r = feedRig();
+      await r.build('A', src, first);
+      expect(r.feed.get().get('\\citep{l}')).toBe('(Larson et al., 2014)');
+      expect(r.feed.cite('\\citep[p.~3]{l}')).toBe('(Larson et al., 2014, p. 3)');
+      r.feed.stop();
+    });
+
+    test.each(['plain text', 'a proven reference'])(
+      'a valid build with %s and new labels retires predictions from the last build',
+      async (content) => {
+        const src = SRC3.replace('\\cite{l}', '\\citep{l}');
+        const r = feedRig();
+        await r.build('A', src, withCitet(src));
+        expect(r.feed.cite('\\citet{l}')).toBe('Larson et al. (2014)');
+        expect(r.feed.get().get('\\citep{l}')).toBe('(Larson et al., 2014)');
+
+        const ref = '\\ref{sec:sentinel}';
+        const withRef = content === 'a proven reference';
+        const next = src.replace('~\\citet{k}', withRef ? `~${ref}` : '');
+        const words = line1(withRef ? '1' : '').words.filter(({ t }) => t);
+        const second = built(next, [{ ...line1(''), words }, line2]);
+        const cites = { ...NATC, l: { ...NATC.l, year: '2015' } };
+        expect(await r.build('B', next, { ...second, map: { ...second.map, cites } })).toBe(true);
+        expect(r.read).toEqual(withRef ? [[1], [1]] : [[1]]);
+        expect(r.feed.get().get(ref)).toBe(withRef ? '1' : undefined);
+        expect(r.feed.cite('\\citet{l}')).toBeUndefined();
+        expect(r.feed.get().get('\\citep{l}')).toBeUndefined();
+        const bib = { entries: { l: 'Larson, 2015' }, known: true };
+        for (const citation of ['\\citet{l}', '\\citep{l}'])
+          expect(citeShown(citation, r.feed.get(), bib, r.feed.cite).how).toBe('pending');
+        r.feed.stop();
+      },
+    );
+
+    test('a build with a changed citation style needs its own readable PDF evidence', async () => {
+      const r = feedRig();
+      const first = withCitet(SRC3);
+      await r.build('A', SRC3, first);
+      expect(r.feed.get().get('\\citet{k}')).toBe('Knuth (1984)');
+      const next = `\\setcitestyle{square}\n${SRC3}`;
+      // The map still matches the paragraph, but the new PDF's text cannot be read.
+      await r.build('B', next, { ...first, pages: [] });
+      expect(r.read).toEqual([[1], [1]]);
+      expect(r.feed.cite('\\citet{l}')).toBeUndefined();
+      expect(r.feed.get().get('\\citet{k}')).toBeUndefined();
+      const bib = { entries: {}, known: false };
+      expect(citeShown('\\citet{k}', r.feed.get(), bib, r.feed.cite).how).toBe('pending');
+      r.feed.stop();
+    });
 
     test("a command no proven citation showed, by natbib's rules; the paper's \\cite as its macro says", () => {
       const src = SRC3.replace('\\cite{l}', '\\citep{l}');

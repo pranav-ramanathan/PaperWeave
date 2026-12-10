@@ -220,7 +220,20 @@ export function printedRuns(
   paper?: string,
   macros?: Readonly<Record<string, string>>,
 ): Map<string, Run> {
+  return printedReading(map, pages, here, file, paper, macros).runs;
+}
+
+/** The build's runs and a citation typer learned once from its direct PDF readings. */
+export function printedReading(
+  map: LabelledMap,
+  pages: readonly (PageText | undefined)[],
+  here: readonly Here<unknown>[],
+  file?: string | null,
+  paper?: string,
+  macros?: Readonly<Record<string, string>>,
+): { runs: Map<string, Run>; cite: CiteTyper | null } {
   const out = new Map<string, Run>();
+  if (!pages.length) return { runs: out, cite: null };
   const unsure = new Set<string>();
   const byNode = new Map<unknown, Here<unknown>>();
   for (const h of here) byNode.set(h.node, h);
@@ -244,42 +257,36 @@ export function printedRuns(
     out.set(src, { text: run.text, mono: run.mono });
   }
   for (const src of unsure) out.delete(src);
-  for (const [src, run] of citedByLabel(map, here, out, file, paper, macros))
-    if (!out.has(src)) out.set(src, run);
-  return out;
+  const cite = citeTyper(map, out, paper, macros);
+  if (cite) addCitedByLabel(map, here, out, cite, file);
+  return { runs: out, cite };
 }
 
 /** A line map as the worker stores it: with the label of each citation key, from the .aux. */
 export type LabelledMap = LineMap & { cites?: Readonly<Record<string, AuxCite>> };
 
 /**
- * What the citations in the blocks the build saw print, from their keys' labels in the .aux
- * (`map.cites`) in the form the PDF printed the same command in where the line map proved it
- * (`proven`, what `printedRuns` read): citeform.ts. A citation is said only where every piece of
- * the form it needs is known, and every proven citation of its command agrees with it.
+ * Fill gaps in the PDF readings for citations in the blocks the build saw, using its labels
+ * and the citation forms the direct readings proved.
  */
-export function citedByLabel(
+function addCitedByLabel(
   map: LabelledMap,
   here: readonly Here<unknown>[],
-  proven: ReadonlyMap<string, Run>,
+  runs: Map<string, Run>,
+  cite: CiteTyper,
   file?: string | null,
-  paper?: string,
-  macros?: Readonly<Record<string, string>>,
-): Map<string, Run> {
-  const out = new Map<string, Run>();
-  const typed = citeTyper(map, proven, paper, macros);
-  if (!typed) return out;
+) {
   const seen = asBuilt(map.blocks, here, file);
   for (const h of here) {
     if (!seen.has(h.node)) continue;
     for (const p of h.pieces) {
       if (p.k !== 'atom' || p.type !== 'cite') continue;
       const src = h.text.slice(p.s, p.e);
-      const text = typed(src);
-      if (text !== undefined) out.set(src, { text, mono: false });
+      if (runs.has(src)) continue;
+      const text = cite(src);
+      if (text !== undefined) runs.set(src, { text, mono: false });
     }
   }
-  return out;
 }
 
 /** What a citation prints, by its LaTeX as written (`\citep{k}`), where it can be said. */
@@ -287,7 +294,7 @@ export type CiteTyper = (src: string) => string | undefined;
 
 /**
  * What any citation prints by the labels of a build's .aux and the forms of the citations its PDF
- * proved (`citedByLabel`), and by natbib's rules where the paper's citations are natbib's
+ * proved (`printedReading`), and by natbib's rules where the paper's citations are natbib's
  * (citeform.ts `withNatbib`). PRINTED-INLINE: also a citation written since that build, of keys it
  * gave labels to: it is drawn as that build would have printed it, where until now it was its
  * key, muted, until the next build. `macros`, the paper's definitions by name: a macro that stands

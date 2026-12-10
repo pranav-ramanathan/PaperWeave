@@ -15,12 +15,18 @@ import { type FeedDeps, printedFeed } from './printedfeed';
 // What a build printed is read in printed.ts, tested there; the feed is tested on what it does
 // with the answers: which builds it asks about, when it says it has them, and what it keeps.
 const answers: Map<string, Run>[] = [];
-vi.mock('./printed', async (actual) => ({
-  ...(await actual<typeof import('./printed')>()),
-  pagesNeeded: () => new Set([1]),
-  printedRuns: () => answers.shift() ?? new Map(),
-}));
-import type { Run } from './printed';
+vi.mock('./printed', async (actual) => {
+  const printed = await actual<typeof import('./printed')>();
+  return {
+    ...printed,
+    pagesNeeded: () => new Set([1]),
+    printedReading: (map: LabelledMap) => {
+      const runs = answers.shift() ?? new Map();
+      return { runs, cite: printed.citeTyper(map, runs) };
+    },
+  };
+});
+import type { LabelledMap, Run } from './printed';
 const run = (text: string, mono = false): Run => ({ text, mono });
 import type { Heard } from './settle';
 import type { Here } from './carry';
@@ -467,6 +473,25 @@ describe('any other inline command (G1)', () => {
     });
   });
 
+  test('URL commands with whitespace need PDF evidence of how their spaces were set', () => {
+    const runs = new Map([['\\verb|sample|', { text: 'sample', mono: true, em: 3.6 }]]);
+    for (const name of ['url', 'nolinkurl', 'path']) {
+      for (const whitespace of [' ', '\t', '\n']) {
+        const src = `\\${name}{http://a.example/a${whitespace}b}`;
+        expect(commandShown(src, runs), src).toEqual({ text: src, how: 'source', says: src });
+      }
+    }
+    const src = '\\url{http://a.example/a b}';
+    for (const text of ['http://a.example/ab', 'http://a.example/a b']) {
+      const proven = { text, mono: true, em: text.length * 0.6 };
+      expect(commandShown(src, new Map([[src, proven]]))).toEqual({
+        ...proven,
+        how: 'build',
+        says: src,
+      });
+    }
+  });
+
   test("a paper's macro that stands for a citation is drawn as that citation", () => {
     const macros = { '\\yrcite': '\\citeyearpar{#1}', '\\cite': '\\citep{#1}' };
     const cite = (src: string) =>
@@ -584,7 +609,7 @@ function rig(over: Partial<FeedDeps> = {}, here: () => Here<unknown>[] = () => [
 const settled = () => new Promise((r) => setTimeout(r, 0));
 
 describe('the feed', () => {
-  test('what builds printed is kept, a later build over an earlier one; it says when that changed', async () => {
+  test('the feed replaces citation readings and keeps the last reading of other commands', async () => {
     const r = rig();
     answers.push(new Map([['\\cite{k}', run('[1]')]]));
     r.hear(heard('b1'));
@@ -595,15 +620,14 @@ describe('the feed', () => {
     answers.push(new Map([['\\ref{a}', run('2')]]));
     r.hear(heard('b3'));
     await settled();
+    expect([...r.feed.get()]).toEqual([['\\ref{a}', '2']]);
     answers.push(new Map([['\\cite{k}', run('[3]')]]));
     r.hear(heard('b4'));
     await settled();
-    // The first build said something new; the second said the same; the third added a command and
-    // kept the first's; the fourth changed what the first one printed.
     expect(r.differed).toEqual([true, false, true, true]);
     expect([...r.feed.get()]).toEqual([
-      ['\\cite{k}', '[3]'],
       ['\\ref{a}', '2'],
+      ['\\cite{k}', '[3]'],
     ]);
   });
 
@@ -614,11 +638,12 @@ describe('the feed', () => {
       l: { number: '2', year: '2014', short: 'Larson' },
     };
     let map: unknown = { ...MAP, cites };
+    let status = 200;
     const text = 'See \\citet{l}.';
     const here = [
       { node: {}, text, start: 0, pieces: [{ k: 'atom', type: 'cite', s: 4, e: 13 }] },
     ] as unknown as Here<unknown>[];
-    const r = rig({ fetch: async () => ({ status: 200, json: async () => map }) }, () => here);
+    const r = rig({ fetch: async () => ({ status, json: async () => map }) }, () => here);
     const proves = () => answers.push(new Map([['\\citet{k}', run('Knuth (1984)')]]));
     proves();
     r.hear(heard('b1'));
@@ -637,13 +662,24 @@ describe('the feed', () => {
     await settled();
     expect(r.feed.cite('\\citet{l}')).toBe('Larson (2015)');
     expect(r.differed).toEqual([true, false, true]);
-    // A build whose map has no labels: the last ones stand.
-    map = MAP;
-    proves();
+    // Keep build C's print while a later build fails or its map is pending.
+    r.hear({ ...heard('b3'), latest: build('failed', { status: 'failed' }) });
+    expect(r.feed.cite('\\citet{l}')).toBe('Larson (2015)');
+    status = 202;
     r.hear(heard('b4'));
     await settled();
     expect(r.feed.cite('\\citet{l}')).toBe('Larson (2015)');
-    expect(r.differed).toEqual([true, false, true, false]);
+    expect(r.told).toEqual(['b1', 'b2', 'b3']);
+
+    // The valid replacement has a direct reading but no labels to support predictions.
+    status = 200;
+    map = MAP;
+    proves();
+    r.tasks.shift()!.fn();
+    await settled();
+    expect(r.feed.cite('\\citet{l}')).toBeUndefined();
+    expect(r.feed.get().get('\\citet{k}')).toBe('Knuth (1984)');
+    expect(r.differed).toEqual([true, false, true, true]);
   });
 
   test('asks a build with a PDF once, and says when it has what it printed', async () => {

@@ -303,7 +303,8 @@ export function citeForms(
 // A mark no proven citation showed is natbib's default, or the one its built-in style for the
 // paper's `\bibliographystyle` sets (natbib.sty's `\bibstyle@plainnat`: square brackets, a comma
 // between); where the paper sets its own (`\bibpunct`, `\setcitestyle`, `\citestyle`) it is not
-// known, and a command that needs it is not drawn by rule.
+// known, and a command that needs it is not drawn by rule. This includes the post-note separator
+// shared by `\citep` and `\citet`.
 
 /** The four marks of natbib's author-year citations, each with the space natbib puts after it. */
 type Marks = { open: string; close: string; citesep: string; aysep: string };
@@ -319,14 +320,17 @@ const NATBIB_STYLES: Record<string, Marks> = {
 };
 type Mark = keyof Marks;
 /** natbib's author-year commands, the marks each needs, and its form from them (natbib.sty). */
-const NAT_FORMS: Record<string, { needs: Mark[]; form(m: Marks, name: string): Form }> = {
+const NAT_FORMS: Record<
+  string,
+  { needs: Mark[]; form(m: Marks & Pick<Form, 'afterKeys'>, name: string): Form }
+> = {
   citep: {
     needs: ['open', 'close', 'aysep'],
     form: (m, n) => ({
       base: { open: m.open, fields: [n, 'year'], inner: [m.aysep], close: m.close },
       between: m.citesep,
       beforeKeys: ' ',
-      afterKeys: ', ',
+      afterKeys: m.afterKeys,
     }),
   },
   citet: {
@@ -334,7 +338,7 @@ const NAT_FORMS: Record<string, { needs: Mark[]; form(m: Marks, name: string): F
     form: (m, n) => ({
       base: { open: '', fields: [n, 'year'], inner: [` ${m.open}`], close: m.close },
       between: m.citesep === undefined ? undefined : `${m.close}${m.citesep}`,
-      afterKeys: ', ',
+      afterKeys: m.afterKeys,
     }),
   },
   citealt: {
@@ -371,13 +375,12 @@ const NAT_FORMS: Record<string, { needs: Mark[]; form(m: Marks, name: string): F
 const STARRED = new Set(['citep', 'citet', 'citealt', 'citealp', 'citeauthor']);
 
 /** The marks a proven form of natbib's `\citep`, `\citet` or `\citeyearpar` shows; else null. */
-function marksOf(cmd: string, form: Form): Partial<Marks> | null {
+function marksOf(name: string, form: Form): Partial<Marks> | null {
   const b = form.base;
   if (!b) return null;
   const between = typeof form.between === 'string' ? form.between : undefined;
   const authorYear =
     b.fields.length === 2 && b.fields[1] === 'year' && ['short', 'long'].includes(b.fields[0]);
-  const name = cmd.replace(/\*$/, '');
   if (name === 'citep' && authorYear && b.open && b.close)
     return { open: b.open, close: b.close, aysep: b.inner[0], citesep: between };
   if (name === 'citet' && authorYear && b.open === '' && b.inner[0]?.startsWith(' ') && b.close) {
@@ -403,13 +406,19 @@ export function withNatbib(
 ): Map<string, Form> {
   const out = new Map(forms);
   const proven: Partial<Marks> = {};
+  let notesep: Form['afterKeys'];
   let authorYear = false;
   for (const [cmd, form] of forms) {
     // A proven citation of a number: natbib's numeric mode, or not natbib at all.
     if (form.base && form.base.fields.some((f) => f === 'number' || f === 'label')) return out;
-    const m = marksOf(aliases[cmd] ?? cmd, form);
+    const name = (aliases[cmd] ?? cmd).replace(/\*$/, '');
+    const m = marksOf(name, form);
     if (!m) continue;
-    if (form.base && form.base.fields.length === 2) authorYear = true;
+    if (name === 'citep' || name === 'citet') {
+      authorYear = true;
+      const sep = form.afterKeys;
+      if (sep !== undefined) notesep = notesep === undefined || notesep === sep ? sep : false;
+    }
     for (const k of Object.keys(m) as Mark[]) {
       const v = m[k];
       if (v === undefined) continue;
@@ -429,8 +438,13 @@ export function withNatbib(
   for (const [name, { needs, form }] of Object.entries(NAT_FORMS)) {
     if (needs.some((k) => marks[k] === undefined)) continue;
     for (const cmd of STARRED.has(name) ? [name, `${name}*`] : [name]) {
-      if (out.get(cmd)?.base !== undefined) continue;
-      const made = form(marks as Marks, cmd.endsWith('*') ? 'long' : 'short');
+      const known = out.get(cmd);
+      if (known?.base !== undefined) continue;
+      const made = form(
+        { ...(marks as Marks), afterKeys: notesep ?? (own ? undefined : ', ') },
+        cmd.endsWith('*') ? 'long' : 'short',
+      );
+      if (known?.afterKeys === false) made.afterKeys = false;
       if (made.between === undefined) delete made.between;
       // natbib can sort its keys. Author-year mode does not compress numeric ranges, but without
       // a proven order for this command, only draw keys whose order sorting would preserve.

@@ -9,8 +9,8 @@
 //
 // These are set here as LaTeX sets them, without a build:
 //
-// - an address, `\url{..}`, `\nolinkurl{..}`, `\path{..}`: its characters, in the typewriter face
-//   (url.sty's default style, `\urlstyle{tt}`); `\href{..}{words}`: the words;
+// - an address without whitespace, `\url{..}`, `\nolinkurl{..}`, `\path{..}`: its characters, in
+//   the typewriter face (url.sty's default style, `\urlstyle{tt}`); `\href{..}{words}`: the words;
 // - `\verb|..|` (`\verb*` shows its spaces as ␣) and `\mintinline{lang}{..}` in the typewriter
 //   face; `\lstinline|..|` in the text's face, as listings' default style sets it;
 // - `\textsuperscript{..}` raised and small, `\textsubscript{..}` lowered and small;
@@ -202,7 +202,8 @@ function set(src: string, macros: Readonly<Record<string, string>>, depth: numbe
   if (star) return null;
   if (name === 'url' || name === 'nolinkurl' || name === 'path') {
     const got = groupsOf(rest, 1);
-    if (!got || got.rest || /[\\{}\n]/.test(got.args[0]!)) return null;
+    // url.sty discards spaces by default. The `obeyspaces` option makes them visible.
+    if (!got || got.rest || /[\\{}\s]/.test(got.args[0]!)) return null;
     return { text: got.args[0]!, mono: true };
   }
   if (name === 'href') {
