@@ -1251,9 +1251,9 @@ describe('a paragraph typed in, whose lines the build counted (REST-IN-STEP, aft
 
     test('on a paper with 6 between paragraphs that the page does not draw, under a heading', () => {
       // TeX: "q", "r" and "s" are 6 under the paragraph before each (its \parskip); the page's
-      // glue between them is none. "p" lost one of its 3 lines: what follows goes up under it,
-      // as before the build's places were kept (the 6 the page lacks is the page's glue, which
-      // paper-spacing gives it).
+      // glue between them is none. "p" lost one of its 3 lines: what follows goes up by that
+      // line, each where the build set it less a line (before, the build's places were kept;
+      // laid out with the page's glue they went up 16, 22 and 28, by no whole number of lines).
       const blocks: Block[] = [
         heading('h'),
         text('p', 2, { space: 4, changed: true, built: 3 }),
@@ -1262,8 +1262,26 @@ describe('a paragraph typed in, whose lines the build counted (REST-IN-STEP, aft
         text('s', 2, { at: rows(0, 102, 2) }),
       ];
       const pag = paginateSettled(blocks, RULES, TALL);
-      expect(where(pag, blocks)).toEqual(['h@0/0', 'p@0/14', 'q@0/34', 'r@0/54', 's@0/74']);
+      expect(where(pag, blocks)).toEqual(['h@0/0', 'p@0/14', 'q@0/40', 'r@0/66', 's@0/92']);
     });
+  });
+
+  test('a sentence deleted from a paragraph the page sets lower than TeX did: what follows stays a whole number of lines from its place', () => {
+    // TeX set the heading 7 under "p0" and "p" 4 under the heading; the page's glue above the
+    // heading is 12, so "p", laid out by the page builder, starts 5 lower than TeX set it. It
+    // lost one of its 3 lines. One line up, "q" would be set over the last row of "p"; where the
+    // page builder sets it, under "p", it would be 5 up, by no whole number of lines. It stays
+    // where the build set it, and so does "r": no line below moves until the build lands.
+    const blocks: Block[] = [
+      text('p0', 2, { at: rows(0, 0, 2) }),
+      heading('h'),
+      text('p', 2, { space: 4, changed: true, built: 3 }),
+      text('q', 2, { space: 6, at: rows(0, 77, 2) }),
+      text('r', 2, { at: rows(0, 97, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, TALL);
+    expect(where(pag, blocks)).toEqual(['p0@0/0', 'h@0/32', 'p@0/46', 'q@0/77', 'r@0/97']);
+    expect(overlaps(pag, blocks)).toEqual([]);
   });
 
   test('an edit that keeps its lines goes back to the build’s places, whatever room is left', () => {
@@ -1309,10 +1327,12 @@ describe('a paragraph typed in, whose lines the build counted (REST-IN-STEP, aft
       expect(overlaps(pag, blocks)).toEqual([]);
     });
 
-    test('on a paper with 6 between paragraphs that the page does not draw, no row is set over another', () => {
+    test('on a paper with 6 between paragraphs that the page does not draw, what follows goes down by the lines typed', () => {
       // "p" was 2 lines, it is 4. "r" went back to the build's place 2 into the last row of "q",
-      // which the page builder had set below it. Now "r" is under "q", and "s", whose place the
-      // text above leaves free, is where the build set it.
+      // which the page builder had set below it. Then (REST-IN-STEP, after review) "q" and "r"
+      // were laid out with the page's glue, 8 and 2 below their places, and "s" was where the
+      // build set it: no row over another, but none of them two lines down. Each is now two lines
+      // below the build's place, as TeX will set it.
       const blocks: Block[] = [
         text('p0', 2, { at: rows(0, 0, 2) }),
         text('p', 4, { changed: true, built: 2 }),
@@ -1322,7 +1342,45 @@ describe('a paragraph typed in, whose lines the build counted (REST-IN-STEP, aft
       ];
       const pag = paginateSettled(blocks, RULES, TALL);
       expect(overlaps(pag, blocks)).toEqual([]);
-      expect(where(pag, blocks)).toEqual(['p0@0/0', 'p@0/20', 'q@0/60', 'r@0/80', 's@0/104']);
+      expect(where(pag, blocks)).toEqual(['p0@0/0', 'p@0/20', 'q@0/72', 'r@0/98', 's@0/124']);
+    });
+
+    test('lines typed past the foot of the slice: on the next slice, what follows is whole lines from its place', () => {
+      // Two slices of 100. "p" was 6 lines, it is 9: the last line of "q" goes on into the next
+      // slice, above "r". TeX set the heading 7 under "r" and "s" 4 under the heading; the page's
+      // glue above the heading is 12. Laid out by the page builder, "s" and "t" went down 15, by
+      // no whole number of lines. "r" goes down the line of "q" above it, "s" and "t" two lines
+      // (one, and one more for the heading's glue), and nothing is set over anything.
+      const TWO: Shape = { first: [], rest: { x: 72, y: 72, height: 100 } };
+      const blocks: Block[] = [
+        text('p', 9, { changed: true, built: 6 }),
+        text('q', 2, { at: rows(0, 66, 2) }),
+        text('r', 2, { at: rows(1, 0, 2) }),
+        heading('h'),
+        text('s', 2, { space: 4, at: rows(1, 41, 2) }),
+        text('t', 2, { at: rows(1, 61, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TWO);
+      expect(where(pag, blocks).slice(2)).toEqual(['r@1/10', 'h@1/42', 's@1/61', 't@1/81']);
+      expect(overlaps(pag, blocks)).toEqual([]);
+    });
+
+    test('a heading under it whose glue is more than TeX’s: what follows goes down by whole lines', () => {
+      // TeX set the heading 7 under "p" and "q" 4 under the heading; the page's glue above the
+      // heading is 12. "p" was 2 lines, it is 3. Fitted into TeX's old room, the heading's glue
+      // was taken and "q" did not move; laid out by the page builder, "q" went down 15, by no
+      // whole number of lines. It goes down 20: the line typed, and the one more the heading's
+      // glue needs. Nothing is set in less room than it takes.
+      const blocks: Block[] = [
+        text('p', 3, { changed: true, built: 2 }),
+        heading('h'),
+        text('q', 2, { space: 4, at: rows(0, 41, 2) }),
+        text('r', 2, { at: rows(0, 61, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['p@0/0', 'h@0/42', 'q@0/61', 'r@0/81']);
+      expect(pag.places.map((p) => p.room)).toEqual([undefined, undefined, undefined, undefined]);
+      expect(overlaps(pag, blocks)).toEqual([]);
     });
   });
 });

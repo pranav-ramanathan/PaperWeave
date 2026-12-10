@@ -30,14 +30,16 @@
 //   (`rejoins`), the blocks before it that the build did not prove fitted into the room left as
 //   in step: a paragraph TeX printed nothing for (no line of it to prove), or one typed in that
 //   kept its lines, moves only what is between it and that block, not the rest of the paper.
-//   A paragraph typed in with fewer lines than the build set it in (`Block.built`) closes up as
-//   TeX's does: what follows stays out of step. One with more is not fitted into TeX's old room:
-//   what follows is in step again only where it fits above its place as it is. Where the build's
-//   count is not known, what is laid out there is paragraphs only, and the room is half a row or
-//   more beyond what the page's own glue between them lacks against TeX's, the text above is
-//   taken to be shorter than the build's (a line deleted) and closes up. Failing all that, from
-//   a page that starts where the build's page of the same number started (a block and line with
-//   `at`), as the paginator's incremental run stops where a page starts where it did before.
+//   After a paragraph typed in with fewer or more lines than the build set it in (`Block.built`),
+//   the next block the build proved is set as many lines up or down from its place, as TeX will
+//   set it, or as many lines further down as what is above it needs: by whole lines, never
+//   fitted into TeX's old room and never over what is above (in step again where that is the
+//   build's place). Where the build's count is not known, what is laid out there is paragraphs
+//   only, and the room is half a row or more beyond what the page's own glue between them lacks
+//   against TeX's, the text above is taken to be shorter than the build's (a line deleted) and
+//   closes up. Failing all that, from a page that starts where the build's page of the same
+//   number started (a block and line with `at`), as the paginator's incremental run stops where a
+//   page starts where it did before.
 //   - A title across the columns, and a LaTeX float set apart (`Block.float`), stay where the
 //     build set them while the text around them flows: LaTeX moves neither for the text written
 //     around it. A column starts below such a float if the build set no text above it there
@@ -520,13 +522,26 @@ export function paginateSettled(
       const notes = foot.clone();
       notes.goal -= height(k) - bottom;
       const next = buildColumn(flowing, b, line, bottom, rules, used, [], notes);
+      let snap: Snap | null = null;
       for (let i = b; i <= next.block && i < n; i++) {
         if (held[i]) continue;
         const from = i === b ? line : 0;
         const back = from === 0 && i > after ? rejoins(i, start) : -1;
+        if (typeof back !== 'number') {
+          // A whole number of lines from where the build set it: what waits above it as it is,
+          // its first row there, and the slice laid out again from its next row.
+          for (let w = i; w < back.b; w++) for (let r = 0; r < rowsOf(blocks[w]); r++) stack(w, r);
+          stack(back.b, 0, back.top);
+          snap = back;
+          break;
+        }
         if (back >= 0) return [back, 0, false];
         const to = i === next.block ? next.line : rowsOf(blocks[i]);
         for (let r = from; r < to; r++) stack(i, r);
+      }
+      if (snap) {
+        [b, line] = rowsOf(blocks[snap.b]) > 1 ? [snap.b, 1] : [snap.b + 1, 0];
+        continue;
       }
       if (next.block >= n) return null;
       open(k + 1, next.block, next.line);
@@ -737,6 +752,11 @@ export function paginateSettled(
   const behind = (a: Anchor) =>
     a.slice < k || (!!mark && a.slice === mark.slice && a.top <= mark.top);
   /**
+   * A block the build proved, set out of step a whole number of lines from where the build set
+   * its first row (`rejoins`): there, its row's top on the slice being filled.
+   */
+  type Snap = { b: number; top: number };
+  /**
    * Where the walk, out of step, is in step again from block `i` on (`flow`): at the first block
    * the build proved from `i` on, the blocks before it (from `i`) unchanged ones it did not, if
    * its first row's place is on the slice being filled and not above what is set (`behind`), and
@@ -746,21 +766,28 @@ export function paginateSettled(
    * again once in step, is on this slice above what is set: the rows laid out here are not clear
    * of it.
    *
-   * Whether what is laid out since the walk went out of step (at `start`) is shorter or taller
-   * than the build set it is said by the blocks typed in among it, where the build's count of
-   * their rows is known of each (`Block.built`): shorter (a sentence deleted), TeX will close it
-   * up, and the walk stays out of step (what follows goes up with it, a heading, a display or a
-   * picture among it or not); taller (a line typed), TeX will push what follows down: in step
-   * again only where the blocks before it fit above its place as they are (`between` without
-   * `give`), never fitted into TeX's old room; as tall, in step again whatever room is left (the
-   * difference is the page's guess at TeX's glue, a display's, a heading's).
+   * Where the blocks typed in since the walk went out of step (at `start`) say how many rows the
+   * build set them in (`Block.built`), each of them:
+   *
+   * - As many as now: in step again whatever room is left (the difference is the page's guess
+   *   at TeX's glue, a display's, a heading's).
+   * - More or fewer (a line typed, a sentence deleted): TeX will move what follows by as many
+   *   lines, a heading, a display or a picture among it or not. The proven block is set that far
+   *   from the build's place, or as many lines further down as what waits needs to be set above
+   *   it as it is (the page's glue there is more than TeX's, or the text typed in starts lower
+   *   than TeX's did): never fitted into less room, never set over it, and never by less than a
+   *   whole line. In step again where that is the build's place (a `Snap` otherwise: the walk
+   *   stays out of step, and what follows is set from there). Where the text typed in is on an
+   *   earlier slice (what follows has gone on into this one), as many whole lines from the
+   *   build's place as the page builder needs, up or down. Nothing where that place is past the
+   *   slice's foot, or where the page builder sets it there itself.
    *
    * Where that is not known (a paragraph TeX printed nothing for, one it printed but the page
    * cannot prove, one new since the build), it is said by the room: not in step again where what
    * is laid out is paragraphs only and, set under what is set, they would leave half a row of
    * room or more above it, less what the page's glue lacks against TeX's between them (`lack`).
    */
-  const rejoins = (i: number, start: number) => {
+  const rejoins = (i: number, start: number): number | Snap => {
     let j = i;
     while (j < n && !anchors[j] && !blocks[j].changed && !apart[j] && !held[j]) j++;
     const at = anchors[j];
@@ -768,15 +795,18 @@ export function paginateSettled(
     const a = at[0]!;
     const set = empty ? 0 : y;
     if (floats.some((f) => f.b > i && !held[f.b] && f.slice === k && f.top < set - FIT)) return -1;
-    if (a.slice !== k || behind(a) || !feetAsBuilt()) return -1;
+    if (a.slice !== k || behind(a)) return -1;
     const wait = Array.from({ length: j - i }, (_, w) => i + w);
     const rows: Rows = [];
     for (const w of wait) for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
+    // Where the page builder would set its first row: under what waits, as it is.
+    const under = set + tall(rows, empty) + (rows.length || !empty ? (blocks[j].space ?? 0) : 0);
     // How much taller than the build set them the blocks typed in since `start` are, if the build's
-    // count of rows is known of each of them.
+    // count of rows is known of each of them; and whether they all end on this slice.
     let grown = 0;
     let counted = false;
     let unknown = false;
+    let here = true;
     for (let t = start; t < i; t++) {
       const { changed, built } = blocks[t];
       if (!changed) continue;
@@ -784,13 +814,24 @@ export function paginateSettled(
       else {
         counted = true;
         grown += (rowsOf(blocks[t]) - built) * rowHeight(blocks[t], rules);
+        if (places[t].slice + places[t].splits.length !== k) here = false;
       }
     }
-    if (counted && !unknown) {
-      if (grown < -FIT) return -1;
-      return between(wait, j, 0, a, grown <= FIT) ? j : -1;
+    if (counted && !unknown && Math.abs(grown) > FIT) {
+      const lh = rules.leading;
+      const from = here ? grown : 0;
+      const by = Math.max(
+        here ? grown : -Infinity,
+        from + lh * Math.ceil((under - a.top - from - FIT) / lh),
+      );
+      if (Math.abs(by) <= FIT) return feetAsBuilt() && between(wait, j, 0, a, false) ? j : -1;
+      const top = a.top + by;
+      if (Math.abs(top - under) <= FIT) return -1;
+      if (top + rowHeight(blocks[j], rules) > footOf(done, k, top) + FIT) return -1;
+      return { b: j, top };
     }
-    const under = set + tall(rows, empty) + (rows.length || !empty ? (blocks[j].space ?? 0) : 0);
+    if (!feetAsBuilt()) return -1;
+    if (counted && !unknown) return between(wait, j, 0, a) ? j : -1;
     // The room says the text is shorter only where it is paragraphs, one after another (with the
     // page's plain glue between two, `lack` short of TeX's). A box or a heading among them has
     // room around it that TeX sets and the page only guesses at (a title's, a `\begin{center}`'s,
