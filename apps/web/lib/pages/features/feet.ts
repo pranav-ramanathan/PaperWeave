@@ -310,7 +310,7 @@ export const feet: PagesFeature = {
         slices.map((s) => [
           s.k,
           s.baselines,
-          s.parts.map((p) => [p.pos, p.from, p.to, p.set.lines.map((l) => [l.to, l.space])]),
+          s.parts.map((p) => [p.pos, p.from, p.to, p.set.lines.map((l) => [l.to, l.space, l.fit])]),
         ]),
         [...footnotes(bridge)].map(([k, v]) => k + v.mark),
       ]);
@@ -372,7 +372,15 @@ export const feet: PagesFeature = {
             row.style.top = `${top}px`;
             if (line.space) row.style.wordSpacing = `${line.space.toFixed(3)}px`;
             row.hidden = open === p.pos;
-            row.append(...words(p.set, line));
+            if (line.fit === undefined) row.append(...words(p.set, line));
+            else {
+              // A fitted line's letters at their share of the note's size (lines.ts `Line.fit`).
+              const fit = document.createElement('span');
+              fit.className = 'pg-fit';
+              fit.style.fontSize = `${+line.fit.toFixed(4)}em`;
+              fit.append(...words(p.set, line));
+              row.append(fit);
+            }
             group.append(row);
             if (p.from === 0 || !nextSpots.has(p.pos)) {
               const had = nextSpots.get(p.pos);
