@@ -351,8 +351,12 @@ test('a command the PDF set in a typewriter face is drawn in the monospaced one,
   // is drawn in the body's. No backslash is drawn, and the paragraph is the PDF's lines word for
   // word.
   await expect(atom('push(q, x)')).toHaveCount(1);
-  await expect(atom('q.len')).toHaveCount(1);
-  await expect(atom('q.len')).toHaveCSS('font-family', mono);
+  const command = atom('q.len');
+  await expect(command).toHaveCount(1);
+  // The fitted span paints the command. The enclosing box follows the row's metrics.
+  const letters = command.locator(':scope > .pw-c-fit');
+  await expect(letters).toHaveText('q.len');
+  await expect(letters).toHaveCSS('font-family', mono);
   await expect(atom('push(q, x)')).toHaveCSS('font-family', body);
   await expect(page.locator(RAW).filter({ hasText: '\\' })).toHaveCount(0);
   const pdf = await pdfLines(page, build);
@@ -374,4 +378,40 @@ test('a command the PDF set in a typewriter face is drawn in the monospaced one,
       { message: "the paragraph's lines are lines of the PDF", timeout: 15_000 },
     )
     .toEqual([]);
+
+  await command.scrollIntoViewIfNeeded();
+  const geometry = await letters.evaluate((span) => {
+    const box = span.parentElement!;
+    const rect = box.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(span);
+    const text = range.getBoundingClientRect();
+    return {
+      height: rect.height,
+      lineHeight: parseFloat(getComputedStyle(box.closest('p')!).lineHeight),
+      width: rect.width,
+      textWidth: text.width,
+      textHeight: text.height,
+      visible: span.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+      textHit: box.contains(
+        document.elementFromPoint(text.x + text.width / 2, text.y + text.height / 2),
+      ),
+      center: { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
+    };
+  });
+  expect(geometry.height, 'the command box keeps a full row of height').toBeCloseTo(
+    geometry.lineHeight,
+    1,
+  );
+  expect(geometry.visible, 'the fitted text is visible').toBe(true);
+  expect(geometry.textWidth).toBeGreaterThan(0);
+  expect(geometry.textHeight).toBeGreaterThan(0);
+  // The renderer skips scaling within 0.2%. Chromium lays text out in 1/64 px units.
+  expect(
+    Math.abs(geometry.textWidth - geometry.width),
+    'the drawn letters fill the command box',
+  ).toBeLessThanOrEqual(geometry.textWidth * 0.002 + 2 / 64);
+  expect(geometry.textHit, 'the letters are inside the command hit target').toBe(true);
+  await page.mouse.click(geometry.center.x, geometry.center.y);
+  await expect(command).toHaveClass(/ProseMirror-selectednode/);
 });
