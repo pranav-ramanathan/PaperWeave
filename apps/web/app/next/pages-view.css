@@ -223,6 +223,31 @@
 .pg-l {
   white-space: pre;
 }
+/* The paragraph's face sets sheet row pitch. The code and source runs use their own
+   face for their glyphs, with the same baseline as their row. */
+.pg-root:not([data-reading])
+  .pg-galley
+  .pg-b
+  :is(code.pg-l, code:has(.pg-l), span.pw-c-source:not(.pw-open)) {
+  line-height: 0;
+}
+/* A printed monospace command uses the row's face for its box and the monospace face
+   for the text inside. This keeps the box's height and the text's baseline. */
+.pg-root:not([data-reading])
+  .pg-galley
+  .pg-b
+  .pw-c.pw-c-build.pw-c-mono.pw-c-box:not(.pw-open, .pw-c-sup, .pw-c-sub) {
+  font-family: inherit;
+  font-style: inherit;
+}
+.pg-root:not([data-reading])
+  .pg-galley
+  .pg-b
+  .pw-c.pw-c-build.pw-c-mono.pw-c-box:not(.pw-open, .pw-c-sup, .pw-c-sub)
+  > .pw-c-fit {
+  font-family: var(--pw-font-mono), monospace;
+  font-style: normal;
+}
 /* A fitted line's letters are drawn a little smaller or larger (lines.ts `Line.fit`, an inline
    size on the line); read as running text, they are at their size. */
 .pg-root[data-reading] .pg-l,

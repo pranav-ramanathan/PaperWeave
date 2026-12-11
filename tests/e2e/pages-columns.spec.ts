@@ -402,21 +402,14 @@ test('Copied and Perturbed (acmart, sigconf): it builds, its title is a picture 
   const { page, email } = await person(browser, 'pages-columns-acm');
   await openInPages(page, email, files);
   // (Its acknowledgements environment is drawn as its LaTeX: only the title need be a picture.)
-  // Its status names 4 lines hidden on page 1. Three, as before: acmart's first `\author`, after a
-  // comment line, is read as a paragraph, and its `\affiliation`, drawn as its LaTeX, keeps that
-  // LaTeX's line breaks: four rows, where the layout counted one. One more since the whole paper
-  // opens (more than 30 files, #560): the abstract, in a file of its own, is drawn now, on TeX's
-  // lines. Its rows that hold `\method`, drawn as its LaTeX, are a pixel or more taller than its
-  // others, so its last line is under a picture of the front matter after it. (Four, and 7 in
-  // all, before the page fitted TeX's lines to its column (LINE-FIT): three of the abstract's
-  // lines were too wide for it and wrapped, rows the layout did not count.) That is the front
-  // matter of a class other than `article` (M4, as pages-fidelity.spec.ts has acmart), not its
-  // columns; it is held to as it is, so that a change to it is seen.
+  // Three front-matter lines remain hidden. The first `\author` after a comment is read as a
+  // paragraph, and its source-form `\affiliation` takes four rows where layout counted one.
+  // The source-form `\method` now keeps the abstract's row pitch, so its last row is uncovered.
   const { build, map } = await settledOn(
     page,
     '',
     '[data-crop="maketitle"]',
-    /^4 lines are hidden, the first on page 1: “”\./,
+    /^3 lines are hidden, the first on page 1: “”\./,
   );
 
   // ---- The title, across both columns: the part of what \maketitle printed that spans them.
@@ -424,6 +417,20 @@ test('Copied and Perturbed (acmart, sigconf): it builds, its title is a picture 
   expect(title, 'the build has a rectangle for the title across the columns').toBeTruthy();
   const rows = await drawnRows(page);
   inPlace(await pictureAt(page, `${GALLEY} > [data-crop="maketitle"]`), title, rows);
+
+  const abstractEnd = 'defenses offer little protection against the attack.';
+  expect(rows.find((row) => norm(row.text) === norm(abstractEnd))).toMatchObject({ sheet: 1 });
+  const lastAbstractLine = page.locator(`${GALLEY} [data-line]`, { hasText: abstractEnd });
+  await expect(lastAbstractLine).toBeVisible();
+  expect(
+    await lastAbstractLine.evaluate((line) => {
+      const { left, right, top, bottom } = line.getBoundingClientRect();
+      return [left + 2, right - 2].every((x) =>
+        line.contains(document.elementFromPoint(x, (top + bottom) / 2)),
+      );
+    }),
+    'the front-matter picture leaves the last abstract row uncovered',
+  ).toBe(true);
 
   // ---- A word typed in its acknowledgement (the text of this file: its sections are others).
   const word = 'financially';
