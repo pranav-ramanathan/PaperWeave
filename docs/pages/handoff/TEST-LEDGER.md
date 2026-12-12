@@ -24,7 +24,11 @@ git diff --check origin/main...origin/pages/speed-batch
    stack during navigation and teardown. The locator error followed test termination.
    Preserve the web error assertion. The cause is still open.
 2. **Verify the combined branch.** On `pages/speed-batch` use
-   `pnpm test bridge.test.ts scripts/pages/feel --retry=0` for service-free checks.
+   `pnpm test bridge.test.ts scripts/pages/feel/feel.test.ts --retry=0` for service-free checks.
+   Independent verification on `1be3a6b6` passed 257/257 cases across those four files
+   with 10,000 seeds, three workers and no retries. It took 326.42 s with other local
+   suites competing for CPU. The shell wrapper failed after cleanup. The saved Vitest
+   JSON confirms zero failed or pending tests. Use this as coverage evidence only.
    The short selector includes all three bridge files. Check for an existing run first.
    Use slot B for the live paper comparison. Preserve both breakers and every seed.
 3. **Reduce repeated navigation.** Review [`pages/trim-current`](https://github.com/pranav-ramanathan/PaperWeave/commit/9dff6b4c) (local `ba504ae3`).
@@ -36,10 +40,13 @@ git diff --check origin/main...origin/pages/speed-batch
    preserving the ten original browser cases. The old extra read failed the focused
    control and the new unit case passed. Playwright listed all ten cases. Keep the fidelity gate with the browser
    measurements it consumes.
-5. **Balance the Pages jobs.** Evaluate `pages/balance-current` with the batch's invariant
+5. **Balance the Pages jobs.** Evaluate [`pages/balance-current`](https://github.com/pranav-ramanathan/PaperWeave/commit/fd17eb45) with the batch's invariant
    scheduling change. Compare the union of both shards by test ID before and after.
    Check full, ordinary PR and artificial CPU load modes for omissions and duplicates.
-   Compare the slower job's elapsed time. Keep the current workflow and required checks.
+   Standalone discovery kept all 283 full-run cases exactly once and
+   moved 16 cases from job 1 to job 2 (142/141 became 126/157). Ordinary PR discovery
+   stayed at 135/134. Recheck after integration. Compare the slower job's elapsed time.
+   Keep the current workflow and required checks.
 
 The [latest measured full run](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49017878406)
 failed after 28m 01s. The Pages jobs took 27m 53s and 16m 06s. The unit check finished in
@@ -66,6 +73,22 @@ CI timing is available yet.
    On a fresh machine follow Part 7 with the same native scorecard. Keep the kit and logs private.
    If the machine is unavailable, continue reviewing diffs and running service-free
    checks elsewhere. Replay cannot replace the live comparison.
+
+### Choose a recovery path
+
+- **Existing workspace with original inputs.** Read the private
+  `score-batch-1212/boot-readiness.md`. Verify the boot ID, service receipts, both original
+  file hashes and at least 7,550,000,000 free disk bytes before admission. The private
+  serial wrapper alone cannot restore the two missing files.
+- **Fresh machine if those inputs are lost.** Use the normal build from `infra/tex` and
+  Part 7 on a machine with enough space. Verify the toolchain and owner archive, then
+  measure the current main and published candidate in the same environment. Retain
+  the original acceptance thresholds and compare all 17 results and 11 edit checkpoints.
+  This avoids depending on a prior machine's temporary replay files.
+- **While waiting for live capacity.** Review the setup and scheduling branches independently.
+  Integrate the T1 helper in a separate worktree because it overlaps `pages-faces.spec.ts`.
+  Check test identities again on any combined head. Preserve each branch until its
+  changes and measurements have been accounted for.
 
 ### Release decision
 
