@@ -191,6 +191,31 @@ describe('typing (9, 10, 11) and a new paragraph (12)', () => {
     expect(t.below.n).toBe(2);
   });
 
+  it('9: looks up rows by text with linear reads and keeps the first equally near match', () => {
+    const prefix = Array.from({ length: 40 }, (_, i) =>
+      row({ text: `Line ${i}`, base: 100 + 12 * i }),
+    );
+    const edited = row({ block: 1, text: 'typing here', base: 580 });
+    const atEdit = caret({ block: 1, top: edited.top, bottom: edited.bottom });
+    const before = frame([...prefix, edited], { caret: atEdit });
+    let textReads = 0;
+    const next = [
+      row({ text: 'LÍNE 0!', base: 99 }),
+      row({ text: 'line 0', base: 101 }),
+      ...prefix.slice(1),
+      edited,
+    ].map(({ text, ...fields }) => ({
+      ...fields,
+      get text() {
+        textReads++;
+        return text;
+      },
+    }));
+    const result = typing(before, [frame(next, { caret: atEdit })], ONE);
+    expect(result.above).toEqual({ n: 1, what: ['p1 moved -1.00 pt: "Line 0"'] });
+    expect(textReads).toBeLessThanOrEqual(3 * next.length);
+  });
+
   it('10: lines below moved by a whole line as the paragraph gains one are not counted', () => {
     const grown = [
       ...rows.slice(0, 2),
